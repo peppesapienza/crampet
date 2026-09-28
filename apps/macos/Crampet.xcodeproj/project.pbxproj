@@ -6,6 +6,11 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		742EAFA13067A900002225EA /* CrampetEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 742EAFA23067A900002225EA /* CrampetEngine */; };
+		742EAFA33067A900002225EA /* CrampetPrimitives in Frameworks */ = {isa = PBXBuildFile; productRef = 742EAFA43067A900002225EA /* CrampetPrimitives */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		742EAF8D3067A810002225EA /* Crampet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Crampet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -22,6 +27,8 @@
 		742EAF8A3067A810002225EA /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				742EAFA13067A900002225EA /* CrampetEngine in Frameworks */,
+				742EAFA33067A900002225EA /* CrampetPrimitives in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -60,6 +67,10 @@
 				742EAF8F3067A810002225EA /* Crampet */,
 			);
 			name = Crampet;
+			packageProductDependencies = (
+				742EAFA23067A900002225EA /* CrampetEngine */,
+				742EAFA43067A900002225EA /* CrampetPrimitives */,
+			);
 			productName = Crampet;
 			productReference = 742EAF8D3067A810002225EA /* Crampet.app */;
 			productType = "com.apple.product-type.application";
@@ -88,6 +99,9 @@
 			);
 			mainGroup = 742EAF843067A810002225EA;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				742EAFA53067A900002225EA /* XCLocalSwiftPackageReference "../.." */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 742EAF8E3067A810002225EA /* Products */;
 			projectDirPath = "";
@@ -244,10 +258,9 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = P5RBZW84K8;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -263,7 +276,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -276,10 +289,9 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = P5RBZW84K8;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -295,7 +307,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
 		};
@@ -319,6 +331,24 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		742EAFA53067A900002225EA /* XCLocalSwiftPackageReference "../.." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		742EAFA23067A900002225EA /* CrampetEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CrampetEngine;
+		};
+		742EAFA43067A900002225EA /* CrampetPrimitives */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CrampetPrimitives;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 742EAF853067A810002225EA /* Project object */;
 	validationLevel = 1;

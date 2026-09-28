@@ -1,0 +1,44 @@
+public struct CrampetError: Error, Codable, Sendable, Hashable {
+  public enum Code: String, Codable, Sendable, CaseIterable {
+    case projectUnsupported = "PROJECT_UNSUPPORTED"
+    case buildFailed = "BUILD_FAILED"
+    case deviceUnavailable = "DEVICE_UNAVAILABLE"
+    case driverUnavailable = "DRIVER_UNAVAILABLE"
+    case flowInvalid = "FLOW_INVALID"
+    case selectorNotFound = "SELECTOR_NOT_FOUND"
+    case ambiguousSelector = "AMBIGUOUS_SELECTOR"
+    case targetNotFound = "TARGET_NOT_FOUND"
+    case targetAmbiguous = "TARGET_AMBIGUOUS"
+    case targetMoved = "TARGET_MOVED"
+    case targetNotHittable = "TARGET_NOT_HITTABLE"
+    case appNotRunning = "APP_NOT_RUNNING"
+    case notFocused = "NOT_FOCUSED"
+    case keyboardNotReady = "KEYBOARD_NOT_READY"
+    case alertNotFound = "ALERT_NOT_FOUND"
+    case xctestException = "XCTEST_EXCEPTION"
+    case budgetExceeded = "BUDGET_EXCEEDED"
+    case agentBackendUnavailable = "AGENT_BACKEND_UNAVAILABLE"
+    case secretNotFound = "SECRET_NOT_FOUND"
+    case timeout = "TIMEOUT"
+    case invalidArguments = "INVALID_ARGS"
+    case unsupported = "UNSUPPORTED"
+    case `internal` = "INTERNAL"
+  }
+
+  public var code: Code
+  public var message: String
+  public var hint: String?
+
+  public init(code: Code, message: String, hint: String? = nil) {
+    self.code = code
+    self.message = message
+    self.hint = hint
+  }
+}
+
+extension CrampetError: CustomStringConvertible {
+  public var description: String {
+    guard let hint else { return "\(code.rawValue): \(message)" }
+    return "\(code.rawValue): \(message) (hint: \(hint))"
+  }
+}

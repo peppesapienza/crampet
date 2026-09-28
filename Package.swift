@@ -1,0 +1,108 @@
+// swift-tools-version: 6.2
+
+import PackageDescription
+
+// Module names are always "Crampet" + folder name; folders under Sources/ and Tests/ stay unprefixed.
+// Dependency rule: Primitives <- domain contexts <- adapters <- Engine <- app & CLI (docs/adr/0010).
+
+extension Target.Dependency {
+  static let primitives: Self = "CrampetPrimitives"
+  static let flows: Self = "CrampetFlows"
+  static let execution: Self = "CrampetExecution"
+  static let authoring: Self = "CrampetAuthoring"
+  static let healing: Self = "CrampetHealing"
+  static let projects: Self = "CrampetProjects"
+  static let device: Self = "CrampetDevice"
+  static let driverProtocol: Self = "CrampetDriverProtocol"
+  static let deviceIOS: Self = "CrampetDeviceIOS"
+  static let agents: Self = "CrampetAgents"
+  static let agentTools: Self = "CrampetAgentTools"
+  static let persistence: Self = "CrampetPersistence"
+  static let secrets: Self = "CrampetSecrets"
+  static let engine: Self = "CrampetEngine"
+
+  static let yams: Self = .product(name: "Yams", package: "Yams")
+  static let grdb: Self = .product(name: "GRDB", package: "GRDB.swift")
+  static let mcpSDK: Self = .product(name: "MCP", package: "swift-sdk")
+  static let argumentParser: Self = .product(
+    name: "ArgumentParser", package: "swift-argument-parser")
+}
+
+extension Target {
+  static func module(_ folder: String, dependencies: [Dependency] = []) -> Target {
+    .target(name: "Crampet\(folder)", dependencies: dependencies, path: "Sources/\(folder)")
+  }
+
+  static func moduleTests(_ folder: String, dependencies: [Dependency]) -> Target {
+    .testTarget(
+      name: "Crampet\(folder)Tests", dependencies: dependencies, path: "Tests/\(folder)Tests")
+  }
+}
+
+extension Product {
+  static func module(_ folder: String) -> Product {
+    .library(name: "Crampet\(folder)", targets: ["Crampet\(folder)"])
+  }
+}
+
+let package = Package(
+  name: "Crampet",
+  platforms: [
+    .macOS("27.0"),
+    .iOS("18.0"),
+  ],
+  products: [
+    .module("Engine"),
+    .module("Primitives"),
+    .module("Flows"),
+    .module("Execution"),
+    .module("Authoring"),
+    .module("Healing"),
+    .module("Projects"),
+    .module("Device"),
+    .module("DriverProtocol"),
+    .executable(name: "crampet", targets: ["crampet"]),
+  ],
+  dependencies: [
+    .package(url: "https://github.com/apple/swift-argument-parser", from: "1.8.2"),
+    .package(url: "https://github.com/jpsim/Yams", from: "6.2.2"),
+    .package(url: "https://github.com/groue/GRDB.swift", from: "7.11.1"),
+    .package(url: "https://github.com/modelcontextprotocol/swift-sdk", from: "0.12.1"),
+  ],
+  targets: [
+    // Primitives & published language
+    .module("Primitives"),
+    .module("DriverProtocol"),
+
+    // Domain contexts
+    .module("Projects", dependencies: [.primitives]),
+    .module("Device", dependencies: [.primitives]),
+    .module("Flows", dependencies: [.primitives, .yams]),
+    .module("Execution", dependencies: [.primitives, .flows, .device]),
+    .module("Authoring", dependencies: [.primitives, .flows, .device, .execution]),
+    .module("Healing", dependencies: [.primitives, .flows, .device, .execution]),
+
+    // Adapters
+    .module("DeviceIOS", dependencies: [.primitives, .device, .driverProtocol]),
+    .module("Agents", dependencies: [.primitives, .flows, .device, .authoring, .healing]),
+    .module("AgentTools", dependencies: [.primitives, .device, .projects, .mcpSDK]),
+    .module(
+      "Persistence",
+      dependencies: [.primitives, .flows, .execution, .healing, .projects, .grdb]
+    ),
+    .module("Secrets", dependencies: [.primitives, .projects]),
+
+    // Application
+    .module(
+      "Engine",
+      dependencies: [
+        .primitives, .driverProtocol, .projects, .device, .flows, .execution, .authoring,
+        .healing, .deviceIOS, .agents, .agentTools, .persistence, .secrets,
+      ]
+    ),
+    .executableTarget(name: "crampet", dependencies: [.engine, .argumentParser]),
+
+    // Tests
+    .moduleTests("Primitives", dependencies: [.primitives]),
+  ]
+)

@@ -1,0 +1,154 @@
+# AGENTS.md — Crampet
+
+Guidance for coding agents (Claude Code, Codex, etc.) and humans working in this repo.
+Read this first, then the doc(s) in `docs/` relevant to your task.
+
+## What Crampet is
+
+An open-source (MIT) macOS app + CLI, written entirely in Swift, that turns natural-language descriptions of
+user journeys into **deterministic, self-healing e2e tests** for mobile apps. Native iOS first; Android later.
+
+Loop: *describe → an AI agent explores the app on a simulator → a human approves the recording → Crampet
+synthesises a deterministic flow file → flows run without AI → on failure an agent triages and proposes a
+verified fix → a human accepts it*.
+Phase 2: the agent also reads the app's codebase and proposes source changes (e.g. accessibility identifiers).
+
+Full vision: [docs/01-vision.md](docs/01-vision.md).
+
+## Current state (update this section as it changes)
+
+- **Phase: design complete, monorepo bootstrapped (2026-09-27).** Everything builds, but modules are empty shells.
+  Real code so far: `CrampetError` (Primitives) and a bare `crampet` CLI.
+  - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
+  - Root package: all modules, dependencies resolved.
+  - `apps/macos`: linked to the package; sandbox off; Swift 6.
+  - `drivers/ios` and `fixtures/sample-ios-app`: skeleton Xcode projects.
+- Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
+- Next step: milestone **M0 spikes** in [docs/10-roadmap.md](docs/10-roadmap.md).
+
+## Architecture in one paragraph
+
+Everything is Swift. The root SwiftPM package (`Crampet`) holds **all** behaviour, split into DDD bounded contexts:
+a shared primitives, pure domain contexts (`Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`), adapters
+that implement the contexts' ports (`DeviceIOS`, `Agents`, `AgentTools`, `Persistence`, `Secrets`), and an application
+layer (`Engine`) that composes them. The SwiftUI app and the `crampet` CLI both link `Engine` in-process, so the CLI
+does everything the app does (needed for CI).
+Two child processes do the heavy lifting:
+- **CrampetDriver**, our own XCUITest runner, serves a small HTTP API from inside the simulator.
+- **Claude Code** (`claude --bare -p`, authenticated with an API key) runs the agents. It reaches the device
+  only through Crampet's MCP tool endpoint, which is served in-process.
+
+Deterministic runs never touch an LLM.
+Details: [docs/02-architecture.md](docs/02-architecture.md).
+
+## Target repo layout
+
+Everything below exists as a skeleton, except `drivers/android/` and `spikes/`, which are created when work starts.
+
+```
+Package.swift                    root SwiftPM package `Crampet` (modules below + `crampet` CLI)
+Sources/                         one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
+  # shared primitives
+  Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost
+  # core domain (pure, Linux-buildable)
+  Flows/                         Flow aggregate, selectors + grades, FlowPatch, YAML codec, Maestro export
+  Execution/                     Run aggregate, deterministic Runner, SelectorMatcher, divergences
+  Authoring/                     authoring session, plan, deterministic synthesis; agent ports
+  Healing/                       heal proposals, triage, heal policy, patch invariants; agent ports
+  # supporting domain (pure, Linux-buildable)
+  Projects/                      Project, descriptor, config, inspector; BuildStrategy + SecretProvider ports
+  Device/                        ElementNode, Snapshot, InteractionTrace; DeviceLifecycle + UIDriver ports, DeviceSession
+  # published language
+  DriverProtocol/                Codable HTTP API types shared with the on-device driver
+  # adapters
+  DeviceIOS/                     simctl lifecycle, XCUITest driver client, driver build/launch/supervision
+  Agents/                        ClaudeCodeBackend, role implementations of agent ports, prompts
+  AgentTools/                    MCP device tool server, guards, InteractionTrace recording
+  Persistence/                   GRDB repositories, artifact store, NDJSON event logs
+  Secrets/                       SecretProvider: Keychain (macOS), environment (CI)
+  # application layer
+  Engine/                        use cases, sessions, orchestration, policies, budgets; `Engine` façade actor
+  crampet/                       CLI executable (swift-argument-parser)
+Tests/                           Tests/<Folder>Tests (target Crampet<Folder>Tests); E2E gated by CRAMPET_E2E=1
+drivers/ios/                     CrampetDriver.xcodeproj — host app + UI-test bundle with HTTP server
+drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
+apps/macos/                      Crampet.xcodeproj + Crampet/ (SwiftUI app; links CrampetEngine + CrampetPrimitives)
+spikes/                          throwaway M0 spike code (findings go to docs/spikes/)
+fixtures/sample-ios-app/         SwiftUI fixture app for spikes, contract tests and evals
+docs/                            design docs + ADRs (docs/adr/)
+```
+
+## Hard boundaries (do not violate without a new ADR)
+
+1. **The app and CLI contain no business logic.** They call the `Engine` actor (module `CrampetEngine`). If it would be needed in CI, it goes in the root package.
+2. **Only `DeviceIOS` knows about simctl, xcodebuild-for-driver or the driver's HTTP API.** Everything else uses the `Device` context: its ports (`DeviceLifecycle`, `UIDriver`), `DeviceSession` and the platform-neutral `ElementNode` model.
+3. **Only `Agents` spawns `claude` or talks to an LLM.** Authoring and Healing define the agent ports (`Planner`, `Explorer`, `SynthesisReviewer`; `Triager`, `Healer`); `Agents` implements them behind `AgentBackend`. `Engine` passes the `AgentTools` endpoint (URL + token) to `Agents`, which never imports `AgentTools`.
+4. **No LLM call is ever on the deterministic run path.** `crampet run --heal off` must work with no API key.
+5. **Healing never silently rewrites a flow.** It produces a `HealProposal` (patch + evidence + verification runs), and applying it is a separate, policy-gated action. See [ADR-0005](docs/adr/0005-healing-produces-proposals.md).
+6. **Heals must not weaken assertions.** A heal cannot remove or loosen steps marked `locked` or assertion steps; such cases are escalated as suspected regressions.
+7. **Secrets never enter model context.** Agents use `fill_secret(ref, name)`; the tool layer resolves the value and event logs redact it.
+8. **Agents only touch the device through Crampet's MCP tools.** Claude Code's built-in tools are denied for device roles. Only the phase-2 code role gets file tools, and only inside a git worktree.
+9. **The host decides *which* element; the driver re-finds it by identity and acts on it in the same request.**
+   - Selector matching lives in `SelectorMatcher` in the `Execution` context (a `Selector` from Flows × a `Snapshot` from Device → `ElementNode`). `Device` knows only elements and exact-match `ElementQuery`s, never selectors.
+   - Actions send an exact-match `ElementQuery` (identifier, or role+label/text+index). Never send coordinates from an earlier snapshot.
+   - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
+   - See [05-device-layer §1.1](docs/05-device-layer.md#11-how-an-action-reaches-an-element).
+10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `DriverProtocol`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters.
+11. **Dependency rule: `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.**
+    - Domain contexts never import adapters or third-party SDKs. The one exception is Yams in `Flows`, because the flow file format is that context's published language.
+    - Ports (repositories, `BuildStrategy`, `SecretProvider`, device and agent ports) are owned by the context that needs them. Adapters implement them; `Engine` wires them together.
+    - See [ADR-0010](docs/adr/0010-ddd-bounded-contexts.md) and [02-architecture §2.1](docs/02-architecture.md#21-context-map--dependency-rule).
+
+## Conventions
+
+- Formatting: `swift format` (bundled with the toolchain) using the repo's `.swift-format`: 2-space indent, 100 columns.
+  Run `swift format -i -r <paths>` before committing; `swift format lint -r --strict` must pass.
+- Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default.
+- Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK. Any new dependency needs a line in the relevant ADR.
+- Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
+  - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
+  - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).
+  - Never name a type the same as its module (Swift qualified lookup breaks). Hence the façade actor is `Engine`, in module `CrampetEngine`.
+- Errors: `CrampetError { code, message, hint?, underlying? }` (Primitives) with a closed `code` enum.
+- Events: every long-running session (authoring, run, heal) writes an append-only NDJSON event log. UI state is a projection of it.
+- Tests: Swift Testing (`@Test`) for unit tests. Driver and E2E tests run on a simulator against `fixtures/sample-ios-app` behind `CRAMPET_E2E=1`.
+- When you change a boundary, an interface, or the flow format, update the matching doc in `docs/`. New architectural decisions get an ADR (template in `docs/adr/README.md`).
+
+## Commands
+
+```bash
+swift build                     # all modules + CLI
+swift test                      # unit tests (Swift Testing)
+swift run crampet --help        # CLI
+
+# macOS app (links the root package)
+xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet -destination 'platform=macOS' build
+
+# iOS driver (UI-test bundle) and fixture app
+xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver -destination 'generic/platform=iOS Simulator' build-for-testing
+xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp -destination 'generic/platform=iOS Simulator' build
+
+# formatting
+swift format -i -r Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+swift format lint -r --strict Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+```
+
+Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).
+
+## Docs index
+
+| Doc | Read when |
+|---|---|
+| [01-vision](docs/01-vision.md) | You need product context, goals/non-goals, glossary |
+| [02-architecture](docs/02-architecture.md) | Any cross-module change |
+| [03-domain-model](docs/03-domain-model.md) | Touching entities or state machines |
+| [04-flow-format](docs/04-flow-format.md) | Touching flow files, runner, synthesiser, exporters |
+| [05-device-layer](docs/05-device-layer.md) | Touching DevicePort, CrampetDriver, simctl, Android plans |
+| [06-agents](docs/06-agents.md) | Touching prompts, tools, Claude Code integration, budgets |
+| [07-healing](docs/07-healing.md) | Touching triage/heal/proposal logic |
+| [08-interfaces](docs/08-interfaces.md) | Touching driver HTTP API, MCP tools, engine API, CLI |
+| [09-macos-app](docs/09-macos-app.md) | Touching the SwiftUI app |
+| [10-roadmap](docs/10-roadmap.md) | Picking up the next piece of work |
+| [11-decisions](docs/11-decisions.md) | Before making a call that belongs to the owner |
+| [12-references](docs/12-references.md) | External tools, prior art, verified facts |
+| [adr/](docs/adr/README.md) | Why things are the way they are |
