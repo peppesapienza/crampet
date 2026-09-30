@@ -13,7 +13,7 @@ extension Target.Dependency {
   static let healing: Self = "CrampetHealing"
   static let projects: Self = "CrampetProjects"
   static let device: Self = "CrampetDevice"
-  static let driverProtocol: Self = "CrampetDriverProtocol"
+  static let driver: Self = "CrampetDriver"
   static let deviceIOS: Self = "CrampetDeviceIOS"
   static let agents: Self = "CrampetAgents"
   static let agentTools: Self = "CrampetAgentTools"
@@ -60,7 +60,7 @@ let package = Package(
     .module("Healing"),
     .module("Projects"),
     .module("Device"),
-    .module("DriverProtocol"),
+    .module("Driver"),
     .executable(name: "crampet", targets: ["crampet"]),
   ],
   dependencies: [
@@ -72,7 +72,7 @@ let package = Package(
   targets: [
     // Primitives & published language
     .module("Primitives"),
-    .module("DriverProtocol"),
+    .module("Driver"),
 
     // Domain contexts
     .module("Projects", dependencies: [.primitives]),
@@ -83,7 +83,7 @@ let package = Package(
     .module("Healing", dependencies: [.primitives, .flows, .device, .execution]),
 
     // Adapters
-    .module("DeviceIOS", dependencies: [.primitives, .device, .driverProtocol]),
+    .module("DeviceIOS", dependencies: [.primitives, .device, .driver]),
     .module("Agents", dependencies: [.primitives, .flows, .device, .authoring, .healing]),
     .module("AgentTools", dependencies: [.primitives, .device, .projects, .mcpSDK]),
     .module(
@@ -96,7 +96,7 @@ let package = Package(
     .module(
       "Engine",
       dependencies: [
-        .primitives, .driverProtocol, .projects, .device, .flows, .execution, .authoring,
+        .primitives, .driver, .projects, .device, .flows, .execution, .authoring,
         .healing, .deviceIOS, .agents, .agentTools, .persistence, .secrets,
       ]
     ),
@@ -104,5 +104,6 @@ let package = Package(
 
     // Tests
     .moduleTests("Primitives", dependencies: [.primitives]),
+    .moduleTests("Driver", dependencies: [.driver]),
   ]
 )

@@ -1,0 +1,157 @@
+import CrampetDriver
+import Foundation
+import Testing
+
+@MainActor
+struct DriverRouterTests {
+  let token = "secret"
+
+  @Test func missingOrWrongTokenIsUnauthorized() async throws {
+    let router = DriverRouter(token: token)
+    router.handle(.health) { _ in Self.health }
+
+    for headers in [[:], ["authorization": "Bearer wrong"]] {
+      let response = await router.respond(
+        to: HTTPRequest(method: "GET", path: "/v1/health", headers: headers))
+      #expect(response.status == 401)
+      #expect(try errorCode(response) == .unauthorized)
+    }
+  }
+
+  @Test func unknownPathIsUnknownCommand() async throws {
+    let response = await DriverRouter(token: token).respond(to: request("GET", "/v1/nope"))
+    #expect(response.status == 404)
+    #expect(try errorCode(response) == .unknownCommand)
+  }
+
+  @Test func malformedBodyIsInvalidArguments() async throws {
+    let router = DriverRouter(token: token)
+    router.handle(.act) { _ in Self.tapped }
+
+    let response = await router.respond(to: request("POST", "/v1/act", body: Data("{".utf8)))
+    #expect(response.status == 400)
+    #expect(try errorCode(response) == .invalidArguments)
+  }
+
+  @Test func queryWithoutIdentityKeyIsInvalidArguments() async throws {
+    let router = DriverRouter(token: token)
+    var calls = 0
+    router.handle(.act) { _ in
+      calls += 1
+      return Self.tapped
+    }
+
+    let body =
+      #"{"commandId":"00000000-0000-0000-0000-000000000001","payload":{"action":{"tap":{}},"#
+      + #""allowCoordinateFallback":true,"appId":"app","maxFrameDrift":24,"#
+      + #""target":{"element":{"query":{"index":0}}},"timeoutMs":3000}}"#
+    let response = await router.respond(to: request("POST", "/v1/act", body: Data(body.utf8)))
+    #expect(response.status == 400)
+    let error = try decode(EmptyPayload.self, response).error
+    #expect(error?.code == .invalidArguments)
+    #expect(error?.message.contains("ElementQuery needs identifier, label or text") == true)
+    #expect(calls == 0)
+  }
+
+  @Test func emptyBodyIsAcceptedForEmptyPayloadCommands() async throws {
+    let router = DriverRouter(token: token)
+    router.handle(.health) { _ in Self.health }
+
+    let response = await router.respond(to: request("GET", "/v1/health"))
+    #expect(response.status == 200)
+    let decoded = try decode(HealthInfo.self, response)
+    #expect(decoded.ok)
+    #expect(decoded.data?.driverVersion == "test")
+  }
+
+  @Test func unregisteredProtocolCommandIsUnknownCommand() async throws {
+    let response = await DriverRouter(token: token).respond(to: request("GET", "/v1/health"))
+    #expect(response.status == 404)
+    #expect(try errorCode(response) == .unknownCommand)
+  }
+
+  @Test func supportedCommandsListsTheRegisteredPathsSorted() {
+    let router = DriverRouter(token: token)
+    #expect(router.supportedCommands.isEmpty)
+
+    router.handle(.shutdown) { _ in EmptyPayload() }
+    router.handle(.act) { _ in Self.tapped }
+    router.handle(.health) { _ in Self.health }
+    router.handle(.act) { _ in Self.tapped }
+    #expect(router.supportedCommands == ["/v1/act", "/v1/health", "/v1/shutdown"])
+  }
+
+  @Test func handlerSuccessAndFailureUseTheEnvelope() async throws {
+    let router = DriverRouter(token: token)
+    router.handle(.act) { payload throws(DriverError) in
+      guard payload.appId == "ok" else {
+        throw DriverError(code: .targetNotFound, message: "nothing there")
+      }
+      return Self.tapped
+    }
+
+    let success = await router.respond(to: try act(appId: "ok"))
+    #expect(success.status == 200)
+    let result = try decode(ActResult.self, success)
+    #expect(result.ok && result.error == nil)
+    #expect(result.data?.method == .element)
+
+    let failure = await router.respond(to: try act(appId: "missing"))
+    #expect(failure.status == 200)
+    let error = try decode(ActResult.self, failure)
+    #expect(!error.ok && error.data == nil)
+    #expect(error.error?.code == .targetNotFound)
+    #expect(error.error?.message == "nothing there")
+  }
+
+  @Test func concurrentRequestsWithTheSameCommandIdRunTheHandlerOnce() async throws {
+    let router = DriverRouter(token: token)
+    var calls = 0
+    router.handle(.act) { _ in
+      calls += 1
+      try? await Task.sleep(for: .milliseconds(50))
+      return Self.tapped
+    }
+
+    let request = try act(appId: "app", commandId: UUID())
+    async let first = router.respond(to: request)
+    async let second = router.respond(to: request)
+    let responses = await [first, second]
+
+    #expect(calls == 1)
+    #expect(responses.map(\.body) == [responses[0].body, responses[0].body])
+    #expect(try decode(ActResult.self, responses[1]).ok)
+
+    _ = await router.respond(to: request)
+    #expect(calls == 2, "the journal only dedups in-flight commands")
+  }
+
+  // MARK: - Helpers
+
+  static let health = HealthInfo(
+    driverVersion: "test", platform: .ios, osVersion: "27.0", deviceName: "Test", uptimeMs: 0,
+    supportedCommands: ["/v1/health"])
+  static let tapped = ActResult(method: .element, resolvedFrame: nil, matches: 1, durationMs: 1)
+
+  func request(_ method: String, _ path: String, body: Data = Data()) -> HTTPRequest {
+    HTTPRequest(
+      method: method, path: path, headers: ["authorization": "Bearer \(token)"], body: body)
+  }
+
+  func act(appId: String, commandId: UUID = UUID()) throws -> HTTPRequest {
+    let payload = ActPayload(
+      appId: appId, target: .element(query: .identifier("id"), expectedFrame: nil),
+      action: .tap)
+    let body = try JSONEncoder.driver.encode(
+      DriverRequest(commandId: commandId, payload: payload))
+    return request("POST", "/v1/act", body: body)
+  }
+
+  func decode<Result>(_: Result.Type, _ response: HTTPResponse) throws -> DriverResponse<Result> {
+    try JSONDecoder.driver.decode(DriverResponse<Result>.self, from: response.body)
+  }
+
+  func errorCode(_ response: HTTPResponse) throws -> DriverError.Code? {
+    try decode(EmptyPayload.self, response).error?.code
+  }
+}
