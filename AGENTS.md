@@ -17,8 +17,11 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Current state (update this section as it changes)
 
-- **Phase: design complete, monorepo bootstrapped (2026-09-27).** Everything builds, but modules are empty shells.
-  Real code so far: `CrampetError` (Primitives) and a bare `crampet` CLI.
+- **Phase: M0 spikes (2026-09-29).** Everything builds; most modules are still empty shells.
+  Real code so far: `CrampetError` (Primitives), the `Driver` module (wire API + driver-side server), CrampetDriver
+  slice 1 (`health`, `snapshot`, `act(.tap)`), the fixture app, and spike S1 ([docs/spikes/01-driver.md](docs/spikes/01-driver.md)).
+  - DeviceIOS slice 1 (2026-09-30): `ProcessRunner`, `Xcode`, `Simctl` + `SimctlLifecycle` (the Device context's
+    `DeviceLifecycle` port), `DriverClient`, `DriverBuild` (cached) and `DriverProcess`; E2E-tested on a simulator.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
@@ -59,7 +62,9 @@ Sources/                         one folder per module; module name = `Crampet` 
   Projects/                      Project, descriptor, config, inspector; BuildStrategy + SecretProvider ports
   Device/                        ElementNode, Snapshot, InteractionTrace; DeviceLifecycle + UIDriver ports, DeviceSession
   # published language
-  DriverProtocol/                Codable HTTP API types shared with the on-device driver
+  Driver/                        driver HTTP API, shared by host and on-device driver (one module, two folders):
+    API/                         Codable wire types: commands, payloads, envelope (published language)
+    Server/                      driver-side HTTP server + DriverRouter, linked by drivers/ios
   # adapters
   DeviceIOS/                     simctl lifecycle, XCUITest driver client, driver build/launch/supervision
   Agents/                        ClaudeCodeBackend, role implementations of agent ports, prompts
@@ -81,7 +86,8 @@ docs/                            design docs + ADRs (docs/adr/)
 ## Hard boundaries (do not violate without a new ADR)
 
 1. **The app and CLI contain no business logic.** They call the `Engine` actor (module `CrampetEngine`). If it would be needed in CI, it goes in the root package.
-2. **Only `DeviceIOS` knows about simctl, xcodebuild-for-driver or the driver's HTTP API.** Everything else uses the `Device` context: its ports (`DeviceLifecycle`, `UIDriver`), `DeviceSession` and the platform-neutral `ElementNode` model.
+2. **Only `DeviceIOS` knows about simctl, xcodebuild-for-driver or the driver's HTTP API** on the host side (`Driver`
+   holds the shared wire types and the server that runs inside the driver). Everything else uses the `Device` context: its ports (`DeviceLifecycle`, `UIDriver`), `DeviceSession` and the platform-neutral `ElementNode` model.
 3. **Only `Agents` spawns `claude` or talks to an LLM.** Authoring and Healing define the agent ports (`Planner`, `Explorer`, `SynthesisReviewer`; `Triager`, `Healer`); `Agents` implements them behind `AgentBackend`. `Engine` passes the `AgentTools` endpoint (URL + token) to `Agents`, which never imports `AgentTools`.
 4. **No LLM call is ever on the deterministic run path.** `crampet run --heal off` must work with no API key.
 5. **Healing never silently rewrites a flow.** It produces a `HealProposal` (patch + evidence + verification runs), and applying it is a separate, policy-gated action. See [ADR-0005](docs/adr/0005-healing-produces-proposals.md).
@@ -90,10 +96,10 @@ docs/                            design docs + ADRs (docs/adr/)
 8. **Agents only touch the device through Crampet's MCP tools.** Claude Code's built-in tools are denied for device roles. Only the phase-2 code role gets file tools, and only inside a git worktree.
 9. **The host decides *which* element; the driver re-finds it by identity and acts on it in the same request.**
    - Selector matching lives in `SelectorMatcher` in the `Execution` context (a `Selector` from Flows × a `Snapshot` from Device → `ElementNode`). `Device` knows only elements and exact-match `ElementQuery`s, never selectors.
-   - Actions send an exact-match `ElementQuery` (identifier, or role+label/text+index). Never send coordinates from an earlier snapshot.
+   - Actions send an exact-match `ElementQuery` with at least one identity key (identifier, label or text); type and index only narrow. Never send coordinates from an earlier snapshot.
    - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
    - See [05-device-layer §1.1](docs/05-device-layer.md#11-how-an-action-reaches-an-element).
-10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `DriverProtocol`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters.
+10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters. `Driver/Server/HTTPServer` is the one guarded exception (`#if canImport(Network)`).
 11. **Dependency rule: `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.**
     - Domain contexts never import adapters or third-party SDKs. The one exception is Yams in `Flows`, because the flow file format is that context's published language.
     - Ports (repositories, `BuildStrategy`, `SecretProvider`, device and agent ports) are owned by the context that needs them. Adapters implement them; `Engine` wires them together.
@@ -103,13 +109,16 @@ docs/                            design docs + ADRs (docs/adr/)
 
 - Formatting: `swift format` (bundled with the toolchain) using the repo's `.swift-format`: 2-space indent, 100 columns.
   Run `swift format -i -r <paths>` before committing; `swift format lint -r --strict` must pass.
-- Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default.
+- Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
+  `DriverRouter`, whose handlers drive XCTest on the main thread).
+- `let` by default; `var` only when mutation is actually needed. Wire types and other value types use `public let`;
+  types with builder-style modifiers (copy-and-modify, e.g. `ElementQuery`) use `public private(set) var`.
 - Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK. Any new dependency needs a line in the relevant ADR.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
   - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).
   - Never name a type the same as its module (Swift qualified lookup breaks). Hence the façade actor is `Engine`, in module `CrampetEngine`.
-- Errors: `CrampetError { code, message, hint?, underlying? }` (Primitives) with a closed `code` enum.
+- Errors: `CrampetError { code, message, hint? }` (Primitives) with a closed `code` enum.
 - Events: every long-running session (authoring, run, heal) writes an append-only NDJSON event log. UI state is a projection of it.
 - Tests: Swift Testing (`@Test`) for unit tests. Driver and E2E tests run on a simulator against `fixtures/sample-ios-app` behind `CRAMPET_E2E=1`.
 - When you change a boundary, an interface, or the flow format, update the matching doc in `docs/`. New architectural decisions get an ADR (template in `docs/adr/README.md`).
