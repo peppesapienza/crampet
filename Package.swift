@@ -105,5 +105,6 @@ let package = Package(
     // Tests
     .moduleTests("Primitives", dependencies: [.primitives]),
     .moduleTests("Driver", dependencies: [.driver]),
+    .moduleTests("Device", dependencies: [.device]),
   ]
 )
