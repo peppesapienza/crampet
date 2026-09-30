@@ -1,0 +1,125 @@
+import CrampetPrimitives
+import Foundation
+import Testing
+
+@testable import CrampetDeviceIOS
+
+struct ProcessRunnerTests {
+  let runner = ProcessRunner(killGracePeriod: .seconds(2))
+
+  static func tool(_ path: String, _ arguments: String...) -> ProcessCommand {
+    ProcessCommand(URL(filePath: path), arguments)
+  }
+
+  @Test func capturesStdoutAndStderr() async throws {
+    let output = try await runner.run(Self.tool("/bin/sh", "-c", "echo out; echo err >&2"))
+    #expect(output.exitCode == 0)
+    #expect(output.stdoutText == "out\n")
+    #expect(output.stderrText == "err\n")
+  }
+
+  @Test func echo() async throws {
+    let output = try await runner.run(Self.tool("/bin/echo", "hello", "world"))
+    #expect(output.stdoutText == "hello world\n")
+  }
+
+  @Test func nonZeroExitThrowsWhenChecked() async throws {
+    let command = Self.tool("/bin/sh", "-c", "echo boom >&2; exit 3")
+    let error = await #expect(throws: CrampetError.self) { try await runner.run(command) }
+    #expect(error?.code == .processFailed)
+    #expect(error?.message.contains("status 3: boom") == true)
+
+    let output = try await runner.run(command, timeout: nil, check: false)
+    #expect(output.exitCode == 3)
+    #expect(!output.succeeded)
+  }
+
+  @Test func mergesEnvironmentAndSetsTheWorkingDirectory() async throws {
+    var command = Self.tool("/bin/sh", "-c", #"echo "$CRAMPET_TEST_VAR:$HOME:$(pwd -P)""#)
+    command.environment = ["CRAMPET_TEST_VAR": "42"]
+    command.currentDirectory = URL(filePath: "/private/tmp")
+    let output = try await runner.run(command)
+    let home = ProcessInfo.processInfo.environment["HOME"] ?? ""
+    #expect(output.stdoutText == "42:\(home):/private/tmp\n")
+  }
+
+  @Test func largeOutputDoesNotDeadlock() async throws {
+    // Well past a pipe buffer (64 KB) on both streams.
+    let output = try await runner.run(
+      Self.tool("/bin/sh", "-c", "head -c 1000000 /dev/zero; head -c 300000 /dev/zero >&2"),
+      timeout: .seconds(20))
+    #expect(output.stdout.count == 1_000_000)
+    #expect(output.stderr.count == 300_000)
+  }
+
+  @Test func timeoutStopsTheChildAndThrows() async throws {
+    let clock = ContinuousClock()
+    let start = clock.now
+    let error = await #expect(throws: CrampetError.self) {
+      try await runner.run(Self.tool("/bin/sleep", "30"), timeout: .milliseconds(300))
+    }
+    #expect(error?.code == .timeout)
+    #expect(clock.now - start < .seconds(5))
+  }
+
+  @Test func timeoutEscalatesToSigkill() async throws {
+    let clock = ContinuousClock()
+    let start = clock.now
+    let command = Self.tool("/bin/sh", "-c", "trap '' TERM; while true; do sleep 0.1; done")
+    let error = await #expect(throws: CrampetError.self) {
+      try await ProcessRunner(killGracePeriod: .milliseconds(300)).run(
+        command, timeout: .milliseconds(200))
+    }
+    #expect(error?.code == .timeout)
+    #expect(clock.now - start < .seconds(5))
+  }
+
+  @Test func cancellationStopsTheChild() async throws {
+    let clock = ContinuousClock()
+    let start = clock.now
+    let task = Task { try await runner.run(Self.tool("/bin/sleep", "30")) }
+    try await Task.sleep(for: .milliseconds(200))
+    task.cancel()
+    await #expect(throws: CancellationError.self) { try await task.value }
+    #expect(clock.now - start < .seconds(5))
+  }
+
+  @Test func missingExecutableIsProcessFailed() async throws {
+    let error = await #expect(throws: CrampetError.self) {
+      try await runner.run(Self.tool("/nonexistent/tool"))
+    }
+    #expect(error?.code == .processFailed)
+  }
+
+  @Test func startedProcessWritesToItsLogAndCanBeStopped() async throws {
+    let log = FileManager.default.temporaryDirectory.appending(path: "crampet-\(UUID()).log")
+    defer { try? FileManager.default.removeItem(at: log) }
+
+    let child = try runner.start(
+      Self.tool("/bin/sh", "-c", "echo started; echo oops >&2; exec sleep 30"), output: log)
+    #expect(child.isRunning)
+    #expect(await child.waitForExit(timeout: .milliseconds(300)) == nil)
+
+    child.terminate()
+    #expect(await child.waitForExit() == 128 + SIGTERM)
+    #expect(!child.isRunning)
+    #expect(await child.waitForExit(timeout: .seconds(1)) == 128 + SIGTERM)
+    #expect(try String(contentsOf: log, encoding: .utf8) == "started\noops\n")
+  }
+
+  @Test func startedProcessReportsItsExitCode() async throws {
+    let child = try runner.start(Self.tool("/bin/sh", "-c", "exit 7"), output: nil)
+    #expect(await child.waitForExit() == 7)
+  }
+
+  @Test func interruptSendsSigint() async throws {
+    let child = try runner.start(Self.tool("/bin/sleep", "30"), output: nil)
+    child.interrupt()
+    #expect(await child.waitForExit() == 128 + SIGINT)
+  }
+
+  @Test func commandDescriptionQuotesArgumentsWithSpaces() {
+    let command = ProcessCommand.xcrun(["simctl", "install", "U", "/tmp/My App.app"])
+    #expect(command.description == "xcrun simctl install U '/tmp/My App.app'")
+  }
+}
