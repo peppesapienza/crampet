@@ -6,6 +6,10 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		C7D14A303070A1B200F4E2A9 /* CrampetDriver in Frameworks */ = {isa = PBXBuildFile; productRef = C7D14A313070A1B200F4E2A9 /* CrampetDriver */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		C7D14A103070A1B200F4E2A9 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -43,6 +47,7 @@
 		C7D14A0C3070A1B200F4E2A9 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				C7D14A303070A1B200F4E2A9 /* CrampetDriver in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -104,6 +109,9 @@
 				C7D14A123070A1B200F4E2A9 /* CrampetDriverUITests */,
 			);
 			name = CrampetDriverUITests;
+			packageProductDependencies = (
+				C7D14A313070A1B200F4E2A9 /* CrampetDriver */,
+			);
 			productName = CrampetDriverUITests;
 			productReference = C7D14A0F3070A1B200F4E2A9 /* CrampetDriverUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
@@ -136,6 +144,9 @@
 			);
 			mainGroup = C7D14A013070A1B200F4E2A9;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C7D14A323070A1B200F4E2A9 /* XCLocalSwiftPackageReference "../.." */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C7D14A093070A1B200F4E2A9 /* Products */;
 			projectDirPath = "";
@@ -425,6 +436,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C7D14A323070A1B200F4E2A9 /* XCLocalSwiftPackageReference "../.." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C7D14A313070A1B200F4E2A9 /* CrampetDriver */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CrampetDriver;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = C7D14A023070A1B200F4E2A9 /* Project object */;
 	validationLevel = 1;
