@@ -7,25 +7,26 @@
 
 import SwiftUI
 
+/// Root: the Welcome flow when signed out, the main tabs when signed in.
 struct ContentView: View {
+  @Environment(AppState.self) private var appState
+
   var body: some View {
-    TabView {
-      Tab("Home", systemImage: "house") {
-        Text("Home")
-          .accessibilityIdentifier("tab.home")
+    @Bindable var appState = appState
+    Group {
+      if appState.isLoggedIn {
+        MainTabView()
+      } else {
+        WelcomeView()
       }
-      Tab("Pay", systemImage: "creditcard") {
-        Text("Pay")
-          .accessibilityIdentifier("tab.pay")
-      }
-      Tab("Settings", systemImage: "gear") {
-        Text("Settings")
-          .accessibilityIdentifier("tab.settings")
-      }
+    }
+    .fullScreenCover(isPresented: $appState.showWhatsNew) {
+      WhatsNewView()
     }
   }
 }
 
 #Preview {
   ContentView()
+    .environment(AppState())
 }

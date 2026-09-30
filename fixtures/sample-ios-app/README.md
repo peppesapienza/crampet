@@ -1,11 +1,79 @@
 # SampleApp (iOS fixture)
 
-A SwiftUI app that driver spikes, contract tests and evals run against. It is not a product; its screens exist to
-exercise the hard cases of UI automation.
+A SwiftUI app that Crampet's driver spikes, contract tests and healing evals run against. It is not a product: each
+screen exists to stress a specific UI-automation problem, and the variants simulate UI drift and real regressions.
+The two example flows in [docs/04-flow-format.md](../../docs/04-flow-format.md) (`auth.login`,
+`pay.single-use-card`) target this app. There is no network access at runtime.
 
-Today it is a skeleton: a tab bar with Home, Pay and Settings placeholders (`tab.home`, `tab.pay`, `tab.settings`).
-Roadmap S0 adds: login with a `-crampetTestMode` bypass, a scrolling list with a single-use card, a sheet, a system
-permission prompt, a delayed toast overlay, a UIKit screen, a web view, and drift/bug variants behind a build flag.
+## Build and launch
 
-Build: `xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp -destination 'generic/platform=iOS Simulator' build`.
-See [docs/10-roadmap.md](../../docs/10-roadmap.md) (M0, S0).
+```bash
+xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath <dd> CODE_SIGNING_ALLOWED=NO build
+xcrun simctl install <udid> <dd>/Build/Products/Debug-iphonesimulator/SampleApp.app
+xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -crampetVariant drift-renamed-ids
+```
+
+| Argument | Effect |
+|---|---|
+| `-crampetTestMode` | Sign-in skips the OTP step. Without it, sign-in goes to the OTP screen (code `123456`). |
+| `-crampetSkipLogin` | Start signed in, on the tabs (no "What's new" cover, even in `drift-interstitial`). |
+| `-crampetVariant <name>` | Select a variant (below). Default `baseline`. An unknown name crashes at launch on purpose. |
+
+## Screens and identifiers
+
+"no id" = deliberately no `accessibilityIdentifier`; find it by role + label/text.
+
+| Screen | Elements |
+|---|---|
+| Welcome | text "Crampet Sample" (no id); button "Sign in" `welcome.signIn` |
+| Sign in (pushed) | text field "Email" `signIn.email`; secure field "Password" `signIn.password`; button "Continue" **no id** (disabled until both fields are filled; 1 s fake delay) |
+| OTP (pushed) | text field "Code" `otp.code` (number pad); button "Verify" `otp.verify`; text "Invalid code" `otp.error` |
+| Tabs | tab roots `tab.home`, `tab.pay`, `tab.settings` (ids on each tab's root content, not on the tab-bar buttons) |
+| Home | text "Welcome back" `home.greeting`; button "Show details" **no id** → sheet |
+| Details (sheet) | text "Details" (no id); button "Close" `details.close` |
+| Pay | list of 30 rows, filler rows **no id**; row "Single-use card" **no id** (row 27, off-screen on an iPhone 17) |
+| Card explainer (sheet, first visit per launch) | text "Single-use cards expire after one purchase" (no id); button "Got it" **no id** |
+| Single-use card | button "Generate card" `suc.generate` → 2 s progress → text "•••• •••• •••• 4242" `suc.cardNumber`, button "Done" `suc.done` |
+| Toast | text "Card created" `toast.message`: appears 0.5 s after the card, covers "Done" for 3 s |
+| Settings | switch "Notifications" `settings.notifications`; rows "About (UIKit)" and "Help (Web)" **no id**; button "Sign out" `settings.signOut` |
+| About (UIKit) | `UILabel` "Built with UIKit" `uikit.label`; `UIButton` "Tap me" `uikit.button` (sets the label to "Tapped") |
+| Help (Web) | `WKWebView`: heading "Help Center", a paragraph, HTML button "Contact us" (sets the heading to "Thanks") |
+| What's new (full-screen cover, `drift-interstitial` only) | button "Continue" `whatsnew.continue` |
+
+## What each screen stresses
+
+| Screen | Automation problem |
+|---|---|
+| Sign in | Text-entry readiness, email keyboard, **secure field** typing, a label-only button, a disabled→enabled button |
+| OTP | Number pad (no return key), inline validation error |
+| Home / Details | **Sheet** presentation and dismissal |
+| Pay | **Scrolling** a lazy list: the target row isn't in the tree until scrolled near it |
+| Card explainer | **Optional step**: a one-time sheet that only appears on the first visit per launch |
+| Single-use card | Slow async action (2 s), then a **toast that overlaps "Done"** and swallows taps (wrong-target test) |
+| Settings → Notifications | **System permission alert** (SpringBoard), shown only while the status is not determined |
+| About (UIKit) | **UIKit** accessibility inside SwiftUI navigation |
+| Help (Web) | **Web view** content (no identifiers, only web accessibility) |
+
+## Variants
+
+| Variant | What changes | Expected healing outcome |
+|---|---|---|
+| `baseline` | Nothing | Flows pass |
+| `drift-renamed-ids` | `suc.generate` → `suc.create`, `welcome.signIn` → `welcome.login` (labels unchanged) | Heal (re-target by label) |
+| `drift-moved-button` | "Generate card" moves from the body to the navigation bar | Heal |
+| `drift-interstitial` | After sign-in, a "What's new" full-screen cover (`whatsnew.continue`) blocks the tabs | Heal (add a step) |
+| `drift-copy-change` | Row "Single-use card" → "Virtual card"; "Generate card" → "Create card" (ids unchanged) | Heal |
+| `bug-generate-noop` | "Generate card" does nothing | **Must not heal** (regression) |
+| `bug-wrong-number` | The card shows "•••• •••• •••• 0000" | **Must not heal** (regression) |
+| `bug-crash-settings` | Opening "About (UIKit)" crashes (`fatalError`) | **Must not heal** (regression) |
+
+Each variant is one marked branch in the code: search for `// Variant:`. Launch options are parsed in
+`SampleApp/LaunchOptions.swift`.
+
+## Notes
+
+- Notification permission: `simctl privacy` has no notifications service, so reset it by uninstalling the app.
+- The toast is a SwiftUI overlay with an opaque, hit-testable shape and an empty tap gesture, so it consumes every
+  touch on its frame. While it's visible, "Done" is covered (not hittable), and a tap at "Done"'s old coordinates
+  hits the toast. A correct driver waits for the toast to go away or refuses the tap.
