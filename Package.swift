@@ -60,6 +60,7 @@ let package = Package(
     .module("Healing"),
     .module("Projects"),
     .module("Device"),
+    .module("DeviceIOS"),
     .module("Driver"),
     .executable(name: "crampet", targets: ["crampet"]),
   ],
