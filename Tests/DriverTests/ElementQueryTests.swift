@@ -44,4 +44,18 @@ struct ElementQueryTests {
     let query = ElementQuery.identifier("row").label("Card").text("Visa").type(.cell).index(1)
     #expect(try decode(json(query)) == query)
   }
+
+  @Test func describesOnlyTheSetFilters() {
+    #expect(
+      ElementQuery.identifier("does.not.exist").description == #"identifier="does.not.exist""#)
+    #expect(ElementQuery.label("Pay").type(.button).description == #"type=button label="Pay""#)
+    #expect(
+      ElementQuery.identifier("row").label("Card").index(1).description
+        == #"identifier="row" label="Card" index=1"#)
+  }
+
+  @Test func rectDescriptionRoundsToATenthOfAPoint() {
+    let rect = Rect(x: 152.66666, y: 498.33333, width: 96.66666, height: 20.33333)
+    #expect(rect.description == "(152.7, 498.3, 96.7×20.3)")
+  }
 }

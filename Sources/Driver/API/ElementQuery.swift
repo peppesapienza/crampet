@@ -10,7 +10,7 @@
 /// .label("Pay").type(.button)
 /// .identifier("row").label("Single-use card").index(1)
 /// ```
-public struct ElementQuery: Codable, Sendable, Hashable {
+public struct ElementQuery: Codable, Sendable, Hashable, CustomStringConvertible {
   /// Echoed from the snapshot node, never invented by the host.
   public private(set) var elementType: ElementType?
   public private(set) var identifier: String?
@@ -19,6 +19,19 @@ public struct ElementQuery: Codable, Sendable, Hashable {
   public private(set) var text: String?
   /// Zero-based, in tree order.
   public private(set) var index: Int?
+
+  /// The set filters, e.g. `type=button label="Pay"` or `identifier="row" index=1`.
+  public var description: String {
+    [
+      elementType.map { "type=\($0)" },
+      identifier.map { "identifier=\"\($0)\"" },
+      label.map { "label=\"\($0)\"" },
+      text.map { "text=\"\($0)\"" },
+      index.map { "index=\($0)" },
+    ]
+    .compactMap { $0 }
+    .joined(separator: " ")
+  }
 
   private enum CodingKeys: String, CodingKey {
     case elementType, identifier, label, text, index
