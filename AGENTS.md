@@ -20,7 +20,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Phase: M0 spikes (2026-09-29).** Everything builds; most modules are still empty shells.
   Real code so far: `CrampetError` (Primitives), the `Driver` module (wire API + driver-side server), CrampetDriver
   slice 1 (`health`, `snapshot`, `act(.tap)`), the fixture app, and spike S1 ([docs/spikes/01-driver.md](docs/spikes/01-driver.md)).
-  - DeviceIOS slice 1 (2026-09-30): `ProcessRunner`, `Xcode`, `Simctl` + `SimctlLifecycle` (the Device context's
+  - DeviceIOS slice 1 (2026-09-30): `ProcessRunner`, `Xcode`, `SimctlLifecycle` (the Device context's
     `DeviceLifecycle` port), `DriverClient`, `DriverBuild` (cached) and `DriverProcess`; E2E-tested on a simulator.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
@@ -113,6 +113,15 @@ docs/                            design docs + ADRs (docs/adr/)
   `DriverRouter`, whose handlers drive XCTest on the main thread).
 - `let` by default; `var` only when mutation is actually needed. Wire types and other value types use `public let`;
   types with builder-style modifiers (copy-and-modify, e.g. `ElementQuery`) use `public private(set) var`.
+- Prefer static types; erase on purpose. Parameters and opaque returns use `some P`; a type whose dependency is fixed
+  for the instance's lifetime is generic over it (`SimctlLifecycle<Runner: ProcessRunning>`, with a constrained
+  `extension … where Runner == ProcessRunner` for the default init). Use `any P` only at real erasure points:
+  heterogeneous collections, values chosen at runtime (e.g. `Engine` holding `any DeviceLifecycle`), returns whose
+  concrete type varies, and signatures the standard library fixes (`any Error`, `any Decoder`).
+- Behaviour lives on the type it's about: prefer methods, computed properties, conversion initializers
+  (`DeviceState(simctl:)`), `description` and extensions (including on collections, `extension [DeviceInfo]`) over
+  static or free helpers that take the value as their first argument. Adapter-specific extensions on domain or
+  Foundation types stay `fileprivate`/`internal` in the adapter; avoid names that shadow standard-library members.
 - Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK, swift-subprocess (DeviceIOS only). Any new dependency needs a line in the relevant ADR.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.

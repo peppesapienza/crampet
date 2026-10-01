@@ -27,7 +27,7 @@ struct DriverSpike {
     let options = Options(CommandLine.arguments)
     stepDelay = .milliseconds(options.stepDelayMs)
     let runner = ProcessRunner()
-    let lifecycle = SimctlLifecycle(simctl: Simctl(runner: runner))
+    let lifecycle = SimctlLifecycle(runner: runner)
 
     let device = try await lifecycle.boot(DeviceSpec(name: options.deviceName))
     narrate("▸ Simulator \(options.deviceName) (\(device))")
@@ -100,11 +100,11 @@ struct DriverSpike {
     }
     let nodes = snapshot.app.flattened
     out("## Snapshot (Home, 10 runs)\n")
-    out("- Round trip: \(stats(roundTrips)); inside the driver: \(stats(driverTimes))")
+    out("- Round trip: \(roundTrips.latencyStats); inside the driver: \(driverTimes.latencyStats)")
     out(
       "- Nodes: \(nodes.count); with identifier: \(nodes.filter { $0.identifier != nil }.count)")
     out("- Identifiers: \(nodes.compactMap(\.identifier).sorted().joined(separator: ", "))")
-    out("- Element types: \(histogram(nodes.map(\.elementType.rawValue)))")
+    out("- Element types: \(nodes.map(\.elementType.rawValue).histogram)")
     for id in ["tab.home", "home.greeting"] {
       out("- `\(id)` present: \(snapshot.app.first { $0.identifier == id } != nil)")
     }
@@ -126,8 +126,10 @@ struct DriverSpike {
     }
     let byTarget = Dictionary(grouping: taps, by: \.0)
     for (target, results) in byTarget.sorted(by: { $0.key < $1.key }) {
-      let methods = histogram(results.map(\.1.method.rawValue))
-      out("- \(target): \(stats(results.map(\.1.durationMs))) in the driver; methods: \(methods)")
+      let methods = results.map(\.1.method.rawValue).histogram
+      out(
+        "- \(target): \(results.map(\.1.durationMs).latencyStats) in the driver; methods: \(methods)"
+      )
     }
     out()
 
@@ -297,19 +299,25 @@ extension Duration {
   var ms: Int { Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000) }
 }
 
-func stats(_ values: [Int]) -> String {
-  let sorted = values.sorted()
-  guard !sorted.isEmpty else { return "n/a" }
-  let median = sorted[sorted.count / 2]
-  let p90 = sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.9))]
-  return "median \(median) ms, p90 \(p90) ms, max \(sorted.last!) ms"
+extension [Int] {
+  /// Millisecond samples as `median … ms, p90 … ms, max … ms`.
+  var latencyStats: String {
+    let sorted = sorted()
+    guard let max = sorted.last else { return "n/a" }
+    let median = sorted[sorted.count / 2]
+    let p90 = sorted[Swift.min(sorted.count - 1, Int(Double(sorted.count) * 0.9))]
+    return "median \(median) ms, p90 \(p90) ms, max \(max) ms"
+  }
 }
 
-func histogram(_ values: [String]) -> String {
-  let counts: [(value: String, count: Int)] = Dictionary(grouping: values, by: { $0 })
-    .map { (value: $0.key, count: $0.value.count) }
-  let ordered = counts.sorted { lhs, rhs in
-    lhs.count == rhs.count ? lhs.value < rhs.value : lhs.count > rhs.count
+extension [String] {
+  /// Occurrences, most frequent first: `button×12, staticText×5`.
+  var histogram: String {
+    let counts: [(value: String, count: Int)] = Dictionary(grouping: self, by: { $0 })
+      .map { (value: $0.key, count: $0.value.count) }
+    let ordered = counts.sorted { lhs, rhs in
+      lhs.count == rhs.count ? lhs.value < rhs.value : lhs.count > rhs.count
+    }
+    return ordered.map { "\($0.value)×\($0.count)" }.joined(separator: ", ")
   }
-  return ordered.map { "\($0.value)×\($0.count)" }.joined(separator: ", ")
 }

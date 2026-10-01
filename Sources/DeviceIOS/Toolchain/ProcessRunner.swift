@@ -59,16 +59,19 @@ public struct ProcessOutput: Hashable, Sendable {
 
   /// `PROCESS_FAILED` with the command, status and the tail of its output.
   public var failure: CrampetError {
-    let detail = Self.tail(stderr.isEmpty ? stdout : stderr)
+    let detail = (stderr.isEmpty ? stdout : stderr).tailText()
     return CrampetError(
       code: .processFailed,
       message: "`\(command)` exited with status \(exitCode)" + (detail.isEmpty ? "" : ": \(detail)")
     )
   }
+}
 
-  static func tail(_ data: Data, maxLength: Int = 2000) -> String {
-    let text = String(decoding: data.suffix(maxLength), as: UTF8.self)
-    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+extension Data {
+  /// The last `maxLength` bytes as trimmed UTF-8 text, for error messages.
+  func tailText(maxLength: Int = 2000) -> String {
+    String(decoding: suffix(maxLength), as: UTF8.self)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }
 
@@ -220,7 +223,7 @@ final class SubprocessChild: RunningProcess {
   static func start(_ command: ProcessCommand, _ configuration: Configuration, log: URL?)
     async throws -> SubprocessChild
   {
-    let output = try log.map(Self.openForWriting)
+    let output = try log.map(FileHandle.init(truncatingForWritingTo:))
     let (pending, signals) = AsyncStream.makeStream(of: Signal.self)
     let (spawned, spawn) = AsyncThrowingStream.makeStream(of: Int32.self)
     let exit = ExitSignal()
@@ -278,12 +281,15 @@ final class SubprocessChild: RunningProcess {
   private func send(_ signal: Signal) {
     if isRunning { signals.yield(signal) }
   }
+}
 
-  private static func openForWriting(_ url: URL) throws -> FileHandle {
+extension FileHandle {
+  /// Creates (or truncates) the file at `url` and opens it for writing.
+  fileprivate convenience init(truncatingForWritingTo url: URL) throws {
     guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
       throw CrampetError(code: .processFailed, message: "Can't create output file \(url.path)")
     }
-    return try FileHandle(forWritingTo: url)
+    try self.init(forWritingTo: url)
   }
 }
 
@@ -380,8 +386,4 @@ final class ExitSignal: Sendable {
     waiter?.timer?.cancel()
     waiter?.continuation.resume(returning: code)
   }
-}
-
-extension String {
-  var nilIfEmpty: String? { isEmpty ? nil : self }
 }

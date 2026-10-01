@@ -18,7 +18,7 @@ public struct Xcode: Hashable, Sendable {
 
   /// Asks `xcode-select -p` and `xcodebuild -version`. Throws `TOOLCHAIN_MISSING` when either fails
   /// (no Xcode, or only the Command Line Tools selected).
-  public static func current(runner: any ProcessRunning = ProcessRunner()) async throws -> Xcode {
+  public static func current(runner: some ProcessRunning = ProcessRunner()) async throws -> Xcode {
     let select = try await toolOutput(
       runner, ProcessCommand(URL(filePath: "/usr/bin/xcode-select"), ["-p"]))
     let developerDirectory = URL(
@@ -59,7 +59,7 @@ public struct Xcode: Hashable, Sendable {
     return candidates.first(where: fileExists)
   }
 
-  private static func toolOutput(_ runner: any ProcessRunning, _ command: ProcessCommand)
+  private static func toolOutput(_ runner: some ProcessRunning, _ command: ProcessCommand)
     async throws -> String
   {
     do {

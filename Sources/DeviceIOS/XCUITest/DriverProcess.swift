@@ -13,7 +13,7 @@ import Foundation
 ///
 /// The simulator must be booted. Calls are serialised by the actor, but `start()` and `stop()`
 /// suspend, so callers shouldn't race them against each other.
-public actor DriverProcess {
+public actor DriverProcess<Runner: ProcessRunning> {
   public enum State: Hashable, Sendable {
     case idle
     case starting
@@ -27,7 +27,7 @@ public actor DriverProcess {
   public nonisolated let device: DeviceID
   public nonisolated let log: URL
   public nonisolated let startTimeout: Duration
-  private let runner: any ProcessRunning
+  private let runner: Runner
   private let pollInterval: Duration
 
   public private(set) var state = State.idle
@@ -46,7 +46,7 @@ public actor DriverProcess {
     xctestrun: URL,
     device: DeviceID,
     log: URL,
-    runner: any ProcessRunning = ProcessRunner(),
+    runner: Runner,
     startTimeout: Duration = .seconds(60),
     pollInterval: Duration = .milliseconds(250)
   ) {
@@ -95,7 +95,7 @@ public actor DriverProcess {
       _ = try? await client.send(.shutdown, timeout: .seconds(5))
       if await child.waitForExit(timeout: .seconds(15)) != nil { return }
     }
-    await Self.kill(child)
+    await child.stopEscalating()
   }
 
   /// `stop()` then `start()`.
@@ -155,14 +155,14 @@ public actor DriverProcess {
     } catch {
       if child.isRunning {
         state = .stopped
-        await Self.kill(child)
+        await child.stopEscalating()
       }
       if self.generation == generation { self.child = nil }
       throw error
     }
   }
 
-  private func waitUntilHealthy(_ client: DriverClient, _ child: any RunningProcess) async throws
+  private func waitUntilHealthy(_ client: DriverClient, _ child: some RunningProcess) async throws
     -> HealthInfo
   {
     let deadline = ContinuousClock.now + startTimeout
@@ -208,16 +208,6 @@ public actor DriverProcess {
 
   // MARK: Helpers
 
-  /// SIGINT (lets xcodebuild wind the test run down), then SIGTERM, then SIGKILL.
-  private static func kill(_ child: any RunningProcess) async {
-    child.interrupt()
-    if await child.waitForExit(timeout: .seconds(10)) != nil { return }
-    child.terminate()
-    if await child.waitForExit(timeout: .seconds(5)) != nil { return }
-    child.kill()
-    _ = await child.waitForExit()
-  }
-
   private func logHint() -> String {
     let data = (try? Data(contentsOf: log)) ?? Data()
     let tail = String(decoding: data.suffix(4000), as: UTF8.self)
@@ -228,6 +218,33 @@ public actor DriverProcess {
   private static func randomToken() -> String {
     var generator = SystemRandomNumberGenerator()
     return (0..<4).map { _ in String(generator.next() as UInt64, radix: 16) }.joined()
+  }
+}
+
+extension DriverProcess where Runner == ProcessRunner {
+  public init(
+    xctestrun: URL,
+    device: DeviceID,
+    log: URL,
+    startTimeout: Duration = .seconds(60),
+    pollInterval: Duration = .milliseconds(250)
+  ) {
+    self.init(
+      xctestrun: xctestrun, device: device, log: log, runner: ProcessRunner(),
+      startTimeout: startTimeout, pollInterval: pollInterval)
+  }
+}
+
+extension RunningProcess {
+  /// SIGINT (lets xcodebuild wind the test run down), then SIGTERM, then SIGKILL; returns once the
+  /// process has exited.
+  fileprivate func stopEscalating() async {
+    interrupt()
+    if await waitForExit(timeout: .seconds(10)) != nil { return }
+    terminate()
+    if await waitForExit(timeout: .seconds(5)) != nil { return }
+    kill()
+    _ = await waitForExit()
   }
 }
 

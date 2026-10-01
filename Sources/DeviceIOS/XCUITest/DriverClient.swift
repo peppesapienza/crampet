@@ -51,7 +51,7 @@ public struct DriverClient: Sendable {
   ) async throws -> C.Result {
     var request = URLRequest(url: baseURL.appending(path: C.path))
     request.httpMethod = C.method.rawValue
-    request.timeoutInterval = Self.seconds(timeout ?? self.timeout)
+    request.timeoutInterval = (timeout ?? self.timeout).timeInterval
     if let token {
       request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     }
@@ -77,7 +77,7 @@ public struct DriverClient: Sendable {
       throw CrampetError(
         code: .driverProtocolMismatch,
         message: "\(C.method.rawValue) \(C.path) answered HTTP \(status) with an unexpected body: "
-          + ProcessOutput.tail(data, maxLength: 500)
+          + data.tailText(maxLength: 500)
       )
     }
     do {
@@ -109,10 +109,12 @@ public struct DriverClient: Sendable {
       message: "Can't reach the driver for \(what): \(error.localizedDescription)"
     )
   }
+}
 
-  private static func seconds(_ duration: Duration) -> TimeInterval {
-    let (seconds, attoseconds) = duration.components
-    return TimeInterval(seconds) + TimeInterval(attoseconds) / 1e18
+extension Duration {
+  /// For Foundation APIs that take seconds as a `TimeInterval`.
+  fileprivate var timeInterval: TimeInterval {
+    TimeInterval(components.seconds) + TimeInterval(components.attoseconds) / 1e18
   }
 }
 

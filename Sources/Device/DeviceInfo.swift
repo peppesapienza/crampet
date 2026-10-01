@@ -124,7 +124,7 @@ public struct DeviceInfo: Hashable, Codable, Sendable {
 }
 
 /// Which device a session wants: an explicit id, or a model name with an optional OS version.
-public struct DeviceSpec: Hashable, Codable, Sendable {
+public struct DeviceSpec: Hashable, Codable, Sendable, CustomStringConvertible {
   public let id: DeviceID?
   public let name: String?
   public let osVersion: OSVersion?
@@ -140,6 +140,13 @@ public struct DeviceSpec: Hashable, Codable, Sendable {
     self.id = id
     self.name = nil
     self.osVersion = nil
+  }
+
+  /// For messages: `id <udid>`, `"iPhone 17"` or `"iPhone 17" on OS 26`.
+  public var description: String {
+    if let id { return "id \(id)" }
+    let name = "\"\(name ?? "")\""
+    return osVersion.map { "\(name) on OS \($0)" } ?? name
   }
 
   /// Picks the device to use, or `nil` when none matches.

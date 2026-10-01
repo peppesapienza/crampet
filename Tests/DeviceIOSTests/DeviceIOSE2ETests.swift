@@ -20,7 +20,7 @@ struct DeviceIOSE2ETests {
   func driverServesTheFixtureApp() async throws {
     let clock = ContinuousClock()
     let runner = ProcessRunner()
-    let lifecycle = SimctlLifecycle(simctl: Simctl(runner: runner))
+    let lifecycle = SimctlLifecycle(runner: runner)
 
     var start = clock.now
     let device = try await lifecycle.boot(DeviceSpec(name: "iPhone 17"))
@@ -62,7 +62,7 @@ struct DeviceIOSE2ETests {
       var found = false
       while !found, clock.now < deadline {
         let snapshot = try await client.send(.snapshot, SnapshotPayload(appId: Self.appID))
-        found = Self.contains(snapshot.app) { $0.identifier == "home.greeting" }
+        found = snapshot.app.contains { $0.identifier == "home.greeting" }
         if !found { try await Task.sleep(for: .milliseconds(250)) }
       }
       #expect(found, "home.greeting in the snapshot")
@@ -95,8 +95,11 @@ struct DeviceIOSE2ETests {
       timeout: .seconds(900))
     return derivedData.appending(path: products)
   }
+}
 
-  static func contains(_ node: RawNode, where predicate: (RawNode) -> Bool) -> Bool {
-    predicate(node) || node.children.contains { contains($0, where: predicate) }
+extension RawNode {
+  /// Whether this node or any descendant satisfies `predicate`.
+  fileprivate func contains(where predicate: (RawNode) -> Bool) -> Bool {
+    predicate(self) || children.contains { $0.contains(where: predicate) }
   }
 }

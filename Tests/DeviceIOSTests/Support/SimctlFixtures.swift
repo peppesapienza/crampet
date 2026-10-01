@@ -57,31 +57,4 @@ enum SimctlFixtures {
       }
     }
     """#
-
-  static let runtimes = #"""
-    {
-      "runtimes": [
-        {
-          "isAvailable": true,
-          "version": "26.5",
-          "isInternal": false,
-          "buildversion": "23F77",
-          "supportedArchitectures": ["arm64"],
-          "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
-          "platform": "iOS",
-          "name": "iOS 26.5"
-        },
-        {
-          "isAvailable": true,
-          "version": "27.0",
-          "isInternal": false,
-          "buildversion": "24A5408d",
-          "supportedArchitectures": ["arm64"],
-          "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
-          "platform": "iOS",
-          "name": "iOS 27.0"
-        }
-      ]
-    }
-    """#
 }

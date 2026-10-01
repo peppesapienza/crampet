@@ -17,7 +17,7 @@ import Foundation
 /// Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself), and
 /// it is moved into place atomically, so a crashed or concurrent build never leaves a half-written
 /// entry.
-public struct DriverBuild: Sendable {
+public struct DriverBuild<Runner: ProcessRunning>: Sendable {
   public struct Product: Hashable, Sendable {
     public let xctestrun: URL
     public let cacheKey: String
@@ -28,7 +28,7 @@ public struct DriverBuild: Sendable {
   /// Repo-shaped root containing `drivers/ios` and `Sources/Driver` (and `Package.swift`).
   public let sourceRoot: URL
   public let cacheRoot: URL
-  public let runner: any ProcessRunning
+  public let runner: Runner
   public let timeout: Duration
 
   /// `~/Library/Application Support/Crampet/drivers/ios`.
@@ -39,8 +39,8 @@ public struct DriverBuild: Sendable {
 
   public init(
     sourceRoot: URL,
-    cacheRoot: URL = DriverBuild.defaultCacheRoot,
-    runner: any ProcessRunning = ProcessRunner(),
+    cacheRoot: URL = defaultCacheRoot,
+    runner: Runner,
     timeout: Duration = .seconds(1200)
   ) {
     self.sourceRoot = sourceRoot
@@ -137,7 +137,7 @@ public struct DriverBuild: Sendable {
         guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
           file.lastPathComponent != ".DS_Store", file.pathExtension != "md"
         else { continue }
-        paths.append(directory + "/" + Self.relativePath(of: file, in: url))
+        paths.append(directory + "/" + file.path(relativeTo: url))
       }
     }
 
@@ -151,17 +151,29 @@ public struct DriverBuild: Sendable {
     return hasher.finalize().map { String(format: "%02x", $0) }.joined()
   }
 
-  private static func relativePath(of file: URL, in directory: URL) -> String {
-    let base = directory.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-    let full = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-    return full.dropFirst(base.count).joined(separator: "/")
-  }
-
   private static func xctestrun(in entry: URL) -> URL? {
     let products = entry.appending(path: "Products", directoryHint: .isDirectory)
     let names = (try? FileManager.default.contentsOfDirectory(atPath: products.path)) ?? []
     return names.filter { $0.hasSuffix(".xctestrun") }.sorted().first.map {
       products.appending(path: $0)
     }
+  }
+}
+
+extension DriverBuild where Runner == ProcessRunner {
+  public init(
+    sourceRoot: URL, cacheRoot: URL = defaultCacheRoot, timeout: Duration = .seconds(1200)
+  ) {
+    self.init(
+      sourceRoot: sourceRoot, cacheRoot: cacheRoot, runner: ProcessRunner(), timeout: timeout)
+  }
+}
+
+extension URL {
+  /// The path below `directory`, which must contain this file: `CrampetDriverUITests/Foo.swift`.
+  fileprivate func path(relativeTo directory: URL) -> String {
+    let base = directory.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+    let full = standardizedFileURL.resolvingSymlinksInPath().pathComponents
+    return full.dropFirst(base.count).joined(separator: "/")
   }
 }

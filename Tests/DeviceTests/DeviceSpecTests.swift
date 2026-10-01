@@ -93,4 +93,12 @@ struct DeviceSpecTests {
     let devices = [Self.device("B"), Self.device("A")]
     #expect(DeviceSpec(name: "iPhone 17").select(from: devices)?.id == DeviceID("A"))
   }
+
+  @Test func describesItselfForMessages() {
+    #expect(DeviceSpec(id: DeviceID("ABC")).description == "id ABC")
+    #expect(DeviceSpec(name: "iPhone 17").description == #""iPhone 17""#)
+    #expect(
+      DeviceSpec(name: "iPhone 17", osVersion: OSVersion("26")).description
+        == #""iPhone 17" on OS 26"#)
+  }
 }

@@ -6,32 +6,29 @@ import Testing
 @testable import CrampetDeviceIOS
 
 struct SimctlTests {
+  static let device = DeviceID("U")
+
   // MARK: Decoding
 
-  @Test func decodesDevicesWithTheirRuntime() throws {
-    let devices = try Simctl.decodeDevices(Data(SimctlFixtures.devices.utf8))
-    #expect(devices.count == 5)
+  @Test func decodesIOSDevicesWithTheirRuntime() throws {
+    let devices = try [DeviceInfo](simctlList: Data(SimctlFixtures.devices.utf8))
+    #expect(devices.count == 4)
+    #expect(devices.allSatisfy { $0.osName == "iOS" })
 
-    let booted = try #require(devices.first { $0.udid == SimctlFixtures.bootedIPhone17 })
+    let booted = try #require(devices.first { $0.id == DeviceID(SimctlFixtures.bootedIPhone17) })
     #expect(booted.name == "iPhone 17")
-    #expect(booted.state == "Booted")
-    #expect(booted.deviceState == .booted)
+    #expect(booted.state == .booted)
     #expect(booted.isAvailable)
-    #expect(booted.deviceTypeIdentifier == "com.apple.CoreSimulator.SimDeviceType.iPhone-17")
-    #expect(booted.runtime?.osName == "iOS")
-    #expect(booted.runtime?.version == OSVersion("27.0"))
-
-    let watch = try #require(devices.first { $0.name.hasPrefix("Apple Watch") })
-    #expect(!watch.isAvailable)
-    #expect(watch.runtime?.osName == "watchOS")
+    #expect(booted.osVersion == OSVersion("27.0"))
+    #expect(!devices.contains { $0.name.hasPrefix("Apple Watch") })
   }
 
-  @Test func decodesRuntimes() throws {
-    let runtimes = try Simctl.decodeRuntimes(Data(SimctlFixtures.runtimes.utf8))
-    #expect(runtimes.map(\.version) == ["26.5", "27.0"])
-    #expect(runtimes[1].buildVersion == "24A5408d")
-    #expect(runtimes[1].platform == "iOS")
-    #expect(runtimes[1].name == "iOS 27.0")
+  @Test func mapsSimctlStates() {
+    #expect(DeviceState(simctl: "Booted") == .booted)
+    #expect(DeviceState(simctl: "Booting") == .booting)
+    #expect(DeviceState(simctl: "Shutdown") == .shutdown)
+    #expect(DeviceState(simctl: "Shutting Down") == .shuttingDown)
+    #expect(DeviceState(simctl: "Creating") == .unknown)
   }
 
   @Test(arguments: [
@@ -41,19 +38,19 @@ struct SimctlTests {
     ("com.apple.CoreSimulator.SimRuntime.xrOS-2-0", "xrOS", "2.0"),
   ])
   func parsesRuntimeIdentifiers(identifier: String, osName: String, version: String) throws {
-    let parsed = try #require(SimRuntime.parse(identifier: identifier))
-    #expect(parsed.osName == osName)
-    #expect(parsed.version == OSVersion(version))
+    let runtime = try #require(SimRuntime(identifier: identifier))
+    #expect(runtime.osName == osName)
+    #expect(runtime.version == OSVersion(version))
   }
 
   @Test func rejectsMalformedRuntimeIdentifiers() {
-    #expect(SimRuntime.parse(identifier: "com.apple.CoreSimulator.SimRuntime.iOS") == nil)
-    #expect(SimRuntime.parse(identifier: "iOS-beta") == nil)
+    #expect(SimRuntime(identifier: "com.apple.CoreSimulator.SimRuntime.iOS") == nil)
+    #expect(SimRuntime(identifier: "iOS-beta") == nil)
   }
 
   @Test func undecodableListIsAnInternalError() async {
     let runner = FakeProcessRunner { _ in .init(stdout: "not json") }
-    await #expect { try await Simctl(runner: runner).devices() } throws: {
+    await #expect { try await SimctlLifecycle(runner: runner).list() } throws: {
       ($0 as? CrampetError)?.code == .internal
     }
   }
@@ -61,17 +58,16 @@ struct SimctlTests {
   // MARK: Command construction
 
   @Test func launchPassesArgumentsAndPrefixesTheEnvironment() async throws {
-    let runner = FakeProcessRunner { _ in .init(stdout: "dev.crampet.fixtures.sampleapp: 12345\n") }
-    let pid = try await Simctl(runner: runner).launch(
-      "dev.crampet.fixtures.sampleapp", on: "UDID", arguments: ["-crampetSkipLogin"],
+    let runner = FakeProcessRunner()
+    try await SimctlLifecycle(runner: runner).launch(
+      "dev.crampet.fixtures.sampleapp", on: Self.device, arguments: ["-crampetSkipLogin"],
       environment: ["CRAMPET_SEED": "42"])
 
-    #expect(pid == 12345)
     let command = try #require(runner.commands.first)
     #expect(command.executable.path == "/usr/bin/xcrun")
     #expect(
       command.arguments == [
-        "simctl", "launch", "--terminate-running-process", "UDID",
+        "simctl", "launch", "--terminate-running-process", "U",
         "dev.crampet.fixtures.sampleapp", "-crampetSkipLogin",
       ])
     #expect(command.environment == ["SIMCTL_CHILD_CRAMPET_SEED": "42"])
@@ -79,14 +75,13 @@ struct SimctlTests {
 
   @Test func simpleCommands() async throws {
     let runner = FakeProcessRunner()
-    let simctl = Simctl(runner: runner)
-    try await simctl.install(URL(filePath: "/tmp/My App.app"), on: "U")
-    try await simctl.uninstall("com.example", on: "U")
-    try await simctl.terminate("com.example", on: "U")
-    try await simctl.openURL(URL(string: "sample://pay?amount=5")!, on: "U")
-    try await simctl.shutdown("U")
-    try await simctl.waitUntilBooted("U")
-    _ = try await simctl.screenshot(on: "U")
+    let lifecycle = SimctlLifecycle(runner: runner)
+    try await lifecycle.install(URL(filePath: "/tmp/My App.app"), on: Self.device)
+    try await lifecycle.uninstall("com.example", on: Self.device)
+    try await lifecycle.terminate("com.example", on: Self.device)
+    try await lifecycle.openURL(URL(string: "sample://pay?amount=5")!, on: Self.device)
+    try await lifecycle.shutdown(Self.device)
+    _ = try await lifecycle.screenshot(on: Self.device)
 
     #expect(
       runner.xcrunArguments == [
@@ -95,31 +90,36 @@ struct SimctlTests {
         ["simctl", "terminate", "U", "com.example"],
         ["simctl", "openurl", "U", "sample://pay?amount=5"],
         ["simctl", "shutdown", "U"],
-        ["simctl", "bootstatus", "U", "-b"],
         ["simctl", "io", "U", "screenshot", "--type=png", "-"],
       ])
   }
 
   @Test func screenshotReturnsStdout() async throws {
     let runner = FakeProcessRunner { _ in .init(stdout: "PNG") }
-    #expect(try await Simctl(runner: runner).screenshot(on: "U") == Data("PNG".utf8))
+    #expect(
+      try await SimctlLifecycle(runner: runner).screenshot(on: Self.device) == Data("PNG".utf8))
   }
 
   @Test func idempotentCommandsTolerateTheirNoOpErrors() async throws {
     let runner = FakeProcessRunner { command in
       switch command.arguments[1] {
+      case "list":
+        .init(stdout: SimctlFixtures.devices)
       case "boot":
         .init(exitCode: 149, stderr: "Unable to boot device in current state: Booted")
+      case "bootstatus":
+        .init()
       case "shutdown":
         .init(exitCode: 149, stderr: "Unable to shutdown device in current state: Shutdown")
       default:
         .init(exitCode: 3, stderr: "found nothing to terminate")
       }
     }
-    let simctl = Simctl(runner: runner)
-    try await simctl.boot("U")
-    try await simctl.shutdown("U")
-    try await simctl.terminate("com.example", on: "U")
+    let lifecycle = SimctlLifecycle(runner: runner)
+    // Listed as shut down, but already booted by the time `boot` runs.
+    _ = try await lifecycle.boot(DeviceSpec(id: DeviceID(SimctlFixtures.iPhone17OnIOS26)))
+    try await lifecycle.shutdown(Self.device)
+    try await lifecycle.terminate("com.example", on: Self.device)
   }
 
   @Test func otherFailuresThrowProcessFailedWithSimctlsMessage() async throws {
@@ -127,17 +127,17 @@ struct SimctlTests {
       .init(exitCode: 149, stderr: "Invalid device: NOPE")
     }
     let error = await #expect(throws: CrampetError.self) {
-      try await Simctl(runner: runner).boot("NOPE")
+      try await SimctlLifecycle(runner: runner).shutdown(DeviceID("NOPE"))
     }
     #expect(error?.code == .processFailed)
     #expect(error?.message.contains("Invalid device: NOPE") == true)
-    #expect(error?.message.contains("simctl boot NOPE") == true)
+    #expect(error?.message.contains("simctl shutdown NOPE") == true)
   }
 
   // MARK: SimctlLifecycle
 
   @Test func listKeepsIOSDevicesOnly() async throws {
-    let lifecycle = SimctlLifecycle(simctl: Simctl(runner: Self.listingRunner()))
+    let lifecycle = SimctlLifecycle(runner: Self.listingRunner())
     let devices = try await lifecycle.list()
     #expect(devices.count == 4)
     #expect(devices.allSatisfy { $0.osName == "iOS" })
@@ -146,7 +146,7 @@ struct SimctlTests {
 
   @Test func bootPrefersTheBootedDeviceAndOnlyWaits() async throws {
     let runner = Self.listingRunner()
-    let id = try await SimctlLifecycle(simctl: Simctl(runner: runner)).boot(
+    let id = try await SimctlLifecycle(runner: runner).boot(
       DeviceSpec(name: "iPhone 17"))
 
     #expect(id == DeviceID(SimctlFixtures.bootedIPhone17))
@@ -159,7 +159,7 @@ struct SimctlTests {
 
   @Test func bootHonoursTheOSVersionAndBootsAShutDownDevice() async throws {
     let runner = Self.listingRunner()
-    let id = try await SimctlLifecycle(simctl: Simctl(runner: runner)).boot(
+    let id = try await SimctlLifecycle(runner: runner).boot(
       DeviceSpec(name: "iPhone 17", osVersion: OSVersion("26")))
 
     #expect(id == DeviceID(SimctlFixtures.iPhone17OnIOS26))
@@ -171,7 +171,7 @@ struct SimctlTests {
   }
 
   @Test func bootWithoutAMatchIsDeviceNotFound() async throws {
-    let lifecycle = SimctlLifecycle(simctl: Simctl(runner: Self.listingRunner()))
+    let lifecycle = SimctlLifecycle(runner: Self.listingRunner())
     let error = await #expect(throws: CrampetError.self) {
       try await lifecycle.boot(DeviceSpec(name: "iPhone 16"))  // exists, but unavailable
     }

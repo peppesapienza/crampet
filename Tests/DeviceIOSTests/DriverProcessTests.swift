@@ -13,7 +13,7 @@ struct DriverProcessTests {
   let log = FileManager.default.temporaryDirectory.appending(path: "crampet-driver-\(UUID()).log")
 
   func makeProcess(_ runner: FakeProcessRunner, startTimeout: Duration = .seconds(10))
-    -> DriverProcess
+    -> DriverProcess<FakeProcessRunner>
   {
     DriverProcess(
       xctestrun: URL(filePath: "/cache/Products/CrampetDriver.xctestrun"),
