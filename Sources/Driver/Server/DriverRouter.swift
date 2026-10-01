@@ -39,7 +39,7 @@ public final class DriverRouter {
   ) async -> Result<Data, DriverError> {
     do throws(DriverError) {
       let payload = try request.payload(as: P.self)
-      return .success(encode(DriverResponse.success(try await body(payload))))
+      return .success(DriverResponse.success(try await body(payload)).encoded)
     } catch {
       return .failure(error)
     }
@@ -53,7 +53,7 @@ public final class DriverRouter {
       return HTTPResponse(status: 200, body: body)
     } catch {
       return HTTPResponse(
-        status: error.code.httpStatus, body: encode(DriverResponse<EmptyPayload>.failure(error)))
+        status: error.code.httpStatus, body: DriverResponse<EmptyPayload>.failure(error).encoded)
     }
   }
 
@@ -90,7 +90,7 @@ private struct Route: Hashable {
   let method: String
   let path: String
 
-  init(_ command: any DriverCommand.Type) {
+  init(_ command: (some DriverCommand).Type) {
     (method, path) = (command.method.rawValue, command.path)
   }
 
@@ -128,6 +128,8 @@ extension DriverError.Code {
   }
 }
 
-private func encode<R>(_ response: DriverResponse<R>) -> Data {
-  (try? JSONEncoder.driver.encode(response)) ?? Data()
+extension DriverResponse {
+  fileprivate var encoded: Data {
+    (try? JSONEncoder.driver.encode(self)) ?? Data()
+  }
 }

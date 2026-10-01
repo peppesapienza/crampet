@@ -14,14 +14,14 @@ struct DriverRouterTests {
       let response = await router.respond(
         to: HTTPRequest(method: "GET", path: "/v1/health", headers: headers))
       #expect(response.status == 401)
-      #expect(try errorCode(response) == .unauthorized)
+      #expect(try response.errorCode == .unauthorized)
     }
   }
 
   @Test func unknownPathIsUnknownCommand() async throws {
     let response = await DriverRouter(token: token).respond(to: request("GET", "/v1/nope"))
     #expect(response.status == 404)
-    #expect(try errorCode(response) == .unknownCommand)
+    #expect(try response.errorCode == .unknownCommand)
   }
 
   @Test func malformedBodyIsInvalidArguments() async throws {
@@ -30,7 +30,7 @@ struct DriverRouterTests {
 
     let response = await router.respond(to: request("POST", "/v1/act", body: Data("{".utf8)))
     #expect(response.status == 400)
-    #expect(try errorCode(response) == .invalidArguments)
+    #expect(try response.errorCode == .invalidArguments)
   }
 
   @Test func queryWithoutIdentityKeyIsInvalidArguments() async throws {
@@ -47,7 +47,7 @@ struct DriverRouterTests {
       + #""target":{"element":{"query":{"index":0}}},"timeoutMs":3000}}"#
     let response = await router.respond(to: request("POST", "/v1/act", body: Data(body.utf8)))
     #expect(response.status == 400)
-    let error = try decode(EmptyPayload.self, response).error
+    let error = try response.envelope(EmptyPayload.self).error
     #expect(error?.code == .invalidArguments)
     #expect(error?.message.contains("ElementQuery needs identifier, label or text") == true)
     #expect(calls == 0)
@@ -59,7 +59,7 @@ struct DriverRouterTests {
 
     let response = await router.respond(to: request("GET", "/v1/health"))
     #expect(response.status == 200)
-    let decoded = try decode(HealthInfo.self, response)
+    let decoded = try response.envelope(HealthInfo.self)
     #expect(decoded.ok)
     #expect(decoded.data?.driverVersion == "test")
   }
@@ -67,7 +67,7 @@ struct DriverRouterTests {
   @Test func unregisteredProtocolCommandIsUnknownCommand() async throws {
     let response = await DriverRouter(token: token).respond(to: request("GET", "/v1/health"))
     #expect(response.status == 404)
-    #expect(try errorCode(response) == .unknownCommand)
+    #expect(try response.errorCode == .unknownCommand)
   }
 
   @Test func supportedCommandsListsTheRegisteredPathsSorted() {
@@ -92,13 +92,13 @@ struct DriverRouterTests {
 
     let success = await router.respond(to: try act(appId: "ok"))
     #expect(success.status == 200)
-    let result = try decode(ActResult.self, success)
+    let result = try success.envelope(ActResult.self)
     #expect(result.ok && result.error == nil)
     #expect(result.data?.method == .element)
 
     let failure = await router.respond(to: try act(appId: "missing"))
     #expect(failure.status == 200)
-    let error = try decode(ActResult.self, failure)
+    let error = try failure.envelope(ActResult.self)
     #expect(!error.ok && error.data == nil)
     #expect(error.error?.code == .targetNotFound)
     #expect(error.error?.message == "nothing there")
@@ -120,7 +120,7 @@ struct DriverRouterTests {
 
     #expect(calls == 1)
     #expect(responses.map(\.body) == [responses[0].body, responses[0].body])
-    #expect(try decode(ActResult.self, responses[1]).ok)
+    #expect(try responses[1].envelope(ActResult.self).ok)
 
     _ = await router.respond(to: request)
     #expect(calls == 2, "the journal only dedups in-flight commands")
@@ -146,12 +146,14 @@ struct DriverRouterTests {
       DriverRequest(commandId: commandId, payload: payload))
     return request("POST", "/v1/act", body: body)
   }
+}
 
-  func decode<Result>(_: Result.Type, _ response: HTTPResponse) throws -> DriverResponse<Result> {
-    try JSONDecoder.driver.decode(DriverResponse<Result>.self, from: response.body)
+extension HTTPResponse {
+  fileprivate func envelope<Result>(_: Result.Type) throws -> DriverResponse<Result> {
+    try JSONDecoder.driver.decode(DriverResponse<Result>.self, from: body)
   }
 
-  func errorCode(_ response: HTTPResponse) throws -> DriverError.Code? {
-    try decode(EmptyPayload.self, response).error?.code
+  fileprivate var errorCode: DriverError.Code? {
+    get throws { try envelope(EmptyPayload.self).error?.code }
   }
 }

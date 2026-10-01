@@ -26,11 +26,11 @@ struct ActionPerformer {
 
     switch payload.target {
     case .point(let x, let y):
-      tap(at: CGPoint(x: x, y: y), in: app)
+      app.tap(at: CGPoint(x: x, y: y))
       return ActResult(method: .point, resolvedFrame: nil, matches: 0, durationMs: elapsed(start))
 
     case .element(let query, let expectedFrame):
-      let elements = try elementQuery(for: query, in: app)
+      let elements = try app.elements(matching: query)
       let deadline = start + .milliseconds(payload.timeoutMs)
       var lastError = DriverError(code: .targetNotFound, message: "No element matches \(query)")
 
@@ -59,7 +59,7 @@ struct ActionPerformer {
               durationMs: elapsed(start))
           }
           if payload.allowCoordinateFallback, !isOccluded(frame, in: app) {
-            tap(at: CGPoint(x: frame.midX, y: frame.midY), in: app)
+            app.tap(at: frame.center)
             return ActResult(
               method: .coordinateAtResolvedFrame, resolvedFrame: Rect(frame), matches: matches,
               durationMs: elapsed(start))
@@ -74,9 +74,24 @@ struct ActionPerformer {
     }
   }
 
-  private func elementQuery(for query: ElementQuery, in app: XCUIApplication) throws(DriverError)
-    -> XCUIElementQuery
-  {
+  /// True when something other than the element (or its content) is on top at its centre,
+  /// e.g. a toast, sheet or system alert. The coordinate fallback must never tap through it.
+  private func isOccluded(_ frame: CGRect, in app: XCUIApplication) -> Bool {
+    if SnapshotReader.springboard.alerts.count > 0 { return true }
+    guard let root = try? app.snapshot() else { return true }
+    guard let top = root.topmostElement(at: frame.center) else { return false }
+    return !frame.insetBy(dx: -1, dy: -1).contains(top.frame)
+  }
+
+  private func elapsed(_ start: ContinuousClock.Instant) -> Int {
+    (clock.now - start).milliseconds
+  }
+}
+
+@MainActor
+extension XCUIApplication {
+  /// The elements matching `query` exactly (docs/05-device-layer.md §1.1).
+  fileprivate func elements(matching query: ElementQuery) throws(DriverError) -> XCUIElementQuery {
     var type = XCUIElement.ElementType.any
     if let wireType = query.elementType {
       guard let known = XCUIElement.ElementType(wireType: wireType) else {
@@ -99,46 +114,35 @@ struct ActionPerformer {
           XCUIElement.ElementType.staticText.rawValue, text))
     }
 
-    let elements = app.descendants(matching: type)
+    let elements = descendants(matching: type)
     return predicates.isEmpty
       ? elements : elements.matching(NSCompoundPredicate(andPredicateWithSubpredicates: predicates))
   }
 
-  /// True when something other than the element (or its content) is on top at its centre,
-  /// e.g. a toast, sheet or system alert. The coordinate fallback must never tap through it.
-  private func isOccluded(_ frame: CGRect, in app: XCUIApplication) -> Bool {
-    if SnapshotReader.springboard.alerts.count > 0 { return true }
-    guard let root = try? app.snapshot() else { return true }
-    let centre = CGPoint(x: frame.midX, y: frame.midY)
-    guard let top = topmostElement(at: centre, in: root) else { return false }
-    return !frame.insetBy(dx: -1, dy: -1).contains(top.frame)
-  }
-
-  /// Later siblings are drawn on top, so search children in reverse. Anonymous containers
-  /// (`other`/`group` without identifier or label) don't count as occluders.
-  private func topmostElement(at point: CGPoint, in node: any XCUIElementSnapshot)
-    -> (any XCUIElementSnapshot)?
-  {
-    guard node.frame.contains(point) else { return nil }
-    for child in node.children.reversed() {
-      if let hit = topmostElement(at: point, in: child) { return hit }
-    }
-    switch node.elementType {
-    case .application, .window: return nil
-    case .other, .group:
-      return node.identifier.isEmpty && node.label.isEmpty ? nil : node
-    default: return node
-    }
-  }
-
-  private func tap(at point: CGPoint, in app: XCUIApplication) {
-    app.coordinate(withNormalizedOffset: .zero)
+  /// Taps a point in screen coordinates.
+  fileprivate func tap(at point: CGPoint) {
+    coordinate(withNormalizedOffset: .zero)
       .withOffset(CGVector(dx: point.x, dy: point.y))
       .tap()
   }
+}
 
-  private func elapsed(_ start: ContinuousClock.Instant) -> Int {
-    (clock.now - start).milliseconds
+@MainActor
+extension XCUIElementSnapshot {
+  /// The element drawn on top at `point`, if any. Later siblings are drawn on top, so children
+  /// are searched in reverse. Anonymous containers (`other`/`group` without identifier or label)
+  /// don't count as occluders.
+  fileprivate func topmostElement(at point: CGPoint) -> (any XCUIElementSnapshot)? {
+    guard frame.contains(point) else { return nil }
+    for child in children.reversed() {
+      if let hit = child.topmostElement(at: point) { return hit }
+    }
+    switch elementType {
+    case .application, .window: return nil
+    case .other, .group:
+      return identifier.isEmpty && label.isEmpty ? nil : self
+    default: return self
+    }
   }
 }
 

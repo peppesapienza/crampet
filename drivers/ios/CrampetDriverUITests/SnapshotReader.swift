@@ -49,7 +49,7 @@ struct SnapshotReader {
 
 extension RawNode {
   @MainActor
-  init(_ snapshot: any XCUIElementSnapshot, maxDepth: Int?, depth: Int = 0) {
+  init(_ snapshot: some XCUIElementSnapshot, maxDepth: Int?, depth: Int = 0) {
     let children =
       if let maxDepth, depth >= maxDepth {
         [RawNode]()
