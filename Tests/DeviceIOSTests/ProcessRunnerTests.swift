@@ -95,7 +95,7 @@ struct ProcessRunnerTests {
     let log = FileManager.default.temporaryDirectory.appending(path: "crampet-\(UUID()).log")
     defer { try? FileManager.default.removeItem(at: log) }
 
-    let child = try runner.start(
+    let child = try await runner.start(
       Self.tool("/bin/sh", "-c", "echo started; echo oops >&2; exec sleep 30"), output: log)
     #expect(child.isRunning)
     #expect(await child.waitForExit(timeout: .milliseconds(300)) == nil)
@@ -108,12 +108,12 @@ struct ProcessRunnerTests {
   }
 
   @Test func startedProcessReportsItsExitCode() async throws {
-    let child = try runner.start(Self.tool("/bin/sh", "-c", "exit 7"), output: nil)
+    let child = try await runner.start(Self.tool("/bin/sh", "-c", "exit 7"), output: nil)
     #expect(await child.waitForExit() == 7)
   }
 
   @Test func interruptSendsSigint() async throws {
-    let child = try runner.start(Self.tool("/bin/sleep", "30"), output: nil)
+    let child = try await runner.start(Self.tool("/bin/sleep", "30"), output: nil)
     child.interrupt()
     #expect(await child.waitForExit() == 128 + SIGINT)
   }

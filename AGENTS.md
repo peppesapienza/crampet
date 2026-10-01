@@ -113,7 +113,7 @@ docs/                            design docs + ADRs (docs/adr/)
   `DriverRouter`, whose handlers drive XCTest on the main thread).
 - `let` by default; `var` only when mutation is actually needed. Wire types and other value types use `public let`;
   types with builder-style modifiers (copy-and-modify, e.g. `ElementQuery`) use `public private(set) var`.
-- Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK. Any new dependency needs a line in the relevant ADR.
+- Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK, swift-subprocess (DeviceIOS only). Any new dependency needs a line in the relevant ADR.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
   - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).

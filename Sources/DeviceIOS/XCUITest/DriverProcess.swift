@@ -130,7 +130,7 @@ public actor DriverProcess {
     )
     try FileManager.default.createDirectory(
       at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let child = try runner.start(command, output: log)
+    let child = try await runner.start(command, output: log)
     self.child = child
     Task { [weak self] in
       let code = await child.waitForExit()

@@ -1,6 +1,8 @@
 import CrampetPrimitives
 import Foundation
+import Subprocess
 import Synchronization
+import System
 
 /// A subprocess to run: executable, arguments, extra environment and working directory.
 public struct ProcessCommand: Hashable, Sendable, CustomStringConvertible {
@@ -99,8 +101,8 @@ public protocol ProcessRunning: Sendable {
   func run(_ command: ProcessCommand, timeout: Duration?, check: Bool) async throws -> ProcessOutput
 
   /// Starts a long-running child that writes stdout and stderr to `output` (created or truncated;
-  /// discarded when `nil`).
-  func start(_ command: ProcessCommand, output: URL?) throws -> any RunningProcess
+  /// discarded when `nil`). Returns once the child has been spawned.
+  func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess
 }
 
 extension ProcessRunning {
@@ -112,67 +114,169 @@ extension ProcessRunning {
   }
 }
 
-/// `ProcessRunning` on Foundation's `Process`.
+/// `ProcessRunning` on swift-subprocess.
 ///
-/// Output is captured through temporary files rather than pipes, so a chatty child can never block
-/// on a full pipe buffer, and a grandchild that inherits the descriptors can't keep a read open.
+/// A timeout or task cancellation tears the child down with SIGTERM, then SIGKILL after
+/// `killGracePeriod`. Captured output is bounded by `outputLimit`.
 public struct ProcessRunner: ProcessRunning {
   /// How long a child gets to exit after SIGTERM (on timeout or cancellation) before SIGKILL.
   public let killGracePeriod: Duration
+  /// The most stdout (and, separately, stderr) bytes `run` captures before failing.
+  public let outputLimit: Int
 
-  public init(killGracePeriod: Duration = .seconds(5)) {
+  public init(killGracePeriod: Duration = .seconds(5), outputLimit: Int = 64 << 20) {
     self.killGracePeriod = killGracePeriod
+    self.outputLimit = outputLimit
   }
 
   public func run(_ command: ProcessCommand, timeout: Duration?, check: Bool) async throws
     -> ProcessOutput
   {
     try Task.checkCancellation()
-    let files = FileManager.default
-    let directory = files.temporaryDirectory.appending(path: "crampet-process-\(UUID())")
-    try files.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? files.removeItem(at: directory) }
-    let stdoutURL = directory.appending(path: "stdout")
-    let stderrURL = directory.appending(path: "stderr")
-
-    let child = try ChildProcess.launch(
-      command, stdout: try Self.openForWriting(stdoutURL),
-      stderr: try Self.openForWriting(stderrURL)
-    )
-    // `nil` on timeout or cancellation: stop the child, then report which one it was.
-    let exited = await child.waitForExitOrCancellation(timeout: timeout)
-    let finished = exited != nil
-    let exitCode = if let exited { exited } else { await stop(child) }
-
-    let output = ProcessOutput(
-      command: command,
-      exitCode: exitCode,
-      stdout: (try? Data(contentsOf: stdoutURL)) ?? Data(),
-      stderr: (try? Data(contentsOf: stderrURL)) ?? Data()
-    )
+    let configuration = configuration(for: command)
+    let limit = outputLimit
+    // `nil` when the timeout fires first; leaving the group cancels the run, which tears the child
+    // down before the group returns.
+    let finished = try await withThrowingTaskGroup(of: ProcessOutput?.self) { group in
+      group.addTask {
+        let result = try await Self.launching(command) {
+          try await Subprocess.run(
+            configuration, output: .data(limit: limit), error: .data(limit: limit))
+        }
+        return ProcessOutput(
+          command: command, exitCode: result.terminationStatus.exitCode,
+          stdout: result.standardOutput, stderr: result.standardError)
+      }
+      if let timeout {
+        group.addTask {
+          try await Task.sleep(for: timeout)
+          return nil
+        }
+      }
+      defer { group.cancelAll() }
+      return try await group.next() ?? nil
+    }
+    // A cancelled run still returns: swift-subprocess tears the child down and reports its status.
     try Task.checkCancellation()
-    if !finished, let timeout {
+    guard let output = finished else {
       throw CrampetError(
-        code: .timeout,
-        message: "`\(command)` timed out after \(timeout)",
-        hint: ProcessOutput.tail(output.stderr).nilIfEmpty
-      )
+        code: .timeout, message: "`\(command)` timed out after \(timeout ?? .zero)")
     }
     if check, !output.succeeded { throw output.failure }
     return output
   }
 
-  public func start(_ command: ProcessCommand, output: URL?) throws -> any RunningProcess {
-    let handle = try output.map(Self.openForWriting) ?? FileHandle.nullDevice
-    return try ChildProcess.launch(command, stdout: handle, stderr: handle)
+  public func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess {
+    try await SubprocessChild.start(command, configuration(for: command), log: output)
   }
 
-  /// SIGTERM, then SIGKILL after the grace period.
-  private func stop(_ child: ChildProcess) async -> Int32 {
-    child.terminate()
-    if let code = await child.waitForExit(timeout: killGracePeriod) { return code }
-    child.kill()
-    return await child.waitForExit()
+  private func configuration(for command: ProcessCommand) -> Configuration {
+    var options = PlatformOptions()
+    options.teardownSequence = [.gracefulShutDown(allowedDurationToNextStep: killGracePeriod)]
+    let overrides = Dictionary(
+      uniqueKeysWithValues: command.environment.map {
+        (Environment.Key(stringLiteral: $0.key), Optional($0.value))
+      })
+    return Configuration(
+      executable: .path(FilePath(command.executable.path)),
+      arguments: Arguments(command.arguments),
+      environment: overrides.isEmpty ? .inherit : .inherit.updating(overrides),
+      workingDirectory: command.currentDirectory.map { FilePath($0.path) },
+      platformOptions: options
+    )
+  }
+
+  /// Runs `body`, turning swift-subprocess errors (missing executable, output over the limit)
+  /// into `PROCESS_FAILED`.
+  static func launching<T>(_ command: ProcessCommand, _ body: () async throws -> T) async throws
+    -> T
+  {
+    do {
+      return try await body()
+    } catch let error as SubprocessError {
+      throw CrampetError(code: .processFailed, message: "`\(command)` failed: \(error)")
+    }
+  }
+}
+
+/// A long-running child.
+///
+/// swift-subprocess only hands out an `Execution` inside `run`'s body, so the body stays open for
+/// the child's lifetime: it copies the output to the log and applies the signals sent through
+/// `signals`. The output stream ends when the child exits, which ends the body and the run.
+final class SubprocessChild: RunningProcess {
+  let processIdentifier: Int32
+  private let signals: AsyncStream<Signal>.Continuation
+  private let exit: ExitSignal
+
+  private init(
+    processIdentifier: Int32, signals: AsyncStream<Signal>.Continuation, exit: ExitSignal
+  ) {
+    self.processIdentifier = processIdentifier
+    self.signals = signals
+    self.exit = exit
+  }
+
+  static func start(_ command: ProcessCommand, _ configuration: Configuration, log: URL?)
+    async throws -> SubprocessChild
+  {
+    let output = try log.map(Self.openForWriting)
+    let (pending, signals) = AsyncStream.makeStream(of: Signal.self)
+    let (spawned, spawn) = AsyncThrowingStream.makeStream(of: Int32.self)
+    let exit = ExitSignal()
+
+    Task {
+      defer { try? output?.close() }
+      do {
+        let result = try await ProcessRunner.launching(command) {
+          try await Subprocess.run(
+            configuration, input: .none, output: .sequence, error: .combinedWithOutput
+          ) {
+            execution in
+            spawn.yield(execution.processIdentifier.value)
+            spawn.finish()
+            await withTaskGroup(of: Void.self) { group in
+              group.addTask {
+                for await signal in pending { try? execution.send(signal: signal) }
+              }
+              do {
+                for try await buffer in execution.standardOutput {
+                  buffer.withUnsafeBytes { bytes in try? output?.write(contentsOf: Data(bytes)) }
+                }
+              } catch {}
+              group.cancelAll()
+            }
+          }
+        }
+        exit.finish(result.terminationStatus.exitCode)
+      } catch {
+        spawn.finish(throwing: error)
+        exit.finish(-1)  // never spawned, or lost track of it
+      }
+    }
+
+    for try await pid in spawned {
+      return SubprocessChild(processIdentifier: pid, signals: signals, exit: exit)
+    }
+    throw CrampetError(code: .processFailed, message: "`\(command)` didn't start")
+  }
+
+  var isRunning: Bool { exit.code == nil }
+
+  func interrupt() { send(.interrupt) }
+  func terminate() { send(.terminate) }
+  func kill() { send(.kill) }
+
+  func waitForExit() async -> Int32 {
+    await exit.wait()
+  }
+
+  func waitForExit(timeout: Duration) async -> Int32? {
+    await exit.wait(timeout: timeout, cancellable: false)
+  }
+
+  private func send(_ signal: Signal) {
+    if isRunning { signals.yield(signal) }
   }
 
   private static func openForWriting(_ url: URL) throws -> FileHandle {
@@ -183,89 +287,20 @@ public struct ProcessRunner: ProcessRunning {
   }
 }
 
-/// A launched `Process` plus its exit signal.
-final class ChildProcess: RunningProcess {
-  private let process: Process
-  private let exit: ExitSignal
-
-  private init(process: Process, exit: ExitSignal) {
-    self.process = process
-    self.exit = exit
-  }
-
-  /// Launches `command`; the output handles are closed in this process once the child has them.
-  static func launch(_ command: ProcessCommand, stdout: FileHandle, stderr: FileHandle) throws
-    -> ChildProcess
-  {
-    let process = Process()
-    process.executableURL = command.executable
-    process.arguments = command.arguments
-    if !command.environment.isEmpty {
-      process.environment = ProcessInfo.processInfo.environment.merging(command.environment) {
-        $1
-      }
+extension TerminationStatus {
+  /// The exit status, or 128 + signal number when the process was killed by a signal.
+  var exitCode: Int32 {
+    switch self {
+    case .exited(let code): Int32(code)
+    case .signaled(let signal): 128 + Int32(signal)
     }
-    if let directory = command.currentDirectory {
-      process.currentDirectoryURL = directory
-    }
-    process.standardInput = FileHandle.nullDevice
-    process.standardOutput = stdout
-    process.standardError = stderr
-
-    let exit = ExitSignal()
-    // Captures only the signal, so there is no process → handler → process cycle.
-    process.terminationHandler = { process in
-      let status = process.terminationStatus
-      exit.finish(process.terminationReason == .uncaughtSignal ? 128 + status : status)
-    }
-    defer {
-      try? stdout.close()
-      if stderr !== stdout { try? stderr.close() }
-    }
-    do {
-      try process.run()
-    } catch {
-      throw CrampetError(
-        code: .processFailed,
-        message: "Couldn't launch `\(command)`: \(error.localizedDescription)"
-      )
-    }
-    return ChildProcess(process: process, exit: exit)
-  }
-
-  var processIdentifier: Int32 { process.processIdentifier }
-  var isRunning: Bool { exit.code == nil }
-
-  func interrupt() {
-    if isRunning { process.interrupt() }
-  }
-
-  func terminate() {
-    if isRunning { process.terminate() }
-  }
-
-  func kill() {
-    if isRunning { _ = Darwin.kill(process.processIdentifier, SIGKILL) }
-  }
-
-  func waitForExit() async -> Int32 {
-    await exit.wait()
-  }
-
-  func waitForExit(timeout: Duration) async -> Int32? {
-    await exit.wait(timeout: timeout, cancellable: false)
-  }
-
-  /// `nil` on timeout (if any) or task cancellation.
-  func waitForExitOrCancellation(timeout: Duration?) async -> Int32? {
-    await exit.wait(timeout: timeout, cancellable: true)
   }
 }
 
 /// A one-shot "process exited with code" event that any number of tasks can await.
 ///
-/// Uses a `Mutex` because it is resumed from Foundation's termination handler (an arbitrary
-/// thread), not from Swift concurrency; the lock only guards the code and the waiter table.
+/// Uses a `Mutex` because waiters can register and time out from any task, and the code is read
+/// synchronously (`isRunning`); the lock only guards the code and the waiter table.
 final class ExitSignal: Sendable {
   private struct Waiter {
     let continuation: CheckedContinuation<Int32?, Never>

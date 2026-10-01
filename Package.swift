@@ -24,6 +24,7 @@ extension Target.Dependency {
   static let yams: Self = .product(name: "Yams", package: "Yams")
   static let grdb: Self = .product(name: "GRDB", package: "GRDB.swift")
   static let mcpSDK: Self = .product(name: "MCP", package: "swift-sdk")
+  static let subprocess: Self = .product(name: "Subprocess", package: "swift-subprocess")
   static let argumentParser: Self = .product(
     name: "ArgumentParser", package: "swift-argument-parser")
 }
@@ -69,6 +70,7 @@ let package = Package(
     .package(url: "https://github.com/jpsim/Yams", from: "6.2.2"),
     .package(url: "https://github.com/groue/GRDB.swift", from: "7.11.1"),
     .package(url: "https://github.com/modelcontextprotocol/swift-sdk", from: "0.12.1"),
+    .package(url: "https://github.com/swiftlang/swift-subprocess", from: "1.0.0"),
   ],
   targets: [
     // Primitives & published language
@@ -84,7 +86,7 @@ let package = Package(
     .module("Healing", dependencies: [.primitives, .flows, .device, .execution]),
 
     // Adapters
-    .module("DeviceIOS", dependencies: [.primitives, .device, .driver]),
+    .module("DeviceIOS", dependencies: [.primitives, .device, .driver, .subprocess]),
     .module("Agents", dependencies: [.primitives, .flows, .device, .authoring, .healing]),
     .module("AgentTools", dependencies: [.primitives, .device, .projects, .mcpSDK]),
     .module(
