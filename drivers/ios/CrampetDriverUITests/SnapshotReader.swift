@@ -15,10 +15,7 @@ struct SnapshotReader {
   func snapshot(_ payload: SnapshotPayload) throws(DriverError) -> RawSnapshot {
     let clock = ContinuousClock()
     let start = clock.now
-    let app = XCUIApplication(bundleIdentifier: payload.appId)
-    guard app.state == .runningForeground else {
-      throw DriverError(code: .appNotRunning, message: "\(payload.appId) is not in the foreground")
-    }
+    let app = try XCUIApplication.foreground(payload.appId)
 
     let root: any XCUIElementSnapshot
     do {

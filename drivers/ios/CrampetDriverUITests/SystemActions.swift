@@ -19,17 +19,27 @@ struct SystemActions {
   /// `appId` is given, alerts and sheets inside that app (e.g. the system's "Save Password?"
   /// sheet, which is presented in the app's own tree).
   func alert(_ payload: AlertPayload) async throws(DriverError) -> AlertResult {
+    XCTestIssues.discardPending()
+    let result = try await handleAlert(payload)
+    try XCTestIssues.throwPending()
+    return result
+  }
+
+  private func handleAlert(_ payload: AlertPayload) async throws(DriverError) -> AlertResult {
     let deadline = clock.now + .milliseconds(payload.timeoutMs)
     var prompt = self.prompt(in: payload.appId)
     while prompt == nil, clock.now < deadline {
       try? await Task.sleep(for: .milliseconds(100))
       prompt = self.prompt(in: payload.appId)
     }
-    guard let alert = prompt, let info = alert.alertInfo else {
+    guard let alert = prompt, let shown = alert.promptIdentity else {
       if case .get = payload.action { return AlertResult(alert: nil) }
       throw DriverError(code: .alertNotFound, message: "No alert or prompt is showing")
     }
     if payload.action != .get { await waitUntilSettled(alert) }
+    // Read after settling: this is the prompt the tap is aimed at, and the one a retry may hit.
+    let tapped = alert.promptIdentity ?? shown
+    let info = tapped.info
 
     let label: String
     switch payload.action {
@@ -49,16 +59,16 @@ struct SystemActions {
         hint: "Buttons: \(info.buttons.joined(separator: ", "))")
     }
     try catching { button.tap() }
-    // Some prompts (e.g. "Save Password?") run in another process and can ignore a tap that
-    // lands while they're still appearing: check it went away, then retry once at the button's
-    // frame, resolved just now inside the prompt.
-    if await stillShowing(alert) {
-      let frame = button.frame
-      try catching {
-        springboard.coordinate(withNormalizedOffset: .zero)
-          .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+    // Some prompts (e.g. "Save Password?") run in another process and can ignore a tap: check
+    // that this same prompt went away, and only if it's still the one showing, retry once at the
+    // button's frame, read just now from that prompt. Another prompt that appears right after
+    // the tap is never touched.
+    if let same = await stillShowing(tapped, in: payload.appId) {
+      guard let frame = same.promptButtonFrame(label) else {
+        throw DriverError(code: .targetNotFound, message: "The prompt lost its \"\(label)\" button")
       }
-      if await stillShowing(alert) {
+      try catching { springboard.coordinate(at: frame.center).tap() }
+      if await stillShowing(tapped, in: payload.appId) != nil {
         throw DriverError(
           code: .xctestException, message: "The \"\(label)\" tap didn't dismiss the prompt",
           hint: info.title)
@@ -81,14 +91,15 @@ struct SystemActions {
     }
   }
 
-  /// Whether `prompt` is still on screen after up to 1.5 s.
-  private func stillShowing(_ prompt: XCUIElement) async -> Bool {
+  /// The prompt identified by `identity` if it's still showing after 1.5 s; `nil` once it's gone
+  /// or a different prompt has taken its place.
+  private func stillShowing(_ identity: PromptIdentity, in appId: String?) async -> XCUIElement? {
     let deadline = clock.now + .milliseconds(1500)
-    while prompt.exists {
-      guard clock.now < deadline else { return true }
+    while let current = prompt(in: appId), current.promptIdentity?.isSame(as: identity) == true {
+      guard clock.now < deadline else { return current }
       try? await Task.sleep(for: .milliseconds(100))
     }
-    return false
+    return nil
   }
 
   /// The first alert-style prompt showing: system alerts first, then the app's alerts and sheets.
@@ -103,9 +114,8 @@ struct SystemActions {
 
   /// A raw drag between two screen points, for gestures with no element (e.g. pull to refresh).
   func swipe(_ payload: SwipePayload) throws(DriverError) {
-    let origin = springboard.coordinate(withNormalizedOffset: .zero)
-    let from = origin.withOffset(CGVector(dx: payload.from.x, dy: payload.from.y))
-    let to = origin.withOffset(CGVector(dx: payload.to.x, dy: payload.to.y))
+    let from = springboard.coordinate(at: CGPoint(x: payload.from.x, y: payload.from.y))
+    let to = springboard.coordinate(at: CGPoint(x: payload.to.x, y: payload.to.y))
     let distance = hypot(payload.to.x - payload.from.x, payload.to.y - payload.from.y)
     let seconds = max(Double(payload.durationMs), 1) / 1000
     try catching {
@@ -132,19 +142,29 @@ struct SystemActions {
     }
   }
 
-  /// Dismisses the keyboard through a button meant for it (a "Done"-style key or toolbar item).
-  /// It never presses Return, which could submit a form.
+  /// Dismisses the keyboard through a button that only does that: the keyboard's own dismiss key
+  /// (iPad), or a "Done"-style button on its input-accessory bar (a toolbar sitting right on top
+  /// of the keyboard). It never presses Return (labelled "Done" when `returnKeyType` is `.done`),
+  /// which could submit a form, nor a toolbar elsewhere in the app.
   func hideKeyboard(_ payload: AppPayload) throws(DriverError) {
+    XCTestIssues.discardPending()
     let app = try XCUIApplication.foreground(payload.appId)
     let keyboard = app.keyboards.firstMatch
     guard keyboard.exists else { return }
-    for label in Self.hideKeyboardLabels {
-      for button in [keyboard.buttons[label], app.toolbars.buttons[label]]
-      where button.exists && button.isHittable {
-        try catching { button.tap() }
-        return
-      }
+
+    let keyboardFrame = keyboard.frame
+    let accessoryBars = app.toolbars.allElementsBoundByIndex.filter {
+      $0.exists && $0.frame.isAccessoryBar(of: keyboardFrame)
     }
+    let candidates =
+      Self.dismissKeyLabels.map { keyboard.buttons[$0] }
+      + accessoryBars.flatMap { bar in Self.accessoryLabels.map { bar.buttons[$0] } }
+    if let button = candidates.first(where: { $0.exists && $0.isHittable }) {
+      try catching { button.tap() }
+      try XCTestIssues.throwPending()
+      return
+    }
+    try XCTestIssues.throwPending()
     throw DriverError(
       code: .unsupported, message: "This keyboard has no button that only dismisses it",
       hint: "Tap outside the field, or use the app's own Done button")
@@ -160,21 +180,51 @@ struct SystemActions {
   private static let dismissLabels: Set = [
     "Don’t Allow", "Don't Allow", "Cancel", "Not Now", "Close",
   ]
-  private static let hideKeyboardLabels = ["Hide keyboard", "Dismiss keyboard", "Done"]
+  /// Keys on the keyboard itself that only dismiss it. Not "Done": that's the Return key.
+  private static let dismissKeyLabels = ["Hide keyboard", "Dismiss keyboard"]
+  private static let accessoryLabels = ["Done", "Hide keyboard", "Dismiss keyboard"]
+}
+
+/// What a prompt shows and where, read from one snapshot: enough to tell it apart from another
+/// prompt that replaces it.
+private struct PromptIdentity {
+  let info: AlertInfo
+  let frame: CGRect
+
+  /// Same texts and buttons, roughly the same place (it may still settle by a few points).
+  func isSame(as other: PromptIdentity) -> Bool {
+    info == other.info && abs(frame.midX - other.frame.midX) < 8
+      && abs(frame.midY - other.frame.midY) < 8
+  }
 }
 
 @MainActor
 extension XCUIElement {
-  /// Title, message and button labels of an alert, read from one snapshot.
-  fileprivate var alertInfo: AlertInfo? {
+  /// Title, message, button labels and frame of an alert-style prompt, read from one snapshot.
+  fileprivate var promptIdentity: PromptIdentity? {
     guard let snapshot = try? snapshot() else { return nil }
     let texts = snapshot.descendants(ofType: .staticText).map(\.label).filter { !$0.isEmpty }
     let title = snapshot.label.isEmpty ? texts.first : snapshot.label
-    return AlertInfo(
+    let info = AlertInfo(
       title: title,
       message: texts.filter { $0 != title }.joined(separator: "\n").nilIfEmpty,
       buttons: snapshot.descendants(ofType: .button).map(\.label)
     )
+    return PromptIdentity(info: info, frame: snapshot.frame)
+  }
+
+  /// The frame of this prompt's button labelled `label`, from a fresh snapshot.
+  fileprivate func promptButtonFrame(_ label: String) -> CGRect? {
+    guard let snapshot = try? snapshot() else { return nil }
+    return snapshot.descendants(ofType: .button).first { $0.label == label }?.frame
+  }
+}
+
+extension CGRect {
+  /// Whether this (a toolbar's frame) is the input-accessory bar of a keyboard at `keyboard`:
+  /// its bottom edge on the keyboard's top edge, and as wide.
+  fileprivate func isAccessoryBar(of keyboard: CGRect) -> Bool {
+    abs(maxY - keyboard.minY) <= 2 && minX <= keyboard.minX + 1 && maxX >= keyboard.maxX - 1
   }
 }
 

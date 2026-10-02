@@ -17,7 +17,15 @@ import XCTest
 struct ActionPerformer {
   private let clock = ContinuousClock()
 
+  /// Fails with the first XCTest issue recorded on the way, if any (`XCTestIssues`).
   func perform(_ payload: ActPayload) async throws(DriverError) -> ActResult {
+    XCTestIssues.discardPending()
+    let result = try await act(payload)
+    try XCTestIssues.throwPending()
+    return result
+  }
+
+  private func act(_ payload: ActPayload) async throws(DriverError) -> ActResult {
     let start = clock.now
     let deadline = start + .milliseconds(payload.timeoutMs)
     let app = try XCUIApplication.foreground(payload.appId)
@@ -50,23 +58,17 @@ struct ActionPerformer {
   }
 
   /// Finds exactly one element for `query` and waits (until `deadline`) for it to be actionable:
-  /// hittable for the element API, or unoccluded for the coordinate fallback.
+  /// uncovered, then hittable for the element API, or not hittable but allowed the coordinate
+  /// fallback.
   private func resolve(
     _ query: ElementQuery, expectedFrame: Rect?, payload: ActPayload, in app: XCUIApplication,
     deadline: ContinuousClock.Instant
   ) async throws(DriverError) -> Target {
-    let elements = try app.elements(matching: query)
+    let elements = try XCUIQuerySpec(query).elements(in: app)
     var lastError = DriverError(code: .targetNotFound, message: "No element matches \(query)")
 
     while true {
-      let matches = elements.count
-      if matches > 1, query.index == nil {
-        throw DriverError(
-          code: .targetAmbiguous, message: "\(matches) elements match \(query)",
-          hint: "Add an index or a more specific attribute")
-      }
-      let element = elements.element(boundBy: query.index ?? 0)
-      if matches > 0, element.exists {
+      if let (element, matches) = try elements.single(at: query.index, for: query) {
         let frame = element.frame
         if let expectedFrame,
           frame.center.distance(to: expectedFrame.cgCenter) > payload.maxFrameDrift
@@ -78,19 +80,19 @@ struct ActionPerformer {
         }
         // XCTest's `isHittable` misses some overlays (a sibling view drawn on top), so our own
         // check runs before every input, whichever path performs it.
-        if let occluder = app.occluder(of: frame) {
-          lastError = DriverError(
-            code: .targetNotHittable, message: "Element is covered by \(occluder)",
-            hint: "An overlay or system sheet may be showing; retry after it's gone")
-        } else if element.isHittable {
-          return Target(element: element, frame: frame, matches: matches, method: .element)
-        } else if payload.allowCoordinateFallback {
-          return Target(
-            element: element, frame: frame, matches: matches, method: .coordinateAtResolvedFrame)
-        } else {
+        let hittable = element.isHittable
+        if !hittable, !payload.allowCoordinateFallback {
           lastError = DriverError(
             code: .targetNotHittable, message: "Element is not hittable",
             hint: "Allow the coordinate fallback, or retry after the UI settles")
+        } else if let occluder = app.occluder(of: frame) {
+          lastError = DriverError(
+            code: .targetNotHittable, message: "Element is covered by \(occluder)",
+            hint: "An overlay or system sheet may be showing; retry after it's gone")
+        } else {
+          return Target(
+            element: element, frame: frame, matches: matches,
+            method: hittable ? .element : .coordinateAtResolvedFrame)
         }
       }
       if clock.now >= deadline { throw lastError }
@@ -98,34 +100,33 @@ struct ActionPerformer {
     }
   }
 
-  /// Scrolls the nearest scroll container until `query` resolves to one hittable element:
-  /// down first, then back up once the content stops moving.
+  /// Scrolls the container that holds (or most likely holds) the target until `query` resolves
+  /// to one hittable element: down first, then back up once the content stops moving.
   private func scrollIntoView(
     _ query: ElementQuery, in app: XCUIApplication, deadline: ContinuousClock.Instant
   ) async throws(DriverError) -> Target {
-    let elements = try app.elements(matching: query)
+    let spec = try XCUIQuerySpec(query)
+    let elements = spec.elements(in: app)
     var scrollingDown = true
     var previous: String?
+    var container: XCUIElement?  // Picked once; picked again only if it goes away.
 
     while true {
-      let matches = elements.count
-      if matches > 1, query.index == nil {
-        throw DriverError(
-          code: .targetAmbiguous, message: "\(matches) elements match \(query)",
-          hint: "Add an index or a more specific attribute")
-      }
-      let element = elements.element(boundBy: query.index ?? 0)
-      if matches > 0, element.exists, element.isHittable {
+      if let (element, matches) = try elements.single(at: query.index, for: query),
+        element.isHittable
+      {
         return Target(element: element, frame: element.frame, matches: matches, method: .element)
       }
-      guard clock.now < deadline, let container = app.scrollContainer else {
+      if container?.exists != true { container = app.scrollContainer(for: spec) }
+      guard clock.now < deadline, let container else {
         throw DriverError(
           code: .targetNotFound, message: "No element matches \(query) after scrolling",
-          hint: app.scrollContainer == nil ? "No scroll view on screen" : nil)
+          hint: container == nil ? "No hittable scroll view on screen" : nil)
       }
 
+      // `nil` means the content couldn't be read: unknown, never "didn't move".
       let signature = container.visibleContentSignature
-      if signature == previous {
+      if let signature, signature == previous {
         // The content didn't move: we hit an end. Turn around once, then give up.
         guard scrollingDown else {
           throw DriverError(
@@ -191,10 +192,9 @@ struct ActionPerformer {
     }
   }
 
-  /// Taps the field (the usual XCTest way; a tap that starts editing a single-line field puts the
-  /// caret at the end, and `clear` checks the result anyway) and waits for the keyboard. A
-  /// hardware keyboard hides the software one, so a missing keyboard isn't fatal: typing then
-  /// fails with `NOT_FOCUSED` if the field really has no focus.
+  /// Taps the field (the usual XCTest way) and waits for the keyboard. A hardware keyboard hides
+  /// the software one, so a missing keyboard isn't fatal: typing then fails with `NOT_FOCUSED` if
+  /// the field really has no focus.
   private func focus(_ target: Target, in app: XCUIApplication, deadline: ContinuousClock.Instant)
     async throws(DriverError)
   {
@@ -212,20 +212,33 @@ struct ActionPerformer {
     }
   }
 
-  /// Deletes the field's text from the end and checks it's empty. Secure fields report one
-  /// bullet per character, so the count still works.
+  /// Empties the focused field and checks it's empty. The tap that focused it may have put the
+  /// caret anywhere, so it selects all (⌘A) and deletes; if text is left (e.g. no selection
+  /// support), it deletes one character per remaining character. Secure fields report one bullet
+  /// per character, so the count still works.
   private func clear(_ target: Target, in app: XCUIApplication) throws(DriverError) {
-    for _ in 0..<2 {
-      let length = target.element.editableTextLength
-      if length == 0 { return }
-      let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: length)
-      try catching { app.typeText(deletes) }
+    let field = target.element
+    if field.editableTextLength == 0 { return }
+    try catching {
+      field.typeKey("a", modifierFlags: .command)
+      app.typeText(XCUIKeyboardKey.delete.rawValue)
     }
-    if target.element.editableTextLength > 0 {
+    let remaining = field.editableTextLength
+    if remaining > 0 {
+      try catching {
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: remaining))
+      }
+    }
+
+    let left = field.editableTextLength
+    guard left > 0 else { return }
+    guard app.keyboards.firstMatch.exists else {
       throw DriverError(
-        code: .notFocused, message: "Couldn't clear the field",
-        hint: "The field may not have keyboard focus")
+        code: .notFocused, message: "Couldn't clear the field: it has no keyboard focus")
     }
+    throw DriverError(
+      code: .internal, message: "Couldn't clear the field: \(left) characters left",
+      hint: "The field has focus but ignored select-all and delete")
   }
 
   // MARK: Helpers
@@ -241,30 +254,27 @@ struct ActionPerformer {
   }
 }
 
-/// Runs an XCTest call, turning the Objective-C exception it may raise into a `DriverError`
-/// instead of a crashed driver.
+/// Runs an XCTest call, turning what XCTest reports as a failure into a `DriverError` instead of
+/// a crashed driver or a silent success: an Objective-C exception it raises, or an issue it
+/// records (e.g. a tap on an element that vanished); see `XCTestIssues`.
 @MainActor
 func catching(_ body: () -> Void) throws(DriverError) {
-  guard let exception = CRDCatchException(body) else { return }
-  let reason = exception.reason ?? exception.name.rawValue
+  let (exception, issues) = XCTestIssues.capturing { CRDCatchException(body) }
+  guard let reason = exception.map({ $0.reason ?? $0.name.rawValue }) ?? issues.first else {
+    return
+  }
   let code: DriverError.Code =
     reason.localizedCaseInsensitiveContains("focus") ? .notFocused : .xctestException
   throw DriverError(code: code, message: reason)
 }
 
-@MainActor
-extension XCUIApplication {
-  /// The app, or `APP_NOT_RUNNING` unless it's in the foreground.
-  static func foreground(_ appId: String) throws(DriverError) -> XCUIApplication {
-    let app = XCUIApplication(bundleIdentifier: appId)
-    guard app.state == .runningForeground else {
-      throw DriverError(code: .appNotRunning, message: "\(appId) is not in the foreground")
-    }
-    return app
-  }
+/// How an `ElementQuery` maps onto XCTest: an element type and an exact-match predicate
+/// (docs/05-device-layer.md §1.1).
+private struct XCUIQuerySpec {
+  let type: XCUIElement.ElementType
+  let predicate: NSPredicate?
 
-  /// The elements matching `query` exactly (docs/05-device-layer.md §1.1).
-  fileprivate func elements(matching query: ElementQuery) throws(DriverError) -> XCUIElementQuery {
+  init(_ query: ElementQuery) throws(DriverError) {
     var type = XCUIElement.ElementType.any
     if let wireType = query.elementType {
       guard let known = XCUIElement.ElementType(wireType: wireType) else {
@@ -286,37 +296,90 @@ extension XCUIApplication {
           format: "title == %@ OR (elementType == %d AND label == %@)", text,
           XCUIElement.ElementType.staticText.rawValue, text))
     }
+    self.type = type
+    self.predicate =
+      predicates.isEmpty ? nil : NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
+  }
 
-    let elements = descendants(matching: type)
-    return predicates.isEmpty
-      ? elements : elements.matching(NSCompoundPredicate(andPredicateWithSubpredicates: predicates))
+  /// The matching descendants of `root`.
+  @MainActor
+  func elements(in root: XCUIElement) -> XCUIElementQuery {
+    let elements = root.descendants(matching: type)
+    return predicate.map(elements.matching) ?? elements
+  }
+}
+
+@MainActor
+extension XCUIElementQuery {
+  /// The one element these matches identify (`index` picks among several), with the match
+  /// count; `nil` when there's none (or `index` is out of range). Several matches without an
+  /// index are `TARGET_AMBIGUOUS`: the driver never guesses.
+  fileprivate func single(at index: Int?, for query: ElementQuery) throws(DriverError)
+    -> (element: XCUIElement, matches: Int)?
+  {
+    let matches = count
+    if matches > 1, index == nil {
+      throw DriverError(
+        code: .targetAmbiguous, message: "\(matches) elements match \(query)",
+        hint: "Add an index or a more specific attribute")
+    }
+    let index = index ?? 0
+    guard index < matches else { return nil }
+    return (element(boundBy: index), matches)
+  }
+}
+
+@MainActor
+extension XCUIApplication {
+  /// The app, or `APP_NOT_RUNNING` unless it's in the foreground.
+  static func foreground(_ appId: String) throws(DriverError) -> XCUIApplication {
+    let app = XCUIApplication(bundleIdentifier: appId)
+    guard app.state == .runningForeground else {
+      throw DriverError(code: .appNotRunning, message: "\(appId) is not in the foreground")
+    }
+    return app
   }
 
   /// A coordinate at a point in screen coordinates.
-  fileprivate func coordinate(at point: CGPoint) -> XCUICoordinate {
+  func coordinate(at point: CGPoint) -> XCUICoordinate {
     coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y))
   }
 
-  /// The first hittable table, collection view or scroll view: what a swipe would scroll.
-  fileprivate var scrollContainer: XCUIElement? {
-    for type in [XCUIElement.ElementType.collectionView, .table, .scrollView] {
-      let container = descendants(matching: type).firstMatch
-      if container.exists, container.isHittable { return container }
+  /// What a swipe should scroll to reach `spec`'s element: the innermost hittable table,
+  /// collection or scroll view that already contains it (it exists but is offscreen), otherwise
+  /// the largest hittable one, preferring vertical containers.
+  fileprivate func scrollContainer(for spec: XCUIQuerySpec) -> XCUIElement? {
+    let containers = [XCUIElement.ElementType.collectionView, .table, .scrollView]
+      .flatMap { descendants(matching: $0).allElementsBoundByIndex }
+      .filter { $0.exists && $0.isHittable }
+      .map { (element: $0, frame: $0.frame) }
+    let area = { (frame: CGRect) in frame.width * frame.height }
+
+    let enclosing = containers.filter { spec.elements(in: $0.element).count > 0 }
+    if let innermost = enclosing.min(by: { area($0.frame) < area($1.frame) }) {
+      return innermost.element
     }
-    return nil
+    let vertical = containers.filter { $0.frame.height >= $0.frame.width }
+    return (vertical.isEmpty ? containers : vertical)
+      .max(by: { area($0.frame) < area($1.frame) })?.element
   }
 
-  /// True unless the element (or its content) is what's on top at its centre: false for a toast,
-  /// sheet or system alert over it, and when the snapshot doesn't show it at all (a system sheet
-  /// such as "Save Password?" can hide the whole app). No input may land on something else.
+  /// `nil` when the element (or its content) is what's on top at its centre; otherwise what is:
+  /// a toast, sheet or system alert over it, or nothing when the snapshot doesn't show it at all
+  /// (a system sheet such as "Save Password?" can hide the whole app). No input may land on
+  /// something else.
+  ///
+  /// One app snapshot per call; SpringBoard is only queried once the app itself looks clear.
   fileprivate func occluder(of frame: CGRect) -> String? {
-    if SnapshotReader.springboard.alerts.count > 0 { return "a system alert" }
     guard let root = try? snapshot() else { return "an unreadable snapshot" }
     guard let top = root.topmostElement(at: frame.center, target: frame) else {
       return "nothing visible (the app may be hidden by a system sheet)"
     }
-    if frame.insetBy(dx: -1, dy: -1).contains(top.frame) { return nil }
-    return "\(top.elementType.wireType) id=\(top.identifier) label=\(top.label) \(Rect(top.frame))"
+    if !frame.insetBy(dx: -1, dy: -1).contains(top.frame) {
+      return
+        "\(top.elementType.wireType) id=\(top.identifier) label=\(top.label) \(Rect(top.frame))"
+    }
+    return SnapshotReader.springboard.alerts.firstMatch.exists ? "a system alert" : nil
   }
 }
 
@@ -328,12 +391,15 @@ extension XCUIElement {
     return text.count
   }
 
-  /// Labels and positions of the first few texts inside: if a swipe doesn't change it, the
-  /// content didn't move.
+  /// Labels, identifiers and positions of the first few labelled or identified leaves inside
+  /// (texts, cells, buttons, images…): if a swipe doesn't change it, the content didn't move.
+  /// `nil` when there's nothing to compare (unreadable, or no such leaves).
   fileprivate var visibleContentSignature: String? {
     guard let snapshot = try? snapshot() else { return nil }
-    return snapshot.texts.prefix(4).map { "\($0.label)@\(Int($0.frame.minY))" }
-      .joined(separator: "|")
+    let leaves = snapshot.namedLeaves.prefix(6)
+    guard !leaves.isEmpty else { return nil }
+    return leaves.map { "\($0.identifier)|\($0.label)@\(Int($0.frame.minY))" }
+      .joined(separator: ";")
   }
 }
 
@@ -360,11 +426,10 @@ extension XCUIElementSnapshot {
     }
   }
 
-  /// Static texts and cells in tree order.
-  fileprivate var texts: [any XCUIElementSnapshot] {
-    let own: [any XCUIElementSnapshot] =
-      (elementType == .staticText || elementType == .cell) && !label.isEmpty ? [self] : []
-    return own + children.flatMap(\.texts)
+  /// Leaves with a label or identifier, in tree order.
+  fileprivate var namedLeaves: [any XCUIElementSnapshot] {
+    guard children.isEmpty else { return children.flatMap(\.namedLeaves) }
+    return label.isEmpty && identifier.isEmpty ? [] : [self]
   }
 }
 

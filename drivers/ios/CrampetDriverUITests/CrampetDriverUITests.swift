@@ -6,6 +6,7 @@
 //
 
 import CrampetDriver
+import Synchronization
 import XCTest
 
 /// Not a test: the entry point of CrampetDriver. The host launches it with `xcodebuild
@@ -18,7 +19,68 @@ final class CrampetDriverUITests: XCTestCase {
     guard let port = environment[DriverEnvironment.port].flatMap(UInt16.init) else {
       throw XCTSkip("\(DriverEnvironment.port) not set; launch the driver through Crampet")
     }
+    XCTestIssues.isServing = true
+    defer { XCTestIssues.isServing = false }
     try await Driver(token: environment[DriverEnvironment.token]).serve(port: port)
+  }
+
+  /// While serving, a failure XCTest records (e.g. tapping an element that vanished) is handed to
+  /// the request that caused it instead of failing this "test". `continueAfterFailure` stays
+  /// true: setting it false would unwind `testServe` itself.
+  override func record(_ issue: XCTIssue) {
+    if XCTestIssues.isServing {
+      XCTestIssues.append(issue.compactDescription)
+    } else {
+      super.record(issue)
+    }
+  }
+}
+
+/// XCTest failures recorded while the driver serves, waiting to become `DriverError`s.
+///
+/// `catching` claims the ones raised by the XCTest call it wraps; a command handler fails with
+/// any left over when it finishes (`throwPending`). A `Mutex` because `record(_:)` isn't
+/// main-actor isolated.
+enum XCTestIssues {
+  private struct State {
+    var isServing = false
+    var pending: [String] = []
+  }
+
+  private static let state = Mutex(State())
+
+  static var isServing: Bool {
+    get { state.withLock { $0.isServing } }
+    set { state.withLock { $0.isServing = newValue } }
+  }
+
+  static func append(_ issue: String) {
+    state.withLock { $0.pending.append(issue) }
+  }
+
+  /// Runs `body` and returns the issues it recorded, removing them from the pending list.
+  static func capturing<T>(_ body: () -> T) -> (T, [String]) {
+    let start = state.withLock { $0.pending.count }
+    let result = body()
+    let issues = state.withLock { state in
+      defer { state.pending.removeSubrange(start...) }
+      return Array(state.pending[start...])
+    }
+    return (result, issues)
+  }
+
+  /// Forgets issues left by an earlier request.
+  static func discardPending() {
+    state.withLock { $0.pending = [] }
+  }
+
+  /// `XCTEST_EXCEPTION` (or `NOT_FOCUSED`) for the first issue recorded since `discardPending`.
+  static func throwPending() throws(DriverError) {
+    guard let issue = state.withLock({ $0.pending.first }) else { return }
+    discardPending()
+    throw DriverError(
+      code: issue.localizedCaseInsensitiveContains("focus") ? .notFocused : .xctestException,
+      message: issue)
   }
 }
 
