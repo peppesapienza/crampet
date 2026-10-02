@@ -11,6 +11,12 @@ import SwiftUI
 struct SampleAppApp: App {
   @State private var appState = AppState()
 
+  init() {
+    if LaunchOptions.current.disableAnimations {
+      UIView.setAnimationsEnabled(false)
+    }
+  }
+
   var body: some Scene {
     WindowGroup {
       ContentView()

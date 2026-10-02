@@ -30,6 +30,8 @@ struct LaunchOptions {
   let testMode: Bool
   /// `-crampetSkipLogin`: start already signed in.
   let skipLogin: Bool
+  /// `-crampetDisableAnimations`: turn UIKit animations off, so tests don't wait for them.
+  let disableAnimations: Bool
   /// `-crampetVariant <name>`: defaults to `baseline`.
   let variant: Variant
 
@@ -38,6 +40,7 @@ struct LaunchOptions {
   init(arguments: [String]) {
     testMode = arguments.contains("-crampetTestMode")
     skipLogin = arguments.contains("-crampetSkipLogin")
+    disableAnimations = arguments.contains("-crampetDisableAnimations")
     guard let flag = arguments.firstIndex(of: "-crampetVariant") else {
       variant = .baseline
       return

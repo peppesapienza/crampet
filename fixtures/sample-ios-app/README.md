@@ -18,6 +18,7 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 |---|---|
 | `-crampetTestMode` | Sign-in skips the OTP step. Without it, sign-in goes to the OTP screen (code `123456`). |
 | `-crampetSkipLogin` | Start signed in, on the tabs (no "What's new" cover, even in `drift-interstitial`). |
+| `-crampetDisableAnimations` | `UIView.setAnimationsEnabled(false)` at launch, so XCTest doesn't wait for animations after each input (a tab switch drops from ~2.3 s to ~0.4 s). |
 | `-crampetVariant <name>` | Select a variant (below). Default `baseline`. An unknown name crashes at launch on purpose. |
 
 ## Screens and identifiers

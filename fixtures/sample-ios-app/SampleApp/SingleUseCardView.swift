@@ -28,12 +28,6 @@ struct SingleUseCardView: View {
     content
       .padding()
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .overlay(alignment: .bottom) {
-        if showToast {
-          ToastView(message: "Card created")
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-      }
       .navigationTitle("Single-use card")
       .toolbar {
         // Variant: drift-moved-button moves "Generate card" to the navigation bar.
@@ -73,14 +67,22 @@ struct SingleUseCardView: View {
           // Variant: bug-wrong-number shows the wrong last four digits.
           number: variant == .bugWrongNumber ? "•••• •••• •••• 0000" : "•••• •••• •••• 4242")
         Spacer()
-        Button {
-          dismiss()
-        } label: {
-          Text("Done").frame(maxWidth: .infinity)
+        // The toast is a sibling drawn over "Done" (same centre, taller), so it covers it on any
+        // screen size and swallows taps aimed at it.
+        ZStack {
+          Button {
+            dismiss()
+          } label: {
+            Text("Done").frame(maxWidth: .infinity)
+          }
+          .buttonStyle(.borderedProminent)
+          .controlSize(.large)
+          .accessibilityIdentifier("suc.done")
+          if showToast {
+            ToastView(message: "Card created")
+              .transition(.opacity)
+          }
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .accessibilityIdentifier("suc.done")
       }
       .task {
         // 0.5 s after the card appears, the toast covers "Done" for 3 s.
