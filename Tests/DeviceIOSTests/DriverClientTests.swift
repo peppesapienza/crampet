@@ -62,12 +62,10 @@ struct DriverClientTests {
         shutdowns += 1
         return EmptyPayload()
       }
-      router.handle(.hideKeyboard) { _ in EmptyPayload() }
     } run: { port in
       let client = DriverClient(port: port, token: Self.token)
       let shutdown = try await client.send(.shutdown)
-      let hideKeyboard = try await client.send(.hideKeyboard)
-      #expect([shutdown, hideKeyboard] == [EmptyPayload(), EmptyPayload()])
+      #expect(shutdown == EmptyPayload())
       #expect(shutdowns == 1)
 
       // A protocol command this driver doesn't handle: 404 `UNKNOWN_COMMAND`.

@@ -137,7 +137,8 @@ struct WireFormatTests {
     #expect(describe(.health) == (.get, "/v1/health"))
     #expect(resultType(.snapshot) == RawSnapshot.self)
     #expect(payloadType(.snapshot) == SnapshotPayload.self)
-    #expect(payloadType(.hideKeyboard) == EmptyPayload.self)
+    #expect(payloadType(.hideKeyboard) == AppPayload.self)
+    #expect(payloadType(.shutdown) == EmptyPayload.self)
     #expect(resultType(.swipe) == EmptyPayload.self)
 
     let command: any DriverCommand<ActPayload, ActResult> = .act

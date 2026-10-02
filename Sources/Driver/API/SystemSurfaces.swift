@@ -81,10 +81,14 @@ public enum AlertAction: Codable, Sendable, Hashable {
 
 public struct AlertPayload: Codable, Sendable, Hashable {
   public let action: AlertAction
+  /// Also look for alert-style prompts inside this app (alerts, and sheets such as the system's
+  /// "Save Password?"); without it, only system (SpringBoard) alerts count.
+  public let appId: String?
   public let timeoutMs: Int
 
-  public init(action: AlertAction, timeoutMs: Int = 2000) {
+  public init(action: AlertAction, appId: String? = nil, timeoutMs: Int = 2000) {
     self.action = action
+    self.appId = appId
     self.timeoutMs = timeoutMs
   }
 }

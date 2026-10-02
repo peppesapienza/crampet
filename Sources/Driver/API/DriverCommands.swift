@@ -109,7 +109,7 @@ extension DriverCommand where Self == ScreenshotCommand {
   public static var screenshot: Self { Self() }
 }
 
-public struct HideKeyboardCommand: DriverCommand<EmptyPayload, EmptyPayload> {
+public struct HideKeyboardCommand: DriverCommand<AppPayload, EmptyPayload> {
   public static let method = HTTPMethod.post
   public static let path = "/v1/keyboard/hide"
   public init() {}
