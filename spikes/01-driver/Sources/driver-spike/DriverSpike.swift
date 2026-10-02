@@ -4,12 +4,13 @@ import CrampetDriver
 import CrampetPrimitives
 import Foundation
 
-/// Spike S1 scenario against the fixture app, on top of DeviceIOS: boots the simulator, builds and
-/// starts the driver, runs the scenario and writes a Markdown report to `.build/spike-01/report.md`.
+/// Spike S1: two user journeys on the fixture app, driven through DeviceIOS. Boots the simulator,
+/// builds and starts the driver, runs the journeys and writes a Markdown report to
+/// `.build/spike-01/report.md`.
 ///
-///     swift run --package-path spikes/01-driver driver-spike                     # opens DeviceHub
-///     swift run --package-path spikes/01-driver driver-spike --step-delay-ms 1500 # watch it live
-///     swift run --package-path spikes/01-driver driver-spike --headless           # CI
+///     spikes/01-driver/run.sh                      # opens DeviceHub
+///     spikes/01-driver/run.sh --step-delay-ms 1500 # watch it live
+///     spikes/01-driver/run.sh --headless           # CI
 @main
 @MainActor
 struct DriverSpike {
@@ -19,13 +20,8 @@ struct DriverSpike {
   static let output = repo.appending(path: ".build/spike-01", directoryHint: .isDirectory)
   static let appID = "dev.crampet.fixtures.sampleapp"
 
-  /// Pause after each action so a human can follow along in the simulator (`--step-delay-ms`).
-  private static var stepDelay = Duration.zero
-  private static var report: [String] = []
-
   static func main() async throws {
     let options = Options(CommandLine.arguments)
-    stepDelay = .milliseconds(options.stepDelayMs)
     let runner = ProcessRunner()
     let lifecycle = SimctlLifecycle(runner: runner)
 
@@ -43,11 +39,8 @@ struct DriverSpike {
     let product = try await DriverBuild(
       sourceRoot: repo, cacheRoot: output.appending(path: "drivers"), runner: runner
     ).build()
-
-    narrate("▸ Launching fixture app")
+    try? await lifecycle.uninstall(appID, on: device)  // fresh permissions and state every run
     try await lifecycle.install(app, on: device)
-    try await lifecycle.launch(
-      appID, on: device, arguments: ["-crampetSkipLogin"], environment: [:])
 
     narrate("▸ Starting driver (log: \(output.path)/driver.log)")
     let driver = DriverProcess(
@@ -56,169 +49,81 @@ struct DriverSpike {
     let clock = ContinuousClock()
     let launchedAt = clock.now
     let client = try await driver.start()
-    let coldStart = clock.now - launchedAt
+    let health = try await client.send(.health)
 
-    narrate("▸ Running scenario")
-    do {
-      try await scenario(client, coldStart: coldStart)
-    } catch {
-      await driver.stop()
-      throw error
+    var report = Report()
+    report.line("# Spike S1: CrampetDriver\n")
+    report.line("- \(health.deviceName), iOS \(health.osVersion), driver \(health.driverVersion)")
+    report.line("- Driver cold start: **\((clock.now - launchedAt).ms) ms**\n")
+
+    let journeys: [(String, [String], (Journey) async throws -> Void)] = [
+      (
+        "Sign in and generate a single-use card",
+        ["-crampetTestMode", "-crampetDisableAnimations"], signInAndGenerateCard
+      ),
+      (
+        "Show details, then sign out", ["-crampetSkipLogin", "-crampetDisableAnimations"],
+        detailsThenSignOut
+      ),
+    ]
+    var passed = true
+    for (name, arguments, steps) in journeys {
+      narrate("▸ \(name)")
+      try await lifecycle.launch(appID, on: device, arguments: arguments, environment: [:])
+      let journey = Journey(client: client, stepDelay: .milliseconds(options.stepDelayMs))
+      do {
+        try await steps(journey)
+      } catch {
+        journey.fail(error)
+        passed = false
+        if let screenshot = try? await client.send(.screenshot) {
+          try? screenshot.png.write(to: output.appending(path: "failure-\(report.journeys).png"))
+        }
+      }
+      report.add(name, journey)
     }
     await driver.stop()
-    out("\nDriver stopped.")
 
     let file = output.appending(path: "report.md")
-    try report.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+    try report.text.write(to: file, atomically: true, encoding: .utf8)
+    print(report.text)
     narrate("▸ Report: \(file.path)")
+    if !passed { exit(1) }
   }
 
-  private static func scenario(_ client: DriverClient, coldStart: Duration) async throws {
-    let app = appID
-    let clock = ContinuousClock()
-
-    out("# Spike S1: CrampetDriver\n")
-
-    // Cold start: from launching `xcodebuild test-without-building` to the first healthy response.
-    let health = try await client.send(.health)
-    out("## Health\n")
-    out("- \(health.deviceName), iOS \(health.osVersion), driver \(health.driverVersion)")
-    out("- Cold start: **\(String(format: "%.1f", Double(coldStart.ms) / 1000)) s**\n")
-
-    let status = try await client.send(.activate, AppPayload(appId: app))
-    precondition(status.state == .foreground, "Fixture app isn't in the foreground")
-
-    // Snapshot latency and attribute fidelity.
-    var roundTrips: [Int] = []
-    var driverTimes: [Int] = []
-    var snapshot: RawSnapshot!
-    for _ in 0..<10 {
-      let start = clock.now
-      snapshot = try await client.send(.snapshot, SnapshotPayload(appId: app))
-      roundTrips.append((clock.now - start).ms)
-      driverTimes.append(snapshot.durationMs)
+  /// login → home → pay → scroll → single-use card → generate.
+  private static func signInAndGenerateCard(_ journey: Journey) async throws {
+    try await journey.tap(.identifier("welcome.signIn"))
+    try await journey.type("qa@example.com", into: .identifier("signIn.email"))
+    try await journey.type("hunter2", into: .identifier("signIn.password"))
+    try await journey.tap(.label("Continue").type(.button))
+    try await journey.dismissPrompt(timeoutMs: 5000)  // iOS offers to save the password
+    try await journey.waitFor(.identifier("tab.home"), timeoutMs: 10_000)
+    try await journey.tap(.label("Pay").type(.button))
+    let card = ElementQuery.label("Single-use card").type(.button)
+    try await journey.scroll(to: card)
+    try await journey.tap(card)
+    try await journey.tap(.label("Got it").type(.button))  // explainer, first visit only
+    try await journey.tap(.identifier("suc.generate"))
+    let number = try await journey.waitFor(.identifier("suc.cardNumber"), timeoutMs: 8000)
+    guard number.label?.hasSuffix("4242") == true else {
+      throw SpikeError("Unexpected card number \(number.label ?? "nil")")
     }
-    let nodes = snapshot.app.flattened
-    out("## Snapshot (Home, 10 runs)\n")
-    out("- Round trip: \(roundTrips.latencyStats); inside the driver: \(driverTimes.latencyStats)")
-    out(
-      "- Nodes: \(nodes.count); with identifier: \(nodes.filter { $0.identifier != nil }.count)")
-    out("- Identifiers: \(nodes.compactMap(\.identifier).sorted().joined(separator: ", "))")
-    out("- Element types: \(nodes.map(\.elementType.rawValue).histogram)")
-    for id in ["tab.home", "home.greeting"] {
-      out("- `\(id)` present: \(snapshot.app.first { $0.identifier == id } != nil)")
-    }
-    out()
-
-    // Tap by label (no identifier) → sheet → tap by identifier → back. Measures act round trips.
-    out("## Taps (5 × open/close the Details sheet)\n")
-    var taps: [(String, ActResult, Int)] = []
-    for _ in 0..<5 {
-      let show = try await find(client, app) {
-        $0.elementType == .button && $0.label == "Show details"
-      }
-      taps.append(("Show details (label)", try await tap(client, app, show, clock), 0))
-      let close = try await waitFor(client, app) { $0.identifier == "details.close" }
-      taps.append(("details.close (id)", try await tap(client, app, close, clock), 0))
-      _ = try await waitFor(client, app) {
-        $0.elementType == .button && $0.label == "Show details"
-      }
-    }
-    let byTarget = Dictionary(grouping: taps, by: \.0)
-    for (target, results) in byTarget.sorted(by: { $0.key < $1.key }) {
-      let methods = results.map(\.1.method.rawValue).histogram
-      out(
-        "- \(target): \(results.map(\.1.durationMs).latencyStats) in the driver; methods: \(methods)"
-      )
-    }
-    out()
-
-    // Tab bar: no identifiers on tab items, so role + label (see docs/04 example flow).
-    out("## Tab bar\n")
-    let pay = try await find(client, app) { $0.elementType == .button && $0.label == "Pay" }
-    let payResult = try await tap(client, app, pay, clock)
-    let payVisible = (try? await waitFor(client, app) { $0.identifier == "tab.pay" }) != nil
-    out(
-      "- Tap \"Pay\": \(payResult.method.rawValue), \(payResult.durationMs) ms; `tab.pay` visible after: \(payVisible)"
-    )
-    let home = try await find(client, app) { $0.elementType == .button && $0.label == "Home" }
-    _ = try await tap(client, app, home, clock)
-    out()
-
-    // The driver must refuse rather than guess.
-    out("## Refusals\n")
-    let missing = ElementQuery.identifier("does.not.exist")
-    await expectFailure("Unknown identifier", .targetNotFound) {
-      try await client.send(
-        .act,
-        ActPayload(
-          appId: app, target: .element(query: missing, expectedFrame: nil), action: .tap,
-          timeoutMs: 500))
-    }
-    let show = try await find(client, app) {
-      $0.elementType == .button && $0.label == "Show details"
-    }
-    let showQuery = try show.query
-    let shifted = Rect(
-      x: show.frame.x, y: show.frame.y + 200, width: show.frame.width, height: show.frame.height)
-    await expectFailure("Stale expectedFrame (+200 pt)", .targetMoved) {
-      try await client.send(
-        .act,
-        ActPayload(
-          appId: app, target: .element(query: showQuery, expectedFrame: shifted), action: .tap))
-    }
-    await expectFailure("Unimplemented action", .unsupported) {
-      try await client.send(
-        .act,
-        ActPayload(
-          appId: app, target: .element(query: showQuery, expectedFrame: show.frame),
-          action: .doubleTap))
-    }
-
   }
 
-  private static func find(
-    _ client: DriverClient, _ app: String, _ predicate: (RawNode) -> Bool
-  ) async throws -> RawNode {
-    let snapshot = try await client.send(.snapshot, SnapshotPayload(appId: app))
-    guard let node = snapshot.app.first(where: predicate) else {
-      throw SpikeError("Node not found")
-    }
-    return node
-  }
-
-  private static func waitFor(
-    _ client: DriverClient, _ app: String, _ predicate: (RawNode) -> Bool
-  ) async throws -> RawNode {
-    for _ in 0..<50 {
-      if let node = try? await find(client, app, predicate) { return node }
-      try await Task.sleep(for: .milliseconds(100))
-    }
-    throw SpikeError("Timed out waiting for node")
-  }
-
-  private static func tap(
-    _ client: DriverClient, _ app: String, _ node: RawNode, _ clock: ContinuousClock
-  ) async throws -> ActResult {
-    narrate("  → tap \(node.label ?? node.identifier ?? node.elementType.rawValue)")
-    let query = try node.query
-    let result = try await client.send(
-      .act,
-      ActPayload(
-        appId: app, target: .element(query: query, expectedFrame: node.frame), action: .tap))
-    try await Task.sleep(for: stepDelay)
-    return result
+  /// already signed in → home → show details → close → settings → sign out.
+  private static func detailsThenSignOut(_ journey: Journey) async throws {
+    try await journey.waitFor(.identifier("home.greeting"))
+    try await journey.tap(.label("Show details").type(.button))
+    try await journey.tap(.identifier("details.close"))
+    try await journey.tap(.label("Settings").type(.button))
+    try await journey.tap(.identifier("settings.signOut"))
+    try await journey.waitFor(.identifier("welcome.signIn"))
   }
 
   /// Live progress on stderr, so it shows in the terminal but stays out of the report.
-  private static func narrate(_ message: String) {
+  static func narrate(_ message: String) {
     FileHandle.standardError.write(Data("\(message)\n".utf8))
-  }
-
-  /// One line of the Markdown report: printed and kept for `report.md`.
-  private static func out(_ line: String = "") {
-    Swift.print(line)
-    report.append(line)
   }
 
   /// `xcodebuild build` of the fixture app into `.build/spike-01/dd-fixture`.
@@ -235,20 +140,133 @@ struct DriverSpike {
       timeout: .seconds(900))
     return derivedData.appending(path: "Build/Products/Debug-iphonesimulator/SampleApp.app")
   }
+}
 
-  private static func expectFailure(
-    _ name: String, _ expected: CrampetError.Code,
-    _ operation: () async throws -> ActResult
-  ) async {
-    do {
-      let result = try await operation()
-      out("- ❌ \(name): expected \(expected.rawValue), got success (\(result.method.rawValue))")
-    } catch let error as CrampetError {
-      out(
-        "- \(error.code == expected ? "✅" : "❌") \(name): \(error.code.rawValue): \(error.message)")
-    } catch {
-      out("- ❌ \(name): \(error)")
+/// Runs the steps of one journey through the driver and records each one.
+@MainActor
+final class Journey {
+  struct Step {
+    let name: String
+    let durationMs: Int
+    /// How the driver acted (`element`, `coordinateAtResolvedFrame`), or a note.
+    let detail: String
+  }
+
+  private let client: DriverClient
+  private let stepDelay: Duration
+  private let clock = ContinuousClock()
+  private(set) var steps: [Step] = []
+  private(set) var failure: String?
+
+  init(client: DriverClient, stepDelay: Duration) {
+    self.client = client
+    self.stepDelay = stepDelay
+  }
+
+  func tap(_ query: ElementQuery) async throws {
+    try await act(.tap, query, name: "tap \(query)")
+  }
+
+  func type(_ text: String, into query: ElementQuery) async throws {
+    try await act(.typeText(text: text, replace: false), query, name: "type into \(query)")
+  }
+
+  func scroll(to query: ElementQuery) async throws {
+    try await act(.scrollIntoView, query, name: "scroll to \(query)", timeoutMs: 15_000)
+  }
+
+  /// Dismisses an alert-style prompt if one shows up within `timeoutMs`.
+  func dismissPrompt(timeoutMs: Int) async throws {
+    let start = clock.now
+    let shown = try await client.send(
+      .alert, AlertPayload(action: .get, appId: DriverSpike.appID, timeoutMs: timeoutMs))
+    guard let prompt = shown.alert else {
+      record("no prompt to dismiss", start, "none within \(timeoutMs) ms")
+      return
     }
+    _ = try await client.send(.alert, AlertPayload(action: .dismiss, appId: DriverSpike.appID))
+    record(
+      "dismiss \"\(prompt.title ?? "prompt")\"", start, prompt.buttons.joined(separator: " / "))
+  }
+
+  /// Polls snapshots until an element matching `query` shows up.
+  @discardableResult
+  func waitFor(_ query: ElementQuery, timeoutMs: Int = 5000) async throws -> RawNode {
+    let start = clock.now
+    let deadline = start + .milliseconds(timeoutMs)
+    while true {
+      let snapshot = try await client.send(.snapshot, SnapshotPayload(appId: DriverSpike.appID))
+      if let node = snapshot.app.first(where: query.matches) {
+        record("wait for \(query)", start, "visible")
+        return node
+      }
+      guard clock.now < deadline else {
+        let ids = snapshot.app.flattened.compactMap { $0.identifier ?? $0.label }
+          .joined(separator: ", ")
+        throw SpikeError("\(query) didn't appear within \(timeoutMs) ms (on screen: \(ids))")
+      }
+      try await Task.sleep(for: .milliseconds(200))
+    }
+  }
+
+  func fail(_ error: any Error) {
+    failure = "\(error)"
+    DriverSpike.narrate("  ✗ \(error)")
+  }
+
+  private func act(
+    _ action: ElementAction, _ query: ElementQuery, name: String, timeoutMs: Int = 5000
+  ) async throws {
+    let start = clock.now
+    let result = try await client.send(
+      .act,
+      ActPayload(
+        appId: DriverSpike.appID, target: .element(query: query, expectedFrame: nil),
+        action: action, timeoutMs: timeoutMs))
+    record(name, start, result.method.rawValue)
+    try await Task.sleep(for: stepDelay)
+  }
+
+  private func record(_ name: String, _ start: ContinuousClock.Instant, _ detail: String) {
+    let step = Step(name: name, durationMs: (clock.now - start).ms, detail: detail)
+    steps.append(step)
+    DriverSpike.narrate("  → \(name): \(detail), \(step.durationMs) ms")
+  }
+}
+
+/// The Markdown report.
+struct Report {
+  private(set) var text = ""
+  private(set) var journeys = 0
+
+  mutating func line(_ line: String = "") {
+    text += line + "\n"
+  }
+
+  @MainActor
+  mutating func add(_ name: String, _ journey: Journey) {
+    journeys += 1
+    let total = journey.steps.map(\.durationMs).reduce(0, +)
+    line("## \(journey.failure == nil ? "✅" : "❌") \(name) (\(total) ms)\n")
+    line("| Step | Method | ms |")
+    line("|---|---|---|")
+    for step in journey.steps {
+      line("| \(step.name) | \(step.detail) | \(step.durationMs) |")
+    }
+    if let failure = journey.failure { line("\n**Failed:** \(failure)") }
+    let taps = journey.steps.filter { $0.name.hasPrefix("tap") }.map(\.durationMs)
+    if !taps.isEmpty { line("\nTaps: \(taps.latencyStats)") }
+    line()
+  }
+}
+
+extension ElementQuery {
+  /// Whether a snapshot node has every attribute this query sets (`index` is ignored).
+  func matches(_ node: RawNode) -> Bool {
+    (elementType.map { $0 == node.elementType } ?? true)
+      && (identifier.map { $0 == node.identifier } ?? true)
+      && (label.map { $0 == node.label } ?? true)
+      && (text.map { $0 == node.title || $0 == node.label } ?? true)
   }
 }
 
@@ -307,17 +325,5 @@ extension [Int] {
     let median = sorted[sorted.count / 2]
     let p90 = sorted[Swift.min(sorted.count - 1, Int(Double(sorted.count) * 0.9))]
     return "median \(median) ms, p90 \(p90) ms, max \(max) ms"
-  }
-}
-
-extension [String] {
-  /// Occurrences, most frequent first: `button×12, staticText×5`.
-  var histogram: String {
-    let counts: [(value: String, count: Int)] = Dictionary(grouping: self, by: { $0 })
-      .map { (value: $0.key, count: $0.value.count) }
-    let ordered = counts.sorted { lhs, rhs in
-      lhs.count == rhs.count ? lhs.value < rhs.value : lhs.count > rhs.count
-    }
-    return ordered.map { "\($0.value)×\($0.count)" }.joined(separator: ", ")
   }
 }
