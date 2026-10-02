@@ -95,6 +95,11 @@ struct DriverSpike {
   private static func signInAndGenerateCard(_ journey: Journey) async throws {
     try await journey.tap(.identifier("welcome.signIn"))
     try await journey.type("qa@example.com", into: .identifier("signIn.email"))
+    try await journey.type("owner@example.com", into: .identifier("signIn.email"), replace: true)
+    let email = try await journey.waitFor(.identifier("signIn.email"))
+    guard email.value == "owner@example.com" else {
+      throw SpikeError("Replace left \"\(email.value ?? "")\" in the email field")
+    }
     try await journey.type("hunter2", into: .identifier("signIn.password"))
     try await journey.tap(.label("Continue").type(.button))
     try await journey.dismissPrompt(timeoutMs: 5000)  // iOS offers to save the password
@@ -167,8 +172,10 @@ final class Journey {
     try await act(.tap, query, name: "tap \(query)")
   }
 
-  func type(_ text: String, into query: ElementQuery) async throws {
-    try await act(.typeText(text: text, replace: false), query, name: "type into \(query)")
+  func type(_ text: String, into query: ElementQuery, replace: Bool = false) async throws {
+    try await act(
+      .typeText(text: text, replace: replace), query,
+      name: "\(replace ? "replace" : "type") into \(query)")
   }
 
   func scroll(to query: ElementQuery) async throws {
