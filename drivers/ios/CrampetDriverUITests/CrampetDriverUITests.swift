@@ -32,6 +32,7 @@ final class Driver {
     router = DriverRouter(token: token)
     let snapshots = SnapshotReader()
     let actions = ActionPerformer()
+    let system = SystemActions()
 
     // Every handler is registered here, before `serve`, so the list is complete when read.
     router.handle(.health) { [unowned router, startedAt] _ in
@@ -59,6 +60,24 @@ final class Driver {
     }
     router.handle(.act) { payload throws(DriverError) in
       try await actions.perform(payload)
+    }
+    router.handle(.alert) { payload throws(DriverError) in
+      try await system.alert(payload)
+    }
+    router.handle(.swipe) { payload throws(DriverError) in
+      try system.swipe(payload)
+      return EmptyPayload()
+    }
+    router.handle(.pressButton) { payload throws(DriverError) in
+      try system.press(payload)
+      return EmptyPayload()
+    }
+    router.handle(.hideKeyboard) { payload throws(DriverError) in
+      try system.hideKeyboard(payload)
+      return EmptyPayload()
+    }
+    router.handle(.screenshot) { _ in
+      system.screenshot()
     }
     router.handle(.shutdown) { [unowned self] _ in
       // Let the response go out before the test method returns and the runner exits.
