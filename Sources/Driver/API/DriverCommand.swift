@@ -1,16 +1,16 @@
 import Foundation
 
 public enum HTTPMethod: String, Codable, Sendable {
-    case get = "GET"
-    case post = "POST"
+  case get = "GET"
+  case post = "POST"
 }
 
 public protocol DriverCommand<Payload, Result>: Sendable {
-    associatedtype Payload: Codable & Sendable = EmptyPayload
-    associatedtype Result: Codable & Sendable = EmptyPayload
+  associatedtype Payload: Codable & Sendable = EmptyPayload
+  associatedtype Result: Codable & Sendable = EmptyPayload
 
-    static var method: HTTPMethod { get }
-    static var path: String { get }
+  static var method: HTTPMethod { get }
+  static var path: String { get }
 }
 
 /// Re-sending a `commandId` that is still executing attaches to it instead of running it twice.
