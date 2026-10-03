@@ -273,7 +273,9 @@ disclosure triangle a `disclosure`, a radio button a `radio` and a check box a `
 equivalents). The exact type stays in `nativeType` for the driver and evidence.
 
 The agent view is `Snapshot.agentView()` in the `Device` context (so the `observe` tool in AgentTools and the triage and
-heal prompts in Agents render the same thing; D5). One line per meaningful node, indented by depth:
+heal prompts in Agents render the same thing; D5). It returns an `AgentView` value: its `lines` are values (ref, role,
+name, attributes, or an offscreen count) that callers can pick or trim, and its `description` is the text sent to the
+model. One line per meaningful node, indented by depth:
 `e12 [button] "Continue" id=signIn.continue`, then `text=`, `value=`, `placeholder=` and state (`disabled`,
 `selected`, `focused`, `scrollable`; a switch, checkbox or radio shows `on`/`off`).
 - Hoisted (children shown in their place): the application, windows, and containers and cells with no identifier or label.

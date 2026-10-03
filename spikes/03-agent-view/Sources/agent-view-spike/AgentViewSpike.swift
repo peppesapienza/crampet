@@ -149,7 +149,7 @@ struct Screens {
 
     generation += 1
     let view = try await client.snapshot(of: AgentViewSpike.appID, generation: generation)
-      .agentView()
+      .agentView().description
     let raw = try await client.send(.snapshot, SnapshotPayload(appId: AgentViewSpike.appID))
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]

@@ -66,8 +66,9 @@ e29 [tabBar] "Tab Bar"
    description should tell the agent to scroll lists to look for more.
 6. **List rows have no identity of their own**: the cell is nameless and the static text inside is the only thing
    an `ElementQuery` can target (by text). That matches how the driver taps them.
-7. **SF Symbol names still show up as identifiers** (`id=house`, `id=creditcard`; S1 finding 2). Fine for the agent;
-   selector grading must not treat them as developer ids.
+7. **SF Symbol names still show up as identifiers** (`id=house`, `id=creditcard`; S1 finding 2), **and not reliably**:
+   on a later run (2026-10-03) the Home screen's tab buttons came back with no identifier at all, while the Pay screen
+   in the same run had them. Fine for the agent; selectors must never rely on them (grade them below a label).
 8. **A sheet hides what's behind it**: on the card explainer, only the sheet's content is in the tree.
 
 ## Open

@@ -83,6 +83,33 @@ struct AgentViewTests {
         """)
   }
 
+  @Test func exposesLinesAsValues() {
+    let root = N(
+      .container, identifier: "form",
+      children: [
+        N(.button, label: "Continue", traits: []),
+        N(.toolbar, identifier: "Toolbar", label: "Toolbar"),
+        N(.staticText, label: "Below", frame: Rect(x: 0, y: 2000, width: 100, height: 40)),
+      ]
+    ).tree()
+    let snapshot = Snapshot(
+      generation: 1, appID: "app", root: root, system: [], screen: Size(width: 400, height: 800),
+      takenAt: Date())
+    #expect(
+      snapshot.agentView().app == [
+        AgentView.Line(
+          depth: 0,
+          content: .element(
+            ref: ElementRef(1), role: .container, name: nil, attributes: [.id("form")])),
+        AgentView.Line(
+          depth: 1,
+          content: .element(
+            ref: ElementRef(2), role: .button, name: "Continue", attributes: [.disabled])),
+        AgentView.Line(depth: 1, content: .offscreen(count: 1)),
+      ])
+    #expect(snapshot.agentView(includeOffscreen: true).app.count == 3)
+  }
+
   @Test func keepsTheScreenTitleButNotEmptyToolbars() {
     let view = view(
       N(
@@ -131,11 +158,11 @@ struct AgentViewTests {
       generation: 7, appID: "dev.example", root: nodes[0], system: [nodes[1]],
       screen: Size(width: 400, height: 800), takenAt: Date())
     #expect(
-      snapshot.agentView().split(separator: "\n").dropFirst() == [
+      snapshot.agentView().description.split(separator: "\n").dropFirst() == [
         #"e1 [button] "Pay""#, "system:", #"  e2 [alert] "Save Password?""#,
         #"    e3 [button] "Not Now""#,
       ])
-    #expect(snapshot.agentView().hasPrefix("Screen of dev.example, snapshot 7."))
+    #expect(snapshot.agentView().description.hasPrefix("Screen of dev.example, snapshot 7."))
   }
 
   // MARK: Helpers
@@ -145,7 +172,8 @@ struct AgentViewTests {
     let snapshot = Snapshot(
       generation: 1, appID: "app", root: root.tree(), system: [],
       screen: Size(width: 400, height: 800), takenAt: Date())
-    return snapshot.agentView().split(separator: "\n").dropFirst().joined(separator: "\n")
+    return snapshot.agentView().description.split(separator: "\n").dropFirst()
+      .joined(separator: "\n")
   }
 }
 
