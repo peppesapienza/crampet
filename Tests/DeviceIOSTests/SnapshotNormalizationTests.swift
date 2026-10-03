@@ -38,6 +38,17 @@ struct SnapshotNormalizationTests {
     #expect(normalize(app: node(.collectionView)).root.traits == [.enabled, .scrollable])
   }
 
+  @Test func splitsRolesOnlyWhereBehaviourDiffers() {
+    let roles: [ElementType: Role] = [
+      .toolbarButton: .button, .menuButton: .menuButton, .popUpButton: .menuButton,
+      .disclosureTriangle: .disclosure, .radioButton: .radio, .checkBox: .checkbox,
+      .toggle: .switch, .other: .container, "android.widget.Spinner": .unknown,
+    ]
+    for (type, role) in roles {
+      #expect(normalize(app: node(type)).root.role == role, "\(type)")
+    }
+  }
+
   @Test func aButtonInATabBarIsATab() {
     let tabBar = normalize(
       app: node(

@@ -14,6 +14,8 @@ struct AgentViewTests {
           N(.textField, identifier: "signIn.email", placeholder: "Email"),
           N(.button, label: "Continue", traits: []),
           N(.switch, label: "Notifications", value: "1"),
+          N(.checkbox, label: "Remember me", value: "0"),
+          N(.menuButton, label: "Sort"),
         ]))
     #expect(
       view == """
@@ -23,6 +25,8 @@ struct AgentViewTests {
           e4 [textField] id=signIn.email placeholder="Email"
           e5 [button] "Continue" disabled
           e6 [switch] "Notifications" on
+          e7 [checkbox] "Remember me" off
+          e8 [menuButton] "Sort"
         """)
   }
 

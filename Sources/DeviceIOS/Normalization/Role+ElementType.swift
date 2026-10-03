@@ -9,12 +9,15 @@ extension Role {
   }
 
   private static let byElementType: [ElementType: Role] = [
-    .button: .button, .toolbarButton: .button, .menuButton: .button, .popUpButton: .button,
-    .radioButton: .button, .disclosureTriangle: .button, .menuItem: .button,
-    .incrementArrow: .button, .decrementArrow: .button, .key: .button,
+    .button: .button, .toolbarButton: .button, .menuItem: .button, .incrementArrow: .button,
+    .decrementArrow: .button, .key: .button,
+    .menuButton: .menuButton, .popUpButton: .menuButton,
+    .disclosureTriangle: .disclosure,
+    .radioButton: .radio,
+    .checkBox: .checkbox,
     .link: .link,
     .tab: .tab,
-    .switch: .switch, .toggle: .switch, .checkBox: .switch,
+    .switch: .switch, .toggle: .switch,
     .slider: .slider,
     .stepper: .stepper,
     .picker: .picker, .pickerWheel: .picker, .datePicker: .picker, .comboBox: .picker,

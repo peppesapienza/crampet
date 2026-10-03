@@ -111,7 +111,8 @@ extension ElementNode {
       return .dropped
     case .image:
       let inNamedControl =
-        [.button, .tab, .link].contains(parent.role) && !parent.names.isEmpty
+        [.button, .menuButton, .disclosure, .tab, .link].contains(parent.role)
+        && !parent.names.isEmpty
       return isNamed && !inNamedControl ? .shown : .dropped
     case .staticText:
       return identifier == nil && parent.names.contains(name ?? "") ? .dropped : .shown
@@ -151,7 +152,8 @@ extension ElementNode {
     if let identifier = identifier.nonEmpty { parts.append("id=\(identifier.token)") }
     if let text = text.nonEmpty, text != name { parts.append("text=\(text.quoted)") }
     if let value = value.nonEmpty, value != name, value != placeholder {
-      parts.append(role == .switch ? (value == "1" ? "on" : "off") : "value=\(value.quoted)")
+      let isOnOff = [.switch, .checkbox, .radio].contains(role)
+      parts.append(isOnOff ? (value == "1" ? "on" : "off") : "value=\(value.quoted)")
     }
     if let placeholder = placeholder.nonEmpty, value.nonEmpty == nil || value == placeholder {
       parts.append("placeholder=\(placeholder.quoted)")
