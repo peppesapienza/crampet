@@ -210,7 +210,7 @@ struct Measurement {
 /// Counts tokens the way our agents spend them: through Claude Code (`claude -p`, ADR-0007),
 /// as the input-token difference between the text and an almost empty prompt. `--bare` when
 /// `ANTHROPIC_API_KEY` is set (as Crampet runs it), otherwise the CLI's own login. Falls back to
-/// estimating characters ÷ 4 when the CLI can't answer.
+/// estimating characters ÷ 2 when the CLI can't answer.
 struct TokenCounter {
   let method: String
   private let runner: ProcessRunner?
@@ -222,14 +222,14 @@ struct TokenCounter {
       return TokenCounter(
         method: "Claude Code (`claude -p`, Sonnet)", runner: runner, baseline: baseline)
     } catch {
-      AgentViewSpike.narrate("  ! claude -p unavailable (\(error)); estimating characters ÷ 4")
+      AgentViewSpike.narrate("  ! claude -p unavailable (\(error)); estimating characters ÷ 2")
       return TokenCounter(
-        method: "estimated, characters ÷ 4 (claude -p unavailable)", runner: nil, baseline: 0)
+        method: "estimated, characters ÷ 2 (claude -p unavailable)", runner: nil, baseline: 0)
     }
   }
 
   func count(_ text: String) async throws -> Int {
-    guard let runner else { return (text.count + 3) / 4 }
+    guard let runner else { return (text.count + 1) / 2 }
     return try await Self.inputTokens(text, runner: runner) - baseline
   }
 
