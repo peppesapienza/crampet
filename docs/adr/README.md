@@ -16,6 +16,7 @@ one and set the old one's status to `Superseded by NNNN`.
 | [0009](0009-mit-open-core.md) | MIT licence, open-core model | Accepted |
 | [0010](0010-ddd-bounded-contexts.md) | DDD bounded contexts; prefixed modules, unprefixed folders | Accepted |
 | [0011](0011-shared-processes-and-http-modules.md) | Shared `Processes` and `HTTP` modules; SwiftNIO for HTTP | Accepted |
+| [0012](0012-claude-login-in-crampets-config-dir.md) | Agents may use the user's own Claude login, made in Crampet's config directory | Proposed |
 
 "Accepted" = owner decision (see [../11-decisions.md](../11-decisions.md)). M0 spikes may still surface technical
 facts that require a superseding ADR. "Proposed" = technical default awaiting M0/M1 validation.

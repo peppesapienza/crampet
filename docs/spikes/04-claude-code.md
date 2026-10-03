@@ -7,9 +7,9 @@ Output: `.build/spike-04/report.md`, one `<scenario>.events.txt` per scenario, a
 
 **Status: partly done.** Everything that doesn't call the model is verified. The scenarios that do
 (operator turn, structured output, resume, SIGINT, `--max-turns`, `--max-budget-usd`, system prompt replace vs
-append) are written but haven't run yet. They run with `ANTHROPIC_API_KEY` (as shipped, `--bare`) or, for local
-development ([D7](../11-decisions.md)), with `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` (your own
-subscription, without `--bare`). Fill in the Results table from `report.md` when they have.
+append) are written but haven't run yet. They run with `ANTHROPIC_API_KEY` (`--bare`) or with the Claude login of
+Crampet's config directory ([ADR-0012](../adr/0012-claude-login-in-crampets-config-dir.md), without `--bare`); without
+either, `run.sh` prints the one-time `claude auth login` command. Fill in the Results table from `report.md` when they have.
 
 ## What was built
 Real code, following [ADR-0011](../adr/0011-shared-processes-and-http-modules.md):
@@ -61,10 +61,11 @@ Real code, following [ADR-0011](../adr/0011-shared-processes-and-http-modules.md
    returns it, and callers check `isError`.
 7. **stream-json split on LF only.** JSON allows unescaped U+2028/U+2029 in strings, and swift-subprocess's default
    `.lineBreaks` splits on them, so `startStreaming` splits on `\n`.
-8. **A subscription login needs its own token here.** `claude auth status` with Crampet's `CLAUDE_CONFIG_DIR` says
-   `loggedIn: false` even when `~/.claude` is logged in through claude.ai, and `--bare` never reads OAuth anyway.
-   Local development therefore uses `claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN` without `--bare`; `system/init`
-   then still lists only Claude Code's built-in plugins.
+8. **A Claude login is per config directory.** `claude auth status` with Crampet's `CLAUDE_CONFIG_DIR` says
+   `loggedIn: false` even when `~/.claude` is logged in through claude.ai: the Keychain entry is keyed to the directory.
+   The user signs in once with that directory (`ClaudeCodeConfiguration.loginCommand`). `--bare` never reads OAuth, so
+   those turns run without it, and `system/init` still lists only Claude Code's built-in plugins
+   ([ADR-0012](../adr/0012-claude-login-in-crampets-config-dir.md)).
 9. `system/init` also reports `capabilities` (e.g. `interrupt_receipt_v1`, `msg_lifecycle_v1`), `claude_code_version`
    and `apiKeySource`, which is enough for O3's feature detection and a `doctor` check.
 

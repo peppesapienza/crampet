@@ -55,6 +55,18 @@ struct ClaudeCodeBackendTests {
     #expect(try String(contentsOf: config, encoding: .utf8).contains("Bearer secret"))
   }
 
+  @Test func readsTheLoginOfItsConfigDirectory() async throws {
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let claude = FakeClaude(
+      lines: [],
+      status: #"{"loggedIn":true,"authMethod":"claude.ai","configDirectory":"/x","email":"a@b.c"}"#)
+    let login = try await backend(claude).login()
+    #expect(login == ClaudeCodeLogin(isLoggedIn: true, method: "claude.ai"))
+    let command = try #require(claude.command)
+    #expect(command.arguments == ["auth", "status", "--json"])
+    #expect(command.environment["CLAUDE_CONFIG_DIR"] == directory.appending(path: "config").path)
+  }
+
   @Test func exitWithoutAResultIsBackendUnavailable() async throws {
     defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(lines: [StreamLines.initialized], exitCode: 1)
@@ -117,11 +129,13 @@ final class FakeClaude: ProcessRunning {
   private let untilInterrupted: Bool
   private let afterInterrupt: [String]
   private let ignoresInterrupt: Bool
+  private let status: String?
   private let state = Mutex(State())
 
   init(
     lines: [String], exitCode: Int32 = 0, failsToStart: Bool = false,
-    untilInterrupted: Bool = false, afterInterrupt: [String] = [], ignoresInterrupt: Bool = false
+    untilInterrupted: Bool = false, afterInterrupt: [String] = [], ignoresInterrupt: Bool = false,
+    status: String? = nil
   ) {
     self.lines = lines
     self.exitCode = exitCode
@@ -129,6 +143,7 @@ final class FakeClaude: ProcessRunning {
     self.untilInterrupted = untilInterrupted
     self.afterInterrupt = afterInterrupt
     self.ignoresInterrupt = ignoresInterrupt
+    self.status = status
   }
 
   var command: ProcessCommand? { state.withLock { $0.command } }
@@ -137,7 +152,11 @@ final class FakeClaude: ProcessRunning {
   func run(_ command: ProcessCommand, timeout: Duration?, check: Bool) async throws
     -> ProcessOutput
   {
-    throw CrampetError(code: .unsupported, message: "FakeClaude only streams")
+    state.withLock { $0.command = command }
+    guard let status else {
+      throw CrampetError(code: .unsupported, message: "FakeClaude has no auth status")
+    }
+    return ProcessOutput(command: command, exitCode: 0, stdout: Data(status.utf8), stderr: Data())
   }
 
   func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess {

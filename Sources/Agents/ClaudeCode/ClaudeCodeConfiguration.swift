@@ -7,11 +7,12 @@ public struct ClaudeCodeConfiguration: Hashable, Sendable {
     /// An Anthropic API key, or the Bedrock/Vertex variables, under `--bare`. What Crampet ships
     /// with (ADR-0007).
     case api([String: String])
-    /// The developer's own Claude subscription, through a `claude setup-token` token
-    /// (`CLAUDE_CODE_OAUTH_TOKEN`). **Local development only**: Crampet doesn't offer claude.ai
-    /// login to its users. Runs without `--bare`, which never reads OAuth credentials; Crampet's
-    /// config directory, `--strict-mcp-config` and `--tools ""` still keep the user's setup out.
-    case developerSubscription(token: String)
+    /// The login Claude Code keeps for Crampet's config directory: the user's own Claude
+    /// subscription (or Console account), signed in once through Anthropic's own flow
+    /// (`loginCommand`). Crampet never sees or stores the token. Runs without `--bare`, which
+    /// never reads OAuth; Crampet's config directory, `--strict-mcp-config` and `--tools ""` keep
+    /// the user's own setup out.
+    case claudeLogin
 
     public static func apiKey(_ key: String) -> Authentication {
       .api(["ANTHROPIC_API_KEY": key])
@@ -20,7 +21,7 @@ public struct ClaudeCodeConfiguration: Hashable, Sendable {
     var variables: [String: String] {
       switch self {
       case .api(let variables): variables
-      case .developerSubscription(let token): ["CLAUDE_CODE_OAUTH_TOKEN": token]
+      case .claudeLogin: [:]
       }
     }
 
@@ -88,5 +89,13 @@ extension ClaudeCodeConfiguration {
       ]
     return directories.lazy.map { $0.appending(path: "claude") }
       .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+  }
+}
+
+extension ClaudeCodeConfiguration {
+  /// `claude auth login` for Crampet's config directory. Interactive (browser sign-in), so the
+  /// user runs it in a terminal; the login lands in the Keychain entry for that directory.
+  public var loginCommand: String {
+    "CLAUDE_CONFIG_DIR='\(configDirectory.path)' '\(executable.path)' auth login"
   }
 }

@@ -6,9 +6,9 @@ import Foundation
 /// (ADR-0007), reading its stream-json output as it arrives.
 public struct ClaudeCodeBackend<Runner: ProcessRunning>: Sendable {
   public let configuration: ClaudeCodeConfiguration
-  private let runner: Runner
+  let runner: Runner
   /// The environment `claude` may inherit from (filtered by `configuration`).
-  private let environment: [String: String]
+  let environment: [String: String]
 
   public init(
     configuration: ClaudeCodeConfiguration, runner: Runner,

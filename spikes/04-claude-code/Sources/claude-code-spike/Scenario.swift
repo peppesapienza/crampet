@@ -122,7 +122,8 @@ struct Scenario: Sendable {
         conversation: .resume(id.uuidString.lowercased()), withTools: false)
       let transcripts =
         (try? FileManager.default.subpathsOfDirectory(
-          atPath: lab.output.appending(path: "claude-config/projects").path)) ?? []
+          atPath: lab.backend.configuration.configDirectory.appending(path: "projects").path))
+        ?? []
       return Report(
         "resume", "--session-id then --resume continues the conversation",
         checks: [

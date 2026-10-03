@@ -8,9 +8,9 @@ import Foundation
 ///     claude-code-spike serve                  # host the placeholder tools, print a --mcp-config
 ///     claude-code-spike run [--model M] [scenario …]
 ///
-/// `run` needs credentials for every scenario except `connect`: ANTHROPIC_API_KEY (what Crampet
-/// ships with, under --bare) or, for local development, CLAUDE_CODE_OAUTH_TOKEN from
-/// `claude setup-token` (your own subscription, without --bare). Output: .build/spike-04/.
+/// Every scenario except `connect` needs credentials: ANTHROPIC_API_KEY (under --bare) or else the
+/// Claude login of Crampet's config directory (~/Library/Application Support/Crampet/claude),
+/// made once with the `claude auth login` command `run` prints. Output: .build/spike-04/.
 @main
 struct ClaudeCodeSpike {
   static let repo = URL(filePath: #filePath)
@@ -57,23 +57,31 @@ struct ClaudeCodeSpike {
       return
     }
     let environment = ProcessInfo.processInfo.environment
-    let authentication: ClaudeCodeConfiguration.Authentication? =
-      if let key = environment["ANTHROPIC_API_KEY"] {
-        .apiKey(key)
-      } else if let token = environment["CLAUDE_CODE_OAUTH_TOKEN"] {
-        .developerSubscription(token: token)
+    let key = environment["ANTHROPIC_API_KEY"]
+    let backend = ClaudeCodeBackend(
+      configuration: ClaudeCodeConfiguration(
+        executable: executable, authentication: key.map { .apiKey($0) } ?? .claudeLogin))
+    var authentication: ClaudeCodeConfiguration.Authentication? = backend.configuration
+      .authentication
+    if key == nil {
+      let login = try await backend.login()
+      if login.isLoggedIn {
+        narrate(
+          "▸ Using the \(login.method) login of \(backend.configuration.configDirectory.path)")
       } else {
-        nil
+        narrate(
+          """
+          ▸ No ANTHROPIC_API_KEY, and Crampet's config directory has no Claude login. Sign in once \
+          (Anthropic's own flow), then run again:
+              \(backend.configuration.loginCommand)
+          """)
+        authentication = nil
       }
+    }
     try? FileManager.default.removeItem(at: output)
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
-    let lab = Lab(
-      backend: ClaudeCodeBackend(
-        configuration: ClaudeCodeConfiguration(
-          executable: executable, configDirectory: output.appending(path: "claude-config"),
-          authentication: authentication ?? .api([:]))),
-      tools: AgentToolServer(), output: output, model: model)
+    let lab = Lab(backend: backend, tools: AgentToolServer(), output: output, model: model)
 
     let selected = names.isEmpty ? Scenario.all.map(\.name) : names
     var reports: [String] = []
@@ -81,7 +89,7 @@ struct ClaudeCodeSpike {
       if scenario.needsModel, authentication == nil {
         narrate("▸ \(scenario.name): skipped (no credentials)")
         reports.append(
-          "## ⏭ \(scenario.name)\n\nSkipped: no ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.\n")
+          "## ⏭ \(scenario.name)\n\nSkipped: no ANTHROPIC_API_KEY and no Claude login.\n")
         continue
       }
       narrate("▸ \(scenario.name)")
@@ -118,7 +126,7 @@ extension ClaudeCodeConfiguration.Authentication {
   var label: String {
     switch self {
     case .api: "API key, --bare"
-    case .developerSubscription: "developer subscription (CLAUDE_CODE_OAUTH_TOKEN), no --bare"
+    case .claudeLogin: "Claude login in Crampet's config directory, no --bare"
     }
   }
 }

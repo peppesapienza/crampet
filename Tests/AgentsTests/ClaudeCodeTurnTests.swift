@@ -46,18 +46,21 @@ struct ClaudeCodeTurnTests {
     #expect(!arguments.contains("--mcp-config"))
   }
 
-  @Test func subscriptionLoginRunsWithoutBare() throws {
+  @Test func claudeLoginRunsWithoutBareAndWithoutCredentials() throws {
     let turn = ClaudeCodeTurn(prompt: "Log in", workingDirectory: Self.directory)
     #expect(try turn.arguments(bare: false).starts(with: ["-p", "Log in"]))
     let configuration = ClaudeCodeConfiguration(
       executable: URL(filePath: "/usr/local/bin/claude"),
-      configDirectory: URL(filePath: "/tmp/claude-config"),
-      authentication: .developerSubscription(token: "oauth-token"))
+      configDirectory: URL(filePath: "/tmp/claude-config"), authentication: .claudeLogin)
     let command = try ProcessCommand(
-      claudeCode: configuration, turn: turn, environment: ["ANTHROPIC_API_KEY": "sk-parent"])
+      claudeCode: configuration, turn: turn,
+      environment: ["PATH": "/usr/bin", "ANTHROPIC_API_KEY": "sk-parent"])
     #expect(!command.arguments.contains("--bare"))
-    #expect(command.environment["CLAUDE_CODE_OAUTH_TOKEN"] == "oauth-token")
-    #expect(command.environment["ANTHROPIC_API_KEY"] == nil)
+    #expect(
+      command.environment == ["PATH": "/usr/bin", "CLAUDE_CONFIG_DIR": "/tmp/claude-config"])
+    #expect(
+      configuration.loginCommand
+        == "CLAUDE_CONFIG_DIR='/tmp/claude-config' '/usr/local/bin/claude' auth login")
   }
 
   @Test func promptsStartingWithADashAreRejected() {
