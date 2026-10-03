@@ -16,7 +16,7 @@ struct ClaudeCodeBackendTests {
       configuration: ClaudeCodeConfiguration(
         executable: URL(filePath: "/usr/local/bin/claude"),
         configDirectory: directory.appending(path: "config"),
-        credentials: ["ANTHROPIC_API_KEY": "sk-test"],
+        authentication: .apiKey("sk-test"),
         interruptGracePeriod: .milliseconds(200)),
       runner: claude, environment: ["PATH": "/usr/bin", "CLAUDECODE": "1"])
   }

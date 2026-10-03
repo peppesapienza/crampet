@@ -1,27 +1,53 @@
 import Foundation
 
-/// How Crampet runs the `claude` CLI: which executable, which config directory and which
-/// credentials. The same for every turn.
+/// How Crampet runs the `claude` CLI: which executable, which config directory and how it
+/// authenticates. The same for every turn.
 public struct ClaudeCodeConfiguration: Hashable, Sendable {
+  public enum Authentication: Hashable, Sendable {
+    /// An Anthropic API key, or the Bedrock/Vertex variables, under `--bare`. What Crampet ships
+    /// with (ADR-0007).
+    case api([String: String])
+    /// The developer's own Claude subscription, through a `claude setup-token` token
+    /// (`CLAUDE_CODE_OAUTH_TOKEN`). **Local development only**: Crampet doesn't offer claude.ai
+    /// login to its users. Runs without `--bare`, which never reads OAuth credentials; Crampet's
+    /// config directory, `--strict-mcp-config` and `--tools ""` still keep the user's setup out.
+    case developerSubscription(token: String)
+
+    public static func apiKey(_ key: String) -> Authentication {
+      .api(["ANTHROPIC_API_KEY": key])
+    }
+
+    var variables: [String: String] {
+      switch self {
+      case .api(let variables): variables
+      case .developerSubscription(let token): ["CLAUDE_CODE_OAUTH_TOKEN": token]
+      }
+    }
+
+    /// Whether turns run with `--bare`.
+    var isBare: Bool {
+      if case .api = self { true } else { false }
+    }
+  }
+
   /// The `claude` executable.
   public var executable: URL
   /// `CLAUDE_CONFIG_DIR`, owned by Crampet: agents never see the user's own plugins, skills,
   /// settings or MCP servers, and session transcripts land under it (`projects/<cwd>/<id>.jsonl`).
   public var configDirectory: URL
-  /// Credentials and provider settings, e.g. `ANTHROPIC_API_KEY`, or the Bedrock/Vertex variables.
-  public var credentials: [String: String]
+  public var authentication: Authentication
   /// How long a cancelled turn gets to end after SIGINT before it's terminated.
   public var interruptGracePeriod: Duration
 
   public init(
     executable: URL,
     configDirectory: URL = Self.defaultConfigDirectory,
-    credentials: [String: String],
+    authentication: Authentication,
     interruptGracePeriod: Duration = .seconds(10)
   ) {
     self.executable = executable
     self.configDirectory = configDirectory
-    self.credentials = credentials
+    self.authentication = authentication
     self.interruptGracePeriod = interruptGracePeriod
   }
 
@@ -43,7 +69,7 @@ public struct ClaudeCodeConfiguration: Hashable, Sendable {
   /// The whole environment for `claude`.
   func environment(inheriting current: [String: String]) -> [String: String] {
     current.filter { Self.inheritedVariables.contains($0.key) }
-      .merging(credentials) { $1 }
+      .merging(authentication.variables) { $1 }
       .merging(["CLAUDE_CONFIG_DIR": configDirectory.path]) { $1 }
   }
 }

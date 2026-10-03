@@ -8,7 +8,9 @@ import Foundation
 ///     claude-code-spike serve                  # host the placeholder tools, print a --mcp-config
 ///     claude-code-spike run [--model M] [scenario …]
 ///
-/// `run` needs ANTHROPIC_API_KEY for every scenario except `connect`. Output: .build/spike-04/.
+/// `run` needs credentials for every scenario except `connect`: ANTHROPIC_API_KEY (what Crampet
+/// ships with, under --bare) or, for local development, CLAUDE_CODE_OAUTH_TOKEN from
+/// `claude setup-token` (your own subscription, without --bare). Output: .build/spike-04/.
 @main
 struct ClaudeCodeSpike {
   static let repo = URL(filePath: #filePath)
@@ -55,7 +57,14 @@ struct ClaudeCodeSpike {
       return
     }
     let environment = ProcessInfo.processInfo.environment
-    let key = environment["ANTHROPIC_API_KEY"]
+    let authentication: ClaudeCodeConfiguration.Authentication? =
+      if let key = environment["ANTHROPIC_API_KEY"] {
+        .apiKey(key)
+      } else if let token = environment["CLAUDE_CODE_OAUTH_TOKEN"] {
+        .developerSubscription(token: token)
+      } else {
+        nil
+      }
     try? FileManager.default.removeItem(at: output)
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
@@ -63,15 +72,16 @@ struct ClaudeCodeSpike {
       backend: ClaudeCodeBackend(
         configuration: ClaudeCodeConfiguration(
           executable: executable, configDirectory: output.appending(path: "claude-config"),
-          credentials: key.map { ["ANTHROPIC_API_KEY": $0] } ?? [:])),
+          authentication: authentication ?? .api([:]))),
       tools: AgentToolServer(), output: output, model: model)
 
     let selected = names.isEmpty ? Scenario.all.map(\.name) : names
     var reports: [String] = []
     for scenario in Scenario.all where selected.contains(scenario.name) {
-      if scenario.needsModel, key == nil {
-        narrate("▸ \(scenario.name): skipped (no ANTHROPIC_API_KEY)")
-        reports.append("## ⏭ \(scenario.name)\n\nSkipped: no ANTHROPIC_API_KEY.\n")
+      if scenario.needsModel, authentication == nil {
+        narrate("▸ \(scenario.name): skipped (no credentials)")
+        reports.append(
+          "## ⏭ \(scenario.name)\n\nSkipped: no ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.\n")
         continue
       }
       narrate("▸ \(scenario.name)")
@@ -90,6 +100,7 @@ struct ClaudeCodeSpike {
       # Spike S4 report
 
       Claude Code at `\(executable.path)`, model `\(model)`, \(Date.now.formatted()).
+      Authentication: \(authentication.map(\.label) ?? "none").
 
 
       """
@@ -101,4 +112,13 @@ struct ClaudeCodeSpike {
 
 func narrate(_ line: String) {
   FileHandle.standardError.write(Data((line + "\n").utf8))
+}
+
+extension ClaudeCodeConfiguration.Authentication {
+  var label: String {
+    switch self {
+    case .api: "API key, --bare"
+    case .developerSubscription: "developer subscription (CLAUDE_CODE_OAUTH_TOKEN), no --bare"
+    }
+  }
 }

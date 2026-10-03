@@ -46,6 +46,20 @@ struct ClaudeCodeTurnTests {
     #expect(!arguments.contains("--mcp-config"))
   }
 
+  @Test func subscriptionLoginRunsWithoutBare() throws {
+    let turn = ClaudeCodeTurn(prompt: "Log in", workingDirectory: Self.directory)
+    #expect(try turn.arguments(bare: false).starts(with: ["-p", "Log in"]))
+    let configuration = ClaudeCodeConfiguration(
+      executable: URL(filePath: "/usr/local/bin/claude"),
+      configDirectory: URL(filePath: "/tmp/claude-config"),
+      authentication: .developerSubscription(token: "oauth-token"))
+    let command = try ProcessCommand(
+      claudeCode: configuration, turn: turn, environment: ["ANTHROPIC_API_KEY": "sk-parent"])
+    #expect(!command.arguments.contains("--bare"))
+    #expect(command.environment["CLAUDE_CODE_OAUTH_TOKEN"] == "oauth-token")
+    #expect(command.environment["ANTHROPIC_API_KEY"] == nil)
+  }
+
   @Test func promptsStartingWithADashAreRejected() {
     let turn = ClaudeCodeTurn(prompt: "--help", workingDirectory: Self.directory)
     #expect(throws: CrampetError.self) { try turn.arguments() }
@@ -65,7 +79,7 @@ struct ClaudeCodeTurnTests {
     let configuration = ClaudeCodeConfiguration(
       executable: URL(filePath: "/usr/local/bin/claude"),
       configDirectory: URL(filePath: "/tmp/claude-config"),
-      credentials: ["ANTHROPIC_API_KEY": "sk-test"])
+      authentication: .apiKey("sk-test"))
     let environment = configuration.environment(inheriting: [
       "PATH": "/usr/bin", "HOME": "/Users/me", "LANG": "en_AU.UTF-8",
       "ANTHROPIC_BASE_URL": "http://127.0.0.1:1234", "CLAUDECODE": "1",

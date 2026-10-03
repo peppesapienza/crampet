@@ -37,7 +37,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: built out for the spikes.
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
 - Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): finish S4 (run
-  `spikes/04-claude-code/run.sh` with `ANTHROPIC_API_KEY`), S5 (agent loop) and the fixture's custom alert (S0).
+  `spikes/04-claude-code/run.sh` with `ANTHROPIC_API_KEY`, or locally `CLAUDE_CODE_OAUTH_TOKEN`), S5 (agent loop) and the fixture's custom alert (S0).
   S1, S2 and S3 are done.
 
 ## Architecture in one paragraph

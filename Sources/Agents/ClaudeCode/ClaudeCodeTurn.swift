@@ -95,17 +95,20 @@ public struct ClaudeCodeTurn: Hashable, Sendable {
   /// The `claude` arguments. The prompt comes right after `-p`: the options that take several
   /// values (`--tools`, `--allowedTools`, `--mcp-config`) would swallow a trailing one.
   ///
+  /// - Parameter bare: `--bare`, except for a developer's subscription login (OAuth), which
+  ///   `--bare` never reads.
   /// - Throws: `INVALID_ARGS` when the prompt starts with "-" and would parse as an option.
-  func arguments() throws -> [String] {
+  func arguments(bare: Bool = true) throws -> [String] {
     guard !prompt.hasPrefix("-") else {
       throw CrampetError(code: .invalidArguments, message: "A prompt can't start with \"-\"")
     }
-    var arguments = [
-      "--bare", "-p", prompt,
-      "--output-format", "stream-json", "--verbose",
-      "--permission-mode", "dontAsk",
-      "--tools", "",
-    ]
+    var arguments =
+      (bare ? ["--bare"] : []) + [
+        "-p", prompt,
+        "--output-format", "stream-json", "--verbose",
+        "--permission-mode", "dontAsk",
+        "--tools", "",
+      ]
     switch conversation {
     case .new(let id): arguments += ["--session-id", id.uuidString.lowercased()]
     case .resume(let id): arguments += ["--resume", id]
@@ -138,7 +141,7 @@ extension ProcessCommand {
     environment: [String: String]
   ) throws {
     self.init(
-      configuration.executable, try turn.arguments(),
+      configuration.executable, try turn.arguments(bare: configuration.authentication.isBare),
       environment: configuration.environment(inheriting: environment),
       inheritsEnvironment: false, currentDirectory: turn.workingDirectory)
   }

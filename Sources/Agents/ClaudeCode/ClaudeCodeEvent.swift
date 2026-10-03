@@ -75,6 +75,8 @@ public struct ClaudeCodeSession: Hashable, Sendable {
   /// MCP server name → status (`connected`, `failed`, `needs-auth`, `pending`).
   public let mcpServers: [String: String]
   public let capabilities: [String]
+  /// Loaded plugins by name; with Crampet's own config directory only Claude Code's built-in ones.
+  public let plugins: [String]
   /// Where the API key came from (`ANTHROPIC_API_KEY`, `none`, …).
   public let apiKeySource: String?
 
@@ -86,6 +88,7 @@ public struct ClaudeCodeSession: Hashable, Sendable {
     mcpServers = Dictionary(
       (line.mcpServers ?? []).map { ($0.name, $0.status) }, uniquingKeysWith: { $1 })
     capabilities = line.capabilities ?? []
+    plugins = (line.plugins ?? []).map(\.name)
     apiKeySource = line.apiKeySource
   }
 
@@ -187,7 +190,12 @@ private struct InitLine: Decodable {
   let tools: [String]?
   let mcpServers: [MCPServer]?
   let capabilities: [String]?
+  let plugins: [Plugin]?
   let apiKeySource: String?
+
+  struct Plugin: Decodable {
+    let name: String
+  }
 }
 
 private struct RetryLine: Decodable {

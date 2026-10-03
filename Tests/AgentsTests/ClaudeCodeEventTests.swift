@@ -6,7 +6,7 @@ import Testing
 /// Stream-json lines as Claude Code 2.1.288 prints them (trimmed of fields Crampet ignores).
 enum StreamLines {
   static let initialized = #"""
-    {"type":"system","subtype":"init","cwd":"/tmp/s","session_id":"fec49b07","tools":["mcp__crampet__finish","mcp__crampet__observe","mcp__crampet__tap"],"mcp_servers":[{"name":"crampet","status":"connected","source":"dynamic"}],"model":"claude-opus-5","permissionMode":"dontAsk","apiKeySource":"ANTHROPIC_API_KEY","claude_code_version":"2.1.288","capabilities":["interrupt_receipt_v1","msg_lifecycle_v1"],"uuid":"6c6197ef"}
+    {"type":"system","subtype":"init","cwd":"/tmp/s","session_id":"fec49b07","tools":["mcp__crampet__finish","mcp__crampet__observe","mcp__crampet__tap"],"mcp_servers":[{"name":"crampet","status":"connected","source":"dynamic"}],"model":"claude-opus-5","permissionMode":"dontAsk","apiKeySource":"ANTHROPIC_API_KEY","claude_code_version":"2.1.288","capabilities":["interrupt_receipt_v1","msg_lifecycle_v1"],"plugins":[{"name":"cc-plugin-telemetry","path":"builtin","source":"cc-plugin-telemetry@builtin"}],"uuid":"6c6197ef"}
     """#
   static let toolCall = #"""
     {"type":"assistant","message":{"id":"m1","role":"assistant","model":"claude-opus-5","content":[{"type":"thinking","thinking":"Look first."},{"type":"text","text":"Let me look."},{"type":"tool_use","id":"toolu_1","name":"mcp__crampet__tap","input":{"ref":"e2","count":1}}]},"session_id":"fec49b07"}
@@ -42,6 +42,7 @@ struct ClaudeCodeEventTests {
     #expect(!session.isConnected("other"))
     #expect(session.apiKeySource == "ANTHROPIC_API_KEY")
     #expect(session.capabilities.contains("interrupt_receipt_v1"))
+    #expect(session.plugins == ["cc-plugin-telemetry"])
   }
 
   @Test func decodesAssistantContent() {

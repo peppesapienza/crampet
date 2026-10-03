@@ -35,6 +35,7 @@ struct Scenario: Sendable {
         notes: [
           "tools: \(session?.tools ?? [])", "mcp servers: \(session?.mcpServers ?? [:])",
           "version \(session?.version ?? "?"), api key source \(session?.apiKeySource ?? "?")",
+          "plugins: \(session?.plugins ?? [])",
           "result: \(outcome.result?.text ?? "none") (isError \(outcome.result?.isError ?? true))",
         ])
     },
