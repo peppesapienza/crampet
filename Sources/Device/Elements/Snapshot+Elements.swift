@@ -12,11 +12,6 @@ extension Snapshot {
     return nil
   }
 
-  /// The highest ref number in this snapshot.
-  public var lastRefNumber: Int {
-    ([root] + system).flatMap(\.preOrder).compactMap(\.ref.number).max() ?? 0
-  }
-
   /// The identity query the driver will resolve to exactly `node` (docs/05-device-layer.md §1.1):
   /// the identifier when there is one, else the native type with the label, else with the text;
   /// an index only when other app elements match the same query. `nil` when the node has none of
@@ -73,12 +68,5 @@ extension ElementNode {
       && placeholder == other.placeholder && frame == other.frame && traits == other.traits
       && children.count == other.children.count
       && zip(children, other.children).allSatisfy { $0.sameContent(as: $1) }
-  }
-}
-
-extension ElementRef {
-  /// `12` for `e12`.
-  public var number: Int? {
-    rawValue.hasPrefix("e") ? Int(rawValue.dropFirst()) : nil
   }
 }

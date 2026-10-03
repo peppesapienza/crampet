@@ -4,11 +4,11 @@ import CrampetPrimitives
 import Foundation
 
 extension Snapshot {
-  /// Normalises the driver's raw tree (docs/05-device-layer.md §4). Refs are numbered from
-  /// `firstRef` in pre-order, the app's tree first, then the system surfaces. The tree keeps every
-  /// node; the agent view does the pruning.
-  init(_ raw: RawSnapshot, generation: Int, appID: String, takenAt: Date, firstRef: Int = 1) {
-    var numbering = RefNumbering(first: firstRef)
+  /// Normalises the driver's raw tree (docs/05-device-layer.md §4). Refs are numbered `e1…` in
+  /// pre-order, the app's tree first, then the system surfaces. The tree keeps every node; the
+  /// agent view does the pruning.
+  init(_ raw: RawSnapshot, generation: Int, appID: String, takenAt: Date) {
+    var numbering = RefNumbering()
     let root = ElementNode(raw.app, enclosing: nil, numbering: &numbering)
     let system = raw.system.map { ElementNode($0, enclosing: nil, numbering: &numbering) }
     self.init(
@@ -19,11 +19,7 @@ extension Snapshot {
 
 /// Hands out `e1`, `e2`… in the order nodes are visited.
 private struct RefNumbering {
-  private var last: Int
-
-  init(first: Int) {
-    last = first - 1
-  }
+  private var last = 0
 
   mutating func next() -> ElementRef {
     last += 1

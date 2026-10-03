@@ -12,8 +12,8 @@ public struct XCUITestUIDriver: UIDriver {
     self.client = client
   }
 
-  public func snapshot(of appID: String, generation: Int, firstRef: Int) async throws -> Snapshot {
-    try await client.snapshot(of: appID, generation: generation, firstRef: firstRef)
+  public func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+    try await client.snapshot(of: appID, generation: generation)
   }
 
   public func act(

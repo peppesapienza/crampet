@@ -4,9 +4,9 @@ import Foundation
 /// One app on one device, as agents and the runner see it: snapshots with refs, and actions on
 /// elements of the latest snapshot (docs/05-device-layer.md §1).
 ///
-/// - Refs are numbered across the whole session (the second snapshot continues where the first
-///   stopped), so a ref from an older snapshot is never mistaken for a different element of the
-///   latest one: it's rejected as stale.
+/// - Refs belong to the session (`SessionRefs`): an element keeps its ref while it's unmistakably
+///   the same element, so agents can batch actions; otherwise refs are new and never reused, so a
+///   ref from an older snapshot is never mistaken for a different element: it's rejected as stale.
 /// - Actions go by identity: the session turns the node into an `ElementQuery` and the driver
 ///   re-finds it at action time. Coordinates from a snapshot are never sent.
 /// - After an action the session waits for the screen to settle and reports whether it changed
@@ -30,6 +30,7 @@ public actor DeviceSession<Driver: UIDriver> {
   /// The snapshot refs are resolved against.
   public private(set) var latest: Snapshot?
   private var generation = 0
+  private var refs = SessionRefs()
 
   /// - Parameters:
   ///   - actionTimeout: How long the driver may wait for an element to be actionable.
@@ -48,8 +49,8 @@ public actor DeviceSession<Driver: UIDriver> {
   /// Takes a snapshot and makes it the one refs resolve against.
   @discardableResult
   public func observe() async throws -> Snapshot {
-    let snapshot = try await takeSnapshot()
-    latest = snapshot
+    let (snapshot, memory) = try await takeSnapshot()
+    commit(snapshot, memory)
     return snapshot
   }
 
@@ -114,16 +115,13 @@ public actor DeviceSession<Driver: UIDriver> {
     let clock = ContinuousClock()
     let deadline = clock.now + settleTimeout
     var previous: Snapshot?
-    // Every poll numbers its refs from the same point; only the one returned is kept.
-    generation += 1
-    let firstRef = before.lastRefNumber + 1
     while true {
-      let snapshot = try await driver.snapshot(
-        of: appID, generation: generation, firstRef: firstRef)
+      // Each poll is numbered against the screen the agent saw; only the one returned is kept.
+      let (snapshot, memory) = try await takeSnapshot()
       let changed = !snapshot.sameContent(as: before)
       let settled = previous.map(snapshot.sameContent(as:)) ?? false
       if (changed && settled) || clock.now >= deadline {
-        latest = snapshot
+        commit(snapshot, memory)
         return ActionReport(outcome: outcome, changed: changed, snapshot: snapshot)
       }
       previous = snapshot
@@ -136,9 +134,13 @@ public actor DeviceSession<Driver: UIDriver> {
     return try await observe()
   }
 
-  private func takeSnapshot() async throws -> Snapshot {
+  private func takeSnapshot() async throws -> (Snapshot, SessionRefs.Memory) {
     generation += 1
-    let firstRef = (latest?.lastRefNumber ?? 0) + 1
-    return try await driver.snapshot(of: appID, generation: generation, firstRef: firstRef)
+    return refs.number(try await driver.snapshot(of: appID, generation: generation))
+  }
+
+  private func commit(_ snapshot: Snapshot, _ memory: SessionRefs.Memory) {
+    latest = snapshot
+    refs.commit(memory)
   }
 }

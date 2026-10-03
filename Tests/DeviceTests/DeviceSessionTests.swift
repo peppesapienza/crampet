@@ -33,17 +33,55 @@ struct DeviceSessionTests {
     #expect(snapshot.query(for: nodes[5]) == nil)
   }
 
-  @Test func refsContinueAcrossSnapshotsAndStaleOnesAreRejected() async throws {
-    let driver = ScriptedDriver(screens: [Self.welcome])
-    let session = DeviceSession(appID: "app", driver: driver)
+  @Test func unchangedElementsKeepTheirRefs() async throws {
+    let session = DeviceSession(appID: "app", driver: ScriptedDriver(screens: [Self.welcome]))
     let first = try await session.observe()
     let second = try await session.observe()
     #expect(first.root.children.map(\.ref) == [ElementRef(2), ElementRef(3), ElementRef(4)])
-    #expect(second.root.children.map(\.ref) == [ElementRef(6), ElementRef(7), ElementRef(8)])
+    #expect(second.root.children.map(\.ref) == first.root.children.map(\.ref))
+  }
 
-    let error = await #expect(throws: CrampetError.self) { try await session.tap(ElementRef(3)) }
+  @Test func refsOfElementsThatLeftAreStale() async throws {
+    let driver = ScriptedDriver(screens: [Self.welcome, Self.signIn])
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let welcome = try await session.observe()
+    let createAccount = welcome.root.children[2].ref
+    _ = try await session.tap(welcome.root.children[1].ref)
+
+    let error = await #expect(throws: CrampetError.self) { try await session.tap(createAccount) }
     #expect(error?.code == .invalidArguments)
-    #expect(driver.actions.isEmpty)
+    #expect(driver.actions.count == 1)
+  }
+
+  @Test func batchedActionsOnUntouchedElementsWork() async throws {
+    // Filling the email shows the keyboard (a new screen); the password field didn't move.
+    let withKeyboard = Self.signIn + [Element(.keyboard, "Keyboard")]
+    let driver = ScriptedDriver(screens: [Self.signIn, withKeyboard, withKeyboard])
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let screen = try await session.observe()
+    let (email, continueButton) = (screen.root.children[0].ref, screen.root.children[1].ref)
+
+    let first = try await session.fill(email, with: "qa@example.com")
+    #expect(first.changed)
+    _ = try await session.tap(continueButton)
+    #expect(driver.actions.count == 2)
+  }
+
+  @Test func theSameIdentityElsewhereIsANewElement() async throws {
+    // "Continue" on the next screen sits lower: same identity, different element.
+    let next = [
+      Element(.staticText, "StaticText", label: "Done"),
+      Element(.staticText, "StaticText", label: "All set"), Self.signIn[1],
+    ]
+    let driver = ScriptedDriver(screens: [Self.signIn, next])
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let screen = try await session.observe()
+    let continueButton = screen.root.children[1].ref
+    let report = try await session.tap(continueButton)
+    #expect(report.snapshot.root.children[2].ref != continueButton)
   }
 
   @Test func tapActsByIdentityAndReturnsTheSettledScreen() async throws {
@@ -164,10 +202,9 @@ final class ScriptedDriver: UIDriver {
 
   var actions: [String] { state.withLock { $0.actions } }
 
-  func snapshot(of appID: String, generation: Int, firstRef: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
     let screen = state.withLock { min($0.screen, screens.count - 1) }
-    return DeviceSessionTests.snapshot(
-      screens[screen], system: system, generation: generation, firstRef: firstRef)
+    return DeviceSessionTests.snapshot(screens[screen], system: system, generation: generation)
   }
 
   func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)

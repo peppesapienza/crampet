@@ -47,9 +47,9 @@ struct DeviceToolsTests {
 final class TwoScreenDriver: UIDriver {
   private let tapped = Mutex(false)
 
-  func snapshot(of appID: String, generation: Int, firstRef: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
     let onSignIn = tapped.withLock { $0 }
-    var next = firstRef
+    var next = 1
     func ref() -> ElementRef {
       defer { next += 1 }
       return ElementRef(next)
