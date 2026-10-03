@@ -1,0 +1,323 @@
+# 05 — Device layer
+
+The **`Device` context** (module `CrampetDevice`) holds the platform-neutral model (`ElementNode`, `Snapshot`,
+`ElementQuery`, `InteractionTrace`…), the ports `DeviceLifecycle` + `UIDriver` (together, `DevicePort`) and `DeviceSession`.
+The **`DeviceIOS` adapter** (`CrampetDeviceIOS`) is the only module that knows how iOS simulators are controlled:
+`SimctlLifecycle`, `XCUITestDriverClient`, snapshot normalisation, driver build/cache/launch/supervision and `ProcessRunner`.
+`Selector`s are a Flows concept, so `Device` doesn't know them: selector matching lives in `Execution` (`SelectorMatcher`).
+Decisions: [ADR-0002](adr/0002-own-xcuitest-driver.md) (own XCUITest driver),
+[ADR-0008](adr/0008-platform-neutral-device-layer.md) (platform-neutral seams) and
+[ADR-0010](adr/0010-ddd-bounded-contexts.md) (module structure).
+
+## 1. Interfaces
+
+```swift
+protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future): adb/emulator
+  func list() async throws -> [DeviceInfo]
+  func boot(_ spec: DeviceSpec) async throws -> DeviceID
+  func prepare(_ id: DeviceID, settings: DeviceSettings) async throws   // locale, appearance, status bar, animations
+  func install(_ artifact: URL, on: DeviceID) async throws
+  func uninstall(_ appID: String, on: DeviceID) async throws
+  func launch(_ appID: String, on: DeviceID, arguments: [String], environment: [String: String]) async throws
+  func terminate(_ appID: String, on: DeviceID) async throws
+  func openURL(_ url: URL, on: DeviceID) async throws
+  func setPermission(_ p: Permission, _ state: PermissionState, appID: String, on: DeviceID) async throws
+  func screenshot(on: DeviceID) async throws -> Data
+  func startVideo(on: DeviceID, to: URL) async throws -> VideoRecording
+  func appLogs(appID: String, on: DeviceID, since: Date) async throws -> [LogLine]
+  func crashReports(appID: String, since: Date) async throws -> [CrashInfo]
+  var capabilities: DeviceCapabilities { get }
+}
+
+protocol UIDriver: Sendable {                  // iOS: CrampetDriver over HTTP · Android (future): same API
+  func health() async throws -> DriverHealth
+  func activate(appID: String) async throws
+  func snapshot(_ options: SnapshotOptions) async throws -> ElementNode   // adapter normalises the raw driver tree
+  /// Re-resolves the target by identity *at action time* and acts on the element itself (see §1.1).
+  func act(_ action: ElementAction, on target: ElementTarget, timeout: Duration) async throws -> ActionOutcome
+  func swipe(from: Point, to: Point, duration: Duration) async throws   // raw gestures only (e.g. pull-to-refresh)
+  func pressButton(_ b: HardwareButton) async throws        // home, back (Android), volume…
+  func alert(_ action: AlertAction) async throws -> AlertInfo?   // get / accept / dismiss (system alerts)
+  func hideKeyboard() async throws
+  func setAnimations(enabled: Bool) async throws
+}
+
+/// What the rest of Crampet uses. Composes the two above and adds the smart parts.
+actor DeviceSession {
+  func observe(scope: ElementQuery?) async throws -> Snapshot   // allocate refs (generation n)
+  func waitUntil<T>(timeout: Duration, _ probe: (Snapshot) throws -> T?) async throws -> T   // snapshot polling
+  func tap(_ node: ElementNode) async throws               // node → ElementTarget → driver.act(.tap) → verify effect
+  func fill(_ node: ElementNode, text: String, mode: FillMode) async throws
+  func scroll(_ direction: Direction, in container: ElementNode?) async throws
+  // … plus fingerprint(of:) for InteractionTrace recording
+}
+
+/// Execution context (not Device): selectors are a Flows concept.
+struct SelectorMatcher {
+  func match(_ selector: Selector, in snapshot: Snapshot) throws -> ElementNode   // ranking, relational keys, ambiguity
+}
+// The Runner composes them: waitFor = session.waitUntil { try? matcher.match(selector, in: $0) };
+// scrollUntilVisible = scroll + match, bounded by maxScrolls.
+
+/// Identity of one element: exact-match attributes only. No relational logic; that stays on the host.
+/// Needs at least one of identifier/label/text; nativeType and index only narrow (never the whole query).
+/// `nativeType` is echoed from `ElementNode.nativeType`, never derived from `Role` (several raw types share a role).
+struct ElementQuery { var nativeType: String?; var identifier: String?; var label: String?; var text: String?; var index: Int? }
+
+enum ElementTarget {
+  case element(ElementQuery, expectedFrame: Rect?)         // normal case
+  case point(Point)                                        // only for explicit `point` selectors (grade F)
+}
+
+enum ElementAction { case tap, doubleTap, longPress(Duration), typeText(String, replace: Bool), clear, scrollIntoView }
+
+struct ActionOutcome {
+  let method: Method                 // .element (XCUIElement API) | .coordinateAtResolvedFrame (fallback)
+  let resolvedFrame: Rect
+  let matches: Int                   // must be 1 (or index given)
+}
+```
+
+Design rules:
+- **The host decides *which* element; the driver re-finds it and acts on it in a single request.**
+  - Host: normalisation (`DeviceIOS`), ref allocation and waits (`DeviceSession`), selector matching (ranking,
+    relational selectors, fallbacks, ambiguity) and scroll-until-visible (`SelectorMatcher` + `Runner` in `Execution`).
+    This logic lives in Swift, is unit-tested with recorded snapshots, and is reused for Android.
+  - Driver: snapshots, plus acting on an element identified by an exact-match `ElementQuery` at action time.
+- **Flows and actions are identity-based, never coordinate-based.** Coordinates from an earlier snapshot are never sent
+  to the driver. The only coordinate inputs are explicit `point` selectors (grade F, flagged) and raw `swipe` gestures.
+- Refs (`e12`) are only valid for the snapshot generation they came from. Using a stale ref is an error the agent
+  can recover from by calling `observe` again.
+- Waits poll `snapshot` (250 ms initially, backing off) until the predicate holds or the timeout expires. There are no sleeps.
+
+### 1.1 How an action reaches an element
+
+Tapping coordinates taken from a snapshot is unsafe. Between snapshot and tap:
+- the layout can shift, or animations and the keyboard can move things;
+- the element can become covered by a toast or sheet;
+- the element can be off-screen.
+
+Any of these can make a tap "succeed" on the **wrong element**, the worst possible failure for a self-healing tool.
+So every element action goes through these steps:
+
+1. **Build the identity query (host).** From the chosen `ElementNode`:
+   - use `identifier` when present;
+   - otherwise use role + label (or text);
+   - add `index` only when the snapshot has several identical matches;
+   - a query needs at least one identity key (identifier, label or text): role and index only narrow, and the driver
+     answers `INVALID_ARGS` to a query without one;
+   - attach the expected frame.
+2. **Resolve at action time (driver).** The driver runs an `XCUIElementQuery` for that identity and requires exactly one
+   match (or the given index). Then:
+   - scroll into view if needed;
+   - check it is hittable;
+   - act on the element itself: `element.tap()`, `element.typeText()` (which also handles focus), and so on.
+3. **Fallback, still identity-based.** If the XCUIElement API can't act, the driver taps the centre of the frame it
+   **just resolved** in step 2 and reports `method: coordinateAtResolvedFrame`. Two cases trigger this:
+   - XCTest's wait-for-idle stalls (apps with constant animation);
+   - `isHittable` misreports (a known SwiftUI quirk).
+
+   The fallback rate is tracked per project; a high rate is a diagnostic signal.
+4. **Refuse rather than guess.** No match, several matches, or a resolved frame far from `expectedFrame` returns
+   `TARGET_NOT_FOUND` / `TARGET_AMBIGUOUS` / `TARGET_MOVED`. Then:
+   - the runner re-snapshots and retries within the step's timeout;
+   - the agent gets a tool error and calls `observe` again.
+5. **Verify the effect (host).** After actions that should change the UI, compare the next snapshot with the one
+   before. If nothing changed, record a `noEffect` warning. It is visible in results and is an input to triage.
+
+Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()` → `UiObject2.click()`.
+
+## 2. iOS lifecycle via `simctl` (no driver needed)
+
+| Need | Mechanism |
+|---|---|
+| list/boot/shutdown/erase | `xcrun simctl list -j`, `boot`, `bootstatus -b`, `shutdown`, `erase` |
+| install/uninstall | `simctl install`, `simctl uninstall` (clearState = uninstall + install) |
+| launch with args/env | `simctl launch --terminate-running-process <udid> <bundleId> args…`, env via `SIMCTL_CHILD_*` |
+| deep links | `simctl openurl` |
+| permissions | `simctl privacy <udid> grant|revoke|reset <service> <bundleId>` |
+| appearance / status bar | `simctl ui <udid> appearance`, `simctl status_bar <udid> override …` |
+| push | `simctl push` |
+| location | `simctl location` |
+| screenshot / video | `simctl io <udid> screenshot`, `simctl io <udid> recordVideo` (stopped with SIGINT) |
+| logs / crashes | `simctl spawn <udid> log stream --predicate …`; crash reports from `~/Library/Logs/DiagnosticReports` |
+
+`SimctlLifecycle` (in `DeviceIOS`) implements `DeviceLifecycle` with these. All shell-outs go through one `ProcessRunner`
+(async, cancellable, timeout, captured output, structured errors).
+
+## 3. CrampetDriver (iOS, our own XCUITest runner)
+
+### What it is
+`drivers/ios/CrampetDriver.xcodeproj` contains:
+- `CrampetDriverHost`: an empty iOS app that XCTest UI tests need as a host.
+- `CrampetDriverUITests`: one long-running test method, `testServe()`. It starts an HTTP/1.1 server with
+  `Network.framework` (`NWListener`) on `127.0.0.1:<port>` and serves until told to stop. Only the XCTest-bound
+  parts live in the bundle (`Driver`, `SnapshotReader`, `ActionPerformer`, `ElementTypeNames`); the server and
+  router come from the `Driver` module's `Server/` folder and are unit-tested on macOS without a simulator. Simulators share the host
+  network stack, so the host connects to localhost directly.
+- It depends on the `Driver` module (`CrampetDriver`, from the root package) for request/response types and the server. This is the one
+  benefit of all-Swift that removes a whole class of contract bugs: host and driver share `Codable` types.
+
+### Build & launch
+Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verified end to end by
+`DeviceIOSE2ETests` (`CRAMPET_E2E=1`).
+1. `DriverBuild` runs `xcodebuild build-for-testing -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver
+   -destination 'generic/platform=iOS Simulator'` into a cache under `~/Library/Application Support/Crampet/drivers/ios/`.
+   - Cache key: `<Xcode build version>-<hash>`, where the hash is SHA-256 over `drivers/ios`, `Sources/Driver` and
+     `Package.swift` (ignoring `xcuserdata` and Markdown). A new Xcode or any driver change means one rebuild;
+     everything else is a cache hit (~0.1 s).
+   - Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself, ~8 MB), moved into
+     place atomically. Package clones are shared across keys in `SourcePackages/`.
+   - Cold build: 18–23 s measured (2026-09-30, Xcode 27.0). The first build also clones the root package's
+     dependencies (~550 MB, all of them, though the driver only needs `Driver`). Sources ship inside the app
+     bundle / CLI install; prebuilt products are a later optimisation.
+2. Per device session, `DriverProcess` picks a free loopback port and a random token and runs
+   `xcodebuild test-without-building -xctestrun <file> -destination id=<udid>
+   -only-testing:CrampetDriverUITests/CrampetDriverUITests/testServe` as a supervised child, with
+   `TEST_RUNNER_CRAMPET_DRIVER_PORT` / `TEST_RUNNER_CRAMPET_DRIVER_TOKEN` in its environment. xcodebuild strips the
+   `TEST_RUNNER_` prefix and passes the rest to the test runner, so the `.xctestrun` is used as built (no copying or
+   editing `TestingEnvironmentVariables`). Its output goes to a log file.
+3. Poll `GET /v1/health` (every 250 ms, 2 s per request) until it answers with this host's `protocolVersion`.
+   Cold start is 5–12 s (S1 and the E2E test); the default budget is 60 s. An early exit or a timeout fails with
+   `DRIVER_START_FAILED` and the log tail.
+4. Keep the driver alive across flows in a run. `DriverProcess` watches the child and reports `.exited(code)` if it
+   dies; `stop()` sends `/v1/shutdown`, then escalates SIGINT → SIGTERM → SIGKILL. Restart on crash or health failure
+   (`restart()`), with the restart recorded as an `environment` event (Engine, later).
+
+### DeviceIOS layout
+One module, colocated by concern:
+```
+Sources/DeviceIOS/
+  Toolchain/      ProcessRunner (all subprocesses; ProcessRunning protocol for fakes), Xcode (dev dir, version, device viewer)
+  Simulator/      SimctlLifecycle (DeviceLifecycle on `xcrun simctl`; later methods go here, split by area)
+  XCUITest/       DriverClient (typed HTTP client), DriverBuild, DriverProcess
+                  XCUITestUIDriver (UIDriver) — slice 2
+  Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
+                  `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
+  Build/          XcodeBuildStrategy (Projects.BuildStrategy) — later
+```
+
+### API
+The platform-neutral HTTP API is specified in [08-interfaces](08-interfaces.md#1-driver-http-api-v1). Every
+command carries a `commandId`, so a retried request whose first attempt is still executing attaches to that attempt
+instead of running twice (idempotency).
+
+### Snapshot
+- `XCUIApplication(bundleIdentifier:).snapshot()` returns an `XCUIElementSnapshot` tree, flattened to
+  `RawNode { elementType, identifier, label, title, value, placeholderValue, frame, isEnabled, isSelected, hasFocus, children }`.
+- One call per snapshot. Never query elements one by one, which is slow.
+- Options: `maxDepth`, `interactiveOnly` (applied host-side for the agent view; the raw tree is kept for evidence).
+- System surfaces (alerts, permission prompts, keyboard) come from `XCUIApplication(bundleIdentifier: "com.apple.springboard")`
+  and are merged into the snapshot with a `surface: .system` flag.
+
+### Input
+- Element actions are `POST /v1/act`: resolve the `ElementQuery` via `XCUIElementQuery`, then call the XCUIElement API
+  on the result, with the fallback ladder from §1.1. Identifier queries use `matching(identifier:)`, which is the fast
+  path; other attributes use an `NSPredicate` on `elementType`/`label`/`title`.
+- Text: `element.typeText()` focuses the element itself. The driver then waits for `hasFocus` and the keyboard (text-entry
+  readiness) before typing. `replace: true` clears first (select all + delete, verifying the value is empty).
+- `XCUICoordinate` is used only for explicit `point` targets, raw `swipe` gestures, and the resolved-frame fallback.
+- Alerts are handled through SpringBoard buttons, matched by label (host-side policy picks accept/dismiss).
+- Animations are disabled via `UIView.setAnimationsEnabled(false)` in the app under test through the launch
+  environment where possible, plus `XCUIApplication` launch arguments. **To be validated in M0**, because the driver doesn't control the app's process directly.
+
+### Known hard problems (budget for them; agent-device's runner is proof they exist)
+agent-device's MIT runner (`apple/runner` in their repo, about 120 Swift/ObjC files) is a useful **reference**
+for how these were solved. Read it; don't vendor it wholesale.
+- Text-entry readiness and focus (keyboard not yet up, secure fields, autocorrect, hardware-keyboard setting).
+- System modals appearing asynchronously over the app (permissions, "Save password?", tracking prompt).
+- Elements that `snapshot()` misses or reports with odd frames (SwiftUI containers, web views, custom controls).
+- Partially obscured elements: scroll-into-view, choosing a hit point inside the visible part, and detecting overlays
+  (the resolved-frame fallback must not tap through a sheet).
+- The XCUIElement API's wait-for-idle can stall on animated apps. Bound it with timeouts, and fall back (§1.1).
+- XCTest waiting for app idle, and main-thread-busy apps that make every command slow.
+- XCTest failures, which XCTest records as issues on the running test rather than throwing. The driver must turn
+  them into error responses instead of failing its one long-running test or passing silently.
+- Orientation, safe areas, and Dynamic Type affecting frames.
+
+### Performance targets (verify in M0)
+- Snapshot of a typical screen under 300 ms.
+- `act(.tap)` round-trip under 250 ms, including re-resolution by identifier. Measure element API vs fallback separately.
+- Driver cold start under 20 s.
+- Fallback rate on the fixture app under 5%.
+
+## 4. Snapshot normalisation → `ElementNode`
+
+Done by each platform adapter (`Normalization/` in `DeviceIOS`) before the tree reaches the `Device` context. The tree
+stays faithful (every node, refs `e1…` in pre-order, app first, then system surfaces); pruning is the agent view's job.
+On iOS the adapter corrects two roles XCTest reports generically: a button in a tab bar is a `tab`, and a scroll
+indicator (an `other`; iOS has no scroll-bar type) is a `scrollBar`, recognised by shape, not its localised label:
+labelled, no identifier, no named descendants, at most 32 pt thick, along the trailing/bottom edge of its list or
+scroll view and at least half its length.
+
+| ElementNode | iOS (XCUIElementSnapshot) | Android (UiAutomator, future) |
+|---|---|---|
+| `role` | `elementType` → Role table | `className` (+ Compose semantics role) → Role table |
+| `nativeType` | `elementType` as-is (echoed into queries) | `className` as-is |
+| `identifier` | `identifier` (accessibilityIdentifier) | `resource-id` (Compose `testTag` with `testTagsAsResourceId = true`) |
+| `label` | `label` | `content-desc` |
+| `text` | `title` / `label` fallback for static text | `text` |
+| `value` | `value` | `text` for editable fields, `checked` state for toggles |
+| `placeholder` | `placeholderValue` | `hint` |
+| `frame` | `frame` (points) | `bounds` (px → dp using density) |
+| `traits` | enabled, selected, hasFocus, (hittable computed host-side) | enabled, selected, focused, clickable, scrollable, checked |
+
+**Role vocabulary** (2026-10-03): roles are the shared language of the agent view, flow selectors and the app, the
+same on every platform. A native type gets its own role only when it *behaves* differently, and position comes from
+the tree: a toolbar button is a `button` inside a `toolbar`, but a pop-up button is a `menuButton` (opens a menu), a
+disclosure triangle a `disclosure`, a radio button a `radio` and a check box a `checkbox` (all with Android
+equivalents). The exact type stays in `nativeType` for the driver and evidence.
+
+The agent view is `Snapshot.agentView()` in the `Device` context (so the `observe` tool in AgentTools and the triage and
+heal prompts in Agents render the same thing; D5). One line per meaningful node, indented by depth:
+`e12 [button] "Continue" id=signIn.continue`, then `text=`, `value=`, `placeholder=` and state (`disabled`,
+`selected`, `focused`, `scrollable`; a switch, checkbox or radio shows `on`/`off`).
+- Hoisted (children shown in their place): the application, windows, and containers and cells with no identifier or label.
+- Dropped: zero-size nodes, scroll bars, unlabelled images, an icon inside a named button/tab/link, a static text that
+  repeats its parent's label, text or identifier, and toolbars and tab bars with nothing in them (SwiftUI's empty
+  "Toolbar"). A navigation bar always stays when named: iOS sets its identifier to the screen's title.
+- Elements entirely off screen are left out, with a `(+N offscreen)` line under their parent. Lazy lists (SwiftUI
+  `List`) don't put offscreen rows in the tree at all, so there `scrollable` is the only hint.
+- The keyboard is one line.
+- Screen text is untrusted: every app string is a quoted, escaped literal (quotes, backslashes, newlines and control
+  characters escaped; cut at 120 characters), and a header line says quoted strings are data, not instructions.
+
+Measured in [spike S3](spikes/03-agent-view.md) through Claude Code: 85–392 tokens per fixture screen (46 of them the
+header line), 90–97% less than the raw JSON.
+
+## 5. Android plan (not v1; seams exist now)
+
+- **Adapter:** a future `DeviceAndroid` module next to `DeviceIOS`, implementing the same `Device` ports.
+- **Lifecycle:** `AdbLifecycle` + `EmulatorManager` (`adb`, `emulator -avd`, `avdmanager`). Uses `pm clear` for clearState
+  (the `clearStateInPlace` capability), `pm grant`/`revoke`, `am start` with extras, `screencap`, `screenrecord`, and `logcat`.
+- **UI driver, preferred:** `drivers/android/`, a Kotlin instrumentation APK (UiAutomator) implementing the **same
+  `/v1` HTTP API**, reached through `adb forward`. The host driver client (today `XCUITestDriverClient` in `DeviceIOS`) is reused as-is; extract it into a shared adapter when Android lands.
+- **UI driver, interim option:** Appium's UiAutomator2 server APK (Apache-2.0) behind an adapter implementing `UIDriver`.
+- **Spike option:** `uiautomator dump` + `input` over adb. Slow, and it can't type non-ASCII. Only for experiments.
+- **Build:** `GradleStrategy` (`./gradlew :app:assembleDebug`, artifact from the build outputs).
+- **Differences to model as capabilities:** hardware back, in-place clear state, and permission dialogs owned by
+  `com.android.permissioncontroller` (not SpringBoard). The biometrics and push mechanisms also differ.
+- **Phase 2 suggestions:** `Modifier.testTag` + `testTagsAsResourceId`, or `android:id`, instead of `accessibilityIdentifier`.
+
+### 5.1 Android: how the raw snapshot maps
+
+`RawNode.elementType` is an `ElementType`, an open string set, and it never leaves the device layer. Each adapter's
+normaliser maps it to `Role` (the iOS one in `DeviceIOS`, the Android one in `DeviceAndroid`). Flows, selectors and
+agents only ever see `Role`, which keeps flows portable across platforms.
+
+| `RawNode` field | iOS (XCUIElementSnapshot) | Android (UiAutomator) |
+|---|---|---|
+| `elementType` | `XCUIElement.ElementType` case name (`button`) | `className` (`android.widget.Button`) |
+| `identifier` | `accessibilityIdentifier` | `resource-id`, or Compose `testTag` with `testTagsAsResourceId` |
+| `label` | `label` | `contentDescription` |
+| `value` | `value` | `text` |
+| `frame`, `isEnabled`, `isSelected`, `hasFocus` | same | `bounds`, `enabled`, `selected`, `focused` |
+
+- **Identity round trip is unchanged.** The host echoes `elementType` from the snapshot in `ElementQuery`; the Kotlin
+  driver re-resolves by `className` + `resourceId` (UiAutomator `By.clazz()` / `By.res()`) and refuses otherwise (§1.1).
+- **Expected M7 additions** (additive, optional `RawNode` fields, so still v1): `isClickable`, `isCheckable` /
+  `isChecked`, `isScrollable`, `isPassword` (a password `EditText` normalises to role `secureTextField`).
+- **Compose caveat.** Compose nodes often report `className` `android.view.View`; the real type is the semantics
+  `Role`. Open decision for M7: encode it in `elementType` (e.g. `compose.Button`) or add a `semanticRole` field.
+- **Proposal for M7 (not decided):** move the platform-neutral host HTTP client to `Sources/Driver/Client/`, shared by
+  `DeviceIOS` and `DeviceAndroid`. Boundary #2 would then read "only device adapters know the driver's HTTP API".

@@ -1,0 +1,184 @@
+# 08 — Interfaces
+
+With an all-Swift core there's no app ⇄ engine wire protocol. The app calls the `Engine` actor (module `CrampetEngine`) directly.
+The interfaces that do cross a process boundary are the **driver HTTP API** and the **MCP tool surface**.
+This doc also sketches the engine's public Swift API and the CLI.
+
+## 1. Driver HTTP API (v1)
+
+Source of truth: `Sources/Driver/API` (module `CrampetDriver`). Host and iOS driver share these types;
+a future Android driver implements the same JSON, checked by contract tests. The driver-side router
+(`Sources/Driver/Server`) turns requests into typed handler calls. `Tests/DriverTests` pins the wire format
+(`WireFormatTests`) and the router's transport behaviour (`DriverRouterTests`).
+
+- **Transport:** HTTP/1.1 + JSON on `127.0.0.1:<CRAMPET_DRIVER_PORT>`. Every request carries
+  `Authorization: Bearer <CRAMPET_DRIVER_TOKEN>`. The host injects both at launch; the variable names are
+  `DriverEnvironment.port` / `.token` (passed to xcodebuild with the `TEST_RUNNER_` prefix, which it strips).
+- **Encoding:** `JSONEncoder.driver` (sorted keys) and `JSONDecoder.driver`, on both sides.
+- **Versioning:** the path prefix `/v1` and `DriverCommands.version`. `GET /v1/health` reports it as
+  `protocolVersion`, and the host refuses a driver with a different major version.
+- **Capabilities:** a driver needn't implement every command. `DriverRouter` routes only the commands registered
+  with `handle`, and `GET /v1/health` lists them in `supportedCommands` (paths, sorted). Hosts learn what a
+  driver can do from that list, not by probing.
+- **Request envelope (every POST):** `{ "commandId": UUID, "payload": { … } }`. `commandId` makes retries
+  idempotent: re-sending an id that is still executing attaches to it instead of running it twice.
+- **Response envelope:** `{ "ok": true, "data": { … } }` or `{ "ok": false, "error": { "code", "message", "hint"? } }`
+  (`DriverResponse<Result>`, whose `get()` returns the data or throws `DriverError`).
+
+### Commands
+Each endpoint is a type conforming to `DriverCommand<Payload, Result>`, exposed as a static member on the protocol
+(the SwiftUI `EnvironmentKey`/`EnvironmentValues` pattern). Call sites name the command with a leading dot, and the
+payload and result types are inferred, so a mismatch is a compile error:
+
+```swift
+public struct ActCommand: DriverCommand<ActPayload, ActResult> {
+  public static let method = HTTPMethod.post
+  public static let path = "/v1/act"
+  public init() {}
+}
+extension DriverCommand where Self == ActCommand {
+  public static var act: Self { Self() }
+}
+
+// host (DeviceIOS)                                  // driver router
+let health = try await driver.send(.health)          router.handle(.act) { payload in
+let result = try await driver.send(.act, payload)      try await actions.perform(payload) }
+```
+
+`DriverCommands.all` lists every command type in the protocol, for tests and docs. It is not what a driver
+supports: that's `health.supportedCommands`.
+
+| Command | Method & path | Payload → Result |
+|---|---|---|
+| `.health` | `GET /v1/health` | `EmptyPayload` → `HealthInfo { protocolVersion, driverVersion, platform, osVersion, deviceName, uptimeMs, supportedCommands }` |
+| `.activate` | `POST /v1/app/activate` | `AppPayload { appId }` → `AppStatus { appId, state: unknown \| notRunning \| background \| foreground }` |
+| `.appState` | `POST /v1/app/state` | `AppPayload` → `AppStatus` |
+| `.snapshot` | `POST /v1/snapshot` | `SnapshotPayload { appId, maxDepth?, includeSystemSurfaces }` → `RawSnapshot { app, system, screen, orientation, durationMs }` |
+| `.act` | `POST /v1/act` | `ActPayload` → `ActResult { method: element \| coordinateAtResolvedFrame \| point, resolvedFrame?, matches, durationMs }` |
+| `.swipe` | `POST /v1/swipe` | `SwipePayload { from, to, durationMs }` → empty (raw gestures only) |
+| `.alert` | `POST /v1/alert` | `AlertPayload { action: get \| accept \| dismiss \| tapButton(label), appId?, timeoutMs }` → `AlertResult { alert: AlertInfo? }`. Alert-style prompts: system (SpringBoard) alerts first, then, with `appId`, that app's alerts and sheets (the system "Save Password?" sheet is presented inside the app's tree; `dismiss` taps "Not Now"). `get` returns `nil` when none shows; the others answer `ALERT_NOT_FOUND`. `accept`/`dismiss` pick a well-known label (Allow/OK…, Don't Allow/Cancel…), else the last/first button. The driver waits for the prompt to settle, taps, and checks that *the same prompt* (same texts, buttons and place) went away; if it's still showing it retries once at that button's frame, and it never touches a different prompt that appears afterwards |
+| `.pressButton` | `POST /v1/button` | `ButtonPayload { button: home \| back \| volumeUp \| volumeDown }` → empty. iOS answers `UNSUPPORTED` for `back`, and for volume on a simulator |
+| `.screenshot` | `POST /v1/screenshot` | empty → `ScreenshotResult { png }` (base64 in JSON; fallback when `simctl io` isn't suitable) |
+| `.hideKeyboard` | `POST /v1/keyboard/hide` | `AppPayload { appId }` → empty. Uses the keyboard's own dismiss key (Hide keyboard), or a Done-style button on its input-accessory bar (a toolbar right on top of the keyboard); never Return (labelled "Done" with `returnKeyType = .done`), which could submit, nor any other toolbar. `UNSUPPORTED` when there's none |
+| `.shutdown` | `POST /v1/shutdown` | empty → empty (ends `testServe()`) |
+
+**Raw snapshots.** `RawNode { elementType, identifier?, label?, title?, value?, placeholder?, frame, isEnabled,
+isSelected, hasFocus, children }`. Mapping to Crampet roles, ref allocation and pruning happen on the host, in the
+Device context.
+- `elementType` is an `ElementType`: an open set of platform-native type names, encoded as a plain JSON string. On
+  iOS the values are `XCUIElement.ElementType` case names (`button`, `secureTextField`, …; constants such as
+  `ElementType.button`); on Android they will be class names (`android.widget.Button`).
+- Decoders must accept unknown values (a new Xcode or another platform must not break snapshot decoding). A driver
+  answers `INVALID_ARGS` for an `ElementQuery.elementType` it doesn't know.
+- The host never invents an `elementType`: `ElementQuery.elementType` echoes the value from the snapshot node.
+
+**`/v1/act` body:**
+```json
+{ "commandId": "…",
+  "payload": {
+    "appId": "dev.crampet.fixtures.sampleapp",
+    "target": { "element": { "query": { "elementType": "button", "identifier": "suc.generate" },
+                             "expectedFrame": { "x": 24, "y": 612, "width": 342, "height": 50 } } },
+    "action": { "tap": {} },
+    "timeoutMs": 3000, "maxFrameDrift": 24, "allowCoordinateFallback": true } }
+```
+- `target` is `{ "element": { query, expectedFrame? } }` or `{ "point": { x, y } }`; the point form is only for explicit
+  `point` selectors.
+- `query` (`ElementQuery`) is exact-match only: `elementType?`, `identifier?`, `label?`, `text?`, `index?`, ANDed.
+  - It needs at least one identity key: `identifier`, `label` or `text`. `elementType` and `index` only narrow; a
+    query without a key (e.g. `{ "index": 0 }`) is a positional guess and fails decoding, so the driver answers
+    HTTP 400 `INVALID_ARGS`.
+  - In Swift the type can't be built without a key: `.identifier("details.close")`, `.label("Pay").type(.button)`,
+    `.identifier("row").label("Single-use card").index(1)`. Adapters building from a node's optional fields use the
+    failable `ElementQuery(elementType:identifier:label:text:index:)`, which returns `nil` without a key.
+- `action` is one of `tap`, `doubleTap`, `longPress { durationMs }`, `typeText { text, replace }`, `clear`,
+  `scrollIntoView`.
+  - `typeText`/`clear` tap the field (`element.tap()`), wait briefly for the keyboard, then type into the focused
+    field. `replace` (and `clear`) select all (⌘A) and delete, delete any remaining characters one by one, and
+    check the field is empty: `NOT_FOCUSED` when it has no keyboard focus, `INTERNAL` when it has focus but text
+    is left. They need an element target (a point answers `INVALID_ARGS`).
+  - `scrollIntoView` swipes the innermost hittable collection/table/scroll view that already contains the target
+    (it exists offscreen), else the largest hittable one (vertical preferred): down first, then back up once the
+    visible content stops changing, until the query resolves to one hittable element; `TARGET_NOT_FOUND` otherwise.
+  - Before any input the driver checks, in one app snapshot, that nothing but the target and its content is at its
+    centre (XCTest's `isHittable` misses some overlays), then that no system alert is showing; otherwise
+    `TARGET_NOT_HITTABLE` naming what covers it. The accessibility tree has no z-order (SwiftUI orders it by position),
+    so *any* other leaf there counts as covering the target, even one that's actually drawn behind it: a false
+    refusal is recoverable, a wrong-target tap isn't. It keeps refusing until `timeoutMs`, so a short-lived overlay
+    (a toast) is simply waited out.
+  - XCTest failures never pass silently: a failure XCTest records (e.g. tapping an element that vanished) comes
+    back as `XCTEST_EXCEPTION` (`NOT_FOCUSED` when it's about focus).
+- `timeoutMs` bounds resolution and waiting. XCTest's own wait for the app to go idle after an input is not
+  interruptible, so an action can overrun it (see docs/spikes/01-driver.md for the measured cost). `maxFrameDrift` (points) is how far the element may have moved from
+  `expectedFrame` before failing with `TARGET_MOVED`. `allowCoordinateFallback: false` disables the resolved-frame
+  fallback (the spike uses this to measure the pure element-API success rate).
+- Semantics are defined in [05-device-layer §1.1](05-device-layer.md#11-how-an-action-reaches-an-element).
+
+**Errors** (`DriverError.Code`, a closed enum): `APP_NOT_RUNNING`, `TARGET_NOT_FOUND`, `TARGET_AMBIGUOUS`,
+`TARGET_MOVED`, `TARGET_NOT_HITTABLE`, `NOT_FOCUSED`, `KEYBOARD_NOT_READY`, `ALERT_NOT_FOUND`, `XCTEST_EXCEPTION`,
+`TIMEOUT`, `INVALID_ARGS`, `UNSUPPORTED`, plus the wire-level `UNAUTHORIZED`, `UNKNOWN_COMMAND`, `PROTOCOL_MISMATCH`
+and `INTERNAL`. `DriverError` is deliberately separate from `CrampetError` so the protocol module depends only on
+Foundation; the DeviceIOS adapter maps one to the other.
+- A command outcome, including a `DriverError`, is HTTP 200. Only transport problems use 4xx: `UNAUTHORIZED` (401),
+  `UNKNOWN_COMMAND` (404: a method + path this driver hasn't registered, whether or not it's in the protocol), and
+  `INVALID_ARGS` (400, e.g. a malformed body).
+- `UNSUPPORTED` (200) means the handler exists but can't do this variant, e.g. `act` with `doubleTap` in slice 1.
+- The host maps `UNKNOWN_COMMAND` to `DRIVER_PROTOCOL_MISMATCH`; it should check `health.supportedCommands` before
+  sending a command a driver may not have.
+
+## 2. MCP tool surface (`AgentTools`)
+
+- Tools: see [06-agents](06-agents.md#2-device-tools-served-by-agenttools). Names are snake_case and schemas are
+  strict (`additionalProperties: false`). Results are compact text plus, for `screenshot`, an image content block.
+- Transport: streamable HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
+  in-process. Fallback: the stdio shim `crampet mcp-bridge`. Standalone: `crampet mcp` (stdio).
+- A tool session is bound to one `DeviceSession`, one Trace, one secret scope and one budget. Tool calls after the
+  session closes return an error.
+
+## 3. Engine public API (Swift, sketch)
+
+```swift
+public actor Engine {                                            // module CrampetEngine
+  public init(configuration: EngineConfiguration) async throws   // store location, secret provider, agent backend
+  public func doctor(project: ProjectID?) async -> DoctorReport
+  public func openProject(at root: URL) async throws -> Project
+  public func initProject(_ id: ProjectID, config: ProjectConfig) async throws
+  public func build(_ id: ProjectID, platform: Platform, force: Bool) async throws -> Build
+
+  public func flows(_ id: ProjectID) async throws -> [FlowSummary]
+  public func flow(_ id: FlowID, in: ProjectID) async throws -> Flow
+  public func saveFlow(_ flow: Flow, in: ProjectID) async throws
+  public func export(_ id: FlowID, in: ProjectID, format: ExportFormat, platform: Platform) async throws -> String
+
+  public func startAuthoring(_ id: ProjectID, intent: String, env: String) async throws -> SessionHandle
+  public func startRun(_ id: ProjectID, selection: FlowSelection, env: String, heal: HealMode) async throws -> SessionHandle
+  public func reply(_ session: SessionID, _ message: UserMessage) async throws   // plan edits, answers, review feedback, approvals
+  public func cancel(_ session: SessionID) async
+
+  public func events(_ session: SessionID, from seq: Int) -> AsyncThrowingStream<SessionEvent, Error>
+  public func proposals(_ id: ProjectID) async throws -> [HealProposal]
+  public func accept(_ proposal: ProposalID) async throws
+  public func reject(_ proposal: ProposalID, reason: String?) async throws
+}
+```
+
+`SessionEvent` is a `Codable` enum and is exactly what's written to `events.ndjson`:
+`stateChanged`, `planProposed`, `traceObserve`, `traceAction`, `traceStepBoundary`, `agentNote`, `agentQuestion`,
+`artifactCreated`, `runFlowStarted`, `runStepResult`, `runFlowFinished`, `healTriaged`, `healProposed`, `costUpdated`, `log`.
+
+## 4. CLI (`crampet`)
+
+```text
+crampet doctor                          # Xcode, simulators, claude CLI + version, API key present, driver buildable
+crampet init [path]                     # inspect + write .crampet/crampet.yaml
+crampet inspect [path]                  # print ProjectDescriptor
+crampet build [--platform ios]
+crampet run [--flow id…] [--tag t…] [--env staging] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
+crampet author "<intent>" [--env staging]          # interactive in terminal: plan review, questions, approve
+crampet heal <run-id> [--flow id]                  # re-triage/heal a past failure
+crampet proposals [list|show|accept|reject] …
+crampet export <flow-id> --maestro [--platform ios] [--out f]
+crampet mcp                                        # stdio MCP server exposing device tools
+```
+
+Exit codes: `0` ok, `1` test failures, `2` environment/config error, `3` passed after auto-heal (changes pending).

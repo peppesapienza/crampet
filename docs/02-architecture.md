@@ -1,0 +1,306 @@
+# 02 — Architecture
+
+## 1. Shape of the system
+
+```mermaid
+flowchart LR
+  subgraph Host["Crampet process (app or CLI) — Swift"]
+    APP[Crampet.app<br/>SwiftUI features] --> ENG
+    CLI[crampet CLI<br/>CI / terminal] --> ENG
+    ENG[Engine<br/>use cases · sessions · event streams · policies]
+    ENG --> PROJ[Projects<br/>inspector · BuildStrategy port]
+    ENG --> AUTH[Authoring<br/>Synthesizer · agent ports]
+    ENG --> EXE[Execution<br/>Runner · SelectorMatcher]
+    ENG --> HEAL[Healing<br/>triage · invariants · proposals]
+    ENG --> AGT[Agents<br/>ClaudeCodeBackend · roles]
+    ENG --> TOOLS[AgentTools<br/>device tools · HTTP on 127.0.0.1]
+    ENG --> PER[Persistence<br/>GRDB · artifacts · event logs]
+    ENG --> SEC[Secrets<br/>Keychain / env]
+    ENG --> DIOS
+    AGT -. implements ports .-> AUTH
+    AGT -. implements ports .-> HEAL
+    AUTH & EXE & HEAL --> FLOW[Flows<br/>Flow · YAML · FlowPatch · export]
+    EXE --> DEV
+    TOOLS --> DEV
+    DIOS[DeviceIOS<br/>simctl · driver client] -. implements ports .-> DEV[Device<br/>ElementNode · DeviceSession · ports]
+  end
+
+  AGT -- spawns --> CC[claude --bare -p<br/>stream-json · API key]
+  CC -- MCP tool calls --> TOOLS
+  CC --> API[(Anthropic API /<br/>Bedrock / Vertex)]
+  DIOS -- simctl --> SIM[(iOS Simulator)]
+  DIOS -- HTTP /v1 --> DRV[CrampetDriver<br/>XCUITest bundle in simulator]
+  DRV --> SIM
+  PROJ -. BuildStrategy .-> XC[xcodebuild]
+  PER --> FS[(.crampet/ in app repo<br/>~/Library/Application Support/Crampet)]
+```
+
+**One brain, two front-ends, two helper processes.**
+- All behaviour lives in the root package's modules. The app and the CLI link them in-process, so there is no
+  IPC or protocol codegen between them, and the CLI can do everything the app does.
+- **CrampetDriver** (on-device, XCUITest) provides only UI snapshots and primitive input.
+- **Claude Code** runs agent conversations and calls back into Crampet's MCP endpoint for every device action.
+
+Why all-Swift: [ADR-0001](adr/0001-all-swift-core.md). Why our own driver: [ADR-0002](adr/0002-own-xcuitest-driver.md).
+Why Claude Code as the agent runtime: [ADR-0007](adr/0007-claude-code-agent-backend.md).
+
+## 2. Modules and responsibilities
+
+The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-contexts.md)). Each module lives in
+`Sources/<Folder>/` and its module (import) name is `Crampet` + folder name. Prose refers to modules by folder name.
+
+| Kind | Folder | Module | Owns | Depends on |
+|---|---|---|---|---|
+| Primitives | `Primitives` | `CrampetPrimitives` | Typed IDs (`ProjectID`, `FlowID`, `RunID`, `SessionID`, `BuildID`, `ProposalID`…), `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, geometry (`Point`, `Size`, `Rect`: plain points, shared by the driver wire format and the domain; platform code converts to CoreGraphics at its edge) | — |
+| Core domain | `Flows` | `CrampetFlows` | `Flow` aggregate, `Step`, `Action`, `Selector` + grades, `FlowPatch` (JSON Patch by step id), YAML codec + canonical writer, Maestro exporter, `FlowRepository` port | Primitives, Yams |
+| Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `Runner` (deterministic interpreter), `SelectorMatcher` (Selector × Snapshot → ElementNode), `RunRepository` port | Primitives, Flows, Device |
+| Core domain | `Authoring` | `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` (deterministic trace → flow); ports `Planner`, `Explorer`, `SynthesisReviewer` | Primitives, Flows, Device, Execution |
+| Core domain | `Healing` | `CrampetHealing` | `HealProposal` aggregate, triage (`TriageClass`, deterministic checks), `HealPolicy`, patch invariants; ports `Triager`, `Healer`, `ProposalRepository` | Primitives, Flows, Device, Execution |
+| Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig`, `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider` | Primitives |
+| Supporting | `Device` | `CrampetDevice` | `ElementNode`, `Snapshot` + its agent view, `ElementQuery`, `ElementTarget`, `ElementAction`, `ElementFingerprint`, `InteractionTrace`, `DeviceCapabilities`; ports `DeviceLifecycle`, `UIDriver`; `DeviceSession` (ref allocation, waits, effect checks) | Primitives |
+| Published language | `Driver` | `CrampetDriver` | `API/`: `Codable` types of the driver HTTP API, shared with the on-device CrampetDriver (and mirrored by a future Kotlin driver). `Server/`: the driver-side `HTTPServer` (Network.framework, `#if canImport`) and `DriverRouter`, linked only by `drivers/ios` | Primitives |
+| Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `XCUITestDriverClient`, snapshot normalisation, driver build/cache/launch/supervision, `ProcessRunner` | Primitives, Device, Driver |
+| Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeBackend` (spawns `claude --bare -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing |
+| Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. Streamable HTTP on 127.0.0.1 with a per-session bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, MCP SDK |
+| Adapter | `Persistence` | `CrampetPersistence` | GRDB repositories implementing `FlowRepository` / `RunRepository` / `ProposalRepository`, artifact store, NDJSON event logs. Single writer | Primitives, Flows, Execution, Healing, Projects, GRDB |
+| Adapter | `Secrets` | `CrampetSecrets` | `KeychainSecretProvider` (macOS), `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), implementing `Projects.SecretProvider` | Primitives, Projects |
+| Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
+| CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp` | Engine, ArgumentParser |
+| App | `apps/macos` | — | SwiftUI views over `Engine` | Engine, Primitives |
+
+Products: libraries `CrampetEngine`, `CrampetPrimitives`, `CrampetFlows`, `CrampetExecution`, `CrampetAuthoring`,
+`CrampetHealing`, `CrampetProjects`, `CrampetDevice`, `CrampetDriver`, plus the `crampet` executable. The macOS
+app links `CrampetEngine` and `CrampetPrimitives` for now. Tests live in `Tests/<Folder>Tests` (target
+`Crampet<Folder>Tests`); `PrimitivesTests`, `DriverTests`, `DeviceTests` and `DeviceIOSTests` exist so far.
+
+### 2.1 Context map & dependency rule
+
+```mermaid
+flowchart TB
+  subgraph FE[Front-ends]
+    APP[Crampet.app]
+    CLI[crampet CLI]
+  end
+  ENG[Engine<br/>application layer · composition]
+  subgraph AD[Adapters]
+    DIOS[DeviceIOS]
+    AGT[Agents]
+    TOOLS[AgentTools]
+    PER[Persistence]
+    SEC[Secrets]
+  end
+  subgraph CORE[Core domain]
+    FLOW[Flows]
+    EXE[Execution]
+    AUTH[Authoring]
+    HEAL[Healing]
+  end
+  subgraph SUP[Supporting domain]
+    PROJ[Projects]
+    DEV[Device]
+  end
+  DP[Driver<br/>published language + driver server]
+  SK[Primitives]
+
+  APP --> ENG
+  CLI --> ENG
+  ENG --> AD
+  ENG --> CORE
+  ENG --> SUP
+  EXE --> FLOW
+  EXE --> DEV
+  AUTH --> FLOW
+  AUTH --> DEV
+  AUTH --> EXE
+  HEAL --> FLOW
+  HEAL --> DEV
+  HEAL --> EXE
+  DIOS -. implements device ports .-> DEV
+  DIOS --> DP
+  AGT -. implements agent ports .-> AUTH
+  AGT -. implements agent ports .-> HEAL
+  TOOLS --> DEV
+  TOOLS --> PROJ
+  PER -. implements repositories .-> CORE
+  PER --> PROJ
+  SEC -. implements SecretProvider .-> PROJ
+  CORE --> SK
+  SUP --> SK
+```
+
+Arrows point at the dependency. Every module except `Driver` also depends on `Primitives`; only the
+domain-to-Primitives edges are drawn.
+
+- **Dependency rule:** `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI. Domain contexts never import
+  adapters or third-party SDKs. The one exception is Yams in `Flows`: the flow file format is that context's published language.
+- **Ports belong to the context that needs them** (`FlowRepository`, `RunRepository`, `ProposalRepository`,
+  `BuildStrategy`, `SecretProvider`, `DeviceLifecycle`, `UIDriver`, `Planner`, `Explorer`, `SynthesisReviewer`,
+  `Triager`, `Healer`). Adapters implement them; `Engine` composes them.
+- **Device doesn't know selectors.** `Selector` is a Flows concept. `SelectorMatcher` lives in `Execution` and maps a
+  selector onto a Device `Snapshot`; `Device` only knows elements and exact identity queries (`ElementQuery`).
+- **Agents doesn't import AgentTools.** `Engine` opens a tool session in `AgentTools` and passes its URL + token to `Agents`.
+- `Device.InteractionTrace` is the one trace type, recorded by `AgentTools` and consumed by Authoring (synthesis) and
+  Healing (evidence).
+
+External runtime dependencies:
+
+| Dependency | Role | Risk / mitigation |
+|---|---|---|
+| Xcode (`xcodebuild`, `simctl`, XCTest) | Build app under test, build/launch driver, simulator lifecycle | Standard; `doctor` checks versions; driver rebuilt per Xcode version |
+| Claude Code CLI (`claude`) | Agent runtime (authoring, heal, phase 2) | Not needed for deterministic runs. Min version + capability check in `doctor`; stream-json parsing isolated in `ClaudeCodeBackend` |
+| Anthropic API key (or Bedrock/Vertex creds) | Auth for Claude Code | Keychain in app, env in CI. Subscription login is **not** used ([ADR-0007](adr/0007-claude-code-agent-backend.md)) |
+
+SwiftPM dependencies: swift-argument-parser, Yams, GRDB, MCP Swift SDK, swift-subprocess (device adapters) (HTTP server transport to be
+confirmed in M0; fallback is a stdio shim, see [05-device-layer](05-device-layer.md)).
+
+## 3. The three pipelines
+
+```mermaid
+flowchart TB
+  subgraph A[Authoring]
+    direction LR
+    I[Intent] --> P[Plan] --> X[Operator explores<br/>via MCP tools · InteractionTrace] --> R{Human review}
+    R -- feedback --> X
+    R -- approve --> S[Synthesise Flow] --> V[Verify ×N<br/>deterministic] --> G[(Golden flow<br/>committed to repo)]
+    V -- nondeterministic --> S
+  end
+  subgraph B[Run]
+    direction LR
+    BLD[Build / install] --> RUNR[Interpret flows<br/>no LLM] --> OK[Pass → JUnit]
+    RUNR --> F[Divergence<br/>session kept alive]
+  end
+  subgraph C[Heal]
+    direction LR
+    F2[Divergence] --> RE[Deterministic checks<br/>+ rerun] --> T[Triage]
+    T -- flaky --> FL[Mark flaky]
+    T -- environment --> EN[Env report]
+    T -- regression --> BUG[Bug report + evidence]
+    T -- drift --> H[Healer on live session] --> VV[Verify ×N] --> PR[HealProposal]
+    PR --> ACC{Human / policy}
+  end
+  G --> BLD
+  F --> F2
+  ACC -- accept --> G
+```
+
+State machines: [03-domain-model](03-domain-model.md). Healing policy: [07-healing](07-healing.md).
+
+## 4. How an agent turn actually flows
+
+```mermaid
+sequenceDiagram
+  participant E as Engine
+  participant A as Agents (ClaudeCodeBackend)
+  participant C as claude (child process)
+  participant M as AgentTools (in-process HTTP)
+  participant D as Device (DeviceSession)
+  participant I as DeviceIOS (XCUITestDriverClient)
+  participant R as CrampetDriver (simulator)
+  E->>M: open tool session (token, budget, secrets scope)
+  E->>A: Explorer.explore(plan, mcpURL+token)
+  A->>C: spawn --bare -p … --mcp-config … --output-format stream-json
+  C->>M: tools/call observe
+  M->>D: observe()
+  D->>I: snapshot()
+  I->>R: POST /v1/snapshot
+  R-->>I: raw tree
+  I-->>D: normalized ElementNodes
+  D-->>M: Snapshot with refs
+  M-->>C: compact text tree (untrusted-content wrapped)
+  C->>M: tools/call tap {ref: e12}
+  M->>D: tap(node e12) — records ElementFingerprint to InteractionTrace
+  C-->>A: stream-json events (text, tool_use, result, cost)
+  A-->>E: AgentEvent stream → session event log → UI
+```
+
+## 5. Data & persistence
+
+**In the repo of the app under test (committed and reviewed like code):**
+```
+<app-repo>/.crampet/
+  crampet.yaml            # project config: targets per platform, device, environments, policies, agents
+  flows/**/*.flow.yaml    # golden flows (Flow IR)
+  env/<name>.yaml         # non-secret variables per environment (staging, local…)
+  hooks/                  # optional hook definitions (HTTP requests) for data setup/teardown
+  .gitignore              # ignores local/
+  local/                  # (ignored) scratch
+```
+
+**Machine-local (not committed), local only in v1:**
+```
+~/Library/Application Support/Crampet/
+  crampet.sqlite                          # index: projects, runs, results, proposals, costs
+  drivers/ios/<xcode-build>/<runtime>/    # built CrampetDriver products (.xctestrun) cache
+  builds/<projectId>/                     # app build cache (keyed by source fingerprint)
+  projects/<projectId>/sessions/<sessionId>/
+    events.ndjson                         # append-only event log (source of truth for the session)
+    trace.json
+    artifacts/                            # screenshots, snapshots (json), video.mp4, device logs, claude transcript
+```
+In CI, `--artifacts-dir` redirects session directories into the workspace for upload.
+
+Rules:
+- The engine is the single writer of SQLite.
+- Flow files on disk are the source of truth for flow *content*. SQLite only indexes them and is rebuilt on project open.
+- Event logs are the source of truth for session history.
+- Repositories (`FlowRepository`, `RunRepository`, `ProposalRepository`) are ports owned by their contexts and
+  implemented in `Persistence`, so a shared/team store can be added later (commercial candidate) without touching callers.
+
+## 6. Cross-cutting concerns
+
+### Determinism
+- Pin the device model and OS runtime in `crampet.yaml`. Use a fresh or erased simulator per suite (`simctl erase` optional).
+- Disable animations through the driver, and fix locale, timezone, appearance and status bar (`simctl status_bar override`).
+- Pre-grant permissions per flow (`simctl privacy`).
+- `clearState` on iOS means uninstall + reinstall (there is no `pm clear` equivalent).
+- Explicit waits (`waitFor`, visibility assertions) with timeouts. Synthesised flows never contain raw sleeps.
+- A flow becomes golden only after N consecutive clean runs (default 3).
+
+### Test data (decision: shared test users + hooks)
+- Environments declare shared test accounts (secrets). Flows may declare `onFlowStart`/`onFlowComplete` HTTP
+  hooks to seed or reset backend state (e.g. delete existing single-use cards before generating one).
+- Parallel runs could collide on shared users. That is acceptable in v1, which runs on one device.
+
+### Auth walls (decision: in-app test bypass + `ask_user`)
+- Crampet recommends a debug-only launch argument, e.g. `-crampetTestMode`, that the app under test honours
+  to skip OTP / use a fixed code on staging. Flows pass it via `preconditions.launchApp.arguments`.
+- Likewise `-crampetDisableAnimations`: the app calls `UIView.setAnimationsEnabled(false)` at launch. XCTest
+  waits for animations after every input, so this is the main speed lever (spike S1: a tab switch 2.3 s → 0.4 s).
+  It's opt-in and app-side; Crampet does not use XCTest's private event-synthesis API to skip the wait
+  (decision D4).
+- During authoring the Operator may `ask_user` for a code as a fallback, but a flow that depends on a human
+  code cannot become golden. Phase 2 can propose the bypass as a code change.
+
+### Secrets
+- Keychain (app) or `CRAMPET_SECRET_<NAME>` (CI). Flows reference `${secrets.NAME}`.
+- Agents only see names; `fill_secret` resolves inside `AgentTools` (via `Projects.SecretProvider`).
+- Values are redacted from event logs, traces and Claude transcripts.
+
+### Security of agent actions
+Screen text from the app under test is untrusted: server-driven content can carry prompt injections.
+- Device roles get **only** Crampet MCP tools. Built-in Claude Code tools are denied, and `claude` runs in an empty scratch directory with `--bare`.
+- Tool inputs are validated; screen content is wrapped and labelled as untrusted.
+- A `dangerousLabels` list blocks taps on matching elements until the user confirms. The agent is told to `ask_user`.
+- Budgets cap turns, dollars and minutes.
+- The MCP endpoint binds to 127.0.0.1 with a per-session random bearer token.
+
+### Observability & cost
+- Every agent session records model, turns, `total_cost_usd` and the Claude transcript path.
+- Per-session costs are shown in the UI and stored in SQLite.
+- Structured logs use `os.Logger` (app) and JSON lines to stderr (CLI).
+
+### Concurrency
+- v1 runs one device and one active session per project.
+- `DevicePort` instances are per device session, so parallel devices can come later without changing callers.
+- Engine services are actors.
+
+## 7. Extensibility seams (Android, React Native, web)
+
+- `ProjectInspector` returns a `ProjectDescriptor` with a `kind` and per-platform `AppTarget`s. Unsupported kinds are reported, not treated as errors.
+- `BuildStrategy` (a `Projects` port) is chosen per target (`XcodeBuildStrategy` adapter now; `GradleStrategy`, `ExpoStrategy` later).
+- `DevicePort` (the `Device` context's `DeviceLifecycle` + `UIDriver` ports) is platform-neutral, with `DeviceCapabilities` flags. `ElementNode` normalises iOS and Android attributes. A future `DeviceAndroid` adapter sits next to `DeviceIOS`.
+- The driver HTTP API is platform-neutral, so a future Kotlin driver implements the same `/v1` endpoints and the host client is reused.
+- The Flow IR has per-platform selector overrides and `when: { platform }`. A flow's intents can be re-synthesised per platform ("author once, synthesise per platform").
+- `Primitives`, `Driver` and the domain contexts stay Linux-buildable by construction (no adapters, no Apple-only frameworks), because Android CI is cheaper on Linux.
+
+Details: [05-device-layer](05-device-layer.md).

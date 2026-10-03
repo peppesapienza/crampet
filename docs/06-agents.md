@@ -1,0 +1,127 @@
+# 06 — Agents
+
+All LLM usage lives in `CrampetAgents`. A **role** is made of: a system prompt (a resource file), a tool
+allow-list, an input contract, an output contract (JSON Schema), a model and a budget. The engine calls roles;
+roles never call each other.
+
+Agents run on **Claude Code in headless mode**, authenticated with an **API key** (or Bedrock/Vertex credentials),
+behind the `AgentBackend` protocol. See [ADR-0007](adr/0007-claude-code-agent-backend.md).
+
+## 1. Roles
+
+| Role | Used in | Input | Output | Tools |
+|---|---|---|---|---|
+| **Planner** | authoring | user intent, project summary, existing flows (id + intent) | step outline (intents), reused flow refs, required vars/secrets, open questions | none, single structured call |
+| **Operator** | authoring | approved plan, vars/secret *names*; starts on the right screen because reused flows (e.g. login) already ran deterministically | Trace (+ `finish` summary, proposed assertions) | Crampet device tools |
+| **Synthesiser pass** | authoring | deterministic flow draft + trace summary | JSON Patch on the draft: names, intents, assertions, `optional` flags | none, structured call |
+| **Triage** | heal | flow, divergence, rerun result, evidence (snapshot, screenshot, crash/log excerpt), last-green evidence of the step | `{ class, confidence, rationale }` | none, structured call |
+| **Healer** | heal | flow, failing step id + intent, **live device session at the failing step** | JSON Patch (+ Trace) | Crampet device tools + `propose_patch` |
+| **Code surgeon** (phase 2) | code-repair | flow(s), selector-debt report or regression evidence | unified diff + rationale | Claude Code built-in Read/Grep/Glob (read-only), then Edit, **inside a git worktree** of the app repo |
+
+### Synthesis is deterministic first, LLM second
+1. Code in the Authoring context (`Synthesizer`) does the following without a model:
+   - Collapse the trace into steps using `stepBoundary` entries, and drop dead-end branches.
+   - Choose selectors from each `ElementFingerprint` with the ranking ladder: `id` → unique role+label → text scoped
+     by ancestor → index → point (flagged).
+   - Insert `waitFor` where the trace shows late appearance, and map typed secrets back to `${secrets.X}`.
+2. The **Synthesiser pass** then polishes names and intents, proposes final assertions, and flags likely-optional
+   steps. Its output is a patch on the draft, so every LLM change is reviewable.
+
+## 2. Device tools (served by `AgentTools`)
+
+The tool set is closed and implemented over `DeviceSession`. Every call is recorded to the Trace with the resolved
+`ElementFingerprint`.
+
+| Tool | Purpose |
+|---|---|
+| `observe({ scope? })` | Normalised snapshot; returns refs `eN` (compact text tree) |
+| `screenshot()` | Image for vision. Used sparingly; `observe` first |
+| `tap({ ref })`, `long_press({ ref })` | |
+| `fill({ ref, text })` | Replace text |
+| `fill_secret({ ref, name })` | The value is resolved in the tool layer; the model never sees it |
+| `scroll({ direction, ref? })`, `swipe(...)`, `back()`, `hide_keyboard()` | |
+| `handle_alert({ action, label? })` | |
+| `wait_for({ text\|ref, state, timeout_ms })` | |
+| `relaunch({ clear_state })` | |
+| `mark_step({ intent })` | Declares a step boundary (drives synthesis and the UI checklist) |
+| `ask_user({ question })` | Records the question, **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
+| `finish({ summary, proposed_assertions })` | Ends exploration → `AwaitingReview` |
+| `propose_patch({ ops, rationale })` | Healer only; invariants checked immediately, violations returned as tool errors |
+
+Guards live in the tool layer, not the prompt:
+- Refs must come from the latest `observe`.
+- Taps on elements matching `dangerousLabels` are refused, and the agent is told to `ask_user`.
+- Inputs are schema-validated.
+- Budgets are enforced (see below).
+- Screen text is wrapped as untrusted data.
+- `ask_user` and `finish` end the turn instead of blocking a tool call, which avoids MCP tool timeouts while a human is away.
+
+## 3. `ClaudeCodeBackend`
+
+One child process per agent turn, roughly:
+
+```text
+claude --bare -p "<role input rendered from template>" \
+  --system-prompt-file <role>.md            # or --append-system-prompt-file; decide in S4
+  --model <role model> \
+  --mcp-config '{"mcpServers":{"crampet":{"type":"http","url":"http://127.0.0.1:<port>/mcp/<session>",
+                 "headers":{"Authorization":"Bearer <token>"}}}}' \
+  --allowedTools "mcp__crampet__*" --permission-mode dontAsk \
+  --output-format stream-json --verbose --include-partial-messages
+# cwd: empty per-session scratch dir · env: ANTHROPIC_API_KEY from Keychain / CI env
+```
+
+- **Structured roles** (Planner, Triage, Synthesiser pass) use `--output-format json --json-schema <schema>` and read
+  `structured_output`. No MCP tools.
+- **Multi-turn** (user feedback, `ask_user` answers): `--resume <session_id>` with the new message.
+- **Streaming:** `system/init` provides feature detection (`capabilities`, `mcp_servers`; fail fast if `crampet`
+  didn't connect). `assistant`, `stream_event` and `user` messages feed the UI narration. The final `result` provides
+  `total_cost_usd`, usage and session id. `system/api_retry` feeds a retry indicator.
+- **Cancellation:** SIGINT ends the turn cleanly (SIGTERM leaves it unfinished).
+- **Budgets:** turns, dollars and minutes are counted from the stream and tool calls. When a budget is exceeded, the
+  MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows after a grace period.
+  The CLI's own turn/budget flags are used too if available (verify in S4).
+- **Security:** `--bare` means no user hooks, CLAUDE.md, plugins or project `.mcp.json`. Built-in tools are not allowed for
+  device roles. Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.
+- **Auth:** API key (Keychain / `ANTHROPIC_API_KEY`), or Bedrock/Vertex credentials via Claude Code's standard env.
+  Claude.ai subscription login is not used; Anthropic's docs disallow it for third-party products without approval,
+  and `--bare` doesn't read it anyway.
+- **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
+
+`AgentBackend` keeps the door open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a
+limitation for latency, caching control or commercial packaging.
+
+### MCP transport
+The preferred transport is streamable HTTP served **inside** the Crampet process (app or CLI). Tool calls then land
+directly in the engine that owns the device session, trace and event log, with no extra IPC.
+Fallback, if the Swift MCP SDK's HTTP server transport isn't suitable: a stdio shim, `crampet mcp-bridge --socket <path>`,
+that forwards to the engine over a Unix domain socket. Decide in M0 (S4).
+
+Bonus feature: `crampet mcp` (stdio) runs a standalone engine exposing the same device tools, so any MCP client
+(Claude Code interactively, other agents) can drive a simulator through Crampet.
+
+## 4. Models & budgets
+
+Per-role config in `crampet.yaml` (`agents.<role>.model / budget`). Defaults:
+
+| Role | Model | Budget default |
+|---|---|---|
+| Planner, Synthesiser pass, Triage | `claude-opus-5` | single call |
+| Operator | `claude-opus-5` | **80 turns · $5 · 20 min** per authoring session |
+| Healer | `claude-opus-5` | **40 turns · $2 · 10 min** per heal session |
+| Code surgeon | `claude-opus-5` | TBD in phase 2 |
+
+Start everything on the default model. Move a role to a cheaper tier (e.g. Triage → `claude-sonnet-5` /
+`claude-haiku-4-5`) only after the eval suite shows no quality loss.
+
+## 5. Context management
+- Claude Code handles compaction. We keep tool results small: `observe` returns a pruned text tree, never raw
+  JSON, and screenshots only on demand.
+- Reused flows run deterministically before the Operator starts, so no tokens are spent on known ground.
+
+## 6. Evals (build in M2, before tuning prompts)
+The fixture app (`fixtures/sample-ios-app`) with scripted UI variants gives regression evals:
+- **Authoring:** N intents → does the golden flow pass verification? Measure steps, cost and wall-clock.
+- **Triage:** labelled failures (renamed id, moved button, new modal, real bug, crash, backend down) → accuracy.
+- **Healing:** drift cases → correct patch? **And real-bug cases → no passing patch.** That last metric protects users;
+  run it on every prompt or model change.

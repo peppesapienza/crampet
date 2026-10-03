@@ -1,0 +1,34 @@
+# Architecture Decision Records
+
+One file per decision: `NNNN-kebab-title.md`. Never rewrite an accepted ADR's decision. Supersede it with a new
+one and set the old one's status to `Superseded by NNNN`.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-all-swift-core.md) | All-Swift core linked in-process by app and CLI | Accepted |
+| [0002](0002-own-xcuitest-driver.md) | Own XCUITest driver (CrampetDriver) + simctl behind `DevicePort` | Accepted |
+| [0003](0003-own-flow-ir-maestro-export.md) | Own Flow IR; Maestro export-only | Accepted |
+| [0004](0004-interpreter-runner.md) | Crampet interprets flows itself; host matches, driver acts by identity | Proposed |
+| [0005](0005-healing-produces-proposals.md) | Healing produces verified proposals, never silent rewrites | Accepted |
+| [0006](0006-no-app-sandbox.md) | Ship the Mac app without App Sandbox | Accepted |
+| [0007](0007-claude-code-agent-backend.md) | Agents run on Claude Code headless (API key) with Crampet MCP tools | Accepted |
+| [0008](0008-platform-neutral-device-layer.md) | Platform-neutral device layer for future Android | Accepted |
+| [0009](0009-mit-open-core.md) | MIT licence, open-core model | Accepted |
+| [0010](0010-ddd-bounded-contexts.md) | DDD bounded contexts; prefixed modules, unprefixed folders | Accepted |
+
+"Accepted" = owner decision (see [../11-decisions.md](../11-decisions.md)). M0 spikes may still surface technical
+facts that require a superseding ADR. "Proposed" = technical default awaiting M0/M1 validation.
+
+## Template
+
+```markdown
+# NNNN — Title
+Status: Proposed | Accepted | Superseded by NNNN
+Date: YYYY-MM-DD
+
+## Context
+## Decision
+## Alternatives considered
+## Consequences
+## Validation (how/when we'll know it was right)
+```

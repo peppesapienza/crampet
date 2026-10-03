@@ -1,0 +1,17 @@
+# Crampet docs
+
+Start with [../AGENTS.md](../AGENTS.md) for the summary, boundaries and conventions.
+
+1. [Vision](01-vision.md): problem, goals, non-goals, glossary
+2. [Architecture](02-architecture.md): modules, boundaries, pipelines, persistence, cross-cutting concerns
+3. [Domain model](03-domain-model.md): entities and state machines
+4. [Flow format](04-flow-format.md): the Crampet Flow IR spec (draft v0)
+5. [Device layer](05-device-layer.md): DevicePort, CrampetDriver (XCUITest), simctl, Android plan
+6. [Agents](06-agents.md): roles, MCP tools, Claude Code backend, budgets, evals
+7. [Healing](07-healing.md): triage, heal pipeline, invariants, policy
+8. [Interfaces](08-interfaces.md): driver HTTP API, MCP surface, engine Swift API, CLI
+9. [macOS app](09-macos-app.md): app structure, screens, distribution
+10. [Roadmap](10-roadmap.md): milestones M0–M7
+11. [Decisions](11-decisions.md): owner decisions + remaining open questions
+12. [References](12-references.md): Claude Code, prior art, Android, Maestro facts
+- [ADRs](adr/README.md)

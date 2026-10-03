@@ -1,0 +1,292 @@
+# 03 — Domain model
+
+Swift sketches, grouped by bounded context ([ADR-0010](adr/0010-ddd-bounded-contexts.md)). The types in the code are
+authoritative once they exist; update this doc when they diverge. All types are `Codable, Sendable, Hashable` unless noted.
+
+## Context map
+
+| Context | Kind | Folder / module | Key types | Details |
+|---|---|---|---|---|
+| Primitives | Primitives | `Primitives` / `CrampetPrimitives` | typed IDs, `CrampetError`, `Platform`, `ArtifactRef`, `Cost` | below |
+| Projects | Supporting | `Projects` / `CrampetProjects` | **`Project`**, `ProjectDescriptor`, `ProjectConfig`, `Build` | below |
+| Flows | Core | `Flows` / `CrampetFlows` | **`Flow`**, `Step`, `Action`, `Selector`, `FlowPatch` | [04-flow-format](04-flow-format.md) |
+| Device | Supporting | `Device` / `CrampetDevice` | `ElementNode`, `Snapshot`, `InteractionTrace`, `DeviceSession` | below, [05-device-layer](05-device-layer.md) |
+| Execution | Core | `Execution` / `CrampetExecution` | **`Run`**, `RunResult`, `Divergence`, `Runner`, `SelectorMatcher` | below |
+| Authoring | Core | `Authoring` / `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` | below, [06-agents](06-agents.md) |
+| Healing | Core | `Healing` / `CrampetHealing` | **`HealProposal`**, `TriageClass`, `HealPolicy`, `HealSession` | below, [07-healing](07-healing.md) |
+
+Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1](02-architecture.md#21-context-map--dependency-rule).
+
+## Aggregates & invariants
+
+| Aggregate | Context | Invariants |
+|---|---|---|
+| `Flow` | Flows | Step ids are unique within the flow and stable (patches address ids, not indices). Every step has an intent and exactly one action. Version = content hash of the normalised IR. |
+| `Run` | Execution | Pinned to one build, platform and flow version per result. Results are appended as flows finish; a completed run is immutable. |
+| `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. It applies only to its `baseFlowVersion` (otherwise `superseded`). |
+| `Project` | Projects | `id` is a stable hash of the root path. Config is parsed from `.crampet/crampet.yaml`. `supported` is true only for `.iosNative` in v1. |
+
+## Primitives
+
+```swift
+// Typed IDs: thin wrappers, never raw strings across context boundaries.
+struct ProjectID, FlowID, RunID, SessionID, BuildID, ProposalID /* … */
+
+enum Platform: String { case ios, android, web }
+struct ArtifactRef                  // a file in a session's artifacts directory (screenshot, snapshot json, video…)
+struct Cost                         // USD, tokens, turns, wall-clock
+struct CrampetError { let code: Code; let message: String; let hint: String? }  // closed Code enum
+```
+
+## Projects
+
+```swift
+enum ProjectKind: String { case iosNative, reactNative, expo, flutter, androidNative, web, unknown }
+
+struct Project {                    // aggregate
+  let id: ProjectID                 // stable hash of root path
+  let root: URL                     // picked by the user
+  var descriptor: ProjectDescriptor // inspection result
+  var config: ProjectConfig         // parsed .crampet/crampet.yaml
+}
+
+struct ProjectDescriptor {          // produced by ProjectInspector
+  let kind: ProjectKind
+  let supported: Bool               // v1: only .iosNative
+  let evidence: [String]            // "found App.xcworkspace", "package.json has react-native"
+  let targets: [AppTarget]
+}
+
+enum AppTarget {
+  case ios(IOSTarget)               // container (xcworkspace/xcodeproj/spm), scheme, configuration, bundleId
+  case android(AndroidTarget)       // future: gradle module, variant, applicationId
+}
+
+struct ProjectConfig {              // .crampet/crampet.yaml
+  var targets: [Platform: TargetConfig]
+  var device: [Platform: DeviceRequirement]          // ios: model "iPhone 17", runtime "iOS 27.0"
+  var environments: [String: Environment]            // vars, secret names, hooks
+  var defaults: Defaults                             // timeoutMs, verificationRuns (3)
+  var healing: HealingSettings                       // see 07-healing (CI default .propose)
+  var agents: [String: AgentSettings]                // per role: model, budget overrides
+  var dangerousLabels: [String]
+}
+// Sections consumed by other contexts are plain settings here; Engine maps them to the owning context's types
+// (DeviceRequirement → Device.DeviceSpec, HealingSettings → Healing.HealPolicy, AgentSettings → Agents roles).
+
+struct Build { let id: BuildID; let target: AppTarget; let fingerprint: String; let artifact: URL; let createdAt: Date }
+
+// Ports
+protocol BuildStrategy: Sendable { func build(_ target: AppTarget, force: Bool) async throws -> Build }  // XcodeBuildStrategy; Gradle later
+protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: Keychain / env
+```
+
+## Flows
+
+Flow IR types (`Flow`, `Step`, `Action`, `Selector` + grades, `FlowPatch`) are specified in
+[04-flow-format](04-flow-format.md). The context also owns the YAML codec, the canonical writer, the Maestro exporter
+and the `FlowRepository` port (implemented in `Persistence`).
+
+## Device (platform-neutral)
+
+```swift
+struct DeviceCapabilities: OptionSet { // what this platform/backend supports
+  static let video, permissions, biometrics, push, deepLinks, systemAlerts, hardwareBack, clearStateInPlace
+}
+
+struct ElementNode {                // produced by the platform adapter's normalisation (DeviceIOS/Normalization)
+  let ref: ElementRef               // "e12", valid only for snapshot generation `generation`
+  let role: Role                    // button, textField, secureTextField, cell, tab, switch, staticText, image, …
+  let nativeType: String            // the driver's raw type ("toolbarButton", "android.widget.Button"); opaque to
+                                    // the domain, only echoed into ElementQuery so the driver re-finds the exact type
+  let identifier: String?           // iOS accessibilityIdentifier | Android resource-id / Compose testTag
+  let label: String?                // iOS accessibilityLabel     | Android content-desc
+  let text: String?                 // visible text (iOS title/label fallback | Android text)
+  let value: String?
+  let placeholder: String?
+  let frame: Rect                   // Primitives geometry: points, screen coordinates
+  let traits: Traits                // enabled, selected, focused, hittable, scrollable, checked
+  let children: [ElementNode]
+}
+
+struct Snapshot {                   // + agentView(): the compact text tree agents see (05-device-layer §4)
+  let generation: Int; let appID: String; let root: ElementNode
+  let system: [ElementNode]         // alerts, permission prompts, keyboard
+  let screen: Size; let takenAt: Date
+}                                   // screenshot: ArtifactRef? comes with DeviceSession (M1)
+
+struct ElementFingerprint {         // captured at action time; basis for selector synthesis
+  let role: Role; let identifier: String?; let label: String?; let text: String?; let value: String?
+  let frame: Rect
+  let ancestry: [AncestorSummary]   // for childOf/containsChild
+  let siblingsWithSameLabel: Int    // ambiguity signal
+}
+
+struct InteractionTrace {           // append-only; recorded by AgentTools, read by Authoring and Healing
+  var entries: [Entry]
+  enum Entry {
+    case observe(at: Date, snapshot: ArtifactRef, screenshot: ArtifactRef?)
+    case action(at: Date, tool: String, input: JSONValue, target: ElementFingerprint?, result: ActionResult)
+    case stepBoundary(at: Date, intent: String)        // Operator declares "step done"
+    case note(at: Date, text: String)                  // narration shown in UI
+    case user(at: Date, text: String)                  // human feedback / answers
+  }
+}
+```
+
+`ElementQuery`, `ElementTarget`, `ElementAction`, the `DeviceLifecycle` / `UIDriver` ports and `DeviceSession` are in
+[05-device-layer §1](05-device-layer.md#1-interfaces).
+
+## Execution
+
+```swift
+struct Run {                        // aggregate: one execution of a flow selection against one build
+  let id: RunID; let projectID: ProjectID; let buildID: BuildID; let platform: Platform
+  var results: [RunResult]          // one per flow, appended as flows finish
+  var status: Status                // queued, running, completed, error
+}
+
+struct RunResult {
+  let runID: RunID; let flowID: FlowID; let flowVersion: String; let buildID: BuildID; let platform: Platform
+  let status: Status                                   // passed, failed, error, skipped
+  let attempts: Int; let duration: Duration
+  let steps: [StepResult]                              // includes selectorDrift warnings
+  let divergence: Divergence?
+}
+
+struct Divergence {
+  let stepID: StepID
+  let expected: String              // from step + intent
+  let error: CrampetError
+  let screen: (snapshot: ArtifactRef, screenshot: ArtifactRef)
+  let crash: CrashInfo?             // app not running / crash log
+  let sessionKept: Bool             // live device session available for handoff
+}
+
+struct SelectorMatcher {            // Flows.Selector × Device.Snapshot → ElementNode; ranking, relational keys, ambiguity
+  func match(_ selector: Selector, in snapshot: Snapshot) throws -> ElementNode
+}
+// Runner: deterministic interpreter over DeviceSession + SelectorMatcher. Port: RunRepository (Persistence).
+```
+
+## Authoring
+
+```swift
+struct Plan { var intents: [String]; var reusedFlows: [FlowID]; var vars: [String]; var secrets: [String]; var openQuestions: [String] }
+
+struct AuthoringSession {           // state machine below
+  let id: SessionID; let projectID: ProjectID; let intent: String
+  var plan: Plan?; var trace: InteractionTrace; var draft: Flow?; var state: State
+}
+
+struct Synthesizer {                // deterministic, no LLM: trace → flow draft (see 06-agents §1)
+  func synthesize(_ trace: InteractionTrace, plan: Plan) throws -> Flow
+}
+
+// Ports, implemented by Agents
+protocol Planner { func plan(intent: String, project: ProjectSummary, flows: [FlowSummary]) async throws -> Plan }
+protocol Explorer { func explore(_ plan: Plan, session: SessionID) async throws -> ExplorationOutcome }  // records InteractionTrace
+protocol SynthesisReviewer { func review(_ draft: Flow, trace: InteractionTrace) async throws -> FlowPatch }
+```
+
+## Healing
+
+```swift
+enum TriageClass { case drift, regression, flaky, environment, unknown }
+
+struct HealProposal {               // aggregate
+  let id: ProposalID; let runID: RunID; let flowID: FlowID; let baseFlowVersion: String
+  let triage: (class: TriageClass, confidence: Double, rationale: String)
+  let patch: FlowPatch              // addressed by step id; rendered as YAML diff for review
+  let evidence: (before: [ArtifactRef], after: [ArtifactRef], video: ArtifactRef?)
+  let verification: (runs: Int, passed: Int)
+  var status: ProposalStatus        // pending, accepted, rejected, superseded, autoApplied
+  let cost: Cost
+}
+// Invariant (enforced at creation): patch never touches locked or assertion steps, never reduces assertion count.
+
+struct HealPolicy { var mode: HealMode; var autoApply: AutoApplyRules; var verificationRuns: Int; var budget: Budget }  // 07-healing
+struct HealSession { let id: SessionID; let runID: RunID; let flowID: FlowID; var state: State }                         // state machine below
+
+// Ports: Triager, Healer (implemented by Agents); ProposalRepository (implemented by Persistence)
+```
+
+## Sessions (application layer)
+
+A session is an `Engine` concept: a long-running, event-logged use case with an id, a state machine and a cost. Each
+kind wraps its context's model: `AuthoringSession` (Authoring), `Run` (Execution), `HealSession` (Healing), and
+code repair (phase 2).
+
+```swift
+enum SessionKind { case authoring, run, heal, codeRepair }
+
+struct Session { let id: SessionID; let kind: SessionKind; let projectID: ProjectID; var state: String; var cost: Cost }  // Engine
+```
+
+## State machines
+
+### Authoring session (Authoring · `AuthoringSession`)
+```mermaid
+stateDiagram-v2
+  [*] --> Drafting
+  Drafting --> Planning: submit intent
+  Planning --> AwaitingPlanReview: plan ready
+  AwaitingPlanReview --> Exploring: accept/edit plan (reused flows run deterministically first)
+  Exploring --> NeedsInput: ask_user / dangerous action blocked
+  NeedsInput --> Exploring: user answers (claude --resume)
+  Exploring --> AwaitingReview: agent calls finish()
+  Exploring --> Failed: budget exhausted / unrecoverable
+  AwaitingReview --> Exploring: reject with feedback (claude --resume)
+  AwaitingReview --> Synthesizing: approve
+  Synthesizing --> Verifying
+  Verifying --> Synthesizing: nondeterminism detected (bounded retries)
+  Verifying --> AwaitingSave: N/N passed
+  AwaitingSave --> Done: write flow to .crampet/flows
+  Failed --> [*]
+  Done --> [*]
+```
+
+### Run session (Engine, over Execution's `Run`)
+```mermaid
+stateDiagram-v2
+  [*] --> Queued
+  Queued --> Building
+  Building --> PreparingDevice: build cached or built
+  Building --> Error: build failed
+  PreparingDevice --> Executing: simulator booted, app installed, driver healthy
+  PreparingDevice --> Error: device/driver unavailable
+  Executing --> Executing: next flow
+  Executing --> Completed: all flows done
+  Completed --> [*]
+  Error --> [*]
+```
+Each failed flow spawns a heal session unless the run's heal mode is `off`.
+
+### Heal session (Healing · `HealSession`)
+```mermaid
+stateDiagram-v2
+  [*] --> Reproducing: deterministic checks + rerun
+  Reproducing --> Flaky: rerun passes
+  Reproducing --> EnvironmentIssue: build/device/backend unreachable
+  Reproducing --> SuspectedRegression: app crashed
+  Reproducing --> Triaging: fails again at same step
+  Triaging --> EnvironmentIssue
+  Triaging --> SuspectedRegression
+  Triaging --> Healing: drift
+  Triaging --> NeedsHuman: unknown / low confidence
+  Healing --> Verifying: patch drafted + invariants pass
+  Healing --> SuspectedRegression: intent unreachable
+  Healing --> NeedsHuman: patch violates invariants / too large
+  Verifying --> Healing: verification failed (bounded)
+  Verifying --> Proposed: N/N passed
+  Proposed --> Accepted
+  Proposed --> Rejected
+  Proposed --> AutoApplied: only if policy mode = auto
+  Flaky --> [*]
+  EnvironmentIssue --> [*]
+  SuspectedRegression --> [*]
+  NeedsHuman --> [*]
+  Accepted --> [*]
+  Rejected --> [*]
+  AutoApplied --> [*]
+```
