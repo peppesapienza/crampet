@@ -30,11 +30,15 @@ The Mac UI comes after the engine is proven via the CLI.
 - [x] **S3 Snapshot → agent view.** Normalise + render the compact tree. Measure tokens per screen for 5 fixture screens.
   Done 2026-10-03: 85–392 tokens per screen through Claude Code, 90–97% less than the raw JSON
   ([findings](spikes/03-agent-view.md)).
-- [ ] **S4 Claude Code integration.** Partly done 2026-10-03 ([findings](spikes/04-claude-code.md)):
-  `ClaudeCodeBackend` (stream-json, cancellation, isolation) and the in-process MCP endpoint (`AgentToolServer` on
-  `CrampetHTTP`, [ADR-0011](adr/0011-shared-processes-and-http-modules.md)) are built; `claude --bare` connects to it
-  with built-in tools off. Still to run with an API key (`spikes/04-claude-code/run.sh`): `--resume`, `--json-schema`,
-  SIGINT, cost, `--max-turns`/`--max-budget-usd`, and `--system-prompt` vs `--append-system-prompt`.
+- [ ] **S4 Claude Code integration.** Built and written up 2026-10-03 ([findings](spikes/04-claude-code.md)):
+  - `ClaudeCodeBackend` handles stream-json, cancellation and isolation.
+  - The MCP endpoint is in-process: `AgentToolServer` on `CrampetHTTP`
+    ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)).
+  - Auth is an API key or the user's own Claude login ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)).
+  - `claude` connects with built-in tools off and the user's setup kept out.
+  - Open: the model scenarios (`spikes/04-claude-code/run.sh` after the one-time sign-in). They cover `--resume`,
+    `--json-schema`, SIGINT, cost, `--max-turns`/`--max-budget-usd`, and `--system-prompt` vs
+    `--append-system-prompt`.
 - [ ] **S5 End-to-end agent loop.** The Operator completes "log in and open Settings" on the fixture via MCP tools.
   Measure turns, $, wall-clock and failure modes.
 

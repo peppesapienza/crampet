@@ -27,18 +27,18 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     crash reports ([docs/spikes/02-simctl.md](docs/spikes/02-simctl.md)).
   - S3 (2026-10-02): `ElementNode`/`Snapshot` + `Snapshot.agentView()` in `Device`, iOS normalisation in
     `DeviceIOS/Normalization` ([docs/spikes/03-agent-view.md](docs/spikes/03-agent-view.md)).
-  - S4, partly (2026-10-03, [ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)): `Processes` and `HTTP`
-    (SwiftNIO; the driver serves through it), `AgentToolServer` (MCP per tool session) and `ClaudeCodeBackend`;
-    `claude --bare` connects with built-in tools off. Model scenarios still need an API key
-    ([docs/spikes/04-claude-code.md](docs/spikes/04-claude-code.md)).
+  - S4 (2026-10-03, [ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md),
+    [ADR-0012](docs/adr/0012-claude-login-in-crampets-config-dir.md)): `Processes` and `HTTP` (SwiftNIO; the driver
+    serves through it), `AgentToolServer` (MCP per tool session) and `ClaudeCodeBackend` (API key or the user's own
+    Claude login in Crampet's config dir). `claude` connects with built-in tools off and the user's setup kept out.
+    The model scenarios haven't produced numbers yet ([docs/spikes/04-claude-code.md](docs/spikes/04-claude-code.md)).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: built out for the spikes.
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): finish S4 (run
-  `spikes/04-claude-code/run.sh` with `ANTHROPIC_API_KEY`, or a one-time `claude auth login`
-  in Crampet's config dir; ADR-0012 is proposed), S5 (agent loop) and the fixture's custom alert (S0).
+- Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): finish S4 (sign in once with
+  `claude auth login` in Crampet's config dir, or set `ANTHROPIC_API_KEY`, then run `spikes/04-claude-code/run.sh`), S5 (agent loop) and the fixture's custom alert (S0).
   S1, S2 and S3 are done.
 
 ## Architecture in one paragraph

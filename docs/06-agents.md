@@ -101,8 +101,7 @@ claude --bare -p "<role input rendered from template>" \
 - **Security:** `--bare` means no hooks, CLAUDE.md or keychain reads; Crampet's `CLAUDE_CONFIG_DIR` keeps out the
   user's plugins, skills, agents and settings; `--strict-mcp-config` keeps out other MCP servers. Device roles get no
   built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.
-- **Auth** (`ClaudeCodeConfiguration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md),
-  proposed): `.api` is an API key (Keychain / `ANTHROPIC_API_KEY`) or Bedrock/Vertex credentials via Claude Code's
+- **Auth** (`ClaudeCodeConfiguration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)): `.api` is an API key (Keychain / `ANTHROPIC_API_KEY`) or Bedrock/Vertex credentials via Claude Code's
   standard env, under `--bare`. `.claudeLogin` is the user's own Claude login, made once with
   `CLAUDE_CONFIG_DIR=<Crampet's dir> claude auth login` (Anthropic's flow; Claude Code keeps the token in its own
   Keychain entry, and Crampet never sees it). `--bare` never reads OAuth, so those turns drop it and rely on Crampet's

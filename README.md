@@ -8,7 +8,7 @@ and turns it into a deterministic e2e test. When a test breaks, it works out why
 
 - Native macOS app + `crampet` CLI, written in Swift
 - Own XCUITest-based driver for the iOS Simulator (Android planned)
-- Agents run on Claude Code (API key); deterministic runs need no AI
+- Agents run on Claude Code (your API key or your own Claude login); deterministic runs need no AI
 - MIT licensed
 
 ## Repository layout

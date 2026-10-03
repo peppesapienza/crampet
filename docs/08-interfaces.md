@@ -170,7 +170,7 @@ public actor Engine {                                            // module Cramp
 ## 4. CLI (`crampet`)
 
 ```text
-crampet doctor                          # Xcode, simulators, claude CLI + version, API key present, driver buildable
+crampet doctor                          # Xcode, simulators, claude CLI + version, API key or Claude login, driver buildable
 crampet init [path]                     # inspect + write .crampet/crampet.yaml
 crampet inspect [path]                  # print ProjectDescriptor
 crampet build [--platform ios]

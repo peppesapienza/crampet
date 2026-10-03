@@ -25,7 +25,7 @@ flowchart LR
     DIOS[DeviceIOS<br/>simctl · driver client] -. implements ports .-> DEV[Device<br/>ElementNode · DeviceSession · ports]
   end
 
-  AGT -- spawns --> CC[claude --bare -p<br/>stream-json · API key]
+  AGT -- spawns --> CC[claude -p<br/>stream-json · API key or Claude login]
   CC -- MCP tool calls --> TOOLS
   CC --> API[(Anthropic API /<br/>Bedrock / Vertex)]
   DIOS -- simctl --> SIM[(iOS Simulator)]
@@ -159,7 +159,7 @@ External runtime dependencies:
 |---|---|---|
 | Xcode (`xcodebuild`, `simctl`, XCTest) | Build app under test, build/launch driver, simulator lifecycle | Standard; `doctor` checks versions; driver rebuilt per Xcode version |
 | Claude Code CLI (`claude`) | Agent runtime (authoring, heal, phase 2) | Not needed for deterministic runs. Min version + capability check in `doctor`; stream-json parsing isolated in `ClaudeCodeBackend` |
-| Anthropic API key (or Bedrock/Vertex creds) | Auth for Claude Code | Keychain in app, env in CI. Subscription login is **not** used ([ADR-0007](adr/0007-claude-code-agent-backend.md)) |
+| Anthropic API key (or Bedrock/Vertex creds), or the user's own Claude login | Auth for Claude Code | API key: Keychain in app, env in CI (`--bare`). Claude login: made once with `claude auth login` in Crampet's `CLAUDE_CONFIG_DIR`; Claude Code keeps the token, Crampet never sees it ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)) |
 
 SwiftPM dependencies: swift-argument-parser, Yams, GRDB, MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO
 (`HTTP` only). See [ADR-0011](adr/0011-shared-processes-and-http-modules.md).

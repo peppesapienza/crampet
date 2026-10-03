@@ -1,5 +1,5 @@
 # 0007 — Agents run on Claude Code headless (API key) with Crampet MCP tools
-Status: Accepted · Date: 2026-09-26
+Status: Accepted · Date: 2026-09-26 · Authentication amended by [0012](0012-claude-login-in-crampets-config-dir.md)
 
 ## Context
 There's no official Anthropic SDK for Swift. Anthropic's docs recommend driving the Claude Code agent loop from

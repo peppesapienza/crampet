@@ -26,7 +26,7 @@ apps/macos/
       Flows/                  list, detail (structured + YAML), selector grade badges, export
       Runs/                   configure, live progress, results, artifacts, JUnit
       Heal/                   inbox, proposal detail (diff, before/after, video, rationale, cost)
-      Settings/               API key, default device, budgets, claude path, logs
+      Settings/               Claude login or API key, default device, budgets, claude path, logs
     Shared/                   timeline view, screenshot strip, YAML diff view, video player (AVKit)
 ```
 Each feature has a `@Observable` model that subscribes to `engine.events(session)` and reduces events into view
@@ -34,7 +34,7 @@ state. Reducers are pure functions and unit-tested.
 
 ## Screens (v1)
 1. **Projects.** Recent list, "Open project…", detection result (kind, evidence, schemes, bundle id), and an init
-   wizard that writes `crampet.yaml`. Doctor panel with fix hints (install Claude Code, set API key, Xcode version).
+   wizard that writes `crampet.yaml`. Doctor panel with fix hints (install Claude Code, sign in to Claude or set an API key, Xcode version).
 2. **Author.**
    - Intent prompt + environment picker → editable plan checklist.
    - Live timeline: per-action screenshot thumbnails, agent narration, current step, with Simulator.app alongside.
@@ -45,7 +45,9 @@ state. Reducers are pure functions and unit-tested.
 4. **Runs.** Selection (flows/tags/env/heal mode), live progress, per-step results with evidence, artifacts.
 5. **Heal inbox.** Triage class + rationale, YAML diff, before/after screenshots, video, verification results,
    cost → Accept / Reject.
-6. **Settings.** Anthropic API key (Keychain), `claude` binary path override, default device, budgets.
+6. **Settings.** Claude: "Sign in with Claude" (opens Terminal running `claude auth login` with Crampet's
+   `CLAUDE_CONFIG_DIR`, then shows `claude auth status`) or an Anthropic API key (Keychain)
+   ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)); `claude` binary path override, default device, budgets.
 
 ## Live device view
 v1: rely on Simulator.app next to Crampet (offer to arrange windows), plus per-action screenshots in the timeline.

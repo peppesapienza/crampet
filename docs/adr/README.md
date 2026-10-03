@@ -11,12 +11,12 @@ one and set the old one's status to `Superseded by NNNN`.
 | [0004](0004-interpreter-runner.md) | Crampet interprets flows itself; host matches, driver acts by identity | Proposed |
 | [0005](0005-healing-produces-proposals.md) | Healing produces verified proposals, never silent rewrites | Accepted |
 | [0006](0006-no-app-sandbox.md) | Ship the Mac app without App Sandbox | Accepted |
-| [0007](0007-claude-code-agent-backend.md) | Agents run on Claude Code headless (API key) with Crampet MCP tools | Accepted |
+| [0007](0007-claude-code-agent-backend.md) | Agents run on Claude Code headless (API key) with Crampet MCP tools | Accepted; auth amended by 0012 |
 | [0008](0008-platform-neutral-device-layer.md) | Platform-neutral device layer for future Android | Accepted |
 | [0009](0009-mit-open-core.md) | MIT licence, open-core model | Accepted |
 | [0010](0010-ddd-bounded-contexts.md) | DDD bounded contexts; prefixed modules, unprefixed folders | Accepted |
 | [0011](0011-shared-processes-and-http-modules.md) | Shared `Processes` and `HTTP` modules; SwiftNIO for HTTP | Accepted |
-| [0012](0012-claude-login-in-crampets-config-dir.md) | Agents may use the user's own Claude login, made in Crampet's config directory | Proposed |
+| [0012](0012-claude-login-in-crampets-config-dir.md) | Agents may use the user's own Claude login, made in Crampet's config directory | Accepted |
 
 "Accepted" = owner decision (see [../11-decisions.md](../11-decisions.md)). M0 spikes may still surface technical
 facts that require a superseding ADR. "Proposed" = technical default awaiting M0/M1 validation.

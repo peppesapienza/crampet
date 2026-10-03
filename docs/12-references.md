@@ -26,8 +26,7 @@ Docs: https://code.claude.com/docs/en/headless · CLI reference: https://code.cl
 - **Policy** ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance), read 2026-10-03): third
   parties may not offer Claude.ai login in their own apps, route requests through Free/Pro/Max credentials for their
   users, or collect/store/intermediate Claude.ai credentials or tokens; it doesn't prevent an end user signing in to the
-  unmodified Claude Code binary with their own subscription. Hence [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)
-  (proposed). A `CLAUDE_CONFIG_DIR` gets its own Keychain login entry; `--bare` reads only API keys / `apiKeyHelper`.
+  unmodified Claude Code binary with their own subscription. Hence [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md). A `CLAUDE_CONFIG_DIR` gets its own Keychain login entry; `--bare` reads only API keys / `apiKeyHelper`.
 - T3 Code (https://github.com/pingdotgg/t3code) drives installed agent CLIs on the user's own logins (`claude auth login`). Branding: don't present Crampet as
   "Claude Code"; "Powered by Claude" is allowed.
 - Default model for all roles: `claude-opus-5`.
