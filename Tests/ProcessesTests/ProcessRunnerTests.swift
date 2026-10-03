@@ -43,6 +43,12 @@ struct ProcessRunnerTests {
     #expect(output.stdoutText == "42:\(home):/private/tmp\n")
   }
 
+  @Test func canReplaceTheEnvironment() async throws {
+    let command = ProcessCommand(
+      URL(filePath: "/usr/bin/env"), environment: ["ONLY": "this"], inheritsEnvironment: false)
+    #expect(try await runner.run(command).stdoutText == "ONLY=this\n")
+  }
+
   @Test func largeOutputDoesNotDeadlock() async throws {
     // Well past a pipe buffer (64 KB) on both streams.
     let output = try await runner.run(

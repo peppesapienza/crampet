@@ -5,19 +5,25 @@ import Foundation
 public struct ProcessCommand: Hashable, Sendable, CustomStringConvertible {
   public var executable: URL
   public var arguments: [String]
-  /// Merged over the current process's environment.
+  /// Merged over the current process's environment, or the whole environment when
+  /// `inheritsEnvironment` is false.
   public var environment: [String: String]
+  /// False for children that mustn't see this process's variables (e.g. `claude`, which would
+  /// otherwise pick up a parent Claude Code session's API endpoint and credentials).
+  public var inheritsEnvironment: Bool
   public var currentDirectory: URL?
 
   public init(
     _ executable: URL,
     _ arguments: [String] = [],
     environment: [String: String] = [:],
+    inheritsEnvironment: Bool = true,
     currentDirectory: URL? = nil
   ) {
     self.executable = executable
     self.arguments = arguments
     self.environment = environment
+    self.inheritsEnvironment = inheritsEnvironment
     self.currentDirectory = currentDirectory
   }
 

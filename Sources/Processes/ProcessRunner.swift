@@ -70,14 +70,22 @@ public struct ProcessRunner: ProcessRunning {
   private func configuration(for command: ProcessCommand) -> Configuration {
     var options = PlatformOptions()
     options.teardownSequence = [.gracefulShutDown(allowedDurationToNextStep: killGracePeriod)]
-    let overrides = Dictionary(
+    let variables = Dictionary(
       uniqueKeysWithValues: command.environment.map {
-        (Environment.Key(stringLiteral: $0.key), Optional($0.value))
+        (Environment.Key(stringLiteral: $0.key), $0.value)
       })
+    let environment: Environment =
+      if !command.inheritsEnvironment {
+        .custom(variables)
+      } else if variables.isEmpty {
+        .inherit
+      } else {
+        .inherit.updating(variables.mapValues(Optional.some))
+      }
     return Configuration(
       executable: .path(FilePath(command.executable.path)),
       arguments: Arguments(command.arguments),
-      environment: overrides.isEmpty ? .inherit : .inherit.updating(overrides),
+      environment: environment,
       workingDirectory: command.currentDirectory.map { FilePath($0.path) },
       platformOptions: options
     )
