@@ -92,10 +92,13 @@ claude --bare -p "<role input rendered from template>" \
 limitation for latency, caching control or commercial packaging.
 
 ### MCP transport
-The preferred transport is streamable HTTP served **inside** the Crampet process (app or CLI). Tool calls then land
-directly in the engine that owns the device session, trace and event log, with no extra IPC.
-Fallback, if the Swift MCP SDK's HTTP server transport isn't suitable: a stdio shim, `crampet mcp-bridge --socket <path>`,
-that forwards to the engine over a Unix domain socket. Decide in M0 (S4).
+MCP over HTTP is served **inside** the Crampet process (app or CLI), so tool calls land directly in the engine that
+owns the device session, trace and event log, with no extra IPC ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)).
+- The MCP Swift SDK's `StatelessHTTPServerTransport` handles the protocol: one JSON response per POST, no SSE stream.
+  It doesn't open a socket; `CrampetHTTP` (SwiftNIO, loopback only) does.
+- Each agent session gets its own MCP `Server` + transport, routed by path (`/mcp/<session>`) and guarded by a
+  per-session bearer token.
+- The earlier fallback, a stdio shim forwarding over a Unix socket, is no longer planned.
 
 Bonus feature: `crampet mcp` (stdio) runs a standalone engine exposing the same device tools, so any MCP client
 (Claude Code interactively, other agents) can drive a simulator through Crampet.

@@ -47,6 +47,7 @@ Docs: https://code.claude.com/docs/en/headless · CLI reference: https://code.cl
 - YAML flows: an `appId` header, `---`, then commands. Crampet borrows command naming and exports to it; no runtime dependency.
 
 ## Swift ecosystem
-- MCP Swift SDK: https://github.com/modelcontextprotocol/swift-sdk (confirm the server HTTP transport in S4)
+- MCP Swift SDK: https://github.com/modelcontextprotocol/swift-sdk (0.12.x ships `StatelessHTTPServerTransport` / `StatefulHTTPServerTransport`: framework-agnostic, no socket; we host them on SwiftNIO)
 - Yams (YAML), GRDB (SQLite), swift-argument-parser.
-- swift-subprocess 1.x: https://github.com/swiftlang/swift-subprocess (process spawning in DeviceIOS; no escaping `Execution` handle in 1.0)
+- SwiftNIO: https://github.com/apple/swift-nio (`NIOCore`, `NIOPosix`, `NIOHTTP1`; only in the `HTTP` module)
+- swift-subprocess 1.x: https://github.com/swiftlang/swift-subprocess (process spawning, only in the `Processes` module; no escaping `Execution` handle in 1.0)

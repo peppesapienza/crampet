@@ -59,6 +59,9 @@ Package.swift                    root SwiftPM package `Crampet` (modules below +
 Sources/                         one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
   # shared primitives
   Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost, geometry (Point/Size/Rect)
+  # infrastructure (ADR-0011)
+  Processes/                   child processes: ProcessRunner, signals, timeouts, line-streamed output
+  HTTP/                        loopback HTTP/1.1 server on SwiftNIO (driver API + MCP endpoint)
   # core domain (pure, Linux-buildable)
   Flows/                         Flow aggregate, selectors + grades, FlowPatch, YAML codec, Maestro export
   Execution/                     Run aggregate, deterministic Runner, SelectorMatcher, divergences
@@ -70,9 +73,9 @@ Sources/                         one folder per module; module name = `Crampet` 
   # published language
   Driver/                        driver HTTP API, shared by host and on-device driver (one module, two folders):
     API/                         Codable wire types: commands, payloads, envelope (published language)
-    Server/                      driver-side HTTP server + DriverRouter, linked by drivers/ios
+    Server/                      DriverRouter served through HTTP, linked by drivers/ios
   # adapters
-  DeviceIOS/                     simctl lifecycle, XCUITest driver client, driver build/launch/supervision
+  DeviceIOS/                     simctl lifecycle, Xcode tools, XCUITest driver client, driver build/launch/supervision
   Agents/                        ClaudeCodeBackend, role implementations of agent ports, prompts
   AgentTools/                    MCP device tool server, guards, InteractionTrace recording
   Persistence/                   GRDB repositories, artifact store, NDJSON event logs
@@ -105,7 +108,7 @@ docs/                            design docs + ADRs (docs/adr/)
    - Actions send an exact-match `ElementQuery` with at least one identity key (identifier, label or text); type and index only narrow. Never send coordinates from an earlier snapshot.
    - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
    - See [05-device-layer §1.1](docs/05-device-layer.md#11-how-an-action-reaches-an-element).
-10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters. `Driver/Server/HTTPServer` is the one guarded exception (`#if canImport(Network)`).
+10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters. `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
 11. **Dependency rule: `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.**
     - Domain contexts never import adapters or third-party SDKs. The one exception is Yams in `Flows`, because the flow file format is that context's published language.
     - Ports (repositories, `BuildStrategy`, `SecretProvider`, device and agent ports) are owned by the context that needs them. Adapters implement them; `Engine` wires them together.
@@ -128,7 +131,7 @@ docs/                            design docs + ADRs (docs/adr/)
   (`DeviceState(simctl:)`), `description` and extensions (including on collections, `extension [DeviceInfo]`) over
   static or free helpers that take the value as their first argument. Adapter-specific extensions on domain or
   Foundation types stay `fileprivate`/`internal` in the adapter; avoid names that shadow standard-library members.
-- Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK, swift-subprocess (DeviceIOS only). Any new dependency needs a line in the relevant ADR.
+- Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
   - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).

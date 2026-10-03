@@ -32,7 +32,7 @@ Decisions the owner made. Don't reopen them without asking. Structural ones are 
 | # | Question | Working assumption | Needed by |
 |---|---|---|---|
 | O1 | Driver distribution: build on first use vs ship prebuilt `.xctestrun` products | **Build on first use**, cached per Xcode build | M1 |
-| O2 | MCP transport: in-process streamable HTTP vs stdio shim over a Unix socket | **In-process HTTP** if the Swift MCP SDK supports it | M0/S4 |
+| O2 | MCP transport: in-process streamable HTTP vs stdio shim over a Unix socket | **In-process HTTP**: the SDK's `StatelessHTTPServerTransport` on `CrampetHTTP` (SwiftNIO), [ADR-0011](adr/0011-shared-processes-and-http-modules.md); confirm with `claude --bare` in S4 | M0/S4 |
 | O3 | Minimum Claude Code version and feature detection strategy | **Pin a minimum in `doctor`**; feature-detect via `system/init.capabilities` | M2 |
 | O4 | YAML comments in flows are not preserved on rewrite; notes go in `note:` | **Accept** (canonical writer) | M1 |
 | O5 | Name/convention of the test-bypass launch argument | **`-crampetTestMode`**, documented for app teams | M2 |

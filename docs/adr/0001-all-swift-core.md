@@ -14,7 +14,7 @@ Anthropic SDKs are first-class in TS. The owner wants the whole codebase in Swif
 - Modules that aren't Apple-specific stay Linux-buildable.
 - Child processes (simctl, xcodebuild, the driver; later adb) run through swiftlang's
   [swift-subprocess](https://github.com/swiftlang/swift-subprocess) 1.x, used only by the device adapters behind the
-  `ProcessRunning` protocol (2026-10-01). It replaced a hand-rolled `Process` wrapper: structured cancellation with a
+  `ProcessRunning` protocol (2026-10-01; since [ADR-0011](0011-shared-processes-and-http-modules.md) it lives in the shared `Processes` module). It replaced a hand-rolled `Process` wrapper: structured cancellation with a
   SIGTERM → SIGKILL teardown, bounded output capture, and Linux support for the future Android adapter. 1.0 has no
   escaping process handle, so long-running children (the driver) keep `run`'s body open for their lifetime and
   receive signals through a stream.

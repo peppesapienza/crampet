@@ -52,16 +52,18 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Kind | Folder | Module | Owns | Depends on |
 |---|---|---|---|---|
 | Primitives | `Primitives` | `CrampetPrimitives` | Typed IDs (`ProjectID`, `FlowID`, `RunID`, `SessionID`, `BuildID`, `ProposalID`…), `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, geometry (`Point`, `Size`, `Rect`: plain points, shared by the driver wire format and the domain; platform code converts to CoreGraphics at its edge) | — |
+| Infrastructure | `Processes` | `CrampetProcesses` | `ProcessCommand`, `ProcessRunning`, `ProcessRunner`, `RunningProcess`: child processes with timeouts, signals and line-streamed output ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | Primitives, swift-subprocess |
+| Infrastructure | `HTTP` | `CrampetHTTP` | Loopback HTTP/1.1 `HTTPServer`, `HTTPRequest`, `HTTPResponse` on SwiftNIO; serves the driver API and the MCP endpoint ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | NIOCore, NIOPosix, NIOHTTP1 |
 | Core domain | `Flows` | `CrampetFlows` | `Flow` aggregate, `Step`, `Action`, `Selector` + grades, `FlowPatch` (JSON Patch by step id), YAML codec + canonical writer, Maestro exporter, `FlowRepository` port | Primitives, Yams |
 | Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `Runner` (deterministic interpreter), `SelectorMatcher` (Selector × Snapshot → ElementNode), `RunRepository` port | Primitives, Flows, Device |
 | Core domain | `Authoring` | `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` (deterministic trace → flow); ports `Planner`, `Explorer`, `SynthesisReviewer` | Primitives, Flows, Device, Execution |
 | Core domain | `Healing` | `CrampetHealing` | `HealProposal` aggregate, triage (`TriageClass`, deterministic checks), `HealPolicy`, patch invariants; ports `Triager`, `Healer`, `ProposalRepository` | Primitives, Flows, Device, Execution |
 | Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig`, `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider` | Primitives |
 | Supporting | `Device` | `CrampetDevice` | `ElementNode`, `Snapshot` + its agent view, `ElementQuery`, `ElementTarget`, `ElementAction`, `ElementFingerprint`, `InteractionTrace`, `DeviceCapabilities`; ports `DeviceLifecycle`, `UIDriver`; `DeviceSession` (ref allocation, waits, effect checks) | Primitives |
-| Published language | `Driver` | `CrampetDriver` | `API/`: `Codable` types of the driver HTTP API, shared with the on-device CrampetDriver (and mirrored by a future Kotlin driver). `Server/`: the driver-side `HTTPServer` (Network.framework, `#if canImport`) and `DriverRouter`, linked only by `drivers/ios` | Primitives |
-| Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `XCUITestDriverClient`, snapshot normalisation, driver build/cache/launch/supervision, `ProcessRunner` | Primitives, Device, Driver |
-| Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeBackend` (spawns `claude --bare -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing |
-| Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. Streamable HTTP on 127.0.0.1 with a per-session bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, MCP SDK |
+| Published language | `Driver` | `CrampetDriver` | `API/`: `Codable` types of the driver HTTP API, shared with the on-device CrampetDriver (and mirrored by a future Kotlin driver). `Server/`: `DriverRouter`, served through `CrampetHTTP`, linked only by `drivers/ios` | Primitives, HTTP |
+| Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `XCUITestDriverClient`, snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers | Primitives, Device, Driver, Processes |
+| Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeBackend` (spawns `claude --bare -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
+| Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
 | Adapter | `Persistence` | `CrampetPersistence` | GRDB repositories implementing `FlowRepository` / `RunRepository` / `ProposalRepository`, artifact store, NDJSON event logs. Single writer | Primitives, Flows, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `KeychainSecretProvider` (macOS), `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), implementing `Projects.SecretProvider` | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
@@ -101,6 +103,10 @@ flowchart TB
   end
   DP[Driver<br/>published language + driver server]
   SK[Primitives]
+  subgraph INF[Infrastructure]
+    PROC[Processes]
+    HTTP[HTTP]
+  end
 
   APP --> ENG
   CLI --> ENG
@@ -126,13 +132,18 @@ flowchart TB
   SEC -. implements SecretProvider .-> PROJ
   CORE --> SK
   SUP --> SK
+  DIOS --> PROC
+  AGT --> PROC
+  TOOLS --> HTTP
+  DP --> HTTP
 ```
 
 Arrows point at the dependency. Every module except `Driver` also depends on `Primitives`; only the
 domain-to-Primitives edges are drawn.
 
 - **Dependency rule:** `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI. Domain contexts never import
-  adapters or third-party SDKs. The one exception is Yams in `Flows`: the flow file format is that context's published language.
+  adapters, infrastructure modules (`Processes`, `HTTP`) or third-party SDKs. Infrastructure is imported only by adapters
+  and `Driver/Server`. The one exception is Yams in `Flows`: the flow file format is that context's published language.
 - **Ports belong to the context that needs them** (`FlowRepository`, `RunRepository`, `ProposalRepository`,
   `BuildStrategy`, `SecretProvider`, `DeviceLifecycle`, `UIDriver`, `Planner`, `Explorer`, `SynthesisReviewer`,
   `Triager`, `Healer`). Adapters implement them; `Engine` composes them.
@@ -150,8 +161,8 @@ External runtime dependencies:
 | Claude Code CLI (`claude`) | Agent runtime (authoring, heal, phase 2) | Not needed for deterministic runs. Min version + capability check in `doctor`; stream-json parsing isolated in `ClaudeCodeBackend` |
 | Anthropic API key (or Bedrock/Vertex creds) | Auth for Claude Code | Keychain in app, env in CI. Subscription login is **not** used ([ADR-0007](adr/0007-claude-code-agent-backend.md)) |
 
-SwiftPM dependencies: swift-argument-parser, Yams, GRDB, MCP Swift SDK, swift-subprocess (device adapters) (HTTP server transport to be
-confirmed in M0; fallback is a stdio shim, see [05-device-layer](05-device-layer.md)).
+SwiftPM dependencies: swift-argument-parser, Yams, GRDB, MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO
+(`HTTP` only). See [ADR-0011](adr/0011-shared-processes-and-http-modules.md).
 
 ## 3. The three pipelines
 

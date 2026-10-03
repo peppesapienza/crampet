@@ -3,7 +3,7 @@
 The **`Device` context** (module `CrampetDevice`) holds the platform-neutral model (`ElementNode`, `Snapshot`,
 `ElementQuery`, `InteractionTrace`…), the ports `DeviceLifecycle` + `UIDriver` (together, `DevicePort`) and `DeviceSession`.
 The **`DeviceIOS` adapter** (`CrampetDeviceIOS`) is the only module that knows how iOS simulators are controlled:
-`SimctlLifecycle`, `XCUITestDriverClient`, snapshot normalisation, driver build/cache/launch/supervision and `ProcessRunner`.
+`SimctlLifecycle`, `XCUITestDriverClient`, snapshot normalisation, driver build/cache/launch/supervision and the Xcode tool helpers.
 `Selector`s are a Flows concept, so `Device` doesn't know them: selector matching lives in `Execution` (`SelectorMatcher`).
 Decisions: [ADR-0002](adr/0002-own-xcuitest-driver.md) (own XCUITest driver),
 [ADR-0008](adr/0008-platform-neutral-device-layer.md) (platform-neutral seams) and
@@ -145,7 +145,7 @@ Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()
 | logs | `simctl spawn <udid> log show --style ndjson --info --start @<epoch> --predicate 'process == "<CFBundleExecutable>"'` (the executable from `simctl appinfo`; `@<epoch>` because `log show` rejects ISO dates). Lines from `com.apple.*` subsystems are marked `isSystem` |
 | crashes | `.ips` files in the host's `~/Library/Logs/DiagnosticReports`, written ~4–6 s after the crash: header line with `bundleID`, body with `coalitionName` `com.apple.CoreSimulator.SimDevice.<udid>`, exception, termination and the faulting thread. Swift's `fatalError` message is **not** in a simulator report; it's in the app log |
 
-`SimctlLifecycle` (in `DeviceIOS`) implements `DeviceLifecycle` with these. All shell-outs go through one `ProcessRunner`
+`SimctlLifecycle` (in `DeviceIOS`) implements `DeviceLifecycle` with these. All shell-outs go through one `ProcessRunner` (shared `Processes` module, ADR-0011)
 (async, cancellable, timeout, captured output, structured errors).
 
 ## 3. CrampetDriver (iOS, our own XCUITest runner)
@@ -153,8 +153,8 @@ Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()
 ### What it is
 `drivers/ios/CrampetDriver.xcodeproj` contains:
 - `CrampetDriverHost`: an empty iOS app that XCTest UI tests need as a host.
-- `CrampetDriverUITests`: one long-running test method, `testServe()`. It starts an HTTP/1.1 server with
-  `Network.framework` (`NWListener`) on `127.0.0.1:<port>` and serves until told to stop. Only the XCTest-bound
+- `CrampetDriverUITests`: one long-running test method, `testServe()`. It starts an HTTP/1.1 server
+  (`CrampetHTTP`, SwiftNIO; [ADR-0011](adr/0011-shared-processes-and-http-modules.md)) on `127.0.0.1:<port>` and serves until told to stop. Only the XCTest-bound
   parts live in the bundle (`Driver`, `SnapshotReader`, `ActionPerformer`, `ElementTypeNames`); the server and
   router come from the `Driver` module's `Server/` folder and are unit-tested on macOS without a simulator. Simulators share the host
   network stack, so the host connects to localhost directly.
@@ -191,7 +191,7 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
 One module, colocated by concern:
 ```
 Sources/DeviceIOS/
-  Toolchain/      ProcessRunner (all subprocesses; ProcessRunning protocol for fakes), Xcode (dev dir, version, device viewer)
+  Toolchain/      Xcode (dev dir, version, device viewer), `.xcrun` commands; ProcessRunner itself lives in `Processes`
   Simulator/      SimctlLifecycle (DeviceLifecycle on `xcrun simctl`; later methods go here, split by area)
   XCUITest/       DriverClient (typed HTTP client), DriverBuild, DriverProcess
                   XCUITestUIDriver (UIDriver) — M1, with DeviceSession
