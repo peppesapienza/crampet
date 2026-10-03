@@ -23,6 +23,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - DeviceIOS slice 1 (2026-09-30): `ProcessRunner`, `Xcode`, `SimctlLifecycle` (the Device context's
     `DeviceLifecycle` port), `DriverClient`, `DriverBuild` (cached) and `DriverProcess`; E2E-tested on a simulator.
   - CrampetDriver slice 2 (2026-10-01/02): text, scrolling, prompts, overlay-safe input; S1 wrong-target tests pass.
+  - S3 (2026-10-02): `ElementNode`/`Snapshot` + `Snapshot.agentView()` in `Device`, iOS normalisation in
+    `DeviceIOS/Normalization` ([docs/spikes/03-agent-view.md](docs/spikes/03-agent-view.md)).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.

@@ -1,0 +1,21 @@
+// swift-tools-version: 6.2
+
+import PackageDescription
+
+let package = Package(
+  name: "AgentViewSpike",
+  platforms: [.macOS("27.0")],
+  dependencies: [
+    .package(path: "../..")
+  ],
+  targets: [
+    .executableTarget(
+      name: "agent-view-spike",
+      dependencies: [
+        .product(name: "CrampetDevice", package: "Crampet"),
+        .product(name: "CrampetDeviceIOS", package: "Crampet"),
+        .product(name: "CrampetDriver", package: "Crampet"),
+      ]
+    )
+  ]
+)
