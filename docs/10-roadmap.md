@@ -23,10 +23,10 @@ The Mac UI comes after the engine is proven via the CLI.
   - SwiftUI attribute fidelity (identifier/label/value/frames);
   - SpringBoard alert access, secure-field typing, and ways to disable animations;
   - element-API vs fallback latency and fallback rate, and wrong-target taps under an overlay and a layout shift (must be zero).
-- [ ] **S2 simctl lifecycle.** Launch with args/env, `privacy grant`, `status_bar override`, `io recordVideo` start/stop,
-  log streaming, and crash report discovery. Done so far: boot, install/uninstall, launch with args/env, terminate,
-  openURL, screenshot (`SimctlLifecycle`). Note: `simctl launch` returns before XCTest sees the app in the foreground,
-  so callers poll `appState`.
+- [x] **S2 simctl lifecycle.** Launch with args/env, `privacy grant`, `status_bar override`, `io recordVideo` start/stop,
+  log streaming, and crash report discovery. Done 2026-10-03 ([findings](spikes/02-simctl.md)): all on
+  `SimctlLifecycle`, E2E-tested with the fixture's crash variant. Logs are read after the fact (`log show`), not
+  streamed live.
 - [x] **S3 Snapshot → agent view.** Normalise + render the compact tree. Measure tokens per screen for 5 fixture screens.
   Done 2026-10-03: 85–392 tokens per screen through Claude Code, 90–97% less than the raw JSON
   ([findings](spikes/03-agent-view.md)).

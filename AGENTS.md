@@ -23,6 +23,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - DeviceIOS slice 1 (2026-09-30): `ProcessRunner`, `Xcode`, `SimctlLifecycle` (the Device context's
     `DeviceLifecycle` port), `DriverClient`, `DriverBuild` (cached) and `DriverProcess`; E2E-tested on a simulator.
   - CrampetDriver slice 2 (2026-10-01/02): text, scrolling, prompts, overlay-safe input; S1 wrong-target tests pass.
+  - S2 (2026-10-03): `SimctlLifecycle` also does settings (appearance, status bar), permissions, video, app logs and
+    crash reports ([docs/spikes/02-simctl.md](docs/spikes/02-simctl.md)).
   - S3 (2026-10-02): `ElementNode`/`Snapshot` + `Snapshot.agentView()` in `Device`, iOS normalisation in
     `DeviceIOS/Normalization` ([docs/spikes/03-agent-view.md](docs/spikes/03-agent-view.md)).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
@@ -31,7 +33,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: built out for the spikes.
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
 - Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): S4 (Claude Code
-  integration), S5 (agent loop), the rest of S2 (simctl) and the fixture's custom alert (S0). S1 and S3 are done.
+  integration), S5 (agent loop) and the fixture's custom alert (S0). S1, S2 and S3 are done.
 
 ## Architecture in one paragraph
 

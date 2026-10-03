@@ -159,7 +159,7 @@ struct Divergence {
   let expected: String              // from step + intent
   let error: CrampetError
   let screen: (snapshot: ArtifactRef, screenshot: ArtifactRef)
-  let crash: CrashInfo?             // app not running / crash log
+  let crash: CrashReport?           // app not running / crash log (Device context)
   let sessionKept: Bool             // live device session available for handoff
 }
 

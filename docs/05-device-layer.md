@@ -13,9 +13,11 @@ Decisions: [ADR-0002](adr/0002-own-xcuitest-driver.md) (own XCUITest driver),
 
 ```swift
 protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future): adb/emulator
+  associatedtype Recording: DeviceRecording    // a screen recording in progress: file + stop()
   func list() async throws -> [DeviceInfo]
   func boot(_ spec: DeviceSpec) async throws -> DeviceID
-  func prepare(_ id: DeviceID, settings: DeviceSettings) async throws   // locale, appearance, status bar, animations
+  func shutdown(_ id: DeviceID) async throws
+  func prepare(_ id: DeviceID, settings: DeviceSettings) async throws   // appearance, status bar (locale: device spec)
   func install(_ artifact: URL, on: DeviceID) async throws
   func uninstall(_ appID: String, on: DeviceID) async throws
   func launch(_ appID: String, on: DeviceID, arguments: [String], environment: [String: String]) async throws
@@ -23,10 +25,10 @@ protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future
   func openURL(_ url: URL, on: DeviceID) async throws
   func setPermission(_ p: Permission, _ state: PermissionState, appID: String, on: DeviceID) async throws
   func screenshot(on: DeviceID) async throws -> Data
-  func startVideo(on: DeviceID, to: URL) async throws -> VideoRecording
+  func startVideo(on: DeviceID, to: URL) async throws -> Recording
   func appLogs(appID: String, on: DeviceID, since: Date) async throws -> [LogLine]
-  func crashReports(appID: String, since: Date) async throws -> [CrashInfo]
-  var capabilities: DeviceCapabilities { get }
+  func crashReports(appID: String, on: DeviceID, since: Date) async throws -> [CrashReport]
+  // later: capabilities, push, location
 }
 
 protocol UIDriver: Sendable {                  // iOS: CrampetDriver over HTTP · Android (future): same API
@@ -135,12 +137,13 @@ Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()
 | install/uninstall | `simctl install`, `simctl uninstall` (clearState = uninstall + install) |
 | launch with args/env | `simctl launch --terminate-running-process <udid> <bundleId> args…`, env via `SIMCTL_CHILD_*` |
 | deep links | `simctl openurl` |
-| permissions | `simctl privacy <udid> grant|revoke|reset <service> <bundleId>` |
+| permissions | `simctl privacy <udid> grant|revoke|reset <service> <bundleId>`. No camera or notifications service: those prompts are handled in the flow (`UNSUPPORTED` from `setPermission`) |
 | appearance / status bar | `simctl ui <udid> appearance`, `simctl status_bar <udid> override …` |
 | push | `simctl push` |
 | location | `simctl location` |
-| screenshot / video | `simctl io <udid> screenshot`, `simctl io <udid> recordVideo` (stopped with SIGINT) |
-| logs / crashes | `simctl spawn <udid> log stream --predicate …`; crash reports from `~/Library/Logs/DiagnosticReports` |
+| screenshot / video | `simctl io <udid> screenshot`, `simctl io <udid> recordVideo --codec=h264` (ready when it prints "Recording started", ~0.2 s; stopped with SIGINT) |
+| logs | `simctl spawn <udid> log show --style ndjson --info --start @<epoch> --predicate 'process == "<CFBundleExecutable>"'` (the executable from `simctl appinfo`; `@<epoch>` because `log show` rejects ISO dates). Lines from `com.apple.*` subsystems are marked `isSystem` |
+| crashes | `.ips` files in the host's `~/Library/Logs/DiagnosticReports`, written ~4–6 s after the crash: header line with `bundleID`, body with `coalitionName` `com.apple.CoreSimulator.SimDevice.<udid>`, exception, termination and the faulting thread. Swift's `fatalError` message is **not** in a simulator report; it's in the app log |
 
 `SimctlLifecycle` (in `DeviceIOS`) implements `DeviceLifecycle` with these. All shell-outs go through one `ProcessRunner`
 (async, cancellable, timeout, captured output, structured errors).

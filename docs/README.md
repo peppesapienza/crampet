@@ -15,4 +15,4 @@ Start with [../AGENTS.md](../AGENTS.md) for the summary, boundaries and conventi
 11. [Decisions](11-decisions.md): owner decisions + remaining open questions
 12. [References](12-references.md): Claude Code, prior art, Android, Maestro facts
 - [ADRs](adr/README.md)
-- Spike findings (M0): [S1 driver](spikes/01-driver.md), [S3 agent view](spikes/03-agent-view.md)
+- Spike findings (M0): [S1 driver](spikes/01-driver.md), [S2 simctl](spikes/02-simctl.md), [S3 agent view](spikes/03-agent-view.md)
