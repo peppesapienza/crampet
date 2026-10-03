@@ -31,6 +31,10 @@ struct SettingsView: View {
           HelpWebView()
             .navigationTitle("Help")
         }
+        NavigationLink("Layout shift") {
+          LayoutShiftView()
+        }
+        .accessibilityIdentifier("settings.layoutShift")
         Button("Sign out", role: .destructive) {
           appState.signOut()
         }

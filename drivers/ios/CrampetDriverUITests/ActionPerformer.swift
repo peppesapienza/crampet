@@ -364,20 +364,23 @@ extension XCUIApplication {
       .max(by: { area($0.frame) < area($1.frame) })?.element
   }
 
-  /// `nil` when the element (or its content) is what's on top at its centre; otherwise what is:
-  /// a toast, sheet or system alert over it, or nothing when the snapshot doesn't show it at all
-  /// (a system sheet such as "Save Password?" can hide the whole app). No input may land on
+  /// `nil` when nothing but the element (and its content) is at its centre; otherwise what is: a
+  /// toast, sheet or system alert over it, or nothing when the snapshot doesn't show it at all (a
+  /// system sheet such as "Save Password?" can hide the whole app). No input may land on
   /// something else.
+  ///
+  /// The tree can't say which of two overlapping elements is drawn on top (SwiftUI orders it by
+  /// position, not z-order), so any other element there counts as covering the target: a false
+  /// refusal is recoverable, a tap on the wrong element isn't.
   ///
   /// One app snapshot per call; SpringBoard is only queried once the app itself looks clear.
   fileprivate func occluder(of frame: CGRect) -> String? {
     guard let root = try? snapshot() else { return "an unreadable snapshot" }
-    guard let top = root.topmostElement(at: frame.center, target: frame) else {
-      return "nothing visible (the app may be hidden by a system sheet)"
-    }
-    if !frame.insetBy(dx: -1, dy: -1).contains(top.frame) {
+    let solids = root.solidElements(at: frame.center, target: frame)
+    if solids.isEmpty { return "nothing visible (the app may be hidden by a system sheet)" }
+    if let other = solids.first(where: { !frame.insetBy(dx: -1, dy: -1).contains($0.frame) }) {
       return
-        "\(top.elementType.wireType) id=\(top.identifier) label=\(top.label) \(Rect(top.frame))"
+        "\(other.elementType.wireType) id=\(other.identifier) label=\(other.label) \(Rect(other.frame))"
     }
     return SnapshotReader.springboard.alerts.firstMatch.exists ? "a system alert" : nil
   }
@@ -405,24 +408,19 @@ extension XCUIElement {
 
 @MainActor
 extension XCUIElementSnapshot {
-  /// The element drawn on top at `point` (the centre of `target`), if any. Later siblings are
-  /// drawn on top, so children are searched in reverse. Leaves count, and so does the target
-  /// itself; other containers are transparent wherever none of their children are (SwiftUI lays
-  /// full-screen toolbar hosts over the app), and so are anonymous elements (`other`/`group`
-  /// without identifier or label).
-  fileprivate func topmostElement(at point: CGPoint, target: CGRect) -> (
-    any XCUIElementSnapshot
-  )? {
-    guard frame.contains(point) else { return nil }
-    for child in children.reversed() {
-      if let hit = child.topmostElement(at: point, target: target) { return hit }
-    }
-    guard children.isEmpty || frame.isAlmostEqual(to: target) else { return nil }
+  /// The elements that would take a touch at `point` (the centre of `target`), in tree order:
+  /// leaves, and the target itself. Other containers are transparent wherever none of their
+  /// children are (SwiftUI lays full-screen toolbar hosts over the app), and so are anonymous
+  /// elements (`other`/`group` without identifier or label).
+  fileprivate func solidElements(at point: CGPoint, target: CGRect) -> [any XCUIElementSnapshot] {
+    guard frame.contains(point) else { return [] }
+    let inside = children.flatMap { $0.solidElements(at: point, target: target) }
+    guard children.isEmpty || frame.isAlmostEqual(to: target) else { return inside }
     switch elementType {
-    case .application, .window: return nil
+    case .application, .window: return inside
     case .other, .group:
-      return identifier.isEmpty && label.isEmpty ? nil : self
-    default: return self
+      return identifier.isEmpty && label.isEmpty ? inside : [self] + inside
+    default: return [self] + inside
     }
   }
 

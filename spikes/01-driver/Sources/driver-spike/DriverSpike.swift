@@ -65,6 +65,10 @@ struct DriverSpike {
         "Show details, then sign out", ["-crampetSkipLogin", "-crampetDisableAnimations"],
         detailsThenSignOut
       ),
+      (
+        "Tap a button while the layout shifts",
+        ["-crampetSkipLogin", "-crampetDisableAnimations"], tapWhileLayoutShifts
+      ),
     ]
     var passed = true
     for (name, arguments, steps) in journeys {
@@ -72,6 +76,7 @@ struct DriverSpike {
       try await lifecycle.launch(appID, on: device, arguments: arguments, environment: [:])
       let journey = Journey(client: client, stepDelay: .milliseconds(options.stepDelayMs))
       do {
+        try await journey.waitForForeground()
         try await steps(journey)
       } catch {
         journey.fail(error)
@@ -114,6 +119,13 @@ struct DriverSpike {
     guard number.label?.hasSuffix("4242") == true else {
       throw SpikeError("Unexpected card number \(number.label ?? "nil")")
     }
+    // Wrong-target test: a toast covers "Done" for 3 s. A tap must be refused, not swallowed.
+    let done = ElementQuery.identifier("suc.done")
+    try await journey.waitFor(.identifier("toast.message"))
+    try await journey.expectRefusal(.targetNotHittable, tapping: done, timeoutMs: 300)
+    try await journey.waitFor(.identifier("suc.cardNumber"), timeoutMs: 0)
+    try await journey.tap(done, timeoutMs: 5000, name: "wait out the toast, then tap \(done)")
+    try await journey.waitFor(card)
   }
 
   /// already signed in → home → show details → close → settings → sign out.
@@ -124,6 +136,15 @@ struct DriverSpike {
     try await journey.tap(.label("Settings").type(.button))
     try await journey.tap(.identifier("settings.signOut"))
     try await journey.waitFor(.identifier("welcome.signIn"))
+  }
+
+  /// already signed in → settings → layout shift → tap "Pay now" while "Decline" keeps taking
+  /// its place.
+  private static func tapWhileLayoutShifts(_ journey: Journey) async throws {
+    try await journey.tap(.label("Settings").type(.button))
+    try await journey.tap(.identifier("settings.layoutShift"))
+    try await journey.tapWhileShifting(
+      .identifier("shift.pay"), rounds: 100, counter: .identifier("shift.taps"))
   }
 
   /// Live progress on stderr, so it shows in the terminal but stays out of the report.
@@ -168,8 +189,62 @@ final class Journey {
     self.stepDelay = stepDelay
   }
 
-  func tap(_ query: ElementQuery) async throws {
-    try await act(.tap, query, name: "tap \(query)")
+  func tap(_ query: ElementQuery, timeoutMs: Int = 5000, name: String? = nil) async throws {
+    try await act(.tap, query, name: name ?? "tap \(query)", timeoutMs: timeoutMs)
+  }
+
+  /// Taps `query` and expects the driver to refuse with `code` (and so not to tap anything).
+  func expectRefusal(_ code: CrampetError.Code, tapping query: ElementQuery, timeoutMs: Int)
+    async throws
+  {
+    let start = clock.now
+    do {
+      let result = try await client.send(
+        .act,
+        ActPayload(
+          appId: DriverSpike.appID, target: .element(query: query, expectedFrame: nil),
+          action: .tap, timeoutMs: timeoutMs))
+      throw SpikeError("Expected \(code.rawValue), but the driver tapped (\(result.method))")
+    } catch let error as CrampetError where error.code == code {
+      record("refuse tap \(query)", start, "\(code.rawValue): \(error.message)")
+    }
+  }
+
+  /// Taps `query` `rounds` times while the layout keeps shifting, every other time with the frame
+  /// from a fresh snapshot (as the host will), then checks the app's tap `counter` ("Pay now: N,
+  /// Decline: M"): every accepted tap must have reached `query`, and nothing else.
+  func tapWhileShifting(_ query: ElementQuery, rounds: Int, counter: ElementQuery) async throws {
+    let start = clock.now
+    var tapped: [Int] = []
+    var moved = 0
+    for round in 0..<rounds {
+      var expectedFrame: Rect?
+      if round.isMultiple(of: 2) {
+        let snapshot = try await client.send(.snapshot, SnapshotPayload(appId: DriverSpike.appID))
+        expectedFrame = snapshot.app.first(where: query.matches)?.frame
+      }
+      let tapStart = clock.now
+      do {
+        _ = try await client.send(
+          .act,
+          ActPayload(
+            appId: DriverSpike.appID, target: .element(query: query, expectedFrame: expectedFrame),
+            action: .tap))
+        tapped.append((clock.now - tapStart).ms)
+      } catch let error as CrampetError where error.code == .targetMoved {
+        moved += 1
+      }
+    }
+
+    let snapshot = try await client.send(.snapshot, SnapshotPayload(appId: DriverSpike.appID))
+    let counts = snapshot.app.first(where: counter.matches)?.label ?? "no counter"
+    let detail =
+      "\(tapped.count) tapped, \(moved) refused TARGET_MOVED; app counted \"\(counts)\"; "
+      + "taps \(tapped.latencyStats)"
+    record("\(rounds) taps on \(query) while the layout shifts", start, detail)
+    guard counts == "Pay now: \(tapped.count), Decline: 0" else {
+      throw SpikeError("Wrong-target or lost taps: \(detail)")
+    }
   }
 
   func type(_ text: String, into query: ElementQuery, replace: Bool = false) async throws {
@@ -194,6 +269,24 @@ final class Journey {
     _ = try await client.send(.alert, AlertPayload(action: .dismiss, appId: DriverSpike.appID))
     record(
       "dismiss \"\(prompt.title ?? "prompt")\"", start, prompt.buttons.joined(separator: " / "))
+  }
+
+  /// Waits for the app just launched to reach the foreground: `simctl launch` returns before
+  /// XCTest sees it there.
+  func waitForForeground(timeoutMs: Int = 10_000) async throws {
+    let start = clock.now
+    let deadline = start + .milliseconds(timeoutMs)
+    while true {
+      let status = try await client.send(.appState, AppPayload(appId: DriverSpike.appID))
+      if status.state == .foreground {
+        record("wait for the app in the foreground", start, "foreground")
+        return
+      }
+      guard clock.now < deadline else {
+        throw SpikeError("The app is \(status.state), not in the foreground after \(timeoutMs) ms")
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
   }
 
   /// Polls snapshots until an element matching `query` shows up.
@@ -263,6 +356,10 @@ struct Report {
     if let failure = journey.failure { line("\n**Failed:** \(failure)") }
     let taps = journey.steps.filter { $0.name.hasPrefix("tap") }.map(\.durationMs)
     if !taps.isEmpty { line("\nTaps: \(taps.latencyStats)") }
+    let methods = journey.steps.map(\.detail)
+    let fallbacks = methods.filter { $0 == ActResult.Method.coordinateAtResolvedFrame.rawValue }
+    let acts = fallbacks.count + methods.filter { $0 == ActResult.Method.element.rawValue }.count
+    line("Coordinate fallback: \(fallbacks.count) of \(acts) actions")
     line()
   }
 }
