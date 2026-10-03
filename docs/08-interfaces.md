@@ -130,8 +130,9 @@ Foundation; the DeviceIOS adapter maps one to the other.
 
 - Tools: see [06-agents](06-agents.md#2-device-tools-served-by-agenttools). Names are snake_case and schemas are
   strict (`additionalProperties: false`). Results are compact text plus, for `screenshot`, an image content block.
-- Transport: streamable HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
-  in-process. Fallback: the stdio shim `crampet mcp-bridge`. Standalone: `crampet mcp` (stdio).
+- Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
+  in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405). Standalone:
+  `crampet mcp` (stdio).
 - A tool session is bound to one `DeviceSession`, one Trace, one secret scope and one budget. Tool calls after the
   session closes return an error.
 

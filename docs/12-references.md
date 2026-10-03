@@ -6,9 +6,14 @@ still need confirming in M0; update this file with what was actually observed.
 ## Claude Code headless (our agent runtime)
 Docs: https://code.claude.com/docs/en/headless · CLI reference: https://code.claude.com/docs/en/cli-reference
 - The docs recommend running `claude -p` as a subprocess to drive the agent loop from languages without an Agent SDK.
-- `--bare`: skips hooks, skills, plugins, MCP auto-discovery, auto memory and CLAUDE.md, and **never reads OAuth/subscription
-  credentials**. It uses `ANTHROPIC_API_KEY` (or `apiKeyHelper` via `--settings`) or Bedrock/Vertex/Foundry creds.
-  It's recommended for scripted use and will become the default for `-p`.
+- `--bare` (observed in 2.1.288, S4): skips hooks (from settings and plugins), LSP, plugin sync, auto memory, keychain
+  reads and CLAUDE.md discovery, and **never reads OAuth/subscription credentials**. It uses `ANTHROPIC_API_KEY` (or
+  `apiKeyHelper` via `--settings`) or Bedrock/Vertex/Foundry creds. It **still loads the user's plugins, skills and
+  agents**; an own `CLAUDE_CONFIG_DIR` removes them.
+- `--tools ""` disables every built-in tool; `--strict-mcp-config` ignores MCP servers other than `--mcp-config`'s.
+  `--max-turns` is accepted but not listed in `--help`; `--max-budget-usd` and `--session-id <uuid>` are.
+- `--tools`, `--allowedTools` and `--mcp-config` are variadic: put the prompt right after `-p`.
+- Without closed stdin, `-p` waits 3 s and prints a warning on stdout.
 - Output: `--output-format text|json|stream-json`. `stream-json` needs `--verbose`; add `--include-partial-messages` for token deltas.
   The final `result` carries result, `session_id`, usage and `total_cost_usd`. `system/init` lists `mcp_servers`
   (with status), `mcp_server_errors` and `capabilities`. `system/api_retry` events report retries.

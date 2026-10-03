@@ -58,31 +58,49 @@ Guards live in the tool layer, not the prompt:
 
 ## 3. `ClaudeCodeBackend`
 
-One child process per agent turn, roughly:
+One child process per agent turn (`ClaudeCodeTurn.arguments()`, verified in [S4](spikes/04-claude-code.md)):
 
 ```text
 claude --bare -p "<role input rendered from template>" \
-  --system-prompt-file <role>.md            # or --append-system-prompt-file; decide in S4
+  --output-format stream-json --verbose --permission-mode dontAsk \
+  --tools ""                                  # no built-in tools at all
+  --session-id <uuid> | --resume <id> \
   --model <role model> \
-  --mcp-config '{"mcpServers":{"crampet":{"type":"http","url":"http://127.0.0.1:<port>/mcp/<session>",
-                 "headers":{"Authorization":"Bearer <token>"}}}}' \
-  --allowedTools "mcp__crampet__*" --permission-mode dontAsk \
-  --output-format stream-json --verbose --include-partial-messages
-# cwd: empty per-session scratch dir · env: ANTHROPIC_API_KEY from Keychain / CI env
+  --system-prompt "<role prompt>"             # or --append-system-prompt; decide from the S4 numbers
+  [--json-schema '<schema>'] [--max-budget-usd N] [--max-turns N] \
+  --strict-mcp-config --mcp-config <session dir>/.crampet-mcp.json \
+  --allowedTools "mcp__crampet__*"
+# cwd: empty per-session dir · env: allow-list + ANTHROPIC_API_KEY + CLAUDE_CONFIG_DIR (Crampet's own)
 ```
 
-- **Structured roles** (Planner, Triage, Synthesiser pass) use `--output-format json --json-schema <schema>` and read
-  `structured_output`. No MCP tools.
+- The prompt comes right after `-p`: `--tools`, `--allowedTools` and `--mcp-config` take several values and would
+  swallow a trailing prompt.
+- The MCP config (URL + `Authorization: Bearer <token>`) is a 0600 file, so the token isn't on the command line.
+- **Environment:** not inherited. `claude` gets `PATH`, `HOME`, `TMPDIR`, user, shell, locale and proxy/CA
+  variables, the credentials, and `CLAUDE_CONFIG_DIR`. A parent Claude Code session's `ANTHROPIC_BASE_URL`, tokens
+  and session ids must not leak in.
+- **`CLAUDE_CONFIG_DIR`** is Crampet's own (`~/Library/Application Support/Crampet/claude`; in CI a directory in the
+  workspace). `--bare` still loads the user's plugins, skills and agents (only their hooks are skipped), so without it
+  the user's setup would shape every agent. Transcripts land at `<config>/projects/<cwd-slug>/<session-id>.jsonl`.
+
+- **Structured roles** (Planner, Triage, Synthesiser pass) add `--json-schema <schema>` and read `structured_output`
+  from the `result` line (stream-json too, to be confirmed in S4). No MCP server.
 - **Multi-turn** (user feedback, `ask_user` answers): `--resume <session_id>` with the new message.
-- **Streaming:** `system/init` provides feature detection (`capabilities`, `mcp_servers`; fail fast if `crampet`
-  didn't connect). `assistant`, `stream_event` and `user` messages feed the UI narration. The final `result` provides
+- **Streaming:** `ClaudeCodeEvent` decodes each line tolerantly (unknown types and non-JSON lines become `.other`).
+  `system/init` provides feature detection (`capabilities`, `claude_code_version`, `mcp_servers`; fail fast if
+  `crampet` didn't connect). `assistant`, `stream_event` and `user` messages feed the UI narration. The final `result` provides
   `total_cost_usd`, usage and session id. `system/api_retry` feeds a retry indicator.
-- **Cancellation:** SIGINT ends the turn cleanly (SIGTERM leaves it unfinished).
+- **Cancellation:** cancelling the Swift task sends SIGINT, which ends the turn cleanly (SIGTERM leaves it
+  unfinished); the result Claude Code reports on its way out is kept, so the cost counts. SIGTERM after
+  `interruptGracePeriod`.
+- **Failures:** a bad or missing key is a normal `result` with `is_error: true` (exit 0); `claude` missing or exiting
+  without a result is `AGENT_BACKEND_UNAVAILABLE`.
 - **Budgets:** turns, dollars and minutes are counted from the stream and tool calls. When a budget is exceeded, the
   MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows after a grace period.
   The CLI's own turn/budget flags are used too if available (verify in S4).
-- **Security:** `--bare` means no user hooks, CLAUDE.md, plugins or project `.mcp.json`. Built-in tools are not allowed for
-  device roles. Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.
+- **Security:** `--bare` means no hooks, CLAUDE.md or keychain reads; Crampet's `CLAUDE_CONFIG_DIR` keeps out the
+  user's plugins, skills, agents and settings; `--strict-mcp-config` keeps out other MCP servers. Device roles get no
+  built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.
 - **Auth:** API key (Keychain / `ANTHROPIC_API_KEY`), or Bedrock/Vertex credentials via Claude Code's standard env.
   Claude.ai subscription login is not used; Anthropic's docs disallow it for third-party products without approval,
   and `--bare` doesn't read it anyway.
