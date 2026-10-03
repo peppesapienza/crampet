@@ -28,9 +28,10 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
-  - `drivers/ios` and `fixtures/sample-ios-app`: skeleton Xcode projects.
+  - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: built out for the spikes.
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- Next step: milestone **M0 spikes** in [docs/10-roadmap.md](docs/10-roadmap.md).
+- Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): S4 (Claude Code
+  integration), S5 (agent loop), the rest of S2 (simctl) and the fixture's custom alert (S0). S1 and S3 are done.
 
 ## Architecture in one paragraph
 

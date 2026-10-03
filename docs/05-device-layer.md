@@ -191,7 +191,7 @@ Sources/DeviceIOS/
   Toolchain/      ProcessRunner (all subprocesses; ProcessRunning protocol for fakes), Xcode (dev dir, version, device viewer)
   Simulator/      SimctlLifecycle (DeviceLifecycle on `xcrun simctl`; later methods go here, split by area)
   XCUITest/       DriverClient (typed HTTP client), DriverBuild, DriverProcess
-                  XCUITestUIDriver (UIDriver) — slice 2
+                  XCUITestUIDriver (UIDriver) — M1, with DeviceSession
   Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
                   `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
   Build/          XcodeBuildStrategy (Projects.BuildStrategy) — later
@@ -214,12 +214,14 @@ instead of running twice (idempotency).
 - Element actions are `POST /v1/act`: resolve the `ElementQuery` via `XCUIElementQuery`, then call the XCUIElement API
   on the result, with the fallback ladder from §1.1. Identifier queries use `matching(identifier:)`, which is the fast
   path; other attributes use an `NSPredicate` on `elementType`/`label`/`title`.
-- Text: `element.typeText()` focuses the element itself. The driver then waits for `hasFocus` and the keyboard (text-entry
-  readiness) before typing. `replace: true` clears first (select all + delete, verifying the value is empty).
+- Text: the driver focuses the field with `element.tap()` (the usual XCTest way), waits up to 1 s for the keyboard, then
+  types. `replace: true` clears first (⌘A + delete, then per-character deletes, verifying the field is empty); see
+  [08-interfaces](08-interfaces.md) for the error codes.
 - `XCUICoordinate` is used only for explicit `point` targets, raw `swipe` gestures, and the resolved-frame fallback.
 - Alerts are handled through SpringBoard buttons, matched by label (host-side policy picks accept/dismiss).
-- Animations are disabled via `UIView.setAnimationsEnabled(false)` in the app under test through the launch
-  environment where possible, plus `XCUIApplication` launch arguments. **To be validated in M0**, because the driver doesn't control the app's process directly.
+- Animations: validated in S1. The app under test opts in with a launch argument (`-crampetDisableAnimations` in the
+  fixture) that calls `UIView.setAnimationsEnabled(false)`; that cuts a tap from ~750 ms to ~410 ms. No private XCTest
+  API (D4).
 
 ### Known hard problems (budget for them; agent-device's runner is proof they exist)
 agent-device's MIT runner (`apple/runner` in their repo, about 120 Swift/ObjC files) is a useful **reference**
@@ -235,11 +237,13 @@ for how these were solved. Read it; don't vendor it wholesale.
   them into error responses instead of failing its one long-running test or passing silently.
 - Orientation, safe areas, and Dynamic Type affecting frames.
 
-### Performance targets (verify in M0)
-- Snapshot of a typical screen under 300 ms.
-- `act(.tap)` round-trip under 250 ms, including re-resolution by identifier. Measure element API vs fallback separately.
-- Driver cold start under 20 s.
-- Fallback rate on the fixture app under 5%.
+### Performance targets (measured in S1, [spike doc](spikes/01-driver.md))
+- Snapshot of a typical screen under 300 ms: ✅ median 52 ms.
+- `act(.tap)` round-trip under 250 ms: ❌ ~450–600 ms with animations off. About 330 ms is XCTest's fixed idle wait on
+  the public API; accepted (D4).
+- Driver cold start under 20 s: ✅ 4.5–12 s.
+- Fallback rate on the fixture app under 5%: ✅ 0 of 100 actions.
+- Wrong-target taps under an overlay or a layout shift: ✅ 0 (target: zero).
 
 ## 4. Snapshot normalisation → `ElementNode`
 

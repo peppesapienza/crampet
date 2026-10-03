@@ -1,4 +1,4 @@
-# Spike S1 — CrampetDriver, slice 1
+# Spike S1 — CrampetDriver
 
 Date: 2026-09-28 · Xcode 27.0 · iPhone 17 simulator, iOS 27.0 · fixture app with `-crampetSkipLogin`.
 Reproduce with `spikes/01-driver/run.sh` (`--headless`, `--step-delay-ms 1500`, `--device-name`; report at `.build/spike-01/report.md`). Since 2026-09-30 the spike runs on `DeviceIOS` (SimctlLifecycle, DriverBuild, DriverProcess, DriverClient); `run.sh` is now a one-line wrapper.
@@ -15,9 +15,11 @@ registered ones are listed in `health.supportedCommands`).
 |---|---|---|---|
 | Driver cold start | < 20 s | 12.2 s | ✅ |
 | Snapshot (Home, 56 nodes) | < 300 ms | median 52 ms round trip (47 ms in driver); first call 281 ms | ✅ |
-| `act(.tap)` round trip | < 250 ms | median ~750 ms; tab switch 2.4 s | ❌ |
+| `act(.tap)` round trip | < 250 ms | slice 1: median ~750 ms, tab switch 2.4 s; with animations off (2026-10-02): ~450–600 ms | ❌ accepted (D4) |
 | Refusals | refuse, never guess | `TARGET_NOT_FOUND`, `TARGET_MOVED`, `UNSUPPORTED` all correct | ✅ |
 | SwiftUI identifiers visible | yes | `tab.home`, `home.greeting` present | ✅ |
+| Wrong-target taps (overlay, layout shift) | 0 | 0 (see below) | ✅ |
+| Coordinate fallback rate | < 5% | 0 of 100 actions | ✅ |
 
 ## Findings
 1. **The tap cost is XCTest waiting for the app, not resolution or the tap method** (slice 2 timing split,
@@ -34,10 +36,10 @@ registered ones are listed in `health.supportedCommands`).
      tap is not faster, so the element API stays the default and the coordinate tap stays a fallback.
    - With animations off, about 330 ms per tap remains as XCTest's fixed cost on the public API. The 250 ms target
      is not reachable that way; it needs private event synthesis (`XCSynthesizedEventRecord`, as Maestro does),
-     which skips the idle wait and leaves settling to the host's snapshot polling. Owner decision.
-   - Animation time dominates. Options: an app-side opt-in launch argument (like `-crampetTestMode`) that calls
-     `UIView.setAnimationsEnabled(false)`, the simulator's Reduce Motion setting (reduces, doesn't remove), or
-     accepting it as the cost of a settled UI before the next step.
+     which skips the idle wait and leaves settling to the host's snapshot polling. **Decided (D4, 2026-10-02): no
+     private API**; the ~330 ms floor is accepted.
+   - Animation time dominates. **Adopted:** an app-side opt-in launch argument (`-crampetDisableAnimations` in the
+     fixture) that calls `UIView.setAnimationsEnabled(false)`.
 2. **Not every identifier was set by the developer.** SwiftUI exposes SF Symbol names (`house.fill`, `gear`,
    `creditcard.fill`) and some labels (`Home`, `Toolbar`) as `identifier`. Selector grading on the host must not treat
    these as grade A.
@@ -73,12 +75,15 @@ iPhone 17 / iOS 27.0, animations off, `spikes/01-driver/run.sh --headless`. Targ
   `APP_NOT_RUNNING`. The spike now polls `appState` until `foreground` (4–54 ms); `DeviceSession` must do the
   same after every launch.
 
-## Not covered yet (slice 2)
-- `typeText` / `clear` (focus readiness, secure fields), `scrollIntoView`, `alert`, `swipe`, `screenshot`, `hideKeyboard`.
-- ~~The toast wrong-target test~~ (done 2026-10-02, see above) and the explainer-sheet test.
-- ~~Objective-C exceptions from XCTest~~ (checked 2026-10-02: none). A probe of 16 failing calls (taps, swipes,
+## Slice 2 (2026-10-01/02)
+- Done: `typeText` / `clear` (focus with `element.tap()`, secure fields, select-all clear with verification),
+  `scrollIntoView`, `alert` (system and in-app prompts, settle and same-prompt retry), `swipe`, `pressButton`,
+  `screenshot`, `hideKeyboard`; the overlay check before every input; both journeys of the spike pass, including the
+  one-time explainer sheet and "Save Password?".
+- Objective-C exceptions from XCTest: checked 2026-10-02, none; the catcher was removed. A probe of 16 failing calls (taps, swipes,
   presses and typing on missing elements, typing without focus, off-screen coordinates, activating an unknown
   bundle, acting on a terminated app) raised no exception: XCTest recorded each failure as an issue, which the
   driver intercepts in `record(_:)`. Two calls fail silently, recording nothing: `typeKey("a", modifierFlags:
   .command)` without focus and coordinate taps off-screen, so their effect must be checked (as `clear` does).
-- Time-bounding `element.tap()` itself (currently it can block past `timeoutMs` while XCTest waits for idle).
+- Still open: time-bounding `element.tap()` itself (it can block past `timeoutMs` while XCTest waits for idle), and
+  exercising the coordinate fallback, which never fired.
