@@ -1,6 +1,7 @@
 import CrampetDevice
 import CrampetDeviceIOS
 import CrampetDriver
+import CrampetProcesses
 import Foundation
 
 /// Spike S3: snapshot → agent view. Walks the fixture app through six screens, normalises each

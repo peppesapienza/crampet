@@ -3,6 +3,7 @@ import Foundation
 import Testing
 
 @testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 struct DriverBuildTests {
   let root = FileManager.default.temporaryDirectory.appending(

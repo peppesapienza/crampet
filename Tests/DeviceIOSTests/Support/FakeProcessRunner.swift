@@ -3,6 +3,7 @@ import Foundation
 import Synchronization
 
 @testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 /// Replays canned output instead of running processes, and records every command.
 final class FakeProcessRunner: ProcessRunning {
@@ -50,6 +51,13 @@ final class FakeProcessRunner: ProcessRunning {
     recorded.withLock { $0.append(command) }
     guard let starter else { throw CrampetError(code: .unsupported, message: "no starter") }
     return try starter(command, output)
+  }
+
+  func startStreaming(_ command: ProcessCommand, errorOutput: URL?) throws
+    -> any StreamingProcess
+  {
+    recorded.withLock { $0.append(command) }
+    throw CrampetError(code: .unsupported, message: "no streaming in this fake")
   }
 }
 

@@ -6,6 +6,7 @@ import Synchronization
 import Testing
 
 @testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 /// `DriverProcess` supervision without a simulator: the fake runner "launches" an in-process driver
 /// that serves the real `DriverRouter` on the port and token passed through the environment.

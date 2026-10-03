@@ -2,6 +2,7 @@ import CrampetDevice
 import CrampetDeviceIOS
 import CrampetDriver
 import CrampetPrimitives
+import CrampetProcesses
 import Foundation
 
 /// Spike S1: two user journeys on the fixture app, driven through DeviceIOS. Boots the simulator,

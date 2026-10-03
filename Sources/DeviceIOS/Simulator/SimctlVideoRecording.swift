@@ -1,5 +1,6 @@
 import CrampetDevice
 import CrampetPrimitives
+import CrampetProcesses
 import Foundation
 
 extension SimctlLifecycle {

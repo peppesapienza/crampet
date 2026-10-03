@@ -3,6 +3,7 @@ import Foundation
 import Testing
 
 @testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 struct XcodeTests {
   @Test func parsesXcodebuildVersion() throws {

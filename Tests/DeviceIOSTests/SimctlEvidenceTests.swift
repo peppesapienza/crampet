@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 /// Settings, permissions, video, app logs and crash reports on `SimctlLifecycle`.
 struct SimctlEvidenceTests {

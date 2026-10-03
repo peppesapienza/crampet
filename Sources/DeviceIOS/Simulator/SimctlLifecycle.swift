@@ -1,5 +1,6 @@
 import CrampetDevice
 import CrampetPrimitives
+import CrampetProcesses
 import Foundation
 
 /// `DeviceLifecycle` for iOS simulators, on `xcrun simctl` (and the host's crash reports).

@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 struct SimctlTests {
   static let device = DeviceID("U")

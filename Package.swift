@@ -4,9 +4,12 @@ import PackageDescription
 
 // Module names are always "Crampet" + folder name; folders under Sources/ and Tests/ stay unprefixed.
 // Dependency rule: Primitives <- domain contexts <- adapters <- Engine <- app & CLI (docs/adr/0010).
+// Infrastructure (Processes, HTTP) is imported only by adapters and Driver/Server (docs/adr/0011).
 
 extension Target.Dependency {
   static let primitives: Self = "CrampetPrimitives"
+  static let processes: Self = "CrampetProcesses"
+  static let http: Self = "CrampetHTTP"
   static let flows: Self = "CrampetFlows"
   static let execution: Self = "CrampetExecution"
   static let authoring: Self = "CrampetAuthoring"
@@ -55,6 +58,7 @@ let package = Package(
   products: [
     .module("Engine"),
     .module("Primitives"),
+    .module("Processes"),
     .module("Flows"),
     .module("Execution"),
     .module("Authoring"),
@@ -75,6 +79,9 @@ let package = Package(
   targets: [
     // Primitives & published language
     .module("Primitives"),
+
+    // Infrastructure (docs/adr/0011)
+    .module("Processes", dependencies: [.primitives, .subprocess]),
     .module("Driver", dependencies: [.primitives]),
 
     // Domain contexts
@@ -86,7 +93,7 @@ let package = Package(
     .module("Healing", dependencies: [.primitives, .flows, .device, .execution]),
 
     // Adapters
-    .module("DeviceIOS", dependencies: [.primitives, .device, .driver, .subprocess]),
+    .module("DeviceIOS", dependencies: [.primitives, .processes, .device, .driver]),
     .module("Agents", dependencies: [.primitives, .flows, .device, .authoring, .healing]),
     .module("AgentTools", dependencies: [.primitives, .device, .projects, .mcpSDK]),
     .module(
@@ -107,8 +114,10 @@ let package = Package(
 
     // Tests
     .moduleTests("Primitives", dependencies: [.primitives]),
+    .moduleTests("Processes", dependencies: [.primitives, .processes]),
     .moduleTests("Driver", dependencies: [.primitives, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device]),
-    .moduleTests("DeviceIOS", dependencies: [.primitives, .device, .driver, .deviceIOS]),
+    .moduleTests(
+      "DeviceIOS", dependencies: [.primitives, .processes, .device, .driver, .deviceIOS]),
   ]
 )

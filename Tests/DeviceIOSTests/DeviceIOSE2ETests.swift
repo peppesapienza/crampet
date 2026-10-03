@@ -5,6 +5,7 @@ import Foundation
 import Testing
 
 @testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 /// The whole host-side iOS stack against a real simulator: boot, build + cache the driver, install
 /// and launch the fixture app, start the driver, snapshot, stop. Takes minutes on a cold cache.

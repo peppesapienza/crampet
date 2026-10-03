@@ -1,6 +1,7 @@
 import CrampetDevice
 import CrampetDriver
 import CrampetPrimitives
+import CrampetProcesses
 import Foundation
 
 /// Launches and supervises one CrampetDriver on one simulator.

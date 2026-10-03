@@ -2,7 +2,7 @@ import CrampetPrimitives
 import Foundation
 import Testing
 
-@testable import CrampetDeviceIOS
+@testable import CrampetProcesses
 
 struct ProcessRunnerTests {
   let runner = ProcessRunner(killGracePeriod: .seconds(2))
@@ -118,8 +118,46 @@ struct ProcessRunnerTests {
     #expect(await child.waitForExit() == 128 + SIGINT)
   }
 
+  @Test func streamedProcessDeliversStdoutLinesAndLogsStderr() async throws {
+    let errors = FileManager.default.temporaryDirectory.appending(path: "crampet-\(UUID()).log")
+    defer { try? FileManager.default.removeItem(at: errors) }
+
+    // U+2028 is valid unescaped inside a JSON string, so it must not split a line.
+    let script = #"printf '{"a":1}\n{"b":"x\342\200\250y"}\n'; echo oops >&2; printf 'tail'"#
+    let child = try await runner.startStreaming(
+      Self.tool("/bin/sh", "-c", script), errorOutput: errors)
+    var lines: [String] = []
+    for try await line in child.lines { lines.append(line) }
+
+    #expect(lines == [#"{"a":1}"#, "{\"b\":\"x\u{2028}y\"}", "tail"])
+    #expect(await child.waitForExit() == 0)
+    #expect(try String(contentsOf: errors, encoding: .utf8) == "oops\n")
+  }
+
+  @Test func streamedProcessStopsOnInterrupt() async throws {
+    let child = try await runner.startStreaming(
+      Self.tool("/bin/sh", "-c", "echo ready; exec sleep 30"), errorOutput: nil)
+    var iterator = child.lines.makeAsyncIterator()
+    #expect(try await iterator.next() == "ready")
+
+    child.interrupt()
+    #expect(await child.waitForExit() == 128 + SIGINT)
+    #expect(try await iterator.next() == nil)
+  }
+
+  @Test func streamedLineOverTheLimitFailsAndStopsTheChild() async throws {
+    let child = try await ProcessRunner(outputLimit: 1024).startStreaming(
+      Self.tool("/bin/sh", "-c", "head -c 4096 /dev/zero | tr '\\0' x; echo; exec sleep 30"),
+      errorOutput: nil)
+    let error = await #expect(throws: CrampetError.self) {
+      for try await _ in child.lines {}
+    }
+    #expect(error?.code == .processFailed)
+    #expect(await child.waitForExit(timeout: .seconds(5)) == 128 + SIGTERM)
+  }
+
   @Test func commandDescriptionQuotesArgumentsWithSpaces() {
-    let command = ProcessCommand.xcrun(["simctl", "install", "U", "/tmp/My App.app"])
-    #expect(command.description == "xcrun simctl install U '/tmp/My App.app'")
+    let command = Self.tool("/usr/bin/xcrun", "simctl", "install", "U", "/tmp/My App.app", "")
+    #expect(command.description == "xcrun simctl install U '/tmp/My App.app' ''")
   }
 }

@@ -14,6 +14,7 @@ let package = Package(
       dependencies: [
         .product(name: "CrampetDevice", package: "Crampet"),
         .product(name: "CrampetDeviceIOS", package: "Crampet"),
+        .product(name: "CrampetProcesses", package: "Crampet"),
         .product(name: "CrampetDriver", package: "Crampet"),
       ]
     )

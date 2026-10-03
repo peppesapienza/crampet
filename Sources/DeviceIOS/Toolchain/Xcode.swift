@@ -1,4 +1,5 @@
 import CrampetPrimitives
+import CrampetProcesses
 import Foundation
 
 /// The selected Xcode (`xcode-select -p` / `DEVELOPER_DIR`), as reported by its tools.
