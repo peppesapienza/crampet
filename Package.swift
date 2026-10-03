@@ -103,7 +103,7 @@ let package = Package(
     // Adapters
     .module("DeviceIOS", dependencies: [.primitives, .processes, .device, .driver]),
     .module("Agents", dependencies: [.primitives, .flows, .device, .authoring, .healing]),
-    .module("AgentTools", dependencies: [.primitives, .device, .projects, .mcpSDK]),
+    .module("AgentTools", dependencies: [.primitives, .device, .projects, .http, .mcpSDK]),
     .module(
       "Persistence",
       dependencies: [.primitives, .flows, .execution, .healing, .projects, .grdb]
@@ -124,6 +124,7 @@ let package = Package(
     .moduleTests("Primitives", dependencies: [.primitives]),
     .moduleTests("Processes", dependencies: [.primitives, .processes]),
     .moduleTests("HTTP", dependencies: [.http]),
+    .moduleTests("AgentTools", dependencies: [.primitives, .agentTools, .mcpSDK]),
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device]),
     .moduleTests(
