@@ -3,9 +3,26 @@ import Foundation
 import Synchronization
 
 /// Stand-ins for the device tools: enough to see Claude Code discover, call and stop on MCP tools.
-/// Every call is appended to `calls`.
+/// A two-screen app: tapping "Sign in" (e2) on Welcome opens Sign in. Every call is appended to
+/// `calls`.
 final class PlaceholderTools: Sendable {
   private let recorded = Mutex<[String]>([])
+  private let onSignIn = Mutex(false)
+
+  static let welcome = """
+    app "Sample" screen=Welcome
+    e1 staticText "Welcome to Sample"
+    e2 button "Sign in"
+    e3 button "Create account"
+    """
+  static let signIn = """
+    app "Sample" screen=Sign in
+    e1 button "Back"
+    e2 staticText "Sign in"
+    e3 textField "Email"
+    e4 secureTextField "Password"
+    e5 button "Continue" disabled
+    """
 
   var calls: [String] { recorded.withLock { $0 } }
 
@@ -22,13 +39,7 @@ final class PlaceholderTools: Sendable {
         arguments: Empty.self
       ) { [self] _ in
         record("observe")
-        return .text(
-          """
-          app "Sample" screen=Welcome
-          e1 staticText "Welcome to Sample"
-          e2 button "Sign in"
-          e3 button "Create account"
-          """)
+        return .text(onSignIn.withLock { $0 } ? Self.signIn : Self.welcome)
       },
       try AgentTool(
         name: "tap",
@@ -40,6 +51,13 @@ final class PlaceholderTools: Sendable {
         arguments: Ref.self
       ) { [self] arguments in
         record("tap \(arguments.ref)")
+        onSignIn.withLock { onSignIn in
+          if !onSignIn, arguments.ref == "e2" {
+            onSignIn = true
+          } else if onSignIn, arguments.ref == "e1" {
+            onSignIn = false
+          }
+        }
         return .text("Tapped \(arguments.ref). Call observe to see the new screen.")
       },
       try AgentTool(

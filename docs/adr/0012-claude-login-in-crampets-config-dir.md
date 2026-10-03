@@ -57,6 +57,7 @@ user's login with another.
 − Anthropic may change the policy or enforce it without notice; the `.api` path stays first-class.
 
 ## Validation
-- S4 scenarios pass with `.claudeLogin` as well as `.api` (pending: needs the one-time sign-in).
+- ✅ All nine S4 scenarios pass with `.claudeLogin` (2026-10-03). With `.api`, only `connect` has run (under `--bare`,
+  without a key); run the spike once with `ANTHROPIC_API_KEY` before relying on that path.
 - ✅ `system/init` lists only Claude Code's built-in plugins under `.claudeLogin`, without `--bare` (S4, 2026-10-03).
 - `doctor` (M1) reports the login state and prints the sign-in command.

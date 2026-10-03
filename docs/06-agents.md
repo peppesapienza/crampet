@@ -66,7 +66,7 @@ claude --bare -p "<role input rendered from template>" \
   --tools ""                                  # no built-in tools at all
   --session-id <uuid> | --resume <id> \
   --model <role model> \
-  --system-prompt "<role prompt>"             # or --append-system-prompt; decide from the S4 numbers
+  --system-prompt "<role prompt>"             # replace, for every role (S4 finding 12)
   [--json-schema '<schema>'] [--max-budget-usd N] [--max-turns N] \
   --strict-mcp-config --mcp-config <session dir>/.crampet-mcp.json \
   --allowedTools "mcp__crampet__*"
@@ -95,9 +95,13 @@ claude --bare -p "<role input rendered from template>" \
   `interruptGracePeriod`.
 - **Failures:** a bad or missing key is a normal `result` with `is_error: true` (exit 0); `claude` missing or exiting
   without a result is `AGENT_BACKEND_UNAVAILABLE`.
+- **System prompt:** `--system-prompt` replaces Claude Code's default (a coding-assistant prompt, ~6–8k tokens), so
+  behaviour depends only on Crampet's prompts and doesn't shift with Claude Code versions. Recheck prompt caching
+  with the real prompts in S5.
 - **Budgets:** turns, dollars and minutes are counted from the stream and tool calls. When a budget is exceeded, the
   MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows after a grace period.
-  The CLI's own turn/budget flags are used too if available (verify in S4).
+  The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
+  `error_max_turns` / `error_max_budget_usd`; the dollar cap can overshoot by one API call).
 - **Security:** `--bare` means no hooks, CLAUDE.md or keychain reads; Crampet's `CLAUDE_CONFIG_DIR` keeps out the
   user's plugins, skills, agents and settings; `--strict-mcp-config` keeps out other MCP servers. Device roles get no
   built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.

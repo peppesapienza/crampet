@@ -8,12 +8,16 @@ Credentials: `ANTHROPIC_API_KEY` (runs with `--bare`), or else the Claude login 
 ([ADR-0012](../adr/0012-claude-login-in-crampets-config-dir.md)). Without either, `run.sh` runs only `connect` and
 prints the one-time sign-in command.
 
-**Outcome.** The integration works. `claude` connects to Crampet's in-process MCP endpoint with no built-in tools,
-isolated from the user's own setup, with an API key or the user's own Claude login. That settles O2, ADR-0011 and
-ADR-0012. **Still open:** the scenarios that call the model haven't produced numbers yet. In the last run
-(2026-10-03 17:23) Crampet's config directory wasn't signed in, so only `connect` ran. They decide `--system-prompt`
-vs `--append-system-prompt` and confirm `--json-schema`, `--resume`, SIGINT and the budget flags (see the end of this
-document).
+**Outcome: done, all nine scenarios pass** (2026-10-03, Claude login of Crampet's config directory,
+`claude-haiku-4-5`; about $0.23 of API-equivalent cost across the full run and the comparison reruns, counted
+against the subscription).
+- `claude` connects to Crampet's in-process MCP endpoint with no built-in tools, isolated from the user's own setup.
+- Every scenario ran on the user's own Claude login. The API-key path (`--bare`) has only run `connect`, without a
+  key; run the spike once with `ANTHROPIC_API_KEY` before relying on it.
+- stream-json, `--json-schema`, `--resume`, SIGINT and both budget flags behave as `ClaudeCodeBackend` expects.
+- This settles O2, ADR-0011 and ADR-0012.
+- Recommendation: `--system-prompt` (replace), for control; see finding 12.
+- ADR-0007's go/no-go waits for S5.
 
 ## What was built
 Real code, not throwaway:
@@ -32,7 +36,7 @@ Real code, not throwaway:
   - `ClaudeCodeConfiguration` holds the executable, Crampet's `CLAUDE_CONFIG_DIR`, the authentication (`.api` or
     `.claudeLogin`) and the environment allow-list.
   - `ClaudeCodeBackend.login()` reads `claude auth status`.
-- **Harness** `spikes/04-claude-code`: placeholder `observe`/`tap`/`finish` tools and nine scenarios: `connect`,
+- **Harness** `spikes/04-claude-code`: placeholder `observe`/`tap`/`finish` tools over a two-screen app, and nine scenarios: `connect`,
   `operator`, `append-system-prompt`, `builtins-denied`, `structured`, `resume`, `interrupt`, `max-turns`,
   `max-budget`.
 - Tests: `ProcessesTests` (17), `HTTPTests` (5), `AgentToolsTests` (4), `AgentsTests` (19, against a fake `claude` that
@@ -43,16 +47,18 @@ Real code, not throwaway:
 | Question | Answer | Evidence |
 |---|---|---|
 | Can the MCP Swift SDK serve HTTP in-process? | **Yes.** `StatelessHTTPServerTransport` (0.12.1) on `CrampetHTTP`. The stdio shim isn't needed (O2 closed) | `AgentToolServerTests` with the SDK's client; `connect` |
-| Does `--mcp-config` (HTTP + bearer header) connect? | **Yes**, with and without `--bare`: `mcp_servers: [{name: crampet, status: connected}]`, tools `mcp__crampet__{finish,observe,tap}` | `connect` ✅ (API-key mode and login mode) |
-| Are built-in tools off? | **Yes**, with `--tools ""`: `system/init.tools` lists only the MCP tools | `connect` ✅; `builtins-denied` not run yet |
-| Is the user's setup kept out? | **Yes**, with Crampet's `CLAUDE_CONFIG_DIR` and an allow-listed environment: `system/init` lists only Claude Code's built-in plugins (`cc-plugin-agents-md`, `-telemetry`, `-plugin-authoring`), also without `--bare` | `connect` ✅; findings 1–2 |
-| Auth without an API key? | **Yes**: the user's own Claude login, made once in Crampet's config directory ([ADR-0012](../adr/0012-claude-login-in-crampets-config-dir.md)) | `claude auth status` per directory; finding 8 |
+| Does `--mcp-config` (HTTP + bearer header) connect? | **Yes**, with and without `--bare`: `mcp_servers: [{name: crampet, status: connected}]`, tools `mcp__crampet__{finish,observe,tap}`. Every tool call the model made reached our server | `connect`, `operator` ✅ |
+| Are built-in tools off? | **Yes**, with `--tools ""`: `system/init.tools` lists only the MCP tools. Asked to run `ls /`, the model replied CANNOT, with no tool calls and no permission denials | `connect`, `builtins-denied` ✅ |
+| Is the user's setup kept out? | **Yes**, with Crampet's `CLAUDE_CONFIG_DIR` and an allow-listed environment: `system/init` lists only Claude Code's built-in plugins, also without `--bare` | `connect` ✅; findings 1–2 |
+| Auth without an API key? | **Yes**: the user's own Claude login, made once in Crampet's config directory; all scenarios ran on it | every scenario; finding 8, [ADR-0012](../adr/0012-claude-login-in-crampets-config-dir.md) |
+| A device-style turn | observe → tap e2 → observe → finish: 6 turns, ~10 s, $0.009–0.015 on Haiku | `operator` ✅ (2 runs) |
+| `--json-schema` with stream-json | **Yes**: `structured_output` is in the `result` line (`{"answer":42}`; `result` repeats it as text). 2 turns | `structured` ✅ |
+| `--resume` with our `--session-id` | **Yes**: the first turn uses our id, the resumed turn remembers and keeps it, and earlier context is read from cache (6.8k tokens). Transcript at `<config>/projects/<cwd-slug>/<id>.jsonl` | `resume` ✅ |
+| SIGINT | Stops **0.9 s** after the signal; Claude Code still reports a `result` (`error_during_execution`, `is_error: true`, empty text) **with the cost** ($0.0042) | `interrupt` ✅ |
+| `--max-turns 3` | Stops after 3 tool calls with `error_max_turns` (`num_turns` 4) | `max-turns` ✅ |
+| `--max-budget-usd 0.01` | Stops with `error_max_budget_usd` at **$0.0113**: the cap is checked between API calls, so it can overshoot by one call | `max-budget` ✅ |
+| `--system-prompt` vs `--append-system-prompt` | Same behaviour on a working task (6 turns, same 4 calls, both runs). Replace: ~1.8k input tokens per call, none cached, $0.0145. Append: ~8k per call, almost all cache reads, $0.009–0.013 | `operator` vs `append-system-prompt`; finding 12 |
 | Driver on NIO | E2E suite and S1 pass: 0 wrong-target taps, tap median 470 ms (S1: 468), cold start 10.7 s (S1: 12.2). A clean driver build goes from 26 s to 49 s | `CRAMPET_E2E=1 swift test`, `spikes/01-driver/run.sh` |
-| `--json-schema` with stream-json | **not measured yet** (`structured`) | |
-| `--resume` with our `--session-id` | **not measured yet** (`resume`) | |
-| SIGINT: clean stop, cost still reported | **not measured yet** (`interrupt`); the backend's handling is unit-tested against a fake | `ClaudeCodeBackendTests` |
-| `--max-turns`, `--max-budget-usd` | Both flags accepted (`--max-turns` isn't in `--help`); behaviour **not measured yet** | |
-| `--system-prompt` vs `--append-system-prompt` | **not measured yet** (`operator` vs `append-system-prompt`: turns, tokens, $) | |
 
 ## Findings
 1. **`--bare` doesn't keep the user's setup out.** In 2.1.288 it skips hooks (from settings and plugins), LSP,
@@ -83,20 +89,34 @@ Real code, not throwaway:
    terms rule out.
 9. **`system/init` carries what `doctor` needs**: `claude_code_version`, `capabilities` (e.g. `interrupt_receipt_v1`,
    `msg_lifecycle_v1`), `apiKeySource`, `mcp_servers` with status, and `plugins` (O3).
+10. **Claude Code finds its Keychain login through `USER`.** With only `PATH` and `HOME`, `claude auth status` says
+    `loggedIn: false` for a directory that is signed in. The backend's allow-list keeps `USER` and `LOGNAME`.
+11. **When the screen doesn't change, the agent says so instead of claiming success.** In the first run the placeholder
+    app ignored taps. The agent retried (3 taps with `--system-prompt`, 10 with `--append-system-prompt`), then called
+    `finish` reporting that the screen hadn't changed. That's the behaviour healing needs. The budget guards in the
+    tool layer, not the model's patience, have to bound the retries.
+12. **`--system-prompt` (replace) is the recommendation**, for all roles. On a working task both variants behaved the
+    same. Appending was slightly cheaper on Haiku, because Claude Code's default prompt (~6–8k tokens of
+    coding-assistant instructions) is cached, while our short replacement (~1.8k tokens per call) wasn't cached at
+    all (probably below the model's minimum cacheable length).
+    - Replace anyway: the agents' behaviour then depends only on Crampet's prompts, not on a prompt written for a
+      coding assistant with tools our roles don't have, which can also change between Claude Code versions.
+      Reproducible evals need that.
+    - Revisit the cost in S5 with the real Operator prompt, the full tool set and the default model (Opus). The choice
+      is one enum case (`ClaudeCodeTurn.SystemPrompt`).
+    - Structured roles too: without a system prompt, `structured` paid a 7.5k-token cache write for the default prompt.
 
 ## Decisions taken in S4
 - [ADR-0011](../adr/0011-shared-processes-and-http-modules.md) (accepted): shared `Processes` and `HTTP` modules;
   SwiftNIO for HTTP, in the driver too.
 - [ADR-0012](../adr/0012-claude-login-in-crampets-config-dir.md) (accepted): agents may use the user's own Claude
   login, made in Crampet's config directory; it amends the authentication part of ADR-0007.
+- `--system-prompt` (replace) for every role (finding 12).
 - Crampet-owned `CLAUDE_CONFIG_DIR` and an allow-listed environment for every turn (findings 1–2).
 - O2 closed: MCP over in-process HTTP.
 
-## To finish S4
-1. Sign in once (browser):
-   `CLAUDE_CONFIG_DIR="$HOME/Library/Application Support/Crampet/claude" claude auth login`.
-   Alternatively, export `ANTHROPIC_API_KEY`.
-2. Run `spikes/04-claude-code/run.sh` (Haiku by default; `--model` to compare).
-3. Fill in the "not measured yet" rows from `.build/spike-04/report.md`. Pick `--system-prompt` or
-   `--append-system-prompt` from `operator` vs `append-system-prompt`, and record it in 06-agents §3.
-4. Go/no-go on ADR-0007 with S5.
+## Next
+- S5: the Operator on the fixture through real device tools, on the default model. Measure turns, $, wall-clock and
+  failure modes; check prompt caching with the real `--system-prompt`; then go/no-go on ADR-0007.
+- M1 `doctor`: `ClaudeCodeBackend.login()` plus `system/init` checks (version, capabilities, MCP connected), and the
+  sign-in command when there's no API key and no login.
