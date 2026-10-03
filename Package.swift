@@ -71,6 +71,8 @@ let package = Package(
     .module("Device"),
     .module("DeviceIOS"),
     .module("Driver"),
+    .module("Agents"),
+    .module("AgentTools"),
     .executable(name: "crampet", targets: ["crampet"]),
   ],
   dependencies: [
@@ -102,7 +104,8 @@ let package = Package(
 
     // Adapters
     .module("DeviceIOS", dependencies: [.primitives, .processes, .device, .driver]),
-    .module("Agents", dependencies: [.primitives, .flows, .device, .authoring, .healing]),
+    .module(
+      "Agents", dependencies: [.primitives, .processes, .flows, .device, .authoring, .healing]),
     .module("AgentTools", dependencies: [.primitives, .device, .projects, .http, .mcpSDK]),
     .module(
       "Persistence",
@@ -125,6 +128,7 @@ let package = Package(
     .moduleTests("Processes", dependencies: [.primitives, .processes]),
     .moduleTests("HTTP", dependencies: [.http]),
     .moduleTests("AgentTools", dependencies: [.primitives, .agentTools, .mcpSDK]),
+    .moduleTests("Agents", dependencies: [.primitives, .processes, .agents]),
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device]),
     .moduleTests(
