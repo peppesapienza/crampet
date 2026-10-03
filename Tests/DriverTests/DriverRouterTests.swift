@@ -1,4 +1,5 @@
 import CrampetDriver
+import CrampetHTTP
 import Foundation
 import Testing
 

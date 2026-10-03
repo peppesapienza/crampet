@@ -1,6 +1,13 @@
 // swift-tools-version: 6.2
 
+import Foundation
 import PackageDescription
+
+// SwiftPM names a path dependency after its directory, which is "Crampet" in the main checkout but
+// differs in a git worktree.
+let crampet = URL(fileURLWithPath: #filePath)
+  .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+  .lastPathComponent
 
 let package = Package(
   name: "AgentViewSpike",
@@ -12,10 +19,10 @@ let package = Package(
     .executableTarget(
       name: "agent-view-spike",
       dependencies: [
-        .product(name: "CrampetDevice", package: "Crampet"),
-        .product(name: "CrampetDeviceIOS", package: "Crampet"),
-        .product(name: "CrampetProcesses", package: "Crampet"),
-        .product(name: "CrampetDriver", package: "Crampet"),
+        .product(name: "CrampetDevice", package: crampet),
+        .product(name: "CrampetDeviceIOS", package: crampet),
+        .product(name: "CrampetProcesses", package: crampet),
+        .product(name: "CrampetDriver", package: crampet),
       ]
     )
   ]

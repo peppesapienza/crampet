@@ -1,5 +1,6 @@
 import CrampetDevice
 import CrampetDriver
+import CrampetHTTP
 import CrampetPrimitives
 import Foundation
 import Synchronization
@@ -174,7 +175,7 @@ final class InProcessDriver: RunningProcess {
     let token = environment["TEST_RUNNER_\(DriverEnvironment.token)"]
     let exit = ExitSignal()
     let record = Record()
-    let server = try HTTPServer(port: port) { request in
+    let server = HTTPServer(port: port) { request in
       await Self.respond(to: request, token: token, protocolVersion: protocolVersion) {
         record.shutdowns.withLock { $0 += 1 }
         return exit

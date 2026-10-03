@@ -28,6 +28,9 @@ extension Target.Dependency {
   static let grdb: Self = .product(name: "GRDB", package: "GRDB.swift")
   static let mcpSDK: Self = .product(name: "MCP", package: "swift-sdk")
   static let subprocess: Self = .product(name: "Subprocess", package: "swift-subprocess")
+  static let nioCore: Self = .product(name: "NIOCore", package: "swift-nio")
+  static let nioPosix: Self = .product(name: "NIOPosix", package: "swift-nio")
+  static let nioHTTP1: Self = .product(name: "NIOHTTP1", package: "swift-nio")
   static let argumentParser: Self = .product(
     name: "ArgumentParser", package: "swift-argument-parser")
 }
@@ -59,6 +62,7 @@ let package = Package(
     .module("Engine"),
     .module("Primitives"),
     .module("Processes"),
+    .module("HTTP"),
     .module("Flows"),
     .module("Execution"),
     .module("Authoring"),
@@ -75,14 +79,18 @@ let package = Package(
     .package(url: "https://github.com/groue/GRDB.swift", from: "7.11.1"),
     .package(url: "https://github.com/modelcontextprotocol/swift-sdk", from: "0.12.1"),
     .package(url: "https://github.com/swiftlang/swift-subprocess", from: "1.0.0"),
+    .package(url: "https://github.com/apple/swift-nio", from: "2.103.0"),
   ],
   targets: [
-    // Primitives & published language
+    // Primitives
     .module("Primitives"),
 
     // Infrastructure (docs/adr/0011)
     .module("Processes", dependencies: [.primitives, .subprocess]),
-    .module("Driver", dependencies: [.primitives]),
+    .module("HTTP", dependencies: [.nioCore, .nioPosix, .nioHTTP1]),
+
+    // Published language
+    .module("Driver", dependencies: [.primitives, .http]),
 
     // Domain contexts
     .module("Projects", dependencies: [.primitives]),
@@ -115,9 +123,11 @@ let package = Package(
     // Tests
     .moduleTests("Primitives", dependencies: [.primitives]),
     .moduleTests("Processes", dependencies: [.primitives, .processes]),
-    .moduleTests("Driver", dependencies: [.primitives, .driver]),
+    .moduleTests("HTTP", dependencies: [.http]),
+    .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device]),
     .moduleTests(
-      "DeviceIOS", dependencies: [.primitives, .processes, .device, .driver, .deviceIOS]),
+      "DeviceIOS",
+      dependencies: [.primitives, .processes, .http, .device, .driver, .deviceIOS]),
   ]
 )

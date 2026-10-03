@@ -6,6 +6,7 @@
 //
 
 import CrampetDriver
+import CrampetHTTP
 import Synchronization
 import XCTest
 
@@ -153,7 +154,7 @@ final class Driver {
 
   func serve(port: UInt16) async throws {
     let router = router
-    let server = try HTTPServer(port: port) { request in
+    let server = HTTPServer(port: port) { request in
       await router.respond(to: request)
     }
     try await server.start()

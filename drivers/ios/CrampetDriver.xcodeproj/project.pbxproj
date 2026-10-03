@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		C7D14A303070A1B200F4E2A9 /* CrampetDriver in Frameworks */ = {isa = PBXBuildFile; productRef = C7D14A313070A1B200F4E2A9 /* CrampetDriver */; };
+		C7D14A333070A1B200F4E2A9 /* CrampetHTTP in Frameworks */ = {isa = PBXBuildFile; productRef = C7D14A343070A1B200F4E2A9 /* CrampetHTTP */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,6 +49,7 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				C7D14A303070A1B200F4E2A9 /* CrampetDriver in Frameworks */,
+				C7D14A333070A1B200F4E2A9 /* CrampetHTTP in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -111,6 +113,7 @@
 			name = CrampetDriverUITests;
 			packageProductDependencies = (
 				C7D14A313070A1B200F4E2A9 /* CrampetDriver */,
+				C7D14A343070A1B200F4E2A9 /* CrampetHTTP */,
 			);
 			productName = CrampetDriverUITests;
 			productReference = C7D14A0F3070A1B200F4E2A9 /* CrampetDriverUITests.xctest */;
@@ -448,6 +451,10 @@
 		C7D14A313070A1B200F4E2A9 /* CrampetDriver */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CrampetDriver;
+		};
+		C7D14A343070A1B200F4E2A9 /* CrampetHTTP */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CrampetHTTP;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

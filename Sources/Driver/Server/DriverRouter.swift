@@ -1,3 +1,4 @@
+import CrampetHTTP
 import Foundation
 
 /// Maps HTTP requests to typed command handlers: auth, routing, `commandId` dedup, and the JSON
@@ -50,10 +51,10 @@ public final class DriverRouter {
       try authorize(request)
       let handler = try handler(for: request)
       let body = try await deduplicating(request.commandId) { await handler(request) }.get()
-      return HTTPResponse(status: 200, body: body)
+      return .json(status: 200, body)
     } catch {
-      return HTTPResponse(
-        status: error.code.httpStatus, body: DriverResponse<EmptyPayload>.failure(error).encoded)
+      return .json(
+        status: error.code.httpStatus, DriverResponse<EmptyPayload>.failure(error).encoded)
     }
   }
 
@@ -131,5 +132,11 @@ extension DriverError.Code {
 extension DriverResponse {
   fileprivate var encoded: Data {
     (try? JSONEncoder.driver.encode(self)) ?? Data()
+  }
+}
+
+extension HTTPResponse {
+  fileprivate static func json(status: Int, _ body: Data) -> HTTPResponse {
+    HTTPResponse(status: status, headers: ["Content-Type": "application/json"], body: body)
   }
 }

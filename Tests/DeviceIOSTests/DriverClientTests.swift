@@ -1,4 +1,5 @@
 import CrampetDriver
+import CrampetHTTP
 import CrampetPrimitives
 import Foundation
 import Testing
@@ -112,7 +113,7 @@ struct DriverClientTests {
 
   @Test func unexpectedBodyIsProtocolMismatch() async throws {
     let port = try LoopbackPort.free()
-    let server = try HTTPServer(port: port) { _ in
+    let server = HTTPServer(port: port) { _ in
       HTTPResponse(status: 200, body: Data("<html>".utf8))
     }
     try await server.start()
@@ -148,7 +149,7 @@ struct DriverClientTests {
     let router = DriverRouter(token: Self.token)
     configure(router)
     let port = try LoopbackPort.free()
-    let server = try HTTPServer(port: port) { request in await router.respond(to: request) }
+    let server = HTTPServer(port: port) { request in await router.respond(to: request) }
     try await server.start()
     defer { server.stop() }
     try await body(port)
