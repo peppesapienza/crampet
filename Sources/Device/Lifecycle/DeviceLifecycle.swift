@@ -1,0 +1,60 @@
+import Foundation
+
+/// Device lifecycle outside the app's UI: find, boot, prepare, install, launch, permissions, and the
+/// evidence a run collects (screenshots, video, logs, crash reports). iOS: `SimctlLifecycle` in
+/// DeviceIOS; Android (future): adb/emulator. See docs/05-device-layer.md §1–2.
+///
+/// Errors are `CrampetError`s. App ids are platform app identifiers (a bundle id on iOS).
+///
+/// Later: `capabilities` (what this platform supports), push and location.
+public protocol DeviceLifecycle: Sendable {
+  associatedtype Recording: DeviceRecording
+
+  func list() async throws -> [DeviceInfo]
+
+  /// Selects a device for `spec` (see `DeviceSpec.select(from:)`), boots it unless it already is,
+  /// and returns once it has finished booting. Throws `DEVICE_NOT_FOUND` when nothing matches.
+  func boot(_ spec: DeviceSpec) async throws -> DeviceID
+
+  /// Does nothing when the device is already shut down.
+  func shutdown(_ id: DeviceID) async throws
+
+  /// Installs an app build (a `.app` bundle on iOS), replacing any installed copy.
+  func install(_ artifact: URL, on id: DeviceID) async throws
+
+  func uninstall(_ appID: String, on id: DeviceID) async throws
+
+  /// Launches the app, terminating a running copy first. `environment` reaches the app process.
+  func launch(
+    _ appID: String, on id: DeviceID, arguments: [String], environment: [String: String]
+  ) async throws
+
+  /// Does nothing when the app isn't running.
+  func terminate(_ appID: String, on id: DeviceID) async throws
+
+  func openURL(_ url: URL, on id: DeviceID) async throws
+
+  /// PNG of the current screen.
+  func screenshot(on id: DeviceID) async throws -> Data
+
+  /// Applies appearance and status bar; `nil` settings are left as they are.
+  func prepare(_ id: DeviceID, settings: DeviceSettings) async throws
+
+  /// Sets a permission without a prompt. Some changes terminate the app if it's running. Throws
+  /// `UNSUPPORTED` for a permission the platform can't set this way.
+  func setPermission(
+    _ permission: Permission, _ state: PermissionState, appID: String, on id: DeviceID
+  ) async throws
+
+  /// Starts recording the screen to `file` (replacing it); returns once recording has started.
+  func startVideo(on id: DeviceID, to file: URL) async throws -> Recording
+
+  /// The app's log lines since `since`, oldest first, including those from the platform's
+  /// frameworks in its process (`LogLine.isSystem`).
+  func appLogs(appID: String, on id: DeviceID, since: Date) async throws -> [LogLine]
+
+  /// Crash reports of the app on this device since `since`, oldest first. The platform writes
+  /// a report a few seconds after the crash, so a caller that just saw the app die may need to
+  /// ask again.
+  func crashReports(appID: String, on id: DeviceID, since: Date) async throws -> [CrashReport]
+}

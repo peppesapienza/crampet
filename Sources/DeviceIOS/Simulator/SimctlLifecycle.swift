@@ -2,7 +2,7 @@ import CrampetDevice
 import CrampetPrimitives
 import Foundation
 
-/// `DeviceLifecycle` for iOS simulators, on `xcrun simctl`.
+/// `DeviceLifecycle` for iOS simulators, on `xcrun simctl` (and the host's crash reports).
 ///
 /// Every call goes through a `ProcessRunning`, so tests can replay recorded output. Failures are
 /// `PROCESS_FAILED` (with simctl's message) or `TIMEOUT`.
@@ -12,15 +12,19 @@ public struct SimctlLifecycle<Runner: ProcessRunning>: DeviceLifecycle {
   public let timeout: Duration
   /// Budget for `bootstatus -b` (a cold boot after a runtime update can take minutes).
   public let bootTimeout: Duration
+  /// Where the host writes crash reports, simulator apps' included.
+  public let crashReportsDirectory: URL
 
   public init(
     runner: Runner,
     timeout: Duration = .seconds(60),
-    bootTimeout: Duration = .seconds(300)
+    bootTimeout: Duration = .seconds(300),
+    crashReportsDirectory: URL = .hostCrashReports
   ) {
     self.runner = runner
     self.timeout = timeout
     self.bootTimeout = bootTimeout
+    self.crashReportsDirectory = crashReportsDirectory
   }
 
   /// iOS simulators only (watchOS/tvOS/visionOS ones are skipped), including unavailable ones.
@@ -93,8 +97,8 @@ public struct SimctlLifecycle<Runner: ProcessRunning>: DeviceLifecycle {
     try await simctl(["io", id.rawValue, "screenshot", "--type=png", "-"]).stdout
   }
 
-  // Later: prepare (appearance, status bar, locale), permissions, video, app logs, crash reports.
-  // They go on this type, in extension files by area if it grows.
+  // Settings and permissions, video, app logs and crash reports are in the extension files next
+  // to this one.
 
   // MARK: Plumbing
 
@@ -116,6 +120,14 @@ public struct SimctlLifecycle<Runner: ProcessRunning>: DeviceLifecycle {
 extension SimctlLifecycle where Runner == ProcessRunner {
   public init(timeout: Duration = .seconds(60), bootTimeout: Duration = .seconds(300)) {
     self.init(runner: ProcessRunner(), timeout: timeout, bootTimeout: bootTimeout)
+  }
+}
+
+extension URL {
+  /// `~/Library/Logs/DiagnosticReports`.
+  public static var hostCrashReports: URL {
+    FileManager.default.homeDirectoryForCurrentUser.appending(
+      path: "Library/Logs/DiagnosticReports", directoryHint: .isDirectory)
   }
 }
 
