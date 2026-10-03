@@ -15,7 +15,7 @@ struct ClaudeCodeTurnTests {
     let turn = ClaudeCodeTurn(
       prompt: "Log in", conversation: .new(id), model: "claude-opus-5",
       systemPrompt: .replacing("You are the Operator."), mcpServer: Self.server,
-      maxBudgetUSD: 5, workingDirectory: Self.directory)
+      maxBudgetUSD: 5, maxTurns: 80, workingDirectory: Self.directory)
     #expect(
       try turn.arguments() == [
         "--bare", "-p", "Log in",
@@ -26,6 +26,7 @@ struct ClaudeCodeTurnTests {
         "--model", "claude-opus-5",
         "--system-prompt", "You are the Operator.",
         "--max-budget-usd", "5.0",
+        "--max-turns", "80",
         "--strict-mcp-config", "--mcp-config", "/tmp/session/.crampet-mcp.json",
         "--allowedTools", "mcp__crampet__*",
       ])

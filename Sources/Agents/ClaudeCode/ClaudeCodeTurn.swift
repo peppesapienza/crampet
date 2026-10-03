@@ -43,6 +43,8 @@ public struct ClaudeCodeTurn: Hashable, Sendable {
   public var outputSchema: String?
   /// Claude Code's own spending cap for the turn (`--max-budget-usd`).
   public var maxBudgetUSD: Double?
+  /// Claude Code's own cap on agentic turns (`--max-turns`, accepted but not in `--help`).
+  public var maxTurns: Int?
   /// An empty directory for this agent session; the MCP config is written here.
   public var workingDirectory: URL
 
@@ -54,6 +56,7 @@ public struct ClaudeCodeTurn: Hashable, Sendable {
     mcpServer: MCPServer? = nil,
     outputSchema: String? = nil,
     maxBudgetUSD: Double? = nil,
+    maxTurns: Int? = nil,
     workingDirectory: URL
   ) {
     self.prompt = prompt
@@ -63,6 +66,7 @@ public struct ClaudeCodeTurn: Hashable, Sendable {
     self.mcpServer = mcpServer
     self.outputSchema = outputSchema
     self.maxBudgetUSD = maxBudgetUSD
+    self.maxTurns = maxTurns
     self.workingDirectory = workingDirectory
   }
 
@@ -114,6 +118,7 @@ public struct ClaudeCodeTurn: Hashable, Sendable {
     }
     if let outputSchema { arguments += ["--json-schema", outputSchema] }
     if let maxBudgetUSD { arguments += ["--max-budget-usd", String(maxBudgetUSD)] }
+    if let maxTurns { arguments += ["--max-turns", String(maxTurns)] }
     if let mcpServer {
       arguments += [
         "--strict-mcp-config", "--mcp-config", mcpConfigFile.path,
