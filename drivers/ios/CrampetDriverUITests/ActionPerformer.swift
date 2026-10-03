@@ -255,15 +255,13 @@ struct ActionPerformer {
   }
 }
 
-/// Runs an XCTest call, turning what XCTest reports as a failure into a `DriverError` instead of
-/// a crashed driver or a silent success: an Objective-C exception it raises, or an issue it
-/// records (e.g. a tap on an element that vanished); see `XCTestIssues`.
+/// Runs an XCTest call, turning the first issue it records (e.g. a tap on an element that
+/// vanished) into a `DriverError` instead of a silent success; see `XCTestIssues`. XCTest reports
+/// failed interactions as issues, not Objective-C exceptions, so none are caught.
 @MainActor
 func catching(_ body: () -> Void) throws(DriverError) {
-  let (exception, issues) = XCTestIssues.capturing { CRDCatchException(body) }
-  guard let reason = exception.map({ $0.reason ?? $0.name.rawValue }) ?? issues.first else {
-    return
-  }
+  let (_, issues) = XCTestIssues.capturing(body)
+  guard let reason = issues.first else { return }
   let code: DriverError.Code =
     reason.localizedCaseInsensitiveContains("focus") ? .notFocused : .xctestException
   throw DriverError(code: code, message: reason)
