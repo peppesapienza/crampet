@@ -1,3 +1,8 @@
+// Geometry shared by the driver wire format and the domain: plain values in points, encoded as
+// `{"x":…,"y":…,"width":…,"height":…}` (CoreGraphics' own Codable form is nested arrays, and
+// isn't what a Kotlin driver should have to mirror). Platform code converts to CoreGraphics at
+// its edge.
+
 /// Screen coordinates in points, origin top-left, in the current orientation.
 public struct Point: Codable, Sendable, Hashable {
   public let x: Double
@@ -32,7 +37,22 @@ public struct Rect: Codable, Sendable, Hashable, CustomStringConvertible {
     self.height = height
   }
 
+  /// A rectangle at the origin, e.g. the screen.
+  public init(size: Size) {
+    self.init(x: 0, y: 0, width: size.width, height: size.height)
+  }
+
+  public var maxX: Double { x + width }
+  public var maxY: Double { y + height }
   public var center: Point { Point(x: x + width / 2, y: y + height / 2) }
+  /// No area: zero or negative width or height.
+  public var isEmpty: Bool { width <= 0 || height <= 0 }
+
+  /// Whether the two overlap with a positive area (touching edges don't count).
+  public func intersects(_ other: Rect) -> Bool {
+    !isEmpty && !other.isEmpty && x < other.maxX && other.x < maxX && y < other.maxY
+      && other.y < maxY
+  }
 
   /// `(152.7, 498.3, 96.7×20.3)`: origin and size, rounded to 0.1 pt.
   public var description: String {

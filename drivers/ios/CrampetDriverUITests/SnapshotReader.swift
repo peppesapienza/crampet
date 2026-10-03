@@ -6,6 +6,7 @@
 //
 
 import CrampetDriver
+import CrampetPrimitives
 import XCTest
 
 @MainActor

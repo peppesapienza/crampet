@@ -1,3 +1,5 @@
+import CrampetPrimitives
+
 public enum ActTarget: Codable, Sendable, Hashable {
   case element(query: ElementQuery, expectedFrame: Rect?)
   case point(x: Double, y: Double)

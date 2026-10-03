@@ -75,7 +75,7 @@ let package = Package(
   targets: [
     // Primitives & published language
     .module("Primitives"),
-    .module("Driver"),
+    .module("Driver", dependencies: [.primitives]),
 
     // Domain contexts
     .module("Projects", dependencies: [.primitives]),
@@ -107,8 +107,8 @@ let package = Package(
 
     // Tests
     .moduleTests("Primitives", dependencies: [.primitives]),
-    .moduleTests("Driver", dependencies: [.driver]),
-    .moduleTests("Device", dependencies: [.device]),
+    .moduleTests("Driver", dependencies: [.primitives, .driver]),
+    .moduleTests("Device", dependencies: [.primitives, .device]),
     .moduleTests("DeviceIOS", dependencies: [.primitives, .device, .driver, .deviceIOS]),
   ]
 )

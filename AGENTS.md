@@ -53,7 +53,7 @@ Everything below exists as a skeleton, except `drivers/android/` and `spikes/`, 
 Package.swift                    root SwiftPM package `Crampet` (modules below + `crampet` CLI)
 Sources/                         one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
   # shared primitives
-  Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost
+  Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost, geometry (Point/Size/Rect)
   # core domain (pure, Linux-buildable)
   Flows/                         Flow aggregate, selectors + grades, FlowPatch, YAML codec, Maestro export
   Execution/                     Run aggregate, deterministic Runner, SelectorMatcher, divergences

@@ -6,6 +6,7 @@
 //
 
 import CrampetDriver
+import CrampetPrimitives
 import XCTest
 
 /// Commands outside the app's element tree: system alerts, raw swipes, hardware buttons, the

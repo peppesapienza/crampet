@@ -1,3 +1,5 @@
+import CrampetPrimitives
+
 public struct RawSnapshot: Codable, Sendable, Hashable {
   public let app: RawNode
   /// Alerts, permission prompts and the keyboard (SpringBoard on iOS).
