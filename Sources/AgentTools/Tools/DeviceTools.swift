@@ -1,0 +1,104 @@
+import CrampetDevice
+import CrampetPrimitives
+import Foundation
+import Synchronization
+
+/// The device tools an agent drives an app with (docs/06-agents.md §2), on one `DeviceSession`:
+/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`.
+///
+/// Actions return the screen they settled on, with fresh refs, so the agent doesn't need an
+/// `observe` after each one. Refusals (a stale ref, `TARGET_NOT_FOUND`, `TARGET_AMBIGUOUS`,
+/// `TARGET_MOVED`, `TARGET_NOT_HITTABLE`…) come back as error results the agent can recover from.
+public final class DeviceTools<Driver: UIDriver>: Sendable {
+  public let session: DeviceSession<Driver>
+  private let summary = Mutex<String?>(nil)
+
+  public init(session: DeviceSession<Driver>) {
+    self.session = session
+  }
+
+  /// What the agent passed to `finish`, once it has.
+  public var finishSummary: String? { summary.withLock { $0 } }
+
+  struct Empty: Decodable, Sendable {}
+  struct Ref: Decodable, Sendable { let ref: String }
+  struct Fill: Decodable, Sendable {
+    let ref: String
+    let text: String
+  }
+  struct Finish: Decodable, Sendable { let summary: String }
+
+  public func tools() throws -> [AgentTool] {
+    let session = session
+    return [
+      try AgentTool(
+        name: "observe",
+        description:
+          "Returns the current screen: one line per element, with a ref (e12) to act on. Actions "
+          + "already return the new screen, so call this only to look again.",
+        inputSchema: #"{"type":"object","properties":{},"additionalProperties":false}"#,
+        arguments: Empty.self
+      ) { _ in
+        .text(try await session.observe().agentView().description)
+      },
+      try AgentTool(
+        name: "tap",
+        description:
+          "Taps an element by its ref from the most recent screen. Returns the screen once it "
+          + "settles, or says nothing changed.",
+        inputSchema: Self.refSchema(extra: ""), arguments: Ref.self
+      ) { arguments in
+        let ref = ElementRef(rawValue: arguments.ref)
+        return .text("Tapped \(ref). " + Self.describe(try await session.tap(ref)))
+      },
+      try AgentTool(
+        name: "fill",
+        description:
+          "Replaces the text of a text field (by ref from the most recent screen) with `text`; it "
+          + "focuses the field itself. Returns the screen once it settles.",
+        inputSchema: Self.refSchema(extra: #","text":{"type":"string"}"#, required: "text"),
+        arguments: Fill.self
+      ) { arguments in
+        let ref = ElementRef(rawValue: arguments.ref)
+        return .text(
+          "Filled \(ref). " + Self.describe(try await session.fill(ref, with: arguments.text)))
+      },
+      try AgentTool(
+        name: "hide_keyboard",
+        description: "Hides the on-screen keyboard. Returns the screen once it settles.",
+        inputSchema: #"{"type":"object","properties":{},"additionalProperties":false}"#,
+        arguments: Empty.self
+      ) { _ in
+        .text("Hid the keyboard. " + Self.describe(try await session.hideKeyboard()))
+      },
+      try AgentTool(
+        name: "finish",
+        description:
+          "Ends the task with a one-sentence summary of what you did and what the screen shows "
+          + "now, or of what blocked you. End your turn right after.",
+        inputSchema: #"""
+          {"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"],
+           "additionalProperties":false}
+          """#,
+        arguments: Finish.self
+      ) { [self] arguments in
+        summary.withLock { $0 = arguments.summary }
+        return .text("Recorded. End your turn now.")
+      },
+    ]
+  }
+
+  private static func describe(_ report: DeviceSession<Driver>.ActionReport) -> String {
+    let view = report.snapshot.agentView().description
+    return report.changed
+      ? "The screen changed:\n\(view)"
+      : "Nothing visible changed. The screen is:\n\(view)"
+  }
+
+  private static func refSchema(extra: String, required: String? = nil) -> String {
+    let requiredKeys = (["\"ref\""] + [required.map { "\"\($0)\"" }].compactMap(\.self))
+      .joined(separator: ",")
+    return #"{"type":"object","properties":{"ref":{"type":"string","pattern":"^e[0-9]+$"}"#
+      + extra + #"},"required":["# + requiredKeys + #"],"additionalProperties":false}"#
+  }
+}

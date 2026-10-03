@@ -36,8 +36,12 @@ extension Target.Dependency {
 }
 
 extension Target {
-  static func module(_ folder: String, dependencies: [Dependency] = []) -> Target {
-    .target(name: "Crampet\(folder)", dependencies: dependencies, path: "Sources/\(folder)")
+  static func module(
+    _ folder: String, dependencies: [Dependency] = [], resources: [Resource]? = nil
+  ) -> Target {
+    .target(
+      name: "Crampet\(folder)", dependencies: dependencies, path: "Sources/\(folder)",
+      resources: resources)
   }
 
   static func moduleTests(_ folder: String, dependencies: [Dependency]) -> Target {
@@ -105,7 +109,8 @@ let package = Package(
     // Adapters
     .module("DeviceIOS", dependencies: [.primitives, .processes, .device, .driver]),
     .module(
-      "Agents", dependencies: [.primitives, .processes, .flows, .device, .authoring, .healing]),
+      "Agents", dependencies: [.primitives, .processes, .flows, .device, .authoring, .healing],
+      resources: [.copy("Prompts")]),
     .module("AgentTools", dependencies: [.primitives, .device, .projects, .http, .mcpSDK]),
     .module(
       "Persistence",
@@ -127,7 +132,7 @@ let package = Package(
     .moduleTests("Primitives", dependencies: [.primitives]),
     .moduleTests("Processes", dependencies: [.primitives, .processes]),
     .moduleTests("HTTP", dependencies: [.http]),
-    .moduleTests("AgentTools", dependencies: [.primitives, .agentTools, .mcpSDK]),
+    .moduleTests("AgentTools", dependencies: [.primitives, .device, .agentTools, .mcpSDK]),
     .moduleTests("Agents", dependencies: [.primitives, .processes, .agents]),
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device]),
