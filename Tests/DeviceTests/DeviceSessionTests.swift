@@ -1,8 +1,9 @@
-import CrampetDevice
 import CrampetPrimitives
 import Foundation
 import Synchronization
 import Testing
+
+@testable import CrampetDevice
 
 /// `DeviceSession` and identity queries against a scripted `UIDriver`.
 struct DeviceSessionTests {
@@ -134,6 +135,76 @@ struct DeviceSessionTests {
       driver.actions.first?.hasPrefix(#"type "qa@example.com" (replace) identifier="#) == true)
   }
 
+  // MARK: Overlapping calls
+
+  @Test(.timeLimit(.minutes(1)))
+  func overlappingCallsRunInOrderAndNeverShareARef() async throws {
+    let driver = GatedDriver(screens: [Self.welcome, Self.signIn])
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let welcome = try await session.observe()
+
+    driver.close()
+    let tap = Task { try await session.tap(welcome.root.children[1].ref) }
+    try await driver.waitUntilSuspended()
+    let observe = Task { try await session.observe() }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(driver.suspended == 1, "the observe waits for the tap instead of reaching the driver")
+    driver.open()
+
+    let tapped = try await tap.value
+    let observed = try await observe.value
+    #expect(observed.generation > tapped.snapshot.generation)
+    #expect(await session.latest == observed)
+    #expect(driver.snapshotGenerations.last == observed.generation)
+
+    // A ref names one element across every screen the agent was shown.
+    var elements: [ElementRef: String] = [:]
+    for screen in [welcome, tapped.snapshot, observed] {
+      for node in screen.root.preOrder {
+        let element =
+          "\(node.nativeType) \(node.identifier ?? "") \(node.label ?? "") \(node.frame)"
+        #expect(elements[node.ref, default: element] == element, "\(node.ref) reused")
+        elements[node.ref] = element
+      }
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func cancellingAWaitingCallRemovesItFromTheQueue() async throws {
+    let driver = GatedDriver(screens: [Self.welcome, Self.signIn])
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let welcome = try await session.observe()
+
+    driver.close()
+    let tap = Task { try await session.tap(welcome.root.children[1].ref) }
+    try await driver.waitUntilSuspended()
+    let createAccount = Task { try await session.tap(welcome.root.children[2].ref) }
+    try await Task.sleep(for: .milliseconds(50))
+    createAccount.cancel()
+    await #expect(throws: CancellationError.self) { try await createAccount.value }
+    driver.open()
+
+    _ = try await tap.value
+    _ = try await session.observe()  // the queue isn't stuck behind the cancelled call
+    #expect(driver.scripted.actions.count == 1)
+  }
+
+  @Test func refNumbersNeverGoBackwards() {
+    // Two screens numbered against the same memory, then committed out of order.
+    var refs = SessionRefs()
+    let (_, first) = refs.number(Self.snapshot([Element(.button, "Button", label: "A")]))
+    let (_, second) = refs.number(
+      Self.snapshot([
+        Element(.button, "Button", label: "B"), Element(.button, "Button", label: "C"),
+      ]))
+    refs.commit(second)
+    refs.commit(first)
+    let (next, _) = refs.number(Self.snapshot([Element(.button, "Button", label: "D")]))
+    #expect(next.root.ref == ElementRef(4), "e1–e3 were handed out by the second screen")
+  }
+
   // MARK: - Helpers
 
   struct Element {
@@ -222,6 +293,73 @@ final class ScriptedDriver: UIDriver {
       $0.screen += 1
     }
     return ActionOutcome(method: .element, resolvedFrame: frame, matches: 1)
+  }
+
+  func hideKeyboard(in appID: String) async throws {}
+}
+
+/// A `ScriptedDriver` whose snapshots wait while the gate is closed (or until their call is
+/// cancelled).
+final class GatedDriver: UIDriver {
+  private struct State {
+    var closed = false
+    var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
+    var generations: [Int] = []
+  }
+
+  let scripted: ScriptedDriver
+  private let state = Mutex(State())
+
+  init(screens: [[DeviceSessionTests.Element]]) {
+    scripted = ScriptedDriver(screens: screens)
+  }
+
+  /// Snapshots waiting at the gate.
+  var suspended: Int { state.withLock { $0.waiting.count } }
+  /// The generations of the snapshots taken, in order.
+  var snapshotGenerations: [Int] { state.withLock { $0.generations } }
+
+  func close() { state.withLock { $0.closed = true } }
+
+  func open() {
+    let waiting = state.withLock { state in
+      state.closed = false
+      defer { state.waiting = [:] }
+      return state.waiting.values
+    }
+    for snapshot in waiting { snapshot.resume() }
+  }
+
+  func waitUntilSuspended() async throws {
+    let deadline = ContinuousClock.now + .seconds(2)
+    while suspended == 0 {
+      guard ContinuousClock.now < deadline else { throw CancellationError() }
+      try await Task.sleep(for: .milliseconds(5))
+    }
+  }
+
+  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+    let id = UUID()
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { (gate: CheckedContinuation<Void, Never>) in
+        let wait = state.withLock { state in
+          if state.closed, !Task.isCancelled { state.waiting[id] = gate }
+          return state.waiting[id] != nil
+        }
+        if !wait { gate.resume() }
+      }
+    } onCancel: {
+      state.withLock { $0.waiting.removeValue(forKey: id) }?.resume()
+    }
+    try Task.checkCancellation()
+    state.withLock { $0.generations.append(generation) }
+    return try await scripted.snapshot(of: appID, generation: generation)
+  }
+
+  func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)
+    async throws -> ActionOutcome
+  {
+    try await scripted.act(action, on: target, in: appID, timeout: timeout)
   }
 
   func hideKeyboard(in appID: String) async throws {}

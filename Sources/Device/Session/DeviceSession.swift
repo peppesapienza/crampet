@@ -11,6 +11,12 @@ import Foundation
 ///   re-finds it at action time. Coordinates from a snapshot are never sent.
 /// - After an action the session waits for the screen to settle and reports whether it changed
 ///   (the effect check of §1.1, step 5).
+/// - Calls run one at a time, in the order they arrive. `observe`, `tap`, `fill` and
+///   `hideKeyboard` each wait for the previous call to finish, settle included, so overlapping
+///   requests (an MCP client sending a batch concurrently, a UI preview observing during an action)
+///   can't interleave their snapshots and refs. A queued action resolves its ref against the
+///   screen at its turn, so one planned on an earlier screen gets a stale-ref error rather than a
+///   different element. Cancelling a waiting call removes it from the queue without running it.
 public actor DeviceSession<Driver: UIDriver> {
   /// What an action did, and the screen after it.
   public struct ActionReport: Sendable {
@@ -31,6 +37,9 @@ public actor DeviceSession<Driver: UIDriver> {
   public private(set) var latest: Snapshot?
   private var generation = 0
   private var refs = SessionRefs()
+  /// Whether a call holds the session; calls waiting for it, oldest first.
+  private var busy = false
+  private var waiting: [(id: UUID, turn: CheckedContinuation<Void, any Error>)] = []
 
   /// - Parameters:
   ///   - actionTimeout: How long the driver may wait for an element to be actionable.
@@ -49,25 +58,25 @@ public actor DeviceSession<Driver: UIDriver> {
   /// Takes a snapshot and makes it the one refs resolve against.
   @discardableResult
   public func observe() async throws -> Snapshot {
-    let (snapshot, memory) = try await takeSnapshot()
-    commit(snapshot, memory)
-    return snapshot
+    try await inTurn { try await self.takeAndCommit() }
   }
 
   /// Taps the element `ref` of the latest snapshot.
   public func tap(_ ref: ElementRef) async throws -> ActionReport {
-    try await act(.tap, on: ref)
+    try await inTurn { try await self.act(.tap, on: ref) }
   }
 
   /// Replaces the text of the field `ref` of the latest snapshot with `text`.
   public func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport {
-    try await act(.typeText(text, replace: true), on: ref)
+    try await inTurn { try await self.act(.typeText(text, replace: true), on: ref) }
   }
 
   public func hideKeyboard() async throws -> ActionReport {
-    let before = try await current()
-    try await driver.hideKeyboard(in: appID)
-    return try await settle(after: before, outcome: nil)
+    try await inTurn {
+      let before = try await self.current()
+      try await self.driver.hideKeyboard(in: self.appID)
+      return try await self.settle(after: before, outcome: nil)
+    }
   }
 
   /// The node `ref` names in the latest snapshot.
@@ -121,7 +130,7 @@ public actor DeviceSession<Driver: UIDriver> {
       let changed = !snapshot.sameContent(as: before)
       let settled = previous.map(snapshot.sameContent(as:)) ?? false
       if (changed && settled) || clock.now >= deadline {
-        commit(snapshot, memory)
+        try commit(snapshot, memory)
         return ActionReport(outcome: outcome, changed: changed, snapshot: snapshot)
       }
       previous = snapshot
@@ -131,7 +140,13 @@ public actor DeviceSession<Driver: UIDriver> {
 
   private func current() async throws -> Snapshot {
     if let latest { return latest }
-    return try await observe()
+    return try await takeAndCommit()
+  }
+
+  private func takeAndCommit() async throws -> Snapshot {
+    let (snapshot, memory) = try await takeSnapshot()
+    try commit(snapshot, memory)
+    return snapshot
   }
 
   private func takeSnapshot() async throws -> (Snapshot, SessionRefs.Memory) {
@@ -139,8 +154,62 @@ public actor DeviceSession<Driver: UIDriver> {
     return refs.number(try await driver.snapshot(of: appID, generation: generation))
   }
 
-  private func commit(_ snapshot: Snapshot, _ memory: SessionRefs.Memory) {
+  /// Makes `snapshot` the screen refs resolve against. Refuses one older than `latest`: with calls
+  /// taking turns that can't happen, so this is a backstop against handing out refs from a stale
+  /// numbering.
+  private func commit(_ snapshot: Snapshot, _ memory: SessionRefs.Memory) throws {
+    if let latest, snapshot.generation < latest.generation {
+      throw CrampetError(
+        code: .internal,
+        message:
+          "Snapshot \(snapshot.generation) arrived after snapshot \(latest.generation) was committed"
+      )
+    }
     latest = snapshot
     refs.commit(memory)
+  }
+
+  // MARK: Taking turns
+
+  /// Runs `body` once every earlier call has finished.
+  private func inTurn<T: Sendable>(_ body: () async throws -> T) async throws -> T {
+    try await waitForTurn()
+    defer { endTurn() }
+    // Cancelled while waiting, but handed the turn before the cancellation landed.
+    try Task.checkCancellation()
+    return try await body()
+  }
+
+  private func waitForTurn() async throws {
+    guard busy else {
+      busy = true
+      return
+    }
+    let id = UUID()
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { (turn: CheckedContinuation<Void, any Error>) in
+        if Task.isCancelled {
+          turn.resume(throwing: CancellationError())
+        } else {
+          self.waiting.append((id: id, turn: turn))
+        }
+      }
+    } onCancel: {
+      Task { await self.leaveQueue(id) }
+    }
+  }
+
+  /// Hands the turn to the oldest waiting call, or frees the session.
+  private func endTurn() {
+    if waiting.isEmpty {
+      busy = false
+    } else {
+      waiting.removeFirst().turn.resume()
+    }
+  }
+
+  private func leaveQueue(_ id: UUID) {
+    guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
+    waiting.remove(at: index).turn.resume(throwing: CancellationError())
   }
 }

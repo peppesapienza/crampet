@@ -57,6 +57,9 @@ struct SessionRefs {
 
   /// Makes `memory` the screen the next snapshot is compared against.
   mutating func commit(_ memory: Memory) {
+    // Never move `next` backwards, even if screens were committed out of order.
+    var memory = memory
+    memory.next = max(memory.next, committed.next)
     committed = memory
   }
 
