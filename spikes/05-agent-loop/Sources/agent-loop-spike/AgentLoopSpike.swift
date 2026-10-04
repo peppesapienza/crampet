@@ -23,7 +23,7 @@ struct AgentLoopSpike {
     let options = Options(CommandLine.arguments)
     let runner = ProcessRunner()
 
-    guard let backend = try await Self.backend() else { return }
+    guard let backend = try await Self.backend(userConfig: options.userConfig) else { return }
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
     let lifecycle = SimctlLifecycle(runner: runner)
@@ -73,8 +73,9 @@ struct AgentLoopSpike {
   }
 
   /// The Claude Code backend: an API key if set, else the Claude login of Crampet's config
-  /// directory; `nil` (after saying how to sign in) when there's neither.
-  static func backend() async throws -> ClaudeCodeBackend<ProcessRunner>? {
+  /// directory (or, with `userConfig`, of the user's own `~/.claude`); `nil` (after saying how to
+  /// sign in) when there's neither.
+  static func backend(userConfig: Bool) async throws -> ClaudeCodeBackend<ProcessRunner>? {
     guard let executable = ClaudeCodeConfiguration.findExecutable() else {
       narrate("✘ claude not found")
       return nil
@@ -82,7 +83,9 @@ struct AgentLoopSpike {
     let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"]
     let backend = ClaudeCodeBackend(
       configuration: ClaudeCodeConfiguration(
-        executable: executable, authentication: key.map { .apiKey($0) } ?? .claudeLogin))
+        executable: executable,
+        configDirectory: userConfig ? nil : ClaudeCodeConfiguration.defaultConfigDirectory,
+        authentication: key.map { .apiKey($0) } ?? .claudeLogin))
     if key == nil {
       let login = try await backend.login()
       guard login.isLoggedIn else {
@@ -91,7 +94,11 @@ struct AgentLoopSpike {
             + backend.configuration.loginCommand)
         return nil
       }
-      narrate("▸ Using the \(login.method) login of Crampet's config directory")
+      narrate(
+        "▸ Using the \(login.method) login of "
+          + (userConfig
+            ? "your own ~/.claude (plugins, hooks and CLAUDE.md apply)"
+            : "Crampet's config directory"))
     }
     return backend
   }
@@ -126,6 +133,8 @@ struct Options {
   let model: String
   let runs: Int
   let headless: Bool
+  /// Run on the user's own `~/.claude` instead of Crampet's config directory.
+  let userConfig: Bool
 
   init(_ arguments: [String]) {
     func value(_ flag: String) -> String? {
@@ -134,9 +143,10 @@ struct Options {
       return arguments[index + 1]
     }
     deviceName = value("--device-name") ?? "iPhone 17"
-    model = value("--model") ?? "claude-haiku-4-5"
+    model = value("--model") ?? AgentRole.operator.defaultModel
     runs = value("--runs").flatMap(Int.init) ?? 5
     headless = arguments.contains("--headless")
+    userConfig = arguments.contains("--user-config")
   }
 }
 

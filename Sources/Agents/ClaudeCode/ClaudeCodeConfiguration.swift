@@ -35,14 +35,17 @@ public struct ClaudeCodeConfiguration: Hashable, Sendable {
   public var executable: URL
   /// `CLAUDE_CONFIG_DIR`, owned by Crampet: agents never see the user's own plugins, skills,
   /// settings or MCP servers, and session transcripts land under it (`projects/<cwd>/<id>.jsonl`).
-  public var configDirectory: URL
+  /// `nil` runs on the user's own Claude Code setup (`~/.claude`, its login, plugins, hooks and
+  /// CLAUDE.md): for experiments only, since agents then behave differently per machine
+  /// (ADR-0012).
+  public var configDirectory: URL?
   public var authentication: Authentication
   /// How long a cancelled turn gets to end after SIGINT before it's terminated.
   public var interruptGracePeriod: Duration
 
   public init(
     executable: URL,
-    configDirectory: URL = Self.defaultConfigDirectory,
+    configDirectory: URL? = Self.defaultConfigDirectory,
     authentication: Authentication,
     interruptGracePeriod: Duration = .seconds(10)
   ) {
@@ -71,7 +74,7 @@ public struct ClaudeCodeConfiguration: Hashable, Sendable {
   func environment(inheriting current: [String: String]) -> [String: String] {
     current.filter { Self.inheritedVariables.contains($0.key) }
       .merging(authentication.variables) { $1 }
-      .merging(["CLAUDE_CONFIG_DIR": configDirectory.path]) { $1 }
+      .merging(configDirectory.map { ["CLAUDE_CONFIG_DIR": $0.path] } ?? [:]) { $1 }
   }
 }
 
@@ -93,9 +96,10 @@ extension ClaudeCodeConfiguration {
 }
 
 extension ClaudeCodeConfiguration {
-  /// `claude auth login` for Crampet's config directory. Interactive (browser sign-in), so the
-  /// user runs it in a terminal; the login lands in the Keychain entry for that directory.
+  /// `claude auth login` for the config directory. Interactive (browser sign-in), so the user
+  /// runs it in a terminal; the login lands in the Keychain entry for that directory.
   public var loginCommand: String {
-    "CLAUDE_CONFIG_DIR='\(configDirectory.path)' '\(executable.path)' auth login"
+    (configDirectory.map { "CLAUDE_CONFIG_DIR='\($0.path)' " } ?? "")
+      + "'\(executable.path)' auth login"
   }
 }

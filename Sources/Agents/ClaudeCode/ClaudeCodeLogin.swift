@@ -29,8 +29,10 @@ extension ClaudeCodeBackend {
   ///
   /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` can't run or answers something else.
   public func login() async throws -> ClaudeCodeLogin {
-    try FileManager.default.createDirectory(
-      at: configuration.configDirectory, withIntermediateDirectories: true)
+    if let configDirectory = configuration.configDirectory {
+      try FileManager.default.createDirectory(
+        at: configDirectory, withIntermediateDirectories: true)
+    }
     let command = ProcessCommand(
       configuration.executable, ["auth", "status", "--json"],
       environment: configuration.environment(inheriting: environment),

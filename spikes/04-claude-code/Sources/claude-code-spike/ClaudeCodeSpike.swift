@@ -67,7 +67,8 @@ struct ClaudeCodeSpike {
       let login = try await backend.login()
       if login.isLoggedIn {
         narrate(
-          "▸ Using the \(login.method) login of \(backend.configuration.configDirectory.path)")
+          "▸ Using the \(login.method) login of \(backend.configuration.configDirectory?.path ?? "~/.claude")"
+        )
       } else {
         narrate(
           """

@@ -84,7 +84,9 @@ public struct ClaudeCodeBackend<Runner: ProcessRunning>: Sendable {
   /// holds the tool session's token).
   private func prepare(_ turn: ClaudeCodeTurn) throws {
     let files = FileManager.default
-    try files.createDirectory(at: configuration.configDirectory, withIntermediateDirectories: true)
+    if let configDirectory = configuration.configDirectory {
+      try files.createDirectory(at: configDirectory, withIntermediateDirectories: true)
+    }
     try files.createDirectory(at: turn.workingDirectory, withIntermediateDirectories: true)
     guard let mcpConfig = try turn.mcpConfig() else { return }
     try? files.removeItem(at: turn.mcpConfigFile)
