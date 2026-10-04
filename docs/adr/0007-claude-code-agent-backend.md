@@ -33,3 +33,9 @@ capture, secret indirection and guards. The phase-2 code agent needs repository 
 ## Validation
 S4/S5: HTTP MCP connects under `--bare`; built-ins are denied; `--resume` works; cost is reported; the Operator completes
 the fixture login flow within budget.
+
+**Result: go** (2026-10-04). All of the above held:
+- [S4](../spikes/04-claude-code.md): MCP connects, built-ins are off, `--resume`, `--json-schema`, SIGINT and the
+  budget flags work.
+- [S5](../spikes/05-agent-loop.md): the Operator signed in and opened Settings 15/15 times; Sonnet took 10 turns,
+  ~$0.026 and ~24 s.

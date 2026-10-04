@@ -32,13 +32,17 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     serves through it), `AgentToolServer` (MCP per tool session) and `ClaudeCodeBackend` (API key or the user's own
     Claude login in Crampet's config dir). `claude` connects with built-in tools off and the user's setup kept out.
     All nine scenarios pass ([docs/spikes/04-claude-code.md](docs/spikes/04-claude-code.md)).
+  - S5 (2026-10-04): `DeviceSession` (session refs, identity queries, settle check, calls queued), the `UIDriver` port
+    with `XCUITestUIDriver`, `DeviceTools` (`observe`/`tap`/`fill`/`hide_keyboard`/`finish`) and the Operator prompt.
+    The Operator signs in and opens Settings on the fixture 15/15; Sonnet is the default model (D8)
+    ([docs/spikes/05-agent-loop.md](docs/spikes/05-agent-loop.md)). ADR-0007: go.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: built out for the spikes.
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): S5 (the Operator on the
-  fixture through real device tools; go/no-go on ADR-0007) and the fixture's custom alert (S0). S1–S4 are done.
+- Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): the fixture's custom alert
+  (S0); S1–S5 are done. Then M1. ADR-0002's go/no-go is the owner's call.
 
 ## Architecture in one paragraph
 

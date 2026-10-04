@@ -29,17 +29,22 @@ behind the `AgentBackend` protocol. See [ADR-0007](adr/0007-claude-code-agent-ba
 
 ## 2. Device tools (served by `AgentTools`)
 
-The tool set is closed and implemented over `DeviceSession`. Every call is recorded to the Trace with the resolved
-`ElementFingerprint`.
+The tool set is closed and implemented over `DeviceSession` (`DeviceTools`). Every call is recorded to the Trace with
+the resolved `ElementFingerprint` (M2).
+
+**Built so far (S5):** `observe`, `tap`, `fill`, `hide_keyboard` and `finish`. The rest of the table comes in M2.
+**Actions return the screen** (D9): `tap`, `fill` and `hide_keyboard` wait until the screen settles (it changed and two
+snapshots agree, or ~3 s pass), then return "The screen changed:" or "Nothing visible changed." with the new agent view
+and its refs. So the agent doesn't need an `observe` after each action.
 
 | Tool | Purpose |
 |---|---|
-| `observe({ scope? })` | Normalised snapshot; returns refs `eN` (compact text tree) |
+| `observe({ scope? })` | The agent view of the current screen, with refs `eN` (`scope` comes later) |
 | `screenshot()` | Image for vision. Used sparingly; `observe` first |
-| `tap({ ref })`, `long_press({ ref })` | |
-| `fill({ ref, text })` | Replace text |
+| `tap({ ref })`, `long_press({ ref })` | Act by identity; return the settled screen |
+| `fill({ ref, text })` | Replace the field's text (focuses it itself); returns the settled screen |
 | `fill_secret({ ref, name })` | The value is resolved in the tool layer; the model never sees it |
-| `scroll({ direction, ref? })`, `swipe(...)`, `back()`, `hide_keyboard()` | |
+| `scroll({ direction, ref? })`, `swipe(...)`, `back()`, `hide_keyboard()` | `hide_keyboard` returns the settled screen |
 | `handle_alert({ action, label? })` | |
 | `wait_for({ text\|ref, state, timeout_ms })` | |
 | `relaunch({ clear_state })` | |
@@ -49,7 +54,11 @@ The tool set is closed and implemented over `DeviceSession`. Every call is recor
 | `propose_patch({ ops, rationale })` | Healer only; invariants checked immediately, violations returned as tool errors |
 
 Guards live in the tool layer, not the prompt:
-- Refs must come from the latest `observe`.
+- Refs must name an element of the latest screen. Refs belong to the session: an element keeps its ref while it's
+  unmistakably the same (unique identity without an index, within 24 pt of where it was), so batched actions on
+  untouched elements work (D10); any other ref is stale and refused.
+- Device calls run one at a time, first come first served (D11), so a batch sent concurrently can't interleave.
+- System surfaces (SpringBoard alerts) can't be tapped by ref; `handle_alert` (M2) will handle them.
 - Taps on elements matching `dangerousLabels` are refused, and the agent is told to `ask_user`.
 - Inputs are schema-validated.
 - Budgets are enforced (see below).
@@ -96,8 +105,9 @@ claude --bare -p "<role input rendered from template>" \
 - **Failures:** a bad or missing key is a normal `result` with `is_error: true` (exit 0); `claude` missing or exiting
   without a result is `AGENT_BACKEND_UNAVAILABLE`.
 - **System prompt:** `--system-prompt` replaces Claude Code's default (a coding-assistant prompt, ~6–8k tokens), so
-  behaviour depends only on Crampet's prompts and doesn't shift with Claude Code versions. Recheck prompt caching
-  with the real prompts in S5.
+  behaviour depends only on Crampet's prompts and doesn't shift with Claude Code versions. Role prompts are resources in
+  `Sources/Agents/Prompts/` (`AgentRole.systemPrompt()`; the Operator's is `operator.md`). With real screens the
+  prompt is long enough to cache: in S5, Sonnet read almost all of its input from the cache.
 - **Budgets:** turns, dollars and minutes are counted from the stream and tool calls. When a budget is exceeded, the
   MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows after a grace period.
   The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
@@ -134,13 +144,15 @@ Per-role config in `crampet.yaml` (`agents.<role>.model / budget`). Defaults:
 
 | Role | Model | Budget default |
 |---|---|---|
-| Planner, Synthesiser pass, Triage | `claude-opus-5` | single call |
-| Operator | `claude-opus-5` | **80 turns · $5 · 20 min** per authoring session |
-| Healer | `claude-opus-5` | **40 turns · $2 · 10 min** per heal session |
-| Code surgeon | `claude-opus-5` | TBD in phase 2 |
+| Planner, Synthesiser pass, Triage | `claude-sonnet-5-5` | single call |
+| Operator | `claude-sonnet-5-5` | **80 turns · $5 · 20 min** per authoring session |
+| Healer | `claude-sonnet-5-5` | **40 turns · $2 · 10 min** per heal session |
+| Code surgeon | `claude-sonnet-5-5` | TBD in phase 2 |
 
-Start everything on the default model. Move a role to a cheaper tier (e.g. Triage → `claude-sonnet-5` /
-`claude-haiku-4-5`) only after the eval suite shows no quality loss.
+**Sonnet is the default for every role** (D8, owner decision 2026-10-04; `AgentRole.defaultModel`). In
+[S5](spikes/05-agent-loop.md) it completed the Operator task 5/5 in 10 turns for ~$0.026 and ~24 s. Haiku 4.5 also
+passed, but cost more (~$0.038: almost none of its input was cached) and took longer. Opus isn't used by default.
+Move a role to Haiku only once the eval suite shows no quality loss.
 
 ## 5. Context management
 - Claude Code handles compaction. We keep tool results small: `observe` returns a pruned text tree, never raw

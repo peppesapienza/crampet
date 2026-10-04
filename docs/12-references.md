@@ -29,7 +29,12 @@ Docs: https://code.claude.com/docs/en/headless · CLI reference: https://code.cl
   unmodified Claude Code binary with their own subscription. Hence [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md). A `CLAUDE_CONFIG_DIR` gets its own Keychain login entry; `--bare` reads only API keys / `apiKeyHelper`.
 - T3 Code (https://github.com/pingdotgg/t3code) drives installed agent CLIs on the user's own logins (`claude auth login`). Branding: don't present Crampet as
   "Claude Code"; "Powered by Claude" is allowed.
-- Default model for all roles: `claude-opus-5`.
+- Default model for all roles: `claude-sonnet-5-5` (D8, from S5).
+- MCP tool calls from one assistant message run sequentially in Claude Code unless a tool is marked
+  `readOnlyHint: true` (community-reported, https://claudeissues.com/issue/14353; S5 agrees). Codex CLI runs them in
+  parallel with `supports_parallel_tool_calls` or `readOnlyHint`. Hence `DeviceSession`'s FIFO queue (D11).
+- `claude auth status` only reads the stored login: it said `loggedIn: true` for logins whose refresh then failed
+  ("OAuth session expired and could not be refreshed", S5). Check a login with a real request.
 
 ## iOS automation prior art (read for ideas; we build our own driver)
 - **agent-device** (Callstack, MIT): https://github.com/callstackincubator/agent-device

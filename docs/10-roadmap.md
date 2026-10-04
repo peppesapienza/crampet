@@ -39,10 +39,18 @@ The Mac UI comes after the engine is proven via the CLI.
   - `--json-schema`, `--resume`, SIGINT (stops in 0.9 s, cost still reported), `--max-turns` and `--max-budget-usd`
     behave as expected.
   - Roles use `--system-prompt` (replace).
-- [ ] **S5 End-to-end agent loop.** The Operator completes "log in and open Settings" on the fixture via MCP tools.
-  Measure turns, $, wall-clock and failure modes.
+- [x] **S5 End-to-end agent loop.** The Operator completes "log in and open Settings" on the fixture via MCP tools.
+  Done 2026-10-04 ([findings](spikes/05-agent-loop.md)):
+  - Built: `DeviceSession`, `XCUITestUIDriver` and `DeviceTools` (`observe`, `tap`, `fill`, `hide_keyboard`,
+    `finish`), plus the Operator prompt.
+  - 15/15 runs passed in the final configuration. Sonnet: 10 turns, ~$0.026, ~24 s, zero tool errors.
+  - Sonnet becomes the default model (D8). Refs stay stable for unchanged elements (D10), and device calls queue
+    (D11).
 
 Exit: go/no-go on ADR-0002 (driver), ADR-0007 (Claude Code backend) and the MCP transport; record numbers in the spike docs.
+- ADR-0007: **go** (S4 + S5).
+- MCP transport: **in-process HTTP** (O2 closed in S4).
+- ADR-0002: the owner's call (S1).
 
 ## M1 — Core skeleton, driver, deterministic runner, CLI
 - Repo hygiene: `CONTRIBUTING.md`, GitHub Actions (macOS: build, unit tests, `swift format lint`; Linux: build of Linux-safe modules).
@@ -53,15 +61,17 @@ Exit: go/no-go on ADR-0002 (driver), ADR-0007 (Claude Code backend) and the MCP 
   - skeleton `drivers/ios` and `fixtures/sample-ios-app` projects.
 - `Primitives` (typed IDs, `Platform`, `ArtifactRef`, `Cost`), `Flows` (schema, Yams codec, canonical writer, validation,
   JSON Patch), `Driver`.
-- `Device` (ElementQuery, ports, `DeviceSession`; ElementNode, Snapshot and the agent view exist since S3) and `DeviceIOS`
-  (`SimctlLifecycle`, driver build/cache/launch/supervision, `XCUITestDriverClient`).
+- `Device` (ElementNode, Snapshot and the agent view since S3; `ElementQuery`, `UIDriver` and `DeviceSession` with refs,
+  waits and the effect check since S5: still to add `waitUntil`, `scroll`, the rest of `UIDriver`, fingerprints) and
+  `DeviceIOS` (`SimctlLifecycle`, driver build/cache/launch/supervision, `DriverClient`, `XCUITestUIDriver`).
 - `Projects`: inspector (iOS native + detection of the other kinds as unsupported); `XcodeBuildStrategy` adapter, build cache.
 - `Execution` (`Runner`, `SelectorMatcher`, waits), `Persistence`, `Secrets`, `Engine` (run sessions only).
 - CLI: `doctor | init | inspect | build | run` (+ JUnit).
 - Exit: hand-written flows for the fixture run green 20/20 from the CLI.
 
 ## M2 — Authoring (engine + CLI)
-- `AgentTools` (tools, guards, trace), `Agents` (`ClaudeCodeBackend`, Planner, Explorer/Operator), `Authoring` (deterministic synthesis + Synthesiser pass, verification loop).
+- `AgentTools` (the remaining tools, guards, trace; `observe`/`tap`/`fill`/`hide_keyboard`/`finish` exist since S5),
+  `Agents` (`ClaudeCodeBackend` and the Operator prompt exist since S4/S5; Planner, Explorer/Operator role implementations), `Authoring` (deterministic synthesis + Synthesiser pass, verification loop).
 - `crampet author "<intent>"` interactive in the terminal.
 - Eval harness v1 (authoring success, determinism, cost).
 - Exit: 5 intents on the fixture → golden flows that pass verification without manual edits.

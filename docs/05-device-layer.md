@@ -3,7 +3,8 @@
 The **`Device` context** (module `CrampetDevice`) holds the platform-neutral model (`ElementNode`, `Snapshot`,
 `ElementQuery`, `InteractionTrace`…), the ports `DeviceLifecycle` + `UIDriver` (together, `DevicePort`) and `DeviceSession`.
 The **`DeviceIOS` adapter** (`CrampetDeviceIOS`) is the only module that knows how iOS simulators are controlled:
-`SimctlLifecycle`, `XCUITestDriverClient`, snapshot normalisation, driver build/cache/launch/supervision and the Xcode tool helpers.
+`SimctlLifecycle`, `DriverClient` and `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver
+build/cache/launch/supervision and the Xcode tool helpers.
 `Selector`s are a Flows concept, so `Device` doesn't know them: selector matching lives in `Execution` (`SelectorMatcher`).
 Decisions: [ADR-0002](adr/0002-own-xcuitest-driver.md) (own XCUITest driver),
 [ADR-0008](adr/0008-platform-neutral-device-layer.md) (platform-neutral seams) and
@@ -31,27 +32,27 @@ protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future
   // later: capabilities, push, location
 }
 
-protocol UIDriver: Sendable {                  // iOS: CrampetDriver over HTTP · Android (future): same API
-  func health() async throws -> DriverHealth
-  func activate(appID: String) async throws
-  func snapshot(_ options: SnapshotOptions) async throws -> ElementNode   // adapter normalises the raw driver tree
+protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (CrampetDriver over HTTP) · Android (future)
+  /// The app's screen, normalised by the adapter; refs are only unique within it (DeviceSession renumbers them).
+  func snapshot(of appID: String, generation: Int) async throws -> Snapshot
   /// Re-resolves the target by identity *at action time* and acts on the element itself (see §1.1).
-  func act(_ action: ElementAction, on target: ElementTarget, timeout: Duration) async throws -> ActionOutcome
-  func swipe(from: Point, to: Point, duration: Duration) async throws   // raw gestures only (e.g. pull-to-refresh)
-  func pressButton(_ b: HardwareButton) async throws        // home, back (Android), volume…
-  func alert(_ action: AlertAction) async throws -> AlertInfo?   // get / accept / dismiss (system alerts)
-  func hideKeyboard() async throws
-  func setAnimations(enabled: Bool) async throws
+  func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration) async throws
+    -> ActionOutcome
+  func hideKeyboard(in appID: String) async throws
+  // later: health, activate, swipe (raw gestures only), pressButton (home, back on Android…),
+  // alert (get / accept / dismiss system alerts), setAnimations
 }
 
-/// What the rest of Crampet uses. Composes the two above and adds the smart parts.
-actor DeviceSession {
-  func observe(scope: ElementQuery?) async throws -> Snapshot   // allocate refs (generation n)
-  func waitUntil<T>(timeout: Duration, _ probe: (Snapshot) throws -> T?) async throws -> T   // snapshot polling
-  func tap(_ node: ElementNode) async throws               // node → ElementTarget → driver.act(.tap) → verify effect
-  func fill(_ node: ElementNode, text: String, mode: FillMode) async throws
-  func scroll(_ direction: Direction, in container: ElementNode?) async throws
-  // … plus fingerprint(of:) for InteractionTrace recording
+/// What the rest of Crampet uses: refs, identity queries, actions with an effect check. Built in S5.
+actor DeviceSession<Driver: UIDriver> {
+  struct ActionReport { let outcome: ActionOutcome?; let changed: Bool; let snapshot: Snapshot }
+  var latest: Snapshot? { get }                            // the screen refs resolve against
+  func observe() async throws -> Snapshot                  // new snapshot, session refs; becomes `latest`
+  func tap(_ ref: ElementRef) async throws -> ActionReport // ref → node → ElementQuery → driver.act → settle
+  func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport   // typeText, replace: true
+  func hideKeyboard() async throws -> ActionReport
+  func element(_ ref: ElementRef) throws -> ElementNode    // stale ref → INVALID_ARGS; system surface → UNSUPPORTED
+  // later: observe(scope:), waitUntil(timeout:_:) (snapshot polling), scroll, fingerprint(of:) for InteractionTrace
 }
 
 /// Execution context (not Device): selectors are a Flows concept.
@@ -74,8 +75,8 @@ enum ElementTarget {
 enum ElementAction { case tap, doubleTap, longPress(Duration), typeText(String, replace: Bool), clear, scrollIntoView }
 
 struct ActionOutcome {
-  let method: Method                 // .element (XCUIElement API) | .coordinateAtResolvedFrame (fallback)
-  let resolvedFrame: Rect
+  let method: Method                 // .element (XCUIElement API) | .coordinateAtResolvedFrame (fallback) | .point
+  let resolvedFrame: Rect?
   let matches: Int                   // must be 1 (or index given)
 }
 ```
@@ -88,9 +89,16 @@ Design rules:
   - Driver: snapshots, plus acting on an element identified by an exact-match `ElementQuery` at action time.
 - **Flows and actions are identity-based, never coordinate-based.** Coordinates from an earlier snapshot are never sent
   to the driver. The only coordinate inputs are explicit `point` selectors (grade F, flagged) and raw `swipe` gestures.
-- Refs (`e12`) are only valid for the snapshot generation they came from. Using a stale ref is an error the agent
-  can recover from by calling `observe` again.
+- Refs (`e12`) belong to the session (`SessionRefs`, D10). An element keeps its ref from one screen to the next while
+  it's unmistakably the same: its identity query is unique without an index, and its centre is within 24 pt (the
+  driver's `TARGET_MOVED` tolerance) of where it was. Anything else gets a new number, and numbers are never reused.
+  So agents can batch actions on untouched elements, while a ref whose element changed or left is stale: an error the
+  agent recovers from with the screen it was just given, or `observe`.
 - Waits poll `snapshot` (250 ms initially, backing off) until the predicate holds or the timeout expires. There are no sleeps.
+- `DeviceSession` runs one call at a time, first come first served: `observe`, `tap`, `fill` and `hideKeyboard` wait for
+  the previous call to finish, settling included, so concurrent requests (an MCP client running a batch in parallel,
+  a UI preview observing during an action) can't interleave snapshots or ref numbering. A queued action resolves its
+  ref against the screen at its turn, and a cancelled waiting call leaves the queue without running.
 
 ### 1.1 How an action reaches an element
 
@@ -103,9 +111,10 @@ Any of these can make a tap "succeed" on the **wrong element**, the worst possib
 So every element action goes through these steps:
 
 1. **Build the identity query (host).** From the chosen `ElementNode`:
-   - use `identifier` when present;
-   - otherwise use role + label (or text);
-   - add `index` only when the snapshot has several identical matches;
+   - use `identifier` when present (with the label if the identifier alone is shared);
+   - otherwise use the native type + label, or the native type + text;
+   - add `index` only when the snapshot has several identical matches (`Snapshot.query(for:)` counts them as the
+     driver will);
    - a query needs at least one identity key (identifier, label or text): role and index only narrow, and the driver
      answers `INVALID_ARGS` to a query without one;
    - attach the expected frame.
@@ -124,8 +133,10 @@ So every element action goes through these steps:
    `TARGET_NOT_FOUND` / `TARGET_AMBIGUOUS` / `TARGET_MOVED`. Then:
    - the runner re-snapshots and retries within the step's timeout;
    - the agent gets a tool error and calls `observe` again.
-5. **Verify the effect (host).** After actions that should change the UI, compare the next snapshot with the one
-   before. If nothing changed, record a `noEffect` warning. It is visible in results and is an input to triage.
+5. **Verify the effect (host).** After an action, `DeviceSession` polls until the screen differs from the one before
+   and two snapshots in a row agree (or ~3 s pass), and reports `changed` with the settled screen. The agent's tools
+   return that screen (D9). For flows (M1): if nothing changed, record a `noEffect` warning, visible in results and an
+   input to triage.
 
 Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()` → `UiObject2.click()`.
 
@@ -194,7 +205,7 @@ Sources/DeviceIOS/
   Toolchain/      Xcode (dev dir, version, device viewer), `.xcrun` commands; ProcessRunner itself lives in `Processes`
   Simulator/      SimctlLifecycle (DeviceLifecycle on `xcrun simctl`; later methods go here, split by area)
   XCUITest/       DriverClient (typed HTTP client), DriverBuild, DriverProcess
-                  XCUITestUIDriver (UIDriver) — M1, with DeviceSession
+                  XCUITestUIDriver (the UIDriver port, since S5)
   Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
                   `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
   Build/          XcodeBuildStrategy (Projects.BuildStrategy) — later
@@ -300,7 +311,7 @@ header line), 90–97% less than the raw JSON.
 - **Lifecycle:** `AdbLifecycle` + `EmulatorManager` (`adb`, `emulator -avd`, `avdmanager`). Uses `pm clear` for clearState
   (the `clearStateInPlace` capability), `pm grant`/`revoke`, `am start` with extras, `screencap`, `screenrecord`, and `logcat`.
 - **UI driver, preferred:** `drivers/android/`, a Kotlin instrumentation APK (UiAutomator) implementing the **same
-  `/v1` HTTP API**, reached through `adb forward`. The host driver client (today `XCUITestDriverClient` in `DeviceIOS`) is reused as-is; extract it into a shared adapter when Android lands.
+  `/v1` HTTP API**, reached through `adb forward`. The host driver client (today `DriverClient` in `DeviceIOS`) is reused as-is; extract it into a shared adapter when Android lands.
 - **UI driver, interim option:** Appium's UiAutomator2 server APK (Apache-2.0) behind an adapter implementing `UIDriver`.
 - **Spike option:** `uiautomator dump` + `input` over adb. Slow, and it can't type non-ASCII. Only for experiments.
 - **Build:** `GradleStrategy` (`./gradlew :app:assembleDebug`, artifact from the build outputs).

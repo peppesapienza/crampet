@@ -128,13 +128,15 @@ Foundation; the DeviceIOS adapter maps one to the other.
 
 ## 2. MCP tool surface (`AgentTools`)
 
-- Tools: see [06-agents](06-agents.md#2-device-tools-served-by-agenttools). Names are snake_case and schemas are
-  strict (`additionalProperties: false`). Results are compact text plus, for `screenshot`, an image content block.
+- Tools: see [06-agents](06-agents.md#2-device-tools-served-by-agenttools); `observe`, `tap`, `fill`, `hide_keyboard`
+  and `finish` exist (`DeviceTools`). Names are snake_case and schemas are strict (`additionalProperties: false`).
+  Results are compact text (actions include the settled screen), plus an image content block for `screenshot`. A
+  refused action (stale ref, `TARGET_*`, system surface) is an error result (`isError`), not a protocol error.
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
   in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405). Standalone:
   `crampet mcp` (stdio).
-- A tool session is bound to one `DeviceSession`, one Trace, one secret scope and one budget. Tool calls after the
-  session closes return an error.
+- A tool session is bound to one `DeviceSession`, one Trace, one secret scope and one budget. Its device calls run one
+  at a time, in arrival order. Tool calls after the session closes return an error (404).
 
 ## 3. Engine public API (Swift, sketch)
 
