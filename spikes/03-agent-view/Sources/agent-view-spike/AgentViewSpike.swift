@@ -4,6 +4,11 @@ import CrampetDriver
 import CrampetProcesses
 import Foundation
 
+// The spike drives CrampetDriver's wire types directly; CrampetDevice has its own platform-neutral
+// ElementQuery and ElementAction since S5.
+typealias ElementQuery = CrampetDriver.ElementQuery
+typealias ElementAction = CrampetDriver.ElementAction
+
 /// Spike S3: snapshot → agent view. Walks the fixture app through six screens, normalises each
 /// snapshot, renders the agent view and compares its size with the raw driver JSON. Writes each
 /// view to `.build/spike-03/<screen>.txt`, the raw tree to `<screen>.json` and a Markdown report.

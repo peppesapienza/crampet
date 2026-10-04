@@ -5,6 +5,11 @@ import CrampetPrimitives
 import CrampetProcesses
 import Foundation
 
+// The spike drives CrampetDriver's wire types directly; CrampetDevice has its own platform-neutral
+// ElementQuery and ElementAction since S5.
+typealias ElementQuery = CrampetDriver.ElementQuery
+typealias ElementAction = CrampetDriver.ElementAction
+
 /// Spike S1: two user journeys on the fixture app, driven through DeviceIOS. Boots the simulator,
 /// builds and starts the driver, runs the journeys and writes a Markdown report to
 /// `.build/spike-01/report.md`.
