@@ -79,7 +79,7 @@ struct AgentViewSpike {
   }
 
   private static func walk(
-    _ screens: inout Screens, lifecycle: SimctlLifecycle<ProcessRunner>, device: DeviceID
+    _ screens: inout Screens, lifecycle: SimctlLifecycle, device: DeviceID
   ) async throws {
 
     let animationsOff = ["-crampetDisableAnimations"]

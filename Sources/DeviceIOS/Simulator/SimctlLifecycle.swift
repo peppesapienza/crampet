@@ -7,8 +7,8 @@ import Foundation
 ///
 /// Every call goes through a `ProcessRunning`, so tests can replay recorded output. Failures are
 /// `PROCESS_FAILED` (with simctl's message) or `TIMEOUT`.
-public struct SimctlLifecycle<Runner: ProcessRunning>: DeviceLifecycle {
-  public let runner: Runner
+public struct SimctlLifecycle: DeviceLifecycle {
+  public let runner: any ProcessRunning
   /// Default timeout for quick commands.
   public let timeout: Duration
   /// Budget for `bootstatus -b` (a cold boot after a runtime update can take minutes).
@@ -17,7 +17,7 @@ public struct SimctlLifecycle<Runner: ProcessRunning>: DeviceLifecycle {
   public let crashReportsDirectory: URL
 
   public init(
-    runner: Runner,
+    runner: some ProcessRunning = ProcessRunner(),
     timeout: Duration = .seconds(60),
     bootTimeout: Duration = .seconds(300),
     crashReportsDirectory: URL = .hostCrashReports
@@ -115,12 +115,6 @@ public struct SimctlLifecycle<Runner: ProcessRunning>: DeviceLifecycle {
       timeout: timeout ?? self.timeout,
       check: check
     )
-  }
-}
-
-extension SimctlLifecycle where Runner == ProcessRunner {
-  public init(timeout: Duration = .seconds(60), bootTimeout: Duration = .seconds(300)) {
-    self.init(runner: ProcessRunner(), timeout: timeout, bootTimeout: bootTimeout)
   }
 }
 

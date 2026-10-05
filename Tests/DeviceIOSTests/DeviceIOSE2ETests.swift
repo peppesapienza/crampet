@@ -153,7 +153,7 @@ struct DeviceIOSE2ETests {
   /// Launches the crash variant and taps Settings › About (UIKit), which crashes the app. Returns
   /// when the crash happened.
   private func crashInAbout(
-    device: DeviceID, product: DriverBuild<ProcessRunner>.Product, runner: ProcessRunner
+    device: DeviceID, product: DriverBuild.Product, runner: ProcessRunner
   ) async throws -> ContinuousClock.Instant {
     try await SimctlLifecycle(runner: runner).launch(
       Self.appID, on: device,

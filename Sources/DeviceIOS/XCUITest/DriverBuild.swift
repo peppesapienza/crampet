@@ -18,7 +18,7 @@ import Foundation
 /// Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself), and
 /// it is moved into place atomically, so a crashed or concurrent build never leaves a half-written
 /// entry.
-public struct DriverBuild<Runner: ProcessRunning>: Sendable {
+public struct DriverBuild: Sendable {
   public struct Product: Hashable, Sendable {
     public let xctestrun: URL
     public let cacheKey: String
@@ -29,7 +29,7 @@ public struct DriverBuild<Runner: ProcessRunning>: Sendable {
   /// Repo-shaped root containing `drivers/ios` and `Sources/Driver` (and `Package.swift`).
   public let sourceRoot: URL
   public let cacheRoot: URL
-  public let runner: Runner
+  public let runner: any ProcessRunning
   public let timeout: Duration
 
   /// `~/Library/Application Support/Crampet/drivers/ios`.
@@ -41,7 +41,7 @@ public struct DriverBuild<Runner: ProcessRunning>: Sendable {
   public init(
     sourceRoot: URL,
     cacheRoot: URL = defaultCacheRoot,
-    runner: Runner,
+    runner: some ProcessRunning = ProcessRunner(),
     timeout: Duration = .seconds(1200)
   ) {
     self.sourceRoot = sourceRoot
@@ -158,15 +158,6 @@ public struct DriverBuild<Runner: ProcessRunning>: Sendable {
     return names.filter { $0.hasSuffix(".xctestrun") }.sorted().first.map {
       products.appending(path: $0)
     }
-  }
-}
-
-extension DriverBuild where Runner == ProcessRunner {
-  public init(
-    sourceRoot: URL, cacheRoot: URL = defaultCacheRoot, timeout: Duration = .seconds(1200)
-  ) {
-    self.init(
-      sourceRoot: sourceRoot, cacheRoot: cacheRoot, runner: ProcessRunner(), timeout: timeout)
   }
 }
 

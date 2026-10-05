@@ -115,11 +115,17 @@ docs/                            design docs + ADRs (docs/adr/)
   `DriverRouter`, whose handlers drive XCTest on the main thread).
 - `let` by default; `var` only when mutation is actually needed. Wire types and other value types use `public let`;
   types with builder-style modifiers (copy-and-modify, e.g. `ElementQuery`) use `public private(set) var`.
-- Prefer static types; erase on purpose. Parameters and opaque returns use `some P`; a type whose dependency is fixed
-  for the instance's lifetime is generic over it (`SimctlLifecycle<Runner: ProcessRunning>`, with a constrained
-  `extension … where Runner == ProcessRunner` for the default init). Use `any P` only at real erasure points:
-  heterogeneous collections, values chosen at runtime (e.g. `Engine` holding `any DeviceLifecycle`), returns whose
-  concrete type varies, and signatures the standard library fixes (`any Error`, `any Decoder`).
+- Prefer static types; erase on purpose. Parameters and opaque returns use `some P`. Use `any P` only at real
+  erasure points: heterogeneous collections, values chosen at runtime (e.g. `Engine` holding `any DeviceLifecycle`),
+  returns whose concrete type varies, signatures the standard library fixes (`any Error`, `any Decoder`), and stored
+  dependencies that are injected.
+  - A stored dependency that's faked in tests or differs per platform (a process runner, a `UIDriver`) is taken as
+    `some P` and stored as `any P`, defaulting to the real one where the module has it:
+    `init(runner: some ProcessRunning = ProcessRunner())` with `let runner: any ProcessRunning` (see
+    `SimctlLifecycle`, `DeviceSession`).
+  - Don't make the type generic over it. The parameter would spread into every annotation, need a constrained
+    extension for the default init, and make nested types per-instantiation (`DriverBuild<ProcessRunner>.Product`).
+    Make a type generic only when its callers use the concrete type.
 - Behaviour lives on the type it's about: prefer methods, computed properties, conversion initializers
   (`DeviceState(simctl:)`), `description` and extensions (including on collections, `extension [DeviceInfo]`) over
   static or free helpers that take the value as their first argument. Adapter-specific extensions on domain or

@@ -14,7 +14,7 @@ import Foundation
 ///
 /// The simulator must be booted. Calls are serialised by the actor, but `start()` and `stop()`
 /// suspend, so callers shouldn't race them against each other.
-public actor DriverProcess<Runner: ProcessRunning> {
+public actor DriverProcess {
   public enum State: Hashable, Sendable {
     case idle
     case starting
@@ -28,7 +28,7 @@ public actor DriverProcess<Runner: ProcessRunning> {
   public nonisolated let device: DeviceID
   public nonisolated let log: URL
   public nonisolated let startTimeout: Duration
-  private let runner: Runner
+  private let runner: any ProcessRunning
   private let pollInterval: Duration
 
   public private(set) var state = State.idle
@@ -47,7 +47,7 @@ public actor DriverProcess<Runner: ProcessRunning> {
     xctestrun: URL,
     device: DeviceID,
     log: URL,
-    runner: Runner,
+    runner: some ProcessRunning = ProcessRunner(),
     startTimeout: Duration = .seconds(60),
     pollInterval: Duration = .milliseconds(250)
   ) {
@@ -219,20 +219,6 @@ public actor DriverProcess<Runner: ProcessRunning> {
   private static func randomToken() -> String {
     var generator = SystemRandomNumberGenerator()
     return (0..<4).map { _ in String(generator.next() as UInt64, radix: 16) }.joined()
-  }
-}
-
-extension DriverProcess where Runner == ProcessRunner {
-  public init(
-    xctestrun: URL,
-    device: DeviceID,
-    log: URL,
-    startTimeout: Duration = .seconds(60),
-    pollInterval: Duration = .milliseconds(250)
-  ) {
-    self.init(
-      xctestrun: xctestrun, device: device, log: log, runner: ProcessRunner(),
-      startTimeout: startTimeout, pollInterval: pollInterval)
   }
 }
 

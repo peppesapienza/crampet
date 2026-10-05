@@ -44,7 +44,7 @@ protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (Crampet
 }
 
 /// What the rest of Crampet uses: refs, identity queries, actions with an effect check. Built in S5.
-actor DeviceSession<Driver: UIDriver> {
+actor DeviceSession {                                     // init(appID:driver: some UIDriver, …), stored as any UIDriver
   struct ActionReport { let outcome: ActionOutcome?; let changed: Bool; let snapshot: Snapshot }
   var latest: Snapshot? { get }                            // the screen refs resolve against
   func observe() async throws -> Snapshot                  // new snapshot, session refs; becomes `latest`

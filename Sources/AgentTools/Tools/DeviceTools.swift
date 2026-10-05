@@ -9,11 +9,11 @@ import Synchronization
 /// Actions return the screen they settled on, with fresh refs, so the agent doesn't need an
 /// `observe` after each one. Refusals (a stale ref, `TARGET_NOT_FOUND`, `TARGET_AMBIGUOUS`,
 /// `TARGET_MOVED`, `TARGET_NOT_HITTABLE`…) come back as error results the agent can recover from.
-public final class DeviceTools<Driver: UIDriver>: Sendable {
-  public let session: DeviceSession<Driver>
+public final class DeviceTools: Sendable {
+  public let session: DeviceSession
   private let summary = Mutex<String?>(nil)
 
-  public init(session: DeviceSession<Driver>) {
+  public init(session: DeviceSession) {
     self.session = session
   }
 
@@ -88,7 +88,7 @@ public final class DeviceTools<Driver: UIDriver>: Sendable {
     ]
   }
 
-  private static func describe(_ report: DeviceSession<Driver>.ActionReport) -> String {
+  private static func describe(_ report: DeviceSession.ActionReport) -> String {
     let view = report.snapshot.agentView().description
     return report.changed
       ? "The screen changed:\n\(view)"

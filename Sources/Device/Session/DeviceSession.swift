@@ -17,7 +17,7 @@ import Foundation
 ///   can't interleave their snapshots and refs. A queued action resolves its ref against the
 ///   screen at its turn, so one planned on an earlier screen gets a stale-ref error rather than a
 ///   different element. Cancelling a waiting call removes it from the queue without running it.
-public actor DeviceSession<Driver: UIDriver> {
+public actor DeviceSession {
   /// What an action did, and the screen after it.
   public struct ActionReport: Sendable {
     public let outcome: ActionOutcome?
@@ -28,7 +28,7 @@ public actor DeviceSession<Driver: UIDriver> {
   }
 
   public nonisolated let appID: String
-  private let driver: Driver
+  private let driver: any UIDriver
   private let actionTimeout: Duration
   private let settleTimeout: Duration
   private let pollInterval: Duration
@@ -45,7 +45,7 @@ public actor DeviceSession<Driver: UIDriver> {
   ///   - actionTimeout: How long the driver may wait for an element to be actionable.
   ///   - settleTimeout: How long to wait for the screen to change and settle after an action.
   public init(
-    appID: String, driver: Driver, actionTimeout: Duration = .seconds(3),
+    appID: String, driver: some UIDriver, actionTimeout: Duration = .seconds(3),
     settleTimeout: Duration = .seconds(3), pollInterval: Duration = .milliseconds(250)
   ) {
     self.appID = appID
