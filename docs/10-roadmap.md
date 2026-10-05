@@ -8,16 +8,18 @@ Each milestone ends with something runnable. The order retires the biggest risks
 The Mac UI comes after the engine is proven via the CLI.
 
 ## M0 — Spikes (throwaway code in `spikes/`, findings in `docs/spikes/NN-name.md`)
-- [ ] **S0 Fixture app.** Built out (2026-10-02) except a custom in-app alert; variants are a `-crampetVariant` launch
-  argument rather than a build flag. Also: `-crampetSkipLogin`, `-crampetDisableAnimations`, a toast over "Done" and a
-  Layout shift screen for the wrong-target tests. Scope:
+- [x] **S0 Fixture app.** Built out 2026-10-02; the custom in-app alert ("Delete card?" on the single-use card
+  screen) followed on 2026-10-05, E2E-tested through the driver's `alert` command. A SwiftUI alert sits in the app's
+  own tree, not on a system surface ([S1 findings](spikes/01-driver.md#in-app-alerts-2026-10-05)). Variants are a
+  `-crampetVariant` launch argument rather than a build flag. Also: `-crampetSkipLogin`, `-crampetDisableAnimations`,
+  a toast over "Done" and a Layout shift screen for the wrong-target tests. Scope:
   - login with a `-crampetTestMode` bypass, a tab bar, and a scrolling list;
   - a modal, a system permission prompt, and a custom alert;
   - text + secure fields, a web view, and one UIKit screen;
   - a build flag that produces "drift variants" (renamed ids, moved buttons, a new interstitial) and "bug variants".
 - [x] **S1 Driver skeleton.** Done 2026-10-02 ([findings](spikes/01-driver.md)): all targets met except the 250 ms tap
-  (~450–600 ms; XCTest's idle wait, accepted in D4); zero wrong-target taps; fallback rate 0%. Go/no-go on ADR-0002 is
-  the owner's call. Original scope: `drivers/ios/CrampetDriver.xcodeproj` exists, and its placeholder `testServe()` runs on the simulator. Link `CrampetDriver`, then build XCUITest `testServe()` with an `NWListener` HTTP server; `health`, `snapshot`, `act` (identity re-resolution + element API + resolved-frame fallback), `alert`.
+  (~450–600 ms; XCTest's idle wait, accepted in D4); zero wrong-target taps; fallback rate 0%. ADR-0002: **go**
+  (owner, 2026-10-05). Original scope: `drivers/ios/CrampetDriver.xcodeproj` exists, and its placeholder `testServe()` runs on the simulator. Link `CrampetDriver`, then build XCUITest `testServe()` with an `NWListener` HTTP server; `health`, `snapshot`, `act` (identity re-resolution + element API + resolved-frame fallback), `alert`.
   Measure:
   - cold start, snapshot latency and tap round-trip;
   - SwiftUI attribute fidelity (identifier/label/value/frames);
@@ -50,7 +52,9 @@ The Mac UI comes after the engine is proven via the CLI.
 Exit: go/no-go on ADR-0002 (driver), ADR-0007 (Claude Code backend) and the MCP transport; record numbers in the spike docs.
 - ADR-0007: **go** (S4 + S5).
 - MCP transport: **in-process HTTP** (O2 closed in S4).
-- ADR-0002: the owner's call (S1).
+- ADR-0002: **go** (owner, 2026-10-05; S1 + S5).
+
+**M0 is complete (2026-10-05).**
 
 ## M1 — Core skeleton, driver, deterministic runner, CLI
 - Repo hygiene: `CONTRIBUTING.md`, GitHub Actions (macOS: build, unit tests, `swift format lint`; Linux: build of Linux-safe modules).

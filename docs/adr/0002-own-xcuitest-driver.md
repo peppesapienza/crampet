@@ -32,3 +32,11 @@ accessibility identifiers, reliable input, system alerts, and a path to real dev
 ## Validation
 S1 targets: snapshot < 300 ms, tap < 150 ms, cold start < 20 s, identifiers visible for SwiftUI controls, alerts
 reachable via SpringBoard, and secure-field typing works.
+
+**Result: go** (2026-10-05, owner decision). All S1 targets were met except the tap, accepted in D4:
+- [S1](../spikes/01-driver.md): cold start 12.2 s, snapshot median 52 ms, identifiers visible, SpringBoard alerts and
+  secure-field typing work. A tap takes ~450–600 ms with animations off, because XCTest waits for the app to go idle;
+  D4 accepts that floor rather than use private API. Zero wrong-target taps under an overlay and a layout shift;
+  coordinate fallback rate 0%.
+- [S5](../spikes/05-agent-loop.md): the Operator's 15/15 runs drove the fixture through the driver with no wrong
+  targets and no driver refusals.

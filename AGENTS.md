@@ -17,16 +17,19 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Current state (update this section as it changes)
 
-- **Phase: M0 spikes (2026-09-29).** Everything builds; most modules are still empty shells.
-  Real code so far: `CrampetError` (Primitives), the `Driver` module (wire API + driver-side server), CrampetDriver
-  slice 1 (`health`, `snapshot`, `act(.tap)`), the fixture app, and spike S1 ([docs/spikes/01-driver.md](docs/spikes/01-driver.md)).
+- **Phase: M0 done (2026-10-05).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
+  findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
+  Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools` and
+  `Agents`; the other modules are still empty shells.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
-  - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: built out for the spikes.
+  - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
+    an in-app alert ("Delete card?").
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): the fixture's custom alert
-  (S0); S1–S5 are done. Then M1. ADR-0002's go/no-go is the owner's call.
+- Next step: milestone **M1** in [docs/10-roadmap.md](docs/10-roadmap.md): repo hygiene and CI, `Flows`, `Execution`
+  (`Runner`, `SelectorMatcher`), `Projects`, `Persistence`, `Secrets`, `Engine` run sessions and the CLI
+  (`doctor | init | inspect | build | run`). Exit: hand-written fixture flows run green 20/20 from the CLI.
 
 ## Architecture in one paragraph
 

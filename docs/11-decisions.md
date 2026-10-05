@@ -9,7 +9,7 @@ Decisions the owner made. Don't reopen them without asking. Structural ones are 
 | D0 | Implementation language | **All Swift.** No Node, no TS sidecar | One SwiftPM package linked by app + CLI; own device driver; LLM via Claude Code CLI | [0001](adr/0001-all-swift-core.md) |
 | Q1 | Audience | **Open source, with a possible commercial side later** (open-core) | Public-quality docs, contributor setup, attribution for anything borrowed; commercial features plug in behind protocols | [0009](adr/0009-mit-open-core.md) |
 | Q1b | Licence | **MIT** | Permissive; compatible with reading or borrowing MIT code (agent-device, AXe) with attribution | [0009](adr/0009-mit-open-core.md) |
-| Q2 | First iOS UI backend | **Own XCUITest runner (CrampetDriver)** | Public APIs, real devices possible later, significant edge-case work (see 05) | [0002](adr/0002-own-xcuitest-driver.md) |
+| Q2 | First iOS UI backend | **Own XCUITest runner (CrampetDriver)** | Public APIs, real devices possible later, significant edge-case work (see 05). Confirmed after S1/S5: go (2026-10-05) | [0002](adr/0002-own-xcuitest-driver.md) |
 | Q3 | LLM access | **Claude Code CLI (`claude --bare -p`) + API key**, behind `AgentBackend` | Device tools via Crampet's MCP endpoint; subscription login not used; phase-2 code agent comes almost free | [0007](adr/0007-claude-code-agent-backend.md) |
 | Q4 | Maestro compatibility | **Export-only** | Own Flow IR is canonical; strict, lossy-documented exporter; no import | [0003](adr/0003-own-flow-ir-maestro-export.md) |
 | Q5 | CI heal mode default | **`propose`** | CI fails on the original failure; proposals are artifacts; `auto` is opt-in | [0005](adr/0005-healing-produces-proposals.md) |

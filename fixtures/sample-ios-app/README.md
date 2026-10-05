@@ -36,6 +36,7 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 | Pay | list of 30 rows, filler rows **no id**; row "Single-use card" **no id** (row 27, off-screen on an iPhone 17) |
 | Card explainer (sheet, first visit per launch) | text "Single-use cards expire after one purchase" (no id); button "Got it" **no id** |
 | Single-use card | button "Generate card" `suc.generate` → 2 s progress → text "•••• •••• •••• 4242" `suc.cardNumber`, button "Done" `suc.done` |
+| Delete card (alert) | button "Delete card" `suc.delete` (under the card) → alert "Delete card?", message "The card number stops working right away.", buttons "Cancel" `suc.deleteCancel` and "Delete" `suc.deleteConfirm` (destructive); "Delete" replaces the card with text "Card deleted" `suc.deleted` |
 | Toast | text "Card created" `toast.message`: appears 0.5 s after the card, covers "Done" for 3 s |
 | Settings | switch "Notifications" `settings.notifications`; rows "About (UIKit)" and "Help (Web)" **no id**; button "Sign out" `settings.signOut` |
 | About (UIKit) | `UILabel` "Built with UIKit" `uikit.label`; `UIButton` "Tap me" `uikit.button` (sets the label to "Tapped") |
@@ -52,6 +53,7 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 | Pay | **Scrolling** a lazy list: the target row isn't in the tree until scrolled near it |
 | Card explainer | **Optional step**: a one-time sheet that only appears on the first visit per launch |
 | Single-use card | Slow async action (2 s), then a **toast that overlaps "Done"** and swallows taps (wrong-target test) |
+| Delete card | **In-app alert** (SwiftUI `.alert`): drawn by the app, so it sits in the app's own tree, not SpringBoard's |
 | Settings → Notifications | **System permission alert** (SpringBoard), shown only while the status is not determined |
 | About (UIKit) | **UIKit** accessibility inside SwiftUI navigation |
 | Help (Web) | **Web view** content (no identifiers, only web accessibility) |

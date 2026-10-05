@@ -58,7 +58,9 @@ Guards live in the tool layer, not the prompt:
   unmistakably the same (unique identity without an index, within 24 pt of where it was), so batched actions on
   untouched elements work (D10); any other ref is stale and refused.
 - Device calls run one at a time, first come first served (D11), so a batch sent concurrently can't interleave.
-- System surfaces (SpringBoard alerts) can't be tapped by ref; `handle_alert` (M2) will handle them.
+- System surfaces (SpringBoard alerts) can't be tapped by ref; `handle_alert` (M2) will handle them. An app's own
+  alerts (SwiftUI `.alert`) are in the app's tree, so their buttons have refs like any other element
+  ([S1](spikes/01-driver.md#in-app-alerts-2026-10-05)).
 - Taps on elements matching `dangerousLabels` are refused, and the agent is told to `ask_user`.
 - Inputs are schema-validated.
 - Budgets are enforced (see below).
