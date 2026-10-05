@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spike S5: the Operator signs in to the fixture app and opens Settings, through Crampet's device
-# tools (MCP) and ClaudeCodeBackend, on a simulator.
+# tools (MCP) and ClaudeCodeCLI, on a simulator.
 #
 #   spikes/05-agent-loop/run.sh                          # 5 runs on the Operator's default model (Sonnet)
 #   spikes/05-agent-loop/run.sh --runs 3 --model claude-haiku-4-5

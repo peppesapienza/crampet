@@ -75,19 +75,19 @@ struct AgentLoopSpike {
   /// The Claude Code backend: an API key if set, else the Claude login of Crampet's config
   /// directory (or, with `userConfig`, of the user's own `~/.claude`); `nil` (after saying how to
   /// sign in) when there's neither.
-  static func backend(userConfig: Bool) async throws -> ClaudeCodeBackend<ProcessRunner>? {
-    guard let executable = ClaudeCodeConfiguration.findExecutable() else {
+  static func backend(userConfig: Bool) async throws -> ClaudeCodeCLI? {
+    guard let executable = ClaudeCodeCLI.Configuration.findExecutable() else {
       narrate("✘ claude not found")
       return nil
     }
     let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"]
-    let backend = ClaudeCodeBackend(
-      configuration: ClaudeCodeConfiguration(
+    let backend = ClaudeCodeCLI(
+      configuration: ClaudeCodeCLI.Configuration(
         executable: executable,
-        configDirectory: userConfig ? nil : ClaudeCodeConfiguration.defaultConfigDirectory,
+        configDirectory: userConfig ? nil : ClaudeCodeCLI.Configuration.defaultConfigDirectory,
         authentication: key.map { .apiKey($0) } ?? .claudeLogin))
     if key == nil {
-      let login = try await backend.login()
+      let login = try await backend.loginStatus()
       guard login.isLoggedIn else {
         narrate(
           "✘ No ANTHROPIC_API_KEY and no Claude login. Sign in once, then run again:\n    "
@@ -95,7 +95,7 @@ struct AgentLoopSpike {
         return nil
       }
       narrate(
-        "▸ Using the \(login.method) login of "
+        "▸ Using the \(login.method?.rawValue ?? "unknown") login of "
           + (userConfig
             ? "your own ~/.claude (plugins, hooks and CLAUDE.md apply)"
             : "Crampet's config directory"))
@@ -143,7 +143,7 @@ struct Options {
       return arguments[index + 1]
     }
     deviceName = value("--device-name") ?? "iPhone 17"
-    model = value("--model") ?? AgentRole.operator.defaultModel
+    model = value("--model") ?? AgentRole.operator.defaultModel.rawValue
     runs = value("--runs").flatMap(Int.init) ?? 5
     headless = arguments.contains("--headless")
     userConfig = arguments.contains("--user-config")

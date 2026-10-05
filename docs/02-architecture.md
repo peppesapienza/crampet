@@ -12,7 +12,7 @@ flowchart LR
     ENG --> AUTH[Authoring<br/>Synthesizer · agent ports]
     ENG --> EXE[Execution<br/>Runner · SelectorMatcher]
     ENG --> HEAL[Healing<br/>triage · invariants · proposals]
-    ENG --> AGT[Agents<br/>ClaudeCodeBackend · roles]
+    ENG --> AGT[Agents<br/>ClaudeCodeCLI · roles]
     ENG --> TOOLS[AgentTools<br/>device tools · HTTP on 127.0.0.1]
     ENG --> PER[Persistence<br/>GRDB · artifacts · event logs]
     ENG --> SEC[Secrets<br/>Keychain / env]
@@ -62,7 +62,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Supporting | `Device` | `CrampetDevice` | `ElementNode`, `Snapshot` + its agent view, `ElementQuery`, `ElementTarget`, `ElementAction`, `ElementFingerprint`, `InteractionTrace`, `DeviceCapabilities`; ports `DeviceLifecycle`, `UIDriver`; `DeviceSession` (ref allocation, waits, effect checks) | Primitives |
 | Published language | `Driver` | `CrampetDriver` | `API/`: `Codable` types of the driver HTTP API, shared with the on-device CrampetDriver (and mirrored by a future Kotlin driver). `Server/`: `DriverRouter`, served through `CrampetHTTP`, linked only by `drivers/ios` | Primitives, HTTP |
 | Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers | Primitives, Device, Driver, Processes |
-| Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeBackend` (spawns `claude --bare -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
+| Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
 | Adapter | `Persistence` | `CrampetPersistence` | GRDB repositories implementing `FlowRepository` / `RunRepository` / `ProposalRepository`, artifact store, NDJSON event logs. Single writer | Primitives, Flows, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `KeychainSecretProvider` (macOS), `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), implementing `Projects.SecretProvider` | Primitives, Projects |
@@ -158,7 +158,7 @@ External runtime dependencies:
 | Dependency | Role | Risk / mitigation |
 |---|---|---|
 | Xcode (`xcodebuild`, `simctl`, XCTest) | Build app under test, build/launch driver, simulator lifecycle | Standard; `doctor` checks versions; driver rebuilt per Xcode version |
-| Claude Code CLI (`claude`) | Agent runtime (authoring, heal, phase 2) | Not needed for deterministic runs. Min version + capability check in `doctor`; stream-json parsing isolated in `ClaudeCodeBackend` |
+| Claude Code CLI (`claude`) | Agent runtime (authoring, heal, phase 2) | Not needed for deterministic runs. Min version + capability check in `doctor`; stream-json parsing isolated in `ClaudeCodeCLI` |
 | Anthropic API key (or Bedrock/Vertex creds), or the user's own Claude login | Auth for Claude Code | API key: Keychain in app, env in CI (`--bare`). Claude login: made once with `claude auth login` in Crampet's `CLAUDE_CONFIG_DIR`; Claude Code keeps the token, Crampet never sees it ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)) |
 
 SwiftPM dependencies: swift-argument-parser, Yams, GRDB, MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO
@@ -201,7 +201,7 @@ State machines: [03-domain-model](03-domain-model.md). Healing policy: [07-heali
 ```mermaid
 sequenceDiagram
   participant E as Engine
-  participant A as Agents (ClaudeCodeBackend)
+  participant A as Agents (ClaudeCodeCLI)
   participant C as claude (child process)
   participant M as AgentTools (in-process HTTP)
   participant D as Device (DeviceSession)

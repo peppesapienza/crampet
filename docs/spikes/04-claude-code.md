@@ -14,7 +14,7 @@ against the subscription).
 - `claude` connects to Crampet's in-process MCP endpoint with no built-in tools, isolated from the user's own setup.
 - Every scenario ran on the user's own Claude login. The API-key path (`--bare`) has only run `connect`, without a
   key; run the spike once with `ANTHROPIC_API_KEY` before relying on it.
-- stream-json, `--json-schema`, `--resume`, SIGINT and both budget flags behave as `ClaudeCodeBackend` expects.
+- stream-json, `--json-schema`, `--resume`, SIGINT and both budget flags behave as `ClaudeCodeCLI` expects.
 - This settles O2, ADR-0011 and ADR-0012.
 - Recommendation: `--system-prompt` (replace), for control; see finding 12.
 - ADR-0007's go/no-go waits for S5.
@@ -30,12 +30,12 @@ Real code, not throwaway:
   on the SDK's `StatelessHTTPServerTransport`. `AgentTool` pairs a JSON Schema with typed Swift code; thrown errors
   become error results the agent sees.
 - **`Agents`**:
-  - `ClaudeCodeBackend` runs one `claude -p` per turn and decodes stream-json into `ClaudeCodeEvent`s. Cancelling the
+  - `ClaudeCodeCLI` runs one `claude -p` per turn and decodes stream-json into `ClaudeCodeEvent`s. Cancelling the
     task sends SIGINT, keeps the final result, and sends SIGTERM after a grace period.
-  - `ClaudeCodeTurn` builds the arguments.
-  - `ClaudeCodeConfiguration` holds the executable, Crampet's `CLAUDE_CONFIG_DIR`, the authentication (`.api` or
+  - `ClaudeCodeCLI.Turn` builds the arguments.
+  - `ClaudeCodeCLI.Configuration` holds the executable, Crampet's `CLAUDE_CONFIG_DIR`, the authentication (`.api` or
     `.claudeLogin`) and the environment allow-list.
-  - `ClaudeCodeBackend.login()` reads `claude auth status`.
+  - `ClaudeCodeCLI.loginStatus()` reads `claude auth status`.
 - **Harness** `spikes/04-claude-code`: placeholder `observe`/`tap`/`finish` tools over a two-screen app, and nine scenarios: `connect`,
   `operator`, `append-system-prompt`, `builtins-denied`, `structured`, `resume`, `interrupt`, `max-turns`,
   `max-budget`.
@@ -63,12 +63,12 @@ Real code, not throwaway:
 ## Findings
 1. **`--bare` doesn't keep the user's setup out.** In 2.1.288 it skips hooks (from settings and plugins), LSP,
    CLAUDE.md discovery, auto-memory and keychain reads. It still loads the user's plugins, skills and agents: a
-   marketplace hooks plugin showed up in `system/init`. **Decision:** `ClaudeCodeBackend` always sets `CLAUDE_CONFIG_DIR`
+   marketplace hooks plugin showed up in `system/init`. **Decision:** `ClaudeCodeCLI` always sets `CLAUDE_CONFIG_DIR`
    to a Crampet-owned directory (`~/Library/Application Support/Crampet/claude`; in CI, a workspace directory). With it
    only Claude Code's built-ins remain, and transcripts land at `<config>/projects/<cwd-slug>/<session-id>.jsonl`.
 2. **The environment must not be inherited.** A `claude` started by a process that itself runs under Claude Code
    inherits its `ANTHROPIC_BASE_URL` (the host's API proxy), messaging socket and token, account and session ids, and
-   `CLAUDECODE`. `ClaudeCodeBackend` passes only an allow-list (`PATH`, `HOME`, `TMPDIR`, user, shell, locale, proxy
+   `CLAUDECODE`. `ClaudeCodeCLI` passes only an allow-list (`PATH`, `HOME`, `TMPDIR`, user, shell, locale, proxy
    and CA variables) plus the credentials and `CLAUDE_CONFIG_DIR`.
 3. **Without closed stdin, `claude -p` waits 3 s and prints a warning on stdout**, inside the JSON stream.
    `startStreaming` gives the child no stdin, and the decoder tolerates non-JSON lines (`.other`).
@@ -77,14 +77,14 @@ Real code, not throwaway:
 5. **The bearer token stays off the command line.** The MCP config is written to a 0600 file in the session's working
    directory and passed by path.
 6. **Auth failures are results, not crashes.** No credentials gives a normal `result` with `is_error: true`,
-   `terminal_reason: api_error` and "Not logged in · Please run /login", exit status 0. `ClaudeCodeBackend` returns it,
+   `terminal_reason: api_error` and "Not logged in · Please run /login", exit status 0. `ClaudeCodeCLI` returns it,
    and callers check `isError`.
 7. **Split stream-json on LF only.** JSON allows unescaped U+2028/U+2029 in strings, and swift-subprocess's default
    `.lineBreaks` splits on them.
 8. **A Claude login belongs to one config directory.** With Crampet's `CLAUDE_CONFIG_DIR`, `claude auth status` says
    `loggedIn: false` even when `~/.claude` is signed in through claude.ai, because Claude Code keys its Keychain entry
    to the directory. `--bare` never reads OAuth. Hence ADR-0012: the user signs in once with
-   `ClaudeCodeConfiguration.loginCommand` (Anthropic's own flow), turns run without `--bare`, and isolation still holds
+   `ClaudeCodeCLI.Configuration.loginCommand` (Anthropic's own flow), turns run without `--bare`, and isolation still holds
    (row 4 above). We dropped `claude setup-token`: it would make Crampet hold a subscription token, which Anthropic's
    terms rule out.
 9. **`system/init` carries what `doctor` needs**: `claude_code_version`, `capabilities` (e.g. `interrupt_receipt_v1`,
@@ -103,7 +103,7 @@ Real code, not throwaway:
       coding assistant with tools our roles don't have, which can also change between Claude Code versions.
       Reproducible evals need that.
     - Revisit the cost in S5 with the real Operator prompt, the full tool set and the default model (Opus). The choice
-      is one enum case (`ClaudeCodeTurn.SystemPrompt`).
+      is one enum case (`ClaudeCodeCLI.Turn.SystemPrompt`).
     - Structured roles too: without a system prompt, `structured` paid a 7.5k-token cache write for the default prompt.
 
 ## Decisions taken in S4
@@ -118,5 +118,5 @@ Real code, not throwaway:
 ## Next
 - S5: the Operator on the fixture through real device tools, on the default model. Measure turns, $, wall-clock and
   failure modes; check prompt caching with the real `--system-prompt`; then go/no-go on ADR-0007.
-- M1 `doctor`: `ClaudeCodeBackend.login()` plus `system/init` checks (version, capabilities, MCP connected), and the
+- M1 `doctor`: `ClaudeCodeCLI.loginStatus()` plus `system/init` checks (version, capabilities, MCP connected), and the
   sign-in command when there's no API key and no login.

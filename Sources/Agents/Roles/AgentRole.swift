@@ -10,7 +10,7 @@ public enum AgentRole: String, Sendable, CaseIterable {
   /// The model a role runs on unless the project's config says otherwise (docs/06-agents.md §4):
   /// Sonnet, which in spike S5 completed the Operator task as reliably as Haiku, faster and for
   /// less (almost all of its input came from the prompt cache).
-  public var defaultModel: String {
+  public var defaultModel: ClaudeModel {
     switch self {
     case .operator: "claude-sonnet-5-5"
     }

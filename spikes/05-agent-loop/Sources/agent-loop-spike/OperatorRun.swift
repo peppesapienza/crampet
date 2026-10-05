@@ -12,7 +12,7 @@ import Synchronization
 struct OperatorRun {
   let number: Int
   let client: DriverClient
-  let backend: ClaudeCodeBackend<ProcessRunner>
+  let backend: ClaudeCodeCLI
   let model: String
   let output: URL
 
@@ -23,8 +23,8 @@ struct OperatorRun {
     let server = AgentToolServer()
     let endpoint = try await server.openSession(try tools.tools())
 
-    let turn = ClaudeCodeTurn(
-      prompt: AgentLoopSpike.task, model: model,
+    let turn = ClaudeCodeCLI.Turn(
+      prompt: AgentLoopSpike.task, model: ClaudeModel(rawValue: model),
       systemPrompt: .replacing(try AgentRole.operator.systemPrompt()),
       mcpServer: .init(url: endpoint.url, token: endpoint.token), maxBudgetUSD: 2, maxTurns: 40,
       workingDirectory: output.appending(path: "work/run-\(number)", directoryHint: .isDirectory))
@@ -138,7 +138,7 @@ struct RunResult {
         "## Run \(run.number) \(run.passed ? "✅" : "❌")", "",
         "- Tool calls: \(run.toolCalls.joined(separator: " → "))",
         "- finish: \(run.finishSummary ?? "never called")",
-        "- Result: \(run.claude.map { "\($0.subtype ?? "?"), isError \($0.isError)" } ?? "none")"
+        "- Result: \(run.claude.map { "\($0.subtype?.rawValue ?? "?"), isError \($0.isError)" } ?? "none")"
           + (run.error.map { " · error: \($0)" } ?? ""),
       ]
       lines += run.toolErrors.map {

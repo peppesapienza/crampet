@@ -28,7 +28,7 @@ Real code in the modules (M1/M2 pieces brought forward):
 - **`AgentTools`**: **`DeviceTools`**: `observe`, `tap`, `fill`, `hide_keyboard`, `finish`.
 - **`Agents`**:
   - `AgentRole.operator`, with its system prompt (`Prompts/operator.md`, sent with `--system-prompt`) and default model.
-  - `ClaudeCodeConfiguration.configDirectory` can be `nil`, which runs on the user's own `~/.claude`. That's for
+  - `ClaudeCodeCLI.Configuration.configDirectory` can be `nil`, which runs on the user's own `~/.claude`. That's for
     experiments only.
 
 ## Results

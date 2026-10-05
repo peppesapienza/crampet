@@ -7,7 +7,7 @@ other languages by running `claude -p` as a subprocess. Device agents need a clo
 capture, secret indirection and guards. The phase-2 code agent needs repository read/search/edit.
 
 ## Decision
-- `AgentBackend` protocol, v1 implementation `ClaudeCodeBackend`: spawn
+- `AgentBackend` protocol, v1 implementation `ClaudeCodeCLI`: spawn
   `claude --bare -p … --output-format stream-json` (or `json --json-schema` for structured roles), with `--resume`
   for multi-turn.
 - Device tools are served by `AgentTools` (module `CrampetAgentTools`) (in-process streamable HTTP on 127.0.0.1 with a per-session token), passed

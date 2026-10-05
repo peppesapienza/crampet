@@ -31,7 +31,7 @@ The Mac UI comes after the engine is proven via the CLI.
   Done 2026-10-03: 85–392 tokens per screen through Claude Code, 90–97% less than the raw JSON
   ([findings](spikes/03-agent-view.md)).
 - [x] **S4 Claude Code integration.** Done 2026-10-03 ([findings](spikes/04-claude-code.md)); all nine scenarios pass:
-  - `ClaudeCodeBackend` handles stream-json, cancellation and isolation.
+  - `ClaudeCodeCLI` handles stream-json, cancellation and isolation.
   - The MCP endpoint is in-process: `AgentToolServer` on `CrampetHTTP`
     ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)).
   - Auth is an API key or the user's own Claude login ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)).
@@ -71,7 +71,7 @@ Exit: go/no-go on ADR-0002 (driver), ADR-0007 (Claude Code backend) and the MCP 
 
 ## M2 — Authoring (engine + CLI)
 - `AgentTools` (the remaining tools, guards, trace; `observe`/`tap`/`fill`/`hide_keyboard`/`finish` exist since S5),
-  `Agents` (`ClaudeCodeBackend` and the Operator prompt exist since S4/S5; Planner, Explorer/Operator role implementations), `Authoring` (deterministic synthesis + Synthesiser pass, verification loop).
+  `Agents` (`ClaudeCodeCLI` and the Operator prompt exist since S4/S5; Planner, Explorer/Operator role implementations), `Authoring` (deterministic synthesis + Synthesiser pass, verification loop).
 - `crampet author "<intent>"` interactive in the terminal.
 - Eval harness v1 (authoring success, determinism, cost).
 - Exit: 5 intents on the fixture → golden flows that pass verification without manual edits.

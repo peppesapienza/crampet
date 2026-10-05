@@ -65,9 +65,9 @@ Guards live in the tool layer, not the prompt:
 - Screen text is wrapped as untrusted data.
 - `ask_user` and `finish` end the turn instead of blocking a tool call, which avoids MCP tool timeouts while a human is away.
 
-## 3. `ClaudeCodeBackend`
+## 3. `ClaudeCodeCLI`
 
-One child process per agent turn (`ClaudeCodeTurn.arguments()`, verified in [S4](spikes/04-claude-code.md)):
+One child process per agent turn (`ClaudeCodeCLI.Turn.arguments()`, verified in [S4](spikes/04-claude-code.md)):
 
 ```text
 claude --bare -p "<role input rendered from template>" \
@@ -115,11 +115,11 @@ claude --bare -p "<role input rendered from template>" \
 - **Security:** `--bare` means no hooks, CLAUDE.md or keychain reads; Crampet's `CLAUDE_CONFIG_DIR` keeps out the
   user's plugins, skills, agents and settings; `--strict-mcp-config` keeps out other MCP servers. Device roles get no
   built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.
-- **Auth** (`ClaudeCodeConfiguration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)): `.api` is an API key (Keychain / `ANTHROPIC_API_KEY`) or Bedrock/Vertex credentials via Claude Code's
-  standard env, under `--bare`. `.claudeLogin` is the user's own Claude login, made once with
+- **Auth** (`ClaudeCodeCLI.Configuration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)): `.apiKey` is an API key (Keychain / `ANTHROPIC_API_KEY`) and `.cloudProvider` holds Bedrock/Vertex credentials as
+  Claude Code's standard env, both under `--bare`; neither prints its values. `.claudeLogin` is the user's own Claude login, made once with
   `CLAUDE_CONFIG_DIR=<Crampet's dir> claude auth login` (Anthropic's flow; Claude Code keeps the token in its own
   Keychain entry, and Crampet never sees it). `--bare` never reads OAuth, so those turns drop it and rely on Crampet's
-  `CLAUDE_CONFIG_DIR`, `--strict-mcp-config` and `--tools ""` for isolation. `ClaudeCodeBackend.login()` reads
+  `CLAUDE_CONFIG_DIR`, `--strict-mcp-config` and `--tools ""` for isolation. `ClaudeCodeCLI.loginStatus()` reads
   `claude auth status`. Crampet never offers its own Claude sign-in or stores Claude tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
 

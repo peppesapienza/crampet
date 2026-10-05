@@ -69,7 +69,7 @@ Sources/                         one folder per module; module name = `Crampet` 
     Server/                      DriverRouter served through HTTP, linked by drivers/ios
   # adapters
   DeviceIOS/                     simctl lifecycle, Xcode tools, XCUITest driver client, driver build/launch/supervision
-  Agents/                        ClaudeCodeBackend, role implementations of agent ports, prompts
+  Agents/                        ClaudeCodeCLI, role implementations of agent ports, prompts
   AgentTools/                    MCP device tool server, guards, InteractionTrace recording
   Persistence/                   GRDB repositories, artifact store, NDJSON event logs
   Secrets/                       SecretProvider: Keychain (macOS), environment (CI)

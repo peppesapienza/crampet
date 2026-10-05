@@ -155,7 +155,7 @@ struct Scenario: Sendable {
         metrics: outcome.metrics,
         notes: [
           "stop time: \(outcome.stopTime?.seconds ?? "n/a")",
-          "result: subtype \(outcome.result?.subtype ?? "none"), isError \(outcome.result?.isError ?? false), text \(outcome.result?.text ?? "")",
+          "result: subtype \(outcome.result?.subtype?.rawValue ?? "none"), isError \(outcome.result?.isError ?? false), text \(outcome.result?.text ?? "")",
           "error: \(outcome.error.map { "\($0)" } ?? "none")",
           "server calls: \(outcome.serverCalls.count)",
         ])
@@ -168,11 +168,11 @@ struct Scenario: Sendable {
         "max-turns", "--max-turns stops the agent loop",
         checks: [
           ("stopped early", outcome.serverCalls.count < 10),
-          ("result says why", outcome.result?.subtype?.contains("max_turns") == true),
+          ("result says why", outcome.result?.subtype == .errorMaxTurns),
         ],
         metrics: outcome.metrics,
         notes: [
-          "result: subtype \(outcome.result?.subtype ?? "none"), isError \(outcome.result?.isError ?? false)",
+          "result: subtype \(outcome.result?.subtype?.rawValue ?? "none"), isError \(outcome.result?.isError ?? false)",
           "server calls: \(outcome.serverCalls.count)",
         ])
     },
@@ -185,12 +185,12 @@ struct Scenario: Sendable {
         "max-budget", "--max-budget-usd stops the agent loop",
         checks: [
           ("stopped early", outcome.serverCalls.count < 30),
-          ("result says why", outcome.result?.subtype?.contains("budget") == true),
+          ("result says why", outcome.result?.subtype == .errorMaxBudgetUSD),
           ("cost near the cap", (outcome.result?.costUSD ?? 1) < 0.05),
         ],
         metrics: outcome.metrics,
         notes: [
-          "result: subtype \(outcome.result?.subtype ?? "none"), isError \(outcome.result?.isError ?? false)",
+          "result: subtype \(outcome.result?.subtype?.rawValue ?? "none"), isError \(outcome.result?.isError ?? false)",
           "server calls: \(outcome.serverCalls.count)",
         ])
     },

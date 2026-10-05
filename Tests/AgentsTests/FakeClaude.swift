@@ -1,0 +1,109 @@
+import CrampetPrimitives
+import Foundation
+import Synchronization
+
+@testable import CrampetProcesses
+
+/// A `claude` that prints `lines`, then exits, or waits for a signal first.
+final class FakeClaude: ProcessRunning {
+  private struct State {
+    var command: ProcessCommand?
+    var signals: [Int32] = []
+  }
+
+  private let lines: [String]
+  private let exitCode: Int32
+  private let failsToStart: Bool
+  private let untilInterrupted: Bool
+  private let afterInterrupt: [String]
+  private let ignoresInterrupt: Bool
+  private let status: String?
+  private let state = Mutex(State())
+
+  init(
+    lines: [String], exitCode: Int32 = 0, failsToStart: Bool = false,
+    untilInterrupted: Bool = false, afterInterrupt: [String] = [], ignoresInterrupt: Bool = false,
+    status: String? = nil
+  ) {
+    self.lines = lines
+    self.exitCode = exitCode
+    self.failsToStart = failsToStart
+    self.untilInterrupted = untilInterrupted
+    self.afterInterrupt = afterInterrupt
+    self.ignoresInterrupt = ignoresInterrupt
+    self.status = status
+  }
+
+  var command: ProcessCommand? { state.withLock { $0.command } }
+  var signals: [Int32] { state.withLock { $0.signals } }
+
+  func run(_ command: ProcessCommand, timeout: Duration?, check: Bool) async throws
+    -> ProcessOutput
+  {
+    state.withLock { $0.command = command }
+    guard let status else {
+      throw CrampetError(code: .unsupported, message: "FakeClaude has no auth status")
+    }
+    return ProcessOutput(command: command, exitCode: 0, stdout: Data(status.utf8), stderr: Data())
+  }
+
+  func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess {
+    throw CrampetError(code: .unsupported, message: "FakeClaude only streams")
+  }
+
+  func startStreaming(_ command: ProcessCommand, errorOutput: URL?) async throws
+    -> any StreamingProcess
+  {
+    state.withLock { $0.command = command }
+    if failsToStart {
+      throw CrampetError(code: .processFailed, message: "`claude` failed: no such file")
+    }
+    let (stream, sink) = AsyncThrowingStream.makeStream(of: String.self)
+    let process = Process(lines: stream, sink: sink, owner: self)
+    for line in lines { sink.yield(line) }
+    if !untilInterrupted {
+      sink.finish()
+      process.exit.finish(exitCode)
+    }
+    return process
+  }
+
+  fileprivate func received(_ signal: Int32, by process: Process) {
+    state.withLock { $0.signals.append(signal) }
+    if signal == SIGINT, ignoresInterrupt { return }
+    for line in afterInterrupt { process.sink.yield(line) }
+    process.sink.finish()
+    process.exit.finish(128 + signal)
+  }
+
+  fileprivate final class Process: StreamingProcess {
+    let lines: AsyncThrowingStream<String, any Error>
+    let sink: AsyncThrowingStream<String, any Error>.Continuation
+    let exit = ExitSignal()
+    private let owner: FakeClaude
+
+    init(
+      lines: AsyncThrowingStream<String, any Error>,
+      sink: AsyncThrowingStream<String, any Error>.Continuation, owner: FakeClaude
+    ) {
+      self.lines = lines
+      self.sink = sink
+      self.owner = owner
+    }
+
+    var processIdentifier: Int32 { 4242 }
+    var isRunning: Bool { exit.code == nil }
+    func interrupt() { signal(SIGINT) }
+    func terminate() { signal(SIGTERM) }
+    func kill() { signal(SIGKILL) }
+    func waitForExit() async -> Int32 { await exit.wait() }
+    func waitForExit(timeout: Duration) async -> Int32? {
+      await exit.wait(timeout: timeout, cancellable: false)
+    }
+
+    private func signal(_ number: Int32) {
+      guard isRunning else { return }
+      owner.received(number, by: self)
+    }
+  }
+}

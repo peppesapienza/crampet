@@ -7,7 +7,7 @@ import Synchronization
 /// Runs turns for the scenarios and records what happened: events, the tool calls the MCP server
 /// saw, wall-clock time, and the time to stop after a cancel.
 struct Lab: Sendable {
-  let backend: ClaudeCodeBackend<ProcessRunner>
+  let backend: ClaudeCodeCLI
   let tools: AgentToolServer
   let output: URL
   let model: String
@@ -21,7 +21,7 @@ struct Lab: Sendable {
     var stopTime: Duration?
     var error: (any Error)?
 
-    var session: ClaudeCodeSession? {
+    var session: ClaudeCodeEvent.Session? {
       events.lazy.compactMap { if case .started(let session) = $0 { session } else { nil } }.first
     }
 
@@ -56,8 +56,8 @@ struct Lab: Sendable {
   func turn(
     _ name: String,
     prompt: String,
-    conversation: ClaudeCodeTurn.Conversation = .new(UUID()),
-    systemPrompt: ClaudeCodeTurn.SystemPrompt? = nil,
+    conversation: ClaudeCodeCLI.Turn.Conversation = .new(UUID()),
+    systemPrompt: ClaudeCodeCLI.Turn.SystemPrompt? = nil,
     withTools: Bool = true,
     outputSchema: String? = nil,
     maxBudgetUSD: Double? = nil,
@@ -68,8 +68,9 @@ struct Lab: Sendable {
     let endpoint = try await tools.openSession(try placeholders.tools())
     defer { Task { await tools.closeSession(endpoint) } }
 
-    let turn = ClaudeCodeTurn(
-      prompt: prompt, conversation: conversation, model: model, systemPrompt: systemPrompt,
+    let turn = ClaudeCodeCLI.Turn(
+      prompt: prompt, conversation: conversation, model: ClaudeModel(rawValue: model),
+      systemPrompt: systemPrompt,
       mcpServer: withTools ? .init(url: endpoint.url, token: endpoint.token) : nil,
       outputSchema: outputSchema, maxBudgetUSD: maxBudgetUSD, maxTurns: maxTurns,
       workingDirectory: output.appending(path: "work/\(name)", directoryHint: .isDirectory))
@@ -132,7 +133,7 @@ struct Lab: Sendable {
   }
 }
 
-extension ClaudeCodeContent {
+extension ClaudeCodeEvent.Content {
   var isToolUse: Bool { if case .toolUse = self { true } else { false } }
 }
 

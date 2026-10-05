@@ -2,7 +2,7 @@ import CrampetAgentTools
 import CrampetAgents
 import Foundation
 
-/// Spike S4: Claude Code integration. Runs `claude --bare -p` through `ClaudeCodeBackend` against
+/// Spike S4: Claude Code integration. Runs `claude --bare -p` through `ClaudeCodeCLI` against
 /// placeholder MCP tools and checks the behaviour Crampet relies on. See docs/spikes/04-claude-code.md.
 ///
 ///     claude-code-spike serve                  # host the placeholder tools, print a --mcp-config
@@ -52,22 +52,22 @@ struct ClaudeCodeSpike {
   }
 
   static func run(scenarios names: [String], model: String) async throws {
-    guard let executable = ClaudeCodeConfiguration.findExecutable() else {
+    guard let executable = ClaudeCodeCLI.Configuration.findExecutable() else {
       print("claude not found")
       return
     }
     let environment = ProcessInfo.processInfo.environment
     let key = environment["ANTHROPIC_API_KEY"]
-    let backend = ClaudeCodeBackend(
-      configuration: ClaudeCodeConfiguration(
+    let backend = ClaudeCodeCLI(
+      configuration: ClaudeCodeCLI.Configuration(
         executable: executable, authentication: key.map { .apiKey($0) } ?? .claudeLogin))
-    var authentication: ClaudeCodeConfiguration.Authentication? = backend.configuration
+    var authentication: ClaudeCodeCLI.Configuration.Authentication? = backend.configuration
       .authentication
     if key == nil {
-      let login = try await backend.login()
+      let login = try await backend.loginStatus()
       if login.isLoggedIn {
         narrate(
-          "▸ Using the \(login.method) login of \(backend.configuration.configDirectory?.path ?? "~/.claude")"
+          "▸ Using the \(login.method?.rawValue ?? "unknown") login of \(backend.configuration.configDirectory?.path ?? "~/.claude")"
         )
       } else {
         narrate(
@@ -123,10 +123,11 @@ func narrate(_ line: String) {
   FileHandle.standardError.write(Data((line + "\n").utf8))
 }
 
-extension ClaudeCodeConfiguration.Authentication {
+extension ClaudeCodeCLI.Configuration.Authentication {
   var label: String {
     switch self {
-    case .api: "API key, --bare"
+    case .apiKey: "API key, --bare"
+    case .cloudProvider: "Bedrock or Vertex, --bare"
     case .claudeLogin: "Claude login in Crampet's config directory, no --bare"
     }
   }

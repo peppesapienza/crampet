@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Spike S4: Claude Code integration, through ClaudeCodeBackend and placeholder MCP tools.
+# Spike S4: Claude Code integration, through ClaudeCodeCLI and placeholder MCP tools.
 #
 #   spikes/04-claude-code/run.sh                       # every scenario (claude-haiku-4-5)
 #   spikes/04-claude-code/run.sh connect               # just the MCP connection (no API key needed)

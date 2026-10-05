@@ -25,13 +25,14 @@ Technical facts (S4, Claude Code 2.1.288):
   intermediate" case.
 
 ## Decision
-`ClaudeCodeConfiguration.Authentication` has two cases:
-- **`.api`**: an Anthropic API key (Keychain / `ANTHROPIC_API_KEY`) or Bedrock/Vertex variables, run with `--bare`.
+`ClaudeCodeCLI.Configuration.Authentication` has two kinds of case:
+- **`.apiKey`** and **`.cloudProvider`**: an Anthropic API key (Keychain / `ANTHROPIC_API_KEY`), or Bedrock/Vertex
+  variables, run with `--bare`.
 - **`.claudeLogin`**: the user's own Claude subscription (or Console account). The user signs in once with
   `CLAUDE_CONFIG_DIR=<Crampet's dir> claude auth login`, which is Anthropic's own browser flow. Crampet may *start*
   that command (from `doctor` or the app's settings) but never reads, copies or stores the token: Claude Code keeps it
   in its own Keychain entry. Turns run without `--bare`; isolation comes from Crampet's `CLAUDE_CONFIG_DIR`, the
-  allow-listed environment, `--strict-mcp-config` and `--tools ""`. `ClaudeCodeBackend.login()` reads
+  allow-listed environment, `--strict-mcp-config` and `--tools ""`. `ClaudeCodeCLI.loginStatus()` reads
   `claude auth status` so `doctor` and the app can show whether a login exists.
 
 Choice: an API key if one is configured, else the Claude login. CI uses an API key (or Bedrock/Vertex).
