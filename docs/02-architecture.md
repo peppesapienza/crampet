@@ -261,7 +261,7 @@ Rules:
 
 ### Determinism
 - Pin the device model and OS runtime in `crampet.yaml`. Use a fresh or erased simulator per suite (`simctl erase` optional).
-- Disable animations through the driver, and fix locale, timezone, appearance and status bar (`simctl status_bar override`).
+- Disable animations with the app's launch argument (below; no driver API can do it from outside the app), and fix locale, timezone, appearance and status bar (`simctl status_bar override`).
 - Pre-grant permissions per flow (`simctl privacy`).
 - `clearState` on iOS means uninstall + reinstall (there is no `pm clear` equivalent).
 - Explicit waits (`waitFor`, visibility assertions) with timeouts. Synthesised flows never contain raw sleeps.

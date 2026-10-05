@@ -4,12 +4,37 @@ import CrampetPrimitives
 import Foundation
 
 /// The `UIDriver` port on CrampetDriver: translates the Device context's queries and actions into
-/// the driver's wire types and sends them through `DriverClient`.
+/// the driver's wire types and sends them through `DriverClient`, which turns driver errors into
+/// `CrampetError`s with the same code (`TARGET_NOT_FOUND`, `ALERT_NOT_FOUND`, …).
 public struct XCUITestUIDriver: UIDriver {
   public let client: DriverClient
 
+  /// Room above a command's own timeout for the driver's waits (XCTest's idle wait, scrolling,
+  /// the coordinate fallback, a prompt settling) before the HTTP request gives up.
+  private static let transportMargin = Duration.seconds(30)
+
   public init(client: DriverClient) {
     self.client = client
+  }
+
+  public func health() async throws -> UIDriverHealth {
+    let health = try await client.send(.health)
+    guard health.protocolVersion == DriverCommands.version else {
+      throw CrampetError(
+        code: .driverProtocolMismatch,
+        message: "The driver speaks protocol v\(health.protocolVersion); this host needs "
+          + "v\(DriverCommands.version)",
+        hint: "Rebuild the driver")
+    }
+    return UIDriverHealth(health)
+  }
+
+  public func appState(of appID: String) async throws -> AppState {
+    AppState(try await client.send(.appState, AppPayload(appId: appID)).state)
+  }
+
+  public func activate(_ appID: String) async throws -> AppState {
+    AppState(try await client.send(.activate, AppPayload(appId: appID)).state)
   }
 
   public func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
@@ -23,13 +48,46 @@ public struct XCUITestUIDriver: UIDriver {
     let payload = ActPayload(
       appId: appID, target: try ActPayload.Target(target), action: ActPayload.Action(action),
       timeoutMs: timeout.milliseconds)
-    // The HTTP timeout leaves room for the driver's own wait, scrolling and the fallback.
-    let result = try await client.send(.act, payload, timeout: timeout + .seconds(30))
+    let result = try await client.send(.act, payload, timeout: timeout + Self.transportMargin)
     return ActionOutcome(result)
+  }
+
+  public func swipe(from start: Point, to end: Point, duration: Duration) async throws {
+    _ = try await client.send(
+      .swipe, SwipePayload(from: start, to: end, durationMs: duration.milliseconds),
+      timeout: duration + Self.transportMargin)
+  }
+
+  public func alert(in appID: String, timeout: Duration) async throws -> Alert? {
+    try await sendAlert(.get, in: appID, timeout: timeout)
+  }
+
+  public func handleAlert(_ action: Alert.Action, in appID: String, timeout: Duration)
+    async throws -> Alert
+  {
+    // The driver answers ALERT_NOT_FOUND rather than act on no alert.
+    guard let alert = try await sendAlert(AlertPayload.Action(action), in: appID, timeout: timeout)
+    else {
+      throw CrampetError(
+        code: .driverProtocolMismatch, message: "The driver answered an alert, but returned none")
+    }
+    return alert
+  }
+
+  public func pressButton(_ button: DeviceButton) async throws {
+    _ = try await client.send(.pressButton, ButtonPayload(button: ButtonPayload.Button(button)))
   }
 
   public func hideKeyboard(in appID: String) async throws {
     _ = try await client.send(.hideKeyboard, AppPayload(appId: appID))
+  }
+
+  private func sendAlert(_ action: AlertPayload.Action, in appID: String, timeout: Duration)
+    async throws -> Alert?
+  {
+    let payload = AlertPayload(action: action, appId: appID, timeoutMs: timeout.milliseconds)
+    let result = try await client.send(.alert, payload, timeout: timeout + Self.transportMargin)
+    return result.alert.map(Alert.init)
   }
 }
 
@@ -81,6 +139,53 @@ extension ActionOutcome {
       case .point: .point
       }
     self.init(method: method, resolvedFrame: result.resolvedFrame, matches: result.matches)
+  }
+}
+
+extension UIDriverHealth {
+  fileprivate init(_ health: HealthInfo) {
+    self.init(
+      driverVersion: health.driverVersion, osVersion: health.osVersion,
+      deviceName: health.deviceName, uptime: .milliseconds(health.uptimeMs))
+  }
+}
+
+extension AppState {
+  fileprivate init(_ state: AppStatus.State) {
+    self =
+      switch state {
+      case .notRunning: .notRunning
+      case .background: .background
+      case .foreground: .foreground
+      case .unknown: .unknown
+      }
+  }
+}
+
+extension Alert {
+  fileprivate init(_ alert: AlertResult.Alert) {
+    self.init(title: alert.title, message: alert.message, buttons: alert.buttons)
+  }
+}
+
+extension AlertPayload.Action {
+  fileprivate init(_ action: Alert.Action) {
+    self =
+      switch action {
+      case .accept: .accept
+      case .dismiss: .dismiss
+      case .tapButton(let label): .tapButton(label: label)
+      }
+  }
+}
+
+extension ButtonPayload.Button {
+  fileprivate init(_ button: DeviceButton) {
+    self =
+      switch button {
+      case .home: .home
+      case .back: .back
+      }
   }
 }
 

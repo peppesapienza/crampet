@@ -4,7 +4,8 @@
 //   run through `ProcessRunner` from CrampetProcesses.
 // - Simulator/: `SimctlLifecycle`, the `DeviceLifecycle` port on `xcrun simctl`.
 // - XCUITest/: `DriverClient` (typed HTTP client), `DriverBuild` (cached build-for-testing) and
-//   `DriverProcess` (launch + supervision of CrampetDriver).
-// Later: `Normalization/SnapshotNormalizer` and `XCUITestUIDriver` (the `UIDriver` port), and
-// `Build/XcodeBuildStrategy`.
+//   `DriverProcess` (launch + supervision of CrampetDriver), and `XCUITestUIDriver`, the `UIDriver`
+//   port on the driver.
+// - Normalization/: the driver's raw snapshot → the Device context's `Snapshot`.
+// Later: `Build/XcodeBuildStrategy`.
 // Depends on CrampetPrimitives, CrampetProcesses, CrampetDevice and CrampetDriver. See docs/05-device-layer.md.
