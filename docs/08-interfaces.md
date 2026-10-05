@@ -177,8 +177,8 @@ crampet init [path]                     # inspect + write .crampet/crampet.yaml
 crampet inspect [path]                  # print ProjectDescriptor
 crampet build [--platform ios]
 crampet run [--flow id…] [--tag t…] [--env staging] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
-crampet author "<intent>" [--env staging]          # interactive in terminal: plan review, questions, approve
-crampet heal <run-id> [--flow id]                  # re-triage/heal a past failure
+crampet author "<intent>" [--env staging] [--model m]  # interactive in terminal: plan review, questions, approve
+crampet heal <run-id> [--flow id] [--model m]          # re-triage/heal a past failure
 crampet proposals [list|show|accept|reject] …
 crampet export <flow-id> --maestro [--platform ios] [--out f]
 crampet mcp                                        # stdio MCP server exposing device tools

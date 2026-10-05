@@ -140,19 +140,30 @@ Bonus feature: `crampet mcp` (stdio) runs a standalone engine exposing the same 
 
 ## 4. Models & budgets
 
-Per-role config in `crampet.yaml` (`agents.<role>.model / budget`). Defaults:
+Per-role config in `crampet.yaml` (`agents.<role>.model / budget`); `crampet author`/`heal --model` overrides it for
+one session. Defaults:
 
 | Role | Model | Budget default |
 |---|---|---|
-| Planner, Synthesiser pass, Triage | `claude-sonnet-5-5` | single call |
-| Operator | `claude-sonnet-5-5` | **80 turns · $5 · 20 min** per authoring session |
-| Healer | `claude-sonnet-5-5` | **40 turns · $2 · 10 min** per heal session |
-| Code surgeon | `claude-sonnet-5-5` | TBD in phase 2 |
+| Planner, Synthesiser pass, Triage | `sonnet` | single call |
+| Operator | `sonnet` | **80 turns · $5 · 20 min** per authoring session |
+| Healer | `sonnet` | **40 turns · $2 · 10 min** per heal session |
+| Code surgeon | `sonnet` | TBD in phase 2 |
 
 **Sonnet is the default for every role** (D8, owner decision 2026-10-04; `AgentRole.defaultModel`). In
 [S5](spikes/05-agent-loop.md) it completed the Operator task 5/5 in 10 turns for ~$0.026 and ~24 s. Haiku 4.5 also
 passed, but cost more (~$0.038: almost none of its input was cached) and took longer. Opus isn't used by default.
 Move a role to Haiku only once the eval suite shows no quality loss.
+
+**Defaults are aliases, not ids** (D12, owner decision 2026-10-05). `--model` takes Claude Code's aliases
+(`sonnet`, `haiku`, `opus`; `ClaudeModel.sonnet` …) or a full id. Claude Code resolves an alias to the latest model of
+that family for the account it runs under (API key, Claude login, Bedrock/Vertex), so a new model needs a Claude Code
+update, not a Crampet release. Crampet never hard-codes a model id.
+- **What ran is recorded.** `system/init` reports the resolved id (`ClaudeCodeEvent.Session.model`; with Claude Code
+  2.1.289, `sonnet` → `claude-sonnet-5-5`, `haiku` → `claude-haiku-4-5-20251001`, `opus` → `claude-opus-5-5`). The
+  session's event log keeps that event, so every recording, run and heal names the exact model.
+- **Pinning.** A project that wants a fixed model sets a full id in `crampet.yaml`. When the alias moves, the evals
+  (§6) are the check: rerun them before trusting a new default.
 
 ## 5. Context management
 - Claude Code handles compaction. We keep tool results small: `observe` returns a pruned text tree, never raw

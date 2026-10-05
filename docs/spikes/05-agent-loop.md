@@ -81,7 +81,8 @@ Real code in the modules (M1/M2 pieces brought forward):
 - **ADR-0007: go.** Claude Code headless with Crampet's MCP tools works end to end (S4 plumbing, S5 loop).
 - **O2 closed** in S4: MCP over in-process HTTP.
 - **D8:** Sonnet (`claude-sonnet-5-5`) is the default model for every role; Haiku is a candidate for cheap roles once
-  evals exist; Opus isn't used by default.
+  evals exist; Opus isn't used by default. Since D12 (2026-10-05) the default is the alias `sonnet`, and the harness
+  reports the id each run resolved to.
 - **D9–D11:** findings 1–3 above.
 - ADR-0002 (own driver) stays the owner's call (S1 findings).
 

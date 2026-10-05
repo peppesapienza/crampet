@@ -70,6 +70,14 @@ struct RunResult {
 
   var passed: Bool { reachedSettings && finishSummary != nil }
 
+  /// The model id Claude Code resolved `--model` to, as `system/init` reported it.
+  var resolvedModel: String? {
+    events.lazy.compactMap { event -> String? in
+      guard case .started(let session) = event else { return nil }
+      return session.model?.rawValue
+    }.first
+  }
+
   /// Tool names called, in order, without the `mcp__crampet__` prefix.
   var toolCalls: [String] {
     events.flatMap { event -> [String] in
@@ -96,7 +104,7 @@ struct RunResult {
     let outcome = passed ? "✔" : "✘"
     guard let claude else { return "\(outcome) no result: \(error ?? "?")" }
     return
-      "\(outcome) \(claude.turns) turns · \(toolCalls.count) tool calls (\(toolErrors.count) errors) · "
+      "\(outcome) \(resolvedModel ?? "?") · \(claude.turns) turns · \(toolCalls.count) tool calls (\(toolErrors.count) errors) · "
       + "$\(String(format: "%.4f", claude.costUSD)) · \(wallClock.seconds) · "
       + "settings \(reachedSettings ? "reached" : "not reached")"
   }
@@ -111,7 +119,8 @@ struct RunResult {
   static func report(_ runs: [RunResult], model: String, task: String) -> String {
     var lines = [
       "# Spike S5 report", "",
-      "Model `\(model)` · \(runs.count) runs · \(Date.now.formatted())", "",
+      "Model `\(model)` (ran as \(Set(runs.compactMap(\.resolvedModel)).sorted().map { "`\($0)`" }.joined(separator: ", "))) · \(runs.count) runs · \(Date.now.formatted())",
+      "",
       "Task: \(task)", "",
       "| Run | Pass | Turns | Tool calls | Tool errors | $ | Wall-clock | In | Cache write | Cache read | Out |",
       "|---|---|---|---|---|---|---|---|---|---|---|",
