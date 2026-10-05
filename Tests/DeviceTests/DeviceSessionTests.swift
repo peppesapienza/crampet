@@ -256,7 +256,7 @@ struct DeviceSessionTests {
 }
 
 /// Shows `screens[0]` until the first action, then each next screen in turn; records actions.
-final class ScriptedDriver: UIDriver {
+final class ScriptedDriver: ScreenOnlyDriver {
   private struct State {
     var screen = 0
     var actions: [String] = []
@@ -300,7 +300,7 @@ final class ScriptedDriver: UIDriver {
 
 /// A `ScriptedDriver` whose snapshots wait while the gate is closed (or until their call is
 /// cancelled).
-final class GatedDriver: UIDriver {
+final class GatedDriver: ScreenOnlyDriver {
   private struct State {
     var closed = false
     var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]

@@ -33,15 +33,29 @@ protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future
 }
 
 protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (CrampetDriver over HTTP) · Android (future)
+  func health() async throws -> UIDriverHealth             // driverVersion, osVersion, deviceName, uptime
+  func appState(of appID: String) async throws -> AppState // notRunning | background | foreground | unknown
+  func activate(_ appID: String) async throws -> AppState  // to the foreground (launches it if not running)
   /// The app's screen, normalised by the adapter; refs are only unique within it (DeviceSession renumbers them).
   func snapshot(of appID: String, generation: Int) async throws -> Snapshot
   /// Re-resolves the target by identity *at action time* and acts on the element itself (see §1.1).
   func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration) async throws
     -> ActionOutcome
+  func swipe(from start: Point, to end: Point, duration: Duration) async throws   // raw gestures only
+  /// Alert-style prompts: system ones (permissions) first, then the app's alerts and sheets.
+  func alert(in appID: String, timeout: Duration) async throws -> Alert?           // nil: none showed in time
+  func handleAlert(_ action: Alert.Action, in appID: String, timeout: Duration) async throws -> Alert
+  func pressButton(_ button: DeviceButton) async throws    // home · back (Android; UNSUPPORTED on iOS)
   func hideKeyboard(in appID: String) async throws
-  // later: health, activate, swipe (raw gestures only), pressButton (home, back on Android…),
-  // alert (get / accept / dismiss system alerts), setAnimations
 }
+// XCUITestUIDriver: every method verified on a simulator by UIDriverE2ETests (CRAMPET_E2E=1), 2026-10-05.
+// Not on the port: screenshots (DeviceLifecycle's), and animations: the app under test turns them off with a
+// launch argument (`-crampetDisableAnimations`; D4), since XCTest has no public API to do it from outside the app.
+
+struct Alert { let title: String?; let message: String?; let buttons: [String]   // untrusted screen text
+  enum Action { case accept, dismiss, tapButton(String) } }  // well-known label (Allow/OK…, Don't Allow/Cancel…),
+                                                            // else last/first button; ALERT_NOT_FOUND when none
+enum DeviceButton { case home, back }
 
 /// What the rest of Crampet uses: refs, identity queries, actions with an effect check. Built in S5.
 actor DeviceSession {                                     // init(appID:driver: some UIDriver, …), stored as any UIDriver

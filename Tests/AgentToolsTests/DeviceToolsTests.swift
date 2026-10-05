@@ -44,7 +44,7 @@ struct DeviceToolsTests {
 }
 
 /// Welcome until the first tap, then Sign in.
-final class TwoScreenDriver: UIDriver {
+final class TwoScreenDriver: ScreenOnlyDriver {
   private let tapped = Mutex(false)
 
   func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
