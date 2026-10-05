@@ -96,7 +96,7 @@ public actor DriverProcess<Runner: ProcessRunning> {
       _ = try? await client.send(.shutdown, timeout: .seconds(5))
       if await child.waitForExit(timeout: .seconds(15)) != nil { return }
     }
-    await child.stopEscalating()
+    await child.stopEscalating()  // SIGINT lets xcodebuild wind the test run down.
   }
 
   /// `stop()` then `start()`.
@@ -233,19 +233,6 @@ extension DriverProcess where Runner == ProcessRunner {
     self.init(
       xctestrun: xctestrun, device: device, log: log, runner: ProcessRunner(),
       startTimeout: startTimeout, pollInterval: pollInterval)
-  }
-}
-
-extension RunningProcess {
-  /// SIGINT (lets xcodebuild wind the test run down), then SIGTERM, then SIGKILL; returns once the
-  /// process has exited.
-  fileprivate func stopEscalating() async {
-    interrupt()
-    if await waitForExit(timeout: .seconds(10)) != nil { return }
-    terminate()
-    if await waitForExit(timeout: .seconds(5)) != nil { return }
-    kill()
-    _ = await waitForExit()
   }
 }
 

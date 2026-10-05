@@ -124,6 +124,32 @@ struct ProcessRunnerTests {
     #expect(await child.waitForExit() == 128 + SIGINT)
   }
 
+  @Test func stoppingEndsAtSigintWhenTheChildListens() async throws {
+    let child = try await runner.start(Self.tool("/bin/sleep", "30"), output: nil)
+    await child.stopEscalating(interruptGrace: .seconds(5))
+    #expect(await child.waitForExit() == 128 + SIGINT)
+  }
+
+  @Test func stoppingEscalatesToSigtermThenSigkill() async throws {
+    let ignoresInterrupt = try await Self.startTrapping("INT")
+    await ignoresInterrupt.stopEscalating(interruptGrace: .milliseconds(200))
+    #expect(await ignoresInterrupt.waitForExit() == 128 + SIGTERM)
+
+    let ignoresBoth = try await Self.startTrapping("INT TERM")
+    await ignoresBoth.stopEscalating(
+      interruptGrace: .milliseconds(200), terminateGrace: .milliseconds(200))
+    #expect(await ignoresBoth.waitForExit() == 128 + SIGKILL)
+  }
+
+  /// A shell that ignores `signals`, returned once its trap is set.
+  static func startTrapping(_ signals: String) async throws -> any StreamingProcess {
+    let child = try await ProcessRunner().startStreaming(
+      tool("/bin/sh", "-c", "trap '' \(signals); echo ready; while true; do sleep 0.1; done"),
+      errorOutput: nil)
+    for try await line in child.lines where line == "ready" { break }
+    return child
+  }
+
   @Test func streamedProcessDeliversStdoutLinesAndLogsStderr() async throws {
     let errors = FileManager.default.temporaryDirectory.appending(path: "crampet-\(UUID()).log")
     defer { try? FileManager.default.removeItem(at: errors) }

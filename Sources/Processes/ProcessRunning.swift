@@ -18,6 +18,22 @@ public protocol RunningProcess: Sendable {
   func waitForExit(timeout: Duration) async -> Int32?
 }
 
+extension RunningProcess {
+  /// Stops the process like Ctrl-C, escalating if it doesn't listen: SIGINT, then SIGTERM after
+  /// `interruptGrace`, then SIGKILL after `terminateGrace`. Returns once it has exited. Ignores
+  /// task cancellation, like `waitForExit(timeout:)`, so cleanup still runs to the end.
+  public func stopEscalating(
+    interruptGrace: Duration = .seconds(10), terminateGrace: Duration = .seconds(5)
+  ) async {
+    interrupt()
+    if await waitForExit(timeout: interruptGrace) != nil { return }
+    terminate()
+    if await waitForExit(timeout: terminateGrace) != nil { return }
+    kill()
+    _ = await waitForExit()
+  }
+}
+
 /// A child process whose stdout is read line by line, started with `ProcessRunning.startStreaming`.
 public protocol StreamingProcess: RunningProcess {
   /// Stdout split on LF only, without the terminator, so NDJSON records whose strings contain
