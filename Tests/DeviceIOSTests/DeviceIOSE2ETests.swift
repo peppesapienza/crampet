@@ -150,6 +150,95 @@ struct DeviceIOSE2ETests {
     print("  \(report.exception ?? "?") · \(report.frames.prefix(3).joined(separator: " · "))")
   }
 
+  /// The fixture's in-app alert ("Delete card?" on the single-use card screen) through the
+  /// driver's `alert` command: read it, cancel it, then confirm it and see the card go. Also
+  /// records where a SwiftUI alert lands in a snapshot: in the app's own tree, not on a system
+  /// surface, so `DeviceSession` lets an agent tap its buttons by ref.
+  @Test(.timeLimit(.minutes(30)))
+  func driverHandlesTheInAppAlert() async throws {
+    let runner = ProcessRunner()
+    let lifecycle = SimctlLifecycle(runner: runner)
+    let device = try await lifecycle.boot(DeviceSpec(name: "iPhone 17"))
+    let product = try await DriverBuild(
+      sourceRoot: Self.repo, cacheRoot: Self.output.appending(path: "drivers"), runner: runner
+    ).build()
+    try await lifecycle.install(try await fixtureApp(device: device, runner: runner), on: device)
+    try await lifecycle.launch(
+      Self.appID, on: device, arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"],
+      environment: [:])
+    let driver = DriverProcess(
+      xctestrun: product.xctestrun, device: device,
+      log: Self.output.appending(path: "driver-alert.log"), runner: runner)
+    let client = try await driver.start()
+    do {
+      try await checkInAppAlert(client)
+    } catch {
+      await driver.stop()
+      throw error
+    }
+    await driver.stop()
+  }
+
+  private func checkInAppAlert(_ client: DriverClient) async throws {
+    try await client.waitForForeground(Self.appID)
+    let card = CrampetDriver.ElementQuery.label("Single-use card").type(.button)
+    try await client.act(.tap, on: .label("Pay").type(.button))
+    try await client.act(.scrollIntoView, on: card)
+    try await client.act(.tap, on: card)
+    try await client.act(.tap, on: .label("Got it").type(.button))  // first visit per launch
+    try await client.act(.tap, on: .identifier("suc.generate"))
+    try await client.waitFor(identifier: "suc.cardNumber")
+
+    // Read it: title, message and both buttons.
+    try await client.act(.tap, on: .identifier("suc.delete"))
+    let shown = try await client.send(
+      .alert, AlertPayload(action: .get, appId: Self.appID, timeoutMs: 3000))
+    let alert = try #require(shown.alert)
+    print("▸ In-app alert: \(alert)")
+    #expect(alert.title == "Delete card?")
+    #expect(alert.message == "The card number stops working right away.")
+    // Each SwiftUI alert button is nested in another with the same label: listed once.
+    #expect(alert.buttons.sorted() == ["Cancel", "Delete"])
+    // Without the app's id, only system (SpringBoard) alerts count.
+    let systemOnly = try await client.send(.alert, AlertPayload(action: .get, timeoutMs: 0))
+    #expect(systemOnly.alert == nil)
+
+    // Where agents see it: the alert is part of the app's tree, not a system surface, so an
+    // agent can tap its buttons by ref like any other element.
+    let session = DeviceSession(appID: Self.appID, driver: XCUITestUIDriver(client: client))
+    let snapshot = try await session.observe()
+    print("▸ Agent view with the alert open:\n\(snapshot.agentView())")
+    #expect(snapshot.system.isEmpty)
+    let alertNode = try #require(snapshot.root.preOrder.first { $0.role == .alert })
+    #expect(alertNode.label == "Delete card?")
+    let cancel = try #require(
+      alertNode.preOrder.first { $0.role == .button && $0.label == "Cancel" })
+    #expect(cancel.identifier == "suc.deleteCancel")
+    let query = snapshot.query(for: cancel)?.description ?? "none"
+    print("▸ Cancel is \(cancel.ref), found again by \(query)")
+    let tapped = try await session.tap(cancel.ref)
+    #expect(tapped.changed)
+    try await client.waitForNoAlert(Self.appID)
+    try await client.waitFor(identifier: "suc.cardNumber", timeoutMs: 0)
+
+    // Cancel through the alert command: the card stays.
+    try await client.act(.tap, on: .identifier("suc.delete"))
+    let dismissed = try await client.send(
+      .alert, AlertPayload(action: .dismiss, appId: Self.appID))
+    #expect(dismissed.alert?.title == "Delete card?")
+    try await client.waitForNoAlert(Self.appID)
+    try await client.waitFor(identifier: "suc.cardNumber", timeoutMs: 0)
+
+    // Confirm through the alert command: the card is deleted.
+    try await client.act(.tap, on: .identifier("suc.delete"))
+    _ = try await client.send(
+      .alert, AlertPayload(action: .tapButton(label: "Delete"), appId: Self.appID, timeoutMs: 3000))
+    try await client.waitForNoAlert(Self.appID)
+    try await client.waitFor(identifier: "suc.deleted")
+    let after = try await client.send(.snapshot, SnapshotPayload(appId: Self.appID))
+    #expect(!after.app.contains { $0.identifier == "suc.cardNumber" })
+  }
+
   /// Launches the crash variant and taps Settings › About (UIKit), which crashes the app. Returns
   /// when the crash happened.
   private func crashInAbout(
@@ -200,6 +289,56 @@ struct DeviceIOSE2ETests {
       ]),
       timeout: .seconds(900))
     return derivedData.appending(path: products)
+  }
+}
+
+extension DriverClient {
+  /// Acts on the element `query` finds in the fixture app.
+  fileprivate func act(
+    _ action: ActPayload.Action, on query: CrampetDriver.ElementQuery, timeoutMs: Int = 5000
+  ) async throws {
+    _ = try await send(
+      .act,
+      ActPayload(
+        appId: DeviceIOSE2ETests.appID, target: .element(query: query, expectedFrame: nil),
+        action: action, timeoutMs: timeoutMs))
+  }
+
+  /// Polls snapshots until an element with `identifier` shows up (one look when `timeoutMs` is 0).
+  fileprivate func waitFor(identifier: String, timeoutMs: Int = 8000) async throws {
+    let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
+    while true {
+      let snapshot = try await send(.snapshot, SnapshotPayload(appId: DeviceIOSE2ETests.appID))
+      if snapshot.app.contains(where: { $0.identifier == identifier }) { return }
+      guard ContinuousClock.now < deadline else {
+        throw CrampetError(code: .targetNotFound, message: "\(identifier) didn't show up")
+      }
+      try await Task.sleep(for: .milliseconds(200))
+    }
+  }
+
+  /// Polls until no alert-style prompt shows, in the app or the system.
+  fileprivate func waitForNoAlert(_ appID: String, timeoutMs: Int = 3000) async throws {
+    let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
+    while try await send(.alert, AlertPayload(action: .get, appId: appID, timeoutMs: 0)).alert
+      != nil
+    {
+      guard ContinuousClock.now < deadline else {
+        throw CrampetError(code: .internal, message: "The alert is still showing")
+      }
+      try await Task.sleep(for: .milliseconds(200))
+    }
+  }
+
+  /// `simctl launch` returns before XCTest sees the app in the foreground.
+  fileprivate func waitForForeground(_ appID: String) async throws {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while try await send(.appState, AppPayload(appId: appID)).state != .foreground {
+      guard ContinuousClock.now < deadline else {
+        throw CrampetError(code: .appNotRunning, message: "\(appID) isn't in the foreground")
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
   }
 }
 

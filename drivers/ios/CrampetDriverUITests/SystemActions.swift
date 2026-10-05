@@ -53,7 +53,13 @@ struct SystemActions {
     case .tapButton(let wanted):
       label = wanted
     }
-    let button = alert.buttons[label]
+    // SwiftUI alerts nest each button in another with the same label and identifier (iOS 27), so
+    // the query finds both; the outer one comes first. Two separate buttons with one label refuse.
+    guard info.buttons.filter({ $0 == label }).count <= 1 else {
+      throw DriverError(
+        code: .targetAmbiguous, message: "The alert has more than one \"\(label)\" button")
+    }
+    let button = alert.buttons[label].firstMatch
     guard button.exists else {
       throw DriverError(
         code: .targetNotFound, message: "The alert has no \"\(label)\" button",
@@ -231,9 +237,11 @@ extension CGRect {
 
 @MainActor
 extension XCUIElementSnapshot {
+  /// The outermost descendants of `type`: it doesn't look inside a match, so a SwiftUI alert's
+  /// button nested in a button with the same label counts once.
   fileprivate func descendants(ofType type: XCUIElement.ElementType) -> [any XCUIElementSnapshot] {
     children.flatMap { child in
-      (child.elementType == type ? [child] : []) + child.descendants(ofType: type)
+      child.elementType == type ? [child] : child.descendants(ofType: type)
     }
   }
 }

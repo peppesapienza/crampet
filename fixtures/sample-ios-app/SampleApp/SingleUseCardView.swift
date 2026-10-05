@@ -7,13 +7,15 @@
 
 import SwiftUI
 
-/// Generates a single-use card. Stresses an optional explainer, a slow async action, and a
-/// delayed toast that covers the "Done" button (the wrong-target test).
+/// Generates a single-use card. Stresses an optional explainer, a slow async action, a delayed
+/// toast that covers the "Done" button (the wrong-target test), and an in-app alert that confirms
+/// deleting the card.
 struct SingleUseCardView: View {
   private enum Phase {
     case idle
     case generating
     case generated
+    case deleted
   }
 
   @Environment(AppState.self) private var appState
@@ -21,6 +23,7 @@ struct SingleUseCardView: View {
   @State private var phase = Phase.idle
   @State private var showExplainer = false
   @State private var showToast = false
+  @State private var confirmDelete = false
 
   private let variant = LaunchOptions.current.variant
 
@@ -44,6 +47,16 @@ struct SingleUseCardView: View {
       .sheet(isPresented: $showExplainer) {
         CardExplainerView()
       }
+      .alert("Delete card?", isPresented: $confirmDelete) {
+        Button("Delete", role: .destructive) {
+          phase = .deleted
+        }
+        .accessibilityIdentifier("suc.deleteConfirm")
+        Button("Cancel", role: .cancel) {}
+          .accessibilityIdentifier("suc.deleteCancel")
+      } message: {
+        Text("The card number stops working right away.")
+      }
   }
 
   @ViewBuilder private var content: some View {
@@ -66,6 +79,10 @@ struct SingleUseCardView: View {
         CardFaceView(
           // Variant: bug-wrong-number shows the wrong last four digits.
           number: variant == .bugWrongNumber ? "•••• •••• •••• 0000" : "•••• •••• •••• 4242")
+        Button("Delete card", role: .destructive) {
+          confirmDelete = true
+        }
+        .accessibilityIdentifier("suc.delete")
         Spacer()
         // The toast is a sibling drawn over "Done" (same centre, taller), so it covers it on any
         // screen size and swallows taps aimed at it.
@@ -91,6 +108,10 @@ struct SingleUseCardView: View {
         try? await Task.sleep(for: .seconds(3))
         withAnimation { showToast = false }
       }
+    case .deleted:
+      Text("Card deleted")
+        .font(.headline)
+        .accessibilityIdentifier("suc.deleted")
     }
   }
 

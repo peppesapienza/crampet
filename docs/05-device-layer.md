@@ -222,7 +222,9 @@ instead of running twice (idempotency).
 - One call per snapshot. Never query elements one by one, which is slow.
 - Options: `maxDepth`, `interactiveOnly` (applied host-side for the agent view; the raw tree is kept for evidence).
 - System surfaces (alerts, permission prompts, keyboard) come from `XCUIApplication(bundleIdentifier: "com.apple.springboard")`
-  and are merged into the snapshot with a `surface: .system` flag.
+  and are merged into the snapshot with a `surface: .system` flag. An app's own alerts (SwiftUI `.alert`) are not
+  system surfaces: they're in the app's tree as an `alert` node, which hides the screen underneath, and each button is
+  nested in a button with the same label and identifier (iOS 27; [S1](spikes/01-driver.md#in-app-alerts-2026-10-05)).
 
 ### Input
 - Element actions are `POST /v1/act`: resolve the `ElementQuery` via `XCUIElementQuery`, then call the XCUIElement API
@@ -232,7 +234,9 @@ instead of running twice (idempotency).
   types. `replace: true` clears first (⌘A + delete, then per-character deletes, verifying the field is empty); see
   [08-interfaces](08-interfaces.md) for the error codes.
 - `XCUICoordinate` is used only for explicit `point` targets, raw `swipe` gestures, and the resolved-frame fallback.
-- Alerts are handled through SpringBoard buttons, matched by label (host-side policy picks accept/dismiss).
+- Alerts are handled through SpringBoard buttons, matched by label (host-side policy picks accept/dismiss). With an
+  `appId`, the `alert` command also handles the app's own alerts and sheets; it counts only the outermost buttons, so
+  a nested SwiftUI button is one button.
 - Animations: validated in S1. The app under test opts in with a launch argument (`-crampetDisableAnimations` in the
   fixture) that calls `UIView.setAnimationsEnabled(false)`; that cuts a tap from ~750 ms to ~410 ms. No private XCTest
   API (D4).

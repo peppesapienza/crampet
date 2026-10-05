@@ -87,7 +87,7 @@ Real code in the modules (M1/M2 pieces brought forward):
 - **ADR-0002: go** (owner, 2026-10-05), on the S1 findings and these 15/15 runs through the driver.
 
 ## Next
-- M0: the fixture's custom alert (S0). M1 then picks up `DeviceSession` and `XCUITestUIDriver` as built here.
+- M1 picks up `DeviceSession` and `XCUITestUIDriver` as built here (S0's in-app alert was added on 2026-10-05).
 - `doctor`: a real login check (finding 4).
 - M2: the rest of the device tools (`scroll`, `handle_alert`, `wait_for`, `ask_user`, `fill_secret`, `screenshot`,
   `mark_step`), `InteractionTrace` recording and budgets in the tool layer.

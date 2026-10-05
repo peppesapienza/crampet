@@ -90,3 +90,22 @@ iPhone 17 / iOS 27.0, animations off, `spikes/01-driver/run.sh --headless`. Targ
   .command)` without focus and coordinate taps off-screen, so their effect must be checked (as `clear` does).
 - Still open: time-bounding `element.tap()` itself (it can block past `timeoutMs` while XCTest waits for idle), and
   exercising the coordinate fallback, which never fired.
+
+## In-app alerts (2026-10-05)
+The fixture's "Delete card?" (a SwiftUI `.alert` on the single-use card screen, S0) on iPhone 17 / iOS 27.0, in
+`DeviceIOSE2ETests.driverHandlesTheInAppAlert`:
+- **It's part of the app's tree, not a system surface.** The snapshot's `system` is empty. The app's tree holds an
+  `alert` node (label "Delete card?") with the title, the message and both buttons, and nothing of the screen
+  underneath. So the agent view shows it as ordinary app elements, and `DeviceSession` lets an agent tap "Cancel" by
+  ref (`UNSUPPORTED` is only for SpringBoard alerts). The driver's `alert` command finds it only when given the
+  `appId`.
+- **SwiftUI nests each alert button in another button** with the same label and identifier (`suc.deleteCancel`
+  inside `suc.deleteCancel`). XCTest also logs "computed Alert from legacy attributes vs Sheet from modern attribute".
+  - The `alert` command listed every button twice, and its tap failed: `alert.buttons["Cancel"]` matched two
+    elements (`XCTEST_EXCEPTION`). Fixed: it reads only the outermost buttons, taps the first match, and refuses with
+    `TARGET_AMBIGUOUS` if two separate buttons share the label.
+  - The agent view shows the inner button as a child line that repeats its parent (`e25 [button] "Cancel"` over
+    `e26 [button] "Cancel"`), and the host's query needs an index (`identifier="suc.deleteCancel" index=0`). The tap
+    by ref works; pruning the duplicate is left to the agent view.
+- Read, cancel (`dismiss` picks "Cancel"), tap by ref, and confirm (`tapButton("Delete")`) all pass. After "Delete"
+  the card is gone and "Card deleted" (`suc.deleted`) shows.
