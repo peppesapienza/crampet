@@ -68,6 +68,7 @@ public actor DriverProcess {
   @discardableResult
   public func start() async throws -> DriverClient {
     if state == .ready, let client { return client }
+    // A task of its own, so concurrent callers join one start.
     let task = startTask ?? Task { try await self.launch() }
     startTask = task
     defer { startTask = nil }
@@ -133,6 +134,7 @@ public actor DriverProcess {
       at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
     let child = try await runner.start(command, output: log)
     self.child = child
+    // Watches for the exit for as long as the child lives, past this start.
     Task { [weak self] in
       let code = await child.waitForExit()
       await self?.childExited(code, generation: generation)

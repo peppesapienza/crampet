@@ -145,3 +145,12 @@ extension CrampetError {
     self.init(code: code, message: message, hint: error.hint)
   }
 }
+
+extension DriverClient: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  /// Leaves out the token, so logs and test failures can't leak it.
+  public var description: String { "DriverClient(baseURL: \(baseURL), token: <redacted>)" }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror {
+    Mirror(self, children: ["baseURL": baseURL, "timeout": timeout])
+  }
+}

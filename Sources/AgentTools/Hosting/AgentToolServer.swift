@@ -116,3 +116,12 @@ extension String {
     .joined()
   }
 }
+
+extension ToolEndpoint: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  /// Leaves out the token, so logs and test failures can't leak it.
+  public var description: String { "ToolEndpoint(url: \(url), token: <redacted>)" }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror {
+    Mirror(self, children: ["sessionID": sessionID, "url": url])
+  }
+}

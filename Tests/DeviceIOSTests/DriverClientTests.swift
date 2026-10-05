@@ -11,6 +11,15 @@ import Testing
 struct DriverClientTests {
   static let token = "secret"
 
+  @Test func printingNeverShowsTheToken() {
+    let client = DriverClient(port: 1, token: Self.token)
+    var dumped = ""
+    dump(client, to: &dumped)
+    for printed in [String(describing: client), String(reflecting: client), dumped] {
+      #expect(!printed.contains(Self.token))
+    }
+  }
+
   @Test func healthSucceeds() async throws {
     try await withDriver { router in
       router.handle(.health) { _ in Self.health }

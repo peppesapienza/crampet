@@ -65,6 +65,7 @@ final class ExitSignal: Sendable {
         return
       }
       guard let timeout else { return }
+      // Has to fire while the waiter is suspended in this continuation.
       let timer = Task { [weak self] in
         guard (try? await Task.sleep(for: timeout)) != nil else { return }
         self?.resume(id, with: nil)

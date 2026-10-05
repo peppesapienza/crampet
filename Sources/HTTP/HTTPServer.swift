@@ -48,6 +48,7 @@ public final class HTTPServer: Sendable {
       }
     let port = UInt16(server.channel.localAddress?.port ?? Int(requestedPort))
     let handler = handler
+    // Serves until `stop()`, long after this call returns.
     let serving = Task<Void, Never> {
       try? await server.executeThenClose { connections in
         await withDiscardingTaskGroup { group in

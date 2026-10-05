@@ -195,6 +195,7 @@ public actor DeviceSession {
         }
       }
     } onCancel: {
+      // `onCancel` runs off the actor; leaving the queue needs it.
       Task { await self.leaveQueue(id) }
     }
   }

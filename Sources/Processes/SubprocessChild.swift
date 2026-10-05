@@ -98,6 +98,7 @@ final class SubprocessChild: StreamingProcess {
     let (spawned, spawn) = AsyncThrowingStream.makeStream(of: Int32.self)
     let exit = ExitSignal()
 
+    // Owns the child for its whole life; this call returns as soon as it has spawned.
     Task {
       do {
         let status = try await ProcessRunner.launching(command) {

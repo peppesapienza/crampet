@@ -15,15 +15,6 @@ public struct ElementRef: RawRepresentable, Hashable, Codable, Sendable, CustomS
     self.init(rawValue: "e\(number)")
   }
 
-  public init(from decoder: any Decoder) throws {
-    self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
-  }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.singleValueContainer()
-    try container.encode(rawValue)
-  }
-
   public var description: String { rawValue }
 }
 

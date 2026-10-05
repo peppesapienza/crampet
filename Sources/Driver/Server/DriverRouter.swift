@@ -79,6 +79,7 @@ public final class DriverRouter {
     guard let commandId else { return await work() }
     if let running = inFlight[commandId] { return await running.value }
 
+    // A task of its own, so a retry can await the same run.
     let task = Task(operation: work)
     inFlight[commandId] = task
     defer { inFlight[commandId] = nil }

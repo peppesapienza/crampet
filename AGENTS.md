@@ -130,12 +130,30 @@ docs/                            design docs + ADRs (docs/adr/)
   (`DeviceInfo.State(simctl:)`), `description` and extensions (including on collections, `extension [DeviceInfo]`) over
   static or free helpers that take the value as their first argument. Adapter-specific extensions on domain or
   Foundation types stay `fileprivate`/`internal` in the adapter; avoid names that shadow standard-library members.
+- Nest a type in the one it belongs to when it only makes sense with it (`ClaudeCodeCLI.Turn`,
+  `ClaudeCodeEvent.Session`, `SimctlLifecycle.VideoRecording`); keep top-level what several types share (`ClaudeModel`,
+  `JSONValue`). Don't name a nested type `Result`: it hides `Swift.Result` in that scope. A type's extensions and
+  nested types that need their own file go in `Owner+Topic.swift` (`ClaudeCodeCLI+Turn.swift`).
+- Values from outside Crampet whose set can grow (a CLI's statuses, the driver's element types) are
+  `RawRepresentable` structs with `static let` constants, not enums, so a new value still decodes (`ElementType`,
+  `ClaudeCodeResult.Subtype`). Closed enums are for sets Crampet owns (`Role`, `CrampetError.Code`). The standard
+  library already encodes a `String` `RawRepresentable` as a plain string: don't write `init(from:)`/`encode(to:)`.
+- Decode external formats tolerantly and in one pass. Their wire shapes stay private to the decoding file
+  (`ClaudeCodeEvent+Decoding.swift`), apart from the public model; a missing required field drops the item rather
+  than defaulting it to `""`.
+- A type that holds a secret (an API key, a bearer token) implements `description`, `debugDescription` and
+  `customMirror` without it, so printing, `dump` and test failures can't leak it (`DriverClient`, `ToolEndpoint`,
+  `ClaudeCodeCLI.Configuration.Authentication`). Secrets never enter model context either (boundary 7).
+- An unstructured `Task {}` needs a comment saying why structured concurrency doesn't fit (e.g. reading has to
+  outlive the caller's cancellation). Stop child processes with `RunningProcess.stopEscalating`, not by hand.
 - Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
   - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).
   - Never name a type the same as its module (Swift qualified lookup breaks). Hence the façade actor is `Engine`, in module `CrampetEngine`.
-- Errors: `CrampetError { code, message, hint? }` (Primitives) with a closed `code` enum.
+- Errors: `CrampetError { code, message, hint? }` (Primitives) with a closed `code` enum. Adapters turn errors from
+  below (Foundation, a child process, a decoder) into `CrampetError`s with their context's code, except
+  `CancellationError`, which passes through: call `try Task.checkCancellation()` before wrapping.
 - Events: every long-running session (authoring, run, heal) writes an append-only NDJSON event log. UI state is a projection of it.
 - Tests: Swift Testing (`@Test`) for unit tests. Driver and E2E tests run on a simulator against `fixtures/sample-ios-app` behind `CRAMPET_E2E=1`.
 - When you change a boundary, an interface, or the flow format, update the matching doc in `docs/`. New architectural decisions get an ADR (template in `docs/adr/README.md`).

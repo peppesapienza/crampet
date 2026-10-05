@@ -95,6 +95,17 @@ struct AgentToolServerTests {
     #expect(try await Self.post(to: second.url, token: second.token) == 200)
   }
 
+  @Test func printingAnEndpointNeverShowsItsToken() async throws {
+    let server = AgentToolServer()
+    defer { Task { await server.stop() } }
+    let endpoint = try await server.openSession([Self.echo])
+    var dumped = ""
+    dump(endpoint, to: &dumped)
+    for printed in [String(describing: endpoint), String(reflecting: endpoint), dumped] {
+      #expect(!printed.contains(endpoint.token))
+    }
+  }
+
   @Test func duplicateToolNamesAreRejected() async throws {
     let server = AgentToolServer()
     let error = await #expect(throws: CrampetError.self) {
