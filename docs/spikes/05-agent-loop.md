@@ -84,7 +84,7 @@ Real code in the modules (M1/M2 pieces brought forward):
   evals exist; Opus isn't used by default. Since D12 (2026-10-05) the default is the alias `sonnet`, and the harness
   reports the id each run resolved to.
 - **D9–D11:** findings 1–3 above.
-- ADR-0002 (own driver) stays the owner's call (S1 findings).
+- **ADR-0002: go** (owner, 2026-10-05), on the S1 findings and these 15/15 runs through the driver.
 
 ## Next
 - M0: the fixture's custom alert (S0). M1 then picks up `DeviceSession` and `XCUITestUIDriver` as built here.

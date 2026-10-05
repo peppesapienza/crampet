@@ -26,7 +26,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: built out for the spikes.
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
 - Next step: the rest of milestone **M0** in [docs/10-roadmap.md](docs/10-roadmap.md): the fixture's custom alert
-  (S0); S1–S5 are done. Then M1. ADR-0002's go/no-go is the owner's call.
+  (S0); S1–S5 are done. Then M1.
 
 ## Architecture in one paragraph
 

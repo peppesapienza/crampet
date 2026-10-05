@@ -21,6 +21,9 @@ registered ones are listed in `health.supportedCommands`).
 | Wrong-target taps (overlay, layout shift) | 0 | 0 (see below) | ✅ |
 | Coordinate fallback rate | < 5% | 0 of 100 actions | ✅ |
 
+**Decision: [ADR-0002](../adr/0002-own-xcuitest-driver.md) go** (owner, 2026-10-05). Every target is met except the
+tap, whose floor D4 accepts; S5 then ran 15/15 agent runs through the driver.
+
 ## Findings
 1. **The tap cost is XCTest waiting for the app, not resolution or the tap method** (slice 2 timing split,
    2026-10-01, iPhone 17 / iOS 27.0, per-call timings logged inside the driver):
