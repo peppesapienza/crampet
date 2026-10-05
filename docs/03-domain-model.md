@@ -66,7 +66,8 @@ struct ProjectConfig {              // .crampet/crampet.yaml
   var targets: [Platform: TargetConfig]
   var device: [Platform: DeviceRequirement]          // ios: model "iPhone 17", runtime "iOS 27.0"
   var environments: [String: Environment]            // vars, secret names, hooks
-  var defaults: Defaults                             // timeoutMs, verificationRuns (3)
+  var defaults: Defaults                             // timeoutMs (10 s, D14), verificationRuns (3)
+  var interruptions: [Interruption]                  // project-specific OS noise, on top of the built-in list (D15)
   var healing: HealingSettings                       // see 07-healing (CI default .propose)
   var agents: [String: AgentSettings]                // per role: model, budget overrides
   var dangerousLabels: [String]

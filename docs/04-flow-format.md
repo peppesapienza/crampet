@@ -1,5 +1,8 @@
 # 04 — Flow format (Crampet Flow IR) — draft v0
 
+Owner decisions of 2026-10-05 (D13–D17) settle M1's action set, waiting, interruptions, selector matching and
+strictness; see the sections below.
+
 A flow is a YAML file at `.crampet/flows/**/<name>.flow.yaml`. It is the contract between the synthesiser
 (writes it), the runner (executes it), the healer (patches it) and humans (review it in PRs).
 
@@ -77,7 +80,7 @@ steps:
     tapOn: { selector: { role: button, label: "Pay" } }
     note: "SwiftUI tab-bar items can't carry an accessibilityIdentifier; tab.* ids live on each tab's content"
   - id: s3
-    intent: Start generating a single-use card
+    intent: Find the single-use card row
     scrollUntilVisible: { selector: { label: "Single-use card" }, direction: down }
   - id: s4
     intent: Start generating a single-use card
@@ -101,7 +104,7 @@ steps:
 
 | Field | Required | Notes |
 |---|---|---|
-| `crampet` | yes | Format version (integer). Parser rejects unknown majors. |
+| `crampet` | yes | Format version (integer). Parser rejects unknown majors. `0` is unstable: it may change between Crampet releases until `1` (D17). |
 | `id` | yes | Dot-namespaced, stable. Used by `runFlow.ref` and history. Filename is not identity. |
 | `name`, `intent` | yes | Human title; overall user-journey intent (the original prompt, refined). |
 | `tags`, `env` | no | Selection in `crampet run --tag smoke --env staging`. |
@@ -114,24 +117,50 @@ steps:
 
 Every step has: `id` (stable and unique within the flow; patches target ids, not indices), `intent`, and exactly
 one **action**. Optional fields: `optional: true`, `timeoutMs`, `locked: true`, `when: { platform }`, `note`.
+M1 supports `optional`, `timeoutMs`, `locked` and `note`; `when` comes with per-platform overrides.
 
-Actions (v0 set; extend deliberately):
+### Waiting (D14)
+Every selector step waits for its element implicitly; flows never sleep.
+- The runner polls snapshots until the selector (or a fallback) matches **exactly one** element, then acts. The
+  default timeout is `defaults.timeoutMs` in `crampet.yaml` (10 s unless set); a step's `timeoutMs` overrides it.
+- Still missing at the deadline → `TARGET_NOT_FOUND`; still more than one match → `AMBIGUOUS_SELECTOR`.
+- After the action the session settles as the agents' tools do (D9): until the screen changed and two snapshots agree,
+  or 3 s. Then the next step's wait starts.
+- `assertVisible` waits up to its timeout for the element; `assertNotVisible` and `waitFor { state: absent }` wait for
+  it to go. `waitFor` is for waits not followed by an action on the same element (a spinner going away).
+- An `optional` step that times out is skipped, not failed, and reported as skipped.
+
+### Interruptions (D15)
+OS interruptions that aren't part of the journey are handled by the runner, not written into flows.
+- Crampet has a built-in list of known interruptions, each with the button to press: iOS's "Save Password?" sheet
+  ("Not Now") to start with, more as we meet them. `crampet.yaml` adds a project's own under `interruptions:`
+  (matched by the alert's title and buttons, exactly).
+- The runner checks for them **only while a step is waiting** for an element that isn't there yet. Each one it
+  handles is recorded in the run result with the step it interrupted; nothing is handled silently.
+- An alert that isn't on the list fails the waiting step (with the alert in the evidence); the runner doesn't guess.
+- Alerts that belong to the journey (the app's own confirmations, a prompt the flow means to answer) are explicit
+  `handleAlert` steps. Permissions go in `preconditions.permissions` (granted before launch with simctl), so their
+  prompts don't appear.
+
+Actions (v0 set; extend deliberately). **M1 implements the core set (✓)**: the parser, writer and runner support
+only these, so a file never holds a key the runner can't execute. The others are added later, each parser and runner
+together (D13).
 
 | Action | Args | Notes |
 |---|---|---|
-| `launchApp` | `clearState`, `arguments`, `environment` | Mid-flow relaunch |
-| `tapOn` / `longPressOn` / `doubleTapOn` | `selector`, `fallbacks` | |
-| `inputText` | `selector?`, `text`, `mode: replace\|append` | `replace` clears the field first (driver `clearText` + `typeText`) |
+| `launchApp` ✓ | `clearState`, `arguments`, `environment` | Mid-flow relaunch |
+| `tapOn` ✓ / `longPressOn` / `doubleTapOn` | `selector`, `fallbacks` | |
+| `inputText` ✓ | `selector?`, `text`, `mode: replace\|append` | `replace` clears the field first (driver `clearText` + `typeText`) |
 | `eraseText` | `selector?`, `chars?` | |
 | `scroll` / `swipe` | `direction`, `selector?` (container) | |
-| `scrollUntilVisible` | `selector`, `direction`, `maxScrolls` | |
-| `back`, `pressKey`, `hideKeyboard` | | |
+| `scrollUntilVisible` ✓ | `selector`, `direction`, `maxScrolls` | |
+| `hideKeyboard` ✓, `back`, `pressKey` | | |
 | `openLink` | `url` | Deep links |
-| `handleAlert` | `accept\|dismiss`, `label?` | System alerts (SpringBoard on iOS, permission controller on Android) |
-| `waitFor` | `selector`, `state: visible\|absent`, `timeoutMs` | Never raw sleeps in synthesised flows |
-| `assertVisible` / `assertNotVisible` | `selector`, `timeoutMs` | |
-| `assertText` | `selector`, `equals\|contains\|matches` | |
-| `runFlow` | `ref`, `vars?` | Composition — authoring agent reuses existing flows (e.g. login) |
+| `handleAlert` ✓ | `accept\|dismiss`, `label?` | An alert that's part of the journey: the app's own, or a system prompt the flow means to answer. OS noise is handled by the runner instead (see Interruptions) |
+| `waitFor` ✓ | `selector`, `state: visible\|absent`, `timeoutMs` | Never raw sleeps in synthesised flows |
+| `assertVisible` ✓ / `assertNotVisible` ✓ | `selector`, `timeoutMs` | |
+| `assertText` ✓ | `selector`, `equals\|contains\|matches` | |
+| `runFlow` ✓ | `ref`, `vars?` | Composition — authoring agent reuses existing flows (e.g. login) |
 | `takeScreenshot` | `name` | Explicit evidence |
 
 ## Selectors
@@ -146,10 +175,23 @@ selector: { point: { x: 0.5, y: 0.82 } }                 # grade F: normalised c
 
 Keys: `id`, `label`, `text`, `value`, `role`, `index`, relational `childOf` / `containsChild` / `below` /
 `above`. Resolution: all keys must match; if multiple matches → error `AMBIGUOUS_SELECTOR` unless `index`
-given. Runner tries `selector`, then `fallbacks` in order; **a fallback hit is a pass with a warning** and is
+given.
+
+**String keys match exactly** (D16): case-sensitive, after trimming, collapsing whitespace and Unicode (NFC)
+normalisation on both sides. A selector opts into looser matching per key, and is **graded one step lower** for it:
+
+```yaml
+selector: { label: { contains: "single-use" } }           # substring, case-sensitive
+selector: { text: { matches: "^Card ending \d{4}$" } }    # regular expression, whole string
+```
+
+The synthesiser writes `contains`/`matches` only when the trace showed that element's text changing (counts, dates,
+names), never to paper over a copy change: copy changes should fail the selector or hit a fallback, which is the
+drift signal healing relies on. Runner tries `selector`, then `fallbacks` in order; **a fallback hit is a pass with a warning** and is
 reported as "selector drift" (cheap early signal before a real failure).
 
-Grades are computed, not stored. They feed the UI badge and the phase-2 "selector debt" report.
+Grades: `id` A; `role` + `label` B; `label` or `text` alone C; `index` D; `point` F; `contains`/`matches` lower the
+selector's grade by one. Grades are computed, not stored. They feed the UI badge and the phase-2 "selector debt" report.
 
 Selectors never become stored coordinates. At execution time the runner resolves the selector to one element, then the
 driver **re-finds that element by identity and acts on it**
@@ -180,12 +222,19 @@ another platform and fill in the overrides.
 optional captures from the JSON response into `${vars.*}`. Hooks run on the host, never on the device, and never through an LLM.
 v1 supports HTTP only. Scripts are deliberately excluded.
 
+## Parsing & versioning (D17)
+- **Strict.** Unknown keys, unknown actions, a step with zero or two actions, duplicate step ids and a missing
+  `intent` are errors, reported with the file, line and step id. Leniency would lose data: the canonical writer
+  rewrites the whole file (heals, re-synthesis) and would drop anything it doesn't model.
+- **`crampet: 0` is unstable**: the format may change between Crampet releases, and an older file may need editing.
+  From `1` on, breaking changes bump the major, and Crampet upgrades older files through the canonical writer.
+
 ## Versioning & patches
 
 - A flow's version = content hash of its normalised IR. Results and proposals reference it.
 - Heal proposals are RFC 6902 JSON Patches against the IR, addressed by step `id`
-  (`/steps/{id=s4}/tapOn/selector`), rendered as YAML diffs in review. The serialiser preserves comments and
-  key order to keep diffs minimal.
+  (`/steps/{id=s4}/tapOn/selector`), rendered as YAML diffs in review. The canonical writer keeps key order and
+  formatting fixed, so diffs stay minimal. Comments aren't preserved (O4); notes go in `note:`.
 
 ## Maestro export (lossy points)
 
