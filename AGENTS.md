@@ -20,22 +20,6 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Phase: M0 spikes (2026-09-29).** Everything builds; most modules are still empty shells.
   Real code so far: `CrampetError` (Primitives), the `Driver` module (wire API + driver-side server), CrampetDriver
   slice 1 (`health`, `snapshot`, `act(.tap)`), the fixture app, and spike S1 ([docs/spikes/01-driver.md](docs/spikes/01-driver.md)).
-  - DeviceIOS slice 1 (2026-09-30): `ProcessRunner`, `Xcode`, `SimctlLifecycle` (the Device context's
-    `DeviceLifecycle` port), `DriverClient`, `DriverBuild` (cached) and `DriverProcess`; E2E-tested on a simulator.
-  - CrampetDriver slice 2 (2026-10-01/02): text, scrolling, prompts, overlay-safe input; S1 wrong-target tests pass.
-  - S2 (2026-10-03): `SimctlLifecycle` also does settings (appearance, status bar), permissions, video, app logs and
-    crash reports ([docs/spikes/02-simctl.md](docs/spikes/02-simctl.md)).
-  - S3 (2026-10-02): `ElementNode`/`Snapshot` + `Snapshot.agentView()` in `Device`, iOS normalisation in
-    `DeviceIOS/Normalization` ([docs/spikes/03-agent-view.md](docs/spikes/03-agent-view.md)).
-  - S4 (2026-10-03, [ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md),
-    [ADR-0012](docs/adr/0012-claude-login-in-crampets-config-dir.md)): `Processes` and `HTTP` (SwiftNIO; the driver
-    serves through it), `AgentToolServer` (MCP per tool session) and `ClaudeCodeBackend` (API key or the user's own
-    Claude login in Crampet's config dir). `claude` connects with built-in tools off and the user's setup kept out.
-    All nine scenarios pass ([docs/spikes/04-claude-code.md](docs/spikes/04-claude-code.md)).
-  - S5 (2026-10-04): `DeviceSession` (session refs, identity queries, settle check, calls queued), the `UIDriver` port
-    with `XCUITestUIDriver`, `DeviceTools` (`observe`/`tap`/`fill`/`hide_keyboard`/`finish`) and the Operator prompt.
-    The Operator signs in and opens Settings on the fixture 15/15; Sonnet is the default model (D8)
-    ([docs/spikes/05-agent-loop.md](docs/spikes/05-agent-loop.md)). ADR-0007: go.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
