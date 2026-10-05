@@ -8,7 +8,7 @@
 import CrampetDriver
 import XCTest
 
-/// Maps `XCUIElement.ElementType` to the wire's `ElementType` (`RawNode.elementType`,
+/// Maps `XCUIElement.ElementType` to the wire's `ElementType` (`RawSnapshot.Node.elementType`,
 /// `ElementQuery.elementType`). The wire type is qualified as `CrampetDriver.ElementType` so it
 /// can't be confused with `XCUIElement.ElementType` inside this extension.
 extension XCUIElement.ElementType {

@@ -25,11 +25,11 @@ struct SimctlTests {
   }
 
   @Test func mapsSimctlStates() {
-    #expect(DeviceState(simctl: "Booted") == .booted)
-    #expect(DeviceState(simctl: "Booting") == .booting)
-    #expect(DeviceState(simctl: "Shutdown") == .shutdown)
-    #expect(DeviceState(simctl: "Shutting Down") == .shuttingDown)
-    #expect(DeviceState(simctl: "Creating") == .unknown)
+    #expect(DeviceInfo.State(simctl: "Booted") == .booted)
+    #expect(DeviceInfo.State(simctl: "Booting") == .booting)
+    #expect(DeviceInfo.State(simctl: "Shutdown") == .shutdown)
+    #expect(DeviceInfo.State(simctl: "Shutting Down") == .shuttingDown)
+    #expect(DeviceInfo.State(simctl: "Creating") == .unknown)
   }
 
   @Test(arguments: [
@@ -39,14 +39,14 @@ struct SimctlTests {
     ("com.apple.CoreSimulator.SimRuntime.xrOS-2-0", "xrOS", "2.0"),
   ])
   func parsesRuntimeIdentifiers(identifier: String, osName: String, version: String) throws {
-    let runtime = try #require(SimRuntime(identifier: identifier))
+    let runtime = try #require(SimctlLifecycle.Runtime(identifier: identifier))
     #expect(runtime.osName == osName)
     #expect(runtime.version == OSVersion(version))
   }
 
   @Test func rejectsMalformedRuntimeIdentifiers() {
-    #expect(SimRuntime(identifier: "com.apple.CoreSimulator.SimRuntime.iOS") == nil)
-    #expect(SimRuntime(identifier: "iOS-beta") == nil)
+    #expect(SimctlLifecycle.Runtime(identifier: "com.apple.CoreSimulator.SimRuntime.iOS") == nil)
+    #expect(SimctlLifecycle.Runtime(identifier: "iOS-beta") == nil)
   }
 
   @Test func undecodableListIsAnInternalError() async {

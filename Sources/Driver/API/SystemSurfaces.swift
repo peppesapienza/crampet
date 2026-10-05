@@ -3,7 +3,7 @@ import Foundation
 public struct HealthInfo: Codable, Sendable, Hashable {
   public let protocolVersion: Int
   public let driverVersion: String
-  public let platform: DriverPlatform
+  public let platform: Platform
   public let osVersion: String
   public let deviceName: String
   public let uptimeMs: Int
@@ -14,7 +14,7 @@ public struct HealthInfo: Codable, Sendable, Hashable {
   public init(
     protocolVersion: Int = DriverCommands.version,
     driverVersion: String,
-    platform: DriverPlatform,
+    platform: Platform,
     osVersion: String,
     deviceName: String,
     uptimeMs: Int,
@@ -30,9 +30,11 @@ public struct HealthInfo: Codable, Sendable, Hashable {
   }
 }
 
-public enum DriverPlatform: String, Codable, Sendable {
-  case ios
-  case android
+extension HealthInfo {
+  public enum Platform: String, Codable, Sendable {
+    case ios
+    case android
+  }
 }
 
 public struct AppPayload: Codable, Sendable, Hashable {
@@ -72,59 +74,65 @@ public struct SnapshotPayload: Codable, Sendable, Hashable {
   }
 }
 
-public enum AlertAction: Codable, Sendable, Hashable {
-  case get
-  case accept
-  case dismiss
-  case tapButton(label: String)
+extension AlertPayload {
+  public enum Action: Codable, Sendable, Hashable {
+    case get
+    case accept
+    case dismiss
+    case tapButton(label: String)
+  }
 }
 
 public struct AlertPayload: Codable, Sendable, Hashable {
-  public let action: AlertAction
+  public let action: Action
   /// Also look for alert-style prompts inside this app (alerts, and sheets such as the system's
   /// "Save Password?"); without it, only system (SpringBoard) alerts count.
   public let appId: String?
   public let timeoutMs: Int
 
-  public init(action: AlertAction, appId: String? = nil, timeoutMs: Int = 2000) {
+  public init(action: Action, appId: String? = nil, timeoutMs: Int = 2000) {
     self.action = action
     self.appId = appId
     self.timeoutMs = timeoutMs
   }
 }
 
-public struct AlertInfo: Codable, Sendable, Hashable {
-  public let title: String?
-  public let message: String?
-  public let buttons: [String]
+extension AlertResult {
+  public struct Alert: Codable, Sendable, Hashable {
+    public let title: String?
+    public let message: String?
+    public let buttons: [String]
 
-  public init(title: String?, message: String?, buttons: [String]) {
-    self.title = title
-    self.message = message
-    self.buttons = buttons
+    public init(title: String?, message: String?, buttons: [String]) {
+      self.title = title
+      self.message = message
+      self.buttons = buttons
+    }
   }
 }
 
 public struct AlertResult: Codable, Sendable, Hashable {
   /// The alert as it was before acting on it.
-  public let alert: AlertInfo?
+  public let alert: Alert?
 
-  public init(alert: AlertInfo?) {
+  public init(alert: Alert?) {
     self.alert = alert
   }
 }
 
-public enum HardwareButton: String, Codable, Sendable {
-  case home
-  case back
-  case volumeUp
-  case volumeDown
+extension ButtonPayload {
+  public enum Button: String, Codable, Sendable {
+    case home
+    case back
+    case volumeUp
+    case volumeDown
+  }
 }
 
 public struct ButtonPayload: Codable, Sendable, Hashable {
-  public let button: HardwareButton
+  public let button: Button
 
-  public init(button: HardwareButton) {
+  public init(button: Button) {
     self.button = button
   }
 }

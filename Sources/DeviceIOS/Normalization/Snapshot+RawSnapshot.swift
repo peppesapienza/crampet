@@ -34,10 +34,10 @@ private struct Enclosing {
 }
 
 extension ElementNode {
-  fileprivate init(_ raw: RawNode, enclosing: Enclosing?, numbering: inout RefNumbering) {
+  fileprivate init(_ raw: RawSnapshot.Node, enclosing: Enclosing?, numbering: inout RefNumbering) {
     let role = Role(raw, enclosing: enclosing)
 
-    var traits: Traits = []
+    var traits: ElementNode.Traits = []
     if raw.isEnabled { traits.insert(.enabled) }
     if raw.isSelected { traits.insert(.selected) }
     if raw.hasFocus { traits.insert(.focused) }
@@ -66,7 +66,7 @@ extension Role {
   ///   at most 32 pt thick, along the trailing (or bottom) edge of the list or scroll view it's
   ///   in and at least half its length (the rest is under the bars). Its label is localised
   ///   ("Vertical scroll bar, 3 pages"), so the shape decides, not the text.
-  fileprivate init(_ raw: RawNode, enclosing: Enclosing?) {
+  fileprivate init(_ raw: RawSnapshot.Node, enclosing: Enclosing?) {
     let role = Role(raw.elementType)
     guard let enclosing else {
       self = role
@@ -92,7 +92,7 @@ extension Role {
   }
 }
 
-extension RawNode {
+extension RawSnapshot.Node {
   /// Whether it or anything inside has an identifier or label.
   fileprivate var isNamedTree: Bool {
     identifier.nonEmpty != nil || label.nonEmpty != nil || children.contains(where: \.isNamedTree)

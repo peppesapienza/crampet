@@ -20,9 +20,11 @@ public enum Permission: String, Codable, Sendable, Hashable, CaseIterable {
   case siri
 }
 
-public enum PermissionState: String, Codable, Sendable, Hashable {
-  case granted
-  case denied
-  /// Never asked: the app prompts on next use.
-  case notDetermined
+extension Permission {
+  public enum State: String, Codable, Sendable, Hashable {
+    case granted
+    case denied
+    /// Never asked: the app prompts on next use.
+    case notDetermined
+  }
 }

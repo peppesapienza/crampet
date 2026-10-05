@@ -189,7 +189,7 @@ struct SystemActions {
 /// What a prompt shows and where, read from one snapshot: enough to tell it apart from another
 /// prompt that replaces it.
 private struct PromptIdentity {
-  let info: AlertInfo
+  let info: AlertResult.Alert
   let frame: CGRect
 
   /// Same texts and buttons, roughly the same place (it may still settle by a few points).
@@ -206,7 +206,7 @@ extension XCUIElement {
     guard let snapshot = try? snapshot() else { return nil }
     let texts = snapshot.descendants(ofType: .staticText).map(\.label).filter { !$0.isEmpty }
     let title = snapshot.label.isEmpty ? texts.first : snapshot.label
-    let info = AlertInfo(
+    let info = AlertResult.Alert(
       title: title,
       message: texts.filter { $0 != title }.joined(separator: "\n").nilIfEmpty,
       buttons: snapshot.descendants(ofType: .button).map(\.label)

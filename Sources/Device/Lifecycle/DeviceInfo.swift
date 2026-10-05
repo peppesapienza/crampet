@@ -23,12 +23,14 @@ public struct DeviceID: RawRepresentable, Hashable, Codable, Sendable, CustomStr
   public var description: String { rawValue }
 }
 
-public enum DeviceState: String, Codable, Sendable, Hashable {
-  case shutdown
-  case booting
-  case booted
-  case shuttingDown
-  case unknown
+extension DeviceInfo {
+  public enum State: String, Codable, Sendable, Hashable {
+    case shutdown
+    case booting
+    case booted
+    case shuttingDown
+    case unknown
+  }
 }
 
 /// A dotted OS version (`27`, `27.0`, `26.5.1`). Missing components compare as zero.
@@ -102,7 +104,7 @@ public struct DeviceInfo: Hashable, Codable, Sendable {
   /// OS family of the runtime, e.g. `iOS`.
   public let osName: String
   public let osVersion: OSVersion
-  public let state: DeviceState
+  public let state: State
   /// `false` when the device exists but can't be used (e.g. its runtime is missing).
   public let isAvailable: Bool
 
@@ -111,7 +113,7 @@ public struct DeviceInfo: Hashable, Codable, Sendable {
     name: String,
     osName: String,
     osVersion: OSVersion,
-    state: DeviceState,
+    state: State,
     isAvailable: Bool = true
   ) {
     self.id = id

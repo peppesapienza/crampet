@@ -14,7 +14,7 @@ extension SimctlLifecycle {
 
   /// `simctl privacy` can't set camera or notifications: those prompts are handled in the flow.
   public func setPermission(
-    _ permission: Permission, _ state: PermissionState, appID: String, on id: DeviceID
+    _ permission: Permission, _ state: Permission.State, appID: String, on id: DeviceID
   ) async throws {
     guard let service = permission.simctlService else {
       throw CrampetError(
@@ -26,7 +26,7 @@ extension SimctlLifecycle {
   }
 }
 
-extension StatusBar {
+extension DeviceSettings.StatusBar {
   /// `simctl status_bar override` flags.
   fileprivate var simctlArguments: [String] {
     [
@@ -60,7 +60,7 @@ extension Permission {
   }
 }
 
-extension PermissionState {
+extension Permission.State {
   fileprivate var simctlAction: String {
     switch self {
     case .granted: "grant"

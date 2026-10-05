@@ -25,34 +25,34 @@ struct SnapshotReader {
       throw DriverError(code: .internal, message: "snapshot() failed: \(error)")
     }
 
-    var system: [RawNode] = []
+    var system: [RawSnapshot.Node] = []
     if payload.includeSystemSurfaces {
       let alerts = Self.springboard.alerts
       for index in 0..<alerts.count {
         if let alert = try? alerts.element(boundBy: index).snapshot() {
-          system.append(RawNode(alert, maxDepth: payload.maxDepth))
+          system.append(RawSnapshot.Node(alert, maxDepth: payload.maxDepth))
         }
       }
     }
 
     return RawSnapshot(
-      app: RawNode(root, maxDepth: payload.maxDepth),
+      app: RawSnapshot.Node(root, maxDepth: payload.maxDepth),
       system: system,
       screen: Size(width: root.frame.width, height: root.frame.height),
-      orientation: Orientation(XCUIDevice.shared.orientation),
+      orientation: RawSnapshot.Orientation(XCUIDevice.shared.orientation),
       durationMs: (clock.now - start).milliseconds
     )
   }
 }
 
-extension RawNode {
+extension RawSnapshot.Node {
   @MainActor
   init(_ snapshot: some XCUIElementSnapshot, maxDepth: Int?, depth: Int = 0) {
     let children =
       if let maxDepth, depth >= maxDepth {
-        [RawNode]()
+        [RawSnapshot.Node]()
       } else {
-        snapshot.children.map { RawNode($0, maxDepth: maxDepth, depth: depth + 1) }
+        snapshot.children.map { RawSnapshot.Node($0, maxDepth: maxDepth, depth: depth + 1) }
       }
     self.init(
       elementType: snapshot.elementType.wireType,
@@ -84,7 +84,7 @@ extension Rect {
   }
 }
 
-extension Orientation {
+extension RawSnapshot.Orientation {
   init(_ orientation: UIDeviceOrientation) {
     self =
       switch orientation {

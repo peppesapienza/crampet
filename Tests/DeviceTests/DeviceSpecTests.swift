@@ -39,7 +39,7 @@ struct OSVersionTests {
 struct DeviceSpecTests {
   static func device(
     _ id: String, name: String = "iPhone 17", os: String = "27.0",
-    _ state: DeviceState = .shutdown, available: Bool = true
+    _ state: DeviceInfo.State = .shutdown, available: Bool = true
   ) -> DeviceInfo {
     DeviceInfo(
       id: DeviceID(id), name: name, osName: "iOS", osVersion: OSVersion(os)!, state: state,

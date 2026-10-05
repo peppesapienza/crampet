@@ -43,7 +43,7 @@ public protocol DeviceLifecycle: Sendable {
   /// Sets a permission without a prompt. Some changes terminate the app if it's running. Throws
   /// `UNSUPPORTED` for a permission the platform can't set this way.
   func setPermission(
-    _ permission: Permission, _ state: PermissionState, appID: String, on id: DeviceID
+    _ permission: Permission, _ state: Permission.State, appID: String, on id: DeviceID
   ) async throws
 
   /// Starts recording the screen to `file` (replacing it); returns once recording has started.

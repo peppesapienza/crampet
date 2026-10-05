@@ -1,24 +1,28 @@
 import CrampetPrimitives
 
-public enum ActTarget: Codable, Sendable, Hashable {
-  case element(query: ElementQuery, expectedFrame: Rect?)
-  case point(x: Double, y: Double)
+extension ActPayload {
+  public enum Target: Codable, Sendable, Hashable {
+    case element(query: ElementQuery, expectedFrame: Rect?)
+    case point(x: Double, y: Double)
+  }
 }
 
-public enum ElementAction: Codable, Sendable, Hashable {
-  case tap
-  case doubleTap
-  case longPress(durationMs: Int)
-  /// `replace: true` clears the field first and verifies it is empty before typing.
-  case typeText(text: String, replace: Bool)
-  case clear
-  case scrollIntoView
+extension ActPayload {
+  public enum Action: Codable, Sendable, Hashable {
+    case tap
+    case doubleTap
+    case longPress(durationMs: Int)
+    /// `replace: true` clears the field first and verifies it is empty before typing.
+    case typeText(text: String, replace: Bool)
+    case clear
+    case scrollIntoView
+  }
 }
 
 public struct ActPayload: Codable, Sendable, Hashable {
   public let appId: String
-  public let target: ActTarget
-  public let action: ElementAction
+  public let target: Target
+  public let action: Action
   public let timeoutMs: Int
   /// Points the resolved centre may drift from `expectedFrame` before `TARGET_MOVED`.
   public let maxFrameDrift: Double
@@ -27,8 +31,8 @@ public struct ActPayload: Codable, Sendable, Hashable {
 
   public init(
     appId: String,
-    target: ActTarget,
-    action: ElementAction,
+    target: Target,
+    action: Action,
     timeoutMs: Int = 3000,
     maxFrameDrift: Double = 24,
     allowCoordinateFallback: Bool = true

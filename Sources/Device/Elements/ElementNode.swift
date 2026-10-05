@@ -27,19 +27,21 @@ public struct ElementRef: RawRepresentable, Hashable, Codable, Sendable, CustomS
   public var description: String { rawValue }
 }
 
-/// State flags an element reports. Hittability isn't one: it depends on what's on top, so the
-/// driver decides it at action time.
-public struct Traits: OptionSet, Codable, Sendable, Hashable {
-  public let rawValue: Int
+extension ElementNode {
+  /// State flags an element reports. Hittability isn't one: it depends on what's on top, so the
+  /// driver decides it at action time.
+  public struct Traits: OptionSet, Codable, Sendable, Hashable {
+    public let rawValue: Int
 
-  public init(rawValue: Int) {
-    self.rawValue = rawValue
+    public init(rawValue: Int) {
+      self.rawValue = rawValue
+    }
+
+    public static let enabled = Traits(rawValue: 1 << 0)
+    public static let selected = Traits(rawValue: 1 << 1)
+    public static let focused = Traits(rawValue: 1 << 2)
+    public static let scrollable = Traits(rawValue: 1 << 3)
   }
-
-  public static let enabled = Traits(rawValue: 1 << 0)
-  public static let selected = Traits(rawValue: 1 << 1)
-  public static let focused = Traits(rawValue: 1 << 2)
-  public static let scrollable = Traits(rawValue: 1 << 3)
 }
 
 /// One element of a normalised UI tree, the same on every platform (docs/03-domain-model.md).

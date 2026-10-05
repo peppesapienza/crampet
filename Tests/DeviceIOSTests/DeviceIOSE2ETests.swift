@@ -203,9 +203,9 @@ struct DeviceIOSE2ETests {
   }
 }
 
-extension RawNode {
+extension RawSnapshot.Node {
   /// Whether this node or any descendant satisfies `predicate`.
-  fileprivate func contains(where predicate: (RawNode) -> Bool) -> Bool {
+  fileprivate func contains(where predicate: (RawSnapshot.Node) -> Bool) -> Bool {
     predicate(self) || children.contains { $0.contains(where: predicate) }
   }
 }

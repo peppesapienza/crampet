@@ -185,13 +185,13 @@ private struct N {
   var value: String?
   var placeholder: String?
   var frame = Rect(x: 0, y: 100, width: 300, height: 44)
-  var traits: Traits = .enabled
+  var traits: ElementNode.Traits = .enabled
   var children: [N] = []
 
   init(
     _ role: Role, identifier: String? = nil, label: String? = nil, value: String? = nil,
     placeholder: String? = nil, frame: Rect = Rect(x: 0, y: 100, width: 300, height: 44),
-    traits: Traits = .enabled, children: [N] = []
+    traits: ElementNode.Traits = .enabled, children: [N] = []
   ) {
     self.role = role
     self.identifier = identifier

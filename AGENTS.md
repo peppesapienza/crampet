@@ -127,7 +127,7 @@ docs/                            design docs + ADRs (docs/adr/)
     extension for the default init, and make nested types per-instantiation (`DriverBuild<ProcessRunner>.Product`).
     Make a type generic only when its callers use the concrete type.
 - Behaviour lives on the type it's about: prefer methods, computed properties, conversion initializers
-  (`DeviceState(simctl:)`), `description` and extensions (including on collections, `extension [DeviceInfo]`) over
+  (`DeviceInfo.State(simctl:)`), `description` and extensions (including on collections, `extension [DeviceInfo]`) over
   static or free helpers that take the value as their first argument. Adapter-specific extensions on domain or
   Foundation types stay `fileprivate`/`internal` in the adapter; avoid names that shadow standard-library members.
 - Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR.

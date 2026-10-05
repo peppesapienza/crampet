@@ -20,35 +20,37 @@ public struct DeviceSettings: Codable, Sendable, Hashable {
   public static let standard = DeviceSettings(appearance: .light, statusBar: .clean)
 }
 
-/// Fixed status-bar values (iOS `simctl status_bar`, Android demo mode).
-public struct StatusBar: Codable, Sendable, Hashable {
-  public enum BatteryState: String, Codable, Sendable, Hashable {
-    case charging
-    case charged
-    case discharging
+extension DeviceSettings {
+  /// Fixed status-bar values (iOS `simctl status_bar`, Android demo mode).
+  public struct StatusBar: Codable, Sendable, Hashable {
+    public enum BatteryState: String, Codable, Sendable, Hashable {
+      case charging
+      case charged
+      case discharging
+    }
+
+    /// Shown as is, e.g. `9:41`.
+    public let time: String
+    /// 0–100.
+    public let batteryLevel: Int
+    public let batteryState: BatteryState
+    /// 0–3.
+    public let wifiBars: Int
+    /// 0–4.
+    public let cellularBars: Int
+
+    public init(
+      time: String, batteryLevel: Int, batteryState: BatteryState, wifiBars: Int, cellularBars: Int
+    ) {
+      self.time = time
+      self.batteryLevel = batteryLevel
+      self.batteryState = batteryState
+      self.wifiBars = wifiBars
+      self.cellularBars = cellularBars
+    }
+
+    /// 9:41, full battery, full Wi-Fi and cellular bars.
+    public static let clean = StatusBar(
+      time: "9:41", batteryLevel: 100, batteryState: .charged, wifiBars: 3, cellularBars: 4)
   }
-
-  /// Shown as is, e.g. `9:41`.
-  public let time: String
-  /// 0–100.
-  public let batteryLevel: Int
-  public let batteryState: BatteryState
-  /// 0–3.
-  public let wifiBars: Int
-  /// 0–4.
-  public let cellularBars: Int
-
-  public init(
-    time: String, batteryLevel: Int, batteryState: BatteryState, wifiBars: Int, cellularBars: Int
-  ) {
-    self.time = time
-    self.batteryLevel = batteryLevel
-    self.batteryState = batteryState
-    self.wifiBars = wifiBars
-    self.cellularBars = cellularBars
-  }
-
-  /// 9:41, full battery, full Wi-Fi and cellular bars.
-  public static let clean = StatusBar(
-    time: "9:41", batteryLevel: 100, batteryState: .charged, wifiBars: 3, cellularBars: 4)
 }

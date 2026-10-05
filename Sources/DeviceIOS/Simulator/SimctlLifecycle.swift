@@ -139,7 +139,8 @@ extension [DeviceInfo] {
         code: .internal, message: "Can't decode `simctl list devices -j` output: \(error)")
     }
     self = list.devices.keys.sorted().flatMap { identifier -> [DeviceInfo] in
-      guard let runtime = SimRuntime(identifier: identifier), runtime.osName == "iOS" else {
+      guard let runtime = SimctlLifecycle.Runtime(identifier: identifier), runtime.osName == "iOS"
+      else {
         return []
       }
       return list.devices[identifier, default: []].map {
@@ -148,7 +149,7 @@ extension [DeviceInfo] {
           name: $0.name,
           osName: runtime.osName,
           osVersion: runtime.version,
-          state: DeviceState(simctl: $0.state),
+          state: DeviceInfo.State(simctl: $0.state),
           isAvailable: $0.isAvailable ?? false
         )
       }
@@ -177,24 +178,26 @@ private struct SimctlDeviceList: Decodable {
   let devices: [String: [Device]]
 }
 
-/// A simulator runtime, from its identifier.
-struct SimRuntime: Hashable {
-  /// e.g. `iOS`, `watchOS`, `xrOS`.
-  let osName: String
-  let version: OSVersion
+extension SimctlLifecycle {
+  /// A simulator runtime, from its identifier.
+  struct Runtime: Hashable {
+    /// e.g. `iOS`, `watchOS`, `xrOS`.
+    let osName: String
+    let version: OSVersion
 
-  /// `com.apple.CoreSimulator.SimRuntime.iOS-27-0` → `iOS` 27.0; `nil` when malformed.
-  init?(identifier: String) {
-    guard let suffix = identifier.split(separator: ".").last else { return nil }
-    let parts = suffix.split(separator: "-")
-    let numbers = parts.dropFirst().compactMap { Int($0) }
-    guard parts.count >= 2, numbers.count == parts.count - 1 else { return nil }
-    osName = String(parts[0])
-    version = OSVersion(numbers)
+    /// `com.apple.CoreSimulator.SimRuntime.iOS-27-0` → `iOS` 27.0; `nil` when malformed.
+    init?(identifier: String) {
+      guard let suffix = identifier.split(separator: ".").last else { return nil }
+      let parts = suffix.split(separator: "-")
+      let numbers = parts.dropFirst().compactMap { Int($0) }
+      guard parts.count >= 2, numbers.count == parts.count - 1 else { return nil }
+      osName = String(parts[0])
+      version = OSVersion(numbers)
+    }
   }
 }
 
-extension DeviceState {
+extension DeviceInfo.State {
   /// From simctl's state names: `Shutdown`, `Booted`, `Booting`, `Shutting Down`, …
   init(simctl state: String) {
     self =

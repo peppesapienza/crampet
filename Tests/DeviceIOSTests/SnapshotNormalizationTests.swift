@@ -86,7 +86,7 @@ struct SnapshotNormalizationTests {
 
   // MARK: Helpers
 
-  private func normalize(app: RawNode, system: [RawNode] = []) -> Snapshot {
+  private func normalize(app: RawSnapshot.Node, system: [RawSnapshot.Node] = []) -> Snapshot {
     Snapshot(
       RawSnapshot(
         app: app, system: system, screen: Size(width: 402, height: 874), orientation: .portrait,
@@ -98,9 +98,9 @@ struct SnapshotNormalizationTests {
     _ type: ElementType, identifier: String? = nil, label: String? = nil, title: String? = nil,
     value: String? = nil, placeholder: String? = nil,
     frame: Rect = Rect(x: 0, y: 0, width: 100, height: 44), isEnabled: Bool = true,
-    isSelected: Bool = false, hasFocus: Bool = false, children: [RawNode] = []
-  ) -> RawNode {
-    RawNode(
+    isSelected: Bool = false, hasFocus: Bool = false, children: [RawSnapshot.Node] = []
+  ) -> RawSnapshot.Node {
+    RawSnapshot.Node(
       elementType: type, identifier: identifier, label: label, title: title, value: value,
       placeholder: placeholder, frame: frame, isEnabled: isEnabled, isSelected: isSelected,
       hasFocus: hasFocus, children: children)

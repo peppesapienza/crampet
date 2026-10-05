@@ -31,20 +31,21 @@ struct WireFormatTests {
   }
 
   @Test func pointTargetAndActionsWithArguments() throws {
-    #expect(try json(ActTarget.point(x: 10, y: 20)) == #"{"point":{"x":10,"y":20}}"#)
+    #expect(try json(ActPayload.Target.point(x: 10, y: 20)) == #"{"point":{"x":10,"y":20}}"#)
     #expect(
-      try json(ElementAction.typeText(text: "a@b.c", replace: true))
+      try json(ActPayload.Action.typeText(text: "a@b.c", replace: true))
         == #"{"typeText":{"replace":true,"text":"a@b.c"}}"#
     )
     #expect(
-      try json(ElementAction.longPress(durationMs: 800)) == #"{"longPress":{"durationMs":800}}"#)
+      try json(ActPayload.Action.longPress(durationMs: 800)) == #"{"longPress":{"durationMs":800}}"#
+    )
   }
 
   @Test(arguments: [
-    ElementAction.tap, .doubleTap, .longPress(durationMs: 500),
+    ActPayload.Action.tap, .doubleTap, .longPress(durationMs: 500),
     .typeText(text: "hi", replace: false), .clear, .scrollIntoView,
   ])
-  func actionsRoundTrip(action: ElementAction) throws {
+  func actionsRoundTrip(action: ActPayload.Action) throws {
     #expect(try roundTrip(action) == action)
   }
 
@@ -79,11 +80,11 @@ struct WireFormatTests {
 
   @Test func snapshotRoundTrips() throws {
     let snapshot = RawSnapshot(
-      app: RawNode(
+      app: RawSnapshot.Node(
         elementType: .application, label: "SampleApp",
         frame: Rect(x: 0, y: 0, width: 402, height: 874),
         children: [
-          RawNode(
+          RawSnapshot.Node(
             elementType: .secureTextField, identifier: "signIn.password",
             placeholder: "Password", frame: Rect(x: 16, y: 300, width: 370, height: 44),
             hasFocus: true
@@ -108,7 +109,7 @@ struct WireFormatTests {
       #"{"children":[],"elementType":"android.widget.Button","frame":"#
       + #"{"height":48,"width":120,"x":0,"y":0},"hasFocus":false,"isEnabled":true,"#
       + #""isSelected":false,"label":"Pay"}"#
-    let node = try JSONDecoder.driver.decode(RawNode.self, from: Data(wire.utf8))
+    let node = try JSONDecoder.driver.decode(RawSnapshot.Node.self, from: Data(wire.utf8))
     #expect(node.elementType == "android.widget.Button")
     #expect(node.elementType != .button)
     #expect(try json(node) == wire)

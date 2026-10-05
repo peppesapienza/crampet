@@ -6,9 +6,8 @@ import CrampetProcesses
 import Foundation
 
 // The spike drives CrampetDriver's wire types directly; CrampetDevice has its own platform-neutral
-// ElementQuery and ElementAction since S5.
+// ElementQuery since S5.
 typealias ElementQuery = CrampetDriver.ElementQuery
-typealias ElementAction = CrampetDriver.ElementAction
 
 /// Spike S1: two user journeys on the fixture app, driven through DeviceIOS. Boots the simulator,
 /// builds and starts the driver, runs the journeys and writes a Markdown report to
@@ -297,7 +296,7 @@ final class Journey {
 
   /// Polls snapshots until an element matching `query` shows up.
   @discardableResult
-  func waitFor(_ query: ElementQuery, timeoutMs: Int = 5000) async throws -> RawNode {
+  func waitFor(_ query: ElementQuery, timeoutMs: Int = 5000) async throws -> RawSnapshot.Node {
     let start = clock.now
     let deadline = start + .milliseconds(timeoutMs)
     while true {
@@ -321,7 +320,7 @@ final class Journey {
   }
 
   private func act(
-    _ action: ElementAction, _ query: ElementQuery, name: String, timeoutMs: Int = 5000
+    _ action: ActPayload.Action, _ query: ElementQuery, name: String, timeoutMs: Int = 5000
   ) async throws {
     let start = clock.now
     let result = try await client.send(
@@ -372,7 +371,7 @@ struct Report {
 
 extension ElementQuery {
   /// Whether a snapshot node has every attribute this query sets (`index` is ignored).
-  func matches(_ node: RawNode) -> Bool {
+  func matches(_ node: RawSnapshot.Node) -> Bool {
     (elementType.map { $0 == node.elementType } ?? true)
       && (identifier.map { $0 == node.identifier } ?? true)
       && (label.map { $0 == node.label } ?? true)
@@ -402,10 +401,10 @@ struct SpikeError: Error, CustomStringConvertible {
   init(_ description: String) { self.description = description }
 }
 
-extension RawNode {
-  var flattened: [RawNode] { [self] + children.flatMap(\.flattened) }
+extension RawSnapshot.Node {
+  var flattened: [RawSnapshot.Node] { [self] + children.flatMap(\.flattened) }
 
-  func first(where predicate: (RawNode) -> Bool) -> RawNode? {
+  func first(where predicate: (RawSnapshot.Node) -> Bool) -> RawSnapshot.Node? {
     if predicate(self) { return self }
     for child in children {
       if let match = child.first(where: predicate) { return match }

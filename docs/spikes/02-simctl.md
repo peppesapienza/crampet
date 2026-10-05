@@ -8,7 +8,7 @@ then reads the app's logs and the crash report.
 ## What was built
 `DeviceLifecycle` (Device context) gained `prepare(_:settings:)`, `setPermission(_:_:appID:on:)`,
 `startVideo(on:to:) -> Recording`, `appLogs(appID:on:since:)` and `crashReports(appID:on:since:)`, with the
-platform-neutral types `DeviceSettings` (appearance, `StatusBar`), `Permission`/`PermissionState`, `DeviceRecording`,
+platform-neutral types `DeviceSettings` (appearance, `DeviceSettings.StatusBar`), `Permission`/`Permission.State`, `DeviceRecording`,
 `LogLine` and `CrashReport` (in `Sources/Device/Lifecycle/`). `SimctlLifecycle` implements them in extension files by
 area; unit tests in `SimctlEvidenceTests` replay simctl output and real-shaped `.ips` reports.
 

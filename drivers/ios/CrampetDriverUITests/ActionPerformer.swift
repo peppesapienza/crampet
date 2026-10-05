@@ -149,7 +149,7 @@ struct ActionPerformer {
   // MARK: Actions
 
   private func perform(
-    _ action: ElementAction, on target: Target, in app: XCUIApplication,
+    _ action: ActPayload.Action, on target: Target, in app: XCUIApplication,
     deadline: ContinuousClock.Instant
   ) async throws(DriverError) {
     let element = target.element
@@ -178,7 +178,7 @@ struct ActionPerformer {
     }
   }
 
-  private func perform(_ action: ElementAction, at point: CGPoint, in app: XCUIApplication)
+  private func perform(_ action: ActPayload.Action, at point: CGPoint, in app: XCUIApplication)
     throws(DriverError)
   {
     let coordinate = app.coordinate(at: point)

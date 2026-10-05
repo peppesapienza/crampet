@@ -24,7 +24,7 @@ protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future
   func launch(_ appID: String, on: DeviceID, arguments: [String], environment: [String: String]) async throws
   func terminate(_ appID: String, on: DeviceID) async throws
   func openURL(_ url: URL, on: DeviceID) async throws
-  func setPermission(_ p: Permission, _ state: PermissionState, appID: String, on: DeviceID) async throws
+  func setPermission(_ p: Permission, _ state: Permission.State, appID: String, on: DeviceID) async throws
   func screenshot(on: DeviceID) async throws -> Data
   func startVideo(on: DeviceID, to: URL) async throws -> Recording
   func appLogs(appID: String, on: DeviceID, since: Date) async throws -> [LogLine]
@@ -218,7 +218,7 @@ instead of running twice (idempotency).
 
 ### Snapshot
 - `XCUIApplication(bundleIdentifier:).snapshot()` returns an `XCUIElementSnapshot` tree, flattened to
-  `RawNode { elementType, identifier, label, title, value, placeholderValue, frame, isEnabled, isSelected, hasFocus, children }`.
+  `RawSnapshot.Node { elementType, identifier, label, title, value, placeholderValue, frame, isEnabled, isSelected, hasFocus, children }`.
 - One call per snapshot. Never query elements one by one, which is slow.
 - Options: `maxDepth`, `interactiveOnly` (applied host-side for the agent view; the raw tree is kept for evidence).
 - System surfaces (alerts, permission prompts, keyboard) come from `XCUIApplication(bundleIdentifier: "com.apple.springboard")`
@@ -334,7 +334,7 @@ sequenceDiagram
     X-->>SR: XCUIElementSnapshot tree
     SR->>X: springboard.alerts[i].snapshot()<br/>(only if includeSystemSurfaces, the default)
     X-->>SR: system alerts
-    SR->>SR: RawNode.init(snapshot, maxDepth:) recursive
+    SR->>SR: RawSnapshot.Node.init(snapshot, maxDepth:) recursive
     SR-->>R: RawSnapshot (app, system, screen, orientation, durationMs)
     R-->>HS: DriverResponse.success(raw).encoded
     HS-->>DC: HTTP response (JSON)
@@ -361,7 +361,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     A["XCUIElementSnapshot<br/><i>XCTest</i><br/>app.snapshot()"]
-    B["RawSnapshot / RawNode<br/><i>Driver/API, wire format</i><br/>SnapshotReader.swift"]
+    B["RawSnapshot / RawSnapshot.Node<br/><i>Driver/API, wire format</i><br/>SnapshotReader.swift"]
     C["Snapshot / ElementNode<br/><i>Device, built in DeviceIOS</i><br/>Snapshot+RawSnapshot.swift"]
     D["AgentView / Line<br/><i>Device</i><br/>AgentView.swift, agentView()"]
     E["String<br/><i>sent to the model</i><br/>AgentView.description"]
@@ -389,11 +389,11 @@ flowchart LR
 
 ### 5.1 Android: how the raw snapshot maps
 
-`RawNode.elementType` is an `ElementType`, an open string set, and it never leaves the device layer. Each adapter's
+`RawSnapshot.Node.elementType` is an `ElementType`, an open string set, and it never leaves the device layer. Each adapter's
 normaliser maps it to `Role` (the iOS one in `DeviceIOS`, the Android one in `DeviceAndroid`). Flows, selectors and
 agents only ever see `Role`, which keeps flows portable across platforms.
 
-| `RawNode` field | iOS (XCUIElementSnapshot) | Android (UiAutomator) |
+| `RawSnapshot.Node` field | iOS (XCUIElementSnapshot) | Android (UiAutomator) |
 |---|---|---|
 | `elementType` | `XCUIElement.ElementType` case name (`button`) | `className` (`android.widget.Button`) |
 | `identifier` | `accessibilityIdentifier` | `resource-id`, or Compose `testTag` with `testTagsAsResourceId` |
@@ -403,7 +403,7 @@ agents only ever see `Role`, which keeps flows portable across platforms.
 
 - **Identity round trip is unchanged.** The host echoes `elementType` from the snapshot in `ElementQuery`; the Kotlin
   driver re-resolves by `className` + `resourceId` (UiAutomator `By.clazz()` / `By.res()`) and refuses otherwise (§1.1).
-- **Expected M7 additions** (additive, optional `RawNode` fields, so still v1): `isClickable`, `isCheckable` /
+- **Expected M7 additions** (additive, optional `RawSnapshot.Node` fields, so still v1): `isClickable`, `isCheckable` /
   `isChecked`, `isScrollable`, `isPassword` (a password `EditText` normalises to role `secureTextField`).
 - **Compose caveat.** Compose nodes often report `className` `android.view.View`; the real type is the semantics
   `Role`. Open decision for M7: encode it in `elementType` (e.g. `compose.Button`) or add a `semanticRole` field.

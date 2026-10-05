@@ -7,7 +7,7 @@ simulator). Token counting needs a logged-in `claude` CLI or `ANTHROPIC_API_KEY`
 (raw driver tree).
 
 ## What was built
-- `Device/Elements/`: `Role`, `ElementRef`, `Traits`, `ElementNode` (with the opaque `nativeType`, D2), `Snapshot`
+- `Device/Elements/`: `Role`, `ElementRef`, `ElementNode.Traits`, `ElementNode` (with the opaque `nativeType`, D2), `Snapshot`
   and `Snapshot.agentView()` (D5). Pure, Linux-buildable; geometry is Primitives' `Rect`/`Size` (moved out of
   `Driver` on 2026-10-03, so the wire format and the domain share one type and nothing imports CoreGraphics).
 - `DeviceIOS/Normalization/`: `Role(_ elementType:)`, `Snapshot(_ raw:generation:appID:takenAt:)` (internal) and

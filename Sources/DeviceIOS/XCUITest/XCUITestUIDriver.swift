@@ -17,11 +17,11 @@ public struct XCUITestUIDriver: UIDriver {
   }
 
   public func act(
-    _ action: CrampetDevice.ElementAction, on target: ElementTarget, in appID: String,
+    _ action: ElementAction, on target: ElementTarget, in appID: String,
     timeout: Duration
   ) async throws -> ActionOutcome {
     let payload = ActPayload(
-      appId: appID, target: try ActTarget(target), action: CrampetDriver.ElementAction(action),
+      appId: appID, target: try ActPayload.Target(target), action: ActPayload.Action(action),
       timeoutMs: timeout.milliseconds)
     // The HTTP timeout leaves room for the driver's own wait, scrolling and the fallback.
     let result = try await client.send(.act, payload, timeout: timeout + .seconds(30))
@@ -33,7 +33,7 @@ public struct XCUITestUIDriver: UIDriver {
   }
 }
 
-extension ActTarget {
+extension ActPayload.Target {
   fileprivate init(_ target: ElementTarget) throws {
     switch target {
     case .element(let query, let expectedFrame):
@@ -58,8 +58,8 @@ extension CrampetDriver.ElementQuery {
   }
 }
 
-extension CrampetDriver.ElementAction {
-  fileprivate init(_ action: CrampetDevice.ElementAction) {
+extension ActPayload.Action {
+  fileprivate init(_ action: ElementAction) {
     self =
       switch action {
       case .tap: .tap
