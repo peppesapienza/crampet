@@ -20,13 +20,21 @@ extension SimctlLifecycle {
   func executable(of appID: String, on id: DeviceID) async throws -> String {
     let output = try await simctl(["appinfo", id.rawValue, appID])
     // simctl prints an old-style (OpenStep) property list.
-    let info = try? PropertyListSerialization.propertyList(from: output.stdout, format: nil)
-    guard let executable = (info as? [String: Any])?["CFBundleExecutable"] as? String else {
+    guard let info = try? PropertyListDecoder().decode(AppInfo.self, from: output.stdout) else {
       throw CrampetError(
         code: .processFailed, message: "\(appID) isn't installed on \(id)",
         hint: "Install the app before reading its logs")
     }
-    return executable
+    return info.executable
+  }
+
+  /// What `simctl appinfo` prints about an installed app, of which we read the executable.
+  private struct AppInfo: Decodable {
+    let executable: String
+
+    enum CodingKeys: String, CodingKey {
+      case executable = "CFBundleExecutable"
+    }
   }
 }
 
@@ -79,8 +87,8 @@ extension Date {
   /// The timestamps simctl's tools print: `2026-10-03 12:44:16.158324+1000` (log) or
   /// `2026-10-03 12:44:16.3111 +1000` (crash reports).
   init?(simctlTimestamp: String) {
-    var text = simctlTimestamp.replacingOccurrences(of: " +", with: "+")
-      .replacingOccurrences(of: " -", with: "-")
+    var text = simctlTimestamp.replacing(" +", with: "+")
+      .replacing(" -", with: "-")
     guard let space = text.firstIndex(of: " ") else { return nil }
     text.replaceSubrange(space...space, with: "T")
     guard let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)

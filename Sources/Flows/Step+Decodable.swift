@@ -110,14 +110,16 @@ extension Step.InputText: Decodable {
       keyedBy: CodingKeys.self, "inputText", also: Step.Target.CodingKeys.stringValues,
       later: FlowFormat.overrides)
     let targetFields = try decoder.container(keyedBy: Step.Target.CodingKeys.self)
-    var target: Step.Target?
-    if targetFields.contains(.selector) {
-      target = try Step.Target(from: decoder)
-    } else if targetFields.contains(.fallbacks) {
-      throw ReadError(
-        at: targetFields.codingPath + [Step.Target.CodingKeys.fallbacks],
-        "`fallbacks` needs a `selector`")
-    }
+    let target: Step.Target? =
+      if targetFields.contains(.selector) {
+        try Step.Target(from: decoder)
+      } else if targetFields.contains(.fallbacks) {
+        throw ReadError(
+          at: targetFields.codingPath + [Step.Target.CodingKeys.fallbacks],
+          "`fallbacks` needs a `selector`")
+      } else {
+        nil
+      }
     self.init(
       into: target, text: try fields.decode(Template.self, forKey: .text),
       mode: try fields.decodeKeywordIfPresent(Mode.self, forKey: .mode, "mode") ?? .default)

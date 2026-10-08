@@ -91,7 +91,7 @@ struct SnapshotNormalizationTests {
       RawSnapshot(
         app: app, system: system, screen: Size(width: 402, height: 874), orientation: .portrait,
         durationMs: 10),
-      generation: 1, appID: "app", takenAt: Date())
+      generation: 1, appID: "app", takenAt: .now)
   }
 
   private func node(

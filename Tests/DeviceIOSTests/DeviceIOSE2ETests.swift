@@ -102,7 +102,7 @@ extension E2E {
       try await lifecycle.setPermission(.photos, .granted, appID: E2E.appID, on: device)
       try await lifecycle.setPermission(.photos, .notDetermined, appID: E2E.appID, on: device)
 
-      let since = Date()
+      let since = Date.now
       let video = E2E.output.appending(path: "crash.mp4")
       var start = clock.now
       let recording = try await lifecycle.startVideo(on: device, to: video)
@@ -125,7 +125,7 @@ extension E2E {
       start = clock.now
       let logs = try await lifecycle.appLogs(appID: E2E.appID, on: device, since: since)
       print(
-        "▸ \(logs.count) log lines (\(logs.filter { !$0.isSystem }.count) from the app) in "
+        "▸ \(logs.count) log lines (\(logs.count(where: { !$0.isSystem })) from the app) in "
           + "\(clock.now - start)")
       #expect(
         logs.contains { !$0.isSystem && $0.message == "Launched variant=bug-crash-settings" })

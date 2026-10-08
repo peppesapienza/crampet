@@ -177,7 +177,7 @@ struct FlowReadingTests {
     ),
     (minimal(top: "tags: [a, a]"), "`a` is in `tags` twice"),
     (
-      minimal(top: "name: \"\"").replacingOccurrences(of: "name: Name\n", with: ""),
+      minimal(top: "name: \"\"").replacing("name: Name\n", with: ""),
       "A flow needs a `name`"
     ),
   ])

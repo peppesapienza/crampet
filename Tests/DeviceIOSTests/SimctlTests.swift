@@ -142,7 +142,7 @@ struct SimctlTests {
     let devices = try await lifecycle.list()
     #expect(devices.count == 4)
     #expect(devices.allSatisfy { $0.osName == "iOS" })
-    #expect(devices.filter(\.isAvailable).count == 3)
+    #expect(devices.count(where: \.isAvailable) == 3)
   }
 
   @Test func bootPrefersTheBootedDeviceAndOnlyWaits() async throws {

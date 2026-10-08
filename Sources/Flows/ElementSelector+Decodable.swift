@@ -11,6 +11,12 @@ extension ElementSelector: Decodable {
   /// The keys of `point`, which Primitives' `Point` decodes.
   private static let pointKeys = ["x", "y"]
 
+  private static func point(in fields: KeyedDecodingContainer<CodingKeys>) throws -> Point {
+    let decoder = try fields.superDecoder(forKey: .point)
+    try decoder.refuseKeys(except: pointKeys, in: "point")
+    return try Point(from: decoder)
+  }
+
   public init(from decoder: any Decoder) throws {
     let fields = try decoder.strictContainer(
       keyedBy: CodingKeys.self, "a selector", also: Relation.Kind.stringValues)
@@ -20,12 +26,7 @@ extension ElementSelector: Decodable {
         Relation(kind, $0)
       }
     }
-    var point: Point?
-    if fields.contains(.point) {
-      let pointDecoder = try fields.superDecoder(forKey: .point)
-      try pointDecoder.refuseKeys(except: Self.pointKeys, in: "point")
-      point = try Point(from: pointDecoder)
-    }
+    let point = try fields.contains(.point) ? Self.point(in: fields) : nil
     let identifier = try fields.decodeIfPresent(TextMatch.self, forKey: .id)
     let role = try fields.decodeKeywordIfPresent(Role.self, forKey: .role, "role")
     let label = try fields.decodeIfPresent(TextMatch.self, forKey: .label)

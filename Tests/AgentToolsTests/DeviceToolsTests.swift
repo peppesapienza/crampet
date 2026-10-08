@@ -73,7 +73,7 @@ final class TwoScreenDriver: ScreenOnlyDriver {
       root: ElementNode(
         ref: rootRef, role: .application, nativeType: "Application",
         frame: Rect(x: 0, y: 0, width: 400, height: 800), children: children),
-      system: [], screen: Size(width: 400, height: 800), takenAt: Date())
+      system: [], screen: Size(width: 400, height: 800), takenAt: .now)
   }
 
   func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)

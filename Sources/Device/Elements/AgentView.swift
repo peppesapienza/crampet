@@ -154,8 +154,7 @@ extension [ElementNode] {
     let shown = filter(viewport.shows).flatMap {
       $0.lines(depth: depth, parent: parent, in: viewport)
     }
-    let offscreen = filter { !viewport.shows($0) }.map { $0.shownCount(parent: parent) }
-      .reduce(0, +)
+    let offscreen = filter { !viewport.shows($0) }.reduce(0) { $0 + $1.shownCount(parent: parent) }
     guard offscreen > 0 else { return shown }
     return shown + [AgentView.Line(depth: depth, content: .offscreen(count: offscreen))]
   }
@@ -204,7 +203,7 @@ extension ElementNode {
     case .toolbar, .tabBar, .navigationBar:
       // A navigation bar names the screen even when empty (iOS sets its identifier to the title).
       if role == .navigationBar, isNamed { return .shown }
-      let content = children.map { $0.shownCount(parent: Parent(self)) }.reduce(0, +)
+      let content = children.reduce(0) { $0 + $1.shownCount(parent: Parent(self)) }
       return content == 0 ? .dropped : .shown
     default:
       return .shown

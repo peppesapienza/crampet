@@ -93,7 +93,7 @@ struct AgentViewTests {
 
     let snapshot = Snapshot(
       generation: 1, appID: "app", root: N(.application, children: [root]).tree(), system: [],
-      screen: Size(width: 400, height: 800), takenAt: Date())
+      screen: Size(width: 400, height: 800), takenAt: .now)
     let cancel = try #require(snapshot.root.preOrder.first { $0.ref == ElementRef(4) })
     #expect(snapshot.query(for: cancel)?.index == 0)
   }
@@ -124,7 +124,7 @@ struct AgentViewTests {
     ).tree()
     let snapshot = Snapshot(
       generation: 1, appID: "app", root: root, system: [], screen: Size(width: 400, height: 800),
-      takenAt: Date())
+      takenAt: .now)
     #expect(
       snapshot.agentView().app == [
         AgentView.Line(
@@ -186,7 +186,7 @@ struct AgentViewTests {
     ])
     let snapshot = Snapshot(
       generation: 7, appID: "dev.example", root: nodes[0], system: [nodes[1]],
-      screen: Size(width: 400, height: 800), takenAt: Date())
+      screen: Size(width: 400, height: 800), takenAt: .now)
     #expect(
       snapshot.agentView().description.split(separator: "\n").dropFirst() == [
         #"e1 [button] "Pay""#, "system:", #"  e2 [alert] "Save Password?""#,
@@ -201,7 +201,7 @@ struct AgentViewTests {
   private func view(_ root: N) -> String {
     let snapshot = Snapshot(
       generation: 1, appID: "app", root: root.tree(), system: [],
-      screen: Size(width: 400, height: 800), takenAt: Date())
+      screen: Size(width: 400, height: 800), takenAt: .now)
     return snapshot.agentView().description.split(separator: "\n").dropFirst()
       .joined(separator: "\n")
   }

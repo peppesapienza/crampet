@@ -119,7 +119,7 @@ struct DriverBuildTests {
     let error = await #expect(throws: CrampetError.self) { try await build.build(xcode: xcode) }
     #expect(error?.code == .buildFailed)
     #expect(error?.message.contains("Build input file cannot be found") == true)
-    let log = try #require(error?.hint?.replacingOccurrences(of: "Full log: ", with: ""))
+    let log = try #require(error?.hint?.replacing("Full log: ", with: ""))
     #expect(try String(contentsOfFile: log, encoding: .utf8).contains("cannot be found"))
   }
 

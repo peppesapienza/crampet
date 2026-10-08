@@ -251,7 +251,7 @@ struct DeviceSessionTests {
     return Snapshot(
       generation: generation, appID: "app", root: root,
       system: system.enumerated().map { node($1, at: $0) },
-      screen: Size(width: 400, height: 800), takenAt: Date())
+      screen: Size(width: 400, height: 800), takenAt: .now)
   }
 }
 

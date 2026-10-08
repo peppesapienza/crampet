@@ -55,7 +55,7 @@ struct SystemActions {
     }
     // SwiftUI alerts nest each button in another with the same label and identifier (iOS 27), so
     // the query finds both; the outer one comes first. Two separate buttons with one label refuse.
-    guard info.buttons.filter({ $0 == label }).count <= 1 else {
+    guard info.buttons.count(where: { $0 == label }) <= 1 else {
       throw DriverError(
         code: .targetAmbiguous, message: "The alert has more than one \"\(label)\" button")
     }

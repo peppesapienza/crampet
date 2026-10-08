@@ -129,11 +129,11 @@ struct FlowWritingTests {
     let text = try FixtureFlows.signInText()
     let flow = try Flow(yaml: text)
     let relaidOut = try Flow(
-      yaml: text.replacingOccurrences(
-        of: "selector: { id: \"settings.signOut\" }",
+      yaml: text.replacing(
+        "selector: { id: \"settings.signOut\" }",
         with: "selector:\n        id: 'settings.signOut'"))
     let edited = try Flow(
-      yaml: text.replacingOccurrences(of: "settings.signOut", with: "settings.logOut"))
+      yaml: text.replacing("settings.signOut", with: "settings.logOut"))
 
     #expect(relaidOut.yaml == flow.yaml)
     #expect(edited.yaml != flow.yaml)
