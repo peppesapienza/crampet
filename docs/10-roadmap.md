@@ -65,12 +65,15 @@ Exit: go/no-go on ADR-0002 (driver), ADR-0007 (Claude Code backend) and the MCP 
   - skeleton `drivers/ios` and `fixtures/sample-ios-app` projects.
 - `Primitives` (typed IDs, `Platform`, `ArtifactRef`, `Cost`), `Flows` (schema, Yams codec, canonical writer, validation,
   JSON Patch), `Driver`.
+  - ✅ 2026-10-05: `Flows` reads the M1 core of the format strictly (D13–D17) and writes it canonically, with
+    `ElementSelector` grades and `Template` variables; `FlowID`, `Platform`, `Role` and `Permission`
+    in `Primitives` (D18). Still to come: `FlowPatch` (JSON Patch, for M2/M4) and the `FlowRepository` port.
 - `Device` (ElementNode, Snapshot and the agent view since S3; `ElementQuery`, `UIDriver` and `DeviceSession` with refs,
   waits and the effect check since S5; the rest of `UIDriver` (health, app state, swipe, alerts, buttons) since
   2026-10-05: still to add `waitUntil`, `scroll`, fingerprints) and
   `DeviceIOS` (`SimctlLifecycle`, driver build/cache/launch/supervision, `DriverClient`, `XCUITestUIDriver`).
 - `Projects`: inspector (iOS native + detection of the other kinds as unsupported); `XcodeBuildStrategy` adapter, build cache.
-- `Execution` (`Runner`, `SelectorMatcher`, waits), `Persistence`, `Secrets`, `Engine` (run sessions only).
+- `Execution` (`Runner`, `SelectorMatcher`, waits), `Persistence` (including flow snapshots, D23), `Secrets`, `Engine` (run sessions only).
 - CLI: `doctor | init | inspect | build | run` (+ JUnit).
 - Exit: hand-written flows for the fixture run green 20/20 from the CLI.
 

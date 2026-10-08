@@ -68,6 +68,36 @@ struct AgentViewTests {
         """)
   }
 
+  /// SwiftUI on iOS 27 nests each alert button in a twin with the same label and identifier: the
+  /// agent sees it once, and the host still asks the driver for the outer one by index.
+  @Test func showsANestedTwinOnce() throws {
+    let root = N(
+      .alert, label: "Delete card?",
+      children: [
+        N(.staticText, label: "Delete card?"),
+        N(
+          .button, identifier: "suc.deleteCancel", label: "Cancel",
+          children: [
+            N(
+              .button, identifier: "suc.deleteCancel", label: "Cancel",
+              children: [N(.staticText, label: "Cancel")])
+          ]),
+        N(.button, identifier: "suc.deleteConfirm", label: "Delete"),
+      ])
+    #expect(
+      view(root) == """
+        e1 [alert] "Delete card?"
+          e3 [button] "Cancel" id=suc.deleteCancel
+          e6 [button] "Delete" id=suc.deleteConfirm
+        """)
+
+    let snapshot = Snapshot(
+      generation: 1, appID: "app", root: N(.application, children: [root]).tree(), system: [],
+      screen: Size(width: 400, height: 800), takenAt: Date())
+    let cancel = try #require(snapshot.root.preOrder.first { $0.ref == ElementRef(4) })
+    #expect(snapshot.query(for: cancel)?.index == 0)
+  }
+
   @Test func dropsTextThatRepeatsItsParent() {
     let view = view(
       N(

@@ -1,7 +1,7 @@
 /// An alert-style prompt over the app: a system prompt (a permission request, "Save Password?")
 /// or an alert of the app itself. Its texts come from the app or the system, so they're
 /// untrusted, like any screen text.
-public struct Alert: Codable, Sendable, Hashable {
+public struct DeviceAlert: Codable, Sendable, Hashable {
   public let title: String?
   public let message: String?
   /// Button labels, in the order the prompt shows them.
@@ -14,7 +14,7 @@ public struct Alert: Codable, Sendable, Hashable {
   }
 }
 
-extension Alert {
+extension DeviceAlert {
   /// How to answer a prompt.
   public enum Action: Codable, Sendable, Hashable {
     /// The button that agrees ("Allow", "OK", "Continue"…), else the last one.

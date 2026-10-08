@@ -36,13 +36,13 @@ public protocol UIDriver: Sendable {
 
   /// The alert-style prompt showing (a system prompt such as a permission request first, then an
   /// alert or sheet of the app), waiting up to `timeout` for one to appear; `nil` when none does.
-  func alert(in appID: String, timeout: Duration) async throws -> Alert?
+  func alert(in appID: String, timeout: Duration) async throws -> DeviceAlert?
 
   /// Answers the alert-style prompt showing (waiting up to `timeout` for one) and returns it as it
   /// was before. Throws `ALERT_NOT_FOUND` when none shows, and `TARGET_NOT_FOUND` when it has no
   /// such button.
-  func handleAlert(_ action: Alert.Action, in appID: String, timeout: Duration) async throws
-    -> Alert
+  func handleAlert(_ action: DeviceAlert.Action, in appID: String, timeout: Duration) async throws
+    -> DeviceAlert
 
   /// Throws `UNSUPPORTED` for a button this platform or device doesn't have (back on iOS).
   func pressButton(_ button: DeviceButton) async throws

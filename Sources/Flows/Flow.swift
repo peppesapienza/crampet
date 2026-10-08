@@ -1,0 +1,96 @@
+import CrampetPrimitives
+
+/// A deterministic test of one user journey: the aggregate of the Flows context. Read from and
+/// written to `.crampet/flows/**/<name>.flow.yaml` (`Flow(yaml:)`, `yaml`), in the format of
+/// docs/04-flow-format.md.
+///
+/// Invariants, checked by `init`: at least one step, unique step ids, unique tags and
+/// environments, a well-formed id.
+public struct Flow: Hashable, Sendable {
+  /// The format version this Crampet reads and writes. `0` is unstable (D17).
+  public static let formatVersion = 0
+
+  public let id: FlowID
+  public let name: String
+  /// The user journey it tests: the original prompt, refined.
+  public let intent: String
+  /// For selecting flows (`crampet run --tag smoke`).
+  public let tags: [String]
+  /// The environments it runs in (`env/<name>.yaml`); empty means any.
+  public let environments: [String]
+  public let preconditions: Preconditions
+  public let steps: [Step]
+
+  public init(
+    id: FlowID, name: String, intent: String, tags: [String] = [], environments: [String] = [],
+    preconditions: Preconditions = Preconditions(), steps: [Step]
+  ) throws {
+    self.id = id
+    self.name = name
+    self.intent = intent
+    self.tags = tags
+    self.environments = environments
+    self.preconditions = preconditions
+    self.steps = steps
+
+    guard id.isWellFormed else {
+      throw CrampetError.flowInvalid(
+        "`\(id)` isn't a valid flow id",
+        hint: "Use dot-separated names of letters, digits, `-` and `_`, e.g. auth.login")
+    }
+    guard !name.allSatisfy(\.isWhitespace) else {
+      throw CrampetError.flowInvalid("A flow needs a `name`")
+    }
+    guard !intent.allSatisfy(\.isWhitespace) else {
+      throw CrampetError.flowInvalid("A flow needs an `intent`")
+    }
+    guard !steps.isEmpty else {
+      throw CrampetError.flowInvalid("A flow needs at least one step")
+    }
+    if let duplicate = steps.map(\.id.rawValue).firstDuplicate {
+      throw CrampetError.flowInvalid("Two steps have the id `\(duplicate)`")
+    }
+    for (list, key) in [(tags, "tags"), (environments, "env")] {
+      if let duplicate = list.firstDuplicate {
+        throw CrampetError.flowInvalid("`\(duplicate)` is in `\(key)` twice")
+      }
+      if list.contains(where: { $0.allSatisfy(\.isWhitespace) }) {
+        throw CrampetError.flowInvalid("`\(key)` has an empty entry")
+      }
+    }
+  }
+
+  /// The step with this id.
+  public subscript(step id: Step.ID) -> Step? { steps.first { $0.id == id } }
+}
+
+extension Flow {
+  /// What must hold before the first step.
+  public struct Preconditions: Hashable, Sendable {
+    /// Launch the app this way before the first step; `nil` leaves launching to the steps.
+    public let launchApp: AppLaunch?
+    /// Set before launch, so their prompts don't appear (D15).
+    public let permissions: [Permission: Permission.State]
+
+    public init(launchApp: AppLaunch? = nil, permissions: [Permission: Permission.State] = [:]) {
+      self.launchApp = launchApp
+      self.permissions = permissions
+    }
+
+    public var isEmpty: Bool { launchApp == nil && permissions.isEmpty }
+  }
+}
+
+extension CrampetError {
+  static func flowInvalid(_ message: String, hint: String? = nil) -> CrampetError {
+    CrampetError(code: .flowInvalid, message: message, hint: hint)
+  }
+}
+
+extension Array where Element: Hashable {
+  /// The first element that appears a second time.
+  var firstDuplicate: Element? {
+    var seen = Set<Element>()
+    return first { !seen.insert($0).inserted }
+  }
+}

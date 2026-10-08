@@ -1,0 +1,95 @@
+import CrampetPrimitives
+import Testing
+
+@testable import CrampetFlows
+
+struct ElementSelectorGradeTests {
+  private static func text(_ string: String) -> ElementSelector.TextMatch {
+    .equals(Template(literal: string))
+  }
+
+  @Test func gradesFollowTheFormat() throws {
+    let child = try ElementSelector(identifier: Self.text("list"))
+    let cases: [(ElementSelector, ElementSelector.Grade)] = [
+      (try ElementSelector(identifier: Self.text("a")), .a),
+      (try ElementSelector(identifier: Self.text("a"), role: .button), .a),
+      (try ElementSelector(role: .button, label: Self.text("Continue")), .b),
+      (try ElementSelector(role: .cell, text: Self.text("Row")), .b),
+      (try ElementSelector(label: Self.text("Continue")), .c),
+      (try ElementSelector(text: Self.text("Row"), relations: [.childOf(child)]), .c),
+      (try ElementSelector(value: Self.text("On")), .c),
+      (try ElementSelector(role: .cell, index: 2, relations: [.childOf(child)]), .d),
+      (try ElementSelector(role: .button), .d),
+      (try ElementSelector(identifier: Self.text("a"), index: 1), .d),
+      (try ElementSelector(point: Point(x: 0.1, y: 0.9)), .f),
+      // contains/matches lower the grade by one (D16)
+      (try ElementSelector(identifier: .contains(Template(literal: "suc."))), .b),
+      (try ElementSelector(role: .staticText, text: try .matching("^Card \\d+$")), .c),
+      (try ElementSelector(label: .contains(Template(literal: "card"))), .d),
+      (try ElementSelector(label: .contains(Template(literal: "card")), index: 0), .f),
+    ]
+    for (selector, grade) in cases {
+      #expect(selector.grade == grade, "\(selector)")
+    }
+    #expect(ElementSelector.Grade.a < .b && ElementSelector.Grade.d < .f)
+  }
+
+  @Test func refusesRepeatedRelations() {
+    #expect(throws: CrampetError.self) {
+      let list = try ElementSelector(identifier: Self.text("list"))
+      _ = try ElementSelector(role: .cell, relations: [.childOf(list), .childOf(list)])
+    }
+  }
+}
+
+struct TemplateTests {
+  @Test(arguments: [
+    ("plain", [Template.Part.literal("plain")]),
+    ("", []),
+    ("${vars.EMAIL}", [.variable(.value("EMAIL"))]),
+    (
+      "test+${run.id}@example.com",
+      [.literal("test+"), .variable(.runID), .literal("@example.com")]
+    ),
+    ("${run.timestamp}${platform}", [.variable(.runTimestamp), .variable(.platform)]),
+    ("${secrets.PIN}", [.variable(.secret("PIN"))]),
+    ("$4.99", [.literal("$4.99")]),
+    ("$$", [.literal("$")]),
+    ("$${vars.X}", [.literal("${vars.X}")]),
+    ("cost: $", [.literal("cost: $")]),
+    ("$$${vars.X}", [.literal("$"), .variable(.value("X"))]),
+  ])
+  func parses(_ string: String, _ parts: [Template.Part]) throws {
+    let template = try Template(string)
+    #expect(template.parts == parts)
+    // Written back, it reads as the same template.
+    #expect(try Template(template.description) == template, "\(template.description)")
+  }
+
+  @Test func writesEscapesOnlyWhereNeeded() throws {
+    #expect(try Template("$4.99").description == "$4.99")
+    #expect(try Template("$$${vars.X}").description == "$$${vars.X}")
+    #expect(Template(literal: "${not a var}").description == "$${not a var}")
+    #expect(Template(literal: "$$").description == "$$$")
+    #expect(try Template("$$$") == Template(literal: "$$"))
+  }
+
+  @Test(arguments: ["${vars}", "${vars.}", "${vars.1X}", "${env.X}", "${run}", "${vars.X", "${}"])
+  func refuses(_ string: String) {
+    #expect(throws: CrampetError.self) { try Template(string) }
+  }
+
+  @Test func resolves() throws {
+    let template = try Template("qa+${run.id}@${vars.DOMAIN}")
+    let resolved = template.resolved { variable in
+      switch variable {
+      case .runID: "42"
+      case .value("DOMAIN"): "example.com"
+      default: "?"
+      }
+    }
+    #expect(resolved == "qa+42@example.com")
+    #expect(!template.containsSecret)
+    #expect(try Template("${secrets.X}").containsSecret)
+  }
+}

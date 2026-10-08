@@ -238,7 +238,7 @@ struct XCUITestUIDriverTests {
   static let wireAlert = AlertResult.Alert(
     title: "“SampleApp” Would Like to Send You Notifications", message: "Alerts, sounds…",
     buttons: ["Don’t Allow", "Allow"])
-  static let alert = Alert(
+  static let alert = DeviceAlert(
     title: "“SampleApp” Would Like to Send You Notifications", message: "Alerts, sounds…",
     buttons: ["Don’t Allow", "Allow"])
 
@@ -262,12 +262,12 @@ struct XCUITestUIDriverTests {
       ])
   }
 
-  nonisolated static let alertActions: [(Alert.Action, AlertPayload.Action)] = [
+  nonisolated static let alertActions: [(DeviceAlert.Action, AlertPayload.Action)] = [
     (.accept, .accept), (.dismiss, .dismiss), (.tapButton("Allow"), .tapButton(label: "Allow")),
   ]
 
   @Test(arguments: alertActions)
-  func answeringAnAlert(_ action: Alert.Action, wire: AlertPayload.Action) async throws {
+  func answeringAnAlert(_ action: DeviceAlert.Action, wire: AlertPayload.Action) async throws {
     var received: AlertPayload?
     try await withDriver { router in
       router.handle(.alert) { payload in

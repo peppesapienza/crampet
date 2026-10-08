@@ -21,7 +21,15 @@ Design goals:
 
 Why our own format instead of Maestro YAML: [ADR-0003](adr/0003-own-flow-ir-maestro-export.md).
 
+In code: the `Flows` module (`Flow(yaml:source:)` reads, `flow.yaml` writes canonically);
+`Step`, `Step.Action`, `ElementSelector` (not `Selector`, which Objective-C already defines), `Template`.
+
 ## Example
+
+These show the whole v0 format; M1 reads its core (✓ in the actions table) and refuses the rest with "isn't
+supported yet". A complete M1 flow is the fixture's
+[`auth/sign-in-open-settings.flow.yaml`](../fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml),
+spike S5's journey, in canonical form.
 
 ```yaml
 # .crampet/flows/auth/login.flow.yaml
@@ -46,20 +54,19 @@ steps:
     inputText:
       selector: { id: "signIn.email" }
       text: "${vars.TEST_USER_EMAIL}"
-      mode: replace
   - id: s3
     intent: Enter the test user's password
     inputText:
       selector: { id: "signIn.password" }
       text: "${secrets.TEST_USER_PASSWORD}"
-      mode: replace
   - id: s4
     intent: Submit the form
     tapOn: { selector: { role: button, label: "Continue" } }
     note: "Grade C selector: no accessibilityIdentifier on this button yet"
   - id: s5
     intent: Home is shown after login
-    assertVisible: { selector: { id: "tab.home" }, timeoutMs: 15000 }
+    assertVisible: { selector: { id: "tab.home" } }
+    timeoutMs: 15000
     locked: true
 ```
 
@@ -96,7 +103,8 @@ steps:
       android: { id: "com.example.app:id/generate" }    # per-platform override (future)
   - id: s7
     intent: A new single-use card with a masked number is displayed
-    assertVisible: { selector: { id: "suc.cardNumber" }, timeoutMs: 20000 }
+    assertVisible: { selector: { id: "suc.cardNumber" } }
+    timeoutMs: 20000
     locked: true
 ```
 
@@ -108,7 +116,7 @@ steps:
 | `id` | yes | Dot-namespaced, stable. Used by `runFlow.ref` and history. Filename is not identity. |
 | `name`, `intent` | yes | Human title; overall user-journey intent (the original prompt, refined). |
 | `tags`, `env` | no | Selection in `crampet run --tag smoke --env staging`. |
-| `preconditions` | no | `launchApp { clearState, arguments, environment }`, `permissions`, `deepLink`, `onFlowStart` / `onFlowComplete` hooks. |
+| `preconditions` | no | `launchApp { clearState, arguments, environment }`, `permissions` (`{ camera: allow, notifications: deny, photos: reset }`; `reset` means the app asks on first use), `deepLink`, `onFlowStart` / `onFlowComplete` hooks. M1: `launchApp` and `permissions`. |
 | `platforms` | no | Platforms this flow applies to (default: all targets in `crampet.yaml`). |
 | `steps` | yes | Ordered list. |
 | `meta` | no | Written by Crampet: `provenance` (authoring session id, heal proposals applied), `verifiedAt`. Humans shouldn't edit. |
@@ -118,6 +126,9 @@ steps:
 Every step has: `id` (stable and unique within the flow; patches target ids, not indices), `intent`, and exactly
 one **action**. Optional fields: `optional: true`, `timeoutMs`, `locked: true`, `when: { platform }`, `note`.
 M1 supports `optional`, `timeoutMs`, `locked` and `note`; `when` comes with per-platform overrides.
+- `timeoutMs` is a step field (never inside the action), and only on steps that wait: `tapOn`, `inputText` with a
+  selector, `waitFor`, the assertions and `handleAlert`.
+- An assertion can't be `optional` (it would never fail; use `waitFor`), and a `locked` step can't be `optional`.
 
 ### Waiting (D14)
 Every selector step waits for its element implicitly; flows never sleep.
@@ -148,20 +159,23 @@ together (D13).
 
 | Action | Args | Notes |
 |---|---|---|
-| `launchApp` ✓ | `clearState`, `arguments`, `environment` | Mid-flow relaunch |
+| `launchApp` ✓ | `clearState`, `arguments`, `environment` | Mid-flow relaunch; `launchApp: {}` with no arguments |
 | `tapOn` ✓ / `longPressOn` / `doubleTapOn` | `selector`, `fallbacks` | |
-| `inputText` ✓ | `selector?`, `text`, `mode: replace\|append` | `replace` clears the field first (driver `clearText` + `typeText`) |
+| `inputText` ✓ | `selector?`, `fallbacks?`, `text`, `mode: replace\|append` | `replace` (the default) clears the field first (driver `clearText` + `typeText`); without `selector`, types into the focused field |
 | `eraseText` | `selector?`, `chars?` | |
 | `scroll` / `swipe` | `direction`, `selector?` (container) | |
-| `scrollUntilVisible` ✓ | `selector`, `direction`, `maxScrolls` | |
-| `hideKeyboard` ✓, `back`, `pressKey` | | |
+| `scrollUntilVisible` ✓ | `selector`, `fallbacks?`, `direction` (`down`), `maxScrolls` (10) | Bounded by `maxScrolls`, not a timeout |
+| `hideKeyboard` ✓, `back`, `pressKey` | | `hideKeyboard: {}` |
 | `openLink` | `url` | Deep links |
-| `handleAlert` ✓ | `accept\|dismiss`, `label?` | An alert that's part of the journey: the app's own, or a system prompt the flow means to answer. OS noise is handled by the runner instead (see Interruptions) |
-| `waitFor` ✓ | `selector`, `state: visible\|absent`, `timeoutMs` | Never raw sleeps in synthesised flows |
-| `assertVisible` ✓ / `assertNotVisible` ✓ | `selector`, `timeoutMs` | |
-| `assertText` ✓ | `selector`, `equals\|contains\|matches` | |
+| `handleAlert` ✓ | `action: accept\|dismiss\|tap`, `button` (with `tap`) | An alert that's part of the journey: the app's own, or a system prompt the flow means to answer. OS noise is handled by the runner instead (see Interruptions) |
+| `waitFor` ✓ | `selector`, `state: visible\|absent` (`visible`) | Never raw sleeps in synthesised flows |
+| `assertVisible` ✓ / `assertNotVisible` ✓ | `selector` | |
+| `assertText` ✓ | `selector`, one of `equals\|contains\|matches` | |
 | `runFlow` ✓ | `ref`, `vars?` | Composition — authoring agent reuses existing flows (e.g. login) |
 | `takeScreenshot` | `name` | Explicit evidence |
+
+`fallbacks` go only on actions that act (`tapOn`, `inputText`, `scrollUntilVisible`): an assertion checks one
+specific element.
 
 ## Selectors
 
@@ -175,7 +189,7 @@ selector: { point: { x: 0.5, y: 0.82 } }                 # grade F: normalised c
 
 Keys: `id`, `label`, `text`, `value`, `role`, `index`, relational `childOf` / `containsChild` / `below` /
 `above`. Resolution: all keys must match; if multiple matches → error `AMBIGUOUS_SELECTOR` unless `index`
-given.
+given. An element nested in its twin (same role, identifier and label: SwiftUI's alert buttons on iOS 27) counts once.
 
 **String keys match exactly** (D16): case-sensitive, after trimming, collapsing whitespace and Unicode (NFC)
 normalisation on both sides. A selector opts into looser matching per key, and is **graded one step lower** for it:
@@ -216,6 +230,10 @@ another platform and fill in the overrides.
 - `${secrets.X}` comes from the Keychain or `CRAMPET_SECRET_X`, and is never logged.
 - `${run.id}` and `${run.timestamp}` are built-ins for unique data (e.g. `test+${run.id}@example.com`).
 - `${platform}` is the current platform.
+- `$$` is a literal `$`; a `$` not followed by `{` or `$` needs no escaping (`$4.99`). Any other `${…}` is an error
+  when the flow is read.
+- Secrets go only where Crampet never logs or matches them: `inputText.text` and `launchApp.environment`. A secret
+  in a selector, an assertion, a launch argument or a `runFlow` var is refused.
 
 ## Hooks (test data)
 `.crampet/hooks/<name>.yaml` declares an HTTP request (method, url, headers, body with variables/secrets) and
@@ -226,12 +244,32 @@ v1 supports HTTP only. Scripts are deliberately excluded.
 - **Strict.** Unknown keys, unknown actions, a step with zero or two actions, duplicate step ids and a missing
   `intent` are errors, reported with the file, line and step id. Leniency would lose data: the canonical writer
   rewrites the whole file (heals, re-synthesis) and would drop anything it doesn't model.
+- **Read by the schema.** A value is read as the kind its key expects, so `yes` is the text "yes" where text is
+  expected. Flags are `true` or `false` only; whole numbers are YAML integers.
+- **Each IR type reads itself** through its `Decodable` conformance; `Flow(yaml:)` decodes Yams' node tree and turns
+  an error's coding path into the file, line, column and step id. The canonical writer spells keys with the same
+  `CodingKeys`, so the two can't disagree.
 - **`crampet: 0` is unstable**: the format may change between Crampet releases, and an older file may need editing.
   From `1` on, breaking changes bump the major, and Crampet upgrades older files through the canonical writer.
 
+## Canonical form
+`flow.yaml` writes every flow the same way, so reading a file and writing it back changes nothing once it's canonical,
+and a heal's diff shows only what changed:
+- Keys in the order of this document's tables; defaults left out (`optional: false`, `mode: replace`,
+  `direction: down`, `maxScrolls: 10`, `state: visible`, `clearState: false`).
+- Block mappings down to each action's arguments; selectors, lists and small mappings in flow style on one line
+  (`selector: { role: button, label: "Continue" }`); a relation's keys in the order `childOf`, `containsChild`,
+  `below`, `above`.
+- Values from the app or the user (selector strings, typed text, launch arguments, alert buttons) are always
+  double-quoted; names (ids, intents, notes, tags) are plain unless YAML would misread them (`"yes"`,
+  `"Grade B: …"`).
+
 ## Versioning & patches
 
-- A flow's version = content hash of its normalised IR. Results and proposals reference it.
+- Flows have no computed version (D23). Two flows are the same version when their canonical text (`flow.yaml`) is
+  equal, so layout never makes a new version and every content change does. A heal proposal keeps its base flow's
+  canonical text and is `superseded` when the current flow's differs. A run result points to a flow snapshot, a
+  canonical text `Persistence` stores once.
 - Heal proposals are RFC 6902 JSON Patches against the IR, addressed by step `id`
   (`/steps/{id=s4}/tapOn/selector`), rendered as YAML diffs in review. The canonical writer keeps key order and
   formatting fixed, so diffs stay minimal. Comments aren't preserved (O4); notes go in `note:`.

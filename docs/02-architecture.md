@@ -51,11 +51,11 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 
 | Kind | Folder | Module | Owns | Depends on |
 |---|---|---|---|---|
-| Primitives | `Primitives` | `CrampetPrimitives` | Typed IDs (`ProjectID`, `FlowID`, `RunID`, `SessionID`, `BuildID`, `ProposalID`…), `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, geometry (`Point`, `Size`, `Rect`: plain points, shared by the driver wire format and the domain; platform code converts to CoreGraphics at its edge) | — |
+| Primitives | `Primitives` | `CrampetPrimitives` | Typed IDs (`ProjectID`, `FlowID`, `RunID`, `SessionID`, `BuildID`, `ProposalID`…), `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, the UI vocabulary flows and devices share (`Role`, `Permission`: D18), geometry (`Point`, `Size`, `Rect`: plain points, shared by the driver wire format and the domain; platform code converts to CoreGraphics at its edge), `Duration.milliseconds` | — |
 | Infrastructure | `Processes` | `CrampetProcesses` | `ProcessCommand`, `ProcessRunning`, `ProcessRunner`, `RunningProcess` (with `stopEscalating`: SIGINT, then SIGTERM, then SIGKILL): child processes with timeouts, signals and line-streamed output ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | Primitives, swift-subprocess |
 | Infrastructure | `HTTP` | `CrampetHTTP` | Loopback HTTP/1.1 `HTTPServer`, `HTTPRequest`, `HTTPResponse` on SwiftNIO; serves the driver API and the MCP endpoint ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | NIOCore, NIOPosix, NIOHTTP1 |
-| Core domain | `Flows` | `CrampetFlows` | `Flow` aggregate, `Step`, `Action`, `Selector` + grades, `FlowPatch` (JSON Patch by step id), YAML codec + canonical writer, Maestro exporter, `FlowRepository` port | Primitives, Yams |
-| Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `Runner` (deterministic interpreter), `SelectorMatcher` (Selector × Snapshot → ElementNode), `RunRepository` port | Primitives, Flows, Device |
+| Core domain | `Flows` | `CrampetFlows` | `Flow` aggregate, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch` (JSON Patch by step id), YAML codec + canonical writer, Maestro exporter, `FlowRepository` port | Primitives, Yams |
+| Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `Runner` (deterministic interpreter), `SelectorMatcher` (ElementSelector × Snapshot → ElementNode), `RunRepository` port | Primitives, Flows, Device |
 | Core domain | `Authoring` | `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` (deterministic trace → flow); ports `Planner`, `Explorer`, `SynthesisReviewer` | Primitives, Flows, Device, Execution |
 | Core domain | `Healing` | `CrampetHealing` | `HealProposal` aggregate, triage (`TriageClass`, deterministic checks), `HealPolicy`, patch invariants; ports `Triager`, `Healer`, `ProposalRepository` | Primitives, Flows, Device, Execution |
 | Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig`, `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider` | Primitives |
@@ -64,7 +64,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers | Primitives, Device, Driver, Processes |
 | Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
-| Adapter | `Persistence` | `CrampetPersistence` | GRDB repositories implementing `FlowRepository` / `RunRepository` / `ProposalRepository`, artifact store, NDJSON event logs. Single writer | Primitives, Flows, Execution, Healing, Projects, GRDB |
+| Adapter | `Persistence` | `CrampetPersistence` | GRDB repositories implementing `FlowRepository` / `RunRepository` / `ProposalRepository`, flow snapshots (each distinct canonical text once; its id is the version, D23), artifact store, NDJSON event logs. Single writer | Primitives, Flows, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `KeychainSecretProvider` (macOS), `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), implementing `Projects.SecretProvider` | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
 | CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp` | Engine, ArgumentParser |
@@ -147,7 +147,7 @@ domain-to-Primitives edges are drawn.
 - **Ports belong to the context that needs them** (`FlowRepository`, `RunRepository`, `ProposalRepository`,
   `BuildStrategy`, `SecretProvider`, `DeviceLifecycle`, `UIDriver`, `Planner`, `Explorer`, `SynthesisReviewer`,
   `Triager`, `Healer`). Adapters implement them; `Engine` composes them.
-- **Device doesn't know selectors.** `Selector` is a Flows concept. `SelectorMatcher` lives in `Execution` and maps a
+- **Device doesn't know selectors.** `ElementSelector` is a Flows concept. `SelectorMatcher` lives in `Execution` and maps a
   selector onto a Device `Snapshot`; `Device` only knows elements and exact identity queries (`ElementQuery`).
 - **Agents doesn't import AgentTools.** `Engine` opens a tool session in `AgentTools` and passes its URL + token to `Agents`.
 - `Device.InteractionTrace` is the one trace type, recorded by `AgentTools` and consumed by Authoring (synthesis) and

@@ -25,6 +25,10 @@ area; unit tests in `SimctlEvidenceTests` replay simctl output and real-shaped `
 ## Findings
 1. **No notifications or camera in `simctl privacy`.** The fixture's own permission prompt (notifications) can't be
    pre-granted; `setPermission` throws `UNSUPPORTED` with a hint, and flows handle the system prompt (`alert`).
+   - Update 2026-10-05: on the iOS 27 simulator the notifications request never shows a prompt (it stays pending,
+     after a reinstall and after erasing the simulator), so it can't test SpringBoard alerts. The fixture now also
+     asks for location (Settings → "Use my location"), which prompts reliably; `UIDriverE2ETests.springBoardAlert`
+     reads it as a system surface and dismisses it with "Don't Allow".
 2. **Simulator crash reports don't carry Swift's `fatalError` message**: only `EXC_BREAKPOINT (SIGTRAP)` and
    "Trace/BPT trap: 5". The message (`AboutUIKitView.swift:27: Fatal error: bug-crash-settings`) is in the app's
    unified log, with an empty subsystem. Triage needs both: the report for the stack, the log for the reason.

@@ -19,15 +19,18 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 - **Phase: M0 done (2026-10-05).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
-  Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools` and
-  `Agents`; the other modules are still empty shells.
+  Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
+  `Agents` and `Flows`; the other modules are still empty shells.
+  - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
+    D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's first flow,
+    `fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml`, is spike S5's journey.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
     an in-app alert ("Delete card?").
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- Next step: milestone **M1** in [docs/10-roadmap.md](docs/10-roadmap.md): repo hygiene and CI, `Flows`, `Execution`
+- Next step: the rest of milestone **M1** in [docs/10-roadmap.md](docs/10-roadmap.md): repo hygiene and CI, `Execution`
   (`Runner`, `SelectorMatcher`), `Projects`, `Persistence`, `Secrets`, `Engine` run sessions and the CLI
   (`doctor | init | inspect | build | run`). Exit: hand-written fixture flows run green 20/20 from the CLI.
 
@@ -100,7 +103,7 @@ docs/                            design docs + ADRs (docs/adr/)
 7. **Secrets never enter model context.** Agents use `fill_secret(ref, name)`; the tool layer resolves the value and event logs redact it.
 8. **Agents only touch the device through Crampet's MCP tools.** Claude Code's built-in tools are denied for device roles. Only the phase-2 code role gets file tools, and only inside a git worktree.
 9. **The host decides *which* element; the driver re-finds it by identity and acts on it in the same request.**
-   - Selector matching lives in `SelectorMatcher` in the `Execution` context (a `Selector` from Flows × a `Snapshot` from Device → `ElementNode`). `Device` knows only elements and exact-match `ElementQuery`s, never selectors.
+   - Selector matching lives in `SelectorMatcher` in the `Execution` context (an `ElementSelector` from Flows × a `Snapshot` from Device → `ElementNode`). `Device` knows only elements and exact-match `ElementQuery`s, never selectors.
    - Actions send an exact-match `ElementQuery` with at least one identity key (identifier, label or text); type and index only narrow. Never send coordinates from an earlier snapshot.
    - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
    - See [05-device-layer §1.1](docs/05-device-layer.md#11-how-an-action-reaches-an-element).
@@ -159,6 +162,10 @@ docs/                            design docs + ADRs (docs/adr/)
   `CancellationError`, which passes through: call `try Task.checkCancellation()` before wrapping.
 - Events: every long-running session (authoring, run, heal) writes an append-only NDJSON event log. UI state is a projection of it.
 - Tests: Swift Testing (`@Test`) for unit tests. Driver and E2E tests run on a simulator against `fixtures/sample-ios-app` behind `CRAMPET_E2E=1`.
+  One simulator runs one XCUITest session at a time: parallel E2E runs (two worktrees, two agents) each pass their
+  own simulator's UDID in `CRAMPET_E2E_DEVICE_ID` (default: an "iPhone 17"; `Tests/DeviceIOSTests/Support/E2E.swift`).
+  Nest every simulator suite in the serialized `E2E` suite (`extension E2E { @Suite struct … }`): Swift Testing runs
+  suites in parallel otherwise.
 - When you change a boundary, an interface, or the flow format, update the matching doc in `docs/`. New architectural decisions get an ADR (template in `docs/adr/README.md`).
 
 ## Commands

@@ -58,12 +58,12 @@ public struct XCUITestUIDriver: UIDriver {
       timeout: duration + Self.transportMargin)
   }
 
-  public func alert(in appID: String, timeout: Duration) async throws -> Alert? {
+  public func alert(in appID: String, timeout: Duration) async throws -> DeviceAlert? {
     try await sendAlert(.get, in: appID, timeout: timeout)
   }
 
-  public func handleAlert(_ action: Alert.Action, in appID: String, timeout: Duration)
-    async throws -> Alert
+  public func handleAlert(_ action: DeviceAlert.Action, in appID: String, timeout: Duration)
+    async throws -> DeviceAlert
   {
     // The driver answers ALERT_NOT_FOUND rather than act on no alert.
     guard let alert = try await sendAlert(AlertPayload.Action(action), in: appID, timeout: timeout)
@@ -83,11 +83,11 @@ public struct XCUITestUIDriver: UIDriver {
   }
 
   private func sendAlert(_ action: AlertPayload.Action, in appID: String, timeout: Duration)
-    async throws -> Alert?
+    async throws -> DeviceAlert?
   {
     let payload = AlertPayload(action: action, appId: appID, timeoutMs: timeout.milliseconds)
     let result = try await client.send(.alert, payload, timeout: timeout + Self.transportMargin)
-    return result.alert.map(Alert.init)
+    return result.alert.map(DeviceAlert.init)
   }
 }
 
@@ -162,14 +162,14 @@ extension AppState {
   }
 }
 
-extension Alert {
+extension DeviceAlert {
   fileprivate init(_ alert: AlertResult.Alert) {
     self.init(title: alert.title, message: alert.message, buttons: alert.buttons)
   }
 }
 
 extension AlertPayload.Action {
-  fileprivate init(_ action: Alert.Action) {
+  fileprivate init(_ action: DeviceAlert.Action) {
     self =
       switch action {
       case .accept: .accept
@@ -186,11 +186,5 @@ extension ButtonPayload.Button {
       case .home: .home
       case .back: .back
       }
-  }
-}
-
-extension Duration {
-  fileprivate var milliseconds: Int {
-    Int(components.seconds) * 1000 + Int(components.attoseconds / 1_000_000_000_000_000)
   }
 }

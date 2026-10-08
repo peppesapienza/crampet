@@ -106,6 +106,6 @@ The fixture's "Delete card?" (a SwiftUI `.alert` on the single-use card screen, 
     `TARGET_AMBIGUOUS` if two separate buttons share the label.
   - The agent view shows the inner button as a child line that repeats its parent (`e25 [button] "Cancel"` over
     `e26 [button] "Cancel"`), and the host's query needs an index (`identifier="suc.deleteCancel" index=0`). The tap
-    by ref works; pruning the duplicate is left to the agent view.
+    by ref works. Since 2026-10-05 the agent view shows such a twin once (D21).
 - Read, cancel (`dismiss` picks "Cancel"), tap by ref, and confirm (`tapButton("Delete")`) all pass. After "Delete"
   the card is gone and "Card deleted" (`suc.deleted`) shows.

@@ -1,3 +1,4 @@
+import CrampetPrimitives
 import Foundation
 
 /// Device lifecycle outside the app's UI: find, boot, prepare, install, launch, permissions, and the

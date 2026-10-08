@@ -38,7 +38,7 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 | Single-use card | button "Generate card" `suc.generate` → 2 s progress → text "•••• •••• •••• 4242" `suc.cardNumber`, button "Done" `suc.done` |
 | Delete card (alert) | button "Delete card" `suc.delete` (under the card) → alert "Delete card?", message "The card number stops working right away.", buttons "Cancel" `suc.deleteCancel` and "Delete" `suc.deleteConfirm` (destructive); "Delete" replaces the card with text "Card deleted" `suc.deleted` |
 | Toast | text "Card created" `toast.message`: appears 0.5 s after the card, covers "Done" for 3 s |
-| Settings | switch "Notifications" `settings.notifications`; rows "About (UIKit)" and "Help (Web)" **no id**; button "Sign out" `settings.signOut` |
+| Settings | switch "Notifications" `settings.notifications`; button "Use my location" `settings.location` with its status text `settings.locationStatus` ("Location: not asked", "allowed" or "denied"); rows "About (UIKit)" and "Help (Web)" **no id**; button "Sign out" `settings.signOut` |
 | About (UIKit) | `UILabel` "Built with UIKit" `uikit.label`; `UIButton` "Tap me" `uikit.button` (sets the label to "Tapped") |
 | Help (Web) | `WKWebView`: heading "Help Center", a paragraph, HTML button "Contact us" (sets the heading to "Thanks") |
 | What's new (full-screen cover, `drift-interstitial` only) | button "Continue" `whatsnew.continue` |
@@ -54,7 +54,8 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 | Card explainer | **Optional step**: a one-time sheet that only appears on the first visit per launch |
 | Single-use card | Slow async action (2 s), then a **toast that overlaps "Done"** and swallows taps (wrong-target test) |
 | Delete card | **In-app alert** (SwiftUI `.alert`): drawn by the app, so it sits in the app's own tree, not SpringBoard's |
-| Settings → Notifications | **System permission alert** (SpringBoard), shown only while the status is not determined |
+| Settings → Notifications | **System permission alert** (SpringBoard), shown only while the status is not determined. **Doesn't show on the iOS 27 simulator** (the request stays pending) |
+| Settings → Use my location | **System permission alert** (SpringBoard): "Allow Once", "Allow While Using App", "Don't Allow"; shown while the status is not determined (a fresh install, or `simctl privacy … reset location`) |
 | About (UIKit) | **UIKit** accessibility inside SwiftUI navigation |
 | Help (Web) | **Web view** content (no identifiers, only web accessibility) |
 
@@ -76,7 +77,8 @@ Each variant is one marked branch in the code: search for `// Variant:`. Launch 
 
 ## Notes
 
-- Notification permission: `simctl privacy` has no notifications service, so reset it by uninstalling the app.
+- Notification permission: `simctl privacy` has no notifications service, so reset it by uninstalling the app (on
+  the iOS 27 simulator the prompt doesn't show at all; use the location one).
 - The toast is a SwiftUI overlay with an opaque, hit-testable shape and an empty tap gesture, so it consumes every
   touch on its frame. While it's visible, "Done" is covered (not hittable), and a tap at "Done"'s old coordinates
   hits the toast. A correct driver waits for the toast to go away or refuses the tap.

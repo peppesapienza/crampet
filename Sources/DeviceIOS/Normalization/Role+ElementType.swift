@@ -1,5 +1,6 @@
 import CrampetDevice
 import CrampetDriver
+import CrampetPrimitives
 
 extension Role {
   /// The role of an `XCUIElement.ElementType` (docs/05-device-layer.md §4). Context-dependent

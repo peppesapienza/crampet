@@ -5,7 +5,7 @@ The **`Device` context** (module `CrampetDevice`) holds the platform-neutral mod
 The **`DeviceIOS` adapter** (`CrampetDeviceIOS`) is the only module that knows how iOS simulators are controlled:
 `SimctlLifecycle`, `DriverClient` and `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver
 build/cache/launch/supervision and the Xcode tool helpers.
-`Selector`s are a Flows concept, so `Device` doesn't know them: selector matching lives in `Execution` (`SelectorMatcher`).
+`ElementSelector`s are a Flows concept, so `Device` doesn't know them: selector matching lives in `Execution` (`SelectorMatcher`).
 Decisions: [ADR-0002](adr/0002-own-xcuitest-driver.md) (own XCUITest driver),
 [ADR-0008](adr/0008-platform-neutral-device-layer.md) (platform-neutral seams) and
 [ADR-0010](adr/0010-ddd-bounded-contexts.md) (module structure).
@@ -43,8 +43,8 @@ protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (Crampet
     -> ActionOutcome
   func swipe(from start: Point, to end: Point, duration: Duration) async throws   // raw gestures only
   /// Alert-style prompts: system ones (permissions) first, then the app's alerts and sheets.
-  func alert(in appID: String, timeout: Duration) async throws -> Alert?           // nil: none showed in time
-  func handleAlert(_ action: Alert.Action, in appID: String, timeout: Duration) async throws -> Alert
+  func alert(in appID: String, timeout: Duration) async throws -> DeviceAlert?         // nil: none showed in time
+  func handleAlert(_ action: DeviceAlert.Action, in appID: String, timeout: Duration) async throws -> DeviceAlert
   func pressButton(_ button: DeviceButton) async throws    // home · back (Android; UNSUPPORTED on iOS)
   func hideKeyboard(in appID: String) async throws
 }
@@ -71,7 +71,7 @@ actor DeviceSession {                                     // init(appID:driver: 
 
 /// Execution context (not Device): selectors are a Flows concept.
 struct SelectorMatcher {
-  func match(_ selector: Selector, in snapshot: Snapshot) throws -> ElementNode   // ranking, relational keys, ambiguity
+  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> ElementNode   // ranking, relational keys, ambiguity
 }
 // The Runner composes them: waitFor = session.waitUntil { try? matcher.match(selector, in: $0) };
 // scrollUntilVisible = scroll + match, bounded by maxScrolls.
@@ -239,6 +239,10 @@ instead of running twice (idempotency).
   and are merged into the snapshot with a `surface: .system` flag. An app's own alerts (SwiftUI `.alert`) are not
   system surfaces: they're in the app's tree as an `alert` node, which hides the screen underneath, and each button is
   nested in a button with the same label and identifier (iOS 27; [S1](spikes/01-driver.md#in-app-alerts-2026-10-05)).
+  The snapshot keeps both, because the driver's XCTest queries see both: the host's identity query for the outer one
+  carries `index: 0`. The agent view hoists the inner twin (one line, the outer ref), and `SelectorMatcher` must count
+  a node nested in a twin (same role, identifier and label) as the same element, so `{ id: "suc.deleteCancel" }`
+  matches once (D21).
 
 ### Input
 - Element actions are `POST /v1/act`: resolve the `ElementQuery` via `XCUIElementQuery`, then call the XCUIElement API

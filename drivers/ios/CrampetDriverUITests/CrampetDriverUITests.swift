@@ -7,6 +7,7 @@
 
 import CrampetDriver
 import CrampetHTTP
+import CrampetPrimitives
 import Synchronization
 import XCTest
 

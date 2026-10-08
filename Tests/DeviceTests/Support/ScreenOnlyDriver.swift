@@ -12,11 +12,11 @@ extension ScreenOnlyDriver {
   func swipe(from start: Point, to end: Point, duration: Duration) async throws {
     throw unsupported("swipe")
   }
-  func alert(in appID: String, timeout: Duration) async throws -> Alert? {
+  func alert(in appID: String, timeout: Duration) async throws -> DeviceAlert? {
     throw unsupported("alert")
   }
-  func handleAlert(_ action: Alert.Action, in appID: String, timeout: Duration) async throws
-    -> Alert
+  func handleAlert(_ action: DeviceAlert.Action, in appID: String, timeout: Duration) async throws
+    -> DeviceAlert
   { throw unsupported("handleAlert") }
   func pressButton(_ button: DeviceButton) async throws { throw unsupported("pressButton") }
 

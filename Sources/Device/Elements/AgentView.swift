@@ -11,6 +11,9 @@ import Foundation
 /// - Dropped: scroll bars, unlabelled images, an icon inside a named button, a static text that
 ///   only repeats its parent's name, and toolbars and tab bars with nothing in them (SwiftUI's
 ///   empty toolbar). A navigation bar stays: its identifier is the screen's title.
+/// - An element inside one with the same role, identifier and label is the same element to a
+///   user (SwiftUI nests each alert button in such a twin on iOS 27): it's hoisted, so it shows
+///   once, under the outer ref. The tree keeps both, so identity queries still count both.
 /// - Elements entirely off screen are left out unless asked for; an `offscreen` line says how many
 ///   under each parent, so the agent knows to scroll.
 /// - The keyboard is one line.
@@ -129,19 +132,19 @@ private struct Viewport {
 /// The nearest shown ancestor, as far as its children's presence depends on it.
 private struct Parent {
   let role: Role?
+  let identifier: String?
+  let label: String?
+  let text: String?
+
+  static let none = Parent(role: nil, identifier: nil, label: nil, text: nil)
+
   /// Its label, text and identifier.
-  let names: Set<String>
+  var names: Set<String> { Set([label, text, identifier].compactMap(\.self)) }
+}
 
-  static let none = Parent(role: nil, names: [])
-
-  init(role: Role?, names: Set<String>) {
-    self.role = role
-    self.names = names
-  }
-
+extension Parent {
   init(_ node: ElementNode) {
-    self.init(
-      role: node.role, names: Set([node.label, node.text, node.identifier].compactMap(\.self)))
+    self.init(role: node.role, identifier: node.identifier, label: node.label, text: node.text)
   }
 }
 
@@ -181,6 +184,9 @@ extension ElementNode {
   fileprivate func presence(parent: Parent) -> Presence {
     if frame.isEmpty { return .dropped }
     let isNamed = identifier != nil || label != nil
+    if isNamed, role == parent.role, identifier == parent.identifier, label == parent.label {
+      return .hoisted
+    }
     switch role {
     case .application, .window:
       return .hoisted

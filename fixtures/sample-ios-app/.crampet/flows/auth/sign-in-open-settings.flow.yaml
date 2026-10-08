@@ -1,0 +1,40 @@
+crampet: 0
+id: auth.sign-in-open-settings
+name: Sign in and open Settings
+intent: Sign in with the test user, then open the Settings tab
+tags: [smoke, auth]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode", "-crampetDisableAnimations"]
+steps:
+  - id: s1
+    intent: Open the sign-in screen
+    tapOn:
+      selector: { id: "welcome.signIn" }
+      fallbacks: [{ role: button, label: "Sign in" }]
+  - id: s2
+    intent: Enter the test user's email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "${vars.TEST_USER_EMAIL}"
+  - id: s3
+    intent: Enter the test user's password
+    inputText:
+      selector: { id: "signIn.password" }
+      text: "${secrets.TEST_USER_PASSWORD}"
+  - id: s4
+    intent: Submit the sign-in form
+    tapOn:
+      selector: { role: button, label: "Continue" }
+    note: "Grade B: the Continue button has no accessibilityIdentifier yet"
+  - id: s5
+    intent: Open the Settings tab
+    tapOn:
+      selector: { role: button, label: "Settings" }
+    note: "SwiftUI tab-bar items can't carry an identifier; tab.settings is on the tab's content"
+  - id: s6
+    intent: Settings is shown for the signed-in user
+    assertVisible:
+      selector: { id: "settings.signOut" }
+    locked: true

@@ -7,9 +7,9 @@ authoritative once they exist; update this doc when they diverge. All types are 
 
 | Context | Kind | Folder / module | Key types | Details |
 |---|---|---|---|---|
-| Primitives | Primitives | `Primitives` / `CrampetPrimitives` | typed IDs, `CrampetError`, `Platform`, `ArtifactRef`, `Cost` | below |
+| Primitives | Primitives | `Primitives` / `CrampetPrimitives` | typed IDs, `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, `Role`, `Permission`, geometry | below |
 | Projects | Supporting | `Projects` / `CrampetProjects` | **`Project`**, `ProjectDescriptor`, `ProjectConfig`, `Build` | below |
-| Flows | Core | `Flows` / `CrampetFlows` | **`Flow`**, `Step`, `Action`, `Selector`, `FlowPatch` | [04-flow-format](04-flow-format.md) |
+| Flows | Core | `Flows` / `CrampetFlows` | **`Flow`**, `Step`, `Step.Action`, `ElementSelector`, `Template`, `FlowPatch` | [04-flow-format](04-flow-format.md) |
 | Device | Supporting | `Device` / `CrampetDevice` | `ElementNode`, `Snapshot`, `InteractionTrace`, `DeviceSession` | below, [05-device-layer](05-device-layer.md) |
 | Execution | Core | `Execution` / `CrampetExecution` | **`Run`**, `RunResult`, `Divergence`, `Runner`, `SelectorMatcher` | below |
 | Authoring | Core | `Authoring` / `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` | below, [06-agents](06-agents.md) |
@@ -21,21 +21,28 @@ Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1
 
 | Aggregate | Context | Invariants |
 |---|---|---|
-| `Flow` | Flows | Step ids are unique within the flow and stable (patches address ids, not indices). Every step has an intent and exactly one action. Version = content hash of the normalised IR. |
-| `Run` | Execution | Pinned to one build, platform and flow version per result. Results are appended as flows finish; a completed run is immutable. |
-| `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. It applies only to its `baseFlowVersion` (otherwise `superseded`). |
+| `Flow` | Flows | Step ids are unique within the flow and stable (patches address ids, not indices). Every step has an intent and exactly one action. No computed version: two flows are the same version when their canonical text is equal (D23). |
+| `Run` | Execution | Pinned to one build, platform and flow snapshot per result. Results are appended as flows finish; a completed run is immutable. |
+| `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. It applies only to its base flow: the current flow's canonical text equals `baseFlow` (otherwise `superseded`). |
 | `Project` | Projects | `id` is a stable hash of the root path. Config is parsed from `.crampet/crampet.yaml`. `supported` is true only for `.iosNative` in v1. |
 
 ## Primitives
 
 ```swift
 // Typed IDs: thin wrappers, never raw strings across context boundaries.
-struct ProjectID, FlowID, RunID, SessionID, BuildID, ProposalID /* … */
+struct ProjectID, FlowID, FlowSnapshotID, RunID, SessionID, BuildID, ProposalID /* … */
 
 enum Platform: String { case ios, android, web }
 struct ArtifactRef                  // a file in a session's artifacts directory (screenshot, snapshot json, video…)
 struct Cost                         // USD, tokens, turns, wall-clock
 struct CrampetError { let code: Code; let message: String; let hint: String? }  // closed Code enum
+
+struct Point, Size, Rect             // plain points, shared by the driver wire format and the domain
+extension Duration { var milliseconds: Int }  // how wire formats and flow files spell a duration
+
+// UI vocabulary shared by Device (snapshots, lifecycle) and Flows (selectors, preconditions), D18.
+enum Role: String { case button, textField, cell, tab, staticText /* … D6 */ }
+enum Permission: String { case camera, location, notifications, photos /* … */ }
 ```
 
 ## Projects
@@ -84,9 +91,10 @@ protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> 
 
 ## Flows
 
-Flow IR types (`Flow`, `Step`, `Action`, `Selector` + grades, `FlowPatch`) are specified in
-[04-flow-format](04-flow-format.md). The context also owns the YAML codec, the canonical writer, the Maestro exporter
-and the `FlowRepository` port (implemented in `Persistence`).
+Flow IR types (`Flow`, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch`) are specified in
+[04-flow-format](04-flow-format.md). They are `Decodable` (from the flow file, strictly) but not `Encodable`: the
+canonical writer writes them. The context also owns the YAML codec, the canonical writer, the Maestro exporter and the
+`FlowRepository` port (implemented in `Persistence`).
 
 ## Device (platform-neutral)
 
@@ -148,7 +156,8 @@ struct Run {                        // aggregate: one execution of a flow select
 }
 
 struct RunResult {
-  let runID: RunID; let flowID: FlowID; let flowVersion: String; let buildID: BuildID; let platform: Platform
+  let runID: RunID; let flowID: FlowID; let flowSnapshot: FlowSnapshotID   // the canonical text that ran (D23)
+  let buildID: BuildID; let platform: Platform
   let status: Status                                   // passed, failed, error, skipped
   let attempts: Int; let duration: Duration
   let steps: [StepResult]                              // includes selectorDrift warnings
@@ -164,8 +173,8 @@ struct Divergence {
   let sessionKept: Bool             // live device session available for handoff
 }
 
-struct SelectorMatcher {            // Flows.Selector × Device.Snapshot → ElementNode; ranking, relational keys, ambiguity
-  func match(_ selector: Selector, in snapshot: Snapshot) throws -> ElementNode
+struct SelectorMatcher {            // Flows.ElementSelector × Device.Snapshot → ElementNode; ranking, relational keys, ambiguity
+  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> ElementNode
 }
 // Runner: deterministic interpreter over DeviceSession + SelectorMatcher. Port: RunRepository (Persistence).
 ```
@@ -196,7 +205,8 @@ protocol SynthesisReviewer { func review(_ draft: Flow, trace: InteractionTrace)
 enum TriageClass { case drift, regression, flaky, environment, unknown }
 
 struct HealProposal {               // aggregate
-  let id: ProposalID; let runID: RunID; let flowID: FlowID; let baseFlowVersion: String
+  let id: ProposalID; let runID: RunID; let flowID: FlowID
+  let baseFlow: String              // canonical text of the flow it patches; superseded when the current one differs (D23)
   let triage: (class: TriageClass, confidence: Double, rationale: String)
   let patch: FlowPatch              // addressed by step id; rendered as YAML diff for review
   let evidence: (before: [ArtifactRef], after: [ArtifactRef], video: ArtifactRef?)
