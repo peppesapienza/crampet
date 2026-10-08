@@ -54,6 +54,14 @@ extension ElementNode {
     [self] + children.flatMap(\.preOrder)
   }
 
+  /// Whether it's the same element to a user as `parent`, the node it's nested in: named, with the
+  /// same role, identifier and label. SwiftUI nests each alert button in such a twin on iOS 27; the
+  /// tree keeps both because the driver's queries see both, but agents and selectors see one (D21).
+  public func isTwin(of parent: ElementNode) -> Bool {
+    (identifier != nil || label != nil) && role == parent.role
+      && identifier == parent.identifier && label == parent.label
+  }
+
   func first(where predicate: (ElementNode) -> Bool) -> ElementNode? {
     if predicate(self) { return self }
     for child in children {

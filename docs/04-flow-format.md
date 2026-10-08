@@ -190,6 +190,11 @@ selector: { point: { x: 0.5, y: 0.82 } }                 # grade F: normalised c
 Keys: `id`, `label`, `text`, `value`, `role`, `index`, relational `childOf` / `containsChild` / `below` /
 `above`. Resolution: all keys must match; if multiple matches → error `AMBIGUOUS_SELECTOR` unless `index`
 given. An element nested in its twin (same role, identifier and label: SwiftUI's alert buttons on iOS 27) counts once.
+Only the app's elements are searched, never system surfaces (alerts there are `handleAlert` steps or interruptions).
+
+Relations are judged against **any** element their own selector matches (D24): `{ label: "Edit", childOf: { role: cell } }`
+finds the Edit button in whichever cell has one, and is ambiguous only if several cells do. `childOf` and
+`containsChild` work at any depth; `below` and `above` mean entirely below or above (no vertical overlap).
 
 **String keys match exactly** (D16): case-sensitive, after trimming, collapsing whitespace and Unicode (NFC)
 normalisation on both sides. A selector opts into looser matching per key, and is **graded one step lower** for it:

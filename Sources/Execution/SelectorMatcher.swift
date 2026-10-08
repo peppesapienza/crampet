@@ -1,0 +1,157 @@
+import CrampetDevice
+import CrampetFlows
+import CrampetPrimitives
+import Foundation
+
+/// Finds the element a selector means in a snapshot (docs/04-flow-format.md, Selectors). One
+/// implementation for the runner, the healer's verification and every platform:
+/// - Every key must match. String keys compare after normalising both sides (D16); `role` exactly.
+/// - A relation holds against any element its own selector matches (D24).
+/// - A node nested in its twin counts once, as the outer one (D21).
+/// - It searches the app's descendants in tree order, as the driver does: not the application
+///   itself, nor system surfaces, whose alerts are `handleAlert` steps and runner policy (D15).
+/// - Whether the element is on screen is up to the step: the driver scrolls a target into view.
+///
+/// It reports what it found rather than throwing: the runner polls until exactly one element
+/// matches (D14), and `assertNotVisible` waits for none.
+public struct SelectorMatcher: Sendable {
+  public enum Match: Hashable, Sendable {
+    case one(ElementNode)
+    case none
+    /// Every match, in tree order.
+    case ambiguous([ElementNode])
+  }
+
+  /// Which of a target's selectors gave the match.
+  public enum Source: Hashable, Sendable {
+    case selector
+    /// The fallback at this index: a pass, reported as selector drift.
+    case fallback(Int)
+  }
+
+  private let variables: @Sendable (Template.Variable) throws -> String
+
+  /// - Parameter variables: the value of a variable in a selector's strings. Selectors never hold
+  ///   secrets, so it's never asked for one.
+  public init(variables: @escaping @Sendable (Template.Variable) throws -> String) {
+    self.variables = variables
+  }
+
+  /// - Throws: `INVALID_ARGS` for a `point` selector, which names a place rather than an element;
+  ///   whatever `variables` throws.
+  public func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> Match {
+    guard selector.point == nil else {
+      throw CrampetError(
+        code: .invalidArguments, message: "A `point` selector names a place, not an element")
+    }
+    let elements = snapshot.root.children.flatMap { $0.located(under: snapshot.root, path: []) }
+    let found = try matches(selector, among: elements).map(\.node)
+    return switch found.count {
+    case 0: .none
+    case 1: .one(found[0])
+    default: .ambiguous(found)
+    }
+  }
+
+  /// The target's selector, else its first fallback that matches exactly one element. When none
+  /// does, the first ambiguous result, so a timeout says the selector matched too much rather than
+  /// nothing; otherwise the selector's `.none`.
+  public func match(_ target: Step.Target, in snapshot: Snapshot) throws -> (
+    match: Match, source: Source
+  ) {
+    let primary = try match(target.selector, in: snapshot)
+    if case .one = primary { return (primary, .selector) }
+    var miss = (match: primary, source: Source.selector)
+    for (index, fallback) in target.fallbacks.enumerated() {
+      let match = try match(fallback, in: snapshot)
+      if case .one = match { return (match, .fallback(index)) }
+      if case .ambiguous = match, case .none = miss.match { miss = (match, .fallback(index)) }
+    }
+    return miss
+  }
+
+  private func matches(_ selector: ElementSelector, among elements: [Located]) throws -> [Located] {
+    var found = try elements.filter { try selector.accepts($0.node, variables: variables) }
+    for relation in selector.relations {
+      let anchors = try matches(relation.selector, among: elements)
+      found = found.filter { relation.holds(for: $0, anchors: anchors) }
+    }
+    guard let index = selector.index else { return found }
+    return found.indices.contains(index) ? [found[index]] : []
+  }
+}
+
+/// An element and the refs of its ancestors below the application, for relations.
+private struct Located {
+  let node: ElementNode
+  let ancestors: [ElementRef]
+}
+
+extension ElementNode {
+  /// This node and its descendants in tree order, leaving out a node nested in its twin (D21).
+  /// The twin's own descendants stay.
+  fileprivate func located(under parent: ElementNode, path: [ElementRef]) -> [Located] {
+    let own = isTwin(of: parent) ? [] : [Located(node: self, ancestors: path)]
+    return own + children.flatMap { $0.located(under: self, path: path + [ref]) }
+  }
+}
+
+extension ElementSelector {
+  /// Whether `node` has every key (relations and `index` aside).
+  fileprivate func accepts(
+    _ node: ElementNode, variables: (Template.Variable) throws -> String
+  ) throws -> Bool {
+    if let role, node.role != role { return false }
+    let keys = [
+      (identifier, node.identifier), (label, node.label), (text, node.text), (value, node.value),
+    ]
+    for case (let match?, let string) in keys {
+      guard try match.accepts(string, variables: variables) else { return false }
+    }
+    return true
+  }
+}
+
+extension ElementSelector.TextMatch {
+  /// Whether `string` matches, both sides normalised (D16). A missing attribute never matches.
+  fileprivate func accepts(
+    _ string: String?, variables: (Template.Variable) throws -> String
+  ) throws -> Bool {
+    guard let string = string?.normalisedForMatching else { return false }
+    switch self {
+    case .equals(let template):
+      return try template.resolved(variables).normalisedForMatching == string
+    case .contains(let template):
+      return string.contains(try template.resolved(variables).normalisedForMatching)
+    case .matches(let pattern):
+      guard let regex = try? Regex(pattern) else {
+        throw CrampetError(
+          code: .flowInvalid, message: "`\(pattern)` isn't a valid regular expression")
+      }
+      return (try? regex.wholeMatch(in: string)) != nil
+    }
+  }
+}
+
+extension ElementSelector.Relation {
+  /// Whether `element` stands in this relation to any of `anchors` (D24). `below` and `above`
+  /// mean entirely: no vertical overlap.
+  fileprivate func holds(for element: Located, anchors: [Located]) -> Bool {
+    anchors.contains { anchor in
+      switch kind {
+      case .childOf: element.ancestors.contains(anchor.node.ref)
+      case .containsChild: anchor.ancestors.contains(element.node.ref)
+      case .below: element.node.frame.y >= anchor.node.frame.maxY
+      case .above: element.node.frame.maxY <= anchor.node.frame.y
+      }
+    }
+  }
+}
+
+extension String {
+  /// Trimmed, runs of whitespace collapsed to one space, Unicode NFC (D16).
+  fileprivate var normalisedForMatching: String {
+    precomposedStringWithCanonicalMapping.split(whereSeparator: \.isWhitespace)
+      .joined(separator: " ")
+  }
+}

@@ -137,6 +137,7 @@ let package = Package(
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device]),
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
+    .moduleTests("Execution", dependencies: [.primitives, .flows, .device, .execution]),
     .moduleTests(
       "DeviceIOS",
       dependencies: [.primitives, .processes, .http, .device, .driver, .deviceIOS]),

@@ -131,21 +131,17 @@ private struct Viewport {
 
 /// The nearest shown ancestor, as far as its children's presence depends on it.
 private struct Parent {
-  let role: Role?
-  let identifier: String?
-  let label: String?
-  let text: String?
+  let node: ElementNode?
 
-  static let none = Parent(role: nil, identifier: nil, label: nil, text: nil)
+  static let none = Parent(nil)
 
-  /// Its label, text and identifier.
-  var names: Set<String> { Set([label, text, identifier].compactMap(\.self)) }
-}
-
-extension Parent {
-  init(_ node: ElementNode) {
-    self.init(role: node.role, identifier: node.identifier, label: node.label, text: node.text)
+  init(_ node: ElementNode?) {
+    self.node = node
   }
+
+  var role: Role? { node?.role }
+  /// Its label, text and identifier.
+  var names: Set<String> { Set([node?.label, node?.text, node?.identifier].compactMap(\.self)) }
 }
 
 extension [ElementNode] {
@@ -182,10 +178,8 @@ extension ElementNode {
 
   fileprivate func presence(parent: Parent) -> Presence {
     if frame.isEmpty { return .dropped }
+    if let parent = parent.node, isTwin(of: parent) { return .hoisted }
     let isNamed = identifier != nil || label != nil
-    if isNamed, role == parent.role, identifier == parent.identifier, label == parent.label {
-      return .hoisted
-    }
     switch role {
     case .application, .window:
       return .hoisted

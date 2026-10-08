@@ -71,9 +71,10 @@ actor DeviceSession {                                     // init(appID:driver: 
 
 /// Execution context (not Device): selectors are a Flows concept.
 struct SelectorMatcher {
-  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> ElementNode   // ranking, relational keys, ambiguity
+  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> Match   // .one(node) | .none | .ambiguous(nodes)
+  func match(_ target: Step.Target, in snapshot: Snapshot) throws -> (match: Match, source: Source)   // selector, then fallbacks
 }
-// The Runner composes them: waitFor = session.waitUntil { try? matcher.match(selector, in: $0) };
+// The Runner composes them: waitFor = session.waitUntil { matcher.match(selector, in: $0) is .one };
 // scrollUntilVisible = scroll + match, bounded by maxScrolls.
 
 /// Identity of one element: exact-match attributes only. No relational logic; that stays on the host.

@@ -174,7 +174,9 @@ struct Divergence {
 }
 
 struct SelectorMatcher {            // Flows.ElementSelector × Device.Snapshot → ElementNode; ranking, relational keys, ambiguity
-  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> ElementNode
+  enum Match { case one(ElementNode), none, ambiguous([ElementNode]) }   // a result, not an error: the runner polls (D14)
+  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> Match
+  func match(_ target: Step.Target, in snapshot: Snapshot) throws -> (match: Match, source: Source)  // .selector | .fallback(i): drift
 }
 // Runner: deterministic interpreter over DeviceSession + SelectorMatcher. Port: RunRepository (Persistence).
 ```
