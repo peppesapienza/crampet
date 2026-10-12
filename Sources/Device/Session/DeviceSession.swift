@@ -11,8 +11,8 @@ import Foundation
 ///   re-finds it at action time. Coordinates from a snapshot are never sent.
 /// - After an action the session waits for the screen to settle and reports whether it changed
 ///   (the effect check of §1.1, step 5).
-/// - Calls run one at a time, in the order they arrive. `observe`, `tap`, `fill` and
-///   `hideKeyboard` each wait for the previous call to finish, settle included, so overlapping
+/// - Calls run one at a time, in the order they arrive. Each waits for the previous call to
+///   finish, settle and waits included, so overlapping
 ///   requests (an MCP client sending a batch concurrently, a UI preview observing during an action)
 ///   can't interleave their snapshots and refs. A queued action resolves its ref against the
 ///   screen at its turn, so one planned on an earlier screen gets a stale-ref error rather than a
@@ -26,6 +26,25 @@ public actor DeviceSession {
     /// The settled screen; also the session's latest snapshot.
     public let snapshot: Snapshot
   }
+
+  /// How a wait ended, and the screen it ended on.
+  public struct WaitReport: Sendable {
+    /// Whether the condition held; `false` means the wait timed out.
+    public let held: Bool
+    /// The last screen polled; also the session's latest snapshot.
+    public let snapshot: Snapshot
+  }
+
+  /// Which way content comes into view: `down` reveals what's below, towards the end of a list.
+  public enum ScrollDirection: String, Sendable, CaseIterable {
+    case up, down, left, right
+  }
+
+  private static let maxPollInterval: Duration = .seconds(1)
+  /// A 300-point drag over this long still flings: on the fixture's list the content coasts about
+  /// as far again for ~2 s, and `settle` waits for it to stop. Holding before lifting off doesn't
+  /// stop the coasting with XCTest's synthesised touches (measured 2026-10-08).
+  private static let swipeDuration: Duration = .milliseconds(500)
 
   public nonisolated let appID: String
   private let driver: any UIDriver
@@ -75,6 +94,56 @@ public actor DeviceSession {
     try await inTurn {
       let before = try await self.current()
       try await self.driver.hideKeyboard(in: self.appID)
+      return try await self.settle(after: before, outcome: nil)
+    }
+  }
+
+  /// Polls the screen until `condition` holds or `timeout` passes, every `pollInterval` at first
+  /// and backing off to a second; never sleeps past the deadline. The first snapshot is taken
+  /// right away, and the last one becomes `latest` whether the condition held or not, so a caller
+  /// can act on its refs or report it. A throwing `condition` ends the wait.
+  public func waitUntil(
+    timeout: Duration, _ condition: @Sendable (Snapshot) throws -> Bool
+  ) async throws -> WaitReport {
+    try await inTurn {
+      let clock = ContinuousClock()
+      let deadline = clock.now + timeout
+      var interval = self.pollInterval
+      while true {
+        let (snapshot, memory) = try await self.takeSnapshot()
+        let held = try condition(snapshot)
+        let now = clock.now
+        if held || now >= deadline {
+          try self.commit(snapshot, memory)
+          return WaitReport(held: held, snapshot: snapshot)
+        }
+        try await Task.sleep(for: min(interval, deadline - now))
+        interval = min(interval * 2, Self.maxPollInterval)
+      }
+    }
+  }
+
+  /// Scrolls one swipe so that content `direction` of what's shown comes into view, then settles.
+  /// The swipe runs through the middle of `container` (an element of the latest snapshot), by
+  /// default the largest scroll view on screen, else the screen. `changed` false means the
+  /// content didn't move: it was already at that end.
+  ///
+  /// A raw swipe inside an area, not an action on an element: nothing is aimed at a point taken
+  /// from the snapshot, so nothing can be hit by mistake if the layout moved.
+  public func scroll(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws
+    -> ActionReport
+  {
+    try await inTurn {
+      let before = try await self.current()
+      let screen = Rect(size: before.screen)
+      let frame = try container.map { try self.element($0).frame } ?? before.scrollArea(direction)
+      guard let area = frame.intersection(screen) else {
+        throw CrampetError(
+          code: .invalidArguments, message: "\(container?.description ?? "It") is off screen",
+          hint: "Scroll its parent first")
+      }
+      let (start, end) = area.swipe(direction)
+      try await self.driver.swipe(from: start, to: end, duration: Self.swipeDuration)
       return try await self.settle(after: before, outcome: nil)
     }
   }

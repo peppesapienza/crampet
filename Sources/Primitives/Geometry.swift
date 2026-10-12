@@ -54,6 +54,14 @@ public struct Rect: Codable, Sendable, Hashable, CustomStringConvertible {
       && other.y < maxY
   }
 
+  /// The area both cover, or `nil` when they don't overlap with a positive area.
+  public func intersection(_ other: Rect) -> Rect? {
+    guard intersects(other) else { return nil }
+    let (minX, minY) = (max(x, other.x), max(y, other.y))
+    return Rect(
+      x: minX, y: minY, width: min(maxX, other.maxX) - minX, height: min(maxY, other.maxY) - minY)
+  }
+
   /// `(152.7, 498.3, 96.7×20.3)`: origin and size, rounded to 0.1 pt.
   public var description: String {
     let (x, y, width, height) = (x.rounded1, y.rounded1, width.rounded1, height.rounded1)

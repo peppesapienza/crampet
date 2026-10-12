@@ -1,0 +1,210 @@
+import CrampetDevice
+import CrampetPrimitives
+import Foundation
+import Synchronization
+import Testing
+
+/// `DeviceSession.waitUntil` and `scroll` against a driver that turns pages.
+struct WaitAndScrollTests {
+  private static let spinner = Page(.staticText(label: "Loading…"))
+  private static let loaded = Page(.button(label: "Continue"))
+
+  @Test func waitReturnsTheFirstScreenThatHoldsAndKeepsItsRefs() async throws {
+    let driver = PagedDriver([Self.spinner, Self.spinner, Self.loaded], turns: .onSnapshot)
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .milliseconds(50),
+      pollInterval: .milliseconds(5))
+    let report = try await session.waitUntil(timeout: .seconds(2)) { $0.has(label: "Continue") }
+
+    #expect(report.held)
+    #expect(driver.snapshots == 3)
+    #expect(await session.latest == report.snapshot)
+    let button = try #require(report.snapshot.root.children.first)
+    _ = try await session.tap(button.ref)
+    #expect(driver.actions == [#"tap type=Button label="Continue""#])
+  }
+
+  @Test func aWaitThatTimesOutReportsTheLastScreenAndBacksOff() async throws {
+    let driver = PagedDriver([Self.spinner], turns: .onSnapshot)
+    let session = DeviceSession(appID: "app", driver: driver, pollInterval: .milliseconds(10))
+    let clock = ContinuousClock()
+    let start = clock.now
+    let report = try await session.waitUntil(timeout: .milliseconds(300)) {
+      $0.has(label: "Continue")
+    }
+
+    #expect(!report.held)
+    #expect(report.snapshot.has(label: "Loading…"))
+    #expect(await session.latest == report.snapshot)
+    #expect(clock.now - start < .seconds(1))
+    // 10, 20, 40, 80, 160 ms: six polls at most, where a fixed interval would take thirty.
+    #expect(driver.snapshots <= 7)
+  }
+
+  @Test func aThrowingConditionEndsTheWait() async throws {
+    let driver = PagedDriver([Self.spinner], turns: .onSnapshot)
+    let session = DeviceSession(appID: "app", driver: driver, pollInterval: .milliseconds(5))
+    let error = await #expect(throws: CrampetError.self) {
+      try await session.waitUntil(timeout: .seconds(2)) { _ in
+        throw CrampetError(code: .invalidArguments, message: "no such variable")
+      }
+    }
+    #expect(error?.code == .invalidArguments)
+    #expect(driver.snapshots == 1)
+  }
+
+  @Test func scrollSwipesThroughTheLargestScrollViewOnScreen() async throws {
+    // A list that runs past the bottom of the screen, and a smaller horizontal carousel.
+    let list = Node.list(frame: Rect(x: 0, y: 100, width: 400, height: 1000))
+    let carousel = Node.list(frame: Rect(x: 0, y: 0, width: 400, height: 90))
+    let first = Page(carousel, list, .staticText(label: "Row 1"))
+    let second = Page(carousel, list, .staticText(label: "Row 9"))
+    let driver = PagedDriver([first, second], turns: .onSwipe)
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .milliseconds(200),
+      pollInterval: .milliseconds(5))
+    try await session.observe()
+
+    let report = try await session.scroll(.down)
+    #expect(report.changed)
+    #expect(report.snapshot.has(label: "Row 9"))
+    // The list's visible part is y 100…800: from 70% (590) to 30% (310), down the middle.
+    #expect(driver.swipes == [Swipe(from: Point(x: 200, y: 590), to: Point(x: 200, y: 310))])
+
+    let back = try await session.scroll(.left)
+    #expect(back.changed == false, "Last page: the content didn't move")
+    // Left and right prefer the wider carousel: from 30% to 70% across it.
+    #expect(driver.swipes.last == Swipe(from: Point(x: 120, y: 45), to: Point(x: 280, y: 45)))
+  }
+
+  @Test func scrollUsesTheNamedContainerOrElseTheScreen() async throws {
+    let row = Node.staticText(label: "Row 1", frame: Rect(x: 0, y: 200, width: 400, height: 100))
+    let driver = PagedDriver([Page(row)], turns: .onSwipe)
+    let session = DeviceSession(
+      appID: "app", driver: driver, settleTimeout: .milliseconds(50),
+      pollInterval: .milliseconds(5))
+    let screen = try await session.observe()
+
+    _ = try await session.scroll(.up)
+    #expect(driver.swipes == [Swipe(from: Point(x: 200, y: 240), to: Point(x: 200, y: 560))])
+    _ = try await session.scroll(.down, in: screen.root.children[0].ref)
+    #expect(driver.swipes.last == Swipe(from: Point(x: 200, y: 270), to: Point(x: 200, y: 230)))
+  }
+}
+
+// MARK: - Helpers
+
+/// One element of a page; its ref is given when the page is shown.
+private struct Node {
+  let role: Role
+  let nativeType: String
+  var label: String?
+  var frame: Rect
+  var traits: ElementNode.Traits = .enabled
+
+  static func button(label: String) -> Node {
+    Node(role: .button, nativeType: "Button", label: label, frame: defaultFrame)
+  }
+
+  static func staticText(label: String, frame: Rect = defaultFrame) -> Node {
+    Node(role: .staticText, nativeType: "StaticText", label: label, frame: frame)
+  }
+
+  static func list(frame: Rect) -> Node {
+    Node(
+      role: .list, nativeType: "CollectionView", frame: frame, traits: [.enabled, .scrollable])
+  }
+
+  static let defaultFrame = Rect(x: 0, y: 100, width: 300, height: 44)
+}
+
+/// The app's elements on one screen of 400×800 points.
+private struct Page: Sendable {
+  let nodes: [Node]
+
+  init(_ nodes: Node...) {
+    self.nodes = nodes
+  }
+
+  func snapshot(generation: Int) -> Snapshot {
+    let children = nodes.enumerated().map { index, node in
+      ElementNode(
+        ref: ElementRef(index + 2), role: node.role, nativeType: node.nativeType,
+        label: node.label, text: node.role == .staticText ? node.label : nil, frame: node.frame,
+        traits: node.traits)
+    }
+    let root = ElementNode(
+      ref: ElementRef(1), role: .application, nativeType: "Application",
+      frame: Rect(x: 0, y: 0, width: 400, height: 800), children: children)
+    return Snapshot(
+      generation: generation, appID: "app", root: root, system: [],
+      screen: Size(width: 400, height: 800), takenAt: .now)
+  }
+}
+
+extension Node: Sendable {}
+
+private struct Swipe: Equatable {
+  let from: Point
+  let to: Point
+}
+
+extension Snapshot {
+  fileprivate func has(label: String) -> Bool {
+    root.preOrder.contains { $0.label == label }
+  }
+}
+
+/// Shows its pages in turn, moving to the next on every snapshot or on every swipe, and staying on
+/// the last; records swipes and actions.
+private final class PagedDriver: ScreenOnlyDriver {
+  enum Turn { case onSnapshot, onSwipe }
+
+  private struct State {
+    var page = 0
+    var snapshots = 0
+    var swipes: [Swipe] = []
+    var actions: [String] = []
+  }
+
+  private let pages: [Page]
+  private let turns: Turn
+  private let state = Mutex(State())
+
+  init(_ pages: [Page], turns: Turn) {
+    self.pages = pages
+    self.turns = turns
+  }
+
+  var snapshots: Int { state.withLock { $0.snapshots } }
+  var swipes: [Swipe] { state.withLock { $0.swipes } }
+  var actions: [String] { state.withLock { $0.actions } }
+
+  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+    let page = state.withLock { state in
+      defer {
+        state.snapshots += 1
+        if turns == .onSnapshot { state.page = min(state.page + 1, pages.count - 1) }
+      }
+      return state.page
+    }
+    return pages[page].snapshot(generation: generation)
+  }
+
+  func swipe(from start: Point, to end: Point, duration: Duration) async throws {
+    state.withLock { state in
+      state.swipes.append(Swipe(from: start, to: end))
+      if turns == .onSwipe { state.page = min(state.page + 1, pages.count - 1) }
+    }
+  }
+
+  func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)
+    async throws -> ActionOutcome
+  {
+    guard case .element(let query, let frame) = target else { throw CancellationError() }
+    state.withLock { $0.actions.append("\(action) \(query)") }
+    return ActionOutcome(method: .element, resolvedFrame: frame, matches: 1)
+  }
+
+  func hideKeyboard(in appID: String) async throws {}
+}

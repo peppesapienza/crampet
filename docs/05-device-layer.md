@@ -66,7 +66,9 @@ actor DeviceSession {                                     // init(appID:driver: 
   func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport   // typeText, replace: true
   func hideKeyboard() async throws -> ActionReport
   func element(_ ref: ElementRef) throws -> ElementNode    // stale ref → INVALID_ARGS; system surface → UNSUPPORTED
-  // later: observe(scope:), waitUntil(timeout:_:) (snapshot polling), scroll, fingerprint(of:) for InteractionTrace
+  func waitUntil(timeout: Duration, _ condition: (Snapshot) throws -> Bool) async throws -> WaitReport   // held + last screen, which becomes `latest`
+  func scroll(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws -> ActionReport  // one swipe, then settle; changed == false: at the end
+  // later: observe(scope:), fingerprint(of:) for InteractionTrace
 }
 
 /// Execution context (not Device): selectors are a Flows concept.
@@ -109,9 +111,14 @@ Design rules:
   driver's `TARGET_MOVED` tolerance) of where it was. Anything else gets a new number, and numbers are never reused.
   So agents can batch actions on untouched elements, while a ref whose element changed or left is stale: an error the
   agent recovers from with the screen it was just given, or `observe`.
-- Waits poll `snapshot` (250 ms initially, backing off) until the predicate holds or the timeout expires. There are no sleeps.
-- `DeviceSession` runs one call at a time, first come first served: `observe`, `tap`, `fill` and `hideKeyboard` wait for
-  the previous call to finish, settling included, so concurrent requests (an MCP client running a batch in parallel,
+- Waits poll `snapshot` (250 ms initially, doubling up to 1 s, never past the deadline) until the condition holds or the
+  timeout expires. There are no sleeps.
+- `scroll` is a raw swipe through the middle of an area, from 70% to 30% of the way across it: a named container, else
+  the largest scroll view on screen (one running the way of the scroll first), else the screen. Nothing is aimed at a
+  point from the snapshot. The content coasts on after the swipe (~2 s on the fixture's list), and the session settles
+  before returning; a scroll that changes nothing means the content is at that end.
+- `DeviceSession` runs one call at a time, first come first served: every call waits for
+  the previous one to finish, settling and waits included, so concurrent requests (an MCP client running a batch in parallel,
   a UI preview observing during an action) can't interleave snapshots or ref numbering. A queued action resolves its
   ref against the screen at its turn, and a cancelled waiting call leaves the queue without running.
 

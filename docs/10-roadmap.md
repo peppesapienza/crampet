@@ -70,7 +70,7 @@ Exit: go/no-go on ADR-0002 (driver), ADR-0007 (Claude Code backend) and the MCP 
     in `Primitives` (D18). Still to come: `FlowPatch` (JSON Patch, for M2/M4) and the `FlowRepository` port.
 - `Device` (ElementNode, Snapshot and the agent view since S3; `ElementQuery`, `UIDriver` and `DeviceSession` with refs,
   waits and the effect check since S5; the rest of `UIDriver` (health, app state, swipe, alerts, buttons) since
-  2026-10-05: still to add `waitUntil`, `scroll`, fingerprints) and
+  2026-10-05; `waitUntil` and `scroll` since 2026-10-08: still to add fingerprints) and
   `DeviceIOS` (`SimctlLifecycle`, driver build/cache/launch/supervision, `DriverClient`, `XCUITestUIDriver`).
 - `Projects`: inspector (iOS native + detection of the other kinds as unsupported); `XcodeBuildStrategy` adapter, build cache.
 - `Execution` (`Runner`, `SelectorMatcher`, waits), `Persistence` (including flow snapshots, D23), `Secrets`, `Engine` (run sessions only).

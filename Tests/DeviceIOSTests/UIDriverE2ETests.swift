@@ -216,6 +216,46 @@ extension E2E {
       }
     }
 
+    /// `DeviceSession.waitUntil` and `scroll` on the fixture's long Pay list: scroll down until
+    /// the single-use card row is on screen, then to the end (the content stops moving), then
+    /// back up.
+    @Test(.timeLimit(.minutes(30)))
+    func sessionWaitsAndScrolls() async throws {
+      try await withFixture(arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]) {
+        driver in
+        let session = DeviceSession(appID: E2E.appID, driver: driver)
+        try await driver.act(.tap, on: .label("Pay", type: "button"))
+        let pay = try await session.waitUntil(timeout: .seconds(10)) {
+          $0.onScreen(label: "Transfer")
+        }
+        #expect(pay.held)
+        #expect(!pay.snapshot.onScreen(label: "Single-use card"))
+
+        let clock = ContinuousClock()
+        var scrolls = 0
+        var screen = pay.snapshot
+        while !screen.onScreen(label: "Single-use card"), scrolls < 10 {
+          let start = clock.now
+          let report = try await session.scroll(.down)
+          scrolls += 1
+          print("▸ Scroll \(scrolls): changed=\(report.changed) in \(clock.now - start)")
+          #expect(report.changed)
+          screen = report.snapshot
+        }
+        #expect(screen.onScreen(label: "Single-use card"), "Not reached in \(scrolls) scrolls")
+
+        var atEnd = false
+        for _ in 0..<5 where !atEnd {
+          atEnd = try await !session.scroll(.down).changed
+        }
+        #expect(atEnd, "The list never stopped moving")
+        #expect(try await session.observe().onScreen(label: "Limits"))
+
+        let up = try await session.scroll(.up)
+        #expect(up.changed)
+      }
+    }
+
     // MARK: - Helpers
 
     typealias Target = ElementTarget
@@ -326,5 +366,13 @@ extension ElementTarget {
 extension Snapshot {
   fileprivate func node(identifier: String) -> ElementNode? {
     root.preOrder.first { $0.identifier == identifier }
+  }
+
+  /// Whether an element labelled or showing `label` is entirely on screen.
+  fileprivate func onScreen(label: String) -> Bool {
+    let screen = Rect(size: screen)
+    return root.preOrder.contains {
+      ($0.label == label || $0.text == label) && $0.frame.intersection(screen) == $0.frame
+    }
   }
 }
