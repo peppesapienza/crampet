@@ -70,6 +70,11 @@ extension E2E {
         #expect(password?.value?.contains(Self.password) != true)
       }
       print("▸ \(passes)/\(repeats) passed")
+
+      // Divergence evidence: a real PNG, and no file left behind in the working directory.
+      let png = try await lifecycle.screenshot(on: device)
+      #expect(png.starts(with: [0x89, 0x50, 0x4E, 0x47]))
+      #expect(!FileManager.default.fileExists(atPath: "-"))
     }
 
     static let variables = Variables(

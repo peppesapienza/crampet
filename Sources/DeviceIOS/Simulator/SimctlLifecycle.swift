@@ -95,8 +95,20 @@ public struct SimctlLifecycle: DeviceLifecycle {
   }
 
   /// PNG data, written by `simctl io screenshot` to stdout.
+  /// Through a temporary file: given `-`, simctl writes a file named `-` in its working directory
+  /// rather than to stdout (Xcode 27, checked 2026-10-12).
   public func screenshot(on id: DeviceID) async throws -> Data {
-    try await simctl(["io", id.rawValue, "screenshot", "--type=png", "-"]).stdout
+    let file = FileManager.default.temporaryDirectory
+      .appending(path: "crampet-screenshot-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: file) }
+    try await simctl(["io", id.rawValue, "screenshot", "--type=png", file.path])
+    do {
+      return try Data(contentsOf: file)
+    } catch {
+      try Task.checkCancellation()
+      throw CrampetError(
+        code: .processFailed, message: "simctl didn't write the screenshot of \(id): \(error)")
+    }
   }
 
   // Settings and permissions, video, app logs and crash reports are in the extension files next

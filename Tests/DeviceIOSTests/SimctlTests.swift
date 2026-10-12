@@ -83,7 +83,6 @@ struct SimctlTests {
     try await lifecycle.terminate("com.example", on: Self.device)
     try await lifecycle.openURL(URL(string: "sample://pay?amount=5")!, on: Self.device)
     try await lifecycle.shutdown(Self.device)
-    _ = try await lifecycle.screenshot(on: Self.device)
 
     #expect(
       runner.xcrunArguments == [
@@ -92,14 +91,22 @@ struct SimctlTests {
         ["simctl", "terminate", "U", "com.example"],
         ["simctl", "openurl", "U", "sample://pay?amount=5"],
         ["simctl", "shutdown", "U"],
-        ["simctl", "io", "U", "screenshot", "--type=png", "-"],
       ])
   }
 
-  @Test func screenshotReturnsStdout() async throws {
-    let runner = FakeProcessRunner { _ in .init(stdout: "PNG") }
+  @Test func screenshotGoesThroughATemporaryFile() async throws {
+    // simctl writes a file even when asked for `-`: the screenshot is read back from one.
+    let runner = FakeProcessRunner { command in
+      try Data("PNG".utf8).write(to: URL(filePath: command.arguments.last ?? ""))
+      return .init()
+    }
     #expect(
       try await SimctlLifecycle(runner: runner).screenshot(on: Self.device) == Data("PNG".utf8))
+    let arguments = try #require(runner.xcrunArguments.first)
+    #expect(Array(arguments.prefix(5)) == ["simctl", "io", "U", "screenshot", "--type=png"])
+    let file = URL(filePath: try #require(arguments.last))
+    #expect(file.pathExtension == "png")
+    #expect(!FileManager.default.fileExists(atPath: file.path), "The temporary file is removed")
   }
 
   @Test func idempotentCommandsTolerateTheirNoOpErrors() async throws {
