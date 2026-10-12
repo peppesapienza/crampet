@@ -4,7 +4,7 @@ import CrampetPrimitives
 /// `id`, never by position (docs/04-flow-format.md, Step fields).
 public struct Step: Hashable, Sendable {
   /// Unique within its flow and stable across edits, e.g. `s4`: letters, digits, `-` and `_`.
-  public struct ID: RawRepresentable, Hashable, Sendable, ExpressibleByStringLiteral,
+  public struct ID: RawRepresentable, Hashable, Codable, Sendable, ExpressibleByStringLiteral,
     CustomStringConvertible
   {
     public let rawValue: String

@@ -35,7 +35,7 @@ extension E2E {
           + "in \(clock.now - start)")
 
       start = clock.now
-      let app = try await fixtureApp(device: device, runner: runner)
+      let app = try await E2E.fixtureApp(device: device, runner: runner)
       try await lifecycle.install(app, on: device)
       try await lifecycle.launch(
         E2E.appID, on: device, arguments: ["-crampetSkipLogin"], environment: [:])
@@ -89,7 +89,7 @@ extension E2E {
         sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: runner
       ).build()
       try? await lifecycle.uninstall(E2E.appID, on: device)
-      try await lifecycle.install(try await fixtureApp(device: device, runner: runner), on: device)
+      try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
 
       // Settings: read back through simctl itself.
       try await lifecycle.prepare(device, settings: .standard)
@@ -160,7 +160,7 @@ extension E2E {
       let product = try await DriverBuild(
         sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: runner
       ).build()
-      try await lifecycle.install(try await fixtureApp(device: device, runner: runner), on: device)
+      try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
       try await lifecycle.launch(
         E2E.appID, on: device, arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"],
         environment: [:])
@@ -272,22 +272,6 @@ extension E2E {
       let crashedAt = ContinuousClock.now
       await driver.stop()
       return crashedAt
-    }
-
-    /// An incremental `xcodebuild build` of the fixture app (quick when nothing changed).
-    func fixtureApp(device: DeviceID, runner: ProcessRunner) async throws -> URL {
-      let products = "Build/Products/Debug-iphonesimulator/SampleApp.app"
-      let derivedData = E2E.output.appending(path: "dd-fixture")
-      _ = try await runner.run(
-        .xcrun([
-          "xcodebuild", "build", "-quiet",
-          "-project", E2E.repo.appending(path: "fixtures/sample-ios-app/SampleApp.xcodeproj").path,
-          "-scheme", "SampleApp",
-          "-destination", "id=\(device.rawValue)",
-          "-derivedDataPath", derivedData.path,
-        ]),
-        timeout: .seconds(900))
-      return derivedData.appending(path: products)
     }
   }
 }

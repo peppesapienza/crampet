@@ -140,6 +140,8 @@ let package = Package(
     .moduleTests("Execution", dependencies: [.primitives, .flows, .device, .execution]),
     .moduleTests(
       "DeviceIOS",
-      dependencies: [.primitives, .processes, .http, .device, .driver, .deviceIOS]),
+      dependencies: [
+        .primitives, .processes, .http, .device, .driver, .deviceIOS, .flows, .execution,
+      ]),
   ]
 )

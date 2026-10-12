@@ -1,7 +1,8 @@
-/// How a device should look before a run, so screenshots and recordings are stable and the app
-/// sees the same environment every time. `nil` leaves a setting as it is.
+/// How a device should look and behave before a run or a flow, so screenshots and recordings are
+/// stable and the app sees the same environment every time. `nil` leaves a setting as it is. Each
+/// takes effect at once, without a reboot.
 ///
-/// Locale isn't here: on iOS changing it needs a reboot; it belongs to the device spec instead.
+/// Locale isn't here: on iOS changing it needs a reboot; it's `DeviceSpec.locale`.
 public struct DeviceSettings: Codable, Sendable, Hashable {
   public enum Appearance: String, Codable, Sendable, Hashable {
     case light
@@ -10,10 +11,17 @@ public struct DeviceSettings: Codable, Sendable, Hashable {
 
   public let appearance: Appearance?
   public let statusBar: StatusBar?
+  /// Whether to switch off the OS's own prompts that no journey asks for and that the platform
+  /// lets Crampet prevent (D28): on iOS, password AutoFill, whose "Save Password?" sheet follows a
+  /// sign-in.
+  public let preventsSystemPrompts: Bool?
 
-  public init(appearance: Appearance? = nil, statusBar: StatusBar? = nil) {
+  public init(
+    appearance: Appearance? = nil, statusBar: StatusBar? = nil, preventsSystemPrompts: Bool? = nil
+  ) {
     self.appearance = appearance
     self.statusBar = statusBar
+    self.preventsSystemPrompts = preventsSystemPrompts
   }
 
   /// Light appearance and a clean status bar.

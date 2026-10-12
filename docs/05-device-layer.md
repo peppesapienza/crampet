@@ -16,9 +16,9 @@ Decisions: [ADR-0002](adr/0002-own-xcuitest-driver.md) (own XCUITest driver),
 protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future): adb/emulator
   associatedtype Recording: DeviceRecording    // a screen recording in progress: file + stop()
   func list() async throws -> [DeviceInfo]
-  func boot(_ spec: DeviceSpec) async throws -> DeviceID
+  func boot(_ spec: DeviceSpec) async throws -> DeviceID   // also pins spec.locale (D29), rebooting when it differs
   func shutdown(_ id: DeviceID) async throws
-  func prepare(_ id: DeviceID, settings: DeviceSettings) async throws   // appearance, status bar (locale: device spec)
+  func prepare(_ id: DeviceID, settings: DeviceSettings) async throws   // appearance, status bar, system prompts (D28)
   func install(_ artifact: URL, on: DeviceID) async throws
   func uninstall(_ appID: String, on: DeviceID) async throws
   func launch(_ appID: String, on: DeviceID, arguments: [String], environment: [String: String]) async throws

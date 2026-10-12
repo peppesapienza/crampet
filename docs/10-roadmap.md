@@ -75,6 +75,10 @@ Exit: go/no-go on ADR-0002 (driver), ADR-0007 (Claude Code backend) and the MCP 
 - `Projects`: inspector (iOS native + detection of the other kinds as unsupported); `XcodeBuildStrategy` adapter, build cache.
 - `Execution` (`Runner`, `SelectorMatcher`, waits), `Persistence` (including flow snapshots, D23), `Secrets`, `Engine` (run sessions only).
   - ✅ 2026-10-08: `SelectorMatcher` (D16 normalisation, D21 twins, D24 relations, fallbacks with drift source).
+  - ✅ 2026-10-12: `Runner` for the M1 actions (D25–D27): waits, interruptions, refusal retries, `runFlow`,
+    evidence with secrets redacted. The fixture's flow passes on a simulator (`RunnerE2ETests`).
+  - ✅ 2026-10-12: system prompts prevented per flow (D28) and the device language pinned (D29); `crampet.yaml`
+    `device.locale` and `crampet run --locale` come with `Projects` and the CLI.
 - CLI: `doctor | init | inspect | build | run` (+ JUnit).
 - Exit: hand-written flows for the fixture run green 20/20 from the CLI.
 

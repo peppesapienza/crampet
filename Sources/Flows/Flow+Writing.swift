@@ -16,6 +16,16 @@ extension Flow {
   }
 }
 
+extension ElementSelector: CustomStringConvertible {
+  /// As a flow file writes it: `{ role: button, label: "Continue" }`.
+  public var description: String { FlowWriter().selector(self) }
+}
+
+extension ElementSelector.TextMatch: CustomStringConvertible {
+  /// As a flow file writes it: `"Continue"`, `{ contains: "card" }`.
+  public var description: String { FlowWriter().textMatch(self) }
+}
+
 private struct FlowWriter {
   private typealias FlowKey = Flow.CodingKeys
   private typealias StepKey = Step.CodingKeys
@@ -46,6 +56,9 @@ private struct FlowWriter {
             permissions.map {
               (AnyKey($0.key.rawValue), FlowFormat.PermissionGrant($0.value).rawValue)
             }))
+      }
+      if let prompts = flow.preconditions.systemPrompts {
+        line(1, Flow.Preconditions.CodingKeys.systemPrompts, prompts.rawValue)
       }
     }
     line(0, FlowKey.steps)
@@ -144,7 +157,7 @@ private struct FlowWriter {
 
   // MARK: Flow-style values
 
-  private func selector(_ selector: ElementSelector) -> String {
+  fileprivate func selector(_ selector: ElementSelector) -> String {
     if let point = selector.point {
       return map([
         (SelectorKey.point, map([(AnyKey("x"), "\(point.x)"), (AnyKey("y"), "\(point.y)")]))
@@ -165,7 +178,7 @@ private struct FlowWriter {
     return map(pairs)
   }
 
-  private func textMatch(_ match: ElementSelector.TextMatch) -> String {
+  fileprivate func textMatch(_ match: ElementSelector.TextMatch) -> String {
     if case .equals = match { return quoted(match.source) }
     return map([(match.key, quoted(match.source))])
   }

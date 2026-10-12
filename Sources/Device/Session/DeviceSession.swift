@@ -87,9 +87,47 @@ public actor DeviceSession {
 
   /// Replaces the text of the field `ref` of the latest snapshot with `text`.
   public func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport {
-    try await inTurn { try await self.act(.typeText(text, replace: true), on: ref) }
+    try await type(text, into: ref, replace: true)
   }
 
+  /// Types `text` into the field `ref` of the latest snapshot, after clearing it when `replace`.
+  public func type(_ text: String, into ref: ElementRef, replace: Bool) async throws
+    -> ActionReport
+  {
+    try await inTurn { try await self.act(.typeText(text, replace: replace), on: ref) }
+  }
+
+  /// Taps a point of the screen, in points. Only for a flow's explicit `point` selectors (grade
+  /// F): everything else is tapped by identity.
+  public func tap(at point: Point) async throws -> ActionReport {
+    try await inTurn {
+      let before = try await self.current()
+      let outcome = try await self.driver.act(
+        .tap, on: .point(point), in: self.appID, timeout: self.actionTimeout)
+      return try await self.settle(after: before, outcome: outcome)
+    }
+  }
+
+  /// The alert-style prompt showing now, the system's or the app's own; `nil` when there's none.
+  public func alert() async throws -> DeviceAlert? {
+    try await inTurn { try await self.driver.alert(in: self.appID, timeout: .zero) }
+  }
+
+  /// Answers the prompt showing, waiting up to `timeout` for one, then settles.
+  ///
+  /// - Throws: `ALERT_NOT_FOUND` when none shows in time.
+  @discardableResult
+  public func handleAlert(_ action: DeviceAlert.Action, timeout: Duration) async throws
+    -> ActionReport
+  {
+    try await inTurn {
+      let before = try await self.current()
+      _ = try await self.driver.handleAlert(action, in: self.appID, timeout: timeout)
+      return try await self.settle(after: before, outcome: nil)
+    }
+  }
+
+  @discardableResult
   public func hideKeyboard() async throws -> ActionReport {
     try await inTurn {
       let before = try await self.current()

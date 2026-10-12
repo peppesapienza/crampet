@@ -155,22 +155,31 @@ struct Run {                        // aggregate: one execution of a flow select
   var status: Status                // queued, running, completed, error
 }
 
-struct RunResult {
-  let runID: RunID; let flowID: FlowID; let flowSnapshot: FlowSnapshotID   // the canonical text that ran (D23)
-  let buildID: BuildID; let platform: Platform
-  let status: Status                                   // passed, failed, error, skipped
-  let attempts: Int; let duration: Duration
-  let steps: [StepResult]                              // includes selectorDrift warnings
+struct RunResult {                  // one flow's run (Execution); Engine adds the run, build and flow snapshot (D23)
+  let flowID: FlowID
+  let status: Status                // passed; failed (the app isn't as a step expects); error (the run couldn't go on)
+  let duration: Duration
+  let steps: [StepResult]           // nested runFlow steps too, by StepPath ("s1/s3")
   let divergence: Divergence?
 }
 
-struct Divergence {
-  let stepID: StepID
-  let expected: String              // from step + intent
+struct StepResult {
+  let path: StepPath; let flowID: FlowID
+  let status: Status                // passed, failed, skipped (an optional step whose element didn't show)
+  let duration: Duration
+  let warnings: [Warning]           // selectorDrift(fallback:), noEffect, interruption(alert, pressed:)
+  let error: CrampetError?
+  let snapshot: Snapshot?           // every step (D26), secrets redacted; nil for a runFlow step
+  let screenshot: Data?             // with `evidence: { screenshots: every-step }` (D26)
+}
+
+struct Divergence {                 // where a run stopped, for triage and healing
+  let path: StepPath; let flowID: FlowID
+  let intent: String                // the step's, or the flow's for its preconditions
   let error: CrampetError
-  let screen: (snapshot: ArtifactRef, screenshot: ArtifactRef)
-  let crash: CrashReport?           // app not running / crash log (Device context)
-  let sessionKept: Bool             // live device session available for handoff
+  let snapshot: Snapshot?; let screenshot: Data?   // Persistence stores them as artifacts
+  let appState: AppState?
+  let crash: CrashReport?           // when the app wasn't running and a report was written
 }
 
 struct SelectorMatcher {            // Flows.ElementSelector × Device.Snapshot → ElementNode; ranking, relational keys, ambiguity
@@ -178,7 +187,12 @@ struct SelectorMatcher {            // Flows.ElementSelector × Device.Snapshot 
   func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> Match
   func match(_ target: Step.Target, in snapshot: Snapshot) throws -> (match: Match, source: Source)  // .selector | .fallback(i): drift
 }
-// Runner: deterministic interpreter over DeviceSession + SelectorMatcher. Port: RunRepository (Persistence).
+struct Runner {                     // deterministic: no LLM. DeviceSession + SelectorMatcher + DeviceLifecycle
+  init(app: AppUnderTest, device: DeviceID, lifecycle: some DeviceLifecycle, driver: some UIDriver,
+       flows: some FlowSource, configuration: Configuration)   // default timeout, interruptions, screenshots
+  func run(_ flow: Flow, variables: Variables, events: (RunEvent) -> Void) async throws -> Outcome
+}                                   // Outcome: the RunResult + the DeviceSession, kept for healing
+// Port: RunRepository (Persistence).
 ```
 
 ## Authoring

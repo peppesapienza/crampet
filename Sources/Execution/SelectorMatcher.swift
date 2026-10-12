@@ -45,12 +45,7 @@ public struct SelectorMatcher: Sendable {
         code: .invalidArguments, message: "A `point` selector names a place, not an element")
     }
     let elements = snapshot.root.children.flatMap { $0.located(under: snapshot.root, path: []) }
-    let found = try matches(selector, among: elements).map(\.node)
-    return switch found.count {
-    case 0: .none
-    case 1: .one(found[0])
-    default: .ambiguous(found)
-    }
+    return Match(try matches(selector, among: elements).map(\.node))
   }
 
   /// The target's selector, else its first fallback that matches exactly one element. When none
@@ -68,6 +63,12 @@ public struct SelectorMatcher: Sendable {
       if case .ambiguous = match, case .none = miss.match { miss = (match, .fallback(index)) }
     }
     return miss
+  }
+
+  /// Whether `string` is what `expected` asks for, compared as a selector key is (D16): for
+  /// `assertText`.
+  func accepts(_ string: String?, _ expected: ElementSelector.TextMatch) throws -> Bool {
+    try expected.accepts(string, variables: variables)
   }
 
   private func matches(_ selector: ElementSelector, among elements: [Located]) throws -> [Located] {
@@ -129,6 +130,27 @@ extension ElementSelector.TextMatch {
           code: .flowInvalid, message: "`\(pattern)` isn't a valid regular expression")
       }
       return (try? regex.wholeMatch(in: string)) != nil
+    }
+  }
+}
+
+extension SelectorMatcher.Match {
+  /// `nodes`, in tree order, as a match.
+  init(_ nodes: [ElementNode]) {
+    self =
+      switch nodes.count {
+      case 0: .none
+      case 1: .one(nodes[0])
+      default: .ambiguous(nodes)
+      }
+  }
+
+  /// Every element it matched, in tree order.
+  var nodes: [ElementNode] {
+    switch self {
+    case .one(let node): [node]
+    case .none: []
+    case .ambiguous(let nodes): nodes
     }
   }
 }

@@ -144,6 +144,10 @@ struct FlowReadingTests {
     (minimal(extra: "timeoutMS: 5"), "flow:9:5: step s1: Unknown key `timeoutMS` in a step"),
     (minimal(extra: "longPressOn: {}"), "flow:9:5: step s1: `longPressOn` isn't supported yet"),
     (minimal(top: "meta: {}"), "flow:5:1: `meta` isn't supported yet"),
+    (
+      minimal(top: "preconditions: { systemPrompts: hide }"),
+      "`hide` isn't a systemPrompts setting"
+    ),
     (minimal(selector: "{ id: \"x\" }, ios: { id: \"y\" }"), "step s1: `ios` isn't supported yet"),
     (
       minimal(extra: "hideKeyboard: {}"),

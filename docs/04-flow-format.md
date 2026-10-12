@@ -84,8 +84,8 @@ steps:
     runFlow: { ref: auth.login }
   - id: s2
     intent: Open the Pay tab
-    tapOn: { selector: { role: button, label: "Pay" } }
-    note: "SwiftUI tab-bar items can't carry an accessibilityIdentifier; tab.* ids live on each tab's content"
+    tapOn: { selector: { role: tab, label: "Pay" } }
+    note: "A tab-bar item's identifier is its SF Symbol's name; tab.* ids live on each tab's content"
   - id: s3
     intent: Find the single-use card row
     scrollUntilVisible: { selector: { label: "Single-use card" }, direction: down }
@@ -116,7 +116,7 @@ steps:
 | `id` | yes | Dot-namespaced, stable. Used by `runFlow.ref` and history. Filename is not identity. |
 | `name`, `intent` | yes | Human title; overall user-journey intent (the original prompt, refined). |
 | `tags`, `env` | no | Selection in `crampet run --tag smoke --env staging`. |
-| `preconditions` | no | `launchApp { clearState, arguments, environment }`, `permissions` (`{ camera: allow, notifications: deny, photos: reset }`; `reset` means the app asks on first use), `deepLink`, `onFlowStart` / `onFlowComplete` hooks. M1: `launchApp` and `permissions`. |
+| `preconditions` | no | `launchApp { clearState, arguments, environment }`, `permissions` (`{ camera: allow, notifications: deny, photos: reset }`; `reset` means the app asks on first use), `systemPrompts: prevent \| show` (D28), `deepLink`, `onFlowStart` / `onFlowComplete` hooks. M1: `launchApp`, `permissions` and `systemPrompts`. |
 | `platforms` | no | Platforms this flow applies to (default: all targets in `crampet.yaml`). |
 | `steps` | yes | Ordered list. |
 | `meta` | no | Written by Crampet: `provenance` (authoring session id, heal proposals applied), `verifiedAt`. Humans shouldn't edit. |
@@ -143,12 +143,25 @@ Every selector step waits for its element implicitly; flows never sleep.
 
 ### Interruptions (D15)
 OS interruptions that aren't part of the journey are handled by the runner, not written into flows.
-- Crampet has a built-in list of known interruptions, each with the button to press: iOS's "Save Password?" sheet
-  ("Not Now") to start with, more as we meet them. `crampet.yaml` adds a project's own under `interruptions:`
-  (matched by the alert's title and buttons, exactly).
+- **The OS's own prompts are prevented, not answered** (D28). `preconditions: { systemPrompts: prevent }` is the
+  default for a top-level flow; on iOS it switches password AutoFill off, so the "Save Password?" sheet never shows.
+  A flow that means to deal with such a prompt says `systemPrompts: show` and answers it with `handleAlert` steps.
+  A called flow that doesn't say keeps its caller's choice.
+- A project's own interruptions (an app's rating prompt, say) go in `crampet.yaml` under `interruptions:`, matched by
+  title and buttons, exactly, in the device's language. The language is pinned (D29, default `en_US`), so those titles
+  stay valid.
 - The runner checks for them **only while a step is waiting** for an element that isn't there yet. Each one it
   handles is recorded in the run result with the step it interrupted; nothing is handled silently.
+  - A prompt is a system surface, or an `alert` or `sheet` in the app's tree. iOS 27 puts "Save Password?" in the
+    app's tree as a `sheet`, and the app's other elements leave the tree while it shows (measured 2026-10-12).
+  - An element a prompt covers isn't there yet: under a system prompt, or outside the app's alert or sheet.
 - An alert that isn't on the list fails the waiting step (with the alert in the evidence); the runner doesn't guess.
+- Prompts race with actions: a prompt can show a moment after the screen that caused it goes ("Save Password?",
+  when shown, comes about a second after the sign-in screen), so it can land on the next tap. Within the step's timeout the runner therefore
+  - finds the element again and retries when the driver refuses to act (the element moved, went or is covered;
+    [05 §1.1](05-device-layer.md#11-how-an-action-reaches-an-element), step 4);
+  - answers a known interruption that showed during an action and, if the screen is then exactly as it was before
+    the action, does the action again: the prompt swallowed it. An action that changed anything is never repeated.
 - Alerts that belong to the journey (the app's own confirmations, a prompt the flow means to answer) are explicit
   `handleAlert` steps. Permissions go in `preconditions.permissions` (granted before launch with simctl), so their
   prompts don't appear.

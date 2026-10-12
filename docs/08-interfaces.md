@@ -176,7 +176,7 @@ crampet doctor                          # Xcode, simulators, claude CLI + versio
 crampet init [path]                     # inspect + write .crampet/crampet.yaml
 crampet inspect [path]                  # print ProjectDescriptor
 crampet build [--platform ios]
-crampet run [--flow id…] [--tag t…] [--env staging] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
+crampet run [--flow id…] [--tag t…] [--env staging] [--locale de_DE] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
 crampet author "<intent>" [--env staging] [--model m]  # interactive in terminal: plan review, questions, approve
 crampet heal <run-id> [--flow id] [--model m]          # re-triage/heal a past failure
 crampet proposals [list|show|accept|reject] …

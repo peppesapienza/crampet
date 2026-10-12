@@ -1,6 +1,7 @@
 import CrampetDevice
 import CrampetPrimitives
 import Foundation
+import Synchronization
 import Testing
 
 @testable import CrampetDeviceIOS
@@ -110,6 +111,8 @@ struct SimctlTests {
         .init(exitCode: 149, stderr: "Unable to boot device in current state: Booted")
       case "bootstatus":
         .init()
+      case "spawn":
+        Self.locale(command, "en_US") ?? .init()
       case "shutdown":
         .init(exitCode: 149, stderr: "Unable to shutdown device in current state: Shutdown")
       default:
@@ -155,7 +158,61 @@ struct SimctlTests {
       runner.xcrunArguments == [
         ["simctl", "list", "devices", "-j"],
         ["simctl", "bootstatus", SimctlFixtures.bootedIPhone17, "-b"],
+      ] + Self.localeReads(SimctlFixtures.bootedIPhone17))
+  }
+
+  @Test func bootSetsTheLocaleAndRebootsOnlyWhenItDiffers() async throws {
+    let id = SimctlFixtures.bootedIPhone17
+    // The device reports itself shut down from the second listing after `shutdown`.
+    let listings = Mutex(0)
+    let runner = FakeProcessRunner { command in
+      if command.arguments.starts(with: ["simctl", "list"]) {
+        let listing = listings.withLock { count in
+          defer { count += 1 }
+          return count
+        }
+        return .init(
+          stdout: listing < 2
+            ? SimctlFixtures.devices
+            : SimctlFixtures.devices.replacing(#""state": "Booted""#, with: #""state": "Shutdown""#)
+        )
+      }
+      return Self.locale(command, "en_AU") ?? .init()
+    }
+    _ = try await SimctlLifecycle(runner: runner).boot(
+      DeviceSpec(name: "iPhone 17", locale: DeviceLocale(rawValue: "de-DE")!))
+
+    let defaults = ["simctl", "spawn", id, "defaults"]
+    let list = ["simctl", "list", "devices", "-j"]
+    #expect(
+      Array(runner.xcrunArguments.dropFirst(4)) == [
+        defaults + ["write", "-g", "AppleLanguages", "-array", "de-DE"],
+        defaults + ["write", "-g", "AppleLocale", "-string", "de_DE"],
+        ["simctl", "shutdown", id], list, list,
+        ["simctl", "boot", id],
+        ["simctl", "bootstatus", id, "-b"],
       ])
+
+    // Already in en_AU, asked for en_AU: no reboot.
+    let settled = FakeProcessRunner { command in
+      command.arguments.starts(with: ["simctl", "list"])
+        ? .init(stdout: SimctlFixtures.devices) : Self.locale(command, "en_AU") ?? .init()
+    }
+    _ = try await SimctlLifecycle(runner: settled).boot(
+      DeviceSpec(name: "iPhone 17", locale: DeviceLocale(rawValue: "en_AU")!))
+    #expect(settled.xcrunArguments.count == 4)
+  }
+
+  @Test func preventingSystemPromptsSwitchesPasswordAutoFill() async throws {
+    let runner = FakeProcessRunner()
+    let lifecycle = SimctlLifecycle(runner: runner)
+    try await lifecycle.prepare(Self.device, settings: DeviceSettings(preventsSystemPrompts: true))
+    try await lifecycle.prepare(Self.device, settings: DeviceSettings(preventsSystemPrompts: false))
+    try await lifecycle.prepare(Self.device, settings: DeviceSettings())
+    let write = [
+      "simctl", "spawn", "U", "defaults", "write", "com.apple.WebUI", "AutoFillPasswords",
+    ]
+    #expect(runner.xcrunArguments == [write + ["-bool", "NO"], write + ["-bool", "YES"]])
   }
 
   @Test func bootHonoursTheOSVersionAndBootsAShutDownDevice() async throws {
@@ -165,10 +222,10 @@ struct SimctlTests {
 
     #expect(id == DeviceID(SimctlFixtures.iPhone17OnIOS26))
     #expect(
-      runner.xcrunArguments.dropFirst() == [
+      Array(runner.xcrunArguments.dropFirst()) == [
         ["simctl", "boot", SimctlFixtures.iPhone17OnIOS26],
         ["simctl", "bootstatus", SimctlFixtures.iPhone17OnIOS26, "-b"],
-      ])
+      ] + Self.localeReads(SimctlFixtures.iPhone17OnIOS26))
   }
 
   @Test func bootWithoutAMatchIsDeviceNotFound() async throws {
@@ -180,10 +237,29 @@ struct SimctlTests {
     #expect(error?.hint?.contains("iPhone 17 (iOS 27.0)") == true)
   }
 
+  /// Lists the fixture devices, each running in `en_US`.
   static func listingRunner() -> FakeProcessRunner {
     FakeProcessRunner { command in
       command.arguments.starts(with: ["simctl", "list"])
-        ? .init(stdout: SimctlFixtures.devices) : .init()
+        ? .init(stdout: SimctlFixtures.devices) : locale(command, "en_US") ?? .init()
+    }
+  }
+
+  /// What `defaults read` prints for the global locale settings of a device in `locale`; `nil`
+  /// for any other command.
+  static func locale(_ command: ProcessCommand, _ locale: String) -> FakeProcessRunner.Reply? {
+    switch Array(command.arguments.suffix(2)) {
+    case ["-g", "AppleLocale"]: .init(stdout: locale + "\n")
+    case ["-g", "AppleLanguages"]:
+      .init(stdout: "(\n    \"\(locale.replacing("_", with: "-"))\"\n)\n")
+    default: nil
+    }
+  }
+
+  /// The commands that read a device's locale.
+  static func localeReads(_ id: String) -> [[String]] {
+    ["AppleLocale", "AppleLanguages"].map {
+      ["simctl", "spawn", id, "defaults", "read", "-g", $0]
     }
   }
 }

@@ -71,13 +71,29 @@ extension Flow {
     public let launchApp: AppLaunch?
     /// Set before launch, so their prompts don't appear (D15).
     public let permissions: [Permission: Permission.State]
+    /// Whether the OS's own prompts that Crampet can prevent are prevented (D28). `nil` says
+    /// nothing: a top-level flow prevents them, a called flow keeps its caller's choice.
+    public let systemPrompts: SystemPrompts?
 
-    public init(launchApp: AppLaunch? = nil, permissions: [Permission: Permission.State] = [:]) {
+    public init(
+      launchApp: AppLaunch? = nil, permissions: [Permission: Permission.State] = [:],
+      systemPrompts: SystemPrompts? = nil
+    ) {
       self.launchApp = launchApp
       self.permissions = permissions
+      self.systemPrompts = systemPrompts
     }
 
-    public var isEmpty: Bool { launchApp == nil && permissions.isEmpty }
+    public var isEmpty: Bool { launchApp == nil && permissions.isEmpty && systemPrompts == nil }
+
+    /// The OS's own prompts that no journey asks for, which Crampet can stop from showing: iOS's
+    /// "Save Password?" after a sign-in, for now (D28). Permission prompts are `permissions`.
+    public enum SystemPrompts: String, Hashable, Sendable, CaseIterable {
+      /// Switch them off, so they never interrupt a step.
+      case prevent
+      /// Let them show; the flow answers them with `handleAlert` steps.
+      case show
+    }
   }
 }
 

@@ -1,6 +1,9 @@
 import CrampetDevice
+import CrampetProcesses
 import Foundation
 import Testing
+
+@testable import CrampetDeviceIOS
 
 /// Settings shared by the simulator (E2E) suites.
 ///
@@ -25,4 +28,19 @@ enum E2E {
     .deletingLastPathComponent()
   static let output = repo.appending(path: ".build/e2e", directoryHint: .isDirectory)
   static let appID = "dev.crampet.fixtures.sampleapp"
+
+  /// An incremental `xcodebuild build` of the fixture app (quick when nothing changed).
+  static func fixtureApp(device: DeviceID, runner: ProcessRunner) async throws -> URL {
+    let derivedData = output.appending(path: "dd-fixture")
+    _ = try await runner.run(
+      .xcrun([
+        "xcodebuild", "build", "-quiet",
+        "-project", repo.appending(path: "fixtures/sample-ios-app/SampleApp.xcodeproj").path,
+        "-scheme", "SampleApp",
+        "-destination", "id=\(device.rawValue)",
+        "-derivedDataPath", derivedData.path,
+      ]),
+      timeout: .seconds(900))
+    return derivedData.appending(path: "Build/Products/Debug-iphonesimulator/SampleApp.app")
+  }
 }

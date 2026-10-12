@@ -102,3 +102,16 @@ struct DeviceSpecTests {
         == #""iPhone 17" on OS 26"#)
   }
 }
+
+struct DeviceLocaleTests {
+  @Test func readsLanguageAndRegionIdentifiers() {
+    #expect(DeviceLocale(rawValue: "en_US")?.languageTag == "en-US")
+    #expect(DeviceLocale(rawValue: "de-DE")?.rawValue == "de_DE")
+    #expect(DeviceLocale(rawValue: "zh_Hans_CN")?.languageTag == "zh-Hans-CN")
+    #expect(DeviceLocale(rawValue: "es_419") != nil)
+    #expect(DeviceLocale(rawValue: "it") != nil)
+    for invalid in ["", "EN_us", "english", "en_", "_US", "en US"] {
+      #expect(DeviceLocale(rawValue: invalid) == nil, "\(invalid)")
+    }
+  }
+}

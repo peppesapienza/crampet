@@ -14,7 +14,8 @@ public protocol DeviceLifecycle: Sendable {
   func list() async throws -> [DeviceInfo]
 
   /// Selects a device for `spec` (see `DeviceSpec.select(from:)`), boots it unless it already is,
-  /// and returns once it has finished booting. Throws `DEVICE_NOT_FOUND` when nothing matches.
+  /// sets its locale to `spec.locale` (rebooting when that changes it), and returns once it has
+  /// finished booting. Throws `DEVICE_NOT_FOUND` when nothing matches.
   func boot(_ spec: DeviceSpec) async throws -> DeviceID
 
   /// Does nothing when the device is already shut down.

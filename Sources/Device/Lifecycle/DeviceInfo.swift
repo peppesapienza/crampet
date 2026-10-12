@@ -121,18 +121,22 @@ public struct DeviceSpec: Hashable, Codable, Sendable, CustomStringConvertible {
   public let id: DeviceID?
   public let name: String?
   public let osVersion: OSVersion?
+  /// The language and region the device must run in; booting sets it when it differs (D29).
+  public let locale: DeviceLocale
 
   /// A model name (`iPhone 17`), optionally pinned to an OS version (`27` or `27.0`).
-  public init(name: String, osVersion: OSVersion? = nil) {
+  public init(name: String, osVersion: OSVersion? = nil, locale: DeviceLocale = .standard) {
     self.id = nil
     self.name = name
     self.osVersion = osVersion
+    self.locale = locale
   }
 
-  public init(id: DeviceID) {
+  public init(id: DeviceID, locale: DeviceLocale = .standard) {
     self.id = id
     self.name = nil
     self.osVersion = nil
+    self.locale = locale
   }
 
   /// For messages: `id <udid>`, `"iPhone 17"` or `"iPhone 17" on OS 26`.

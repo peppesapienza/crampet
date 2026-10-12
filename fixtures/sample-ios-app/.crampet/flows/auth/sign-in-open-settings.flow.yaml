@@ -31,8 +31,8 @@ steps:
   - id: s5
     intent: Open the Settings tab
     tapOn:
-      selector: { role: button, label: "Settings" }
-    note: "SwiftUI tab-bar items can't carry an identifier; tab.settings is on the tab's content"
+      selector: { role: tab, label: "Settings" }
+    note: "A tab-bar item's identifier is its SF Symbol's name (gear); tab.settings is on the tab's content"
   - id: s6
     intent: Settings is shown for the signed-in user
     assertVisible:

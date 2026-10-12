@@ -29,8 +29,6 @@ extension Step: Decodable {
   }
 }
 
-extension Step.ID: Decodable {}
-
 extension Step.Action: Decodable {
   /// The step's one action; `Step` reads the rest of the mapping.
   public init(from decoder: any Decoder) throws {

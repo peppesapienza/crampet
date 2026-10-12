@@ -274,7 +274,7 @@ extension E2E {
         sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: runner
       ).build()
       if reinstall { try? await lifecycle.uninstall(E2E.appID, on: device) }
-      try await lifecycle.install(try await fixtureApp(device: device, runner: runner), on: device)
+      try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
       try await lifecycle.launch(E2E.appID, on: device, arguments: arguments, environment: [:])
 
       let process = DriverProcess(
@@ -289,21 +289,6 @@ extension E2E {
         throw error
       }
       await process.stop()
-    }
-
-    /// An incremental `xcodebuild build` of the fixture app (quick when nothing changed).
-    func fixtureApp(device: DeviceID, runner: ProcessRunner) async throws -> URL {
-      let derivedData = E2E.output.appending(path: "dd-fixture")
-      _ = try await runner.run(
-        .xcrun([
-          "xcodebuild", "build", "-quiet",
-          "-project", E2E.repo.appending(path: "fixtures/sample-ios-app/SampleApp.xcodeproj").path,
-          "-scheme", "SampleApp",
-          "-destination", "id=\(device.rawValue)",
-          "-derivedDataPath", derivedData.path,
-        ]),
-        timeout: .seconds(900))
-      return derivedData.appending(path: "Build/Products/Debug-iphonesimulator/SampleApp.app")
     }
   }
 }

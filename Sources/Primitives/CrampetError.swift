@@ -13,6 +13,8 @@ public struct CrampetError: Error, Codable, Sendable, Hashable {
     case selectorNotFound = "SELECTOR_NOT_FOUND"
     case ambiguousSelector = "AMBIGUOUS_SELECTOR"
     case targetNotFound = "TARGET_NOT_FOUND"
+    /// An assertion step found the element, but not as the flow expects (text, still showing).
+    case assertionFailed = "ASSERTION_FAILED"
     case targetAmbiguous = "TARGET_AMBIGUOUS"
     case targetMoved = "TARGET_MOVED"
     case targetNotHittable = "TARGET_NOT_HITTABLE"

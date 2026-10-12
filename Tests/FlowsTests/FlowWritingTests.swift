@@ -61,7 +61,7 @@ struct FlowWritingTests {
         launchApp: try AppLaunch(
           clearState: true, arguments: [try Template("-crampetTestMode")],
           environment: ["TOKEN": try Template("${secrets.TOKEN}"), "A": Template(literal: "1")]),
-        permissions: [.photos: .notDetermined, .camera: .granted]),
+        permissions: [.photos: .notDetermined, .camera: .granted], systemPrompts: .show),
       steps: [
         try Step(
           id: "s1", intent: "Find the card",
@@ -111,6 +111,7 @@ struct FlowWritingTests {
     #expect(text.contains("intent: \"Pay: then check\""))
     #expect(text.contains("tags: [smoke, \"has,comma\"]"))
     #expect(text.contains("permissions: { camera: allow, photos: reset }"))
+    #expect(text.contains("  systemPrompts: show\n"))
     #expect(text.contains("environment: { A: \"1\", TOKEN: \"${secrets.TOKEN}\" }"))
     #expect(
       text.contains(

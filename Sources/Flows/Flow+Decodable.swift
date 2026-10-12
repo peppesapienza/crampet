@@ -36,7 +36,7 @@ extension Flow: Decodable {
 
 extension Flow.Preconditions: Decodable {
   enum CodingKeys: String, CodingKey, CaseIterable {
-    case launchApp, permissions
+    case launchApp, permissions, systemPrompts
   }
 
   public init(from decoder: any Decoder) throws {
@@ -56,7 +56,9 @@ extension Flow.Preconditions: Decodable {
     }
     self.init(
       launchApp: try fields.decodeIfPresent(AppLaunch.self, forKey: .launchApp),
-      permissions: permissions)
+      permissions: permissions,
+      systemPrompts: try fields.decodeKeywordIfPresent(
+        SystemPrompts.self, forKey: .systemPrompts, "systemPrompts setting"))
   }
 }
 

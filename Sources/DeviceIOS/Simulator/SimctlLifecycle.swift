@@ -50,6 +50,7 @@ public struct SimctlLifecycle: DeviceLifecycle {
     }
     // Cheap when already booted; otherwise waits for SpringBoard and the data migrator.
     try await simctl(["bootstatus", device.id.rawValue, "-b"], timeout: bootTimeout)
+    try await pin(spec.locale, on: device.id)
     return device.id
   }
 
