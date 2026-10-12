@@ -1,3 +1,4 @@
+import CrampetDeviceTestSupport
 import CrampetPrimitives
 import Foundation
 import Synchronization
@@ -18,14 +19,13 @@ struct DeviceSessionTests {
   ]
 
   @Test func queriesPreferTheIdentifierThenTypeAndLabel() throws {
-    let snapshot = Self.snapshot(
-      [
-        Element(.button, "Button", identifier: "pay", label: "Pay"),
-        Element(.button, "Button", label: "Cancel"),
-        Element(.staticText, "StaticText", label: "Cancel"),
-        Element(.button, "Button", label: "Row"), Element(.button, "Button", label: "Row"),
-        Element(.image, "Image"),
-      ])
+    let snapshot = Snapshot(stacking: [
+      Element(.button, "Button", identifier: "pay", label: "Pay"),
+      Element(.button, "Button", label: "Cancel"),
+      Element(.staticText, "StaticText", label: "Cancel"),
+      Element(.button, "Button", label: "Row"), Element(.button, "Button", label: "Row"),
+      Element(.image, "Image"),
+    ])
     let nodes = snapshot.root.children
     #expect(snapshot.query(for: nodes[0])?.description == #"identifier="pay""#)
     #expect(snapshot.query(for: nodes[1])?.description == #"type=Button label="Cancel""#)
@@ -35,7 +35,7 @@ struct DeviceSessionTests {
   }
 
   @Test func unchangedElementsKeepTheirRefs() async throws {
-    let session = DeviceSession(appID: "app", driver: ScriptedDriver(screens: [Self.welcome]))
+    let session = DeviceSession(ScriptedDriver(screens: [Self.welcome]))
     let first = try await session.observe()
     let second = try await session.observe()
     #expect(first.root.children.map(\.ref) == [ElementRef(2), ElementRef(3), ElementRef(4)])
@@ -44,8 +44,7 @@ struct DeviceSessionTests {
 
   @Test func refsOfElementsThatLeftAreStale() async throws {
     let driver = ScriptedDriver(screens: [Self.welcome, Self.signIn])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver)
     let welcome = try await session.observe()
     let createAccount = welcome.root.children[2].ref
     _ = try await session.tap(welcome.root.children[1].ref)
@@ -59,8 +58,7 @@ struct DeviceSessionTests {
     // Filling the email shows the keyboard (a new screen); the password field didn't move.
     let withKeyboard = Self.signIn + [Element(.keyboard, "Keyboard")]
     let driver = ScriptedDriver(screens: [Self.signIn, withKeyboard, withKeyboard])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver)
     let screen = try await session.observe()
     let (email, continueButton) = (screen.root.children[0].ref, screen.root.children[1].ref)
 
@@ -77,8 +75,7 @@ struct DeviceSessionTests {
       Element(.staticText, "StaticText", label: "All set"), Self.signIn[1],
     ]
     let driver = ScriptedDriver(screens: [Self.signIn, next])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver)
     let screen = try await session.observe()
     let continueButton = screen.root.children[1].ref
     let report = try await session.tap(continueButton)
@@ -87,8 +84,7 @@ struct DeviceSessionTests {
 
   @Test func tapActsByIdentityAndReturnsTheSettledScreen() async throws {
     let driver = ScriptedDriver(screens: [Self.welcome, Self.signIn])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver)
     let screen = try await session.observe()
     let signIn = screen.root.children[1]
 
@@ -105,9 +101,7 @@ struct DeviceSessionTests {
 
   @Test func noVisibleChangeIsReported() async throws {
     let driver = ScriptedDriver(screens: [Self.welcome])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .milliseconds(100),
-      pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver, settleTimeout: .milliseconds(100))
     let screen = try await session.observe()
     let report = try await session.tap(screen.root.children[2].ref)
     #expect(!report.changed)
@@ -116,7 +110,7 @@ struct DeviceSessionTests {
   @Test func systemSurfacesAreRefused() async throws {
     let driver = ScriptedDriver(
       screens: [Self.welcome], system: [Element(.alert, "Alert", label: "Allow notifications?")])
-    let session = DeviceSession(appID: "app", driver: driver)
+    let session = DeviceSession(driver)
     let screen = try await session.observe()
     let error = await #expect(throws: CrampetError.self) {
       try await session.tap(screen.system[0].ref)
@@ -126,9 +120,7 @@ struct DeviceSessionTests {
 
   @Test func fillReplacesTheText() async throws {
     let driver = ScriptedDriver(screens: [Self.signIn])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .milliseconds(50),
-      pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver, settleTimeout: .milliseconds(50))
     let screen = try await session.observe()
     _ = try await session.fill(screen.root.children[0].ref, with: "qa@example.com")
     #expect(
@@ -140,8 +132,7 @@ struct DeviceSessionTests {
   @Test(.timeLimit(.minutes(1)))
   func overlappingCallsRunInOrderAndNeverShareARef() async throws {
     let driver = GatedDriver(screens: [Self.welcome, Self.signIn])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver)
     let welcome = try await session.observe()
 
     driver.close()
@@ -173,8 +164,7 @@ struct DeviceSessionTests {
   @Test(.timeLimit(.minutes(1)))
   func cancellingAWaitingCallRemovesItFromTheQueue() async throws {
     let driver = GatedDriver(screens: [Self.welcome, Self.signIn])
-    let session = DeviceSession(
-      appID: "app", driver: driver, settleTimeout: .seconds(2), pollInterval: .milliseconds(10))
+    let session = DeviceSession(driver)
     let welcome = try await session.observe()
 
     driver.close()
@@ -194,108 +184,20 @@ struct DeviceSessionTests {
   @Test func refNumbersNeverGoBackwards() {
     // Two screens numbered against the same memory, then committed out of order.
     var refs = SessionRefs()
-    let (_, first) = refs.number(Self.snapshot([Element(.button, "Button", label: "A")]))
+    let (_, first) = refs.number(Snapshot(stacking: [Element(.button, "Button", label: "A")]))
     let (_, second) = refs.number(
-      Self.snapshot([
+      Snapshot(stacking: [
         Element(.button, "Button", label: "B"), Element(.button, "Button", label: "C"),
       ]))
     refs.commit(second)
     refs.commit(first)
-    let (next, _) = refs.number(Self.snapshot([Element(.button, "Button", label: "D")]))
+    let (next, _) = refs.number(Snapshot(stacking: [Element(.button, "Button", label: "D")]))
     #expect(next.root.ref == ElementRef(4), "e1–e3 were handed out by the second screen")
   }
 
   // MARK: - Helpers
 
-  struct Element {
-    let role: Role
-    let nativeType: String
-    var identifier: String?
-    var label: String?
-    var placeholder: String?
-
-    init(
-      _ role: Role, _ nativeType: String, identifier: String? = nil, label: String? = nil,
-      placeholder: String? = nil
-    ) {
-      self.role = role
-      self.nativeType = nativeType
-      self.identifier = identifier
-      self.label = label
-      self.placeholder = placeholder
-    }
-  }
-
-  /// One app with `elements` stacked 40 points apart, refs numbered from `firstRef`.
-  static func snapshot(
-    _ elements: [Element], system: [Element] = [], generation: Int = 1, firstRef: Int = 1
-  ) -> Snapshot {
-    var next = firstRef
-    func ref() -> ElementRef {
-      defer { next += 1 }
-      return ElementRef(next)
-    }
-    func node(_ element: Element, at index: Int) -> ElementNode {
-      ElementNode(
-        ref: ref(), role: element.role, nativeType: element.nativeType,
-        identifier: element.identifier, label: element.label,
-        text: element.role == .staticText ? element.label : nil,
-        placeholder: element.placeholder,
-        frame: Rect(x: 0, y: Double(index) * 40, width: 100, height: 40))
-    }
-    let rootRef = ref()
-    let children = elements.enumerated().map { node($1, at: $0) }
-    let root = ElementNode(
-      ref: rootRef, role: .application, nativeType: "Application",
-      frame: Rect(x: 0, y: 0, width: 400, height: 800), children: children)
-    return Snapshot(
-      generation: generation, appID: "app", root: root,
-      system: system.enumerated().map { node($1, at: $0) },
-      screen: Size(width: 400, height: 800), takenAt: .now)
-  }
-}
-
-/// Shows `screens[0]` until the first action, then each next screen in turn; records actions.
-final class ScriptedDriver: ScreenOnlyDriver {
-  private struct State {
-    var screen = 0
-    var actions: [String] = []
-  }
-
-  private let screens: [[DeviceSessionTests.Element]]
-  private let system: [DeviceSessionTests.Element]
-  private let state = Mutex(State())
-
-  init(screens: [[DeviceSessionTests.Element]], system: [DeviceSessionTests.Element] = []) {
-    self.screens = screens
-    self.system = system
-  }
-
-  var actions: [String] { state.withLock { $0.actions } }
-
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
-    let screen = state.withLock { min($0.screen, screens.count - 1) }
-    return DeviceSessionTests.snapshot(screens[screen], system: system, generation: generation)
-  }
-
-  func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)
-    async throws -> ActionOutcome
-  {
-    guard case .element(let query, let frame) = target else { throw CancellationError() }
-    let verb =
-      switch action {
-      case .typeText(let text, let replace): "type \"\(text)\"\(replace ? " (replace)" : "")"
-      default: "\(action)"
-      }
-    let expected = frame.map { " expected (\($0.x), \($0.y), \($0.width), \($0.height))" } ?? ""
-    state.withLock {
-      $0.actions.append("\(verb) \(query)\(expected)")
-      $0.screen += 1
-    }
-    return ActionOutcome(method: .element, resolvedFrame: frame, matches: 1)
-  }
-
-  func hideKeyboard(in appID: String) async throws {}
+  typealias Element = ScriptedDriver.Element
 }
 
 /// A `ScriptedDriver` whose snapshots wait while the gate is closed (or until their call is
@@ -310,7 +212,7 @@ final class GatedDriver: ScreenOnlyDriver {
   let scripted: ScriptedDriver
   private let state = Mutex(State())
 
-  init(screens: [[DeviceSessionTests.Element]]) {
+  init(screens: [[ScriptedDriver.Element]]) {
     scripted = ScriptedDriver(screens: screens)
   }
 

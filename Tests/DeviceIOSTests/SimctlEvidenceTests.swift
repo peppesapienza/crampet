@@ -102,9 +102,8 @@ struct SimctlEvidenceTests {
     }
     let recording = try await SimctlLifecycle(runner: runner).startVideo(
       on: Self.device, to: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).mp4"))
-    await #expect { try await recording.stop() } throws: {
-      ($0 as? CrampetError)?.code == .processFailed
-    }
+    let error = await #expect(throws: CrampetError.self) { try await recording.stop() }
+    #expect(error?.code == .processFailed)
   }
 
   // MARK: App logs

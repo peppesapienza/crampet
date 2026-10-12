@@ -47,7 +47,7 @@ struct AgentToolServerTests {
     #expect(endpoint.url.absoluteString.hasPrefix("http://127.0.0.1:"))
     #expect(endpoint.url.path == "/mcp/\(endpoint.sessionID)")
 
-    let client = try await Self.connect(to: endpoint)
+    let client = try await Client.connected(to: endpoint)
     let tools = try await client.listTools().tools
     #expect(tools.map(\.name) == ["echo", "fail", "picture"])
     #expect(tools[0].inputSchema.objectValue?["additionalProperties"] == false)
@@ -125,17 +125,6 @@ struct AgentToolServerTests {
 
   // MARK: - Helpers
 
-  static func connect(to endpoint: ToolEndpoint) async throws -> Client {
-    let transport = HTTPClientTransport(endpoint: endpoint.url, streaming: false) { request in
-      var request = request
-      request.setValue("Bearer \(endpoint.token)", forHTTPHeaderField: "Authorization")
-      return request
-    }
-    let client = Client(name: "test", version: "1")
-    _ = try await client.connect(transport: transport)
-    return client
-  }
-
   /// POSTs an `initialize` request and returns the status code.
   static func post(to url: URL, token: String?) async throws -> Int {
     var request = URLRequest(url: url)
@@ -150,11 +139,5 @@ struct AgentToolServerTests {
       """#.utf8)
     let (_, response) = try await URLSession.shared.data(for: request)
     return try #require(response as? HTTPURLResponse).statusCode
-  }
-}
-
-extension Tool.Content {
-  fileprivate var text: String? {
-    if case .text(let text, _, _) = self { text } else { nil }
   }
 }

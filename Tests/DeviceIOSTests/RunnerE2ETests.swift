@@ -33,14 +33,11 @@ extension E2E {
       let processes = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: processes)
       let device = try await lifecycle.boot(E2E.device)
-      let product = try await DriverBuild(
-        sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: processes
-      ).build()
+      let product = try await E2E.driverBuild(runner: processes).build()
       let build = try await E2E.fixtureApp(device: device, runner: processes)
       try await lifecycle.install(build, on: device)
-      let process = DriverProcess(
-        xctestrun: product.xctestrun, device: device,
-        log: E2E.output.appending(path: "driver-runner.log"), runner: processes)
+      let process = E2E.driverProcess(
+        product, device: device, log: "driver-runner.log", runner: processes)
       let driver = XCUITestUIDriver(client: try await process.start())
       defer { await process.stop() }
 

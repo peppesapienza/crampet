@@ -14,7 +14,7 @@ import Testing
 struct DriverProcessTests {
   let log = FileManager.default.temporaryDirectory.appending(path: "crampet-driver-\(UUID()).log")
 
-  func makeProcess(_ runner: FakeProcessRunner, startTimeout: Duration = .seconds(10))
+  func makeProcess(_ runner: some ProcessRunning, startTimeout: Duration = .seconds(10))
     -> DriverProcess
   {
     DriverProcess(
@@ -29,7 +29,7 @@ struct DriverProcessTests {
 
   @Test func startLaunchesTheDriverAndWaitsUntilHealthy() async throws {
     let drivers = Drivers()
-    let runner = FakeProcessRunner(starter: { command, _ in try drivers.launch(command) })
+    let runner = drivers.makeRunner()
     let process = makeProcess(runner)
     #expect(await process.state == .idle)
 
@@ -98,9 +98,7 @@ struct DriverProcessTests {
   }
 
   @Test func otherProtocolVersionIsRefused() async throws {
-    let drivers = Drivers(protocolVersion: DriverCommands.version + 1)
-    let process = makeProcess(
-      FakeProcessRunner(starter: { command, _ in try drivers.launch(command) }))
+    let process = makeProcess(Drivers(protocolVersion: DriverCommands.version + 1).makeRunner())
 
     let error = await #expect(throws: CrampetError.self) { try await process.start() }
     #expect(error?.code == .driverProtocolMismatch)
@@ -109,23 +107,19 @@ struct DriverProcessTests {
 
   @Test func unexpectedExitIsObserved() async throws {
     let drivers = Drivers()
-    let process = makeProcess(
-      FakeProcessRunner(starter: { command, _ in try drivers.launch(command) }))
+    let process = makeProcess(drivers.makeRunner())
     try await process.start()
 
     drivers.last?.crash(code: 1)
-    let clock = ContinuousClock()
-    let deadline = clock.now + .seconds(2)
-    while await process.state != .exited(1), clock.now < deadline {
-      try await Task.sleep(for: .milliseconds(20))
-    }
-    #expect(await process.state == .exited(1))
+    #expect(
+      try await waitUntil(within: .seconds(2), every: .milliseconds(20)) {
+        await process.state == .exited(1)
+      })
     #expect(await process.client == nil)
   }
 
   @Test func restartLaunchesAFreshDriver() async throws {
-    let drivers = Drivers()
-    let runner = FakeProcessRunner(starter: { command, _ in try drivers.launch(command) })
+    let runner = Drivers().makeRunner()
     let process = makeProcess(runner)
 
     let first = try await process.start()
@@ -147,9 +141,14 @@ final class Drivers: Sendable {
     self.protocolVersion = protocolVersion
   }
 
+  /// A runner whose every started process is a new `InProcessDriver`.
+  func makeRunner() -> FakeProcessRunner {
+    FakeProcessRunner(starter: { command, _ in try self.launch(command).process })
+  }
+
   var last: InProcessDriver? { launched.withLock { $0.last } }
 
-  func launch(_ command: ProcessCommand) throws -> InProcessDriver {
+  private func launch(_ command: ProcessCommand) throws -> InProcessDriver {
     let driver = try InProcessDriver(command, protocolVersion: protocolVersion)
     launched.withLock { $0.append(driver) }
     return driver
@@ -157,14 +156,15 @@ final class Drivers: Sendable {
 }
 
 /// Stands in for `xcodebuild test-without-building`: serves health and shutdown on the port and
-/// token from `TEST_RUNNER_CRAMPET_DRIVER_PORT` / `_TOKEN`, after a short "cold start".
-final class InProcessDriver: RunningProcess {
+/// token from `TEST_RUNNER_CRAMPET_DRIVER_PORT` / `_TOKEN`, after a short "cold start". A signal
+/// stops it, like the real driver.
+final class InProcessDriver: Sendable {
   private final class Record: Sendable {
     let shutdowns = Mutex(0)
     let signals = Mutex<[Int32]>([])
   }
 
-  let exit: ExitSignal
+  let process: FakeRunningProcess
   private let server: HTTPServer
   private let record: Record
 
@@ -181,11 +181,15 @@ final class InProcessDriver: RunningProcess {
         return exit
       }
     }
-    self.exit = exit
     self.record = record
     self.server = server
+    self.process = FakeRunningProcess(exit: exit) { signal in
+      record.signals.withLock { $0.append(signal) }
+      server.stop()
+    }
+    // Unstructured: the "cold start" outlives this initializer, as a launched process's would.
     Task {
-      try? await Task.sleep(for: .milliseconds(150))  // cold start
+      try? await Task.sleep(for: .milliseconds(150))
       try? await server.start()
     }
   }
@@ -195,7 +199,7 @@ final class InProcessDriver: RunningProcess {
 
   func crash(code: Int32) {
     server.stop()
-    exit.finish(code)
+    process.exit.finish(code)
   }
 
   @MainActor
@@ -221,24 +225,5 @@ final class InProcessDriver: RunningProcess {
       return EmptyPayload()
     }
     return await router.respond(to: request)
-  }
-
-  var processIdentifier: Int32 { 4242 }
-  var isRunning: Bool { exit.code == nil }
-
-  func interrupt() { signal(SIGINT) }
-  func terminate() { signal(SIGTERM) }
-  func kill() { signal(SIGKILL) }
-
-  func waitForExit() async -> Int32 { await exit.wait() }
-  func waitForExit(timeout: Duration) async -> Int32? {
-    await exit.wait(timeout: timeout, cancellable: false)
-  }
-
-  private func signal(_ number: Int32) {
-    guard isRunning else { return }
-    record.signals.withLock { $0.append(number) }
-    server.stop()
-    exit.finish(128 + number)
   }
 }

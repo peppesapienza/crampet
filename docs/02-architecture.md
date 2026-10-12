@@ -73,7 +73,9 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 Products: libraries `CrampetEngine`, `CrampetPrimitives`, `CrampetFlows`, `CrampetExecution`, `CrampetAuthoring`,
 `CrampetHealing`, `CrampetProjects`, `CrampetDevice`, `CrampetDriver`, plus the `crampet` executable. The macOS
 app links `CrampetEngine` and `CrampetPrimitives` for now. Tests live in `Tests/<Folder>Tests` (target
-`Crampet<Folder>Tests`); `PrimitivesTests`, `DriverTests`, `DeviceTests` and `DeviceIOSTests` exist so far.
+`Crampet<Folder>Tests`). Fakes that several test targets share live in a non-product target
+`Tests/<Folder>TestSupport` (target `Crampet<Folder>TestSupport`, `package` access), e.g. `DeviceTestSupport`'s
+`ScreenOnlyDriver`, a partial `UIDriver` fake.
 
 ### 2.1 Context map & dependency rule
 

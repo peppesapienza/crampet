@@ -6,10 +6,15 @@ import Testing
 @testable import CrampetAgents
 @testable import CrampetProcesses
 
-/// `ClaudeCodeCLI` against a fake `claude` that replays stream-json lines.
-struct ClaudeCodeCLITests {
+/// `ClaudeCodeCLI` against a fake `claude` that replays stream-json lines. Each test gets its own
+/// temporary directory for the config and working directories.
+final class ClaudeCodeCLITests {
   let directory = FileManager.default.temporaryDirectory.appending(
     path: "crampet-agents-\(UUID())", directoryHint: .isDirectory)
+
+  deinit {
+    try? FileManager.default.removeItem(at: directory)
+  }
 
   func cli(_ claude: FakeClaude) -> ClaudeCodeCLI {
     ClaudeCodeCLI(
@@ -48,7 +53,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func runsATurnToItsResult() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(
       lines: [
         StreamLines.uiInvalidate, StreamLines.initialized, StreamLines.toolCall,
@@ -75,7 +79,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func readsTheLoginOfItsConfigDirectory() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(
       lines: [],
       status: #"{"loggedIn":true,"authMethod":"claude.ai","configDirectory":"/x","email":"a@b.c"}"#)
@@ -87,7 +90,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func noLoginHasNoMethod() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(lines: [], status: #"{"loggedIn":false,"authMethod":"none"}"#)
     #expect(
       try await cli(claude).loginStatus()
@@ -95,7 +97,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func unreadableLoginStatusIsBackendUnavailable() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(lines: [], status: "Unknown command: auth")
     let error = await #expect(throws: CrampetError.self) {
       try await cli(claude).loginStatus()
@@ -104,7 +105,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func cancellingTheLoginCheckIsCancellation() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     // FakeClaude without a status fails the run, as a cancelled `claude auth status` would.
     let cli = cli(FakeClaude(lines: []))
     let task = Task {
@@ -115,7 +115,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func unwritableConfigDirectoryIsACrampetError() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     try Data().write(to: directory.appending(path: "config"))  // a file where the directory goes
     let error = await #expect(throws: CrampetError.self) {
@@ -125,7 +124,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func exitWithoutAResultIsBackendUnavailable() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(lines: [StreamLines.initialized], exitCode: 1)
     let error = await #expect(throws: CrampetError.self) {
       try await cli(claude).run(turn(tools: false))
@@ -134,7 +132,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func missingExecutableIsBackendUnavailable() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(lines: [], failsToStart: true)
     let error = await #expect(throws: CrampetError.self) {
       try await cli(claude).run(turn(tools: false))
@@ -143,7 +140,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func cancellingInterruptsAndKeepsTheFinalResult() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     // Like Claude Code: on SIGINT it reports a result for the work done so far, then exits.
     let claude = FakeClaude(
       lines: [StreamLines.initialized], untilInterrupted: true, afterInterrupt: [StreamLines.result]
@@ -160,7 +156,6 @@ struct ClaudeCodeCLITests {
   }
 
   @Test func cancellingEscalatesWhenClaudeIgnoresSigint() async throws {
-    defer { try? FileManager.default.removeItem(at: directory) }
     let claude = FakeClaude(lines: [], untilInterrupted: true, ignoresInterrupt: true)
     let cli = cli(claude)
     let turn = turn()

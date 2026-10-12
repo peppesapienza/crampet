@@ -83,6 +83,7 @@ Sources/                         one folder per module; module name = `Crampet` 
   Engine/                        use cases, sessions, orchestration, policies, budgets; `Engine` façade actor
   crampet/                       CLI executable (swift-argument-parser)
 Tests/                           Tests/<Folder>Tests (target Crampet<Folder>Tests); E2E gated by CRAMPET_E2E=1
+                                 fakes shared by test targets: Tests/<Folder>TestSupport (target Crampet<Folder>TestSupport)
 drivers/ios/                     CrampetDriver.xcodeproj — host app + UI-test bundle with HTTP server
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
 apps/macos/                      Crampet.xcodeproj + Crampet/ (SwiftUI app; links CrampetEngine + CrampetPrimitives)

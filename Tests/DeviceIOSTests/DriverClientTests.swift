@@ -21,7 +21,7 @@ struct DriverClientTests {
   }
 
   @Test func healthSucceeds() async throws {
-    try await withDriver { router in
+    try await withDriverRouter(token: Self.token) { router in
       router.handle(.health) { _ in Self.health }
     } run: { port in
       let health = try await DriverClient(port: port, token: Self.token).send(.health)
@@ -30,7 +30,7 @@ struct DriverClientTests {
   }
 
   @Test func payloadsReachTheHandler() async throws {
-    try await withDriver { router in
+    try await withDriverRouter(token: Self.token) { router in
       router.handle(.appState) { payload in AppStatus(appId: payload.appId, state: .foreground) }
     } run: { port in
       let status = try await DriverClient(port: port, token: Self.token)
@@ -40,7 +40,7 @@ struct DriverClientTests {
   }
 
   @Test func driverErrorsMapToCrampetErrors() async throws {
-    try await withDriver { router in
+    try await withDriverRouter(token: Self.token) { router in
       router.handle(.act) { _ throws(DriverError) in
         throw DriverError(code: .targetNotFound, message: "No match", hint: "Observe again")
       }
@@ -54,7 +54,7 @@ struct DriverClientTests {
   }
 
   @Test func wrongTokenIsDriverUnavailable() async throws {
-    try await withDriver { router in
+    try await withDriverRouter(token: Self.token) { router in
       router.handle(.health) { _ in Self.health }
     } run: { port in
       let error = await #expect(throws: CrampetError.self) {
@@ -67,7 +67,7 @@ struct DriverClientTests {
 
   @Test func emptyPayloadCommands() async throws {
     var shutdowns = 0
-    try await withDriver { router in
+    try await withDriverRouter(token: Self.token) { router in
       router.handle(.shutdown) { _ in
         shutdowns += 1
         return EmptyPayload()
@@ -86,7 +86,7 @@ struct DriverClientTests {
 
   @Test func retryWithTheSameCommandIdAttachesToTheRunningAttempt() async throws {
     var calls = 0
-    try await withDriver { router in
+    try await withDriverRouter(token: Self.token) { router in
       router.handle(.act) { _ in
         calls += 1
         try? await Task.sleep(for: .milliseconds(200))
@@ -106,7 +106,7 @@ struct DriverClientTests {
   }
 
   @Test func slowDriverIsTimeout() async throws {
-    try await withDriver { router in
+    try await withDriverRouter(token: Self.token) { router in
       router.handle(.health) { _ in
         try? await Task.sleep(for: .seconds(2))
         return Self.health
@@ -121,17 +121,14 @@ struct DriverClientTests {
   }
 
   @Test func unexpectedBodyIsProtocolMismatch() async throws {
-    let port = try LoopbackPort.free()
-    let server = HTTPServer(port: port) { _ in
+    try await withServer { _ in
       HTTPResponse(status: 200, body: Data("<html>".utf8))
+    } run: { port in
+      let error = await #expect(throws: CrampetError.self) {
+        try await DriverClient(port: port, token: Self.token).send(.health)
+      }
+      #expect(error?.code == .driverProtocolMismatch)
     }
-    try await server.start()
-    defer { server.stop() }
-
-    let error = await #expect(throws: CrampetError.self) {
-      try await DriverClient(port: port, token: Self.token).send(.health)
-    }
-    #expect(error?.code == .driverProtocolMismatch)
   }
 
   @Test func noDriverIsDriverUnavailable() async throws {
@@ -150,17 +147,4 @@ struct DriverClientTests {
   static let tap = ActPayload(
     appId: "app", target: .element(query: .identifier("id"), expectedFrame: nil), action: .tap)
   static let tapped = ActResult(method: .element, resolvedFrame: nil, matches: 1, durationMs: 1)
-
-  func withDriver(
-    _ configure: (DriverRouter) -> Void,
-    run body: (UInt16) async throws -> Void
-  ) async throws {
-    let router = DriverRouter(token: Self.token)
-    configure(router)
-    let port = try LoopbackPort.free()
-    let server = HTTPServer(port: port) { request in await router.respond(to: request) }
-    try await server.start()
-    defer { server.stop() }
-    try await body(port)
-  }
 }

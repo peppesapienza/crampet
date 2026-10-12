@@ -52,9 +52,10 @@ struct SimctlTests {
 
   @Test func undecodableListIsAnInternalError() async {
     let runner = FakeProcessRunner { _ in .init(stdout: "not json") }
-    await #expect { try await SimctlLifecycle(runner: runner).list() } throws: {
-      ($0 as? CrampetError)?.code == .internal
+    let error = await #expect(throws: CrampetError.self) {
+      try await SimctlLifecycle(runner: runner).list()
     }
+    #expect(error?.code == .internal)
   }
 
   // MARK: Command construction

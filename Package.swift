@@ -23,6 +23,7 @@ extension Target.Dependency {
   static let persistence: Self = "CrampetPersistence"
   static let secrets: Self = "CrampetSecrets"
   static let engine: Self = "CrampetEngine"
+  static let deviceTestSupport: Self = "CrampetDeviceTestSupport"
 
   static let yams: Self = .product(name: "Yams", package: "Yams")
   static let grdb: Self = .product(name: "GRDB", package: "GRDB.swift")
@@ -42,6 +43,13 @@ extension Target {
     .target(
       name: "Crampet\(folder)", dependencies: dependencies, path: "Sources/\(folder)",
       resources: resources)
+  }
+
+  /// Fakes shared by several test targets; not a product, so clients never see it.
+  static func testSupport(_ folder: String, dependencies: [Dependency]) -> Target {
+    .target(
+      name: "Crampet\(folder)TestSupport", dependencies: dependencies,
+      path: "Tests/\(folder)TestSupport")
   }
 
   static func moduleTests(_ folder: String, dependencies: [Dependency]) -> Target {
@@ -129,13 +137,16 @@ let package = Package(
     .executableTarget(name: "crampet", dependencies: [.engine, .argumentParser]),
 
     // Tests
+    .testSupport("Device", dependencies: [.primitives, .device]),
     .moduleTests("Primitives", dependencies: [.primitives]),
     .moduleTests("Processes", dependencies: [.primitives, .processes]),
     .moduleTests("HTTP", dependencies: [.http]),
-    .moduleTests("AgentTools", dependencies: [.primitives, .device, .agentTools, .mcpSDK]),
+    .moduleTests(
+      "AgentTools",
+      dependencies: [.primitives, .device, .deviceTestSupport, .agentTools, .mcpSDK]),
     .moduleTests("Agents", dependencies: [.primitives, .processes, .agents]),
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
-    .moduleTests("Device", dependencies: [.primitives, .device]),
+    .moduleTests("Device", dependencies: [.primitives, .device, .deviceTestSupport]),
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
     .moduleTests("Execution", dependencies: [.primitives, .flows, .device, .execution]),
     .moduleTests(

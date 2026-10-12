@@ -44,3 +44,37 @@ enum E2E {
     return derivedData.appending(path: "Build/Products/Debug-iphonesimulator/SampleApp.app")
   }
 }
+
+extension E2E {
+  /// The driver, built once per source change into `.build/e2e/drivers`.
+  static func driverBuild(runner: ProcessRunner) -> DriverBuild {
+    DriverBuild(sourceRoot: repo, cacheRoot: output.appending(path: "drivers"), runner: runner)
+  }
+
+  /// A driver process for `device`, logging to `.build/e2e/<log>`.
+  static func driverProcess(
+    _ product: DriverBuild.Product, device: DeviceID, log: String, runner: ProcessRunner
+  ) -> DriverProcess {
+    DriverProcess(
+      xctestrun: product.xctestrun, device: device, log: output.appending(path: log),
+      runner: runner)
+  }
+}
+
+extension DriverProcess {
+  /// Starts the driver, runs `body` with its client, and stops the driver whether or not `body`
+  /// throws.
+  func run<T>(
+    isolation: isolated (any Actor)? = #isolation, _ body: (DriverClient) async throws -> T
+  ) async throws -> T {
+    let client = try await start()
+    do {
+      let value = try await body(client)
+      await stop()
+      return value
+    } catch {
+      await stop()
+      throw error
+    }
+  }
+}

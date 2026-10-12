@@ -203,16 +203,11 @@ extension E2E {
         let dismissed = try await driver.handleAlert(.dismiss, in: E2E.appID, timeout: .seconds(2))
         #expect(dismissed == shown)
         #expect(try await driver.alert(in: E2E.appID, timeout: .milliseconds(500)) == nil)
-        let deadline = ContinuousClock.now + .seconds(5)
-        while try await driver.waitFor(identifier: "settings.locationStatus").label
-          != "Location: denied"
-        {
-          guard ContinuousClock.now < deadline else {
-            Issue.record("The app never saw the denial")
-            break
-          }
-          try await Task.sleep(for: .milliseconds(100))
+        let denied = try await waitUntil(within: .seconds(5)) {
+          try await driver.waitFor(identifier: "settings.locationStatus").label
+            == "Location: denied"
         }
+        #expect(denied, "The app never saw the denial")
       }
     }
 
@@ -270,25 +265,18 @@ extension E2E {
       let runner = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: runner)
       let device = try await lifecycle.boot(E2E.device)
-      let product = try await DriverBuild(
-        sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: runner
-      ).build()
+      let product = try await E2E.driverBuild(runner: runner).build()
       if reinstall { try? await lifecycle.uninstall(E2E.appID, on: device) }
       try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
       try await lifecycle.launch(E2E.appID, on: device, arguments: arguments, environment: [:])
 
-      let process = DriverProcess(
-        xctestrun: product.xctestrun, device: device,
-        log: E2E.output.appending(path: "driver-\(test.prefix { $0 != "(" }).log"), runner: runner)
-      let driver = XCUITestUIDriver(client: try await process.start())
-      do {
+      let log = "driver-\(test.prefix { $0 != "(" }).log"
+      try await E2E.driverProcess(product, device: device, log: log, runner: runner).run {
+        client in
+        let driver = XCUITestUIDriver(client: client)
         #expect(try await driver.waitForState(.foreground, of: E2E.appID))
         try await body(driver)
-      } catch {
-        await process.stop()
-        throw error
       }
-      await process.stop()
     }
   }
 }
@@ -301,44 +289,32 @@ extension XCUITestUIDriver {
     try await act(action, on: target, in: E2E.appID, timeout: timeout)
   }
 
-  /// Polls `appState` for up to 10 s.
+  /// Whether the app reaches `state` within 10 s.
   fileprivate func waitForState(_ state: AppState, of appID: String) async throws -> Bool {
-    let deadline = ContinuousClock.now + .seconds(10)
-    while try await appState(of: appID) != state {
-      guard ContinuousClock.now < deadline else { return false }
-      try await Task.sleep(for: .milliseconds(100))
-    }
-    return true
+    try await waitUntil(within: .seconds(10)) { try await appState(of: appID) == state }
   }
 
   /// The element with `identifier`, once a snapshot shows it (up to 10 s).
   fileprivate func waitFor(identifier: String) async throws -> ElementNode {
-    let deadline = ContinuousClock.now + .seconds(10)
-    while true {
-      let snapshot = try await snapshot(of: E2E.appID, generation: 0)
-      if let node = snapshot.node(identifier: identifier) { return node }
-      guard ContinuousClock.now < deadline else {
-        throw CrampetError(code: .targetNotFound, message: "\(identifier) never showed")
-      }
-      try await Task.sleep(for: .milliseconds(100))
+    let shown = try await poll(within: .seconds(10)) { try await node(identifier: identifier) }
+    guard let shown else {
+      throw CrampetError(code: .targetNotFound, message: "\(identifier) never showed")
     }
+    return shown
   }
 
   /// Whether the element with `identifier` leaves the screen within 5 s.
   fileprivate func waitUntilGone(identifier: String) async throws -> Bool {
-    let deadline = ContinuousClock.now + .seconds(5)
-    while try await snapshot(of: E2E.appID, generation: 0)
-      .node(identifier: identifier) != nil
-    {
-      guard ContinuousClock.now < deadline else { return false }
-      try await Task.sleep(for: .milliseconds(100))
-    }
-    return true
+    try await waitUntil(within: .seconds(5)) { try await node(identifier: identifier) == nil }
   }
 
   fileprivate func value(of identifier: String) async throws -> String? {
-    try await snapshot(of: E2E.appID, generation: 0).node(identifier: identifier)?
-      .value
+    try await node(identifier: identifier)?.value
+  }
+
+  /// The element with `identifier` on the current screen.
+  private func node(identifier: String) async throws -> ElementNode? {
+    try await snapshot(of: E2E.appID, generation: 0).node(identifier: identifier)
   }
 }
 

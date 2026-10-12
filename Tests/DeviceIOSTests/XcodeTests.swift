@@ -37,10 +37,7 @@ struct XcodeTests {
   }
 
   @Test func deviceViewerPrefersDeviceHub() {
-    let xcode = Xcode(
-      developerDirectory: URL(filePath: "/Applications/Xcode.app/Contents/Developer"),
-      version: "27.0", buildVersion: "27A266a")
-
+    let xcode = Xcode.xcode27
     let deviceHub = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"
     let simulator = "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"
     #expect(xcode.deviceViewerApp { _ in true }?.path == deviceHub)

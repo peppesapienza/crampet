@@ -1,4 +1,5 @@
 import CrampetDevice
+import CrampetDeviceTestSupport
 import CrampetPrimitives
 import Foundation
 import Synchronization

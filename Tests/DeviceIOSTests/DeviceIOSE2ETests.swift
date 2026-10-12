@@ -27,9 +27,7 @@ extension E2E {
       print("▸ Booted \(device) in \(clock.now - start)")
 
       start = clock.now
-      let driverBuild = DriverBuild(
-        sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: runner)
-      let product = try await driverBuild.build()
+      let product = try await E2E.driverBuild(runner: runner).build()
       print(
         "▸ Driver build (\(product.wasCached ? "cached" : "cold"), key \(product.cacheKey)) "
           + "in \(clock.now - start)")
@@ -42,9 +40,7 @@ extension E2E {
       print("▸ Fixture app installed and launched in \(clock.now - start)")
 
       start = clock.now
-      let driver = DriverProcess(
-        xctestrun: product.xctestrun, device: device,
-        log: E2E.output.appending(path: "driver.log"), runner: runner)
+      let driver = E2E.driverProcess(product, device: device, log: "driver.log", runner: runner)
       let client = try await driver.start()
       print("▸ Driver cold start (launch → healthy) in \(clock.now - start)")
       #expect(await driver.state == .ready)
@@ -58,12 +54,9 @@ extension E2E {
         #expect(await driver.health?.supportedCommands == health.supportedCommands)
 
         // The app may still be drawing its first screen.
-        let deadline = clock.now + .seconds(15)
-        var found = false
-        while !found, clock.now < deadline {
-          let snapshot = try await client.send(.snapshot, SnapshotPayload(appId: E2E.appID))
-          found = snapshot.app.contains { $0.identifier == "home.greeting" }
-          if !found { try await Task.sleep(for: .milliseconds(250)) }
+        let found = try await waitUntil(within: .seconds(15), every: .milliseconds(250)) {
+          try await client.send(.snapshot, SnapshotPayload(appId: E2E.appID))
+            .app.contains { $0.identifier == "home.greeting" }
         }
         #expect(found, "home.greeting in the snapshot")
       } catch {
@@ -85,9 +78,7 @@ extension E2E {
       let runner = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: runner)
       let device = try await lifecycle.boot(E2E.device)
-      let product = try await DriverBuild(
-        sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: runner
-      ).build()
+      let product = try await E2E.driverBuild(runner: runner).build()
       try? await lifecycle.uninstall(E2E.appID, on: device)
       try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
 
@@ -131,13 +122,13 @@ extension E2E {
         logs.contains { !$0.isSystem && $0.message == "Launched variant=bug-crash-settings" })
 
       // The report shows up a few seconds after the crash.
-      var reports: [CrashReport] = []
-      while reports.isEmpty, clock.now < crashedAt + .seconds(60) {
-        reports = try await lifecycle.crashReports(appID: E2E.appID, on: device, since: since)
-        if reports.isEmpty { try await Task.sleep(for: .milliseconds(500)) }
+      let found = try await poll(
+        within: crashedAt + .seconds(60) - clock.now, every: .milliseconds(500)
+      ) {
+        try await lifecycle.crashReports(appID: E2E.appID, on: device, since: since).first
       }
-      print("▸ Crash report after \(clock.now - crashedAt): \(reports.first?.reason ?? "none")")
-      let report = try #require(reports.first)
+      print("▸ Crash report after \(clock.now - crashedAt): \(found?.reason ?? "none")")
+      let report = try #require(found)
       // On simulators the report carries the signal only; Swift's message is in the app's log.
       #expect(report.reason == "Trace/BPT trap: 5")
       let fatalError = try await lifecycle.appLogs(appID: E2E.appID, on: device, since: since)
@@ -157,24 +148,13 @@ extension E2E {
       let runner = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: runner)
       let device = try await lifecycle.boot(E2E.device)
-      let product = try await DriverBuild(
-        sourceRoot: E2E.repo, cacheRoot: E2E.output.appending(path: "drivers"), runner: runner
-      ).build()
+      let product = try await E2E.driverBuild(runner: runner).build()
       try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
       try await lifecycle.launch(
         E2E.appID, on: device, arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"],
         environment: [:])
-      let driver = DriverProcess(
-        xctestrun: product.xctestrun, device: device,
-        log: E2E.output.appending(path: "driver-alert.log"), runner: runner)
-      let client = try await driver.start()
-      do {
-        try await checkInAppAlert(client)
-      } catch {
-        await driver.stop()
-        throw error
-      }
-      await driver.stop()
+      try await E2E.driverProcess(product, device: device, log: "driver-alert.log", runner: runner)
+        .run { client in try await checkInAppAlert(client) }
     }
 
     private func checkInAppAlert(_ client: DriverClient) async throws {
@@ -249,29 +229,17 @@ extension E2E {
           "-crampetSkipLogin", "-crampetDisableAnimations", "-crampetVariant", "bug-crash-settings",
         ],
         environment: [:])
-      let driver = DriverProcess(
-        xctestrun: product.xctestrun, device: device,
-        log: E2E.output.appending(path: "driver-evidence.log"), runner: runner)
-      let client = try await driver.start()
-      do {
-        for query in [
-          ElementQuery.label("Settings").type(.button), .label("About (UIKit)").type(.button),
-        ] {
-          _ = try await client.send(
-            .act,
-            ActPayload(
-              appId: E2E.appID, target: .element(query: query, expectedFrame: nil), action: .tap,
-              timeoutMs: 10_000))
+      let driver = E2E.driverProcess(
+        product, device: device, log: "driver-evidence.log", runner: runner)
+      return try await driver.run { client in
+        do {
+          try await client.act(.tap, on: .label("Settings").type(.button), timeoutMs: 10_000)
+          try await client.act(.tap, on: .label("About (UIKit)").type(.button), timeoutMs: 10_000)
+        } catch let error as CrampetError where error.code == .appNotRunning {
+          // The second tap can race the crash.
         }
-      } catch let error as CrampetError where error.code == .appNotRunning {
-        // The second tap can race the crash.
-      } catch {
-        await driver.stop()
-        throw error
+        return ContinuousClock.now
       }
-      let crashedAt = ContinuousClock.now
-      await driver.stop()
-      return crashedAt
     }
   }
 }
@@ -290,38 +258,30 @@ extension DriverClient {
 
   /// Polls snapshots until an element with `identifier` shows up (one look when `timeoutMs` is 0).
   fileprivate func waitFor(identifier: String, timeoutMs: Int = 8000) async throws {
-    let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
-    while true {
-      let snapshot = try await send(.snapshot, SnapshotPayload(appId: E2E.appID))
-      if snapshot.app.contains(where: { $0.identifier == identifier }) { return }
-      guard ContinuousClock.now < deadline else {
-        throw CrampetError(code: .targetNotFound, message: "\(identifier) didn't show up")
-      }
-      try await Task.sleep(for: .milliseconds(200))
+    let shown = try await waitUntil(within: .milliseconds(timeoutMs), every: .milliseconds(200)) {
+      try await send(.snapshot, SnapshotPayload(appId: E2E.appID))
+        .app.contains { $0.identifier == identifier }
+    }
+    guard shown else {
+      throw CrampetError(code: .targetNotFound, message: "\(identifier) didn't show up")
     }
   }
 
   /// Polls until no alert-style prompt shows, in the app or the system.
   fileprivate func waitForNoAlert(_ appID: String, timeoutMs: Int = 3000) async throws {
-    let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
-    while try await send(.alert, AlertPayload(action: .get, appId: appID, timeoutMs: 0)).alert
-      != nil
-    {
-      guard ContinuousClock.now < deadline else {
-        throw CrampetError(code: .internal, message: "The alert is still showing")
-      }
-      try await Task.sleep(for: .milliseconds(200))
+    let gone = try await waitUntil(within: .milliseconds(timeoutMs), every: .milliseconds(200)) {
+      try await send(.alert, AlertPayload(action: .get, appId: appID, timeoutMs: 0)).alert == nil
     }
+    guard gone else { throw CrampetError(code: .internal, message: "The alert is still showing") }
   }
 
   /// `simctl launch` returns before XCTest sees the app in the foreground.
   fileprivate func waitForForeground(_ appID: String) async throws {
-    let deadline = ContinuousClock.now + .seconds(10)
-    while try await send(.appState, AppPayload(appId: appID)).state != .foreground {
-      guard ContinuousClock.now < deadline else {
-        throw CrampetError(code: .appNotRunning, message: "\(appID) isn't in the foreground")
-      }
-      try await Task.sleep(for: .milliseconds(100))
+    let foreground = try await waitUntil(within: .seconds(10)) {
+      try await send(.appState, AppPayload(appId: appID)).state == .foreground
+    }
+    guard foreground else {
+      throw CrampetError(code: .appNotRunning, message: "\(appID) isn't in the foreground")
     }
   }
 }

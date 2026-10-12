@@ -5,10 +5,7 @@ import Testing
 
 struct ClaudeCodeEventTests {
   @Test func decodesInit() throws {
-    guard case .started(let session) = ClaudeCodeEvent(line: StreamLines.initialized) else {
-      Issue.record("not .started")
-      return
-    }
+    let session = try #require(ClaudeCodeEvent(line: StreamLines.initialized).session)
     #expect(session.id == "fec49b07")
     #expect(session.version == "2.1.288")
     #expect(
@@ -31,11 +28,8 @@ struct ClaudeCodeEventTests {
         ]))
   }
 
-  @Test func decodesToolResults() {
-    guard case .toolResults(let results) = ClaudeCodeEvent(line: StreamLines.toolResult) else {
-      Issue.record("not .toolResults")
-      return
-    }
+  @Test func decodesToolResults() throws {
+    let results = try #require(ClaudeCodeEvent(line: StreamLines.toolResult).toolResults)
     #expect(results.map(\.toolUseID) == ["toolu_1", "toolu_2"])
     #expect(results.map(\.text) == ["Tapped e2.", "TARGET_NOT_FOUND"])
     #expect(results.map(\.isError) == [false, true])
@@ -47,10 +41,7 @@ struct ClaudeCodeEventTests {
   }
 
   @Test func decodesTheResult() throws {
-    guard case .finished(let result) = ClaudeCodeEvent(line: StreamLines.result) else {
-      Issue.record("not .finished")
-      return
-    }
+    let result = try #require(ClaudeCodeEvent(line: StreamLines.result).result)
     #expect(result.sessionID == "fec49b07")
     #expect(!result.isError)
     #expect(result.text == "Done.")
@@ -70,11 +61,8 @@ struct ClaudeCodeEventTests {
         == Triage(class: "drift", confidence: 0.9))
   }
 
-  @Test func failedTurnIsAResultWithIsError() {
-    guard case .finished(let result) = ClaudeCodeEvent(line: StreamLines.notLoggedIn) else {
-      Issue.record("not .finished")
-      return
-    }
+  @Test func failedTurnIsAResultWithIsError() throws {
+    let result = try #require(ClaudeCodeEvent(line: StreamLines.notLoggedIn).result)
     #expect(result.isError)
     #expect(result.terminalReason == .apiError)
     #expect(result.structuredOutput == nil)
@@ -92,9 +80,8 @@ struct ClaudeCodeEventTests {
     let line =
       #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t","name":"n","input":"#
       + input + "}]}}"
-    guard case .assistant(let content) = ClaudeCodeEvent(line: line),
-      case .toolUse(_, _, let decoded) = content.first
-    else {
+    let content = try #require(ClaudeCodeEvent(line: line).content)
+    guard case .toolUse(_, _, let decoded) = content.first else {
       Issue.record("not a tool call")
       return
     }
@@ -107,5 +94,21 @@ struct ClaudeCodeEventTests {
     #expect(
       ClaudeCodeEvent(line: "Warning: no stdin data received in 3s")
         == .other("Warning: no stdin data received in 3s"))
+  }
+}
+
+/// Each case's payload, for `#require`.
+extension ClaudeCodeEvent {
+  fileprivate var session: Session? {
+    if case .started(let session) = self { session } else { nil }
+  }
+  fileprivate var content: [Content]? {
+    if case .assistant(let content) = self { content } else { nil }
+  }
+  fileprivate var toolResults: [ToolResult]? {
+    if case .toolResults(let results) = self { results } else { nil }
+  }
+  fileprivate var result: ClaudeCodeResult? {
+    if case .finished(let result) = self { result } else { nil }
   }
 }

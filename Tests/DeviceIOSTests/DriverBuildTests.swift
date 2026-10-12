@@ -5,14 +5,13 @@ import Testing
 @testable import CrampetDeviceIOS
 @testable import CrampetProcesses
 
-struct DriverBuildTests {
+/// Each test gets fake driver sources and an empty cache in a temporary directory.
+final class DriverBuildTests {
   let root = FileManager.default.temporaryDirectory.appending(
     path: "crampet-driver-build-\(UUID())", directoryHint: .isDirectory)
   var sources: URL { root.appending(path: "repo", directoryHint: .isDirectory) }
   var cache: URL { root.appending(path: "cache", directoryHint: .isDirectory) }
-  let xcode = Xcode(
-    developerDirectory: URL(filePath: "/Applications/Xcode.app/Contents/Developer"),
-    version: "27.0", buildVersion: "27A266a")
+  let xcode = Xcode.xcode27
 
   init() throws {
     for (path, contents) in [
@@ -34,7 +33,7 @@ struct DriverBuildTests {
     try contents.write(to: url, atomically: true, encoding: .utf8)
   }
 
-  func cleanUp() {
+  deinit {
     try? FileManager.default.removeItem(at: root)
   }
 
@@ -57,7 +56,6 @@ struct DriverBuildTests {
   }
 
   @Test func sourceHashTracksDriverSourcesOnly() throws {
-    defer { cleanUp() }
     let build = DriverBuild(sourceRoot: sources, cacheRoot: cache)
     let original = try build.sourceHash()
     #expect(original.count == 64)
@@ -78,7 +76,6 @@ struct DriverBuildTests {
   }
 
   @Test func buildsOnceThenHitsTheCache() async throws {
-    defer { cleanUp() }
     let runner = Self.fakeXcodebuild()
     let build = DriverBuild(sourceRoot: sources, cacheRoot: cache, runner: runner)
 
@@ -112,7 +109,6 @@ struct DriverBuildTests {
   }
 
   @Test func failedBuildIsBuildFailedWithTheLog() async throws {
-    defer { cleanUp() }
     let build = DriverBuild(
       sourceRoot: sources, cacheRoot: cache, runner: Self.fakeXcodebuild(exitCode: 65))
 
@@ -123,8 +119,9 @@ struct DriverBuildTests {
     #expect(try String(contentsOfFile: log, encoding: .utf8).contains("cannot be found"))
   }
 
-  @Test func missingSourcesAreBuildFailed() async throws {
+  @Test func missingSourcesAreBuildFailed() {
     let build = DriverBuild(sourceRoot: URL(filePath: "/nonexistent"), cacheRoot: cache)
-    #expect { try build.sourceHash() } throws: { ($0 as? CrampetError)?.code == .buildFailed }
+    let error = #expect(throws: CrampetError.self) { try build.sourceHash() }
+    #expect(error?.code == .buildFailed)
   }
 }

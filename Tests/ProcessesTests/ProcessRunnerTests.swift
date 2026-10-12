@@ -7,10 +7,6 @@ import Testing
 struct ProcessRunnerTests {
   let runner = ProcessRunner(killGracePeriod: .seconds(2))
 
-  static func tool(_ path: String, _ arguments: String...) -> ProcessCommand {
-    ProcessCommand(URL(filePath: path), arguments)
-  }
-
   @Test func capturesStdoutAndStderr() async throws {
     let output = try await runner.run(Self.tool("/bin/sh", "-c", "echo out; echo err >&2"))
     #expect(output.exitCode == 0)
@@ -141,15 +137,6 @@ struct ProcessRunnerTests {
     #expect(await ignoresBoth.waitForExit() == 128 + SIGKILL)
   }
 
-  /// A shell that ignores `signals`, returned once its trap is set.
-  static func startTrapping(_ signals: String) async throws -> any StreamingProcess {
-    let child = try await ProcessRunner().startStreaming(
-      tool("/bin/sh", "-c", "trap '' \(signals); echo ready; while true; do sleep 0.1; done"),
-      errorOutput: nil)
-    for try await line in child.lines where line == "ready" { break }
-    return child
-  }
-
   @Test func streamedProcessDeliversStdoutLinesAndLogsStderr() async throws {
     let errors = FileManager.default.temporaryDirectory.appending(path: "crampet-\(UUID()).log")
     defer { try? FileManager.default.removeItem(at: errors) }
@@ -191,5 +178,20 @@ struct ProcessRunnerTests {
   @Test func commandDescriptionQuotesArgumentsWithSpaces() {
     let command = Self.tool("/usr/bin/xcrun", "simctl", "install", "U", "/tmp/My App.app", "")
     #expect(command.description == "xcrun simctl install U '/tmp/My App.app' ''")
+  }
+
+  // MARK: - Helpers
+
+  static func tool(_ path: String, _ arguments: String...) -> ProcessCommand {
+    ProcessCommand(URL(filePath: path), arguments)
+  }
+
+  /// A shell that ignores `signals`, returned once its trap is set.
+  static func startTrapping(_ signals: String) async throws -> any StreamingProcess {
+    let child = try await ProcessRunner().startStreaming(
+      tool("/bin/sh", "-c", "trap '' \(signals); echo ready; while true; do sleep 0.1; done"),
+      errorOutput: nil)
+    for try await line in child.lines where line == "ready" { break }
+    return child
   }
 }

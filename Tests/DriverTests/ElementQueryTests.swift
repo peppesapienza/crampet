@@ -1,15 +1,10 @@
 import CrampetDriver
-import CrampetPrimitives
-import Foundation
 import Testing
 
 struct ElementQueryTests {
-  private func json(_ query: ElementQuery) throws -> String {
-    String(decoding: try JSONEncoder.driver.encode(query), as: UTF8.self)
-  }
-
+  private func json(_ query: ElementQuery) throws -> String { try wireJSON(query) }
   private func decode(_ wire: String) throws -> ElementQuery {
-    try JSONDecoder.driver.decode(ElementQuery.self, from: Data(wire.utf8))
+    try decodeWire(ElementQuery.self, from: wire)
   }
 
   @Test func builderProducesTheWireShape() throws {
@@ -53,10 +48,5 @@ struct ElementQueryTests {
     #expect(
       ElementQuery.identifier("row").label("Card").index(1).description
         == #"identifier="row" label="Card" index=1"#)
-  }
-
-  @Test func rectDescriptionRoundsToATenthOfAPoint() {
-    let rect = Rect(x: 152.66666, y: 498.33333, width: 96.66666, height: 20.33333)
-    #expect(rect.description == "(152.7, 498.3, 96.7×20.3)")
   }
 }

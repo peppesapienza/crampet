@@ -61,12 +61,14 @@ final class FakeProcessRunner: ProcessRunning {
   }
 }
 
-/// A `RunningProcess` that exits when told to (or when signalled).
+/// A `RunningProcess` that exits when its `exit` finishes, or with `128 + n` on signal `n` (after
+/// `onSignal`).
 final class FakeRunningProcess: RunningProcess {
-  let exit = ExitSignal()
+  let exit: ExitSignal
   private let onSignal: @Sendable (Int32) -> Void
 
-  init(onSignal: @escaping @Sendable (Int32) -> Void = { _ in }) {
+  init(exit: ExitSignal = ExitSignal(), onSignal: @escaping @Sendable (Int32) -> Void = { _ in }) {
+    self.exit = exit
     self.onSignal = onSignal
   }
 

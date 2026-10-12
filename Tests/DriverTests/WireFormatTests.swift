@@ -4,10 +4,6 @@ import Foundation
 import Testing
 
 struct WireFormatTests {
-  private func json<T: Encodable>(_ value: T) throws -> String {
-    String(decoding: try JSONEncoder.driver.encode(value), as: UTF8.self)
-  }
-
   private func roundTrip<T: Codable & Equatable>(_ value: T) throws -> T {
     try JSONDecoder.driver.decode(T.self, from: JSONEncoder.driver.encode(value))
   }
@@ -22,7 +18,7 @@ struct WireFormatTests {
       action: .tap
     )
     #expect(
-      try json(payload)
+      try wireJSON(payload)
         == #"{"action":{"tap":{}},"allowCoordinateFallback":true,"#
         + #""appId":"dev.crampet.fixtures.sampleapp","maxFrameDrift":24,"#
         + #""target":{"element":{"expectedFrame":{"height":50,"width":342,"x":24,"y":612},"#
@@ -31,13 +27,14 @@ struct WireFormatTests {
   }
 
   @Test func pointTargetAndActionsWithArguments() throws {
-    #expect(try json(ActPayload.Target.point(x: 10, y: 20)) == #"{"point":{"x":10,"y":20}}"#)
+    #expect(try wireJSON(ActPayload.Target.point(x: 10, y: 20)) == #"{"point":{"x":10,"y":20}}"#)
     #expect(
-      try json(ActPayload.Action.typeText(text: "a@b.c", replace: true))
+      try wireJSON(ActPayload.Action.typeText(text: "a@b.c", replace: true))
         == #"{"typeText":{"replace":true,"text":"a@b.c"}}"#
     )
     #expect(
-      try json(ActPayload.Action.longPress(durationMs: 800)) == #"{"longPress":{"durationMs":800}}"#
+      try wireJSON(ActPayload.Action.longPress(durationMs: 800))
+        == #"{"longPress":{"durationMs":800}}"#
     )
   }
 
@@ -54,7 +51,7 @@ struct WireFormatTests {
     let request = DriverRequest(
       commandId: id, payload: AppPayload(appId: "dev.crampet.fixtures.sampleapp"))
     #expect(
-      try json(request)
+      try wireJSON(request)
         == #"{"commandId":"00000000-0000-0000-0000-000000000001","#
         + #""payload":{"appId":"dev.crampet.fixtures.sampleapp"}}"#
     )
@@ -63,14 +60,14 @@ struct WireFormatTests {
 
   @Test func responseEnvelope() throws {
     let success = DriverResponse<AppStatus>.success(AppStatus(appId: "x", state: .foreground))
-    #expect(try json(success) == #"{"data":{"appId":"x","state":"foreground"},"ok":true}"#)
+    #expect(try wireJSON(success) == #"{"data":{"appId":"x","state":"foreground"},"ok":true}"#)
     #expect(try success.get().state == .foreground)
 
     let failure = DriverResponse<AppStatus>.failure(
       DriverError(code: .targetNotFound, message: "No element matches")
     )
     #expect(
-      try json(failure)
+      try wireJSON(failure)
         == #"{"error":{"code":"TARGET_NOT_FOUND","message":"No element matches"},"ok":false}"#
     )
     #expect(throws: DriverError(code: .targetNotFound, message: "No element matches")) {
@@ -100,19 +97,19 @@ struct WireFormatTests {
   }
 
   @Test func elementTypeIsAnOpenPlainString() throws {
-    #expect(try json(ElementType.button) == #""button""#)
+    #expect(try wireJSON(ElementType.button) == #""button""#)
     #expect(
-      try json(ElementQuery.label("Wi-Fi").type(.switch))
+      try wireJSON(ElementQuery.label("Wi-Fi").type(.switch))
         == #"{"elementType":"switch","label":"Wi-Fi"}"#)
 
     let wire =
       #"{"children":[],"elementType":"android.widget.Button","frame":"#
       + #"{"height":48,"width":120,"x":0,"y":0},"hasFocus":false,"isEnabled":true,"#
       + #""isSelected":false,"label":"Pay"}"#
-    let node = try JSONDecoder.driver.decode(RawSnapshot.Node.self, from: Data(wire.utf8))
+    let node = try decodeWire(RawSnapshot.Node.self, from: wire)
     #expect(node.elementType == "android.widget.Button")
     #expect(node.elementType != .button)
-    #expect(try json(node) == wire)
+    #expect(try wireJSON(node) == wire)
     #expect(try roundTrip(node) == node)
   }
 
