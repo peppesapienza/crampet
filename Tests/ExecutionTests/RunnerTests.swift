@@ -412,3 +412,26 @@ private struct FlowList: FlowSource {
     return flow
   }
 }
+
+extension RunnerTests {
+  @Test func evidenceIsNamedInRunOrder() async throws {
+    let signIn = try Self.flow(
+      id: "auth.sign-in",
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#)
+    let flow = try Self.flow(
+      id: "pay.card",
+      "- { id: s1, intent: Sign in, runFlow: { ref: auth.sign-in } }",
+      #"- { id: s2, intent: Missing, tapOn: { selector: { label: "Nope" } }, timeoutMs: 100 }"#)
+    let result = try await run(
+      flow, on: FakeDevice(screens: Self.journey, start: "welcome"), flows: [signIn])
+
+    #expect(
+      result.evidenceFiles.map(\.path) == [
+        "pay.card/001-s1~s1.snapshot.json",
+        // 002 is the runFlow step, which keeps no evidence of its own.
+        "pay.card/003-s2.snapshot.json",
+        "pay.card/divergence.snapshot.json",
+        "pay.card/divergence.png",
+      ])
+  }
+}

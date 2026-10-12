@@ -98,3 +98,64 @@ public enum RunEvent: Sendable, Hashable {
   case stepStarted(StepPath, flowID: FlowID, intent: String)
   case stepFinished(StepResult)
 }
+
+/// One file of a run's evidence, named by the convention for a session's `artifacts/` folder
+/// (D30): a folder per flow run, named after the flow, holding
+/// - per step, its position in the run (three digits, so files sort in run order), then its step
+///   path with nested calls joined by `~` (which step ids can't contain): `004-s1~s3`, then
+///   `.snapshot.json` (every step, D26) or `.png` (screenshots of every step);
+/// - where the run stopped: `divergence.snapshot.json`, `divergence.png` and `crash.ips`.
+///
+/// Persistence writes them; a retry's folder will be `<flow-id>@<attempt>`.
+public struct EvidenceFile: Sendable, Hashable {
+  public enum Contents: Sendable, Hashable {
+    /// To be written as JSON.
+    case snapshot(Snapshot)
+    case png(Data)
+    /// A file to copy, such as a crash report.
+    case copy(URL)
+  }
+
+  /// Relative to the session's `artifacts/` folder: `auth.login/004-s1~s3.png`.
+  public let path: String
+  public let contents: Contents
+}
+
+extension RunResult {
+  /// The run's evidence, named by convention (D30), in run order.
+  public var evidenceFiles: [EvidenceFile] {
+    let folder = flowID.rawValue
+    var files: [EvidenceFile] = []
+    for (index, step) in steps.enumerated() {
+      let name = "\(folder)/\(step.evidenceName(position: index + 1))"
+      if let snapshot = step.snapshot {
+        files.append(EvidenceFile(path: name + ".snapshot.json", contents: .snapshot(snapshot)))
+      }
+      if let screenshot = step.screenshot {
+        files.append(EvidenceFile(path: name + ".png", contents: .png(screenshot)))
+      }
+    }
+    if let divergence {
+      let name = "\(folder)/divergence"
+      if let snapshot = divergence.snapshot {
+        files.append(EvidenceFile(path: name + ".snapshot.json", contents: .snapshot(snapshot)))
+      }
+      if let screenshot = divergence.screenshot {
+        files.append(EvidenceFile(path: name + ".png", contents: .png(screenshot)))
+      }
+      if let crash = divergence.crash {
+        files.append(EvidenceFile(path: "\(folder)/crash.ips", contents: .copy(crash.file)))
+      }
+    }
+    return files
+  }
+}
+
+extension StepResult {
+  /// `004-s1~s3`: the step's position in the run, then its path (D30).
+  fileprivate func evidenceName(position: Int) -> String {
+    let number = String(position)
+    let padded = String(repeating: "0", count: max(3 - number.count, 0)) + number
+    return padded + "-" + path.ids.map(\.rawValue).joined(separator: "~")
+  }
+}

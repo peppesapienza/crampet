@@ -247,6 +247,13 @@ sequenceDiagram
     events.ndjson                         # append-only event log (source of truth for the session)
     trace.json
     artifacts/                            # screenshots, snapshots (json), video.mp4, device logs, claude transcript
+      <flow-id>/                          # a run's evidence (D30; RunResult.evidenceFiles): <flow-id>@2 for a retry
+        001-s1.snapshot.json              # every step, in run order (D26)
+        001-s1.png                        # with evidence: { screenshots: every-step }
+        004-s1~s3.snapshot.json           # step s3 of the flow that step s1 called
+        divergence.snapshot.json          # where it stopped
+        divergence.png
+        crash.ips
 ```
 In CI, `--artifacts-dir` redirects session directories into the workspace for upload.
 
