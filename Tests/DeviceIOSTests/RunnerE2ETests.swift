@@ -43,11 +43,11 @@ extension E2E {
 
       let runner = Runner(
         app: AppUnderTest(appID: E2E.appID, build: build), device: device,
-        lifecycle: lifecycle, driver: driver, flows: OneFlow(flow))
+        lifecycle: lifecycle, flows: OneFlow(flow))
       var passes = 0
       for attempt in 1...repeats {
-        let outcome = try await runner.run(flow, variables: Self.variables)
-        let result = outcome.result
+        let session = DeviceSession(appID: E2E.appID, driver: driver)
+        let result = try await runner.run(flow, on: session, variables: Self.variables)
         let steps = result.steps.map {
           "\($0.path) \($0.status.rawValue) in \($0.duration)"
             + ($0.warnings.isEmpty ? "" : " \($0.warnings)")

@@ -169,7 +169,7 @@ struct StepResult {
   let duration: Duration
   let warnings: [Warning]           // selectorDrift(fallback:), noEffect, interruption(alert, pressed:)
   let error: CrampetError?
-  let snapshot: Snapshot?           // every step (D26), secrets redacted; nil for a runFlow step
+  let snapshot: Snapshot?           // every step (D26), secrets redacted (Snapshot.redactingSecrets); nil for a runFlow step
   let screenshot: Data?             // with `evidence: { screenshots: every-step }` (D26)
 }
 
@@ -188,10 +188,11 @@ struct SelectorMatcher {            // Flows.ElementSelector × Device.Snapshot 
   func match(_ target: Step.Target, in snapshot: Snapshot) throws -> (match: Match, source: Source)  // .selector | .fallback(i): drift
 }
 struct Runner {                     // deterministic: no LLM. DeviceSession + SelectorMatcher + DeviceLifecycle
-  init(app: AppUnderTest, device: DeviceID, lifecycle: some DeviceLifecycle, driver: some UIDriver,
-       flows: some FlowSource, configuration: Configuration)   // default timeout, interruptions, screenshots
-  func run(_ flow: Flow, variables: Variables, events: (RunEvent) -> Void) async throws -> Outcome
-}                                   // Outcome: the RunResult + the DeviceSession, kept for healing
+  init(app: AppUnderTest, device: DeviceID, lifecycle: some DeviceLifecycle, flows: some FlowSource,
+       configuration: Configuration)   // default timeout, interruptions, screenshots
+  func run(_ flow: Flow, on session: DeviceSession, variables: Variables, events: (RunEvent) -> Void)
+    async throws -> RunResult       // Engine builds the session (and its settle/poll tuning); healing reuses it
+}
 // Port: RunRepository (Persistence).
 ```
 

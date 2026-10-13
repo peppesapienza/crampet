@@ -5,6 +5,23 @@ import Foundation
 // Crash reports: simulator apps run as host processes, so their reports land in the host's
 // DiagnosticReports folder, tagged with the simulator they ran on.
 extension SimctlLifecycle {
+  /// How long after a crash its report may take to appear: 4–6 s measured (spike S2), with room.
+  static let crashReportDelay: Duration = .seconds(8)
+
+  public func crashReport(appID: String, on id: DeviceID, since: Date) async throws
+    -> CrashReport?
+  {
+    let clock = ContinuousClock()
+    let deadline = clock.now + Self.crashReportDelay
+    while true {
+      if let report = try await crashReports(appID: appID, on: id, since: since).last {
+        return report
+      }
+      guard clock.now < deadline else { return nil }
+      try await Task.sleep(for: .seconds(1))
+    }
+  }
+
   public func crashReports(appID: String, on id: DeviceID, since: Date) async throws
     -> [CrashReport]
   {

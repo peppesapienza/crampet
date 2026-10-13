@@ -5,7 +5,8 @@ import Foundation
 import Synchronization
 import Testing
 
-/// `DeviceSession.waitUntil` and `scroll` against a driver that turns pages.
+/// `DeviceSession`'s waits (`waitUntil`, `waitUntilForeground`) and `scroll`, against drivers that
+/// turn pages or report app states.
 struct WaitAndScrollTests {
   private static let spinner = Page(.staticText(label: "Loading…"))
   private static let loaded = Page(.button(label: "Continue"))
@@ -90,6 +91,24 @@ struct WaitAndScrollTests {
     #expect(driver.swipes == [Swipe(from: Point(x: 200, y: 240), to: Point(x: 200, y: 560))])
     _ = try await session.scroll(.down, in: screen.root.children[0].ref)
     #expect(driver.swipes.last == Swipe(from: Point(x: 200, y: 270), to: Point(x: 200, y: 230)))
+  }
+
+  @Test func waitsForTheAppToComeToTheForeground() async throws {
+    let driver = LaunchingDriver([.notRunning, .background, .foreground])
+    let session = DeviceSession(appID: "app", driver: driver, pollInterval: .milliseconds(5))
+    try await session.waitUntilForeground(timeout: .seconds(2))
+    #expect(driver.asked == 3)
+    #expect(try await session.appState() == .foreground)
+  }
+
+  @Test func anAppThatStaysInTheBackgroundIsNotRunning() async throws {
+    let session = DeviceSession(
+      appID: "app", driver: LaunchingDriver([.background]), pollInterval: .milliseconds(5))
+    let error = await #expect(throws: CrampetError.self) {
+      try await session.waitUntilForeground(timeout: .milliseconds(50))
+    }
+    #expect(error?.code == .appNotRunning)
+    #expect(error?.message.hasSuffix("it's background") == true)
   }
 }
 
@@ -206,6 +225,35 @@ private final class PagedDriver: ScreenOnlyDriver {
     state.withLock { $0.actions.append("\(action) \(query)") }
     return ActionOutcome(method: .element, resolvedFrame: frame, matches: 1)
   }
+
+  func hideKeyboard(in appID: String) async throws {}
+}
+
+/// Reports its app states in turn, staying on the last; counts how often it's asked.
+private final class LaunchingDriver: ScreenOnlyDriver {
+  private let states: [AppState]
+  private let calls = Mutex(0)
+
+  init(_ states: [AppState]) {
+    self.states = states
+  }
+
+  var asked: Int { calls.withLock { $0 } }
+
+  func appState(of appID: String) async throws -> AppState {
+    calls.withLock { calls in
+      defer { calls += 1 }
+      return states[min(calls, states.count - 1)]
+    }
+  }
+
+  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+    Snapshot(stacking: [], generation: generation)
+  }
+
+  func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)
+    async throws -> ActionOutcome
+  { throw CancellationError() }
 
   func hideKeyboard(in appID: String) async throws {}
 }

@@ -56,7 +56,11 @@ public protocol DeviceLifecycle: Sendable {
   func appLogs(appID: String, on id: DeviceID, since: Date) async throws -> [LogLine]
 
   /// Crash reports of the app on this device since `since`, oldest first. The platform writes
-  /// a report a few seconds after the crash, so a caller that just saw the app die may need to
-  /// ask again.
+  /// a report a few seconds after the crash: a caller that just saw the app die wants
+  /// `crashReport(appID:on:since:)`, which waits for it.
   func crashReports(appID: String, on id: DeviceID, since: Date) async throws -> [CrashReport]
+
+  /// The app's latest crash report since `since`, waiting as long as the platform takes to write
+  /// one; `nil` when none arrives.
+  func crashReport(appID: String, on id: DeviceID, since: Date) async throws -> CrashReport?
 }

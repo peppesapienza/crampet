@@ -26,7 +26,7 @@ final class FlowExecution {
   /// For crash reports: only those written during this run count.
   private let startedAt = Date.now
   private(set) var steps: [StepResult] = []
-  /// The secrets typed or passed to the app so far, by value, so evidence can be redacted
+  /// The secrets typed or passed to the app so far, by name, so evidence can be redacted
   /// (boundary 7).
   private var secrets: [String: String] = [:]
 
@@ -94,18 +94,20 @@ final class FlowExecution {
     async let screenshot = try? lifecycle.screenshot(on: device)
     let latest = await session.latest
     let snapshot = (try? await session.observe()) ?? latest
-    let appState = try? await runner.driver.appState(of: appID)
-    let crash = appState == .notRunning ? await crashReport() : nil
+    let appState = try? await session.appState()
+    let crash =
+      appState == .notRunning
+      ? try? await lifecycle.crashReport(appID: appID, on: device, since: startedAt) : nil
     return await Divergence(
       path: stop.path, flowID: stop.flowID, intent: stop.intent, error: stop.error,
-      snapshot: snapshot?.redacting(secrets), screenshot: screenshot, appState: appState,
+      snapshot: snapshot?.redactingSecrets(secrets), screenshot: screenshot, appState: appState,
       crash: crash)
   }
 
   /// `template` with its variables replaced, remembering the secrets it used.
   private func resolve(_ template: Template, _ variables: Variables) async throws -> String {
     let secrets = try await variables.secrets(in: template)
-    for (name, value) in secrets where !value.isEmpty { self.secrets[value] = name }
+    self.secrets.merge(secrets) { $1 }
     return try variables.resolve(template, secrets: secrets)
   }
 
@@ -114,7 +116,7 @@ final class FlowExecution {
     since start: ContinuousClock.Instant,
     warnings: [StepResult.Warning] = [], error: CrampetError? = nil, evidence: Bool = true
   ) async {
-    let snapshot = evidence ? await session.latest?.redacting(secrets) : nil
+    let snapshot = evidence ? await session.latest?.redactingSecrets(secrets) : nil
     let screenshot =
       evidence && status != .failed && configuration.screenshots == .everyStep
       ? try? await runner.lifecycle.screenshot(on: runner.device) : nil
@@ -123,18 +125,6 @@ final class FlowExecution {
       warnings: warnings, error: error, snapshot: snapshot, screenshot: screenshot)
     steps.append(result)
     events(.stepFinished(result))
-  }
-
-  /// The app's crash report from this run. The platform writes it a few seconds after the crash,
-  /// so this asks for up to 8 s.
-  private func crashReport() async -> CrashReport? {
-    for attempt in 0..<9 {
-      if attempt > 0 { try? await Task.sleep(for: .seconds(1)) }
-      let reports = try? await runner.lifecycle.crashReports(
-        appID: appID, on: runner.device, since: startedAt)
-      if let report = reports?.last { return report }
-    }
-    return nil
   }
 
   // MARK: Steps
@@ -435,16 +425,7 @@ final class FlowExecution {
     }
     try await runner.lifecycle.launch(
       appID, on: runner.device, arguments: arguments, environment: environment)
-
-    let deadline = clock.now + configuration.defaultTimeout
-    while try await runner.driver.appState(of: appID) != .foreground {
-      guard clock.now < deadline else {
-        throw CrampetError(
-          code: .appNotRunning,
-          message: "\(appID) wasn't in the foreground \(configuration.defaultTimeout) after launch")
-      }
-      try await Task.sleep(for: .milliseconds(100))
-    }
+    try await session.waitUntilForeground(timeout: configuration.defaultTimeout)
   }
 
   /// Uninstalls and installs the app again: its data, settings and permissions start fresh.
@@ -555,33 +536,9 @@ extension Snapshot {
   private var appPrompts: [ElementNode] {
     root.preOrder.filter { [.alert, .sheet].contains($0.role) }
   }
-
-  /// With each of `secrets` (values, by the secret's name) shown as `${secrets.NAME}`: a field
-  /// shows what was typed into it unless the app masks it.
-  fileprivate func redacting(_ secrets: [String: String]) -> Snapshot {
-    guard !secrets.isEmpty else { return self }
-    return Snapshot(
-      generation: generation, appID: appID, root: root.redacting(secrets),
-      system: system.map { $0.redacting(secrets) }, screen: screen, takenAt: takenAt)
-  }
 }
 
 extension ElementNode {
-  /// This node and its descendants with each of `secrets` (values, by the secret's name) shown
-  /// as `${secrets.NAME}`.
-  fileprivate func redacting(_ secrets: [String: String]) -> ElementNode {
-    func redact(_ string: String?) -> String? {
-      string.map { string in
-        secrets.reduce(string) { $0.replacing($1.key, with: "${secrets.\($1.value)}") }
-      }
-    }
-    return ElementNode(
-      ref: ref, role: role, nativeType: nativeType, identifier: redact(identifier),
-      label: redact(label), text: redact(text), value: redact(value),
-      placeholder: redact(placeholder), frame: frame, traits: traits,
-      children: children.map { $0.redacting(secrets) })
-  }
-
   /// The text it shows, for `assertText`: its text, else its value (a field's contents), else
   /// its label.
   fileprivate var shownText: String? { text ?? value ?? label }

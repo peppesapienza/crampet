@@ -29,6 +29,7 @@ protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future
   func startVideo(on: DeviceID, to: URL) async throws -> Recording
   func appLogs(appID: String, on: DeviceID, since: Date) async throws -> [LogLine]
   func crashReports(appID: String, on: DeviceID, since: Date) async throws -> [CrashReport]
+  func crashReport(appID: String, on: DeviceID, since: Date) async throws -> CrashReport?   // waits as long as the platform takes to write one (iOS: 8 s)
   // later: capabilities, push, location
 }
 
@@ -67,6 +68,8 @@ actor DeviceSession {                                     // init(appID:driver: 
   func hideKeyboard() async throws -> ActionReport
   func element(_ ref: ElementRef) throws -> ElementNode    // stale ref → INVALID_ARGS; system surface → UNSUPPORTED
   func waitUntil(timeout: Duration, _ condition: (Snapshot) throws -> Bool) async throws -> WaitReport   // held + last screen, which becomes `latest`
+  func appState() async throws -> AppState
+  func waitUntilForeground(timeout: Duration) async throws  // after a launch; polls as waitUntil does; APP_NOT_RUNNING
   func scroll(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws -> ActionReport  // one swipe, then settle; changed == false: at the end
   // later: observe(scope:), fingerprint(of:) for InteractionTrace
 }

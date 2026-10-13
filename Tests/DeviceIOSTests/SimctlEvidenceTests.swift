@@ -185,6 +185,12 @@ struct SimctlEvidenceTests {
         "$ss17_assertionFailure (libswiftCore.dylib)", "? (SampleApp.debug.dylib)",
         "-[UIView _addSubview:] (UIKitCore)",
       ])
+    // One already written comes back without waiting for it.
+    let clock = ContinuousClock()
+    let start = clock.now
+    #expect(
+      try await lifecycle.crashReport(appID: Self.appID, on: Self.device, since: since) == report)
+    #expect(clock.now - start < .seconds(1))
   }
 
   @Test func withoutARuntimeMessageTheReasonIsTheTermination() throws {

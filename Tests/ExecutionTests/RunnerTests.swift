@@ -30,11 +30,12 @@ struct RunnerTests {
     let device = FakeDevice(screens: Self.journey, start: "welcome", appState: .notRunning)
     let events = Mutex<[RunEvent]>([])
 
-    let outcome = try await runner(device).run(flow, variables: Self.variables) { event in
+    let result = try await runner(device).run(
+      flow, on: session(device), variables: Self.variables
+    ) { event in
       events.withLock { $0.append(event) }
     }
 
-    let result = outcome.result
     #expect(result.status == .passed)
     #expect(result.divergence == nil)
     #expect(result.steps.map(\.path.description) == ["s1", "s2", "s3", "s4", "s5", "s6"])
@@ -331,11 +332,11 @@ struct RunnerTests {
       #"- { id: s1, intent: Sign out, tapOn: { selector: { label: "Sign out" } } }"#,
       "- { id: s2, intent: Hide the keyboard, hideKeyboard: {} }")
     let device = FakeDevice(screens: Self.journey, start: "settings")
-    let outcome = try await runner(device, screenshots: .everyStep).run(
-      flow, variables: Self.variables)
-    #expect(outcome.result.steps.allSatisfy { $0.screenshot != nil })
+    let result = try await runner(device, screenshots: .everyStep).run(
+      flow, on: session(device), variables: Self.variables)
+    #expect(result.steps.allSatisfy { $0.screenshot != nil })
     // The fake's Sign out goes nowhere: the tap changed nothing.
-    #expect(outcome.result.steps.first?.warnings == [.noEffect])
+    #expect(result.steps.first?.warnings == [.noEffect])
   }
 
   // MARK: - Helpers
@@ -382,18 +383,23 @@ struct RunnerTests {
   ) -> Runner {
     Runner(
       app: AppUnderTest(appID: "dev.example.app", build: URL(filePath: "/builds/App.app")),
-      device: DeviceID("fake"), lifecycle: device, driver: device, flows: FlowList(flows),
+      device: DeviceID("fake"), lifecycle: device, flows: FlowList(flows),
       configuration: Runner.Configuration(
         defaultTimeout: .seconds(1),
         interruptions: [Interruption(title: Self.rating.title ?? "", press: "Later")],
-        screenshots: screenshots, settleTimeout: .milliseconds(100),
-        pollInterval: .milliseconds(10)))
+        screenshots: screenshots))
+  }
+
+  private func session(_ device: FakeDevice) -> DeviceSession {
+    DeviceSession(
+      appID: "dev.example.app", driver: device, settleTimeout: .milliseconds(100),
+      pollInterval: .milliseconds(10))
   }
 
   private func run(_ flow: Flow, on device: FakeDevice, flows: [Flow] = []) async throws
     -> RunResult
   {
-    try await runner(device, flows: flows).run(flow, variables: Self.variables).result
+    try await runner(device, flows: flows).run(flow, on: session(device), variables: Self.variables)
   }
 }
 

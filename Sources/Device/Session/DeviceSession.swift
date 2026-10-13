@@ -144,19 +144,34 @@ public actor DeviceSession {
     timeout: Duration, _ condition: @Sendable (Snapshot) throws -> Bool
   ) async throws -> WaitReport {
     try await inTurn {
-      let clock = ContinuousClock()
-      let deadline = clock.now + timeout
-      var interval = self.pollInterval
-      while true {
-        let (snapshot, memory) = try await self.takeSnapshot()
-        let held = try condition(snapshot)
-        let now = clock.now
-        if held || now >= deadline {
-          try self.commit(snapshot, memory)
-          return WaitReport(held: held, snapshot: snapshot)
-        }
-        try await Task.sleep(for: min(interval, deadline - now))
-        interval = min(interval * 2, Self.maxPollInterval)
+      let ((snapshot, memory), held) = try await self.poll(timeout: timeout) {
+        let taken = try await self.takeSnapshot()
+        return (taken, try condition(taken.0))
+      }
+      try self.commit(snapshot, memory)
+      return WaitReport(held: held, snapshot: snapshot)
+    }
+  }
+
+  /// Whether the app runs, and in the foreground.
+  public func appState() async throws -> AppState {
+    try await inTurn { try await self.driver.appState(of: self.appID) }
+  }
+
+  /// Polls until the app is in the foreground, as `waitUntil` polls the screen: after a launch,
+  /// which returns before the driver sees the app.
+  ///
+  /// - Throws: `APP_NOT_RUNNING` when it isn't after `timeout`.
+  public func waitUntilForeground(timeout: Duration) async throws {
+    try await inTurn {
+      let (state, held) = try await self.poll(timeout: timeout) {
+        let state = try await self.driver.appState(of: self.appID)
+        return (state, state == .foreground)
+      }
+      guard held else {
+        throw CrampetError(
+          code: .appNotRunning,
+          message: "\(self.appID) isn't in the foreground after \(timeout): it's \(state.rawValue)")
       }
     }
   }
@@ -242,6 +257,24 @@ public actor DeviceSession {
       }
       previous = snapshot
       try await Task.sleep(for: pollInterval)
+    }
+  }
+
+  /// Calls `probe` until it says it's done or `timeout` passes, every `pollInterval` at first and
+  /// backing off to a second; never sleeps past the deadline. The first call is right away.
+  /// Returns the last value and whether it was done.
+  private func poll<Value>(
+    timeout: Duration, _ probe: () async throws -> (Value, done: Bool)
+  ) async throws -> (Value, done: Bool) {
+    let clock = ContinuousClock()
+    let deadline = clock.now + timeout
+    var interval = pollInterval
+    while true {
+      let (value, done) = try await probe()
+      let now = clock.now
+      if done || now >= deadline { return (value, done) }
+      try await Task.sleep(for: min(interval, deadline - now))
+      interval = min(interval * 2, Self.maxPollInterval)
     }
   }
 

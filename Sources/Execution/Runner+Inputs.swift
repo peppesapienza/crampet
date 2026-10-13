@@ -106,21 +106,14 @@ extension Runner {
     /// `crampet.yaml`. The runner knows none itself.
     public let interruptions: [Interruption]
     public let screenshots: Screenshots
-    /// How long the session waits for the screen to settle after an action (D9).
-    public let settleTimeout: Duration
-    /// How often waits look at the screen at first.
-    public let pollInterval: Duration
 
     public init(
       defaultTimeout: Duration = .seconds(10), interruptions: [Interruption] = [],
-      screenshots: Screenshots = .divergence, settleTimeout: Duration = .seconds(3),
-      pollInterval: Duration = .milliseconds(250)
+      screenshots: Screenshots = .divergence
     ) {
       self.defaultTimeout = defaultTimeout
       self.interruptions = interruptions
       self.screenshots = screenshots
-      self.settleTimeout = settleTimeout
-      self.pollInterval = pollInterval
     }
   }
 }

@@ -299,4 +299,8 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
   func crashReports(appID: String, on id: DeviceID, since: Date) async throws -> [CrashReport] {
     state.withLock { $0.crashed.map { [$0] } ?? [] }
   }
+
+  func crashReport(appID: String, on id: DeviceID, since: Date) async throws -> CrashReport? {
+    state.withLock { $0.crashed }
+  }
 }
