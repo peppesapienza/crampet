@@ -15,17 +15,3 @@ public protocol FlowRepository: Sendable {
   ///   `FlowLibrary.saving(_:)`), or the others don't read.
   func save(_ flow: Flow) async throws
 }
-
-extension FlowRepository {
-  /// Every flow, in id order.
-  public func flows() async throws -> [Flow] {
-    try await library().flows
-  }
-
-  /// The flow with this id.
-  ///
-  /// - Throws: `FLOW_INVALID` when there's none, or the flows don't read as a set.
-  public func flow(_ id: FlowID) async throws -> Flow {
-    try await library().flow(id)
-  }
-}

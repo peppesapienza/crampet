@@ -6,9 +6,6 @@ import Foundation
 /// are the source of truth for flow content (docs/02-architecture.md §5), so every call reads them
 /// afresh; a run loads the library once and keeps it.
 public struct FlowFiles: FlowRepository {
-  /// A flow file's name ends with this.
-  static let fileExtension = ".flow.yaml"
-
   /// The project's `.crampet/flows` folder. It may not exist yet: then there are no flows, and
   /// saving creates it.
   public let directory: URL
@@ -36,19 +33,18 @@ public struct FlowFiles: FlowRepository {
 
   /// Each flow file's text, by its path under `directory`.
   private func read() throws -> [String: String] {
-    let manager = FileManager.default
-    guard manager.fileExists(atPath: directory.path(percentEncoded: false)) else { return [:] }
+    let (manager, root) = (FileManager.default, directory.path(percentEncoded: false))
+    guard manager.fileExists(atPath: root) else { return [:] }
     let paths: [String]
     do {
-      paths = try manager.subpathsOfDirectory(atPath: directory.path(percentEncoded: false))
+      paths = try manager.subpathsOfDirectory(atPath: root)
     } catch {
       throw CrampetError(
         code: .internal,
-        message: "Couldn't list the flows in \(directory.path(percentEncoded: false)): "
-          + error.localizedDescription)
+        message: "Couldn't list the flows in \(root): \(error.localizedDescription)")
     }
     var files: [String: String] = [:]
-    for path in paths where path.hasSuffix(Self.fileExtension) {
+    for path in paths where path.hasSuffix(Flow.fileExtension) {
       do {
         files[path] = try String(contentsOf: directory.appending(path: path), encoding: .utf8)
       } catch {

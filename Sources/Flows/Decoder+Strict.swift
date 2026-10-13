@@ -13,16 +13,6 @@ struct AnyKey: CodingKey {
   init?(intValue: Int) { nil }
 }
 
-/// An index into a list.
-struct IndexKey: CodingKey {
-  let intValue: Int?
-  var stringValue: String { "\(intValue ?? 0)" }
-
-  init(_ index: Int) { intValue = index }
-  init?(stringValue: String) { nil }
-  init(intValue: Int) { self.init(intValue) }
-}
-
 extension CaseIterable where Self: CodingKey {
   static var stringValues: [String] { allCases.map(\.stringValue) }
 }

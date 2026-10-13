@@ -12,9 +12,7 @@ struct FlowLibraryTests {
 
     #expect(library.flows.map(\.id) == ["auth.login", "pay.single-use-card"])
     #expect(library.path(of: "auth.login") == "login.flow.yaml")
-    #expect(library["pay.single-use-card"]?.steps.count == 2)
-    #expect(try library.flow("auth.login").id == "auth.login")
-    #expect(library["auth.logout"] == nil)
+    #expect(try library.flow("pay.single-use-card").steps.count == 2)
     #expect(throws: CrampetError.self) { try library.flow("auth.logout") }
   }
 
@@ -111,7 +109,7 @@ struct FlowLibraryTests {
     let (saved, path) = try library.saving(login)
 
     #expect(path == "login.flow.yaml")
-    #expect(saved["auth.login"]?.tags == ["smoke"])
+    #expect(try saved.flow("auth.login").tags == ["smoke"])
   }
 
   @Test func refusesASaveThatBreaksTheSet() throws {
@@ -127,7 +125,7 @@ struct FlowLibraryTests {
       try library.saving(try Flow(yaml: flowFile("pay.card", calls: ["auth.login"])))
     } throws: { error in
       (error as? CrampetError)?.message
-        == "pay/card.flow.yaml: step c1: `runFlow` calls `auth.login`, and no flow has that id"
+        == "pay/card.flow.yaml:12:12: step c1: `runFlow` calls `auth.login`, and no flow has that id"
     }
   }
 

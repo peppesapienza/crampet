@@ -21,8 +21,8 @@ struct FlowFilesTests {
   @Test func hasNoFlowsWithoutAFolder() async throws {
     try await withFolder { folder in
       let files = FlowFiles(directory: folder.appending(path: "flows"))
-      let flows = try await files.flows()
-      #expect(flows.isEmpty)
+      let library = try await files.library()
+      #expect(library.flows.isEmpty)
     }
   }
 
@@ -58,7 +58,7 @@ struct FlowFilesTests {
 
       let path = folder.appending(path: "flows/auth/login.flow.yaml")
       let text = try String(contentsOf: path, encoding: .utf8)
-      let saved = try await files.flow("auth.login")
+      let saved = try await files.library().flow("auth.login")
       #expect(text == login.yaml)
       #expect(saved == login)
 

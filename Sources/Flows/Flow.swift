@@ -9,6 +9,8 @@ import CrampetPrimitives
 public struct Flow: Hashable, Sendable {
   /// The format version this Crampet reads and writes. `0` is unstable (D17).
   public static let formatVersion = 0
+  /// How a flow file's name ends: `.crampet/flows/**/<name>.flow.yaml`.
+  public static let fileExtension = ".flow.yaml"
 
   public let id: FlowID
   public let name: String
