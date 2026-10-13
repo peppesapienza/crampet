@@ -4,7 +4,7 @@ Describe a user journey in plain English. Crampet explores your iOS app on a sim
 and turns it into a deterministic e2e test. When a test breaks, it works out why and proposes a verified fix.
 
 > Status: early development. The design is done and the monorepo is scaffolded (everything builds); nothing is usable yet. See [docs/](docs/README.md) for the architecture and
-> [docs/10-roadmap.md](docs/10-roadmap.md) for what comes next.
+> the [project board](https://github.com/users/peppesapienza/projects/3) for what comes next.
 
 - Native macOS app + `crampet` CLI, written in Swift
 - Own XCUITest-based driver for the iOS Simulator (Android planned)

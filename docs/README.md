@@ -11,7 +11,7 @@ Start with [../AGENTS.md](../AGENTS.md) for the summary, boundaries and conventi
 7. [Healing](07-healing.md): triage, heal pipeline, invariants, policy
 8. [Interfaces](08-interfaces.md): driver HTTP API, MCP surface, engine Swift API, CLI
 9. [macOS app](09-macos-app.md): app structure, screens, distribution
-10. [Roadmap](10-roadmap.md): milestones M0–M7
+10. [Roadmap](10-roadmap.md): milestones M0–M7 (tasks: [project board](https://github.com/users/peppesapienza/projects/3))
 11. [Decisions](11-decisions.md): owner decisions + remaining open questions
 12. [References](12-references.md): Claude Code, prior art, Android, Maestro facts
 - [ADRs](adr/README.md)

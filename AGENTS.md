@@ -30,9 +30,13 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
     an in-app alert ("Delete card?").
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- Next step: the rest of milestone **M1** in [docs/10-roadmap.md](docs/10-roadmap.md): repo hygiene and CI, `Execution`
-  (`Runner`, `SelectorMatcher`), `Projects`, `Persistence`, `Secrets`, `Engine` run sessions and the CLI
-  (`doctor | init | inspect | build | run`). Exit: hand-written fixture flows run green 20/20 from the CLI.
+- Next step: the rest of milestone **M1**. Work is tracked as GitHub issues, not in the docs: pick from the
+  [M1 milestone](https://github.com/peppesapienza/crampet/milestone/1) or the "Ready" column of the
+  [project board](https://github.com/users/peppesapienza/projects/3) (`gh issue list --milestone "M1 — Core skeleton, deterministic runner, CLI"`).
+  Exit: hand-written fixture flows run green 20/20 from the CLI.
+- Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
+  issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
+  and ADRs.
 
 ## Architecture in one paragraph
 
@@ -203,7 +207,7 @@ Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing ide
 | [07-healing](docs/07-healing.md) | Touching triage/heal/proposal logic |
 | [08-interfaces](docs/08-interfaces.md) | Touching driver HTTP API, MCP tools, engine API, CLI |
 | [09-macos-app](docs/09-macos-app.md) | Touching the SwiftUI app |
-| [10-roadmap](docs/10-roadmap.md) | Picking up the next piece of work |
+| [10-roadmap](docs/10-roadmap.md) | Milestone goals and exit criteria (tasks live in [GitHub issues](https://github.com/users/peppesapienza/projects/3)) |
 | [11-decisions](docs/11-decisions.md) | Before making a call that belongs to the owner |
 | [12-references](docs/12-references.md) | External tools, prior art, verified facts |
 | [adr/](docs/adr/README.md) | Why things are the way they are |
