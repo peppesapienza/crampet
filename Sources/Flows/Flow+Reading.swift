@@ -11,6 +11,12 @@ extension Flow {
   /// - Parameter source: The file's path, for error messages.
   /// - Throws: `FLOW_INVALID`.
   public init(yaml: String, source: String? = nil) throws {
+    self = try Self.read(yaml: yaml, source: source).flow
+  }
+
+  /// `init(yaml:source:)`, also returning the file's node tree, to locate problems found later
+  /// (`unresolvedCalls`).
+  static func read(yaml: String, source: String?) throws -> (flow: Flow, root: Node) {
     let root: Node
     do {
       guard let node = try Yams.compose(yaml: yaml) else {
@@ -21,13 +27,39 @@ extension Flow {
       throw ReadError(error).crampetError(in: nil, source: source)
     }
     do {
-      self = try YAMLDecoder().decode(Flow.self, from: root)
+      return (try YAMLDecoder().decode(Flow.self, from: root), root)
     } catch let error as ReadError {
       throw error.crampetError(in: root, source: source)
     } catch let error as DecodingError {
       throw ReadError(error).crampetError(in: root, source: source)
     }
   }
+
+  /// A `FLOW_INVALID` for each `runFlow` step calling an id that `exists` rejects, located in the
+  /// file's node tree `root` (from `read(yaml:source:)`) as a reading error is.
+  func unresolvedCalls(
+    in root: Node, source: String, exists: (FlowID) -> Bool
+  ) -> [CrampetError] {
+    steps.enumerated().compactMap { index, step in
+      guard case .runFlow(let call) = step.action, !exists(call.ref) else { return nil }
+      let path: [any CodingKey] = [
+        CodingKeys.steps, IndexKey(index), Step.Action.Kind.runFlow, Step.RunFlow.CodingKeys.ref,
+      ]
+      return ReadError(at: path, "`runFlow` calls `\(call.ref)`, and no flow has that id")
+        .crampetError(in: root, source: source)
+    }
+  }
+}
+
+/// An index into a list, in a coding path.
+private struct IndexKey: CodingKey {
+  let index: Int
+  var intValue: Int? { index }
+  var stringValue: String { "\(index)" }
+
+  init(_ index: Int) { self.index = index }
+  init?(stringValue: String) { nil }
+  init(intValue: Int) { self.init(intValue) }
 }
 
 // MARK: - Errors

@@ -184,4 +184,7 @@ crampet export <flow-id> --maestro [--platform ios] [--out f]
 crampet mcp                                        # stdio MCP server exposing device tools
 ```
 
+`run` selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either); an unknown id
+or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).
+
 Exit codes: `0` ok, `1` test failures, `2` environment/config error, `3` passed after auto-heal (changes pending).

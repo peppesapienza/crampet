@@ -16,11 +16,13 @@ public struct AppUnderTest: Sendable, Hashable {
   }
 }
 
-/// Where `runFlow` finds the flows it calls. The project's flow repository implements it.
+/// Where `runFlow` finds the flows it calls: the project's `FlowLibrary`, loaded once per run.
 public protocol FlowSource: Sendable {
   /// - Throws: `FLOW_INVALID` when there's no flow with `id`.
   func flow(_ id: FlowID) async throws -> Flow
 }
+
+extension FlowLibrary: FlowSource {}
 
 /// The values of a flow's `${…}` (docs/04-flow-format.md, Variables): `vars` from the environment
 /// file and `--var`, the run's built-ins, and secrets, fetched only when a step types one.
