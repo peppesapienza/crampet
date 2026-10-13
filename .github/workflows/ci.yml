@@ -1,9 +1,15 @@
 name: CI
 
+# Docs-only changes can't break the build, so they don't spend macOS minutes.
 on:
   pull_request:
+    paths-ignore: &docs
+      - "docs/**"
+      - "**.md"
+      - LICENSE
   push:
     branches: [main]
+    paths-ignore: *docs
 
 permissions:
   contents: read
@@ -25,6 +31,18 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+
+      # Keyed on the resolved dependencies: they dominate a cold build, and our own sources are
+      # rebuilt either way. Saved once per key (a hit is never re-saved); PRs fall back to main's.
+      - name: Restore build cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .build
+            ~/Library/Developer/Xcode/DerivedData
+          key: macos-xcode27-${{ hashFiles('Package.swift', 'Package.resolved', 'apps/**/Package.resolved', 'drivers/**/Package.resolved') }}
+          restore-keys: macos-xcode27-
 
       - name: Format lint
         run: >
@@ -52,6 +70,15 @@ jobs:
           xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp
           -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
+      - name: Save build cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            .build
+            ~/Library/Developer/Xcode/DerivedData
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
   # Hard boundary 10: the domain contexts, the published language and the primitives stay
   # Linux-buildable. The adapters and Engine are Apple-only and are not built here.
   linux:
@@ -64,5 +91,20 @@ jobs:
       - name: Only allowed imports
         run: scripts/check-linux-imports.sh
 
+      - name: Restore build cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .build
+          key: linux-swift6.4-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: linux-swift6.4-
+
       - name: Build Linux-safe modules
         run: scripts/build-linux-modules.sh
+
+      - name: Save build cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
