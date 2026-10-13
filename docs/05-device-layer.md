@@ -71,7 +71,8 @@ actor DeviceSession {                                     // init(appID:driver: 
   func appState() async throws -> AppState
   func waitUntilForeground(timeout: Duration) async throws  // after a launch; polls as waitUntil does; APP_NOT_RUNNING
   func scroll(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws -> ActionReport  // one swipe, then settle; changed == false: at the end
-  // later: observe(scope:), fingerprint(of:) for InteractionTrace
+  func fingerprint(of ref: ElementRef) throws -> ElementFingerprint   // latest screen, system surfaces too (§1.2)
+  // later: observe(scope:)
 }
 
 /// Execution context (not Device): selectors are a Flows concept.
@@ -164,6 +165,43 @@ So every element action goes through these steps:
    input to triage.
 
 Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()` → `UiObject2.click()`.
+
+### 1.2 Element fingerprints
+
+An `ElementFingerprint` records what an element is and where it sits, in selector vocabulary. `InteractionTrace` (M2)
+keeps one for the target of every tool call, and synthesis picks selectors from it ([06 §1](06-agents.md#1-roles)).
+`Snapshot.fingerprint(of: ref)` builds one (`nil` for a ref that isn't in the snapshot). `DeviceSession.fingerprint(of:)`
+does the same against the latest screen, with `element(_:)`'s stale-ref errors; it also accepts system surfaces,
+because describing an element isn't acting on it.
+
+```swift
+struct ElementFingerprint: Codable, Hashable {
+  let role: Role
+  let identifier: String?; let label: String?; let text: String?; let value: String?
+  let frame: Rect                    // points, exactly as captured
+  let isSystem: Bool                 // on an alert, prompt or keyboard drawn by the system
+  let ancestry: [Ancestor]           // nearest first, below the application (or up to a system surface's root)
+  struct Ancestor { let role: Role; let identifier: String?; let label: String?; let text: String? }
+}
+```
+
+What's in it and why (D33):
+- **The same element on an unchanged screen gives an equal fingerprint.** It holds only what describes the element on
+  screen: no ref, generation or time. It also leaves out what changes between two snapshots of one screen (traits:
+  focus, selection) and what a selector can't name (`nativeType`, `placeholder`).
+- **Look-alikes differ.** Ancestry tells apart the "Edit" button of each card, and the frame tells apart two rows with
+  the same text in one list. Every ancestor is kept, unnamed containers too, so nothing is lost before synthesis
+  chooses an anchor. An element nested in its twin (D21) counts once: the outer twin isn't its ancestor.
+- **Equality is exact.** The frame isn't bucketed, so a scroll or the keyboard makes a new fingerprint. A grid would
+  flip elements that sit on a bucket edge and would lose the position a `point` selector needs. Whether an element
+  that moved is still "the same" is up to the consumer, as `SessionRefs` decides with its 24 pt drift.
+- **No hash.** Swift's `Hasher` is seeded per process and CryptoKit isn't on Linux (the same reasons as D23). A
+  `Codable` value is stored as it is and compared field by field.
+- **No ambiguity counts.** Device would count exact matches, but selectors normalise strings (D16) and count a twin
+  once (D21). So synthesis checks a candidate selector's uniqueness against the trace's snapshot with selector
+  semantics, rather than trusting a count from Device.
+- Strings are the snapshot's. Fingerprint a snapshot from `redactingSecrets` when a secret may have been typed
+  (boundary 7). The session doesn't know the secrets, so `AgentTools` redacts.
 
 ## 2. iOS lifecycle via `simctl` (no driver needed)
 
