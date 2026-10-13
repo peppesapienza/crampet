@@ -19,7 +19,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Toolchain
         run: |
@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 30
     container: swift:6.4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Only allowed imports
         run: scripts/check-linux-imports.sh
