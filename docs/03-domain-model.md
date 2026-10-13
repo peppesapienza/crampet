@@ -93,8 +93,10 @@ protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> 
 
 Flow IR types (`Flow`, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch`) are specified in
 [04-flow-format](04-flow-format.md). They are `Decodable` (from the flow file, strictly) but not `Encodable`: the
-canonical writer writes them. The context also owns the YAML codec, the canonical writer, the Maestro exporter and the
-`FlowRepository` port (implemented in `Persistence`).
+canonical writer writes them. The context also owns the YAML codec, the canonical writer, the Maestro exporter,
+`FlowLibrary` (a project's flows, checked as a set: unique ids, every `runFlow` resolves; D32) and the `FlowRepository`
+port (`library()`, `save(_:)`; implemented by `FlowFiles` in `Persistence`). See
+[04 The project's flows](04-flow-format.md#the-projects-flows).
 
 ## Device (platform-neutral)
 

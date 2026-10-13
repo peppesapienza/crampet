@@ -28,6 +28,15 @@ extension Flow {
       throw ReadError(error).crampetError(in: root, source: source)
     }
   }
+
+  /// A `FLOW_INVALID` about the value at `path` in the flow file `yaml`, located as a reading
+  /// error is: for problems found after reading, such as a `runFlow` calling a missing flow.
+  static func error(
+    _ message: String, at path: [any CodingKey], in yaml: String, source: String?
+  ) -> CrampetError {
+    let root = try? Yams.compose(yaml: yaml)
+    return ReadError(at: path, message).crampetError(in: root, source: source)
+  }
 }
 
 // MARK: - Errors

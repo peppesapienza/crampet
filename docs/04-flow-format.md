@@ -22,7 +22,9 @@ Design goals:
 Why our own format instead of Maestro YAML: [ADR-0003](adr/0003-own-flow-ir-maestro-export.md).
 
 In code: the `Flows` module (`Flow(yaml:source:)` reads, `flow.yaml` writes canonically);
-`Step`, `Step.Action`, `ElementSelector` (not `Selector`, which Objective-C already defines), `Template`.
+`Step`, `Step.Action`, `ElementSelector` (not `Selector`, which Objective-C already defines), `Template`; a
+project's flows as a set are a `FlowLibrary`, loaded and saved through the `FlowRepository` port
+(see [The project's flows](#the-projects-flows)).
 
 ## Example
 
@@ -269,6 +271,23 @@ v1 supports HTTP only. Scripts are deliberately excluded.
   `CodingKeys`, so the two can't disagree.
 - **`crampet: 0` is unstable**: the format may change between Crampet releases, and an older file may need editing.
   From `1` on, breaking changes bump the major, and Crampet upgrades older files through the canonical writer.
+
+## The project's flows
+
+A project's flows are every `*.flow.yaml` file under `.crampet/flows/`, at any depth. In code, the `FlowRepository`
+port (Flows) loads them as a `FlowLibrary` and saves one; `FlowFiles` (Persistence) implements it on disk.
+- **A flow's identity is its `id`, not its file** (D31). A file can be anywhere; moving it changes nothing. A new flow
+  is saved at the path its id implies (`auth.login` → `auth/login.flow.yaml`, `FlowID.filePath`), an existing one over
+  its own file. Saving refuses when that path holds another flow.
+- **They're loaded and checked as a set** (D32). Loading fails with `FLOW_INVALID` when any file doesn't read (with its
+  file, line and step id), two files have the same id, or a `runFlow` calls an id no flow has (with the file, line
+  and step of the call). Every problem is in the one error, so a CI run lists them all. Saving checks the set with the
+  new flow first, and writes nothing if it doesn't hold.
+- **A run uses the library it loaded**: `FlowLibrary` is the runner's `FlowSource`, so the flows a run calls don't change
+  under it.
+- **Selection** (`crampet run --flow … --tag …`, `FlowLibrary.selecting(ids:tags:)`): the flows whose id is one of the
+  `--flow`s or that have one of the `--tag`s, in id order; every flow when neither is given. An id or a tag no flow has
+  is `INVALID_ARGS`, so a typo can't quietly run fewer flows.
 
 ## Canonical form
 `flow.yaml` writes every flow the same way, so reading a file and writing it back changes nothing once it's canonical,
