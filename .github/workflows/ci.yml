@@ -34,11 +34,6 @@ jobs:
 
       # Keyed on the resolved dependencies: they dominate a cold build, and our own sources are
       # rebuilt either way. Saved once per key (a hit is never re-saved); PRs fall back to main's.
-      - name: Cache key inputs
-        run: |
-          shasum Package.swift Package.resolved apps/macos/Crampet.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved drivers/ios/CrampetDriver.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-          find apps drivers -name Package.resolved
-
       - name: Restore build cache
         id: cache
         uses: actions/cache/restore@v6
