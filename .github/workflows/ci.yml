@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Everything: the package, the macOS app, the iOS driver and the fixture app.
+  # The package needs macOS 27 (Package.swift, apps/macos), hence the Xcode 27 runner image.
+  macos:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Format lint
+        run: >
+          swift format lint -r --strict
+          Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+
+      - name: Build package
+        run: swift build
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Build macOS app
+        run: >
+          xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet
+          -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build iOS driver
+        run: >
+          xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing
+
+      - name: Build fixture app
+        run: >
+          xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+  # Hard boundary 10: the domain contexts, the published language and the primitives stay
+  # Linux-buildable. The adapters and Engine are Apple-only and are not built here.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Only allowed imports
+        run: scripts/check-linux-imports.sh
+
+      - name: Build Linux-safe modules
+        run: scripts/build-linux-modules.sh

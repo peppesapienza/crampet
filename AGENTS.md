@@ -194,6 +194,16 @@ swift format lint -r --strict Package.swift Sources Tests apps/macos/Crampet dri
 
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).
 
+CI (`.github/workflows/ci.yml`, on PRs and pushes to `main`) runs everything above on the `xcode-27` runner, plus a Linux
+job that builds the Linux-safe modules in a `swift:6.4` container (boundary 10). Run the Linux checks locally with:
+
+```bash
+scripts/check-linux-imports.sh      # allow-list of imports in the Linux-safe modules
+scripts/build-linux-modules.sh      # needs Linux: docker run --rm -v "$PWD":/src -w /src swift:6.4 scripts/build-linux-modules.sh
+```
+
+The module list lives in `scripts/linux-modules.sh`; add a context there when it must stay Linux-buildable. E2E tests are not run in CI.
+
 ## Docs index
 
 | Doc | Read when |
