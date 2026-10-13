@@ -19,13 +19,12 @@ extension ElementSelector: Decodable {
 
   public init(from decoder: any Decoder) throws {
     let fields = try decoder.strictContainer(
-      keyedBy: CodingKeys.self, "a selector", also: Relation.Kind.stringValues)
-    let relationFields = try decoder.container(keyedBy: Relation.Kind.self)
-    let relations = try Relation.Kind.allCases.compactMap { kind in
-      try relationFields.decodeIfPresent(ElementSelector.self, forKey: kind).map {
-        Relation(kind, $0)
-      }
-    }
+      keyedBy: CodingKeys.self, "a selector", also: Relation.stringValues)
+    let relationFields = try decoder.container(keyedBy: Relation.self)
+    let relations = try Dictionary(
+      uniqueKeysWithValues: relationFields.allKeys.map {
+        ($0, try relationFields.decode(ElementSelector.self, forKey: $0))
+      })
     let point = try fields.contains(.point) ? Self.point(in: fields) : nil
     let identifier = try fields.decodeIfPresent(TextMatch.self, forKey: .id)
     let role = try fields.decodeKeywordIfPresent(Role.self, forKey: .role, "role")

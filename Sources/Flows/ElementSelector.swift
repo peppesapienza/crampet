@@ -16,9 +16,8 @@ public struct ElementSelector: Hashable, Sendable {
   public let value: TextMatch?
   /// Which match to take, counting from 0 in tree order, when the other keys match several.
   public let index: Int?
-  /// Where the element is relative to others, in `Relation.Kind` order (the order the flow format
-  /// writes them), so equal selectors compare equal however they were built.
-  public let relations: [Relation]
+  /// Where the element is relative to others: at most one selector per relation.
+  public let relations: [Relation: ElementSelector]
   /// Normalised screen coordinates (0…1). Grade F, and never combined with other keys.
   public let point: Point?
 
@@ -27,7 +26,7 @@ public struct ElementSelector: Hashable, Sendable {
   public init(
     identifier: TextMatch? = nil, role: Role? = nil, label: TextMatch? = nil,
     text: TextMatch? = nil, value: TextMatch? = nil, index: Int? = nil,
-    relations: [Relation] = [], point: Point? = nil
+    relations: [Relation: ElementSelector] = [:], point: Point? = nil
   ) throws {
     self.identifier = identifier
     self.role = role
@@ -35,7 +34,7 @@ public struct ElementSelector: Hashable, Sendable {
     self.text = text
     self.value = value
     self.index = index
-    self.relations = relations.sorted { $0.kind.order < $1.kind.order }
+    self.relations = relations
     self.point = point
 
     if let point {
@@ -56,9 +55,6 @@ public struct ElementSelector: Hashable, Sendable {
     if textMatches.contains(where: \.containsSecret) {
       throw CrampetError.flowInvalid(
         "A selector can't use ${secrets.…}", hint: "Selectors are logged and shown in reviews")
-    }
-    if let duplicate = relations.map(\.kind).firstDuplicate {
-      throw CrampetError.flowInvalid("A selector can have `\(duplicate.rawValue)` only once")
     }
   }
 
@@ -121,35 +117,16 @@ extension ElementSelector {
     }
   }
 
-  /// Where an element is relative to another, itself found by a selector.
-  public struct Relation: Hashable, Sendable {
-    /// The raw value is its key in a selector.
-    public enum Kind: String, CaseIterable, Sendable, CodingKey {
-      /// Inside an element matching the selector.
-      case childOf
-      /// Has a descendant matching the selector.
-      case containsChild
-      /// Entirely below an element matching the selector.
-      case below
-      /// Entirely above an element matching the selector.
-      case above
-
-      var order: Int { Self.allCases.firstIndex(of: self)! }
-    }
-
-    public let kind: Kind
-    public let selector: ElementSelector
-
-    public init(_ kind: Kind, _ selector: ElementSelector) {
-      self.kind = kind
-      self.selector = selector
-    }
-
-    public static func childOf(_ selector: ElementSelector) -> Self { Self(.childOf, selector) }
-    public static func containsChild(_ selector: ElementSelector) -> Self {
-      Self(.containsChild, selector)
-    }
-    public static func below(_ selector: ElementSelector) -> Self { Self(.below, selector) }
-    public static func above(_ selector: ElementSelector) -> Self { Self(.above, selector) }
+  /// Where an element is relative to another, itself found by a selector (D24). The raw value is
+  /// its key in a selector, and the cases are in the order the flow format writes them.
+  public enum Relation: String, CaseIterable, Sendable, CodingKey {
+    /// Inside an element matching the selector.
+    case childOf
+    /// Has a descendant matching the selector.
+    case containsChild
+    /// Entirely below an element matching the selector.
+    case below
+    /// Entirely above an element matching the selector.
+    case above
   }
 }

@@ -42,9 +42,6 @@ extension Step {
       }
     }
 
-    /// The action's key in a flow file.
-    public var name: String { kind.rawValue }
-
     /// Checks the app's state rather than changing it. Heals may not weaken these (boundary 6).
     public var isAssertion: Bool {
       switch self {

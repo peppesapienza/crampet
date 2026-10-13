@@ -55,7 +55,7 @@ public struct Step: Hashable, Sendable {
       }
       guard action.waits else {
         throw CrampetError.flowInvalid(
-          "`\(action.name)` doesn't wait, so it can't have `timeoutMs`")
+          "`\(action.kind.rawValue)` doesn't wait, so it can't have `timeoutMs`")
       }
     }
     if isOptional {

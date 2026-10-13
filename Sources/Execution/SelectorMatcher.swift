@@ -73,8 +73,8 @@ public struct SelectorMatcher: Sendable {
 
   private func matches(_ selector: ElementSelector, among elements: [Located]) throws -> [Located] {
     var found = try elements.filter { try selector.accepts($0.node, variables: variables) }
-    for relation in selector.relations {
-      let anchors = try matches(relation.selector, among: elements)
+    for (relation, anchor) in selector.relations {
+      let anchors = try matches(anchor, among: elements)
       found = found.filter { relation.holds(for: $0, anchors: anchors) }
     }
     guard let index = selector.index else { return found }
@@ -160,7 +160,7 @@ extension ElementSelector.Relation {
   /// mean entirely: no vertical overlap.
   fileprivate func holds(for element: Located, anchors: [Located]) -> Bool {
     anchors.contains { anchor in
-      switch kind {
+      switch self {
       case .childOf: element.ancestors.contains(anchor.node.ref)
       case .containsChild: anchor.ancestors.contains(element.node.ref)
       case .below: element.node.frame.y >= anchor.node.frame.maxY

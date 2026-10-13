@@ -101,16 +101,16 @@ struct SelectorMatcherTests {
           N(.cell, children: [N(.staticText, text: "Card B")]),
         ]),
       N(.button, label: "Edit"))
-    let editInACell = try ElementSelector(label: "Edit", relations: [.childOf(.init(role: .cell))])
+    let editInACell = try ElementSelector(label: "Edit", relations: [.childOf: .init(role: .cell)])
     #expect(try ref(of: editInACell, in: screen) == "e5")
     let editInTheList = try ElementSelector(
-      label: "Edit", relations: [.childOf(.init(identifier: "pay.list"))])
+      label: "Edit", relations: [.childOf: .init(identifier: "pay.list")])
     #expect(try ref(of: editInTheList, in: screen) == "e5")
     let cardB = try ElementSelector(
-      role: .cell, relations: [.containsChild(.init(text: "Card B"))])
+      role: .cell, relations: [.containsChild: .init(text: "Card B")])
     #expect(try ref(of: cardB, in: screen) == "e6")
     let cellsWithText = try ElementSelector(
-      role: .cell, relations: [.containsChild(.init(role: .staticText))])
+      role: .cell, relations: [.containsChild: .init(role: .staticText)])
     #expect(try refs(of: cellsWithText, in: screen) == ["e3", "e6"])
   }
 
@@ -118,7 +118,7 @@ struct SelectorMatcherTests {
     let screen = Screen(
       N(.cell, children: [N(.button, label: "Edit")]),
       N(.cell, children: [N(.button, label: "Edit")]))
-    let editInACell = try ElementSelector(label: "Edit", relations: [.childOf(.init(role: .cell))])
+    let editInACell = try ElementSelector(label: "Edit", relations: [.childOf: .init(role: .cell)])
     #expect(try refs(of: editInACell, in: screen) == ["e3", "e5"])
   }
 
@@ -129,14 +129,14 @@ struct SelectorMatcherTests {
       N(.staticText, text: "Password", frame: Rect(x: 0, y: 170, width: 300, height: 20)),
       N(.textField, frame: Rect(x: 0, y: 190, width: 300, height: 44)),
       N(.staticText, text: "Overlapping", frame: Rect(x: 0, y: 110, width: 300, height: 20)))
-    let field = { (relation: ElementSelector.Relation) in
-      try ElementSelector(role: .textField, relations: [relation])
+    let field = { (relation: ElementSelector.Relation, anchor: ElementSelector) in
+      try ElementSelector(role: .textField, relations: [relation: anchor])
     }
-    #expect(try refs(of: field(.below(.init(text: "Email"))), in: screen) == ["e3", "e5"])
-    #expect(try ref(of: field(.below(.init(text: "Password"))), in: screen) == "e5")
-    #expect(try ref(of: field(.above(.init(text: "Password"))), in: screen) == "e3")
+    #expect(try refs(of: field(.below, .init(text: "Email")), in: screen) == ["e3", "e5"])
+    #expect(try ref(of: field(.below, .init(text: "Password")), in: screen) == "e5")
+    #expect(try ref(of: field(.above, .init(text: "Password")), in: screen) == "e3")
     let belowOverlapping = try ElementSelector(
-      text: "Email", relations: [.below(.init(text: "Overlapping"))])
+      text: "Email", relations: [.below: .init(text: "Overlapping")])
     #expect(try match(belowOverlapping, in: screen) == .none)
   }
 

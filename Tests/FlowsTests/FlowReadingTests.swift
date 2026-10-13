@@ -112,9 +112,9 @@ struct FlowReadingTests {
     #expect(flow.preconditions.permissions == [.notifications: .denied, .camera: .granted])
     #expect(flow.preconditions.launchApp == (try AppLaunch()))
     #expect(
-      flow.steps.map(\.action.name) == [
-        "launchApp", "inputText", "hideKeyboard", "scrollUntilVisible", "waitFor",
-        "assertNotVisible", "assertText", "handleAlert", "runFlow",
+      flow.steps.map(\.action.kind) == [
+        .launchApp, .inputText, .hideKeyboard, .scrollUntilVisible, .waitFor, .assertNotVisible,
+        .assertText, .handleAlert, .runFlow,
       ])
     #expect(flow[step: "spinner"]?.timeout == .seconds(20))
     #expect(flow[step: "delete"]?.action == .handleAlert(.tap("Delete")))
@@ -126,7 +126,7 @@ struct FlowReadingTests {
     if case .scrollUntilVisible(let scroll) = flow[step: "scroll"]?.action {
       #expect(scroll.direction == .up)
       #expect(scroll.maxScrolls == 30)
-      #expect(scroll.target.selector.relations.map(\.kind) == [.childOf])
+      #expect(Array(scroll.target.selector.relations.keys) == [.childOf])
       #expect(scroll.target.selector.grade == .c)
     } else {
       Issue.record("scroll isn't scrollUntilVisible")
@@ -157,6 +157,7 @@ struct FlowReadingTests {
     (minimal(selector: "{ role: buton }"), "flow:9:32: step s1: `buton` isn't a role"),
     (minimal(extra: "optional: yes"), "step s1: Expected `true` or `false`, found `yes`"),
     (minimal(selector: "\"welcome\""), "step s1: Expected a mapping for a selector, found text"),
+    (minimal(selector: "~"), "step s1: Expected a mapping for a selector, found nothing"),
     // Invariants
     (minimal(selector: "{}"), "step s1: A selector needs at least one key"),
     (minimal(selector: "{ point: { x: 0.5, y: 2 } }"), "`point` is normalised"),

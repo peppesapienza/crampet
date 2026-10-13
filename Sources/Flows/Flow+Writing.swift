@@ -172,8 +172,10 @@ private struct FlowWriter {
     if let text = selector.text { pairs.append((SelectorKey.text, textMatch(text))) }
     if let value = selector.value { pairs.append((SelectorKey.value, textMatch(value))) }
     if let index = selector.index { pairs.append((SelectorKey.index, "\(index)")) }
-    for relation in selector.relations {
-      pairs.append((relation.kind, self.selector(relation.selector)))
+    for relation in ElementSelector.Relation.allCases {
+      if let anchor = selector.relations[relation] {
+        pairs.append((relation, self.selector(anchor)))
+      }
     }
     return map(pairs)
   }

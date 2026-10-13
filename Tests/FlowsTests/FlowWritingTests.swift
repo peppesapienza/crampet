@@ -71,8 +71,8 @@ struct FlowWritingTests {
                 try ElementSelector(
                   role: .cell, index: 2,
                   relations: [
-                    .below(try ElementSelector(text: .contains(Template("Cards")))),
-                    .childOf(try ElementSelector(identifier: .equals(Template("pay.list")))),
+                    .below: try ElementSelector(text: .contains(Template("Cards"))),
+                    .childOf: try ElementSelector(identifier: .equals(Template("pay.list"))),
                   ])), direction: .left, maxScrolls: 3))),
         try Step(
           id: "s2", intent: "Tap it",

@@ -16,9 +16,9 @@ struct ElementSelectorGradeTests {
       (try ElementSelector(role: .button, label: Self.text("Continue")), .b),
       (try ElementSelector(role: .cell, text: Self.text("Row")), .b),
       (try ElementSelector(label: Self.text("Continue")), .c),
-      (try ElementSelector(text: Self.text("Row"), relations: [.childOf(child)]), .c),
+      (try ElementSelector(text: Self.text("Row"), relations: [.childOf: child]), .c),
       (try ElementSelector(value: Self.text("On")), .c),
-      (try ElementSelector(role: .cell, index: 2, relations: [.childOf(child)]), .d),
+      (try ElementSelector(role: .cell, index: 2, relations: [.childOf: child]), .d),
       (try ElementSelector(role: .button), .d),
       (try ElementSelector(identifier: Self.text("a"), index: 1), .d),
       (try ElementSelector(point: Point(x: 0.1, y: 0.9)), .f),
@@ -32,13 +32,6 @@ struct ElementSelectorGradeTests {
       #expect(selector.grade == grade, "\(selector)")
     }
     #expect(ElementSelector.Grade.a < .b && ElementSelector.Grade.d < .f)
-  }
-
-  @Test func refusesRepeatedRelations() {
-    #expect(throws: CrampetError.self) {
-      let list = try ElementSelector(identifier: Self.text("list"))
-      _ = try ElementSelector(role: .cell, relations: [.childOf(list), .childOf(list)])
-    }
   }
 }
 
