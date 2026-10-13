@@ -126,12 +126,12 @@ struct Snapshot {                   // + agentView(): the compact text tree agen
   let screen: Size; let takenAt: Date
 }                                   // screenshot: ArtifactRef? comes with DeviceSession (M1)
 
-struct ElementFingerprint {         // captured at action time; basis for selector synthesis
+struct ElementFingerprint {         // captured at action time; basis for selector synthesis (05 §1.2, D33)
   let role: Role; let identifier: String?; let label: String?; let text: String?; let value: String?
-  let frame: Rect
-  let ancestry: [AncestorSummary]   // for childOf/containsChild
-  let siblingsWithSameLabel: Int    // ambiguity signal
-}
+  let frame: Rect                   // exact, as captured
+  let isSystem: Bool
+  let ancestry: [Ancestor]          // nearest first, below the application; for childOf/containsChild
+}                                   // equal ⇔ the same element on an unchanged screen; no ambiguity counts
 
 struct InteractionTrace {           // append-only; recorded by AgentTools, read by Authoring and Healing
   var entries: [Entry]
