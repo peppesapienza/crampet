@@ -1,0 +1,8 @@
+crampet: 0
+targets:
+  ios:
+    project: SampleApp.xcodeproj
+    scheme: SampleApp
+    bundleId: dev.crampet.fixtures.sampleapp
+device:
+  ios: { model: iPhone 17 }

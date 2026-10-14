@@ -267,7 +267,8 @@ v1 supports HTTP only. Scripts are deliberately excluded.
 - **Read by the schema.** A value is read as the kind its key expects, so `yes` is the text "yes" where text is
   expected. Flags are `true` or `false` only; whole numbers are YAML integers.
 - **Each IR type reads itself** through its `Decodable` conformance; `Flow(yaml:)` decodes Yams' node tree and turns
-  an error's coding path into the file, line, column and step id. The canonical writer spells keys with the same
+  an error's coding path into the file, line, column and step id, with the shared `YAML` module that also reads
+  `crampet.yaml` ([ADR-0013](adr/0013-shared-yaml-module.md)). The canonical writer spells keys with the same
   `CodingKeys`, so the two can't disagree.
 - **`crampet: 0` is unstable**: the format may change between Crampet releases, and an older file may need editing.
   From `1` on, breaking changes bump the major, and Crampet upgrades older files through the canonical writer.

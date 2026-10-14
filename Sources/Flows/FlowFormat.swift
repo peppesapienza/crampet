@@ -1,8 +1,15 @@
 import CrampetPrimitives
+import CrampetYAML
 
 /// The parts of the flow file's vocabulary that no model type spells: keys M1 doesn't read yet, and
 /// keywords the reader and the canonical writer share. The rest are each type's `CodingKeys`.
 enum FlowFormat {
+  /// How the reader names the file and its errors: by step id inside a step.
+  static let file = YAMLFormat(
+    name: "flow", errorCode: .flowInvalid,
+    unsupportedHint: "M1 reads the core of the flow format (D13, docs/04-flow-format.md)",
+    namedItems: .init(list: Flow.CodingKeys.steps, key: Step.CodingKeys.id, noun: "step"))
+
   // Keys of the v0 format that M1 doesn't read yet (D13): they get "not supported yet" rather
   // than "unknown key".
   static let laterFlowKeys = ["platforms", "meta"]
