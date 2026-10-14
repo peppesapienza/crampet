@@ -11,7 +11,8 @@ public struct CrampetError: Error, Codable, Sendable, Hashable {
     case processFailed = "PROCESS_FAILED"
     case flowInvalid = "FLOW_INVALID"
     /// A project file can't be read: `crampet.yaml` (an unknown key, a value of the wrong kind,
-    /// D17) or `.crampet/secrets.env` (a line that isn't `NAME=value`).
+    /// D17) or an environment's `.crampet/env/<name>.env` (a line that isn't `NAME=value`, or a
+    /// name the environment doesn't declare).
     case configInvalid = "CONFIG_INVALID"
     case selectorNotFound = "SELECTOR_NOT_FOUND"
     case ambiguousSelector = "AMBIGUOUS_SELECTOR"

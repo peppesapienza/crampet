@@ -2,6 +2,7 @@ import CrampetDevice
 import CrampetExecution
 import CrampetFlows
 import CrampetPrimitives
+import CrampetProjects
 import CrampetSecrets
 import Foundation
 import Synchronization
@@ -65,17 +66,37 @@ struct RunnerTests {
     #expect(!events.withLock { "\($0)" }.contains(Self.password))
   }
 
-  @Test func theFixtureFlowTypesItsPasswordFromTheEnvironment() async throws {
-    // As Engine wires a project's secrets: `CRAMPET_SECRET_<NAME>`, then `.crampet/secrets.env`.
-    let crampet = Self.fixtureFlow.deletingLastPathComponent().deletingLastPathComponent()
+  @Test func theFixtureFlowRunsInItsEnvironment() async throws {
+    // As Engine wires `crampet run --env local`: the environment crampet.yaml declares, and its
+    // gitignored env/local.env (here a copy of the fixture's .crampet with one) giving the email
+    // and the password (D39–D41).
+    let fixture = Self.fixtureFlow.deletingLastPathComponent().deletingLastPathComponent()
       .deletingLastPathComponent()
-    let secrets = ProjectSecrets(
-      directory: crampet, environment: ["CRAMPET_SECRET_TEST_USER_PASSWORD": Self.password])
+    let crampet = FileManager.default.temporaryDirectory
+      .appending(path: "crampet-run-\(UUID().uuidString)").appending(path: ".crampet")
+    try FileManager.default.createDirectory(
+      at: crampet.appending(path: "env"), withIntermediateDirectories: true)
+    try FileManager.default.copyItem(
+      at: fixture.appending(path: "crampet.yaml"), to: crampet.appending(path: "crampet.yaml"))
+    try Data(
+      "TEST_USER_EMAIL=qa@example.com\nSECRET_TEST_USER_PASSWORD=\"\(Self.password)\"\n".utf8
+    ).write(to: crampet.appending(path: EnvironmentFile.path(of: "local")))
+
+    let config = try ProjectConfig(
+      yaml: String(contentsOf: crampet.appending(path: "crampet.yaml"), encoding: .utf8))
+    let file = EnvironmentFile(
+      directory: crampet, environment: "local",
+      declaration: try config.environment(named: "local"))
     let variables = Variables(
-      values: Self.variables.values, runID: "run-1", timestamp: "20261012T120000",
-      platform: .ios, secret: secrets.secret)
-    let source = try String(contentsOf: Self.fixtureFlow, encoding: .utf8)
-    let flow = try Flow(yaml: source, source: Self.fixtureFlow.lastPathComponent)
+      values: try ProjectVariables(file: file, environment: [:]).values(), runID: "run-1",
+      timestamp: "20261012T120000", platform: .ios,
+      secret: ProjectSecrets(file: file, environment: [:]).secret)
+    let library = try FlowLibrary(files: [
+      "auth/sign-in-open-settings.flow.yaml": String(contentsOf: Self.fixtureFlow, encoding: .utf8)
+    ])
+    let selection = try library.selecting(environment: "local")
+    try variables.check(selection.flows, in: library)
+    let flow = try #require(selection.flows.first)
     let device = FakeDevice(screens: Self.journey, start: "welcome", appState: .notRunning)
     let events = Mutex<[RunEvent]>([])
 
@@ -84,6 +105,7 @@ struct RunnerTests {
     }
 
     #expect(result.status == .passed)
+    #expect(device.value(of: "signIn.email") == "qa@example.com")
     #expect(device.value(of: "signIn.password") == Self.password)
     let reported = try String(decoding: JSONEncoder().encode(result), as: UTF8.self)
     #expect(!reported.contains(Self.password))

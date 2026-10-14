@@ -15,7 +15,7 @@ flowchart LR
     ENG --> AGT[Agents<br/>ClaudeCodeCLI · roles]
     ENG --> TOOLS[AgentTools<br/>device tools · HTTP on 127.0.0.1]
     ENG --> PER[Persistence<br/>GRDB · artifacts · event logs]
-    ENG --> SEC[Secrets<br/>env / secrets.env]
+    ENG --> SEC[Secrets<br/>env vars / env/*.env]
     ENG --> DIOS
     AGT -. implements ports .-> AUTH
     AGT -. implements ports .-> HEAL
@@ -66,7 +66,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
 | Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), session folders and evidence (`SessionStore`), NDJSON event logs (`EventLog`, §5.2). Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
-| Adapter | `Secrets` | `CrampetSecrets` | `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), `SecretsFile` (`.crampet/secrets.env`, import), `ProjectSecrets` (the two chained, D39), implementing `Projects.SecretProvider`. Linux-buildable | Primitives, Projects |
+| Adapter | `Secrets` | `CrampetSecrets` | `EnvironmentFile` (an environment's gitignored `.crampet/env/<name>.env`, import), `EnvSecretProvider` (`SECRET_<NAME>`), `ProjectSecrets` (the two chained, implementing `Projects.SecretProvider`), `ProjectVariables` (`${vars.NAME}`: the env var `NAME`, then the file; D39, D40). Linux-buildable | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
 | CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp` | Engine, ArgumentParser |
 | App | `apps/macos` | — | SwiftUI views over `Engine` | Engine, Primitives |
@@ -239,11 +239,10 @@ sequenceDiagram
 <app-repo>/.crampet/
   crampet.yaml            # project config: targets per platform, device, environments, policies, agents
   flows/**/*.flow.yaml    # golden flows (Flow IR)
-  env/<name>.yaml         # non-secret variables per environment (staging, local…)
   hooks/                  # optional hook definitions (HTTP requests) for data setup/teardown
-  .gitignore              # ignores local/ and secrets.env
+  .gitignore              # ignores local/ and env/*.env
   local/                  # (ignored) scratch
-  secrets.env             # (ignored) local secret values, NAME=value (D39); written owner-only
+  env/<name>.env          # (ignored) an environment's values: NAME=… and SECRET_NAME=… (D40); owner-only
 ```
 
 **Machine-local (not committed), local only in v1:**
@@ -367,16 +366,23 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
 - During authoring the Operator may `ask_user` for a code as a fallback, but a flow that depends on a human
   code cannot become golden. Phase 2 can propose the bypass as a code change.
 
-### Secrets
-- Flows reference `${secrets.NAME}`. `ProjectSecrets` (in `Secrets`) looks in two places, in order (D39):
-  1. `CRAMPET_SECRET_<NAME>` in the environment: how CI passes them, and a one-off override locally. An empty
-     variable counts as unset (CI expands a secret it doesn't have to "").
-  2. `.crampet/secrets.env`, dotenv `NAME=value` lines. Never committed: Crampet writes it owner-only (0600) and
-     adds it to `.crampet/.gitignore`. `SecretsFile.importSecrets(from:)` merges another dotenv file into it
-     (a `CRAMPET_SECRET_` prefix is dropped, so CI's file imports as it is). Engine's `importSecrets(from:project:)`
-     and `secrets(project:)` surface it, as `crampet secrets import|list` ([08 §4](08-interfaces.md#4-cli-crampet))
-     and, later, the app's variables editor.
-- The Keychain isn't used for now: a file is simpler, the same on every platform and easy to import. Revisit if
+### Environments and secrets
+- `crampet.yaml` declares each environment and the names its flows may read: `vars:` for `${vars.NAME}`,
+  `secrets:` for `${secrets.NAME}` (D35, D40). `crampet run --env <name>` selects one; without it a run has none
+  (D41).
+- An environment's values are in its gitignored `.crampet/env/<name>.env`, dotenv lines named as the env vars a
+  pipeline sets: `NAME=…` for a variable, `SECRET_NAME=…` for a secret. `EnvironmentFile` (in `Secrets`) reads it,
+  refusing a name the environment doesn't declare; Crampet writes it owner-only (0600) and adds `env/*.env` to
+  `.crampet/.gitignore`. `EnvironmentFile.importValues(from:)` merges another dotenv file into it (a pipeline's env
+  file, a teammate's copy). Engine's `importEnvironment(from:into:project:)` and `values(of:project:)` surface it, as
+  `crampet env import|list` ([08 §4](08-interfaces.md#4-cli-crampet)) and, later, the app's variables editor.
+- A run looks in two places, in order; an empty env var counts as unset (a pipeline expands a value it doesn't have
+  to ""):
+  1. The process environment: how CI passes them, and a one-off override locally. `ProjectSecrets` reads
+     `SECRET_<NAME>` (the prefix is the allow-list); `ProjectVariables` reads `NAME`, only for a declared variable,
+     so a flow can't read the runner's other env vars into logs (a CI token).
+  2. The environment's file. `--var NAME=…` overrides both for a variable.
+- The Keychain isn't used for now (D39): a file is simpler, the same on every platform and easy to import. Revisit if
   plaintext at rest becomes a problem; another `SecretProvider` drops in behind the same port.
 - The file is plaintext in the working copy, so no agent with file tools may read it: device roles have none
   (boundary 8), and the phase-2 code role works in a fresh git worktree, which has no ignored files.

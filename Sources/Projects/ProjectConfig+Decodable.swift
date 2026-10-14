@@ -135,12 +135,19 @@ extension ProjectConfig.IOSDevice: Decodable {
 
 extension ProjectConfig.Environment: Decodable {
   enum CodingKeys: String, CodingKey, CaseIterable {
-    case secrets
+    case vars, secrets
   }
 
   public init(from decoder: any Decoder) throws {
+    if let name = decoder.codingPath.last?.stringValue, !name.isEnvironmentName {
+      throw ReadError(
+        at: decoder.codingPath, "`\(name)` isn't an environment name",
+        hint: "Use letters, digits, - and _: it names the file env/<name>.env", isAboutKey: true)
+    }
     let fields = try decoder.strictContainer(keyedBy: CodingKeys.self, "an environment")
-    self.init(secrets: try fields.decodeIfPresent([String].self, forKey: .secrets) ?? [])
+    let vars = try fields.decodeIfPresent([String].self, forKey: .vars) ?? []
+    let secrets = try fields.decodeIfPresent([String].self, forKey: .secrets) ?? []
+    self = try decoder.checking { try Self(vars: vars, secrets: secrets) }
   }
 }
 

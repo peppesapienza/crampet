@@ -118,7 +118,7 @@ steps:
 | `crampet` | yes | Format version (integer). Parser rejects unknown majors. `0` is unstable: it may change between Crampet releases until `1` (D17). |
 | `id` | yes | Dot-namespaced, stable. Used by `runFlow.ref` and history. Filename is not identity. |
 | `name`, `intent` | yes | Human title; overall user-journey intent (the original prompt, refined). |
-| `tags`, `env` | no | Selection in `crampet run --tag smoke --env staging`. |
+| `tags`, `env` | no | Selection in `crampet run --tag smoke --env staging`. `env` lists the environments the flow runs in; none means any ([Environments](#environments-d40-d41)). |
 | `preconditions` | no | `launchApp { clearState, arguments, environment }`, `permissions` (`{ camera: allow, notifications: deny, photos: reset }`; `reset` means the app asks on first use), `systemPrompts: prevent \| show` (D28), `deepLink`, `onFlowStart` / `onFlowComplete` hooks. M1: `launchApp`, `permissions` and `systemPrompts`. |
 | `platforms` | no | Platforms this flow applies to (default: all targets in `crampet.yaml`). |
 | `steps` | yes | Ordered list. |
@@ -250,14 +250,66 @@ another platform and fill in the overrides.
 
 ## Variables
 
-- `${vars.X}` comes from `env/<name>.yaml` or CLI `--var X=Y`.
-- `${secrets.X}` comes from `CRAMPET_SECRET_X` or the project's gitignored `.crampet/secrets.env` (D39), and is never logged.
+- `${vars.X}` comes from CLI `--var X=Y`, else the env var `X`, else the run's environment file
+  `.crampet/env/<name>.env`, for a name the environment declares under `vars:`; in a called flow, also from its
+  `runFlow` step's `vars`. A run checks that every one its flows use has a value before it starts
+  ([Environments](#environments-d40-d41)).
+- `${secrets.X}` comes from the env var `SECRET_X`, else `SECRET_X=…` in the run's environment file (D39, D40), and is
+  never logged.
 - `${run.id}` and `${run.timestamp}` are built-ins for unique data (e.g. `test+${run.id}@example.com`).
 - `${platform}` is the current platform.
 - `$$` is a literal `$`; a `$` not followed by `{` or `$` needs no escaping (`$4.99`). Any other `${…}` is an error
   when the flow is read.
 - Secrets go only where Crampet never logs or matches them: `inputText.text` and `launchApp.environment`. A secret
   in a selector, an assertion, a launch argument or a `runFlow` var is refused.
+
+## Environments (D40, D41)
+
+An environment (`staging`, `local`) is a backend and the test data that goes with it. `crampet.yaml` declares each one
+with the names its flows read, never the values (D35):
+
+```yaml
+environments:
+  staging:
+    vars: [TEST_USER_EMAIL, API_HOST]   # ${vars.…}
+    secrets: [TEST_USER_PASSWORD]       # ${secrets.…}
+```
+
+The values come from the env vars a pipeline injects, or locally from the environment's file. Both use the same
+names: `NAME` for a variable, `SECRET_NAME` for a secret.
+
+```sh
+# .crampet/env/staging.env (gitignored), or the same lines as a pipeline's env vars
+TEST_USER_EMAIL=qa@example.com
+API_HOST=staging.example.com
+SECRET_TEST_USER_PASSWORD=…
+```
+
+- **The file** (`EnvironmentFile`, in the `Secrets` adapter) is dotenv: `NAME=value` lines, `#` comments, values
+  bare or quoted, all text. Every entry must be one the environment declares (a variable under `vars:`, `SECRET_` and
+  a secret under `secrets:`), else `CONFIG_INVALID` naming the line by number, never its text. It's gitignored
+  (`env/*.env` in `.crampet/.gitignore`) and written owner-only; `crampet env import <file> --env <name>` merges a
+  dotenv file into it. A declared environment needn't have one.
+- **Lookup**: a variable from `--var`, then the env var `NAME`, then the file; only a declared variable is read from
+  the env or the file, so a flow can't read the runner's other env vars (a CI token) into logs. A secret from the env
+  var `SECRET_NAME` (the prefix is its allow-list), then the file. An empty value is unset.
+- A name can't be both a variable and a secret, and every name is `[A-Za-z_][A-Za-z0-9_]*` (`CONFIG_INVALID`).
+- **Selecting one**: `crampet run --env <name>` must name an environment `crampet.yaml` declares
+  (`ProjectConfig.environment(named:)`; otherwise `INVALID_ARGS` listing them). An environment's name is letters,
+  digits, `-` and `_`. **Without `--env` the run has no environment**: its variables are only the `--var`s, its
+  secrets only the `SECRET_<NAME>` env vars.
+- **A flow's `env`** restricts it to those environments; no `env` means any. A run without an environment runs only
+  the flows that name none. **The restriction is transitive**: a flow can't run where a flow it calls can't, so a flow
+  that calls `auth.login` (`env: [staging]`) is staging-only too (`FlowLibrary.restriction(of:in:)`).
+- **Selection** (`FlowLibrary.selecting(ids:tags:environment:)`) leaves out the flows that can't run in the run's
+  environment: picked by tag or as every flow, they're **skipped** and reported with the reason
+  (`it calls auth.login, which runs only in staging`); named with `--flow`, they're an `INVALID_ARGS` error, since
+  they were asked for.
+- **Before the run starts**, `Variables.check(_:in:)` (Execution) checks that every `${vars.X}` the selected flows and
+  the flows they call use has a value: from `--var`, an env var or the environment's file, or in a called flow from its
+  `runFlow` step's `vars`. Otherwise it's `INVALID_ARGS` naming each variable and the flows and steps that use it
+  (`No value for ${vars.TEST_USER_EMAIL} (auth.login step s2)`). Secrets are only fetched when a step types one
+  (`SECRET_NOT_FOUND` names the secret and where to set it), and never logged.
 
 ## Hooks (test data)
 `.crampet/hooks/<name>.yaml` declares an HTTP request (method, url, headers, body with variables/secrets) and
@@ -290,9 +342,10 @@ port (Flows) loads them as a `FlowLibrary` and saves one; `FlowFiles` (Persisten
   new flow first, and writes nothing if it doesn't hold.
 - **A run uses the library it loaded**: `FlowLibrary` is the runner's `FlowSource`, so the flows a run calls don't change
   under it.
-- **Selection** (`crampet run --flow … --tag …`, `FlowLibrary.selecting(ids:tags:)`): the flows whose id is one of the
-  `--flow`s or that have one of the `--tag`s, in id order; every flow when neither is given. An id or a tag no flow has
-  is `INVALID_ARGS`, so a typo can't quietly run fewer flows.
+- **Selection** (`crampet run --flow … --tag … --env …`, `FlowLibrary.selecting(ids:tags:environment:)`): the flows
+  whose id is one of the `--flow`s or that have one of the `--tag`s, in id order; every flow when neither is given. An
+  id or a tag no flow has is `INVALID_ARGS`, so a typo can't quietly run fewer flows. Flows that can't run in the
+  run's environment are then left out ([Environments](#environments-d40-d41)).
 
 ## Canonical form
 `flow.yaml` writes every flow the same way, so reading a file and writing it back changes nothing once it's canonical,

@@ -138,13 +138,33 @@ extension ProjectConfig {
 // MARK: - Environments, defaults, interruptions, evidence
 
 extension ProjectConfig {
-  /// An environment's secrets, by name. Its non-secret variables are in `.crampet/env/<name>.yaml`.
+  /// What an environment's flows may read (D35, D40): the names, never the values. The values
+  /// are in the environment's gitignored `.crampet/env/<name>.env`, or in env vars the pipeline
+  /// sets: `NAME` for a variable, `SECRET_NAME` for a secret.
   public struct Environment: Sendable, Hashable {
-    /// What `${secrets.NAME}` the environment's flows need: checked before a run, and the only
-    /// names agents see (docs/02-architecture.md §6).
+    /// The `${vars.NAME}` it gives values to: only these are read from env vars and the file (an
+    /// allow-list, so a flow can't read any of the process's env vars).
+    public let vars: [String]
+    /// The `${secrets.NAME}` its flows need: checked before a run, and the only names agents see
+    /// (docs/02-architecture.md §6).
     public let secrets: [String]
 
-    public init(secrets: [String] = []) {
+    /// - Throws: `CONFIG_INVALID` for a name that isn't `[A-Za-z_][A-Za-z0-9_]*`, or one listed
+    ///   twice or as both a variable and a secret.
+    public init(vars: [String] = [], secrets: [String] = []) throws {
+      if let name = (vars + secrets).first(where: { !$0.isVariableName }) {
+        throw CrampetError(
+          code: .configInvalid, message: "`\(name)` isn't a variable name",
+          hint: "A name is letters, digits and _, and doesn't start with a digit")
+      }
+      if let name = (vars + secrets).firstDuplicateName {
+        let both = vars.contains(name) && secrets.contains(name)
+        throw CrampetError(
+          code: .configInvalid,
+          message: both ? "`\(name)` is both a variable and a secret" : "`\(name)` is listed twice",
+          hint: both ? "A secret's value is never logged; a variable's is" : nil)
+      }
+      self.vars = vars
       self.secrets = secrets
     }
   }

@@ -29,8 +29,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     (`auth/sign-in-open-settings.flow.yaml`); `FixtureFlowsE2ETests` runs each once on a simulator.
   - `Projects` reads and writes `crampet.yaml` (`ProjectConfig`, #5) through the shared `YAML` module (ADR-0013);
     `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
-  - `Engine` has its first use cases, a project's secrets, and the CLI its first command, `crampet secrets import|list`
-    (#79); `EngineConfiguration` and the project use cases come with #12.
+  - `Engine` has its first use cases, an environment's variables and secrets, and the CLI its first command,
+    `crampet env import|list` (#79, #6); `EngineConfiguration` and the project use cases come with #12.
   - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
     through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
@@ -92,7 +92,7 @@ Sources/                         one folder per module; module name = `Crampet` 
   Agents/                        ClaudeCodeCLI, role implementations of agent ports, prompts
   AgentTools/                    MCP device tool server, guards, InteractionTrace recording
   Persistence/                   GRDB repositories, artifact store, NDJSON event logs
-  Secrets/                       SecretProvider: CRAMPET_SECRET_<NAME> env, then .crampet/secrets.env (D39)
+  Secrets/                       env vars, then the gitignored .crampet/env/<name>.env: SecretProvider, ${vars} (D39, D40)
   # application layer
   Engine/                        use cases, sessions, orchestration, policies, budgets; `Engine` façade actor
   crampet/                       CLI executable (swift-argument-parser)

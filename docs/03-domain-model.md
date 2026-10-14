@@ -78,7 +78,7 @@ struct ProjectConfig {              // .crampet/crampet.yaml, below; every secti
   let id: ProjectID                   // project.id: the UUID crampet init writes (D36), required
   let targets: Targets                // per platform; v1: ios (IOSTarget: project|workspace, scheme, configuration, bundleID)
   let device: Device                  // locale (en_US, D29) + per platform: ios model, runtime
-  let environments: [String: Environment]  // secret names per environment; vars are in env/<name>.yaml
+  let environments: [String: Environment]  // per environment: the vars and secrets names its flows read (D40)
   let defaults: Defaults              // timeout (10 s, D14), verificationRuns (3)
   let interruptions: [Interruption]   // the project's own OS noise (D15): title, buttons?, press
   let evidence: Evidence              // screenshots: divergence | every-step (D26)
@@ -90,6 +90,13 @@ struct ProjectConfig {              // .crampet/crampet.yaml, below; every secti
 // (Defaults/Interruption/Evidence → Execution.Runner.Configuration, Device → Device.DeviceSpec,
 // Healing → Healing.HealPolicy, Agents → Agents roles).
 
+struct Environment {                // ProjectConfig.Environment: names only, never values (D35, D40)
+  let vars: [String]                // ${vars.NAME} it gives: an allow-list of env vars and file entries
+  let secrets: [String]             // ${secrets.NAME} its flows need; agents see only these
+}
+// ProjectConfig.environment(named:) is what `--env` selects: only a declared environment (D41). The values are in
+// env vars (NAME, SECRET_NAME) and the gitignored .crampet/env/<name>.env, read by the Secrets adapter.
+
 struct Build { let id: BuildID; let target: AppTarget; let fingerprint: String; let artifact: URL; let createdAt: Date }
 
 // Ports
@@ -99,7 +106,7 @@ protocol XcodeProjectReader: Sendable {                                         
   func apps(of scheme: String, in container: ProjectConfig.IOSTarget.Container, root: URL) async throws -> [XcodeApp]
 }
 struct XcodeApp { let target: String; let bundleID: String; let configuration: String }          // the scheme's Run configuration
-protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: env, then .crampet/secrets.env (D39)
+protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: SECRET_NAME, then .crampet/env/<name>.env (D39, D40)
 struct KnownProject { let id: ProjectID; let root: URL; let seenAt: Date }                          // where it was last opened
 protocol ProjectRepository: Sendable {                                                              // Persistence (index)
   func record(_ project: ProjectID, root: URL, at date: Date) async throws
@@ -153,8 +160,10 @@ targets:                          # required, at least one platform
 device:
   locale: en_US                   # default en_US, for every platform (D29); `crampet run --locale` overrides it
   ios: { model: iPhone 17, runtime: "27.0" }   # runtime optional: the newest installed
-environments:                     # names for `--env`; each lists the secrets its flows need
-  staging: { secrets: [TEST_USER_PASSWORD] }   # vars: .crampet/env/staging.yaml (D35)
+environments:                     # names for `--env`; each lists the names its flows read (D35, D40)
+  staging:                        # values: env vars, then the gitignored .crampet/env/staging.env
+    vars: [TEST_USER_EMAIL]       # ${vars.…}: env var NAME or NAME=… in the file
+    secrets: [TEST_USER_PASSWORD] # ${secrets.…}: env var SECRET_NAME or SECRET_NAME=… in the file
 defaults:
   timeoutMs: 10000                # a step's wait when it has no timeoutMs (D14)
   verificationRuns: 3             # clean runs that make a flow golden or verify a heal

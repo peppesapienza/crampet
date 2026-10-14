@@ -68,11 +68,11 @@ struct FlowLibraryTests {
       "c.flow.yaml": flowFile("settings.open"),
     ])
 
-    #expect(try library.selecting().map(\.id) == ["auth.login", "pay.card", "settings.open"])
-    #expect(try library.selecting(ids: ["settings.open"]).map(\.id) == ["settings.open"])
-    #expect(try library.selecting(tags: ["smoke"]).map(\.id) == ["auth.login"])
+    #expect(try library.selected() == ["auth.login", "pay.card", "settings.open"])
+    #expect(try library.selected(ids: ["settings.open"]) == ["settings.open"])
+    #expect(try library.selected(tags: ["smoke"]) == ["auth.login"])
     #expect(
-      try library.selecting(ids: ["settings.open"], tags: ["pay", "auth"]).map(\.id)
+      try library.selected(ids: ["settings.open"], tags: ["pay", "auth"])
         == ["auth.login", "pay.card", "settings.open"])
   }
 
@@ -80,15 +80,78 @@ struct FlowLibraryTests {
     let library = try FlowLibrary(files: ["a.flow.yaml": flowFile("auth.login", tags: ["smoke"])])
 
     #expect {
-      try library.selecting(ids: ["auth.logn"])
+      try library.selecting(ids: ["auth.logn"], environment: nil)
     } throws: { error in
       (error as? CrampetError)?.message == "No flow has the id `auth.logn`"
     }
     #expect {
-      try library.selecting(ids: ["auth.login"], tags: ["smoek"])
+      try library.selecting(ids: ["auth.login"], tags: ["smoek"], environment: nil)
     } throws: { error in
       (error as? CrampetError)?.code == .invalidArguments
     }
+  }
+
+  @Test func selectsTheFlowsThatRunInTheEnvironment() throws {
+    // `pay.card` names no environment, but calls `auth.login`, which runs only in staging.
+    let library = try FlowLibrary(files: [
+      "a.flow.yaml": flowFile("auth.login", env: ["staging"]),
+      "b.flow.yaml": flowFile("pay.card", calls: ["auth.login"]),
+      "c.flow.yaml": flowFile("settings.open"),
+      "d.flow.yaml": flowFile("admin.reset", env: ["local", "staging"]),
+    ])
+
+    #expect(
+      try library.selected(environment: "staging")
+        == ["admin.reset", "auth.login", "pay.card", "settings.open"])
+
+    let local = try library.selecting(environment: "local")
+    #expect(local.flows.map(\.id) == ["admin.reset", "settings.open"])
+    #expect(local.skipped.map(\.flow) == ["auth.login", "pay.card"])
+    #expect(
+      local.skipped.map(\.description) == [
+        "it runs only in `staging`", "it calls `auth.login`, which runs only in `staging`",
+      ])
+
+    // Without an environment, only the flows that name none run.
+    let none = try library.selecting(environment: nil)
+    #expect(none.flows.map(\.id) == ["settings.open"])
+    #expect(none.skipped.first?.description == "it runs only in `local` and `staging`")
+  }
+
+  @Test func refusesAFlowNamedByIDThatCantRunInTheEnvironment() throws {
+    let library = try FlowLibrary(files: [
+      "a.flow.yaml": flowFile("auth.login", tags: ["pay"], env: ["staging"]),
+      "b.flow.yaml": flowFile("pay.card", tags: ["pay"], calls: ["auth.login"]),
+    ])
+
+    #expect {
+      try library.selecting(ids: ["pay.card"], environment: "prod")
+    } throws: { error in
+      let error = error as? CrampetError
+      return error?.code == .invalidArguments
+        && error?.message
+          == "`pay.card` can't run in `prod`: it calls `auth.login`, which runs only in `staging`"
+    }
+    #expect {
+      try library.selecting(ids: ["auth.login"], environment: nil)
+    } throws: { error in
+      (error as? CrampetError)?.message
+        == "`auth.login` can't run without an environment: it runs only in `staging`"
+    }
+    // Picked by tag, they're skipped instead.
+    #expect(try library.selecting(tags: ["pay"], environment: "prod").skipped.count == 2)
+  }
+
+  @Test func followsCallsOnlyOnceEach() throws {
+    // `a` and `b` call each other: the runner refuses the loop when it gets there.
+    let library = try FlowLibrary(files: [
+      "a.flow.yaml": flowFile("a", calls: ["b"]),
+      "b.flow.yaml": flowFile("b", calls: ["a", "c"]),
+      "c.flow.yaml": flowFile("c", env: ["staging"]),
+    ])
+
+    #expect(try library.restriction(of: library.flow("a"), in: "staging") == nil)
+    #expect(try library.restriction(of: library.flow("a"), in: "prod")?.restrictedBy == "c")
   }
 
   @Test func savesANewFlowAtThePathItsIDImplies() throws {
@@ -137,12 +200,24 @@ struct FlowLibraryTests {
 
 /// A valid flow file: a `hideKeyboard` step, then a `runFlow` step (`c1`, `c2`, …) per call. With
 /// no tags, the first call's `ref` is on line 11, column 21.
-private func flowFile(_ id: String, tags: [String] = [], calls: [String] = []) -> String {
+private func flowFile(
+  _ id: String, tags: [String] = [], env: [String] = [], calls: [String] = []
+) -> String {
   var lines = ["crampet: 0", "id: \(id)", "name: Name", "intent: Intent"]
   if !tags.isEmpty { lines.append("tags: [\(tags.joined(separator: ", "))]") }
+  if !env.isEmpty { lines.append("env: [\(env.joined(separator: ", "))]") }
   lines += ["steps:", "  - id: s1", "    intent: Hide it", "    hideKeyboard: {}"]
   for (index, call) in calls.enumerated() {
     lines += ["  - id: c\(index + 1)", "    intent: Call it", "    runFlow: { ref: \(call) }"]
   }
   return lines.joined(separator: "\n") + "\n"
+}
+
+extension FlowLibrary {
+  /// The ids of the flows `selecting` runs.
+  fileprivate func selected(
+    ids: [FlowID] = [], tags: [String] = [], environment: String? = nil
+  ) throws -> [FlowID] {
+    try selecting(ids: ids, tags: tags, environment: environment).flows.map(\.id)
+  }
 }

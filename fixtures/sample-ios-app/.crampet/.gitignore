@@ -1,2 +1,2 @@
 local/
-secrets.env
+env/*.env

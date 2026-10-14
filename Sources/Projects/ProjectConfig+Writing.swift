@@ -31,11 +31,10 @@ private struct ConfigWriter: YAMLWriting {
     section(
       Key.environments,
       config.environments.sorted { $0.key < $1.key }.map { name, environment in
-        let secrets = environment.secrets.map(flowPlain)
-        let value =
-          secrets.isEmpty
-          ? "{}" : map([(ProjectConfig.Environment.CodingKeys.secrets, list(secrets))])
-        return (AnyKey(plain(name)), value)
+        typealias Key = ProjectConfig.Environment.CodingKeys
+        let lists = [(Key.vars, environment.vars), (Key.secrets, environment.secrets)]
+          .filter { !$0.1.isEmpty }.map { ($0.0, list($0.1.map(flowPlain))) }
+        return (AnyKey(plain(name)), lists.isEmpty ? "{}" : map(lists))
       })
     section(Key.defaults, pairs(config.defaults))
     if !config.interruptions.isEmpty {
