@@ -124,6 +124,16 @@ docs/                            design docs + ADRs (docs/adr/)
 
 ## Conventions
 
+- Commits: [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), `type(scope)!: subject`.
+  - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+  - Scope is optional and lowercase; use the module folder (`flows`, `execution`, `device-ios`, `engine`, `cli`) or `app`, `driver`, `fixture`, `docs`.
+    `!` marks a breaking change.
+  - Every commit links a GitHub issue on its own line in the body or footer: `Closes #N` when it finishes the issue,
+    `Refs #N` when it's a step towards it (`Fixes` and `Resolves` also work). No issue yet? Create one first (milestone and `area:` label).
+    A reference in the subject (`(#3)`) doesn't count. Merge and revert messages are exempt.
+  - GitHub PRs are rebase-merged, so every commit lands on `main` as written: squash `fixup!`/`wip` commits (`git rebase -i --autosquash`) before merging.
+  - `.githooks/commit-msg` enforces this through `scripts/check-commit-message.sh`. Enable it once per clone with
+    `git config core.hooksPath .githooks` (a worktree shares the clone's config).
 - Formatting: `swift format` (bundled with the toolchain) using the repo's `.swift-format`: 2-space indent, 100 columns.
   Run `swift format -i -r <paths>` before committing; `swift format lint -r --strict` must pass.
 - Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
@@ -190,6 +200,9 @@ xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet -destination 'p
 # iOS driver (UI-test bundle) and fixture app
 xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver -destination 'generic/platform=iOS Simulator' build-for-testing
 xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp -destination 'generic/platform=iOS Simulator' build
+
+# once per clone: enforce conventional commit messages
+git config core.hooksPath .githooks
 
 # formatting
 swift format -i -r Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
