@@ -1,0 +1,81 @@
+name: CI
+
+# Docs-only changes can't break the build, so they don't spend macOS minutes.
+on:
+  pull_request:
+    paths-ignore: &docs
+      - "docs/**"
+      - "**.md"
+      - LICENSE
+  push:
+    branches: [main]
+    paths-ignore: *docs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The package, the macOS app, the iOS driver and the fixture app.
+  # Boundary 10 (Linux-buildable modules) is checked locally, not here: see AGENTS.md › Commands.
+  # The package needs macOS 27 (Package.swift, apps/macos), hence the Xcode 27 runner image.
+  macos:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      # Keyed on the resolved dependencies: they dominate a cold build, and our own sources are
+      # rebuilt either way. Saved once per key (a hit is never re-saved); PRs fall back to main's.
+      - name: Restore build cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .build
+            ~/Library/Developer/Xcode/DerivedData
+          key: macos-xcode27-${{ hashFiles('Package.swift', 'Package.resolved', 'apps/**/Package.resolved', 'drivers/**/Package.resolved') }}
+          restore-keys: macos-xcode27-
+
+      - name: Format lint
+        run: >
+          swift format lint -r --strict
+          Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+
+      - name: Build package
+        run: swift build
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Build macOS app
+        run: >
+          xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet
+          -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build iOS driver
+        run: >
+          xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing
+
+      - name: Build fixture app
+        run: >
+          xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+      - name: Save build cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            .build
+            ~/Library/Developer/Xcode/DerivedData
+          key: ${{ steps.cache.outputs.cache-primary-key }}

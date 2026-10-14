@@ -25,4 +25,4 @@ neutrality later would touch the runner, synthesis, healing and the flow format.
 − Slight abstraction overhead in v1; the Role mapping table must be maintained.
 
 ## Validation
-M1 code review: no iOS-specific types outside the adapters (`DeviceIOS`, the Xcode build strategy); Linux CI builds the neutral modules.
+M1 code review: no iOS-specific types outside the adapters (`DeviceIOS`, the Xcode build strategy); the neutral modules are checked for Linux with `scripts/check-linux-imports.sh` and `scripts/build-linux-modules.sh` (run locally; a Linux CI job was left out to save runner cost).
