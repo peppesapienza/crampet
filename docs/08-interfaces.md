@@ -162,6 +162,10 @@ public actor Engine {                                            // module Cramp
   public func proposals(_ id: ProjectID) async throws -> [HealProposal]
   public func accept(_ proposal: ProposalID) async throws
   public func reject(_ proposal: ProposalID, reason: String?) async throws
+
+  // Secrets (D39): names only, never values. `project` is a folder in the project until `openProject` lands.
+  public nonisolated func importSecrets(from file: URL, project: URL) async throws -> [String]   // into .crampet/secrets.env; the names imported
+  public nonisolated func secrets(project: URL) async throws -> [SecretSummary]                 // name + sources, environment first
 }
 ```
 
@@ -182,7 +186,15 @@ crampet heal <run-id> [--flow id] [--model m]          # re-triage/heal a past f
 crampet proposals [list|show|accept|reject] …
 crampet export <flow-id> --maestro [--platform ios] [--out f]
 crampet mcp                                        # stdio MCP server exposing device tools
+crampet secrets import <file> [--project p]        # merge a dotenv file into .crampet/secrets.env; prints the names
+crampet secrets list [--project p]                 # names and where each comes from (environment / secrets.env), never values
 ```
+
+`secrets` works on the project `--project` (by default the current directory) is in: the nearest folder, it or a
+parent, holding `.crampet`, as git finds a repository. A secret is looked up in `CRAMPET_SECRET_<NAME>` first, then
+in `.crampet/secrets.env` (D39). `import` drops a `CRAMPET_SECRET_` prefix, so a CI env file imports as it is, and
+skips empty values, which count as unset; a name that's invalid without its prefix, or set both with and without
+it, fails the import. It writes the file owner-only and gitignored.
 
 `run` selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either); an unknown id
 or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).
