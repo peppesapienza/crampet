@@ -10,6 +10,9 @@ public struct ProjectConfig: Sendable, Hashable {
   /// The `crampet:` version this Crampet reads; like the flow format's, unstable while 0 (D17).
   public static let formatVersion = 0
 
+  /// `project.id`: the UUID `crampet init` writes, so the project keeps its identity on every
+  /// clone, machine and CI runner (D36). Required.
+  public let id: ProjectID
   public let targets: Targets
   public let device: Device
   /// By name (`staging`); `crampet run --env` picks one.
@@ -25,7 +28,8 @@ public struct ProjectConfig: Sendable, Hashable {
 
   /// - Throws: `CONFIG_INVALID` when `targets` names no platform.
   public init(
-    targets: Targets, device: Device = Device(), environments: [String: Environment] = [:],
+    id: ProjectID, targets: Targets, device: Device = Device(),
+    environments: [String: Environment] = [:],
     defaults: Defaults = Defaults(), interruptions: [Interruption] = [],
     evidence: Evidence = Evidence(), healing: Healing = Healing(), agents: Agents = Agents(),
     dangerousLabels: [String] = []
@@ -35,6 +39,7 @@ public struct ProjectConfig: Sendable, Hashable {
         code: .configInvalid, message: "`targets` names no platform",
         hint: "Add the app's iOS target: `ios: { project: …, scheme: …, bundleId: … }`")
     }
+    self.id = id
     self.targets = targets
     self.device = device
     self.environments = environments

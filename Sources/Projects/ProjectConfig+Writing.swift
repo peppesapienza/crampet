@@ -24,6 +24,8 @@ private struct ConfigWriter: YAMLWriting {
 
   mutating func write(_ config: ProjectConfig) {
     line(0, Key.crampet, "\(ProjectConfig.formatVersion)")
+    line(0, Key.project)
+    line(1, ProjectConfig.ProjectKeys.id, config.id.rawValue)
     write(config.targets)
     section(Key.device, pairs(config.device))
     section(

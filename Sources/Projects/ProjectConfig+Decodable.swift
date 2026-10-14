@@ -1,14 +1,20 @@
 import CrampetPrimitives
 import CrampetYAML
+import Foundation
 
 // How `crampet.yaml` spells a project's config. Read with `ProjectConfig(yaml:)`, which locates
 // errors; the `CodingKeys` are also the keys the canonical writer writes. Everything but
-// `crampet` and `targets` has defaults.
+// `crampet`, `project` and `targets` has defaults.
 
 extension ProjectConfig: Decodable {
   enum CodingKeys: String, CodingKey, CaseIterable {
-    case crampet, targets, device, environments, defaults, interruptions, evidence, healing
-    case agents, dangerousLabels
+    case crampet, project, targets, device, environments, defaults, interruptions, evidence
+    case healing, agents, dangerousLabels
+  }
+
+  /// The keys of `project:`.
+  enum ProjectKeys: String, CodingKey, CaseIterable {
+    case id
   }
 
   public init(from decoder: any Decoder) throws {
@@ -20,6 +26,7 @@ extension ProjectConfig: Decodable {
         "This Crampet reads config format \(Self.formatVersion), not \(version)",
         hint: "Format 0 is unstable; edit the file to match docs/03-domain-model.md")
     }
+    let id = try fields.decodeProjectID()
     let targets = try fields.decode(Targets.self, forKey: .targets)
     let device = try fields.decodeIfPresent(Device.self, forKey: .device) ?? Device()
     let environments =
@@ -34,10 +41,30 @@ extension ProjectConfig: Decodable {
       try fields.decodeIfPresent([String].self, forKey: .dangerousLabels) ?? []
     self = try fields.checking(.targets) {
       try ProjectConfig(
-        targets: targets, device: device, environments: environments, defaults: defaults,
+        id: id, targets: targets, device: device, environments: environments, defaults: defaults,
         interruptions: interruptions, evidence: evidence, healing: healing, agents: agents,
         dangerousLabels: dangerousLabels)
     }
+  }
+}
+
+extension KeyedDecodingContainer<ProjectConfig.CodingKeys> {
+  /// `project.id`, a UUID (D36).
+  fileprivate func decodeProjectID() throws -> ProjectID {
+    guard contains(.project) else {
+      throw ReadError(
+        at: codingPath, "`project` is missing",
+        hint: "`crampet init` writes it: `project: { id: <a new UUID, e.g. from uuidgen> }` (D36)")
+    }
+    let project = try superDecoder(forKey: .project)
+      .strictContainer(keyedBy: ProjectConfig.ProjectKeys.self, "project")
+    let id = try project.decode(String.self, forKey: .id)
+    guard UUID(uuidString: id) != nil else {
+      throw ReadError(
+        at: project.codingPath + [ProjectConfig.ProjectKeys.id], "`\(id)` isn't a UUID",
+        hint: "A project's id is the UUID `crampet init` wrote; keep it as it is (D36)")
+    }
+    return ProjectID(rawValue: id)
   }
 }
 

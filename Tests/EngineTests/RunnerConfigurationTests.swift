@@ -12,6 +12,7 @@ struct ProjectConfigMappingTests {
     let config = try ProjectConfig(
       yaml: """
         crampet: 0
+        project: { id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301 }
         targets:
           ios: { project: App.xcodeproj, scheme: App, bundleId: com.example.app }
         defaults: { timeoutMs: 2500 }
@@ -34,6 +35,7 @@ struct ProjectConfigMappingTests {
 
   @Test func defaultRunnerInputsMatchTheRunners() throws {
     let config = try ProjectConfig(
+      id: "3F2504E0-4F89-41D3-9A0C-0305E82C3301",
       targets: .init(ios: .init(container: .project("App.xcodeproj"), scheme: "App", bundleID: "a"))
     )
 

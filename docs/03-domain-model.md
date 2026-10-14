@@ -69,7 +69,8 @@ enum AppTarget {
   case android(AndroidTarget)       // future: gradle module, variant, applicationId
 }
 
-struct ProjectConfig {              // .crampet/crampet.yaml, below; every section but targets has defaults
+struct ProjectConfig {              // .crampet/crampet.yaml, below; every section but project and targets has defaults
+  let id: ProjectID                   // project.id: the UUID crampet init writes (D36), required
   let targets: Targets                // per platform; v1: ios (IOSTarget: project|workspace, scheme, configuration, bundleID)
   let device: Device                  // locale (en_US, D29) + per platform: ios model, runtime
   let environments: [String: Environment]  // secret names per environment; vars are in env/<name>.yaml
@@ -108,6 +109,8 @@ Every key, with its default where it has one:
 
 ```yaml
 crampet: 0                        # required; the format version, unstable while 0 (D17)
+project:
+  id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301    # required; a UUID `crampet init` writes, committed (D36)
 targets:                          # required, at least one platform
   ios:
     project: App.xcodeproj        # exactly one of project | workspace; paths from the repository root

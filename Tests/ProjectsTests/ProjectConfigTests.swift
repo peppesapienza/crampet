@@ -7,6 +7,8 @@ import Testing
 /// A config that sets every key to something other than its default, in canonical form.
 private let fullConfig = """
   crampet: 0
+  project:
+    id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301
   targets:
     ios:
       workspace: App/App.xcworkspace
@@ -48,6 +50,8 @@ private let fullConfig = """
 /// The least a config can say.
 private let minimalConfig = """
   crampet: 0
+  project:
+    id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301
   targets:
     ios:
       project: App.xcodeproj
@@ -56,61 +60,69 @@ private let minimalConfig = """
 
   """
 
+/// The two lines every config starts with.
+private let header = "crampet: 0\nproject:\n  id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301\n"
+
 /// Invalid configs, and what the error says, naming the place.
 private let refusals: [(yaml: String, message: String)] = [
   // Strictness (D17)
-  (minimalConfig + "timeout: 5", "crampet.yaml:7:1: Unknown key `timeout` in the config"),
+  (minimalConfig + "timeout: 5", "crampet.yaml:9:1: Unknown key `timeout` in the config"),
   (
     minimalConfig + "device:\n  ios: { model: iPhone 17, os: \"27\" }",
-    "crampet.yaml:8:28: Unknown key `os` in an iOS device"
+    "crampet.yaml:10:28: Unknown key `os` in an iOS device"
   ),
   (
     minimalConfig.replacing("scheme: App", with: "scheme: App\n    sdk: iphoneos"),
-    "crampet.yaml:6:5: Unknown key `sdk` in an iOS target"
+    "crampet.yaml:8:5: Unknown key `sdk` in an iOS target"
   ),
   (
     minimalConfig + "targets: {}",
     "`targets` appears twice in the same mapping"
   ),
   (
-    "crampet: 0\ntargets:\n  android: { module: app }",
-    "crampet.yaml:3:3: `android` isn't supported yet"
+    header + "targets:\n  android: { module: app }",
+    "crampet.yaml:5:3: `android` isn't supported yet"
   ),
   ("crampet: 1\ntargets: {}", "crampet.yaml:1:10: This Crampet reads config format 0, not 1"),
   (minimalConfig + "evidence: { screenshots: always }", "`always` isn't a screenshots setting"),
-  (minimalConfig + "healing: { mode: yes }", "crampet.yaml:7:18: `yes` isn't a heal mode"),
+  (minimalConfig + "healing: { mode: yes }", "crampet.yaml:9:18: `yes` isn't a heal mode"),
   (
     minimalConfig + "healing:\n  autoApply: { allowedOps: [selector, rewrite] }",
-    "crampet.yaml:8:39: `rewrite` isn't a heal change"
+    "crampet.yaml:10:39: `rewrite` isn't a heal change"
   ),
-  (minimalConfig + "agents:\n  surgeon: {}", "crampet.yaml:8:3: `surgeon` isn't an agent role"),
+  (minimalConfig + "agents:\n  surgeon: {}", "crampet.yaml:10:3: `surgeon` isn't an agent role"),
   (
     minimalConfig + "agents:\n  operator: { budget: { maxDollars: 3 } }",
-    "crampet.yaml:8:25: Unknown key `maxDollars` in a budget"
+    "crampet.yaml:10:25: Unknown key `maxDollars` in a budget"
   ),
   (
     minimalConfig + "defaults: { timeoutMs: soon }",
-    "crampet.yaml:7:24: Expected a whole number, found text `soon`"
+    "crampet.yaml:9:24: Expected a whole number, found text `soon`"
   ),
   (
     minimalConfig + "interruptions: { title: Rate }",
-    "crampet.yaml:7:16: Expected a list, found a mapping"
+    "crampet.yaml:9:16: Expected a list, found a mapping"
   ),
-  ("crampet: 0", "`targets` is missing"),
+  (header, "`targets` is missing"),
+  ("crampet: 0\ntargets: {}", "crampet.yaml:1:1: `project` is missing"),
+  (header + "  name: App", "crampet.yaml:4:3: Unknown key `name` in project"),
+  (
+    "crampet: 0\nproject: { id: my-app }", "crampet.yaml:2:16: `my-app` isn't a UUID"
+  ),
   ("", "crampet.yaml: The crampet.yaml file is empty"),
   // Invariants
-  ("crampet: 0\ntargets: {}", "crampet.yaml:2:10: `targets` names no platform"),
+  (header + "targets: {}", "crampet.yaml:4:10: `targets` names no platform"),
   (
     minimalConfig.replacing("project: App.xcodeproj", with: "scheme: App"),
     "`scheme` appears twice"
   ),
   (
     minimalConfig.replacing("project: App.xcodeproj", with: "workspace: A\n    project: B"),
-    "crampet.yaml:4:5: An iOS target needs exactly one of `project`, `workspace`"
+    "crampet.yaml:6:5: An iOS target needs exactly one of `project`, `workspace`"
   ),
   (
     minimalConfig + "interruptions:\n  - title: Rate\n    buttons: [Later]\n    press: Rate",
-    "crampet.yaml:10:12: `Rate` isn't one of the prompt's buttons (Later)"
+    "crampet.yaml:12:12: `Rate` isn't one of the prompt's buttons (Later)"
   ),
   (minimalConfig + "defaults: { verificationRuns: 0 }", "at least one verification run"),
   (minimalConfig + "defaults: { timeoutMs: 0 }", "The timeout must be positive"),
@@ -124,7 +136,7 @@ private let refusals: [(yaml: String, message: String)] = [
   ),
   (
     minimalConfig + "agents:\n  triage: { budget: { maxUsd: 1 } }",
-    "crampet.yaml:8:21: The triage is a single call; it has no budget"
+    "crampet.yaml:10:21: The triage is a single call; it has no budget"
   ),
 ]
 
@@ -263,7 +275,7 @@ struct ProjectConfigTests {
     #expect {
       try ProjectConfig(yaml: minimalConfig + "nope: 1", source: ".crampet/crampet.yaml")
     } throws: { error in
-      (error as? CrampetError)?.message.hasPrefix(".crampet/crampet.yaml:7:1:") == true
+      (error as? CrampetError)?.message.hasPrefix(".crampet/crampet.yaml:9:1:") == true
     }
   }
 }

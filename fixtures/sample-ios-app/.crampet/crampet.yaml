@@ -1,4 +1,6 @@
 crampet: 0
+project:
+  id: DDA1AF22-EE29-4753-8EE9-9C27C5640389
 targets:
   ios:
     project: SampleApp.xcodeproj
