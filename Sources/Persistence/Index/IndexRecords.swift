@@ -8,8 +8,10 @@ import GRDB
 // The index's rows, one GRDB record per table (IndexStore+Schema.swift). They stay in
 // Persistence: the domain types they map to know nothing of GRDB.
 
-/// A row of the index, read and written through `Codable`, with the schema's conventions: dates
-/// as seconds since the reference date, which round-trip exactly.
+/// A row of the index, read and written through `Codable`, with the schema's conventions: columns
+/// in snake_case (`runResultID` is `run_result_id`); dates as seconds since the reference date,
+/// which round-trip exactly. Because columns aren't named like coding keys, `Columns` enums name
+/// them as strings.
 protocol IndexRecord: Codable, FetchableRecord, MutablePersistableRecord {}
 
 /// A record whose id SQLite assigns as it's inserted.
@@ -33,6 +35,13 @@ extension AutoIncrementedRecord {
 }
 
 extension IndexRecord {
+  static var databaseColumnEncodingStrategy: DatabaseColumnEncodingStrategy { .convertToSnakeCase }
+
+  /// `.convertFromSnakeCase` would read `run_id` as `runId`; properties spell it `runID`.
+  static var databaseColumnDecodingStrategy: DatabaseColumnDecodingStrategy {
+    .custom { column in ColumnKey(column: column) }
+  }
+
   static func databaseDateEncodingStrategy(for column: String) -> DatabaseDateEncodingStrategy {
     .timeIntervalSinceReferenceDate
   }
@@ -42,11 +51,33 @@ extension IndexRecord {
   }
 }
 
+/// The coding key of a snake_case column: `run_result_id` is `runResultID`, `id` stays `id`.
+private struct ColumnKey: CodingKey {
+  let stringValue: String
+  var intValue: Int? { nil }
+
+  init(column: String) {
+    let words = column.split(separator: "_").map(String.init)
+    let rest = words.dropFirst().map {
+      $0 == "id" ? "ID" : $0.prefix(1).uppercased() + $0.dropFirst()
+    }
+    stringValue = (words.first ?? "") + rest.joined()
+  }
+
+  init?(stringValue: String) {
+    self.stringValue = stringValue
+  }
+
+  init?(intValue: Int) {
+    nil
+  }
+}
+
 struct ProjectRecord: IndexRecord {
-  static let databaseTableName = "project"
+  static let databaseTableName = "projects"
 
   enum Columns {
-    static let seenAt = Column(CodingKeys.seenAt)
+    static let seenAt = Column("seen_at")
   }
 
   let id: ProjectID
@@ -55,11 +86,11 @@ struct ProjectRecord: IndexRecord {
 }
 
 struct FlowSnapshotRecord: AutoIncrementedRecord {
-  static let databaseTableName = "flowSnapshot"
+  static let databaseTableName = "flow_snapshots"
 
   enum Columns {
-    static let textKey = Column(CodingKeys.textKey)
-    static let text = Column(CodingKeys.text)
+    static let textKey = Column("text_key")
+    static let text = Column("text")
   }
 
   var id: Int64?
@@ -73,16 +104,16 @@ struct FlowSnapshotRecord: AutoIncrementedRecord {
 }
 
 struct RunRecord: IndexRecord {
-  static let databaseTableName = "run"
+  static let databaseTableName = "runs"
 
   enum Columns {
-    static let projectID = Column(CodingKeys.projectId)
-    static let startedAt = Column(CodingKeys.startedAt)
+    static let projectID = Column("project_id")
+    static let startedAt = Column("started_at")
   }
 
   let id: RunID
-  let projectId: ProjectID
-  let sessionId: SessionID
+  let projectID: ProjectID
+  let sessionID: SessionID
   var status: Run.Status
   let startedAt: Date
   var finishedAt: Date?
@@ -101,8 +132,8 @@ struct RunRecord: IndexRecord {
   init(_ run: Run) {
     let setup = run.setup
     id = run.id
-    projectId = run.projectID
-    sessionId = run.sessionID
+    projectID = run.projectID
+    sessionID = run.sessionID
     status = run.status
     startedAt = run.startedAt
     finishedAt = run.finishedAt
@@ -131,7 +162,7 @@ struct RunRecord: IndexRecord {
             hint: "The index can be rebuilt from the sessions' event logs.")
         }
       return Run(
-        id: id, projectID: projectId, sessionID: sessionId,
+        id: id, projectID: projectID, sessionID: sessionID,
         setup: Run.Setup(
           platform: platform, deviceName: deviceName, osName: osName, osVersion: osVersion,
           locale: locale, build: build, revision: revision, trigger: startedBy,
@@ -142,25 +173,25 @@ struct RunRecord: IndexRecord {
 }
 
 struct ResultRecord: AutoIncrementedRecord {
-  static let databaseTableName = "runResult"
+  static let databaseTableName = "run_results"
   static let run = belongsTo(RunRecord.self)
   static let steps = hasMany(StepRecord.self, key: "steps").order(StepRecord.Columns.position)
   static let calledFlows = hasMany(CalledFlowRecord.self, key: "calledFlows")
 
   enum Columns {
-    static let id = Column(CodingKeys.id)
-    static let runID = Column(CodingKeys.runId)
-    static let position = Column(CodingKeys.position)
-    static let flowID = Column(CodingKeys.flowId)
-    static let status = Column(CodingKeys.status)
-    static let finishedAt = Column(CodingKeys.finishedAt)
+    static let id = Column("id")
+    static let runID = Column("run_id")
+    static let position = Column("position")
+    static let flowID = Column("flow_id")
+    static let status = Column("status")
+    static let finishedAt = Column("finished_at")
   }
 
   var id: Int64?
-  let runId: RunID
+  let runID: RunID
   let position: Int
-  let flowId: FlowID
-  let flowSnapshotId: FlowSnapshotID
+  let flowID: FlowID
+  let flowSnapshotID: FlowSnapshotID
   let status: RunResult.Status
   let durationMs: Int
   let finishedAt: Date
@@ -170,10 +201,10 @@ struct ResultRecord: AutoIncrementedRecord {
   let errorHint: String?
 
   init(_ result: RecordedResult, position: Int) {
-    runId = result.runID
+    runID = result.runID
     self.position = position
-    flowId = result.flowID
-    flowSnapshotId = result.version
+    flowID = result.flowID
+    flowSnapshotID = result.version
     status = result.status
     durationMs = result.duration.milliseconds
     finishedAt = result.finishedAt
@@ -192,9 +223,9 @@ struct ResultRecord: AutoIncrementedRecord {
     var recorded: RecordedResult {
       get throws {
         RecordedResult(
-          runID: result.runId, flowID: result.flowId, version: result.flowSnapshotId,
+          runID: result.runID, flowID: result.flowID, version: result.flowSnapshotID,
           calledVersions: Dictionary(
-            uniqueKeysWithValues: calledFlows.map { ($0.flowId, $0.flowSnapshotId) }),
+            uniqueKeysWithValues: calledFlows.map { ($0.flowID, $0.flowSnapshotID) }),
           status: result.status, duration: .milliseconds(result.durationMs),
           finishedAt: result.finishedAt, stoppedAt: result.stoppedAt.map(StepPath.init(column:)),
           error: try CrampetError(
@@ -214,24 +245,24 @@ extension QueryInterfaceRequest<ResultRecord> {
 }
 
 struct CalledFlowRecord: IndexRecord {
-  static let databaseTableName = "calledFlow"
+  static let databaseTableName = "called_flows"
 
-  let runResultId: Int64
-  let flowId: FlowID
-  let flowSnapshotId: FlowSnapshotID
+  let runResultID: Int64
+  let flowID: FlowID
+  let flowSnapshotID: FlowSnapshotID
 }
 
 struct StepRecord: IndexRecord {
-  static let databaseTableName = "stepResult"
+  static let databaseTableName = "step_results"
 
   enum Columns {
-    static let position = Column(CodingKeys.position)
+    static let position = Column("position")
   }
 
-  let runResultId: Int64
+  let runResultID: Int64
   let position: Int
   let path: String
-  let flowId: FlowID
+  let flowID: FlowID
   let status: StepResult.Status
   let durationMs: Int
   /// Stored as JSON.
@@ -241,10 +272,10 @@ struct StepRecord: IndexRecord {
   let errorHint: String?
 
   init(_ step: RecordedStep, result: Int64, position: Int) {
-    runResultId = result
+    runResultID = result
     self.position = position
     path = step.path.column
-    flowId = step.flowID
+    flowID = step.flowID
     status = step.status
     durationMs = step.duration.milliseconds
     warnings = step.warnings
@@ -256,7 +287,7 @@ struct StepRecord: IndexRecord {
   var recorded: RecordedStep {
     get throws {
       RecordedStep(
-        path: StepPath(column: path), flowID: flowId, status: status,
+        path: StepPath(column: path), flowID: flowID, status: status,
         duration: .milliseconds(durationMs), warnings: warnings,
         error: try CrampetError(code: errorCode, message: errorMessage, hint: errorHint))
     }

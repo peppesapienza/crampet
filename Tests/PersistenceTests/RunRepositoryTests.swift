@@ -64,7 +64,7 @@ struct RunRepositoryTests {
     let run = try await startRun()
     let other = try await store.writer.write { db in
       try db.execute(
-        sql: "INSERT INTO flowSnapshot (textKey, text) VALUES (?, ?)",
+        sql: "INSERT INTO flow_snapshots (text_key, text) VALUES (?, ?)",
         arguments: [Self.login.lookupKey, "another flow with the same key"])
       return FlowSnapshotID(rawValue: db.lastInsertedRowID)
     }
@@ -78,7 +78,7 @@ struct RunRepositoryTests {
   }
 
   @Test func theSchemaStoresATextOnce() async throws {
-    let insert = "INSERT INTO flowSnapshot (textKey, text) VALUES (?, ?)"
+    let insert = "INSERT INTO flow_snapshots (text_key, text) VALUES (?, ?)"
     let arguments: StatementArguments = [Self.login.lookupKey, Self.login]
     try await store.writer.write { try $0.execute(sql: insert, arguments: arguments) }
 
@@ -92,7 +92,7 @@ struct RunRepositoryTests {
     await #expect(throws: DatabaseError.self) {
       try await store.writer.write { db in
         try db.execute(
-          sql: "UPDATE run SET gitDirty = NULL WHERE id = ?", arguments: [run.id.description])
+          sql: "UPDATE runs SET git_dirty = NULL WHERE id = ?", arguments: [run.id.description])
       }
     }
   }

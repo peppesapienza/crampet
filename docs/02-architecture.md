@@ -280,19 +280,20 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
 
 | Table | Row | Columns |
 |---|---|---|
-| `project` | a project this machine has opened (D36) | `id` (`ProjectID`, from `crampet.yaml`), `root` (last seen), `seenAt` |
-| `flowSnapshot` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text`, `textKey` (FNV-1a of the text: only narrows the lookup, texts are compared whole); the `flowSnapshotOnce` trigger refuses a text that's already stored |
-| `run` | a run (`Run`) | `id` (`RunID`), `projectId`, `sessionId` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `startedAt`, `finishedAt`; the setup: `platform`, `deviceName`, `osName`, `osVersion`, `locale`, `build` (source fingerprint), `gitCommit` and `gitDirty` (both or neither), `startedBy` (`cli`, `app`, `ci`), `environment`, `healMode` (`off`, `propose`, `auto`) |
-| `runResult` | one flow's result in a run | `runId`, `position` (order in the run), `flowId`, `flowSnapshotId` (the version that ran), `status`, `durationMs`, `finishedAt`, `stoppedAt` (step path), `errorCode`, `errorMessage`, `errorHint` |
-| `calledFlow` | a flow the result called with `runFlow` | `runResultId`, `flowId`, `flowSnapshotId` |
-| `stepResult` | one step of a result | `runResultId`, `position`, `path`, `flowId`, `status`, `durationMs`, `warnings` (JSON), `errorCode`, `errorMessage`, `errorHint` |
+| `projects` | a project this machine has opened (D36) | `id` (`ProjectID`, from `crampet.yaml`), `root` (last seen), `seen_at` |
+| `flow_snapshots` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text`, `text_key` (FNV-1a of the text: only narrows the lookup, texts are compared whole); the `flow_snapshot_once` trigger refuses a text that's already stored |
+| `runs` | a run (`Run`) | `id` (`RunID`), `project_id`, `session_id` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `started_at`, `finished_at`; the setup: `platform`, `device_name`, `os_name`, `os_version`, `locale`, `build` (source fingerprint), `git_commit` and `git_dirty` (both or neither), `started_by` (`cli`, `app`, `ci`), `environment`, `heal_mode` (`off`, `propose`, `auto`) |
+| `run_results` | one flow's result in a run | `run_id`, `position` (order in the run), `flow_id`, `flow_snapshot_id` (the version that ran), `status`, `duration_ms`, `finished_at`, `stopped_at` (step path), `error_code`, `error_message`, `error_hint` |
+| `called_flows` | a flow the result called with `runFlow` | `run_result_id`, `flow_id`, `flow_snapshot_id` |
+| `step_results` | one step of a result | `run_result_id`, `position`, `path`, `flow_id`, `status`, `duration_ms`, `warnings` (JSON), `error_code`, `error_message`, `error_hint` |
 
 - Evidence (snapshots, screenshots, crash reports) isn't in the index: it's in the session's `artifacts/` folder, named
-  by D30, and found from `run.sessionId`, the flow id and the step path.
-- Tables and columns are camelCase, as the records name them. Ids from the domain are text; dates are seconds since
-  Foundation's reference date (2001-01-01 UTC) as `REAL`, which round-trips a `Date` exactly; durations are whole
-  milliseconds (what `append` returns is already rounded); step paths are step ids joined by `/`, empty for
-  preconditions.
+  by D30, and found from `runs.session_id`, the flow id and the step path.
+- Names follow Postgres conventions: plural snake_case tables, snake_case columns, foreign keys `<table in the
+  singular>_id`; the records convert their camelCase properties (`runResultID` ↔ `run_result_id`). Ids from the domain
+  are text; dates are seconds since Foundation's reference date (2001-01-01 UTC) as `REAL`, which round-trips a `Date`
+  exactly; durations are whole milliseconds (what `append` returns is already rounded); step paths are step ids joined
+  by `/`, empty for preconditions.
 - GRDB begins every write transaction `IMMEDIATE`, so a writer takes the lock before it reads and waits out another
   process's write (busy timeout) instead of failing on a lock upgrade.
 - A finished run is immutable: appending to it or finishing it again is `INVALID_ARGS`, and so is inserting a run whose

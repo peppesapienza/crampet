@@ -60,7 +60,7 @@ public struct SQLiteRunRepository: RunRepository {
       var record = ResultRecord(recorded, position: last.map { $0 + 1 } ?? 0)
       let id = try record.insertReturningID(db)
       for (flow, version) in recorded.calledVersions {
-        var called = CalledFlowRecord(runResultId: id, flowId: flow, flowSnapshotId: version)
+        var called = CalledFlowRecord(runResultID: id, flowID: flow, flowSnapshotID: version)
         try called.insert(db)
       }
       for (position, step) in recorded.steps.enumerated() {
