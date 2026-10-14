@@ -200,6 +200,9 @@ What's in it and why (D33):
 - **No ambiguity counts.** Device would count exact matches, but selectors normalise strings (D16) and count a twin
   once (D21). So synthesis checks a candidate selector's uniqueness against the trace's snapshot with selector
   semantics, rather than trusting a count from Device.
+- **Stored in the recording, not pointed at.** A trace entry could name its target as `(snapshot, ref)` instead, since
+  the snapshot is kept anyway. But a recording should read on its own (an event log, a CI artifact, the review UI)
+  without loading a snapshot per action, and a fingerprint costs a few hundred bytes next to tens of KB per snapshot.
 - Strings are the snapshot's. Fingerprint a snapshot from `redactingSecrets` when a secret may have been typed
   (boundary 7). The session doesn't know the secrets, so `AgentTools` redacts.
 
