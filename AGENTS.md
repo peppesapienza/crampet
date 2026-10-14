@@ -134,6 +134,9 @@ docs/                            design docs + ADRs (docs/adr/)
   - GitHub PRs are rebase-merged, so every commit lands on `main` as written: squash `fixup!`/`wip` commits (`git rebase -i --autosquash`) before merging.
   - `.githooks/commit-msg` enforces this through `scripts/check-commit-message.sh`. Enable it once per clone with
     `git config core.hooksPath .githooks` (a worktree shares the clone's config).
+  - CI (`.github/workflows/commits.yml`, on every PR) runs `scripts/check-commit-range.sh --check-issues` over the PR's
+    commits. It also checks that the linked issues exist and rejects leftover `fixup!` commits. Run it locally with
+    `scripts/check-commit-range.sh origin/main`.
 - Formatting: `swift format` (bundled with the toolchain) using the repo's `.swift-format`: 2-space indent, 100 columns.
   Run `swift format -i -r <paths>` before committing; `swift format lint -r --strict` must pass.
 - Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
@@ -212,7 +215,8 @@ swift format lint -r --strict Package.swift Sources Tests apps/macos/Crampet dri
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).
 
 CI (`.github/workflows/ci.yml`, on PRs and pushes to `main`, skipped for docs-only changes) runs the macOS commands above on
-the `xcode-27` runner. E2E tests and the Linux checks below are not run in CI.
+the `xcode-27` runner. E2E tests and the Linux checks below are not run in CI. A second workflow, `commits.yml`, checks
+commit messages on every PR, docs-only ones included.
 
 Boundary 10 (Linux-buildable modules) is enforced by two scripts you run yourself before touching a domain module's imports
 or dependencies:
