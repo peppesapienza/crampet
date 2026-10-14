@@ -69,18 +69,21 @@ enum AppTarget {
   case android(AndroidTarget)       // future: gradle module, variant, applicationId
 }
 
-struct ProjectConfig {              // .crampet/crampet.yaml
-  var targets: [Platform: TargetConfig]
-  var device: [Platform: DeviceRequirement]          // ios: model "iPhone 17", runtime "iOS 27.0"
-  var environments: [String: Environment]            // vars, secret names, hooks
-  var defaults: Defaults                             // timeoutMs (10 s, D14), verificationRuns (3)
-  var interruptions: [Interruption]                  // project-specific OS noise, on top of the built-in list (D15)
-  var healing: HealingSettings                       // see 07-healing (CI default .propose)
-  var agents: [String: AgentSettings]                // per role: model, budget overrides
-  var dangerousLabels: [String]
+struct ProjectConfig {              // .crampet/crampet.yaml, below; every section but project and targets has defaults
+  let id: ProjectID                   // project.id: the UUID crampet init writes (D36), required
+  let targets: Targets                // per platform; v1: ios (IOSTarget: project|workspace, scheme, configuration, bundleID)
+  let device: Device                  // locale (en_US, D29) + per platform: ios model, runtime
+  let environments: [String: Environment]  // secret names per environment; vars are in env/<name>.yaml
+  let defaults: Defaults              // timeout (10 s, D14), verificationRuns (3)
+  let interruptions: [Interruption]   // the project's own OS noise (D15): title, buttons?, press
+  let evidence: Evidence              // screenshots: divergence | every-step (D26)
+  let healing: Healing                // mode (propose, Q5), autoApply (07-healing)
+  let agents: Agents                  // per AgentRole: model, budget (operator and healer, Q10)
+  let dangerousLabels: [String]
 }
 // Sections consumed by other contexts are plain settings here; Engine maps them to the owning context's types
-// (DeviceRequirement → Device.DeviceSpec, HealingSettings → Healing.HealPolicy, AgentSettings → Agents roles).
+// (Defaults/Interruption/Evidence → Execution.Runner.Configuration, Device → Device.DeviceSpec,
+// Healing → Healing.HealPolicy, Agents → Agents roles).
 
 struct Build { let id: BuildID; let target: AppTarget; let fingerprint: String; let artifact: URL; let createdAt: Date }
 
@@ -93,6 +96,62 @@ protocol ProjectRepository: Sendable {                                          
   func projects() async throws -> [KnownProject]                                                    // most recently seen first
 }
 ```
+
+### `crampet.yaml`
+
+`ProjectConfig(yaml:)` reads it strictly, like flow files (D17, through the shared `YAML` module,
+[ADR-0013](adr/0013-shared-yaml-module.md)): unknown keys, unknown keywords and values of the wrong kind are
+`CONFIG_INVALID` errors with the file, line and column (``crampet.yaml:9:1: Unknown key `timeout` in the config``).
+`config.yaml` writes it canonically: fixed key order, defaults left out (as D22 for flows), comments not kept (O4).
+Platforms other than iOS (`targets.android`, `device.web`…) are refused as not supported yet.
+
+Every key, with its default where it has one:
+
+```yaml
+crampet: 0                        # required; the format version, unstable while 0 (D17)
+project:
+  id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301    # required; a UUID `crampet init` writes, committed (D36)
+targets:                          # required, at least one platform
+  ios:
+    project: App.xcodeproj        # exactly one of project | workspace; paths from the repository root
+    scheme: App
+    configuration: Debug          # default Debug
+    bundleId: com.example.app
+device:
+  locale: en_US                   # default en_US, for every platform (D29); `crampet run --locale` overrides it
+  ios: { model: iPhone 17, runtime: "27.0" }   # runtime optional: the newest installed
+environments:                     # names for `--env`; each lists the secrets its flows need
+  staging: { secrets: [TEST_USER_PASSWORD] }   # vars: .crampet/env/staging.yaml (D35)
+defaults:
+  timeoutMs: 10000                # a step's wait when it has no timeoutMs (D14)
+  verificationRuns: 3             # clean runs that make a flow golden or verify a heal
+interruptions:                    # default none; matched exactly, in the device's language (D15)
+  - title: "Enjoying App?"
+    buttons: ["Not Now", "Rate"]  # optional: the prompt's buttons, exactly, in order; must include press
+    press: "Not Now"
+evidence:
+  screenshots: divergence         # divergence | every-step (D26)
+healing:                          # docs/07-healing.md, Heal policy
+  mode: propose                   # off | propose | auto (Q5)
+  autoApply:                      # only for mode: auto
+    maxOps: 2
+    allowedOps: [selector, fallback, waitFor]   # also override, optionalStep, insertSteps, scroll
+    minConfidence: 0.9
+agents:                           # planner | operator | synthesizer | triage | healer (D38)
+  operator:
+    model: sonnet                 # default: the role's alias (D8, D12); a full id pins it
+    budget: { maxTurns: 80, maxUsd: 5, maxMinutes: 20 }    # the authoring session's (Q10)
+  healer:
+    budget: { maxTurns: 40, maxUsd: 2, maxMinutes: 10 }    # the heal session's (Q10)
+dangerousLabels: []               # agents ask before tapping these (06-agents)
+```
+
+- A budget may set only some limits; the others keep the role's defaults. Only the operator and the healer have
+  budgets: the other roles are single calls, and a `budget` on them is an error.
+- Values that must match the app (interruption titles and buttons, dangerous labels) are written double-quoted.
+- `Engine` turns the sections into other contexts' inputs: `Runner.Configuration(config)` (default timeout,
+  interruptions, screenshots) and `DeviceSpec(iOS:)` (model, runtime, locale; a locale or runtime that isn't one is
+  `CONFIG_INVALID` there, without a line, since `Projects` doesn't know `Device`'s types).
 
 ## Flows
 

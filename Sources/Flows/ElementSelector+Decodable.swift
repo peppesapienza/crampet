@@ -1,4 +1,5 @@
 import CrampetPrimitives
+import CrampetYAML
 
 // How a flow file spells a selector: one flow-style mapping, e.g.
 // `{ role: cell, index: 2, childOf: { id: "pay.list" } }`.
@@ -27,7 +28,7 @@ extension ElementSelector: Decodable {
       })
     let point = try fields.contains(.point) ? Self.point(in: fields) : nil
     let identifier = try fields.decodeIfPresent(TextMatch.self, forKey: .id)
-    let role = try fields.decodeKeywordIfPresent(Role.self, forKey: .role, "role")
+    let role = try fields.decodeKeywordIfPresent(Role.self, forKey: .role, "a role")
     let label = try fields.decodeIfPresent(TextMatch.self, forKey: .label)
     let text = try fields.decodeIfPresent(TextMatch.self, forKey: .text)
     let value = try fields.decodeIfPresent(TextMatch.self, forKey: .value)

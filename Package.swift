@@ -4,12 +4,14 @@ import PackageDescription
 
 // Module names are always "Crampet" + folder name; folders under Sources/ and Tests/ stay unprefixed.
 // Dependency rule: Primitives <- domain contexts <- adapters <- Engine <- app & CLI (docs/adr/0010).
+// YAML (strict reading of Crampet's YAML files) is imported by Flows and Projects (docs/adr/0013).
 // Infrastructure (Processes, HTTP) is imported only by adapters and Driver/Server (docs/adr/0011).
 
 extension Target.Dependency {
   static let primitives: Self = "CrampetPrimitives"
   static let processes: Self = "CrampetProcesses"
   static let http: Self = "CrampetHTTP"
+  static let yaml: Self = "CrampetYAML"
   static let flows: Self = "CrampetFlows"
   static let execution: Self = "CrampetExecution"
   static let authoring: Self = "CrampetAuthoring"
@@ -73,6 +75,7 @@ let package = Package(
   products: [
     .module("Engine"),
     .module("Primitives"),
+    .module("YAML"),
     .module("Processes"),
     .module("HTTP"),
     .module("Flows"),
@@ -99,6 +102,9 @@ let package = Package(
     // Primitives
     .module("Primitives"),
 
+    // Crampet's YAML files: strict reading, canonical writing (docs/adr/0013)
+    .module("YAML", dependencies: [.primitives, .yams]),
+
     // Infrastructure (docs/adr/0011)
     .module("Processes", dependencies: [.primitives, .subprocess]),
     .module("HTTP", dependencies: [.nioCore, .nioPosix, .nioHTTP1]),
@@ -107,9 +113,9 @@ let package = Package(
     .module("Driver", dependencies: [.primitives, .http]),
 
     // Domain contexts
-    .module("Projects", dependencies: [.primitives]),
+    .module("Projects", dependencies: [.primitives, .yaml]),
     .module("Device", dependencies: [.primitives]),
-    .module("Flows", dependencies: [.primitives, .yams]),
+    .module("Flows", dependencies: [.primitives, .yaml]),
     .module("Execution", dependencies: [.primitives, .flows, .device]),
     .module("Authoring", dependencies: [.primitives, .flows, .device, .execution]),
     .module("Healing", dependencies: [.primitives, .flows, .device, .execution]),
@@ -148,6 +154,9 @@ let package = Package(
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device, .deviceTestSupport]),
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
+    .moduleTests("Projects", dependencies: [.primitives, .projects]),
+    .moduleTests(
+      "Engine", dependencies: [.primitives, .projects, .device, .execution, .engine]),
     .moduleTests("Execution", dependencies: [.primitives, .flows, .device, .execution]),
     .moduleTests(
       "Persistence",

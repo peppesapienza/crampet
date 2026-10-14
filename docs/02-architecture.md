@@ -53,12 +53,13 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 |---|---|---|---|---|
 | Primitives | `Primitives` | `CrampetPrimitives` | Typed IDs (`ProjectID`, `FlowID`, `FlowSnapshotID`, `RunID`, `SessionID`, `BuildID`, `ProposalID`…), `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, the UI vocabulary flows and devices share (`Role`, `Permission`: D18), geometry (`Point`, `Size`, `Rect`: plain points, shared by the driver wire format and the domain; platform code converts to CoreGraphics at its edge), `Duration.milliseconds` | — |
 | Infrastructure | `Processes` | `CrampetProcesses` | `ProcessCommand`, `ProcessRunning`, `ProcessRunner`, `RunningProcess` (with `stopEscalating`: SIGINT, then SIGTERM, then SIGKILL): child processes with timeouts, signals and line-streamed output ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | Primitives, swift-subprocess |
+| Shared | `YAML` | `CrampetYAML` | Strict reading of Crampet's YAML files (`YAMLFormat`, `ReadError`, the strict `Decoder` helpers: unknown keys are errors with file, line and column, D17) and the canonical writers' layout (`YAMLWriting`). The only module that imports Yams; imported by `Flows` and `Projects` ([ADR-0013](adr/0013-shared-yaml-module.md)) | Primitives, Yams |
 | Infrastructure | `HTTP` | `CrampetHTTP` | Loopback HTTP/1.1 `HTTPServer`, `HTTPRequest`, `HTTPResponse` on SwiftNIO; serves the driver API and the MCP endpoint ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | NIOCore, NIOPosix, NIOHTTP1 |
-| Core domain | `Flows` | `CrampetFlows` | `Flow` aggregate, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch` (JSON Patch by step id), YAML codec + canonical writer, Maestro exporter, `FlowLibrary` (a project's flows, checked as a set: D32), `FlowRepository` port | Primitives, Yams |
+| Core domain | `Flows` | `CrampetFlows` | `Flow` aggregate, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch` (JSON Patch by step id), YAML codec + canonical writer, Maestro exporter, `FlowLibrary` (a project's flows, checked as a set: D32), `FlowRepository` port | Primitives, YAML |
 | Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `RecordedResult` (a result as history keeps it), `Runner` (deterministic interpreter), `SelectorMatcher` (ElementSelector × Snapshot → ElementNode), ports `FlowSource` (flows `runFlow` calls; `FlowLibrary` is one) and `RunRepository` | Primitives, Flows, Device |
 | Core domain | `Authoring` | `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` (deterministic trace → flow); ports `Planner`, `Explorer`, `SynthesisReviewer` | Primitives, Flows, Device, Execution |
 | Core domain | `Healing` | `CrampetHealing` | `HealProposal` aggregate, triage (`TriageClass`, deterministic checks), `HealPolicy`, patch invariants; ports `Triager`, `Healer`, `ProposalRepository` | Primitives, Flows, Device, Execution |
-| Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig`, `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider`, `ProjectRepository` | Primitives |
+| Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig` (`crampet.yaml`: strict reader and canonical writer), `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider`, `ProjectRepository` | Primitives, YAML |
 | Supporting | `Device` | `CrampetDevice` | `ElementNode`, `Snapshot` + its agent view and secret redaction, `ElementQuery`, `ElementTarget`, `ElementAction`, `ElementFingerprint`, `InteractionTrace`, `DeviceCapabilities`; ports `DeviceLifecycle`, `UIDriver`; `DeviceSession` (ref allocation, waits, effect checks) | Primitives |
 | Published language | `Driver` | `CrampetDriver` | `API/`: `Codable` types of the driver HTTP API, shared with the on-device CrampetDriver (and mirrored by a future Kotlin driver). `Server/`: `DriverRouter`, served through `CrampetHTTP`, linked only by `drivers/ios` | Primitives, HTTP |
 | Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers | Primitives, Device, Driver, Processes |
@@ -105,6 +106,7 @@ flowchart TB
   end
   DP[Driver<br/>published language + driver server]
   SK[Primitives]
+  YML[YAML<br/>strict reading · canonical writing]
   subgraph INF[Infrastructure]
     PROC[Processes]
     HTTP[HTTP]
@@ -132,6 +134,8 @@ flowchart TB
   PER -. implements repositories .-> CORE
   PER --> PROJ
   SEC -. implements SecretProvider .-> PROJ
+  FLOW --> YML
+  PROJ --> YML
   CORE --> SK
   SUP --> SK
   DIOS --> PROC
@@ -145,7 +149,8 @@ domain-to-Primitives edges are drawn.
 
 - **Dependency rule:** `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI. Domain contexts never import
   adapters, infrastructure modules (`Processes`, `HTTP`) or third-party SDKs. Infrastructure is imported only by adapters
-  and `Driver/Server`. The one exception is Yams in `Flows`: the flow file format is that context's published language.
+  and `Driver/Server`. The one exception is the `YAML` module (Yams), imported by `Flows` and `Projects`: the flow file
+  and `crampet.yaml` are those contexts' published languages ([ADR-0013](adr/0013-shared-yaml-module.md)).
 - **Ports belong to the context that needs them** (`FlowRepository`, `RunRepository`, `ProjectRepository`, `ProposalRepository`,
   `BuildStrategy`, `SecretProvider`, `DeviceLifecycle`, `UIDriver`, `Planner`, `Explorer`, `SynthesisReviewer`,
   `Triager`, `Healer`). Adapters implement them; `Engine` composes them.
@@ -163,7 +168,7 @@ External runtime dependencies:
 | Claude Code CLI (`claude`) | Agent runtime (authoring, heal, phase 2) | Not needed for deterministic runs. Min version + capability check in `doctor`; stream-json parsing isolated in `ClaudeCodeCLI` |
 | Anthropic API key (or Bedrock/Vertex creds), or the user's own Claude login | Auth for Claude Code | API key: Keychain in app, env in CI (`--bare`). Claude login: made once with `claude auth login` in Crampet's `CLAUDE_CONFIG_DIR`; Claude Code keeps the token, Crampet never sees it ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)) |
 
-SwiftPM dependencies: swift-argument-parser, Yams, GRDB, MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO
+SwiftPM dependencies: swift-argument-parser, Yams (`YAML` only), GRDB, MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO
 (`HTTP` only). See [ADR-0011](adr/0011-shared-processes-and-http-modules.md).
 
 ## 3. The three pipelines

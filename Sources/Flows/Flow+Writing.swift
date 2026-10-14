@@ -1,4 +1,5 @@
 import CrampetPrimitives
+import CrampetYAML
 
 extension Flow {
   /// The flow in canonical form: fixed key order and layout, defaults left out, so the same flow
@@ -12,7 +13,7 @@ extension Flow {
   public var yaml: String {
     var writer = FlowWriter()
     writer.write(self)
-    return writer.lines.joined(separator: "\n") + "\n"
+    return writer.text
   }
 }
 
@@ -26,7 +27,7 @@ extension ElementSelector.TextMatch: CustomStringConvertible {
   public var description: String { FlowWriter().textMatch(self) }
 }
 
-private struct FlowWriter {
+private struct FlowWriter: YAMLWriting {
   private typealias FlowKey = Flow.CodingKeys
   private typealias StepKey = Step.CodingKeys
   private typealias LaunchKey = AppLaunch.CodingKeys
@@ -66,7 +67,7 @@ private struct FlowWriter {
   }
 
   private mutating func write(_ step: Step) {
-    lines.append("  - \(StepKey.id.stringValue): \(plain(step.id.rawValue))")
+    item(1, StepKey.id, plain(step.id.rawValue))
     line(2, StepKey.intent, plain(step.intent))
     write(step.action, at: 2)
     if step.isOptional { line(2, StepKey.optional, "true") }
@@ -150,11 +151,6 @@ private struct FlowWriter {
     }
   }
 
-  private mutating func line(_ level: Int, _ key: some CodingKey, _ value: String? = nil) {
-    let indent = String(repeating: "  ", count: level)
-    lines.append(indent + key.stringValue + ":" + (value.map { " " + $0 } ?? ""))
-  }
-
   // MARK: Flow-style values
 
   fileprivate func selector(_ selector: ElementSelector) -> String {
@@ -189,54 +185,5 @@ private struct FlowWriter {
     map(values.sorted { $0.key < $1.key }.map { (AnyKey(flowPlain($0.key)), quoted($0.value)) })
   }
 
-  private func map(_ pairs: [(any CodingKey, String)]) -> String {
-    "{ " + pairs.map { "\($0.0.stringValue): \($0.1)" }.joined(separator: ", ") + " }"
-  }
-
-  private func list(_ items: [String]) -> String {
-    "[" + items.joined(separator: ", ") + "]"
-  }
-
-  // MARK: Scalars
-
-  /// `text` unquoted when plain YAML reads it back as the same text. Inside a flow collection
-  /// (`inFlow`) commas would end the value, so there they need quotes.
-  private func plain(_ text: String, inFlow: Bool) -> String {
-    let punctuation = inFlow ? " _.'/()@+-?!&" : " _.,'/()@+-?!&"
-    guard let first = text.first, first.isLetter || first == "_", text.last != " ",
-      text.allSatisfy({ $0.isLetter || $0.isNumber || punctuation.contains($0) }),
-      !text.contains("  "), !Self.reservedWords.contains(text.lowercased())
-    else { return quoted(text) }
-    return text
-  }
-
-  private func plain(_ text: String) -> String { plain(text, inFlow: false) }
-
-  private func flowPlain(_ text: String) -> String { plain(text, inFlow: true) }
-
-  /// Words some YAML readers take for booleans or null.
-  private static let reservedWords: Set = [
-    "true", "false", "yes", "no", "on", "off", "y", "n", "null",
-  ]
-
   private func quoted(_ template: Template) -> String { quoted(template.description) }
-
-  /// A YAML double-quoted scalar (JSON-style escapes).
-  private func quoted(_ text: String) -> String {
-    var result = "\""
-    for scalar in text.unicodeScalars {
-      switch scalar {
-      case "\"": result += "\\\""
-      case "\\": result += "\\\\"
-      case "\n": result += "\\n"
-      case "\t": result += "\\t"
-      case "\r": result += "\\r"
-      case _ where scalar.value < 0x20 || scalar.value == 0x7F:
-        let hex = String(scalar.value, radix: 16, uppercase: true)
-        result += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
-      default: result.unicodeScalars.append(scalar)
-      }
-    }
-    return result + "\""
-  }
 }

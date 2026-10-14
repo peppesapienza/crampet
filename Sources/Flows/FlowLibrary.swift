@@ -1,5 +1,5 @@
 import CrampetPrimitives
-import Yams
+import CrampetYAML
 
 /// A project's flows, checked as a set: every flow file reads (D17), no two flows share an id, and
 /// every `runFlow` calls a flow that's here. A `FlowRepository` loads it; a run resolves `runFlow`
@@ -23,7 +23,7 @@ public struct FlowLibrary: Sendable {
   ///   same id, a `runFlow` calling an id no flow has (with its file, line and step id).
   public init(files texts: [String: String]) throws {
     var problems: [CrampetError] = []
-    var read: [String: (flow: Flow, root: Node)] = [:]
+    var read: [String: (flow: Flow, document: YAMLDocument)] = [:]
     for (path, yaml) in texts {
       do {
         read[path] = try Flow.read(yaml: yaml, source: path)
@@ -40,8 +40,8 @@ public struct FlowLibrary: Sendable {
     // A call to a flow that didn't read would be reported twice.
     if problems.isEmpty {
       let ids = Set(read.values.map(\.flow.id))
-      for (path, file) in read {
-        problems += file.flow.unresolvedCalls(in: file.root, source: path, exists: ids.contains)
+      for file in read.values {
+        problems += file.flow.unresolvedCalls(in: file.document, exists: ids.contains)
       }
     }
     if let error = problems.combined { throw error }
@@ -99,8 +99,8 @@ public struct FlowLibrary: Sendable {
         hint: "Move or rename one of the flows")
     }
     // The other flows hold, and keep their ids: only `flow`'s calls can be unresolved.
-    let root = try Flow.read(yaml: flow.yaml, source: path).root
-    let unresolved = flow.unresolvedCalls(in: root, source: path) {
+    let document = try Flow.read(yaml: flow.yaml, source: path).document
+    let unresolved = flow.unresolvedCalls(in: document) {
       $0 == flow.id || paths[$0] != nil
     }
     if let error = unresolved.combined { throw error }

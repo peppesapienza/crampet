@@ -10,6 +10,8 @@ public struct CrampetError: Error, Codable, Sendable, Hashable {
     case toolchainMissing = "TOOLCHAIN_MISSING"
     case processFailed = "PROCESS_FAILED"
     case flowInvalid = "FLOW_INVALID"
+    /// `crampet.yaml` can't be read: an unknown key, a value of the wrong kind (D17).
+    case configInvalid = "CONFIG_INVALID"
     case selectorNotFound = "SELECTOR_NOT_FOUND"
     case ambiguousSelector = "AMBIGUOUS_SELECTOR"
     case targetNotFound = "TARGET_NOT_FOUND"

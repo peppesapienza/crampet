@@ -27,7 +27,8 @@ repeated product prefix.
 | Adapter | `Secrets` → `CrampetSecrets` | Keychain and environment secret providers |
 | Application | `Engine` → `CrampetEngine` | use cases, sessions, orchestration; `Engine` façade actor |
 
-[ADR-0011](0011-shared-processes-and-http-modules.md) later added two infrastructure modules, `Processes` and `HTTP`.
+[ADR-0011](0011-shared-processes-and-http-modules.md) later added two infrastructure modules, `Processes` and `HTTP`;
+[ADR-0013](0013-shared-yaml-module.md) moved the Yams exception below from `Flows` to a shared `YAML` module.
 
 **Dependency rule:** `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.
 - Domain contexts never import adapters or third-party SDKs, except Yams in `Flows` (the flow file format is that

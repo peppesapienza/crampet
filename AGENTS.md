@@ -20,11 +20,13 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Phase: M0 done (2026-10-05).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
   Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
-  `Agents`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`) and `Persistence` (`FlowFiles` and the `crampet.sqlite` index); the
-  other modules are still empty shells.
+  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`FlowFiles` and the
+  `crampet.sqlite` index) and `Projects` (`ProjectConfig`); the other modules are still empty shells.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
     D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's first flow,
     `fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml`, is spike S5's journey.
+  - `Projects` reads and writes `crampet.yaml` (`ProjectConfig`, #5) through the shared `YAML` module (ADR-0013);
+    `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
@@ -63,6 +65,7 @@ Package.swift                    root SwiftPM package `Crampet` (modules below +
 Sources/                         one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
   # shared primitives
   Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost, geometry (Point/Size/Rect)
+  YAML/                        strict reading + canonical writing of Crampet's YAML files (ADR-0013); only Yams user
   # infrastructure (ADR-0011)
   Processes/                   child processes: ProcessRunner, signals, timeouts, line-streamed output
   HTTP/                        loopback HTTP/1.1 server on SwiftNIO (driver API + MCP endpoint)
@@ -113,9 +116,9 @@ docs/                            design docs + ADRs (docs/adr/)
    - Actions send an exact-match `ElementQuery` with at least one identity key (identifier, label or text); type and index only narrow. Never send coordinates from an earlier snapshot.
    - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
    - See [05-device-layer §1.1](docs/05-device-layer.md#11-how-an-action-reaches-an-element).
-10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters. `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
+10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `YAML`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters. `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
 11. **Dependency rule: `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.**
-    - Domain contexts never import adapters or third-party SDKs. The one exception is Yams in `Flows`, because the flow file format is that context's published language.
+    - Domain contexts never import adapters or third-party SDKs. The one exception is the `YAML` module (Yams), imported by `Flows` and `Projects` because the flow file and `crampet.yaml` are those contexts' published languages ([ADR-0013](docs/adr/0013-shared-yaml-module.md)).
     - Ports (repositories, `BuildStrategy`, `SecretProvider`, device and agent ports) are owned by the context that needs them. Adapters implement them; `Engine` wires them together.
     - See [ADR-0010](docs/adr/0010-ddd-bounded-contexts.md) and [02-architecture §2.1](docs/02-architecture.md#21-context-map--dependency-rule).
 
@@ -158,7 +161,7 @@ docs/                            design docs + ADRs (docs/adr/)
   `ClaudeCodeCLI.Configuration.Authentication`). Secrets never enter model context either (boundary 7).
 - An unstructured `Task {}` needs a comment saying why structured concurrency doesn't fit (e.g. reading has to
   outlive the caller's cancellation). Stop child processes with `RunningProcess.stopEscalating`, not by hand.
-- Dependencies are deliberately few: swift-argument-parser, Yams, GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR.
+- Dependencies are deliberately few: swift-argument-parser, Yams (`YAML` only), GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
   - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).

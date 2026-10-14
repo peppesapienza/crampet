@@ -45,9 +45,13 @@ healing:
     maxOps: 2
     allowedOps: [selector, fallback, waitFor]
     minConfidence: 0.9
-  verificationRuns: 3
-  budget: { maxTurns: 40, maxUsd: 2.00, maxMinutes: 10 }
 ```
+
+- `allowedOps` names the changes of Pipeline step 5: `selector`, `fallback`, `override`, `waitFor`, `optionalStep`,
+  `insertSteps`, `scroll`.
+- The number of verification runs is `defaults.verificationRuns` (3), shared with authoring. A heal session's budget
+  is the healer's, `agents.healer.budget` (40 turns, $2, 10 min; Q10, D38). The whole file:
+  [03 `crampet.yaml`](03-domain-model.md#crampetyaml).
 
 - **Locally (app):** proposals appear in the Heal inbox. Accepting one writes the flow file, and the user commits.
 - **CI (`crampet run --ci`, default `--heal propose`):**

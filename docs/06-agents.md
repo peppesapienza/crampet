@@ -142,8 +142,10 @@ Bonus feature: `crampet mcp` (stdio) runs a standalone engine exposing the same 
 
 ## 4. Models & budgets
 
-Per-role config in `crampet.yaml` (`agents.<role>.model / budget`); `crampet author`/`heal --model` overrides it for
-one session. Defaults:
+Per-role config in `crampet.yaml` (`agents.<role>.model / budget`, roles `planner`, `operator`, `synthesizer`,
+`triage`, `healer`; [03 `crampet.yaml`](03-domain-model.md#crampetyaml)); `crampet author`/`heal --model` overrides
+it for one session. Budgets live there only (D38): the operator's is the authoring session's, the healer's the heal
+session's; single-call roles have none. Defaults:
 
 | Role | Model | Budget default |
 |---|---|---|

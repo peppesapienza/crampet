@@ -103,9 +103,8 @@ extension Runner {
 
     /// How long a step waits for its element when it has no `timeoutMs` (D14).
     public let defaultTimeout: Duration
-    /// The OS prompts to answer while a step waits (D15): the platform's own, which its adapter
-    /// knows (`XCUITestUIDriver.systemInterruptions` on iOS), and the project's, from
-    /// `crampet.yaml`. The runner knows none itself.
+    /// The prompts to answer while a step waits (D15): the project's, from `crampet.yaml`
+    /// (`Engine` maps them). The OS's own are prevented instead (D28); the runner knows none.
     public let interruptions: [Interruption]
     public let screenshots: Screenshots
 
