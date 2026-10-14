@@ -145,7 +145,7 @@ public actor Engine {                                            // module Cramp
   public init(configuration: EngineConfiguration) async throws   // store location, secret provider, agent backend
   public func doctor(project: ProjectID?) async -> DoctorReport
   public func openProject(at root: URL) async throws -> Project
-  public func initProject(_ id: ProjectID, config: ProjectConfig) async throws
+  public func initProject(at root: URL, config: ProjectConfig) async throws  // writes .crampet/crampet.yaml; config.id is the new UUID (D36)
   public func build(_ id: ProjectID, platform: Platform, force: Bool) async throws -> Build
 
   public func flows(_ id: ProjectID) async throws -> [FlowSummary]

@@ -34,7 +34,7 @@ Add a module **`YAML` → `CrampetYAML`** (Primitives, Yams) that owns reading a
 
 ## Consequences
 - `Flows` no longer depends on Yams directly. `Flow(yaml:)` is `FlowFormat.file.decode(…)`; flow errors are unchanged.
-- `ProjectConfig(yaml:)` reports `CONFIG_INVALID` errors the same way (`crampet.yaml:7:1: Unknown key …`).
+- `ProjectConfig(yaml:)` reports `CONFIG_INVALID` errors the same way (`crampet.yaml:9:1: Unknown key …`).
 - A new YAML file (env, hooks) gets strict reading by declaring a `YAMLFormat` and `Decodable` conformances.
 - Like `Processes` and `HTTP` ([ADR-0011](0011-shared-processes-and-http-modules.md)), it's named after the
   technology because it's plumbing, not a domain concept.

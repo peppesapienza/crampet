@@ -101,7 +101,7 @@ protocol ProjectRepository: Sendable {                                          
 
 `ProjectConfig(yaml:)` reads it strictly, like flow files (D17, through the shared `YAML` module,
 [ADR-0013](adr/0013-shared-yaml-module.md)): unknown keys, unknown keywords and values of the wrong kind are
-`CONFIG_INVALID` errors with the file, line and column (``crampet.yaml:7:1: Unknown key `timeout` in the config``).
+`CONFIG_INVALID` errors with the file, line and column (``crampet.yaml:9:1: Unknown key `timeout` in the config``).
 `config.yaml` writes it canonically: fixed key order, defaults left out (as D22 for flows), comments not kept (O4).
 Platforms other than iOS (`targets.android`, `device.web`…) are refused as not supported yet.
 
