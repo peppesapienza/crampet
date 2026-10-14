@@ -140,7 +140,7 @@ let package = Package(
         .healing, .deviceIOS, .agents, .agentTools, .persistence, .secrets,
       ]
     ),
-    .executableTarget(name: "crampet", dependencies: [.engine, .argumentParser]),
+    .executableTarget(name: "crampet", dependencies: [.primitives, .engine, .argumentParser]),
 
     // Tests
     .testSupport("Device", dependencies: [.primitives, .device]),

@@ -27,6 +27,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     `fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml`, is spike S5's journey.
   - `Projects` reads and writes `crampet.yaml` (`ProjectConfig`, #5) through the shared `YAML` module (ADR-0013);
     `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
+  - `Engine` has its first use cases, a project's secrets, and the CLI its first command, `crampet secrets import|list`
+    (#79); `EngineConfiguration` and the project use cases come with #12.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.

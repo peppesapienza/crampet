@@ -342,7 +342,9 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
      variable counts as unset (CI expands a secret it doesn't have to "").
   2. `.crampet/secrets.env`, dotenv `NAME=value` lines. Never committed: Crampet writes it owner-only (0600) and
      adds it to `.crampet/.gitignore`. `SecretsFile.importSecrets(from:)` merges another dotenv file into it
-     (a `CRAMPET_SECRET_` prefix is dropped, so CI's file imports as it is); the app and CLI surface this.
+     (a `CRAMPET_SECRET_` prefix is dropped, so CI's file imports as it is). Engine's `importSecrets(from:project:)`
+     and `secrets(project:)` surface it, as `crampet secrets import|list` ([08 §4](08-interfaces.md#4-cli-crampet))
+     and, later, the app's variables editor.
 - The Keychain isn't used for now: a file is simpler, the same on every platform and easy to import. Revisit if
   plaintext at rest becomes a problem; another `SecretProvider` drops in behind the same port.
 - The file is plaintext in the working copy, so no agent with file tools may read it: device roles have none
