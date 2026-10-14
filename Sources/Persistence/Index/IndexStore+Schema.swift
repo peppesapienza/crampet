@@ -4,9 +4,10 @@ extension IndexStore {
   /// The index's schema, one migration per version. Never edit a migration that has shipped: add
   /// one. The schema is documented in docs/02-architecture.md §5.1.
   ///
-  /// Conventions: ids from the domain (`ProjectID`, `RunID`, `SessionID`) as text, dates as GRDB's
-  /// UTC text (`2026-10-13 09:41:00.000`, which sorts by time), durations in whole milliseconds,
-  /// enums by raw value, step paths as step ids joined by `/` (empty for preconditions).
+  /// Conventions: ids from the domain (`ProjectID`, `RunID`, `SessionID`) as text; dates as
+  /// seconds since Foundation's reference date (2001-01-01 UTC), a `REAL` that round-trips a
+  /// `Date` exactly; durations in whole milliseconds; enums by raw value; step paths as step ids
+  /// joined by `/` (empty for preconditions).
   static let migrator: DatabaseMigrator = {
     var migrator = DatabaseMigrator()
     migrator.registerMigration("v1") { db in
@@ -15,22 +16,26 @@ extension IndexStore {
           CREATE TABLE project (
             id      TEXT PRIMARY KEY NOT NULL,
             root    TEXT NOT NULL,
-            seen_at DATETIME NOT NULL
+            seen_at REAL NOT NULL
           );
 
           -- D23: each distinct canonical flow text once; its id is the version (FlowSnapshotID).
+          -- text_key (FNV-1a of the text) only finds candidates; texts are compared whole, and
+          -- IMMEDIATE write transactions keep two writers from storing one text twice.
           CREATE TABLE flow_snapshot (
-            id   INTEGER PRIMARY KEY,
-            text TEXT NOT NULL UNIQUE
+            id       INTEGER PRIMARY KEY,
+            text_key INTEGER NOT NULL,
+            text     TEXT NOT NULL
           );
+          CREATE INDEX flow_snapshot_by_key ON flow_snapshot(text_key);
 
           CREATE TABLE run (
             id          TEXT PRIMARY KEY NOT NULL,
             project_id  TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
             session_id  TEXT NOT NULL UNIQUE,
             status      TEXT NOT NULL,
-            started_at  DATETIME NOT NULL,
-            finished_at DATETIME,
+            started_at  REAL NOT NULL,
+            finished_at REAL,
             platform    TEXT NOT NULL,
             device_name TEXT NOT NULL,
             os_name     TEXT NOT NULL,
@@ -54,7 +59,7 @@ extension IndexStore {
             flow_snapshot_id INTEGER NOT NULL REFERENCES flow_snapshot(id),
             status           TEXT NOT NULL,
             duration_ms      INTEGER NOT NULL,
-            finished_at      DATETIME NOT NULL,
+            finished_at      REAL NOT NULL,
             stopped_at       TEXT,
             error_code       TEXT,
             error_message    TEXT,

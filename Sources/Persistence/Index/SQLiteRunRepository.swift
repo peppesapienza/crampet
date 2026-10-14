@@ -16,6 +16,13 @@ public struct SQLiteRunRepository: RunRepository {
   }
 
   public func insert(_ run: Run) async throws {
+    guard (run.status == .running) == (run.finishedAt == nil) else {
+      throw CrampetError(
+        code: .invalidArguments,
+        message:
+          "Run \(run.id) is \(run.status.rawValue) but \(run.finishedAt == nil ? "has no" : "has a") finish time.",
+        hint: "A running run has no finish time; a finished one has one.")
+    }
     try await store.write("record run \(run.id)") { db in
       let setup = run.setup
       try db.execute(
@@ -28,10 +35,11 @@ public struct SQLiteRunRepository: RunRepository {
           """,
         arguments: [
           run.id.description, run.projectID.rawValue, run.sessionID.description,
-          run.status.rawValue, run.startedAt, run.finishedAt, setup.platform.rawValue,
+          run.status.rawValue, run.startedAt.indexColumn, run.finishedAt?.indexColumn,
+          setup.platform.rawValue,
           setup.deviceName, setup.osName, setup.osVersion.description, setup.locale.rawValue,
           setup.build, setup.revision?.commit, setup.revision?.isDirty, setup.trigger.rawValue,
-          setup.environment, setup.healMode,
+          setup.environment, setup.healMode.rawValue,
         ])
     }
   }
@@ -56,9 +64,13 @@ public struct SQLiteRunRepository: RunRepository {
         runID: run, flowID: result.flowID, version: try db.snapshot(of: ownText),
         calledVersions: try Dictionary(
           uniqueKeysWithValues: calledTexts.map { ($0, try db.snapshot(of: $1)) }),
-        status: result.status, duration: result.duration, finishedAt: finishedAt,
+        status: result.status, duration: result.duration.indexPrecision, finishedAt: finishedAt,
         stoppedAt: result.divergence?.path, error: result.divergence?.error,
-        steps: result.steps.map(RecordedStep.init))
+        steps: result.steps.map { step in
+          RecordedStep(
+            path: step.path, flowID: step.flowID, status: step.status,
+            duration: step.duration.indexPrecision, warnings: step.warnings, error: step.error)
+        })
       try db.insert(recorded)
       return recorded
     }
@@ -69,10 +81,13 @@ public struct SQLiteRunRepository: RunRepository {
       throw CrampetError(code: .invalidArguments, message: "Run \(run) can't finish as running.")
     }
     try await store.write("finish run \(run)") { db in
-      try db.requireRunning(run)
       try db.execute(
-        sql: "UPDATE run SET status = ?, finished_at = ? WHERE id = ?",
-        arguments: [status.rawValue, date, run.description])
+        sql: "UPDATE run SET status = ?, finished_at = ? WHERE id = ? AND status = 'running'",
+        arguments: [status.rawValue, date.indexColumn, run.description])
+      if db.changesCount == 0 {
+        // Nothing changed: say whether the run is missing or already finished.
+        try db.requireRunning(run)
+      }
     }
   }
 
@@ -142,17 +157,18 @@ extension Database {
   }
 
   /// The version of a canonical flow text: its snapshot, stored the first time it's seen (D23).
+  /// The write transaction is `IMMEDIATE`, so no other writer can store the text in between.
   fileprivate func snapshot(of text: String) throws -> FlowSnapshotID {
-    try execute(
-      sql: "INSERT INTO flow_snapshot (text) VALUES (?) ON CONFLICT (text) DO NOTHING",
-      arguments: [text])
-    let id = try Int64.fetchOne(
-      self, sql: "SELECT id FROM flow_snapshot WHERE text = ?", arguments: [text])
-    guard let id else {
-      throw CrampetError(
-        code: .storageFailed, message: "A flow snapshot vanished as it was stored.")
+    let key = text.lookupKey
+    if let id = try Int64.fetchOne(
+      self, sql: "SELECT id FROM flow_snapshot WHERE text_key = ? AND text = ?",
+      arguments: [key, text])
+    {
+      return FlowSnapshotID(rawValue: id)
     }
-    return FlowSnapshotID(rawValue: id)
+    try execute(
+      sql: "INSERT INTO flow_snapshot (text_key, text) VALUES (?, ?)", arguments: [key, text])
+    return FlowSnapshotID(rawValue: lastInsertedRowID)
   }
 
   fileprivate func insert(_ result: RecordedResult) throws {
@@ -170,10 +186,12 @@ extension Database {
         """,
       arguments: [
         run, position, result.flowID.rawValue, result.version.rawValue, result.status.rawValue,
-        result.duration.milliseconds, result.finishedAt, result.stoppedAt?.column,
+        result.duration.milliseconds, result.finishedAt.indexColumn, result.stoppedAt?.column,
         result.error?.code.rawValue, result.error?.message, result.error?.hint,
       ])
     let id = lastInsertedRowID
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
     for (flow, version) in result.calledVersions {
       try execute(
         sql: """
@@ -192,30 +210,44 @@ extension Database {
           """,
         arguments: [
           id, position, step.path.column, step.flowID.rawValue, step.status.rawValue,
-          step.duration.milliseconds, try step.warnings.json, step.error?.code.rawValue,
+          step.duration.milliseconds,
+          String(decoding: try encoder.encode(step.warnings), as: UTF8.self),
+          step.error?.code.rawValue,
           step.error?.message, step.error?.hint,
         ])
     }
   }
 
-  /// The results `sql` selects (`run_result` rows), each with its called flows and steps.
+  /// The results `sql` selects (`run_result` rows), each with its called flows and steps, which
+  /// are read in one query each for all of them.
   fileprivate func results(sql: String, arguments: StatementArguments) throws -> [RecordedResult] {
-    try Row.fetchAll(self, sql: sql, arguments: arguments).map { row in
-      let id: Int64 = try row.decode(forColumn: "id")
-      let called = try Row.fetchAll(
-        self, sql: "SELECT * FROM run_result_called_flow WHERE result_id = ?", arguments: [id]
-      ).map { row in
-        (
-          FlowID(rawValue: try row.decode(forColumn: "flow_id")),
-          FlowSnapshotID(rawValue: try row.decode(forColumn: "flow_snapshot_id"))
-        )
-      }
-      let steps = try Row.fetchAll(
-        self, sql: "SELECT * FROM step_result WHERE result_id = ? ORDER BY position",
-        arguments: [id]
-      ).map(RecordedStep.init(row:))
-      return try RecordedResult(
-        row: row, calledVersions: Dictionary(uniqueKeysWithValues: called), steps: steps)
+    let rows = try Row.fetchAll(self, sql: sql, arguments: arguments)
+    let ids: [Int64] = try rows.map { try $0.decode(forColumn: "id") }
+    guard !ids.isEmpty else { return [] }
+    let selected = "result_id IN (\(databaseQuestionMarks(count: ids.count)))"
+
+    var called: [Int64: [FlowID: FlowSnapshotID]] = [:]
+    for row in try Row.fetchAll(
+      self, sql: "SELECT * FROM run_result_called_flow WHERE \(selected)",
+      arguments: StatementArguments(ids))
+    {
+      let flow = FlowID(rawValue: try row.decode(forColumn: "flow_id"))
+      called[try row.decode(forColumn: "result_id"), default: [:]][flow] = FlowSnapshotID(
+        rawValue: try row.decode(forColumn: "flow_snapshot_id"))
+    }
+
+    let decoder = JSONDecoder()
+    var steps: [Int64: [RecordedStep]] = [:]
+    for row in try Row.fetchAll(
+      self, sql: "SELECT * FROM step_result WHERE \(selected) ORDER BY result_id, position",
+      arguments: StatementArguments(ids))
+    {
+      steps[try row.decode(forColumn: "result_id"), default: []].append(
+        try RecordedStep(row: row, decoder: decoder))
+    }
+
+    return try zip(rows, ids).map { row, id in
+      try RecordedResult(row: row, calledVersions: called[id] ?? [:], steps: steps[id] ?? [])
     }
   }
 }
@@ -232,13 +264,13 @@ extension Run {
       locale: try row.parsed("locale"), build: try row.decode(forColumn: "build"),
       revision: revision, trigger: try row.enumValue("started_by"),
       environment: try row.decode(forColumn: "environment"),
-      healMode: try row.decode(forColumn: "heal_mode"))
+      healMode: try row.enumValue("heal_mode"))
     self.init(
       id: RunID(rawValue: try row.parsed("id")),
       projectID: ProjectID(rawValue: try row.decode(forColumn: "project_id")),
       sessionID: SessionID(rawValue: try row.parsed("session_id")), setup: setup,
-      startedAt: try row.decode(forColumn: "started_at"), status: try row.enumValue("status"),
-      finishedAt: try row.decode(forColumn: "finished_at"))
+      startedAt: try row.date("started_at"), status: try row.enumValue("status"),
+      finishedAt: try row.dateIfPresent("finished_at"))
   }
 }
 
@@ -252,21 +284,21 @@ extension RecordedResult {
       version: FlowSnapshotID(rawValue: try row.decode(forColumn: "flow_snapshot_id")),
       calledVersions: calledVersions, status: try row.enumValue("status"),
       duration: .milliseconds(try row.decode(Int64.self, forColumn: "duration_ms")),
-      finishedAt: try row.decode(forColumn: "finished_at"),
+      finishedAt: try row.date("finished_at"),
       stoppedAt: try row.decode(String?.self, forColumn: "stopped_at").map(StepPath.init(column:)),
       error: try row.error(), steps: steps)
   }
 }
 
 extension RecordedStep {
-  fileprivate init(row: Row) throws {
+  fileprivate init(row: Row, decoder: JSONDecoder) throws {
     let warnings: String = try row.decode(forColumn: "warnings")
     self.init(
       path: StepPath(column: try row.decode(forColumn: "path")),
       flowID: FlowID(rawValue: try row.decode(forColumn: "flow_id")),
       status: try row.enumValue("status"),
       duration: .milliseconds(try row.decode(Int64.self, forColumn: "duration_ms")),
-      warnings: try JSONDecoder().decode([StepResult.Warning].self, from: Data(warnings.utf8)),
+      warnings: try decoder.decode([StepResult.Warning].self, from: Data(warnings.utf8)),
       error: try row.error())
   }
 }
@@ -280,13 +312,16 @@ extension StepPath {
   }
 }
 
-extension [StepResult.Warning] {
-  fileprivate var json: String {
-    get throws {
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = .sortedKeys
-      return String(decoding: try encoder.encode(self), as: UTF8.self)
+extension String {
+  /// FNV-1a (64-bit) of the UTF-8 bytes: the same in every process and on every machine, unlike
+  /// `Hasher`, so it can be stored. It only narrows the lookup of a flow snapshot; texts are still
+  /// compared whole, so a collision costs nothing (D23).
+  fileprivate var lookupKey: Int64 {
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for byte in utf8 {
+      hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
     }
+    return Int64(bitPattern: hash)
   }
 }
 

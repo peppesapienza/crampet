@@ -7,8 +7,10 @@ import GRDB
 /// never the only copy of anything.
 ///
 /// One file per machine, shared by the app and the CLI, which may both run: in WAL mode readers
-/// never wait, and a writer waits up to `busyTimeout` for another process's write. GRDB
-/// serialises writes within a process. Only Engine writes, through the repositories.
+/// never wait. GRDB begins every write transaction `IMMEDIATE`, so a write takes the lock before
+/// it reads and waits up to `busyTimeout` for another process's write, instead of failing when a
+/// read lock can't be upgraded. GRDB serialises writes within a process. Only Engine writes,
+/// through the repositories.
 public struct IndexStore: Sendable {
   /// How long a write waits for another process's write to finish.
   static let busyTimeout: TimeInterval = 5
@@ -17,29 +19,32 @@ public struct IndexStore: Sendable {
 
   /// Opens the store at `url`, creating it and its folder if needed, and migrates it.
   public init(at url: URL) throws {
-    do {
+    try self.init(location: url.path) {
       try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       var configuration = Configuration()
       configuration.busyMode = .timeout(Self.busyTimeout)
-      try self.init(writer: DatabasePool(path: url.path, configuration: configuration))
-    } catch let error as CrampetError {
-      throw error
-    } catch {
-      throw CrampetError(
-        code: .storageFailed, message: "Couldn't open the index at \(url.path): \(error)",
-        hint: "It can be rebuilt from the sessions' event logs: move it aside and run again.")
+      return try DatabasePool(path: url.path, configuration: configuration)
     }
   }
 
   /// An empty store in memory, for tests.
   public static func inMemory() throws -> IndexStore {
-    try IndexStore(writer: DatabaseQueue())
+    try IndexStore(location: "memory") { try DatabaseQueue() }
   }
 
-  private init(writer: some DatabaseWriter) throws {
-    self.writer = writer
-    try Self.migrator.migrate(writer)
+  /// Opens the store with `open` and migrates it; any failure is `STORAGE_FAILED`.
+  private init(location: String, open: () throws -> any DatabaseWriter) throws {
+    do {
+      writer = try open()
+      try Self.migrator.migrate(writer)
+    } catch let error as CrampetError {
+      throw error
+    } catch {
+      throw CrampetError(
+        code: .storageFailed, message: "Couldn't open the index at \(location): \(error)",
+        hint: "It can be rebuilt from the sessions' event logs: move it aside and run again.")
+    }
   }
 
   /// The migrations applied to the store, in the order they apply.

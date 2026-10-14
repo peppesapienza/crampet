@@ -159,7 +159,7 @@ struct InteractionTrace {           // append-only; recorded by AgentTools, read
 struct Run {                        // aggregate: one execution of a flow selection against one build
   let id: RunID; let projectID: ProjectID; let sessionID: SessionID   // its session folder holds events + evidence
   let setup: Setup                  // platform, device name, OS, locale; build fingerprint?; revision (commit, dirty)?;
-                                    // trigger (cli, app, ci); environment?; heal mode (D37)
+                                    // trigger (cli, app, ci); environment?; heal mode (off, propose, auto) (D37)
   let startedAt: Date; let status: Status; let finishedAt: Date?     // running, completed, error, cancelled
 }                                   // its results are recorded through RunRepository as flows finish
 

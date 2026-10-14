@@ -18,7 +18,7 @@ public struct SQLiteProjectRepository: ProjectRepository {
           INSERT INTO project (id, root, seen_at) VALUES (?, ?, ?)
           ON CONFLICT (id) DO UPDATE SET root = excluded.root, seen_at = excluded.seen_at
           """,
-        arguments: [project.rawValue, root.path, date])
+        arguments: [project.rawValue, root.path, date.indexColumn])
     }
   }
 
@@ -29,7 +29,7 @@ public struct SQLiteProjectRepository: ProjectRepository {
           id: ProjectID(rawValue: try row.decode(forColumn: "id")),
           root: URL(
             filePath: try row.decode(String.self, forColumn: "root"), directoryHint: .isDirectory),
-          seenAt: try row.decode(forColumn: "seen_at"))
+          seenAt: try row.date("seen_at"))
       }
     }
   }

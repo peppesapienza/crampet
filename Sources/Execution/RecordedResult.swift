@@ -4,6 +4,7 @@ import Foundation
 
 /// What run history keeps of one flow's run: its `RunResult` without the evidence, which stays in
 /// the run session's `artifacts/` folder (D30), plus the version of every flow that ran (D23).
+/// Durations are kept to the millisecond.
 public struct RecordedResult: Sendable, Hashable {
   public let runID: RunID
   public let flowID: FlowID
@@ -38,7 +39,8 @@ public struct RecordedResult: Sendable, Hashable {
   }
 }
 
-/// What run history keeps of one step: its `StepResult` without the snapshot and screenshot.
+/// What run history keeps of one step: its `StepResult` without the snapshot and screenshot,
+/// and its duration to the millisecond.
 public struct RecordedStep: Sendable, Hashable {
   public let path: StepPath
   /// The flow the step belongs to.
@@ -58,14 +60,6 @@ public struct RecordedStep: Sendable, Hashable {
     self.duration = duration
     self.warnings = warnings
     self.error = error
-  }
-}
-
-extension RecordedStep {
-  public init(_ step: StepResult) {
-    self.init(
-      path: step.path, flowID: step.flowID, status: step.status, duration: step.duration,
-      warnings: step.warnings, error: step.error)
   }
 }
 

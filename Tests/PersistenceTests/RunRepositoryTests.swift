@@ -96,7 +96,40 @@ struct RunRepositoryTests {
     #expect(stored.duration == .milliseconds(4_250))
     #expect(stored.stoppedAt == StepPath(["s2"]))
     #expect(stored.error == error)
-    #expect(stored.steps == result.steps.map(RecordedStep.init))
+    #expect(stored.steps == result.steps.map(recordedStep))
+  }
+
+  @Test func readsBackExactlyWhatItReturns() async throws {
+    let start = Date(timeIntervalSinceReferenceDate: 812_345_678.123_456_7)
+    let run = try await startRun(at: start)
+    #expect(try await runs.run(run.id) == run)
+
+    let result = RunResult(
+      flowID: "auth.login", status: .passed, duration: .nanoseconds(1_234_567_891),
+      steps: [
+        StepResult(
+          path: StepPath(["s1"]), flowID: "auth.login", status: .passed,
+          duration: .microseconds(5_678), warnings: [], error: nil, snapshot: nil,
+          screenshot: nil)
+      ], divergence: nil)
+    let recorded = try await runs.append(
+      result, flows: ["auth.login": Self.login], finishedAt: start + 1.000_000_1, to: run.id)
+
+    #expect(recorded.duration == .milliseconds(1_234))
+    #expect(recorded.steps.map(\.duration) == [.milliseconds(5)])
+    #expect(try await runs.results(in: run.id) == [recorded])
+  }
+
+  @Test func aRunsStatusAndFinishTimeAgree() async throws {
+    let setup = try #require(try await runs.run(try await startRun().id)).setup
+    for (status, finishedAt) in [(Run.Status.running, Self.start), (.completed, nil)] {
+      await expectCode(.invalidArguments) {
+        try await runs.insert(
+          Run(
+            projectID: Self.project, sessionID: SessionID(), setup: setup, startedAt: Self.start,
+            status: status, finishedAt: finishedAt))
+      }
+    }
   }
 
   @Test func preconditionsKeepAnEmptyPath() async throws {
@@ -186,7 +219,7 @@ struct RunRepositoryTests {
       setup: Run.Setup(
         platform: .ios, deviceName: "iPhone 17", osName: "iOS", osVersion: OSVersion([27, 0]),
         locale: .standard, build: "b1d", revision: Run.Revision(commit: "abc123", isDirty: true),
-        trigger: .cli, environment: "staging", healMode: "off"),
+        trigger: .cli, environment: "staging", healMode: .off),
       startedAt: date)
     try await runs.insert(run)
     return run
@@ -215,6 +248,12 @@ struct RunRepositoryTests {
     StepResult(
       path: StepPath(path), flowID: flow, status: status, duration: .milliseconds(120),
       warnings: warnings, error: error, snapshot: nil, screenshot: nil)
+  }
+
+  func recordedStep(_ step: StepResult) -> RecordedStep {
+    RecordedStep(
+      path: step.path, flowID: step.flowID, status: step.status, duration: step.duration,
+      warnings: step.warnings, error: step.error)
   }
 
   func expectCode(

@@ -21,6 +21,14 @@ public struct Run: Sendable, Hashable, Codable {
     case ci
   }
 
+  /// What the run did with failures, as `crampet.yaml` `healing.mode` spells it
+  /// (docs/07-healing.md); Engine maps Healing's mode to it.
+  public enum HealMode: String, Sendable, Codable {
+    case off
+    case propose
+    case auto
+  }
+
   /// The source the app was built from, when the project is a git repo.
   public struct Revision: Sendable, Hashable, Codable {
     /// The commit at `HEAD`.
@@ -51,13 +59,12 @@ public struct Run: Sendable, Hashable, Codable {
     public let trigger: Trigger
     /// The project environment the run used, e.g. `staging`.
     public let environment: String?
-    /// Healing's mode for the run (`off`, `propose`, `auto`), as `crampet.yaml` spells it.
-    public let healMode: String
+    public let healMode: HealMode
 
     public init(
       platform: Platform, deviceName: String, osName: String, osVersion: OSVersion,
       locale: DeviceLocale, build: String?, revision: Revision?, trigger: Trigger,
-      environment: String?, healMode: String
+      environment: String?, healMode: HealMode
     ) {
       self.platform = platform
       self.deviceName = deviceName

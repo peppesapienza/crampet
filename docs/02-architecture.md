@@ -280,7 +280,7 @@ migrations in `IndexStore+Schema.swift`; a shipped migration is never edited, a 
 | Table | Row | Columns |
 |---|---|---|
 | `project` | a project this machine has opened (D36) | `id` (`ProjectID`, from `crampet.yaml`), `root` (last seen), `seen_at` |
-| `flow_snapshot` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text` (unique) |
+| `flow_snapshot` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text`, `text_key` (FNV-1a of the text: only narrows the lookup, texts are compared whole) |
 | `run` | a run (`Run`) | `id` (`RunID`), `project_id`, `session_id` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `started_at`, `finished_at`; the setup: `platform`, `device_name`, `os_name`, `os_version`, `locale`, `build` (source fingerprint), `git_commit`, `git_dirty`, `started_by` (`cli`, `app`, `ci`), `environment`, `heal_mode` |
 | `run_result` | one flow's result in a run | `run_id`, `position` (order in the run), `flow_id`, `flow_snapshot_id` (the version that ran), `status`, `duration_ms`, `finished_at`, `stopped_at` (step path), `error_code`, `error_message`, `error_hint` |
 | `run_result_called_flow` | a flow the result called with `runFlow` | `result_id`, `flow_id`, `flow_snapshot_id` |
@@ -288,9 +288,14 @@ migrations in `IndexStore+Schema.swift`; a shipped migration is never edited, a 
 
 - Evidence (snapshots, screenshots, crash reports) isn't in the index: it's in the session's `artifacts/` folder, named
   by D30, and found from `run.session_id`, the flow id and the step path.
-- Ids from the domain are text; dates are GRDB's UTC text (sorts by time); durations are whole milliseconds; step paths
+- Ids from the domain are text; dates are seconds since Foundation's reference date (2001-01-01 UTC) as `REAL`, which
+  round-trips a `Date` exactly; durations are whole milliseconds (what `append` returns is already rounded); step paths
   are step ids joined by `/`, empty for preconditions.
-- A finished run is immutable: appending to it or finishing it again is `INVALID_ARGS`. SQLite errors are
+- GRDB begins every write transaction `IMMEDIATE`, so a writer takes the lock before it reads and waits out another
+  process's write (busy timeout) instead of failing on a lock upgrade; that also keeps a flow text from being stored
+  twice.
+- A finished run is immutable: appending to it or finishing it again is `INVALID_ARGS`, and so is inserting a run whose
+  status and finish time disagree. SQLite errors are
   `STORAGE_FAILED`.
 - The last green result of a flow is `history(of:in:status: .passed, limit: 1)`; whether the flow changed since is a
   comparison of `flow_snapshot_id`s (or of canonical texts, across machines).
