@@ -153,8 +153,8 @@ public actor Engine {                                            // module Cramp
   public func saveFlow(_ flow: Flow, in: ProjectID) async throws
   public func export(_ id: FlowID, in: ProjectID, format: ExportFormat, platform: Platform) async throws -> String
 
-  public func startAuthoring(_ id: ProjectID, intent: String, env: String) async throws -> SessionHandle
-  public func startRun(_ id: ProjectID, selection: FlowSelection, env: String, heal: HealMode) async throws -> SessionHandle
+  public func startAuthoring(_ id: ProjectID, intent: String, env: String?) async throws -> SessionHandle
+  public func startRun(_ id: ProjectID, selection: FlowSelection, env: String?, heal: HealMode) async throws -> SessionHandle  // env nil: none (D41)
   public func reply(_ session: SessionID, _ message: UserMessage) async throws   // plan edits, answers, review feedback, approvals
   public func cancel(_ session: SessionID) async
 
@@ -163,9 +163,9 @@ public actor Engine {                                            // module Cramp
   public func accept(_ proposal: ProposalID) async throws
   public func reject(_ proposal: ProposalID, reason: String?) async throws
 
-  // Secrets (D39): names only, never values. `project` is a folder in the project until `openProject` lands.
-  public nonisolated func importSecrets(from file: URL, project: URL) async throws -> [String]   // into .crampet/secrets.env; the names imported
-  public nonisolated func secrets(project: URL) async throws -> [SecretSummary]                 // name + sources, environment first
+  // Environments (D39–D41): names only, never values. `project` is a folder in the project until `openProject` lands.
+  public nonisolated func importEnvironment(from file: URL, into environment: String, project: URL) async throws -> [String]  // into .crampet/env/<name>.env; the names imported
+  public nonisolated func values(of environment: String?, project: URL) async throws -> [ValueSummary]  // name, variable|secret, sources (env var first)
 }
 ```
 
@@ -182,23 +182,29 @@ crampet doctor                          # Xcode, simulators, claude CLI + versio
 crampet init [path]                     # inspect + write .crampet/crampet.yaml
 crampet inspect [path]                  # print ProjectDescriptor
 crampet build [--platform ios]
-crampet run [--flow id…] [--tag t…] [--env staging] [--locale de_DE] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
+crampet run [--flow id…] [--tag t…] [--env staging] [--var NAME=value…] [--locale de_DE] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
 crampet author "<intent>" [--env staging] [--model m]  # interactive in terminal: plan review, questions, approve
 crampet heal <run-id> [--flow id] [--model m]          # re-triage/heal a past failure
 crampet proposals [list|show|accept|reject] …
 crampet export <flow-id> --maestro [--platform ios] [--out f]
 crampet mcp                                        # stdio MCP server exposing device tools
-crampet secrets import <file> [--project p]        # merge a dotenv file into .crampet/secrets.env; prints the names
-crampet secrets list [--project p]                 # names and where each comes from (environment / secrets.env), never values
+crampet env import <file> --env <name> [--project p]   # merge a dotenv file into .crampet/env/<name>.env; prints the names
+crampet env list [--env <name>] [--project p]          # vars and secrets, and where each comes from (env var / file), never values
 ```
 
-`secrets` works on the project `--project` (by default the current directory) is in: the nearest folder, it or a
-parent, holding `.crampet`, as git finds a repository. A secret is looked up in `CRAMPET_SECRET_<NAME>` first, then
-in `.crampet/secrets.env` (D39). `import` drops a `CRAMPET_SECRET_` prefix, so a CI env file imports as it is, and
-skips empty values, which count as unset; a name that's invalid without its prefix, or set both with and without
-it, fails the import. It writes the file owner-only and gitignored.
+`env` works on the project `--project` (by default the current directory) is in: the nearest folder, it or a
+parent, holding `.crampet`, as git finds a repository. `--env` names an environment `crampet.yaml` declares. A
+variable is looked up in the env var `NAME`, then `.crampet/env/<name>.env`; a secret in `SECRET_NAME`, then
+`SECRET_NAME=…` in the same file (D39, D40). `import` takes a dotenv file named the same way (a pipeline's env file
+imports as it is), skips empty values, which count as unset, and fails without importing anything when a name isn't
+one the environment declares. It writes the file owner-only and gitignored. `list` without `--env` shows only the
+`SECRET_<NAME>` env vars.
 
 `run` selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either); an unknown id
 or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).
+`--env` names an environment `crampet.yaml` declares; without it the run has none. Flows that can't run in the
+environment are skipped, or, named with `--flow`, an error. `${vars.…}` come from `--var`, then the env var, then
+`.crampet/env/<name>.env`, and every one the selected flows use must have a value before the run starts (D40, D41;
+[04 Environments](04-flow-format.md#environments-d40-d41)). These errors exit with `2`.
 
 Exit codes: `0` ok, `1` test failures, `2` environment/config error, `3` passed after auto-heal (changes pending).

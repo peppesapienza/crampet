@@ -17,15 +17,15 @@ import Testing
 ///     CRAMPET_E2E=1 swift test --filter FixtureFlowsE2ETests
 ///     CRAMPET_E2E=1 CRAMPET_E2E_FLOWS=pay.delete-card,auth.otp swift test --filter FixtureFlowsE2ETests
 ///
-/// `CRAMPET_E2E_FLOWS` runs only the flows with these ids. `${secrets.*}` come from
-/// `CRAMPET_SECRET_*` (D39); the fixture takes any password, so `TEST_USER_PASSWORD` has a default.
+/// `CRAMPET_E2E_FLOWS` runs only the flows with these ids. `${secrets.*}` come from `SECRET_*`
+/// (D39, D40); the fixture takes any password, so `TEST_USER_PASSWORD` has a default.
 extension E2E {
   @Suite
   struct FixtureFlowsE2ETests {
     static let flows = E2E.repo.appending(
       path: "fixtures/sample-ios-app/.crampet/flows", directoryHint: .isDirectory)
     static let secrets = EnvSecretProvider(
-      environment: ["CRAMPET_SECRET_TEST_USER_PASSWORD": "e2e-password"].merging(
+      environment: ["SECRET_TEST_USER_PASSWORD": "e2e-password"].merging(
         ProcessInfo.processInfo.environment
       ) { $1 })
 
@@ -35,7 +35,8 @@ extension E2E {
       let ids = ProcessInfo.processInfo.environment["CRAMPET_E2E_FLOWS"].map {
         $0.split(separator: ",").map { FlowID(rawValue: String($0)) }
       }
-      let flows = try library.selecting(ids: ids ?? [])
+      // No fixture flow names an environment (D41).
+      let flows = try library.selecting(ids: ids ?? [], environment: nil).flows
 
       let processes = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: processes)

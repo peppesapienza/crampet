@@ -20,7 +20,7 @@ private let fullConfig = """
     ios: { model: iPhone 17 Pro, runtime: "27.0" }
   environments:
     local: {}
-    staging: { secrets: [TEST_USER_PASSWORD, CARD_PIN] }
+    staging: { vars: [TEST_USER_EMAIL], secrets: [TEST_USER_PASSWORD, CARD_PIN] }
   defaults:
     timeoutMs: 15000
     verificationRuns: 5
@@ -110,6 +110,18 @@ private let refusals: [(yaml: String, message: String)] = [
     "crampet: 0\nproject: { id: my-app }", "crampet.yaml:2:16: `my-app` isn't a UUID"
   ),
   ("", "crampet.yaml: The crampet.yaml file is empty"),
+  (
+    minimalConfig + "environments:\n  staging/eu: {}",
+    "crampet.yaml:10:3: `staging/eu` isn't an environment name"
+  ),
+  (
+    minimalConfig + "environments:\n  staging: { vars: [API-HOST] }",
+    "crampet.yaml:10:12: `API-HOST` isn't a variable name"
+  ),
+  (
+    minimalConfig + "environments:\n  staging: { vars: [PIN], secrets: [PIN] }",
+    "crampet.yaml:10:12: `PIN` is both a variable and a secret"
+  ),
   // Invariants
   (header + "targets: {}", "crampet.yaml:4:10: `targets` names no platform"),
   (
@@ -155,6 +167,7 @@ struct ProjectConfigTests {
     #expect(config.device.ios == ProjectConfig.IOSDevice(model: "iPhone 17 Pro", runtime: "27.0"))
 
     #expect(config.environments["local"]?.secrets == [])
+    #expect(config.environments["staging"]?.vars == ["TEST_USER_EMAIL"])
     #expect(config.environments["staging"]?.secrets == ["TEST_USER_PASSWORD", "CARD_PIN"])
 
     #expect(config.defaults.timeout == .milliseconds(15000))
@@ -254,6 +267,8 @@ struct ProjectConfigTests {
 
     #expect(config.targets.ios?.bundleID == "dev.crampet.fixtures.sampleapp")
     #expect(config.device.ios?.model == "iPhone 17")
+    #expect(try config.environment(named: "local").vars == ["TEST_USER_EMAIL"])
+    #expect(try config.environment(named: "local").secrets == ["TEST_USER_PASSWORD"])
     #expect(config.yaml == text)
   }
 
@@ -268,6 +283,21 @@ struct ProjectConfigTests {
       #expect(error.message.contains(message), "\(error.message)")
     } catch {
       Issue.record("Unexpected error \(error)")
+    }
+  }
+
+  @Test func selectsOnlyAnEnvironmentTheConfigDeclares() throws {
+    let config = try ProjectConfig(
+      yaml: minimalConfig + "environments:\n  local: {}\n  staging: { secrets: [PIN] }\n")
+
+    #expect(try config.environment(named: "staging").secrets == ["PIN"])
+    #expect {
+      try config.environment(named: "stagign")
+    } throws: { error in
+      let error = error as? CrampetError
+      return error?.code == .invalidArguments
+        && error?.message == "No environment `stagign` in crampet.yaml"
+        && error?.hint == "Use one of: local, staging"
     }
   }
 

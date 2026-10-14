@@ -2,23 +2,24 @@ import CrampetPrimitives
 import CrampetProjects
 import Foundation
 
-/// Secrets from the process environment: `CRAMPET_SECRET_<NAME>` holds `${secrets.NAME}`. How CI
-/// passes them, and how a local run overrides the project's file for once (D39).
+/// Secrets from the process environment: `SECRET_<NAME>` holds `${secrets.NAME}`. How a pipeline
+/// passes them, and how a local run overrides the environment's file for once (D39, D40). The
+/// prefix is the allow-list: no other env var is read as a secret.
 ///
 /// An empty variable counts as unset: CI systems expand a secret they don't have to "".
 public struct EnvSecretProvider: SecretProvider {
-  public static let prefix = "CRAMPET_SECRET_"
+  public static let prefix = EnvironmentFile.secretPrefix
 
-  /// The values by secret name: only the environment's `CRAMPET_SECRET_*` variables, so nothing
-  /// else from the environment is kept.
+  /// The values by secret name: only the environment's `SECRET_*` variables, so nothing else from
+  /// the environment is kept.
   private let values: [String: String]
 
   public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
     var values: [String: String] = [:]
     for (key, value) in environment where key.hasPrefix(Self.prefix) && !value.isEmpty {
       let name = key.droppingSecretPrefix
-      // `CRAMPET_SECRET_` alone, or `CRAMPET_SECRET_1PIN`, is no `${secrets.NAME}`.
-      if name.isSecretName { values[name] = value }
+      // `SECRET_` alone, or `SECRET_1PIN`, is no `${secrets.NAME}`.
+      if name.isVariableName { values[name] = value }
     }
     self.values = values
   }
@@ -48,12 +49,4 @@ extension EnvSecretProvider: CustomStringConvertible, CustomDebugStringConvertib
   public var description: String { "EnvSecretProvider(names: \(names))" }
   public var debugDescription: String { description }
   public var customMirror: Mirror { Mirror(self, children: ["names": names]) }
-}
-
-extension String {
-  /// The secret name a `CRAMPET_SECRET_<NAME>` variable is for; the string itself without the
-  /// prefix. May not be a secret name (`isSecretName`).
-  var droppingSecretPrefix: String {
-    hasPrefix(EnvSecretProvider.prefix) ? String(dropFirst(EnvSecretProvider.prefix.count)) : self
-  }
 }

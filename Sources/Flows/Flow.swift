@@ -18,7 +18,7 @@ public struct Flow: Hashable, Sendable {
   public let intent: String
   /// For selecting flows (`crampet run --tag smoke`).
   public let tags: [String]
-  /// The environments it runs in (`env/<name>.yaml`); empty means any.
+  /// The environments it runs in, as `crampet.yaml` declares them (D41); empty means any.
   public let environments: [String]
   public let preconditions: Preconditions
   public let steps: [Step]

@@ -5,7 +5,7 @@ Status: Accepted · Date: 2026-10-13
 Crampet's users write two YAML files by hand and review them like code: flow files (`Flows`, [04](../04-flow-format.md))
 and `.crampet/crampet.yaml` (`Projects`, [03](../03-domain-model.md#crampetyaml)). Both are read strictly (D17): an
 unknown key or a value of the wrong kind is an error with the file, line and column, because Crampet rewrites them
-canonically and leniency would drop data. More files follow the same rules later (`env/<name>.yaml`, `hooks/*.yaml`).
+canonically and leniency would drop data. More files follow the same rules later (`hooks/*.yaml`; environments' values became dotenv files instead, D40).
 
 The strict reader was built for flow files and lived in `Flows`: `ReadError` (an error at a coding path, located in
 Yams' node tree), the `Decoder` helpers (`strictContainer`, `decodeFlagIfPresent`, `decodeKeyword`) and the canonical

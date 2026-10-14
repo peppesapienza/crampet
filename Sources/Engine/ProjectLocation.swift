@@ -1,4 +1,5 @@
 import CrampetPrimitives
+import CrampetProjects
 import Foundation
 
 /// Where a project's files are: the root folder, and the `.crampet` folder in it.
@@ -7,6 +8,28 @@ struct ProjectLocation {
 
   /// The project's `.crampet` folder.
   var directory: URL { root.appending(path: ".crampet", directoryHint: .isDirectory) }
+
+  /// The project's `.crampet/crampet.yaml`.
+  ///
+  /// - Throws: `INVALID_ARGS` when there's none; `CONFIG_INVALID` when it doesn't read.
+  func config() throws -> ProjectConfig {
+    let url = directory.appending(path: "crampet.yaml")
+    guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+      throw CrampetError(
+        code: .invalidArguments,
+        message: "No crampet.yaml in \(directory.path(percentEncoded: false))",
+        hint: "Run `crampet init` in the project's root")
+    }
+    let text: String
+    do {
+      text = try String(contentsOf: url, encoding: .utf8)
+    } catch {
+      throw CrampetError(
+        code: .internal,
+        message: "Couldn't read \(url.path(percentEncoded: false)): \(error.localizedDescription)")
+    }
+    return try ProjectConfig(yaml: text, source: ".crampet/crampet.yaml")
+  }
 
   /// The project `folder` is in: the nearest folder, `folder` or one of its parents, that holds a
   /// `.crampet` folder (or a link to one), as git finds a repository.

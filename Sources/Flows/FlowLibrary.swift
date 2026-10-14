@@ -68,12 +68,12 @@ public struct FlowLibrary: Sendable {
   /// The path of the flow's file under `.crampet/flows/`.
   public func path(of id: FlowID) -> String? { paths[id] }
 
-  /// The flows `crampet run --flow … --tag …` runs, in id order: those whose id is one of `ids`
-  /// or that have one of `tags`; every flow when both are empty.
+  /// The flows `--flow … --tag …` pick, in id order: those whose id is one of `ids` or that have
+  /// one of `tags`; every flow when both are empty. `selecting(ids:tags:environment:)` then leaves
+  /// out those that can't run in the run's environment.
   ///
-  /// - Throws: `INVALID_ARGS` for an id or a tag no flow has: a typo would run fewer flows than
-  ///   meant.
-  public func selecting(ids: [FlowID] = [], tags: [String] = []) throws -> [Flow] {
+  /// - Throws: `INVALID_ARGS` for an id or a tag no flow has.
+  func picking(ids: [FlowID], tags: [String]) throws -> [Flow] {
     guard !ids.isEmpty || !tags.isEmpty else { return flows }
     if let missing = ids.first(where: { paths[$0] == nil }) {
       throw CrampetError(code: .invalidArguments, message: "No flow has the id `\(missing)`")

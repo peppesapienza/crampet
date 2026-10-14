@@ -1,7 +1,8 @@
 import CrampetPrimitives
+import CrampetProjects
 import Foundation
 
-extension SecretsFile {
+extension EnvironmentFile {
   /// A dotenv file's lines and the `NAME=value` entries among them.
   ///
   /// - Blank lines and lines starting with `#` are comments; `export ` before a name is allowed.
@@ -45,8 +46,8 @@ extension SecretsFile {
       Dictionary(entries.map { ($0.name, $0.value) }) { $1 }
     }
 
-    /// The values that are set: an empty one is unset (D39).
-    var secrets: [String: String] { values.filter { !$0.value.isEmpty } }
+    /// The values that are set: an empty one is unset, as an env var a pipeline expands to "".
+    var set: [String: String] { values.filter { !$0.value.isEmpty } }
 
     /// The file's text with `values` set: a name already there keeps its first line (later ones
     /// go), a new one is added at the end; comments and other entries stay as they are.
@@ -75,27 +76,27 @@ extension SecretsFile {
   }
 }
 
-extension SecretsFile.Contents: CustomStringConvertible, CustomDebugStringConvertible,
+extension EnvironmentFile.Contents: CustomStringConvertible, CustomDebugStringConvertible,
   CustomReflectable
 {
   /// Names only, so logs and test failures can't leak a value.
-  var description: String { "SecretsFile.Contents(names: \(entries.map(\.name)))" }
+  var description: String { "EnvironmentFile.Contents(names: \(entries.map(\.name)))" }
   var debugDescription: String { description }
   var customMirror: Mirror { Mirror(self, children: ["names": entries.map(\.name)]) }
 }
 
-extension SecretsFile.Contents.Entry {
+extension EnvironmentFile.Contents.Entry {
   /// `nil` for a blank line or a comment.
   fileprivate init?(_ text: String, line: Int) throws {
     var rest = Substring(text).drop { $0 == " " || $0 == "\t" }
     if rest.isEmpty || rest.hasPrefix("#") { return nil }
     if rest.hasPrefix("export ") { rest = rest.dropFirst("export ".count) }
     guard let equals = rest.firstIndex(of: "=") else {
-      throw SecretsFile.Problem(message: "expected NAME=value")
+      throw EnvironmentFile.Problem(message: "expected NAME=value")
     }
     let name = rest[..<equals].trimmingCharacters(in: .whitespaces)
-    guard name.isSecretName else {
-      throw SecretsFile.Problem(
+    guard name.isVariableName else {
+      throw EnvironmentFile.Problem(
         message: "a name is letters, digits and _, and doesn't start with a digit")
     }
     self.name = String(name)
@@ -131,11 +132,11 @@ extension Substring {
         index = text.index(after: index)
       }
       guard index < text.endIndex else {
-        throw SecretsFile.Problem(message: "a quoted value has no closing \(quote)")
+        throw EnvironmentFile.Problem(message: "a quoted value has no closing \(quote)")
       }
       let after = text[text.index(after: index)...].trimmingCharacters(in: .whitespaces)
       guard after.isEmpty || after.hasPrefix("#") else {
-        throw SecretsFile.Problem(message: "unexpected text after a quoted value")
+        throw EnvironmentFile.Problem(message: "unexpected text after a quoted value")
       }
       return value
     }
@@ -144,12 +145,6 @@ extension Substring {
 }
 
 extension String {
-  /// `[A-Za-z_][A-Za-z0-9_]*`, as in `${secrets.NAME}`.
-  var isSecretName: Bool {
-    guard let first, first == "_" || (first.isASCII && first.isLetter) else { return false }
-    return allSatisfy { $0 == "_" || ($0.isASCII && ($0.isLetter || $0.isNumber)) }
-  }
-
   /// As a dotenv value: bare when it reads back the same, else in double quotes with escapes.
   fileprivate var dotenvQuoted: String {
     let plain = !isEmpty && allSatisfy { !" \t#\"'\\\n\r".contains($0) }

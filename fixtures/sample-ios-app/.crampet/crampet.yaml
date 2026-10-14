@@ -8,3 +8,5 @@ targets:
     bundleId: dev.crampet.fixtures.sampleapp
 device:
   ios: { model: iPhone 17 }
+environments:
+  local: { vars: [TEST_USER_EMAIL], secrets: [TEST_USER_PASSWORD] }
