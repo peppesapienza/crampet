@@ -66,11 +66,16 @@ public struct Xcode: Hashable, Sendable {
     do {
       return try await runner.run(command, timeout: .seconds(30)).stdoutText
     } catch let error as CrampetError where error.code == .processFailed {
-      throw CrampetError(
-        code: .toolchainMissing,
-        message: error.message,
-        hint: "Install Xcode and select it with `sudo xcode-select -s /Applications/Xcode.app`."
-      )
+      throw CrampetError.toolchainMissing(error.message)
     }
+  }
+}
+
+extension CrampetError {
+  /// `TOOLCHAIN_MISSING`: no Xcode, or only the Command Line Tools selected.
+  static func toolchainMissing(_ message: String) -> CrampetError {
+    CrampetError(
+      code: .toolchainMissing, message: message,
+      hint: "Install Xcode and select it with `sudo xcode-select -s /Applications/Xcode.app`.")
   }
 }

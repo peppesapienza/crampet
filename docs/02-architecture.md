@@ -59,10 +59,10 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `RecordedResult` (a result as history keeps it), `Runner` (deterministic interpreter), `SelectorMatcher` (ElementSelector × Snapshot → ElementNode), ports `FlowSource` (flows `runFlow` calls; `FlowLibrary` is one) and `RunRepository` | Primitives, Flows, Device |
 | Core domain | `Authoring` | `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` (deterministic trace → flow); ports `Planner`, `Explorer`, `SynthesisReviewer` | Primitives, Flows, Device, Execution |
 | Core domain | `Healing` | `CrampetHealing` | `HealProposal` aggregate, triage (`TriageClass`, deterministic checks), `HealPolicy`, patch invariants; ports `Triager`, `Healer`, `ProposalRepository` | Primitives, Flows, Device, Execution |
-| Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig` (`crampet.yaml`: strict reader and canonical writer), `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider`, `ProjectRepository` | Primitives, YAML |
+| Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig` (`crampet.yaml`: strict reader and canonical writer), `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider`, `ProjectRepository`, `XcodeProjectReader` | Primitives, YAML |
 | Supporting | `Device` | `CrampetDevice` | `ElementNode`, `Snapshot` + its agent view and secret redaction (through `SecretRedaction`), `ElementQuery`, `ElementTarget`, `ElementAction`, `ElementFingerprint`, `InteractionTrace`, `DeviceCapabilities`; ports `DeviceLifecycle`, `UIDriver`; `DeviceSession` (ref allocation, waits, effect checks) | Primitives |
 | Published language | `Driver` | `CrampetDriver` | `API/`: `Codable` types of the driver HTTP API, shared with the on-device CrampetDriver (and mirrored by a future Kotlin driver). `Server/`: `DriverRouter`, served through `CrampetHTTP`, linked only by `drivers/ios` | Primitives, HTTP |
-| Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers | Primitives, Device, Driver, Processes |
+| Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers, `XcodebuildProjectReader` (the Projects `XcodeProjectReader` port: `xcodebuild -list` / `-showBuildSettings`) | Primitives, Projects, Device, Driver, Processes |
 | Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
 | Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), session folders and evidence (`SessionStore`), NDJSON event logs (`EventLog`, §5.2). Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
@@ -126,6 +126,7 @@ flowchart TB
   HEAL --> DEV
   HEAL --> EXE
   DIOS -. implements device ports .-> DEV
+  DIOS -. implements XcodeProjectReader .-> PROJ
   DIOS --> DP
   AGT -. implements agent ports .-> AUTH
   AGT -. implements agent ports .-> HEAL
@@ -152,7 +153,7 @@ domain-to-Primitives edges are drawn.
   and `Driver/Server`. The one exception is the `YAML` module (Yams), imported by `Flows` and `Projects`: the flow file
   and `crampet.yaml` are those contexts' published languages ([ADR-0013](adr/0013-shared-yaml-module.md)).
 - **Ports belong to the context that needs them** (`FlowRepository`, `RunRepository`, `ProjectRepository`, `ProposalRepository`,
-  `BuildStrategy`, `SecretProvider`, `DeviceLifecycle`, `UIDriver`, `Planner`, `Explorer`, `SynthesisReviewer`,
+  `BuildStrategy`, `SecretProvider`, `XcodeProjectReader`, `DeviceLifecycle`, `UIDriver`, `Planner`, `Explorer`, `SynthesisReviewer`,
   `Triager`, `Healer`). Adapters implement them; `Engine` composes them.
 - **Device doesn't know selectors.** `ElementSelector` is a Flows concept. `SelectorMatcher` lives in `Execution` and maps a
   selector onto a Device `Snapshot`; `Device` only knows elements and exact identity queries (`ElementQuery`).
@@ -404,7 +405,7 @@ Screen text from the app under test is untrusted: server-driven content can carr
 
 ## 7. Extensibility seams (Android, React Native, web)
 
-- `ProjectInspector` returns a `ProjectDescriptor` with a `kind` and per-platform `AppTarget`s. Unsupported kinds are reported, not treated as errors.
+- `ProjectInspector` returns a `ProjectDescriptor` with a `kind` and per-platform `AppTarget`s. Unsupported kinds are reported, not treated as errors. It reads the file tree itself; what only the platform's tools know (an Xcode container's schemes and apps) comes through a port (`XcodeProjectReader`, in `DeviceIOS`), so an Android inspector adds a port and an adapter, not a dependency of `Projects`.
 - `BuildStrategy` (a `Projects` port) is chosen per target (`XcodeBuildStrategy` adapter now; `GradleStrategy`, `ExpoStrategy` later).
 - `DevicePort` (the `Device` context's `DeviceLifecycle` + `UIDriver` ports) is platform-neutral, with `DeviceCapabilities` flags. `ElementNode` normalises iOS and Android attributes. A future `DeviceAndroid` adapter sits next to `DeviceIOS`.
 - The driver HTTP API is platform-neutral, so a future Kotlin driver implements the same `/v1` endpoints and the host client is reused.

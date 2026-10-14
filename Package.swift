@@ -121,7 +121,8 @@ let package = Package(
     .module("Healing", dependencies: [.primitives, .flows, .device, .execution]),
 
     // Adapters
-    .module("DeviceIOS", dependencies: [.primitives, .processes, .device, .driver]),
+    .module(
+      "DeviceIOS", dependencies: [.primitives, .processes, .projects, .device, .driver]),
     .module(
       "Agents", dependencies: [.primitives, .processes, .flows, .device, .authoring, .healing],
       resources: [.copy("Prompts")]),
@@ -166,8 +167,8 @@ let package = Package(
     .moduleTests(
       "DeviceIOS",
       dependencies: [
-        .primitives, .processes, .http, .device, .driver, .deviceIOS, .flows, .execution,
-        .persistence, .secrets,
+        .primitives, .processes, .http, .projects, .device, .driver, .deviceIOS, .flows,
+        .execution, .persistence, .secrets,
       ]),
   ]
 )

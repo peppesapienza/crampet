@@ -21,7 +21,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
   Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
   `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`FlowFiles`, the
-  `crampet.sqlite` index, session folders with run evidence and the NDJSON event log) and `Projects` (`ProjectConfig`); the other modules are still empty shells.
+  `crampet.sqlite` index, session folders with run evidence and the NDJSON event log) and `Projects` (`ProjectConfig`,
+  `ProjectInspector`); the other modules are still empty shells.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
     D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's hand-written
     flows (`fixtures/sample-ios-app/.crampet/flows/`, #20) use every M1 action, starting with spike S5's journey
@@ -30,6 +31,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
   - `Engine` has its first use cases, a project's secrets, and the CLI its first command, `crampet secrets import|list`
     (#79); `EngineConfiguration` and the project use cases come with #12.
+  - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
+    through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
@@ -78,7 +81,7 @@ Sources/                         one folder per module; module name = `Crampet` 
   Authoring/                     authoring session, plan, deterministic synthesis; agent ports
   Healing/                       heal proposals, triage, heal policy, patch invariants; agent ports
   # supporting domain (pure, Linux-buildable)
-  Projects/                      Project, descriptor, config, inspector; BuildStrategy + SecretProvider ports
+  Projects/                      Project, descriptor, config, inspector; BuildStrategy, SecretProvider, XcodeProjectReader ports
   Device/                        ElementNode, Snapshot, InteractionTrace; DeviceLifecycle + UIDriver ports, DeviceSession
   # published language
   Driver/                        driver HTTP API, shared by host and on-device driver (one module, two folders):

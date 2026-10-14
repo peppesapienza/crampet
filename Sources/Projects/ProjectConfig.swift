@@ -74,6 +74,13 @@ extension ProjectConfig {
     public enum Container: Sendable, Hashable {
       case project(String)
       case workspace(String)
+
+      /// The project's or workspace's path, relative to the repository root.
+      public var path: String {
+        switch self {
+        case .project(let path), .workspace(let path): path
+        }
+      }
     }
 
     public static let defaultConfiguration = "Debug"
