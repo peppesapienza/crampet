@@ -20,17 +20,28 @@ extension IndexStore {
       }
 
       // D23: each distinct canonical flow text once; its id is the version (FlowSnapshotID).
-      // textKey (FNV-1a of the text) only finds candidates: texts are compared whole, and
-      // IMMEDIATE write transactions keep two writers from storing one text twice.
+      // textKey (FNV-1a of the text) only finds candidates: texts are compared whole. The
+      // trigger keeps a text from being stored twice without a second copy of every text in a
+      // UNIQUE index (the schema DSL has no triggers).
       try db.create(table: "flowSnapshot") { t in
         t.autoIncrementedPrimaryKey("id")
         t.column("textKey", .integer).notNull().indexed()
         t.column("text", .text).notNull()
       }
+      try db.execute(
+        sql: """
+          CREATE TRIGGER flowSnapshotOnce BEFORE INSERT ON flowSnapshot
+          WHEN EXISTS (
+            SELECT 1 FROM flowSnapshot WHERE textKey = NEW.textKey AND text = NEW.text)
+          BEGIN
+            SELECT RAISE(ABORT, 'This flow text is already stored as a snapshot.');
+          END
+          """)
 
       try db.create(table: "run") { t in
         t.primaryKey("id", .text)
-        t.belongsTo("project", onDelete: .cascade).notNull()
+        // Indexed by runByProject.
+        t.belongsTo("project", onDelete: .cascade, indexed: false).notNull()
         t.column("sessionId", .text).notNull().unique()
         t.column("status", .text).notNull()
         t.column("startedAt", .double).notNull()
@@ -46,13 +57,15 @@ extension IndexStore {
         t.column("startedBy", .text).notNull()
         t.column("environment", .text)
         t.column("healMode", .text).notNull()
+        t.check(sql: "(gitCommit IS NULL) = (gitDirty IS NULL)")
       }
       try db.create(index: "runByProject", on: "run", columns: ["projectId", "startedAt"])
 
       // One flow's run; position orders them within the run.
       try db.create(table: "runResult") { t in
         t.autoIncrementedPrimaryKey("id")
-        t.belongsTo("run", onDelete: .cascade).notNull()
+        // Indexed by the unique key on (runId, position).
+        t.belongsTo("run", onDelete: .cascade, indexed: false).notNull()
         t.column("position", .integer).notNull()
         t.column("flowId", .text).notNull()
         t.belongsTo("flowSnapshot").notNull()

@@ -281,8 +281,8 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
 | Table | Row | Columns |
 |---|---|---|
 | `project` | a project this machine has opened (D36) | `id` (`ProjectID`, from `crampet.yaml`), `root` (last seen), `seenAt` |
-| `flowSnapshot` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text`, `textKey` (FNV-1a of the text: only narrows the lookup, texts are compared whole) |
-| `run` | a run (`Run`) | `id` (`RunID`), `projectId`, `sessionId` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `startedAt`, `finishedAt`; the setup: `platform`, `deviceName`, `osName`, `osVersion`, `locale`, `build` (source fingerprint), `gitCommit`, `gitDirty`, `startedBy` (`cli`, `app`, `ci`), `environment`, `healMode` (`off`, `propose`, `auto`) |
+| `flowSnapshot` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text`, `textKey` (FNV-1a of the text: only narrows the lookup, texts are compared whole); the `flowSnapshotOnce` trigger refuses a text that's already stored |
+| `run` | a run (`Run`) | `id` (`RunID`), `projectId`, `sessionId` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `startedAt`, `finishedAt`; the setup: `platform`, `deviceName`, `osName`, `osVersion`, `locale`, `build` (source fingerprint), `gitCommit` and `gitDirty` (both or neither), `startedBy` (`cli`, `app`, `ci`), `environment`, `healMode` (`off`, `propose`, `auto`) |
 | `runResult` | one flow's result in a run | `runId`, `position` (order in the run), `flowId`, `flowSnapshotId` (the version that ran), `status`, `durationMs`, `finishedAt`, `stoppedAt` (step path), `errorCode`, `errorMessage`, `errorHint` |
 | `calledFlow` | a flow the result called with `runFlow` | `runResultId`, `flowId`, `flowSnapshotId` |
 | `stepResult` | one step of a result | `runResultId`, `position`, `path`, `flowId`, `status`, `durationMs`, `warnings` (JSON), `errorCode`, `errorMessage`, `errorHint` |
@@ -294,8 +294,7 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
   milliseconds (what `append` returns is already rounded); step paths are step ids joined by `/`, empty for
   preconditions.
 - GRDB begins every write transaction `IMMEDIATE`, so a writer takes the lock before it reads and waits out another
-  process's write (busy timeout) instead of failing on a lock upgrade; that also keeps a flow text from being stored
-  twice.
+  process's write (busy timeout) instead of failing on a lock upgrade.
 - A finished run is immutable: appending to it or finishing it again is `INVALID_ARGS`, and so is inserting a run whose
   status and finish time disagree. SQLite and decoding errors are `STORAGE_FAILED`.
 - A run's results are read with their steps and called flows prefetched (one query per table). The last green result

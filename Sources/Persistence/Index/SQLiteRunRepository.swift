@@ -55,11 +55,10 @@ public struct SQLiteRunRepository: RunRepository {
             duration: step.duration.indexPrecision, warnings: step.warnings, error: step.error)
         })
 
-      let last = try ResultRecord.filter(ResultRecord.Columns.runID == run.rawValue)
+      let last = try ResultRecord.filter(ResultRecord.Columns.runID == run.description)
         .select(max(ResultRecord.Columns.position), as: Int.self).fetchOne(db)
       var record = ResultRecord(recorded, position: last.map { $0 + 1 } ?? 0)
-      try record.insert(db)
-      let id = db.lastInsertedRowID
+      let id = try record.insertReturningID(db)
       for (flow, version) in recorded.calledVersions {
         var called = CalledFlowRecord(runResultId: id, flowId: flow, flowSnapshotId: version)
         try called.insert(db)
@@ -86,13 +85,13 @@ public struct SQLiteRunRepository: RunRepository {
 
   public func run(_ id: RunID) async throws -> Run? {
     try await store.read("read run \(id)") { db in
-      try RunRecord.fetchOne(db, key: id.rawValue)?.run
+      try RunRecord.fetchOne(db, key: id.description)?.run
     }
   }
 
   public func results(in run: RunID) async throws -> [RecordedResult] {
     try await store.read("read run \(run)'s results") { db in
-      try ResultRecord.filter(ResultRecord.Columns.runID == run.rawValue)
+      try ResultRecord.filter(ResultRecord.Columns.runID == run.description)
         .order(ResultRecord.Columns.position).recorded(db)
     }
   }
@@ -100,7 +99,7 @@ public struct SQLiteRunRepository: RunRepository {
   public func runs(in project: ProjectID, limit: Int) async throws -> [Run] {
     try await store.read("read \(project)'s runs") { db in
       try RunRecord.filter(RunRecord.Columns.projectID == project.rawValue)
-        .order(RunRecord.Columns.startedAt.desc).limit(limit).fetchAll(db).map(\.run)
+        .order(RunRecord.Columns.startedAt.desc).limit(limit).fetchAll(db).map { try $0.run }
     }
   }
 

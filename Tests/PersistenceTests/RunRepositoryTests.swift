@@ -1,12 +1,13 @@
 import CrampetDevice
 import CrampetFlows
-import CrampetPersistence
 import CrampetPrimitives
 import CrampetProjects
 import Foundation
+import GRDB
 import Testing
 
 @testable import CrampetExecution
+@testable import CrampetPersistence
 
 /// `SQLiteRunRepository` on an in-memory index: runs, results with their steps, and flow versions
 /// stored once (D23).
@@ -57,6 +58,43 @@ struct RunRepositoryTests {
     #expect(edited.version != a.version)
     #expect(try await runs.flowText(a.version) == Self.login)
     #expect(try await runs.flowText(FlowSnapshotID(rawValue: 999)) == nil)
+  }
+
+  @Test func aSharedLookupKeyStillComparesTexts() async throws {
+    let run = try await startRun()
+    let other = try await store.writer.write { db in
+      try db.execute(
+        sql: "INSERT INTO flowSnapshot (textKey, text) VALUES (?, ?)",
+        arguments: [Self.login.lookupKey, "another flow with the same key"])
+      return FlowSnapshotID(rawValue: db.lastInsertedRowID)
+    }
+
+    let recorded = try await runs.append(
+      passed("auth.login"), flows: ["auth.login": Self.login], finishedAt: Self.start,
+      to: run.id)
+
+    #expect(recorded.version != other)
+    #expect(try await runs.flowText(recorded.version) == Self.login)
+  }
+
+  @Test func theSchemaStoresATextOnce() async throws {
+    let insert = "INSERT INTO flowSnapshot (textKey, text) VALUES (?, ?)"
+    let arguments: StatementArguments = [Self.login.lookupKey, Self.login]
+    try await store.writer.write { try $0.execute(sql: insert, arguments: arguments) }
+
+    await #expect(throws: DatabaseError.self) {
+      try await store.writer.write { try $0.execute(sql: insert, arguments: arguments) }
+    }
+  }
+
+  @Test func theSchemaKeepsAGitRevisionWhole() async throws {
+    let run = try await startRun()
+    await #expect(throws: DatabaseError.self) {
+      try await store.writer.write { db in
+        try db.execute(
+          sql: "UPDATE run SET gitDirty = NULL WHERE id = ?", arguments: [run.id.description])
+      }
+    }
   }
 
   @Test func keepsStepsErrorsAndTheVersionsOfCalledFlows() async throws {

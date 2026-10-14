@@ -151,7 +151,7 @@ let package = Package(
     .moduleTests("Execution", dependencies: [.primitives, .flows, .device, .execution]),
     .moduleTests(
       "Persistence",
-      dependencies: [.primitives, .flows, .device, .execution, .projects, .persistence]),
+      dependencies: [.primitives, .flows, .device, .execution, .projects, .persistence, .grdb]),
     .moduleTests(
       "DeviceIOS",
       dependencies: [

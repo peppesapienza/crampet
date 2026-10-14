@@ -12,6 +12,26 @@ import GRDB
 /// as seconds since the reference date, which round-trip exactly.
 protocol IndexRecord: Codable, FetchableRecord, MutablePersistableRecord {}
 
+/// A record whose id SQLite assigns as it's inserted.
+protocol AutoIncrementedRecord: IndexRecord {
+  var id: Int64? { get set }
+}
+
+extension AutoIncrementedRecord {
+  mutating func didInsert(_ inserted: InsertionSuccess) {
+    id = inserted.rowID
+  }
+
+  /// Inserts the record and returns the id it got.
+  mutating func insertReturningID(_ db: Database) throws -> Int64 {
+    try insert(db)
+    guard let id else {
+      throw CrampetError(code: .storageFailed, message: "\(Self.databaseTableName) got no id.")
+    }
+    return id
+  }
+}
+
 extension IndexRecord {
   static func databaseDateEncodingStrategy(for column: String) -> DatabaseDateEncodingStrategy {
     .timeIntervalSinceReferenceDate
@@ -29,12 +49,12 @@ struct ProjectRecord: IndexRecord {
     static let seenAt = Column(CodingKeys.seenAt)
   }
 
-  var id: ProjectID
-  var root: String
-  var seenAt: Date
+  let id: ProjectID
+  let root: String
+  let seenAt: Date
 }
 
-struct FlowSnapshotRecord: IndexRecord {
+struct FlowSnapshotRecord: AutoIncrementedRecord {
   static let databaseTableName = "flowSnapshot"
 
   enum Columns {
@@ -43,16 +63,12 @@ struct FlowSnapshotRecord: IndexRecord {
   }
 
   var id: Int64?
-  var textKey: Int64
-  var text: String
+  let textKey: Int64
+  let text: String
 
   init(text: String) {
     self.textKey = text.lookupKey
     self.text = text
-  }
-
-  mutating func didInsert(_ inserted: InsertionSuccess) {
-    id = inserted.rowID
   }
 }
 
@@ -64,23 +80,23 @@ struct RunRecord: IndexRecord {
     static let startedAt = Column(CodingKeys.startedAt)
   }
 
-  var id: RunID
-  var projectId: ProjectID
-  var sessionId: SessionID
+  let id: RunID
+  let projectId: ProjectID
+  let sessionId: SessionID
   var status: Run.Status
-  var startedAt: Date
+  let startedAt: Date
   var finishedAt: Date?
-  var platform: Platform
-  var deviceName: String
-  var osName: String
-  var osVersion: OSVersion
-  var locale: DeviceLocale
-  var build: String?
-  var gitCommit: String?
-  var gitDirty: Bool?
-  var startedBy: Run.Trigger
-  var environment: String?
-  var healMode: Run.HealMode
+  let platform: Platform
+  let deviceName: String
+  let osName: String
+  let osVersion: OSVersion
+  let locale: DeviceLocale
+  let build: String?
+  let gitCommit: String?
+  let gitDirty: Bool?
+  let startedBy: Run.Trigger
+  let environment: String?
+  let healMode: Run.HealMode
 
   init(_ run: Run) {
     let setup = run.setup
@@ -104,19 +120,28 @@ struct RunRecord: IndexRecord {
   }
 
   var run: Run {
-    let revision: Run.Revision? =
-      if let gitCommit { Run.Revision(commit: gitCommit, isDirty: gitDirty ?? false) } else { nil }
-    return Run(
-      id: id, projectID: projectId, sessionID: sessionId,
-      setup: Run.Setup(
-        platform: platform, deviceName: deviceName, osName: osName, osVersion: osVersion,
-        locale: locale, build: build, revision: revision, trigger: startedBy,
-        environment: environment, healMode: healMode),
-      startedAt: startedAt, status: status, finishedAt: finishedAt)
+    get throws {
+      let revision: Run.Revision? =
+        switch (gitCommit, gitDirty) {
+        case (nil, nil): nil
+        case (let commit?, let isDirty?): Run.Revision(commit: commit, isDirty: isDirty)
+        default:
+          throw CrampetError(
+            code: .storageFailed, message: "Run \(id) has only half of its git revision.",
+            hint: "The index can be rebuilt from the sessions' event logs.")
+        }
+      return Run(
+        id: id, projectID: projectId, sessionID: sessionId,
+        setup: Run.Setup(
+          platform: platform, deviceName: deviceName, osName: osName, osVersion: osVersion,
+          locale: locale, build: build, revision: revision, trigger: startedBy,
+          environment: environment, healMode: healMode),
+        startedAt: startedAt, status: status, finishedAt: finishedAt)
+    }
   }
 }
 
-struct ResultRecord: IndexRecord {
+struct ResultRecord: AutoIncrementedRecord {
   static let databaseTableName = "runResult"
   static let run = belongsTo(RunRecord.self)
   static let steps = hasMany(StepRecord.self, key: "steps").order(StepRecord.Columns.position)
@@ -132,17 +157,17 @@ struct ResultRecord: IndexRecord {
   }
 
   var id: Int64?
-  var runId: RunID
-  var position: Int
-  var flowId: FlowID
-  var flowSnapshotId: FlowSnapshotID
-  var status: RunResult.Status
-  var durationMs: Int
-  var finishedAt: Date
-  var stoppedAt: String?
-  var errorCode: CrampetError.Code?
-  var errorMessage: String?
-  var errorHint: String?
+  let runId: RunID
+  let position: Int
+  let flowId: FlowID
+  let flowSnapshotId: FlowSnapshotID
+  let status: RunResult.Status
+  let durationMs: Int
+  let finishedAt: Date
+  let stoppedAt: String?
+  let errorCode: CrampetError.Code?
+  let errorMessage: String?
+  let errorHint: String?
 
   init(_ result: RecordedResult, position: Int) {
     runId = result.runID
@@ -156,10 +181,6 @@ struct ResultRecord: IndexRecord {
     errorCode = result.error?.code
     errorMessage = result.error?.message
     errorHint = result.error?.hint
-  }
-
-  mutating func didInsert(_ inserted: InsertionSuccess) {
-    id = inserted.rowID
   }
 
   /// A result with its called flows and steps, each read for all the selected results at once.
@@ -195,9 +216,9 @@ extension QueryInterfaceRequest<ResultRecord> {
 struct CalledFlowRecord: IndexRecord {
   static let databaseTableName = "calledFlow"
 
-  var runResultId: Int64
-  var flowId: FlowID
-  var flowSnapshotId: FlowSnapshotID
+  let runResultId: Int64
+  let flowId: FlowID
+  let flowSnapshotId: FlowSnapshotID
 }
 
 struct StepRecord: IndexRecord {
@@ -207,17 +228,17 @@ struct StepRecord: IndexRecord {
     static let position = Column(CodingKeys.position)
   }
 
-  var runResultId: Int64
-  var position: Int
-  var path: String
-  var flowId: FlowID
-  var status: StepResult.Status
-  var durationMs: Int
+  let runResultId: Int64
+  let position: Int
+  let path: String
+  let flowId: FlowID
+  let status: StepResult.Status
+  let durationMs: Int
   /// Stored as JSON.
-  var warnings: [StepResult.Warning]
-  var errorCode: CrampetError.Code?
-  var errorMessage: String?
-  var errorHint: String?
+  let warnings: [StepResult.Warning]
+  let errorCode: CrampetError.Code?
+  let errorMessage: String?
+  let errorHint: String?
 
   init(_ step: RecordedStep, result: Int64, position: Int) {
     runResultId = result
@@ -273,7 +294,7 @@ extension String {
   /// FNV-1a (64-bit) of the UTF-8 bytes: the same in every process and on every machine, unlike
   /// `Hasher`, so it can be stored. It only narrows the lookup of a flow snapshot; texts are still
   /// compared whole, so a collision costs nothing (D23).
-  fileprivate var lookupKey: Int64 {
+  var lookupKey: Int64 {
     var hash: UInt64 = 0xcbf2_9ce4_8422_2325
     for byte in utf8 {
       hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
@@ -294,14 +315,13 @@ extension Database {
     if let id = stored?.id {
       return FlowSnapshotID(rawValue: id)
     }
-    try record.insert(self)
-    return FlowSnapshotID(rawValue: lastInsertedRowID)
+    return FlowSnapshotID(rawValue: try record.insertReturningID(self))
   }
 
   /// `run`'s record, if it's still running: a finished run is immutable. Throws `INVALID_ARGS`
   /// otherwise.
   func runningRun(_ run: RunID) throws -> RunRecord {
-    guard let record = try RunRecord.fetchOne(self, key: run.rawValue) else {
+    guard let record = try RunRecord.fetchOne(self, key: run.description) else {
       throw CrampetError(code: .invalidArguments, message: "No run \(run) in the index.")
     }
     guard record.status == .running else {
