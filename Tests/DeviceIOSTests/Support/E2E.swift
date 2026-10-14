@@ -5,6 +5,9 @@ import Testing
 
 @testable import CrampetDeviceIOS
 
+/// `CRAMPET_E2E=1`: gates the simulator suites and those that need Xcode but no simulator.
+let e2eEnabled = ProcessInfo.processInfo.environment["CRAMPET_E2E"] == "1"
+
 /// Settings shared by the simulator (E2E) suites.
 ///
 ///     CRAMPET_E2E=1 swift test --filter DeviceIOSE2ETests
@@ -14,7 +17,7 @@ import Testing
 /// serialized suite (`extension E2E { @Suite struct … }`): Swift Testing runs suites in parallel,
 /// and `.serialized` on a suite only orders its own tests. Parallel runs (two worktrees, two
 /// agents) each pass their own simulator with `CRAMPET_E2E_DEVICE_ID`.
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["CRAMPET_E2E"] == "1"))
+@Suite(.serialized, .enabled(if: e2eEnabled))
 enum E2E {
   /// The simulator: `CRAMPET_E2E_DEVICE_ID` (a UDID) if set, else an "iPhone 17".
   static let device =

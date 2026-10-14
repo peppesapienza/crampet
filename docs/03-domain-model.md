@@ -57,16 +57,21 @@ struct Project {                    // aggregate
   var config: ProjectConfig         // parsed .crampet/crampet.yaml
 }
 
-struct ProjectDescriptor {          // produced by ProjectInspector
+struct ProjectDescriptor {          // produced by ProjectInspector; not Codable (yet)
   let kind: ProjectKind
-  let supported: Bool               // v1: only .iosNative
-  let evidence: [String]            // "found App.xcworkspace", "package.json has react-native"
-  let targets: [AppTarget]
+  var supported: Bool               // kind.isSupported; v1: only .iosNative
+  let evidence: [String]            // "found `ios/App.xcworkspace`", "`package.json` depends on react-native"
+  let targets: [AppTarget]          // every app every scheme builds; empty unless supported
+  func checkSupported() throws      // PROJECT_UNSUPPORTED: an unsupported kind, or no scheme builds an iOS app
 }
 
 enum AppTarget {
-  case ios(IOSTarget)               // container (xcworkspace/xcodeproj/spm), scheme, configuration, bundleId
-  case android(AndroidTarget)       // future: gradle module, variant, applicationId
+  case ios(ProjectConfig.IOSTarget) // container (xcodeproj | xcworkspace), scheme, configuration, bundleID
+  // future: case android(AndroidTarget): gradle module, variant, applicationId
+}
+
+struct ProjectInspector {           // inspect(root) async throws -> ProjectDescriptor; rules below
+  init(xcode: some XcodeProjectReader)
 }
 
 struct ProjectConfig {              // .crampet/crampet.yaml, below; every section but project and targets has defaults
@@ -89,6 +94,11 @@ struct Build { let id: BuildID; let target: AppTarget; let fingerprint: String; 
 
 // Ports
 protocol BuildStrategy: Sendable { func build(_ target: AppTarget, force: Bool) async throws -> Build }  // XcodeBuildStrategy; Gradle later
+protocol XcodeProjectReader: Sendable {                                                           // DeviceIOS: xcodebuild
+  func schemes(in container: ProjectConfig.IOSTarget.Container, root: URL) async throws -> [String]
+  func apps(of scheme: String, in container: ProjectConfig.IOSTarget.Container, root: URL) async throws -> [XcodeApp]
+}
+struct XcodeApp { let target: String; let bundleID: String; let configuration: String }          // the scheme's Run configuration
 protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: env, then .crampet/secrets.env (D39)
 struct KnownProject { let id: ProjectID; let root: URL; let seenAt: Date }                          // where it was last opened
 protocol ProjectRepository: Sendable {                                                              // Persistence (index)
@@ -96,6 +106,29 @@ protocol ProjectRepository: Sendable {                                          
   func projects() async throws -> [KnownProject]                                                    // most recently seen first
 }
 ```
+
+### Inspection
+
+`ProjectInspector.inspect(root)` tells the kind from the files, then asks `XcodeProjectReader` about a native iOS app:
+
+- **Markers at the root**, cross-platform stacks first, because they generate Xcode projects of their own:
+  `pubspec.yaml` with `sdk: flutter` → `flutter`; `package.json` depending on `expo` → `expo`, on `react-native` →
+  `reactNative`, on `@capacitor/core`, `@capacitor/ios` or `cordova-ios` → `web` (a web app in a native shell).
+- **Otherwise an Xcode container** → `iosNative`: `.xcodeproj` and `.xcworkspace` folders in the root and up to two
+  folders down (`ios/`, `apps/ios/`, `App.iOS/`), nearest first. Hidden folders and dependency or build folders
+  (`node_modules`, `Pods`, `Carthage`, `DerivedData`, `build`, `vendor`) are skipped. Every standalone workspace is
+  read, and every project without a workspace in its own folder (CocoaPods and multi-project apps build through the
+  workspace next to the project; an unrelated workspace elsewhere doesn't hide the app's project).
+- **Otherwise** a root Gradle file (`settings.gradle(.kts)`, `build.gradle(.kts)`) → `androidNative`; a `package.json`
+  → `web`; anything else, including a `Package.swift` alone, → `unknown`.
+- For `iosNative`, every scheme of every container is asked for its apps: `com.apple.product-type.application`
+  targets whose `SUPPORTED_PLATFORMS` include the simulator, with their bundle id and the configuration of the scheme's
+  Run action. Each is an `AppTarget`; `crampet init` picks one (#16) and `BuildStrategy` builds it (#8). The same
+  scheme building the same app from two containers (two workspaces holding one project) is one target.
+- Asking about the schemes has a time limit, 10 minutes by default (`TIMEOUT`): each scheme costs an `xcodebuild`
+  call, and the first may resolve Swift packages.
+- Errors from the reader (no Xcode: `TOOLCHAIN_MISSING`; a project `xcodebuild` can't load: `PROCESS_FAILED`) are
+  thrown; an unsupported kind is not.
 
 ### `crampet.yaml`
 
