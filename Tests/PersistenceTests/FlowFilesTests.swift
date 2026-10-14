@@ -19,7 +19,7 @@ struct FlowFilesTests {
   }
 
   @Test func hasNoFlowsWithoutAFolder() async throws {
-    try await withFolder { folder in
+    try await withTemporaryFolder { folder in
       let files = FlowFiles(directory: folder.appending(path: "flows"))
       let library = try await files.library()
       #expect(library.flows.isEmpty)
@@ -27,7 +27,7 @@ struct FlowFilesTests {
   }
 
   @Test func readsOnlyFlowFilesInAnyFolder() async throws {
-    try await withFolder { folder in
+    try await withTemporaryFolder { folder in
       try write(Self.flow("auth.login"), to: folder.appending(path: "a/b/login.flow.yaml"))
       try write("not a flow", to: folder.appending(path: "a/notes.yaml"))
 
@@ -39,7 +39,7 @@ struct FlowFilesTests {
   }
 
   @Test func reportsAFileThatDoesntRead() async throws {
-    try await withFolder { folder in
+    try await withTemporaryFolder { folder in
       try write("crampet: 0\nid: auth.login\nnope: 1\n", to: folder.appending(path: "x.flow.yaml"))
 
       await #expect {
@@ -51,7 +51,7 @@ struct FlowFilesTests {
   }
 
   @Test func savesCanonicallyWhereTheFlowBelongs() async throws {
-    try await withFolder { folder in
+    try await withTemporaryFolder { folder in
       let files = FlowFiles(directory: folder.appending(path: "flows"))
       let login = try Flow(yaml: Self.flow("auth.login"))
       try await files.save(login)
@@ -93,13 +93,4 @@ private func write(_ text: String, to file: URL) throws {
   try FileManager.default.createDirectory(
     at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
   try Data(text.utf8).write(to: file)
-}
-
-/// Runs `body` with a new, empty folder, removed afterwards.
-private func withFolder(_ body: (URL) async throws -> Void) async throws {
-  let folder = FileManager.default.temporaryDirectory.appending(
-    path: "FlowFilesTests-\(UUID().uuidString)", directoryHint: .isDirectory)
-  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-  defer { try? FileManager.default.removeItem(at: folder) }
-  try await body(folder)
 }

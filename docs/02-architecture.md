@@ -65,7 +65,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers | Primitives, Device, Driver, Processes |
 | Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
-| Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), artifact store, NDJSON event logs. Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
+| Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), session folders and evidence (`SessionStore`), NDJSON event logs (`EventLog`, §5.2). Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), `SecretsFile` (`.crampet/secrets.env`, import), `ProjectSecrets` (the two chained, D39), implementing `Projects.SecretProvider`. Linux-buildable | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
 | CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp` | Engine, ArgumentParser |
@@ -263,7 +263,7 @@ sequenceDiagram
         divergence.png
         crash.ips
 ```
-In CI, `--artifacts-dir` redirects session directories into the workspace for upload.
+In CI, `--artifacts-dir <dir>` redirects session directories into the workspace for upload: `<dir>/<sessionId>/` (§5.2).
 
 Rules:
 - Only Engine writes to SQLite, through `Persistence`'s repositories. The app and the CLI are separate processes that may
@@ -310,6 +310,36 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
 - A run's results are read with their steps and called flows prefetched (one query per table). The last green result
   of a flow is `history(of:in:status: .passed, limit: 1)`; whether the flow changed since is a comparison of
   `flowSnapshotId`s (or of canonical texts, across machines).
+
+### 5.2 Session folders and event logs
+
+`SessionStore` places a session's folder: `projects/<projectId>/sessions/<sessionId>/` under the store's location
+(`SessionStore(location:)`), or `<dir>/<sessionId>/` for `--artifacts-dir` (`SessionStore(redirectedTo:)`). A
+`SessionFolder` names `events.ndjson` and `artifacts/`; nothing is created until it's written to.
+
+- **Evidence.** `SessionFolder.write(_:)` writes a run's `RunResult.evidenceFiles` into `artifacts/` under their D30
+  names: snapshots as JSON (pretty-printed, sorted keys, times as in the event log), screenshots as they are, crash reports copied. Writing a file
+  again replaces it. A path that would leave `artifacts/` is `INVALID_ARGS`; I/O errors are `STORAGE_FAILED`. Snapshots
+  arrive redacted from the runner (D26, `Snapshot.redactingSecrets`).
+- **Event log.** `EventLog<Event: LoggedEvent>` is an actor, the session's one writer. Each line is an entry (D42):
+  ```
+  {"seq":2,"at":"2026-10-14T09:12:00Z","event":{"runFlowStarted":{"flowID":"auth.sign-in-open-settings"}}}
+  ```
+  `seq` counts from 1 and is the line number. The log writes the envelope itself, so its keys stay in this order (the
+  number first, the long event last); the event's keys are sorted, so an entry is always the same line. `at` and the
+  event's own times are ISO-8601 in UTC, to the second (Foundation's `.iso8601`). `append(_:at:)` returns the entry decoded from its line, so
+  what Engine streams live is what a replay reads, times included; Engine records those times in the index, so a
+  rebuilt index matches (D37).
+- **Redaction (D43, boundary 7).** `LoggedEvent` is `Codable & Sendable` with `redactingSecrets(_:) -> Self`. The log
+  is opened with the session's secret values (`EventLog(at:redacting:)`) and redacts every event before encoding it,
+  so `${secrets.NAME}` is all that reaches the file. The event decides which of its strings are free text.
+- **Crashes.** A line is written in one call. A crash can leave a torn last line, without its newline:
+  `EventLog.entries(at:from:)` skips it, and opening the log again cuts it off and numbers on from the last whole line.
+  A failed write is truncated away, so a later append never follows a partial line. Lines aren't synced one by one (a
+  process crash loses nothing written; a power cut may lose the last few); `close()` syncs.
+- **Reading.** `EventLog.entries(at:from:)` returns the entries from number `from` on; the lines before aren't decoded.
+  A whole line that isn't the entry its position says (edited, out of place) is `STORAGE_FAILED`, as is a missing log.
+  Engine's `events(session, from:)` replays these, then follows the live stream.
 
 ## 6. Cross-cutting concerns
 

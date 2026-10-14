@@ -169,7 +169,9 @@ public actor Engine {                                            // module Cramp
 }
 ```
 
-`SessionEvent` is a `Codable` enum and is exactly what's written to `events.ndjson`:
+`SessionEvent` is a `Codable` enum, a `LoggedEvent` that redacts its own free text (D43), and is exactly what's
+written to `events.ndjson`, one entry per line with its number and time (`EventLog`, D42,
+[02 §5.2](02-architecture.md#52-session-folders-and-event-logs)); `from` is that number, counting from 1:
 `stateChanged`, `planProposed`, `traceObserve`, `traceAction`, `traceStepBoundary`, `agentNote`, `agentQuestion`,
 `artifactCreated`, `runFlowStarted`, `runStepResult`, `runFlowFinished`, `healTriaged`, `healProposed`, `costUpdated`, `log`.
 
