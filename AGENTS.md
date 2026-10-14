@@ -20,8 +20,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Phase: M0 done (2026-10-05).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
   Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
-  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`FlowFiles` and the
-  `crampet.sqlite` index) and `Projects` (`ProjectConfig`); the other modules are still empty shells.
+  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`FlowFiles`, the
+  `crampet.sqlite` index, session folders with run evidence and the NDJSON event log) and `Projects` (`ProjectConfig`); the other modules are still empty shells.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
     D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's first flow,
     `fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml`, is spike S5's journey.
