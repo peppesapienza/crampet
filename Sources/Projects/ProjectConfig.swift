@@ -30,7 +30,7 @@ public struct ProjectConfig: Sendable, Hashable {
     evidence: Evidence = Evidence(), healing: Healing = Healing(), agents: Agents = Agents(),
     dangerousLabels: [String] = []
   ) throws {
-    guard !targets.isEmpty else {
+    guard !targets.platforms.isEmpty else {
       throw CrampetError(
         code: .configInvalid, message: "`targets` names no platform",
         hint: "Add the app's iOS target: `ios: { project: …, scheme: …, bundleId: … }`")
@@ -60,8 +60,6 @@ extension ProjectConfig {
 
     /// The platforms with a target: those a flow applies to unless it says otherwise.
     public var platforms: [Platform] { ios == nil ? [] : [.ios] }
-
-    var isEmpty: Bool { platforms.isEmpty }
   }
 
   /// An iOS app target: how `xcodebuild` builds it and the bundle id it installs as.
@@ -140,20 +138,13 @@ extension ProjectConfig {
   }
 
   public struct Defaults: Sendable, Hashable {
-    /// 10 s (D14).
-    public static let defaultTimeout = Duration.seconds(10)
-    /// 3: a flow becomes golden, and a heal is verified, after this many clean runs.
-    public static let defaultVerificationRuns = 3
-
-    /// How long a step waits for its element when it has no `timeoutMs` (D14).
+    /// How long a step waits for its element when it has no `timeoutMs`: 10 s (D14).
     public let timeout: Duration
-    /// How many clean runs in a row verify a new flow or a heal.
+    /// How many clean runs in a row make a flow golden or verify a heal: 3.
     public let verificationRuns: Int
 
     /// - Throws: `CONFIG_INVALID` when either isn't positive.
-    public init(
-      timeout: Duration = defaultTimeout, verificationRuns: Int = defaultVerificationRuns
-    ) throws {
+    public init(timeout: Duration, verificationRuns: Int) throws {
       guard timeout > .zero else {
         throw CrampetError(code: .configInvalid, message: "The timeout must be positive")
       }
@@ -161,13 +152,16 @@ extension ProjectConfig {
         throw CrampetError(
           code: .configInvalid, message: "There must be at least one verification run")
       }
-      self.timeout = timeout
-      self.verificationRuns = verificationRuns
+      self.init(unchecked: timeout, verificationRuns)
     }
 
     public init() {
-      timeout = Self.defaultTimeout
-      verificationRuns = Self.defaultVerificationRuns
+      self.init(unchecked: .seconds(10), 3)
+    }
+
+    private init(unchecked timeout: Duration, _ verificationRuns: Int) {
+      self.timeout = timeout
+      self.verificationRuns = verificationRuns
     }
   }
 
@@ -256,22 +250,16 @@ extension ProjectConfig {
       case scroll
     }
 
-    public static let defaultMaxOps = 2
-    public static let defaultAllowedOps: [Change] = [.selector, .fallback, .waitFor]
-    public static let defaultMinConfidence = 0.9
-
-    /// The most patch operations a proposal may have.
+    /// The most patch operations a proposal may have: 2.
     public let maxOps: Int
+    /// `selector`, `fallback`, `waitFor`.
     public let allowedOps: [Change]
-    /// The least triage confidence, from 0 to 1.
+    /// The least triage confidence, from 0 to 1: 0.9.
     public let minConfidence: Double
 
     /// - Throws: `CONFIG_INVALID` when `maxOps` isn't positive or `minConfidence` isn't between
     ///   0 and 1.
-    public init(
-      maxOps: Int = defaultMaxOps, allowedOps: [Change] = defaultAllowedOps,
-      minConfidence: Double = defaultMinConfidence
-    ) throws {
+    public init(maxOps: Int, allowedOps: [Change], minConfidence: Double) throws {
       guard maxOps > 0 else {
         throw CrampetError(code: .configInvalid, message: "`maxOps` must be at least 1")
       }
@@ -279,15 +267,17 @@ extension ProjectConfig {
         throw CrampetError(
           code: .configInvalid, message: "`minConfidence` must be between 0 and 1")
       }
-      self.maxOps = maxOps
-      self.allowedOps = allowedOps
-      self.minConfidence = minConfidence
+      self.init(unchecked: maxOps, allowedOps, minConfidence)
     }
 
     public init() {
-      maxOps = Self.defaultMaxOps
-      allowedOps = Self.defaultAllowedOps
-      minConfidence = Self.defaultMinConfidence
+      self.init(unchecked: 2, [.selector, .fallback, .waitFor], 0.9)
+    }
+
+    private init(unchecked maxOps: Int, _ allowedOps: [Change], _ minConfidence: Double) {
+      self.maxOps = maxOps
+      self.allowedOps = allowedOps
+      self.minConfidence = minConfidence
     }
   }
 }
@@ -312,6 +302,21 @@ extension ProjectConfig {
       case .planner, .synthesizer, .triage: nil
       }
     }
+
+    /// The role's settings when `agents:` doesn't mention it.
+    public var defaultAgent: Agent { Agent(model: nil, budget: defaultBudget) }
+
+    /// `defaultBudget`, which a config's budget for the role starts from.
+    ///
+    /// - Throws: `CONFIG_INVALID` for a single-call role, which has no budget.
+    func sessionBudget() throws -> Budget {
+      guard let defaultBudget else {
+        throw CrampetError(
+          code: .configInvalid, message: "The \(rawValue) is a single call; it has no budget",
+          hint: "Budgets apply to the operator and the healer")
+      }
+      return defaultBudget
+    }
   }
 
   /// A role's model and budget.
@@ -321,7 +326,14 @@ extension ProjectConfig {
     /// `nil` for single-call roles.
     public let budget: Budget?
 
-    public init(model: String? = nil, budget: Budget? = nil) {
+    /// - Parameter budget: The role's default when `nil`.
+    /// - Throws: `CONFIG_INVALID` when `role` is a single call and `budget` is set.
+    public init(role: AgentRole, model: String? = nil, budget: Budget? = nil) throws {
+      if budget != nil { _ = try role.sessionBudget() }
+      self.init(model: model, budget: budget ?? role.defaultBudget)
+    }
+
+    fileprivate init(model: String?, budget: Budget?) {
       self.model = model
       self.budget = budget
     }
@@ -329,32 +341,16 @@ extension ProjectConfig {
 
   /// Every role's settings: the defaults, with what `agents:` overrides.
   public struct Agents: Sendable, Hashable {
-    private let roles: [AgentRole: Agent]
+    /// Only the roles that differ from their default, so saying a default is the same as leaving
+    /// it out.
+    private let overrides: [AgentRole: Agent]
 
-    /// - Throws: `CONFIG_INVALID` when a single-call role has a budget.
-    public init(_ overrides: [AgentRole: Agent] = [:]) throws {
-      for (role, agent) in overrides where agent.budget != nil && role.defaultBudget == nil {
-        throw CrampetError(
-          code: .configInvalid, message: "The \(role.rawValue) is a single call; it has no budget",
-          hint: "Budgets apply to the operator and the healer")
-      }
-      roles = overrides
-    }
-
-    public init() {
-      roles = [:]
+    public init(_ overrides: [AgentRole: Agent] = [:]) {
+      self.overrides = overrides.filter { role, agent in agent != role.defaultAgent }
     }
 
     public subscript(role: AgentRole) -> Agent {
-      roles[role] ?? Agent(budget: role.defaultBudget)
-    }
-
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-      AgentRole.allCases.allSatisfy { lhs[$0] == rhs[$0] }
-    }
-
-    public func hash(into hasher: inout Hasher) {
-      for role in AgentRole.allCases { hasher.combine(self[role]) }
+      overrides[role] ?? role.defaultAgent
     }
   }
 

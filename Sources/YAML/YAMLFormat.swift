@@ -21,20 +21,14 @@ public struct YAMLFormat: Sendable {
   }
 
   /// The file's name in messages when there's no path: `flow`, `crampet.yaml`.
-  public let name: String
+  let name: String
   /// The code of every error reading the file throws.
-  public let errorCode: CrampetError.Code
-  /// Why a key the format has but this Crampet doesn't read yet is refused.
-  public let unsupportedHint: String?
-  public let namedItems: NamedItems?
+  let errorCode: CrampetError.Code
+  let namedItems: NamedItems?
 
-  public init(
-    name: String, errorCode: CrampetError.Code, unsupportedHint: String? = nil,
-    namedItems: NamedItems? = nil
-  ) {
+  public init(name: String, errorCode: CrampetError.Code, namedItems: NamedItems? = nil) {
     self.name = name
     self.errorCode = errorCode
-    self.unsupportedHint = unsupportedHint
     self.namedItems = namedItems
   }
 

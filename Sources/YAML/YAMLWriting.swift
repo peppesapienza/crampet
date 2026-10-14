@@ -14,6 +14,13 @@ extension YAMLWriting {
     lines.append(indent + key.stringValue + ":" + (value.map { " " + $0 } ?? ""))
   }
 
+  /// `- key: value` at `level`: the first line of a list item, whose other keys go one level
+  /// deeper.
+  public mutating func item(_ level: Int, _ key: some CodingKey, _ value: String) {
+    let indent = String(repeating: "  ", count: level)
+    lines.append(indent + "- " + key.stringValue + ": " + value)
+  }
+
   // MARK: Flow-style collections
 
   /// `{ key: value, … }`; the values are already spelled.

@@ -67,7 +67,7 @@ private struct FlowWriter: YAMLWriting {
   }
 
   private mutating func write(_ step: Step) {
-    lines.append("  - \(StepKey.id.stringValue): \(plain(step.id.rawValue))")
+    item(1, StepKey.id, plain(step.id.rawValue))
     line(2, StepKey.intent, plain(step.intent))
     write(step.action, at: 2)
     if step.isOptional { line(2, StepKey.optional, "true") }

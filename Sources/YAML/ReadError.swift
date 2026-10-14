@@ -13,19 +13,11 @@ public struct ReadError: Error {
       self.key = key.stringValue
       index = key.intValue
     }
-
-    init(key: String) {
-      self.key = key
-      index = nil
-    }
   }
 
   let path: [PathComponent]
   /// Whether it's about the last key of `path` (an unknown key), not its value.
   let isAboutKey: Bool
-  /// Whether it's a key the format has but this Crampet doesn't read yet: the format gives the
-  /// hint.
-  let isUnsupported: Bool
   let message: String
   let hint: String?
   /// What the value should have been: the message then says what it is.
@@ -39,24 +31,16 @@ public struct ReadError: Error {
     self.init(path: path, message: message, hint: hint, isAboutKey: isAboutKey)
   }
 
-  public init(at path: [any CodingKey], expected: String) {
+  init(at path: [any CodingKey], expected: String) {
     self.init(path: path, message: "", expected: expected)
-  }
-
-  /// A key at the end of `path` that the format has but this Crampet doesn't read yet.
-  static func unsupported(at path: [any CodingKey]) -> Self {
-    Self(
-      path: path, message: "`\(path.last?.stringValue ?? "")` isn't supported yet",
-      isAboutKey: true, isUnsupported: true)
   }
 
   private init(
     path: [any CodingKey] = [], message: String, hint: String? = nil, isAboutKey: Bool = false,
-    isUnsupported: Bool = false, expected: String? = nil, mark: Mark? = nil
+    expected: String? = nil, mark: Mark? = nil
   ) {
     self.path = path.map(PathComponent.init)
     self.isAboutKey = isAboutKey
-    self.isUnsupported = isUnsupported
     self.message = message
     self.hint = hint
     self.expected = expected
@@ -118,7 +102,6 @@ public struct ReadError: Error {
     }
     let item = root.flatMap { itemName(in: $0, format.namedItems) }.map { "\($0): " } ?? ""
     let message = expected.map { "Expected \($0), found \(value?.kind ?? "nothing")" } ?? message
-    let hint = hint ?? (isUnsupported ? format.unsupportedHint : nil)
     return CrampetError(
       code: format.errorCode, message: "\(location): \(item)\(message)", hint: hint)
   }
@@ -127,7 +110,7 @@ public struct ReadError: Error {
   private func itemName(in root: Node, _ items: YAMLFormat.NamedItems?) -> String? {
     guard let items, path.count >= 2, path[0].key == items.list else { return nil }
     let item = root.descendant(at: path.prefix(2)).value
-    return item.descendant(at: [PathComponent(key: items.key)]).value.string.map {
+    return item.descendant(at: [PathComponent(AnyKey(items.key))]).value.string.map {
       "\(items.noun) \($0)"
     }
   }

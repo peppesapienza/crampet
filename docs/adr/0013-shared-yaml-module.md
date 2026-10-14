@@ -15,11 +15,11 @@ allowed in `Flows` only (ADR-0010).
 ## Decision
 Add a module **`YAML` → `CrampetYAML`** (Primitives, Yams) that owns reading and writing Crampet's YAML files:
 - `YAMLFormat` names a file kind (`flow`, `crampet.yaml`), the `CrampetError` code its errors carry
-  (`FLOW_INVALID`, `CONFIG_INVALID`), the hint for keys the format has but this Crampet doesn't read yet, and the
-  list whose items errors name (`step s3: …`). `decode(_:from:source:)` composes the file, decodes it and locates
+  (`FLOW_INVALID`, `CONFIG_INVALID`) and the list whose items errors name (`step s3: …`). `decode(_:from:source:)` composes the file, decodes it and locates
   any error in it; `read(_:from:source:)` also returns the file as a `YAMLDocument`, which locates problems found
   after reading the same way (`FlowLibrary`'s `runFlow` to a missing flow).
-- `ReadError`, `AnyKey` and the strict `Decoder`/`KeyedDecodingContainer` helpers, public. Each type still reads its
+- `ReadError`, `AnyKey` and the strict `Decoder`/`KeyedDecodingContainer` helpers, public. Keys the format has but
+  this Crampet doesn't read yet are `LaterKeys`, each list with its own hint (M1's flow core, iOS only). Each type still reads its
   own part of a file in its `Decodable` conformance, in its own context.
 - `YAMLWriting`: the canonical writers' layout and scalar spelling (`line`, `map`, `list`, `plain`, `quoted`).
 - **Who may import it:** the domain contexts whose published language is one of these files, `Flows` and

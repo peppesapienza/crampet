@@ -128,10 +128,11 @@ extension ProjectConfig.Defaults: Decodable {
       Duration.milliseconds($0)
     }
     let verificationRuns = try fields.decodeIfPresent(Int.self, forKey: .verificationRuns)
+    let defaults = Self()
     self = try decoder.checking {
       try Self(
-        timeout: timeout ?? Self.defaultTimeout,
-        verificationRuns: verificationRuns ?? Self.defaultVerificationRuns)
+        timeout: timeout ?? defaults.timeout,
+        verificationRuns: verificationRuns ?? defaults.verificationRuns)
     }
   }
 }
@@ -159,7 +160,7 @@ extension ProjectConfig.Evidence: Decodable {
     let fields = try decoder.strictContainer(keyedBy: CodingKeys.self, "evidence")
     self.init(
       screenshots: try fields.decodeKeywordIfPresent(
-        Screenshots.self, forKey: .screenshots, "screenshots setting") ?? .divergence)
+        Screenshots.self, forKey: .screenshots, "a screenshots setting") ?? Self().screenshots)
   }
 }
 
@@ -171,7 +172,8 @@ extension ProjectConfig.Healing: Decodable {
   public init(from decoder: any Decoder) throws {
     let fields = try decoder.strictContainer(keyedBy: CodingKeys.self, "healing")
     self.init(
-      mode: try fields.decodeKeywordIfPresent(Mode.self, forKey: .mode, "heal mode") ?? .propose,
+      mode: try fields.decodeKeywordIfPresent(Mode.self, forKey: .mode, "a heal mode")
+        ?? Self().mode,
       autoApply: try fields.decodeIfPresent(ProjectConfig.AutoApply.self, forKey: .autoApply)
         ?? ProjectConfig.AutoApply())
   }
@@ -187,10 +189,11 @@ extension ProjectConfig.AutoApply: Decodable {
     let maxOps = try fields.decodeIfPresent(Int.self, forKey: .maxOps)
     let allowedOps = try fields.decodeIfPresent([Change].self, forKey: .allowedOps)
     let minConfidence = try fields.decodeIfPresent(Double.self, forKey: .minConfidence)
+    let defaults = Self()
     self = try decoder.checking {
       try Self(
-        maxOps: maxOps ?? Self.defaultMaxOps, allowedOps: allowedOps ?? Self.defaultAllowedOps,
-        minConfidence: minConfidence ?? Self.defaultMinConfidence)
+        maxOps: maxOps ?? defaults.maxOps, allowedOps: allowedOps ?? defaults.allowedOps,
+        minConfidence: minConfidence ?? defaults.minConfidence)
     }
   }
 }
@@ -198,7 +201,7 @@ extension ProjectConfig.AutoApply: Decodable {
 extension ProjectConfig.AutoApply.Change: Decodable {
   public init(from decoder: any Decoder) throws {
     let word = try decoder.singleValueContainer().decode(String.self)
-    try self.init(keyword: word, "heal change", at: decoder.codingPath)
+    try self.init(keyword: word, "a heal change", at: decoder.codingPath)
   }
 }
 
@@ -208,10 +211,10 @@ extension ProjectConfig.Agents: Decodable {
     var overrides: [ProjectConfig.AgentRole: ProjectConfig.Agent] = [:]
     for key in fields.allKeys {
       let role = try ProjectConfig.AgentRole(
-        keyword: key.stringValue, "agent role", at: fields.codingPath + [key], isKey: true)
+        keyword: key.stringValue, "an agent role", at: fields.codingPath + [key], isKey: true)
       overrides[role] = try ProjectConfig.Agent(from: fields.superDecoder(forKey: key), role: role)
     }
-    self = try decoder.checking { try Self(overrides) }
+    self.init(overrides)
   }
 }
 
@@ -223,19 +226,15 @@ extension ProjectConfig.Agent {
   init(from decoder: any Decoder, role: ProjectConfig.AgentRole) throws {
     let fields = try decoder.strictContainer(keyedBy: CodingKeys.self, "an agent")
     let model = try fields.decodeIfPresent(String.self, forKey: .model)
-    guard fields.contains(.budget) else {
-      self.init(model: model, budget: role.defaultBudget)
-      return
-    }
-    guard let defaultBudget = role.defaultBudget else {
-      throw ReadError(
-        at: fields.codingPath + [CodingKeys.budget],
-        "The \(role.rawValue) is a single call; it has no budget",
-        hint: "Budgets apply to the operator and the healer", isAboutKey: true)
-    }
-    let budget = try ProjectConfig.Budget(
-      from: fields.superDecoder(forKey: .budget), replacing: defaultBudget)
-    self.init(model: model, budget: budget)
+    let budget: ProjectConfig.Budget? =
+      if fields.contains(.budget) {
+        try ProjectConfig.Budget(
+          from: fields.superDecoder(forKey: .budget),
+          replacing: fields.checking(.budget) { try role.sessionBudget() })
+      } else {
+        nil
+      }
+    try self.init(role: role, model: model, budget: budget)
   }
 }
 
@@ -260,5 +259,6 @@ extension ProjectConfig.Budget {
 
 extension ProjectConfig {
   /// Platforms the format will have, which v1 doesn't run yet (ADR-0008).
-  static let laterPlatforms = [Platform.android, .web].map(\.rawValue)
+  static let laterPlatforms = LaterKeys(
+    [Platform.android, .web].map(\.rawValue), hint: "This Crampet runs iOS apps only (ADR-0008)")
 }

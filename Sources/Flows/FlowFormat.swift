@@ -7,21 +7,23 @@ enum FlowFormat {
   /// How the reader names the file and its errors: by step id inside a step.
   static let file = YAMLFormat(
     name: "flow", errorCode: .flowInvalid,
-    unsupportedHint: "M1 reads the core of the flow format (D13, docs/04-flow-format.md)",
     namedItems: .init(list: Flow.CodingKeys.steps, key: Step.CodingKeys.id, noun: "step"))
 
   // Keys of the v0 format that M1 doesn't read yet (D13): they get "not supported yet" rather
   // than "unknown key".
-  static let laterFlowKeys = ["platforms", "meta"]
-  static let laterPreconditionKeys = ["deepLink", "onFlowStart", "onFlowComplete"]
-  static let laterStepKeys = ["when"]
-  static let laterActions = [
-    "longPressOn", "doubleTapOn", "eraseText", "scroll", "swipe", "back", "pressKey", "openLink",
-    "takeScreenshot",
-  ]
+  static let laterFlowKeys = later(["platforms", "meta"])
+  static let laterPreconditionKeys = later(["deepLink", "onFlowStart", "onFlowComplete"])
+  /// `when`, and the actions.
+  static let laterStepKeys = later([
+    "when", "longPressOn", "doubleTapOn", "eraseText", "scroll", "swipe", "back", "pressKey",
+    "openLink", "takeScreenshot",
+  ])
   /// Per-platform selector overrides.
-  static let overrides = Platform.allCases.flatMap {
-    ["\($0.rawValue)", "\($0.rawValue)Fallbacks"]
+  static let overrides = later(
+    Platform.allCases.flatMap { ["\($0.rawValue)", "\($0.rawValue)Fallbacks"] })
+
+  private static func later(_ keys: [String]) -> LaterKeys {
+    LaterKeys(keys, hint: "M1 reads the core of the flow format (D13, docs/04-flow-format.md)")
   }
 
   /// How `preconditions.permissions` spells a setting.

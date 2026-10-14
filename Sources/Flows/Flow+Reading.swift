@@ -30,3 +30,14 @@ extension Flow {
     }
   }
 }
+
+/// An index into a list, in a coding path.
+private struct IndexKey: CodingKey {
+  let index: Int
+  var intValue: Int? { index }
+  var stringValue: String { "\(index)" }
+
+  init(_ index: Int) { self.index = index }
+  init?(stringValue: String) { nil }
+  init(intValue: Int) { self.init(intValue) }
+}

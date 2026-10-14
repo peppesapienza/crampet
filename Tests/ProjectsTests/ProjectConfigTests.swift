@@ -124,7 +124,7 @@ private let refusals: [(yaml: String, message: String)] = [
   ),
   (
     minimalConfig + "agents:\n  triage: { budget: { maxUsd: 1 } }",
-    "crampet.yaml:8:13: The triage is a single call; it has no budget"
+    "crampet.yaml:8:21: The triage is a single call; it has no budget"
   ),
 ]
 
@@ -161,7 +161,7 @@ struct ProjectConfigTests {
     #expect(config.healing.autoApply.allowedOps == [.selector, .fallback, .override])
     #expect(config.healing.autoApply.minConfidence == 0.95)
 
-    #expect(config.agents[.planner] == ProjectConfig.Agent(model: "haiku"))
+    #expect(config.agents[.planner] == (try ProjectConfig.Agent(role: .planner, model: "haiku")))
     #expect(config.agents[.operator].model == "claude-sonnet-5-5")
     #expect(
       config.agents[.operator].budget
@@ -170,7 +170,7 @@ struct ProjectConfigTests {
     #expect(
       config.agents[.healer].budget
         == (try ProjectConfig.Budget(maxTurns: 40, maxUSD: 1.5, maxTime: .seconds(10 * 60))))
-    #expect(config.agents[.triage] == ProjectConfig.Agent())
+    #expect(config.agents[.triage] == ProjectConfig.AgentRole.triage.defaultAgent)
 
     #expect(config.dangerousLabels == ["Delete account", "Pay now"])
   }
@@ -209,7 +209,8 @@ struct ProjectConfigTests {
     #expect(heal.maxUSD == 2)
     #expect(heal.maxTime == .seconds(10 * 60))
     for role in [ProjectConfig.AgentRole.planner, .synthesizer, .triage] {
-      #expect(config.agents[role] == ProjectConfig.Agent())
+      #expect(config.agents[role].model == nil)
+      #expect(config.agents[role].budget == nil)
     }
     #expect(config.dangerousLabels.isEmpty)
   }

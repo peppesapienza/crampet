@@ -48,10 +48,10 @@ extension Flow.Preconditions: Decodable {
       let settings = try fields.nestedContainer(keyedBy: AnyKey.self, forKey: .permissions)
       for key in settings.allKeys {
         let permission = try Permission(
-          keyword: key.stringValue, "permission", at: settings.codingPath + [key], isKey: true)
+          keyword: key.stringValue, "a permission", at: settings.codingPath + [key], isKey: true)
         permissions[permission] =
           try settings.decodeKeyword(
-            FlowFormat.PermissionGrant.self, forKey: key, "permission setting"
+            FlowFormat.PermissionGrant.self, forKey: key, "a permission setting"
           ).state
       }
     }
@@ -59,7 +59,7 @@ extension Flow.Preconditions: Decodable {
       launchApp: try fields.decodeIfPresent(AppLaunch.self, forKey: .launchApp),
       permissions: permissions,
       systemPrompts: try fields.decodeKeywordIfPresent(
-        SystemPrompts.self, forKey: .systemPrompts, "systemPrompts setting"))
+        SystemPrompts.self, forKey: .systemPrompts, "a systemPrompts setting"))
   }
 }
 

@@ -11,7 +11,5 @@ extension ProjectConfig {
     self = try Self.file.decode(ProjectConfig.self, from: yaml, source: source)
   }
 
-  static let file = YAMLFormat(
-    name: "crampet.yaml", errorCode: .configInvalid,
-    unsupportedHint: "This Crampet runs iOS apps only (ADR-0008)")
+  static let file = YAMLFormat(name: "crampet.yaml", errorCode: .configInvalid)
 }

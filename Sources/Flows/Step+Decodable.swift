@@ -12,7 +12,7 @@ extension Step: Decodable {
   public init(from decoder: any Decoder) throws {
     let fields = try decoder.strictContainer(
       keyedBy: CodingKeys.self, "a step", also: Action.Kind.stringValues,
-      later: FlowFormat.laterStepKeys + FlowFormat.laterActions)
+      later: FlowFormat.laterStepKeys)
     let id = try fields.decode(ID.self, forKey: .id)
     let intent = try fields.decode(String.self, forKey: .intent)
     let action = try Action(from: decoder)
@@ -121,7 +121,7 @@ extension Step.InputText: Decodable {
       }
     self.init(
       into: target, text: try fields.decode(Template.self, forKey: .text),
-      mode: try fields.decodeKeywordIfPresent(Mode.self, forKey: .mode, "mode") ?? .default)
+      mode: try fields.decodeKeywordIfPresent(Mode.self, forKey: .mode, "a mode") ?? .default)
   }
 }
 
@@ -136,7 +136,7 @@ extension Step.ScrollUntilVisible: Decodable {
       later: FlowFormat.overrides)
     let target = try Step.Target(from: decoder)
     let direction =
-      try fields.decodeKeywordIfPresent(Direction.self, forKey: .direction, "direction")
+      try fields.decodeKeywordIfPresent(Direction.self, forKey: .direction, "a direction")
       ?? .default
     let maxScrolls = try fields.decodeIfPresent(Int.self, forKey: .maxScrolls)
     self = try decoder.checking {
@@ -156,7 +156,7 @@ extension Step.WaitFor: Decodable {
       keyedBy: CodingKeys.self, "waitFor", later: FlowFormat.overrides)
     self.init(
       try fields.decode(ElementSelector.self, forKey: .selector),
-      state: try fields.decodeKeywordIfPresent(State.self, forKey: .state, "state") ?? .default)
+      state: try fields.decodeKeywordIfPresent(State.self, forKey: .state, "a state") ?? .default)
   }
 }
 
@@ -185,7 +185,7 @@ extension Step.AlertResponse: Decodable {
   public init(from decoder: any Decoder) throws {
     let fields = try decoder.strictContainer(keyedBy: CodingKeys.self, "handleAlert")
     let action = try fields.decodeKeyword(
-      FlowFormat.AlertAction.self, forKey: .action, "alert action")
+      FlowFormat.AlertAction.self, forKey: .action, "an alert action")
     switch (action, try fields.decodeIfPresent(String.self, forKey: .button)) {
     case (.accept, nil): self = .accept
     case (.dismiss, nil): self = .dismiss

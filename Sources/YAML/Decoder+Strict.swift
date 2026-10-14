@@ -13,15 +13,18 @@ public struct AnyKey: CodingKey {
   public init?(intValue: Int) { nil }
 }
 
-/// An index into a list, in a coding path.
-public struct IndexKey: CodingKey {
-  public let index: Int
-  public var intValue: Int? { index }
-  public var stringValue: String { "\(index)" }
+/// Keys a format has but this Crampet doesn't read yet, and why: they're refused as not
+/// supported yet, with `hint`, rather than as unknown.
+public struct LaterKeys: Sendable {
+  let keys: [String]
+  let hint: String
 
-  public init(_ index: Int) { self.index = index }
-  public init?(stringValue: String) { nil }
-  public init(intValue: Int) { self.init(intValue) }
+  public init(_ keys: [String], hint: String) {
+    self.keys = keys
+    self.hint = hint
+  }
+
+  public static let none = LaterKeys([], hint: "")
 }
 
 extension CaseIterable where Self: CodingKey {
@@ -34,14 +37,14 @@ extension Decoder {
   ///
   /// - Parameter what: How errors name the mapping, e.g. "a step".
   public func strictContainer<Keys: CodingKey & CaseIterable>(
-    keyedBy keys: Keys.Type, _ what: String, also others: [String] = [], later: [String] = []
+    keyedBy keys: Keys.Type, _ what: String, also others: [String] = [], later: LaterKeys = .none
   ) throws -> KeyedDecodingContainer<Keys> {
     try refuseKeys(except: Keys.stringValues + others, in: what, later: later)
     return try container(keyedBy: keys)
   }
 
   /// Checks that the value is a mapping with no keys but `keys`.
-  public func refuseKeys(except keys: [String], in what: String, later: [String] = []) throws {
+  public func refuseKeys(except keys: [String], in what: String, later: LaterKeys = .none) throws {
     let mapping: KeyedDecodingContainer<AnyKey>
     do {
       mapping = try container(keyedBy: AnyKey.self)
@@ -50,7 +53,10 @@ extension Decoder {
     }
     for key in mapping.allKeys where !keys.contains(key.stringValue) {
       let path = codingPath + [key]
-      if later.contains(key.stringValue) { throw ReadError.unsupported(at: path) }
+      if later.keys.contains(key.stringValue) {
+        throw ReadError(
+          at: path, "`\(key.stringValue)` isn't supported yet", hint: later.hint, isAboutKey: true)
+      }
       let expected = keys.isEmpty ? "no keys" : "`\(keys.joined(separator: "`, `"))`"
       throw ReadError(
         at: path, "Unknown key `\(key.stringValue)` in \(what)", hint: "Expected \(expected)",
@@ -77,6 +83,8 @@ extension KeyedDecodingContainer {
   }
 
   /// A keyword such as a role or a mode; anything else is an error listing the valid ones.
+  ///
+  /// - Parameter what: How errors name the keyword, with its article: "a role".
   public func decodeKeyword<Value: RawRepresentable & CaseIterable>(
     _ type: Value.Type, forKey key: Key, _ what: String
   ) throws -> Value where Value.RawValue == String {
@@ -101,9 +109,8 @@ extension RawRepresentable where Self: CaseIterable, RawValue == String {
     throws
   {
     guard let value = Self(rawValue: word) else {
-      let article = if what.first.map("aeiou".contains) == true { "an" } else { "a" }
       throw ReadError(
-        at: path, "`\(word)` isn't \(article) \(what)",
+        at: path, "`\(word)` isn't \(what)",
         hint: "Use one of: \(Self.allCases.map(\.rawValue).joined(separator: ", "))",
         isAboutKey: isKey)
     }
