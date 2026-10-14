@@ -19,7 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Everything: the package, the macOS app, the iOS driver and the fixture app.
+  # The package, the macOS app, the iOS driver and the fixture app.
+  # Boundary 10 (Linux-buildable modules) is checked locally, not here: see AGENTS.md › Commands.
   # The package needs macOS 27 (Package.swift, apps/macos), hence the Xcode 27 runner image.
   macos:
     runs-on: xcode-27
@@ -77,34 +78,4 @@ jobs:
           path: |
             .build
             ~/Library/Developer/Xcode/DerivedData
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-
-  # Hard boundary 10: the domain contexts, the published language and the primitives stay
-  # Linux-buildable. The adapters and Engine are Apple-only and are not built here.
-  linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    container: swift:6.4
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Only allowed imports
-        run: scripts/check-linux-imports.sh
-
-      - name: Restore build cache
-        id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: .build
-          key: linux-swift6.4-${{ hashFiles('Package.swift', 'Package.resolved') }}
-          restore-keys: linux-swift6.4-
-
-      - name: Build Linux-safe modules
-        run: scripts/build-linux-modules.sh
-
-      - name: Save build cache
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: .build
           key: ${{ steps.cache.outputs.cache-primary-key }}
