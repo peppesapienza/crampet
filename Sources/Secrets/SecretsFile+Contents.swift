@@ -45,6 +45,9 @@ extension SecretsFile {
       Dictionary(entries.map { ($0.name, $0.value) }) { $1 }
     }
 
+    /// The values that are set: an empty one is unset (D39).
+    var secrets: [String: String] { values.filter { !$0.value.isEmpty } }
+
     /// The file's text with `values` set: a name already there keeps its first line (later ones
     /// go), a new one is added at the end; comments and other entries stay as they are.
     func text(setting values: [(name: String, value: String)]) -> String {
@@ -142,7 +145,7 @@ extension Substring {
 
 extension String {
   /// `[A-Za-z_][A-Za-z0-9_]*`, as in `${secrets.NAME}`.
-  fileprivate var isSecretName: Bool {
+  var isSecretName: Bool {
     guard let first, first == "_" || (first.isASCII && first.isLetter) else { return false }
     return allSatisfy { $0 == "_" || ($0.isASCII && ($0.isLetter || $0.isNumber)) }
   }

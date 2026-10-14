@@ -6,6 +6,14 @@ import Foundation
 /// `CRAMPET_SECRET_<NAME>` from the environment first (CI, or a one-off override), then the
 /// project's `.crampet/secrets.env`.
 public struct ProjectSecrets: SecretProvider {
+  /// Where a secret's value can be, in lookup order.
+  public enum Source: Sendable, Hashable, CaseIterable {
+    /// `CRAMPET_SECRET_<NAME>` in the environment.
+    case environment
+    /// The project's `.crampet/secrets.env`.
+    case file
+  }
+
   public let environment: EnvSecretProvider
   public let file: SecretsFile
 
@@ -24,13 +32,40 @@ public struct ProjectSecrets: SecretProvider {
   }
 
   public func secret(_ name: String) async throws -> String {
-    if let value = environment.value(name) { return value }
-    if let value = try file.value(name) { return value }
+    for source in Source.allCases {
+      if let value = try value(name, in: source) { return value }
+    }
     throw CrampetError(
       code: .secretNotFound, message: "No secret \(name)",
       hint:
         "Set \(EnvSecretProvider.variable(for: name)), or add \(name)=… to "
         + file.url.path(percentEncoded: false))
+  }
+}
+
+extension ProjectSecrets {
+  /// Every secret's name, and the sources with a value for it in lookup order: a run uses the
+  /// first. Names only, never values.
+  public func sources() throws -> [String: [Source]] {
+    var sources: [String: [Source]] = [:]
+    for source in Source.allCases {
+      for name in try names(in: source) { sources[name, default: []].append(source) }
+    }
+    return sources
+  }
+
+  private func value(_ name: String, in source: Source) throws -> String? {
+    switch source {
+    case .environment: environment.value(name)
+    case .file: try file.value(name)
+    }
+  }
+
+  private func names(in source: Source) throws -> [String] {
+    switch source {
+    case .environment: environment.names
+    case .file: try file.names()
+    }
   }
 }
 
