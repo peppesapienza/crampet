@@ -305,8 +305,8 @@ and a heal's diff shows only what changed:
 
 - Flows have no computed version (D23). Two flows are the same version when their canonical text (`flow.yaml`) is
   equal, so layout never makes a new version and every content change does. A heal proposal keeps its base flow's
-  canonical text and is `superseded` when the current flow's differs. A run result points to a flow snapshot, a
-  canonical text `Persistence` stores once.
+  canonical text and is `superseded` when the current flow's differs. A run result points to the snapshots of its
+  flow and of every flow it called, each a canonical text `Persistence` stores once (D37).
 - Heal proposals are RFC 6902 JSON Patches against the IR, addressed by step `id`
   (`/steps/{id=s4}/tapOn/selector`), rendered as YAML diffs in review. The canonical writer keeps key order and
   formatting fixed, so diffs stay minimal. Comments aren't preserved (O4); notes go in `note:`.

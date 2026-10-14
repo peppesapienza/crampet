@@ -51,20 +51,20 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 
 | Kind | Folder | Module | Owns | Depends on |
 |---|---|---|---|---|
-| Primitives | `Primitives` | `CrampetPrimitives` | Typed IDs (`ProjectID`, `FlowID`, `RunID`, `SessionID`, `BuildID`, `ProposalID`…), `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, the UI vocabulary flows and devices share (`Role`, `Permission`: D18), geometry (`Point`, `Size`, `Rect`: plain points, shared by the driver wire format and the domain; platform code converts to CoreGraphics at its edge), `Duration.milliseconds` | — |
+| Primitives | `Primitives` | `CrampetPrimitives` | Typed IDs (`ProjectID`, `FlowID`, `FlowSnapshotID`, `RunID`, `SessionID`, `BuildID`, `ProposalID`…), `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, the UI vocabulary flows and devices share (`Role`, `Permission`: D18), geometry (`Point`, `Size`, `Rect`: plain points, shared by the driver wire format and the domain; platform code converts to CoreGraphics at its edge), `Duration.milliseconds` | — |
 | Infrastructure | `Processes` | `CrampetProcesses` | `ProcessCommand`, `ProcessRunning`, `ProcessRunner`, `RunningProcess` (with `stopEscalating`: SIGINT, then SIGTERM, then SIGKILL): child processes with timeouts, signals and line-streamed output ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | Primitives, swift-subprocess |
 | Infrastructure | `HTTP` | `CrampetHTTP` | Loopback HTTP/1.1 `HTTPServer`, `HTTPRequest`, `HTTPResponse` on SwiftNIO; serves the driver API and the MCP endpoint ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | NIOCore, NIOPosix, NIOHTTP1 |
 | Core domain | `Flows` | `CrampetFlows` | `Flow` aggregate, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch` (JSON Patch by step id), YAML codec + canonical writer, Maestro exporter, `FlowLibrary` (a project's flows, checked as a set: D32), `FlowRepository` port | Primitives, Yams |
-| Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `Runner` (deterministic interpreter), `SelectorMatcher` (ElementSelector × Snapshot → ElementNode), ports `FlowSource` (flows `runFlow` calls; `FlowLibrary` is one) and `RunRepository` | Primitives, Flows, Device |
+| Core domain | `Execution` | `CrampetExecution` | `Run` aggregate, `RunResult`, `StepResult`, `Divergence`, `RecordedResult` (a result as history keeps it), `Runner` (deterministic interpreter), `SelectorMatcher` (ElementSelector × Snapshot → ElementNode), ports `FlowSource` (flows `runFlow` calls; `FlowLibrary` is one) and `RunRepository` | Primitives, Flows, Device |
 | Core domain | `Authoring` | `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` (deterministic trace → flow); ports `Planner`, `Explorer`, `SynthesisReviewer` | Primitives, Flows, Device, Execution |
 | Core domain | `Healing` | `CrampetHealing` | `HealProposal` aggregate, triage (`TriageClass`, deterministic checks), `HealPolicy`, patch invariants; ports `Triager`, `Healer`, `ProposalRepository` | Primitives, Flows, Device, Execution |
-| Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig`, `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider` | Primitives |
+| Supporting | `Projects` | `CrampetProjects` | `Project` aggregate, `ProjectDescriptor`, `ProjectKind`, `ProjectConfig`, `AppTarget`, `Environment`, `Build`, `ProjectInspector` (iOS/RN/Expo/Flutter/Android/web detection); ports `BuildStrategy`, `SecretProvider`, `ProjectRepository` | Primitives |
 | Supporting | `Device` | `CrampetDevice` | `ElementNode`, `Snapshot` + its agent view and secret redaction, `ElementQuery`, `ElementTarget`, `ElementAction`, `ElementFingerprint`, `InteractionTrace`, `DeviceCapabilities`; ports `DeviceLifecycle`, `UIDriver`; `DeviceSession` (ref allocation, waits, effect checks) | Primitives |
 | Published language | `Driver` | `CrampetDriver` | `API/`: `Codable` types of the driver HTTP API, shared with the on-device CrampetDriver (and mirrored by a future Kotlin driver). `Server/`: `DriverRouter`, served through `CrampetHTTP`, linked only by `drivers/ios` | Primitives, HTTP |
 | Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers | Primitives, Device, Driver, Processes |
 | Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
-| Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProposalRepository`, flow snapshots (each distinct canonical text once; its id is the version, D23), artifact store, NDJSON event logs. Single writer | Primitives, Flows, Execution, Healing, Projects, GRDB |
+| Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), artifact store, NDJSON event logs. Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `KeychainSecretProvider` (macOS), `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), implementing `Projects.SecretProvider` | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
 | CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp` | Engine, ArgumentParser |
@@ -146,7 +146,7 @@ domain-to-Primitives edges are drawn.
 - **Dependency rule:** `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI. Domain contexts never import
   adapters, infrastructure modules (`Processes`, `HTTP`) or third-party SDKs. Infrastructure is imported only by adapters
   and `Driver/Server`. The one exception is Yams in `Flows`: the flow file format is that context's published language.
-- **Ports belong to the context that needs them** (`FlowRepository`, `RunRepository`, `ProposalRepository`,
+- **Ports belong to the context that needs them** (`FlowRepository`, `RunRepository`, `ProjectRepository`, `ProposalRepository`,
   `BuildStrategy`, `SecretProvider`, `DeviceLifecycle`, `UIDriver`, `Planner`, `Explorer`, `SynthesisReviewer`,
   `Triager`, `Healer`). Adapters implement them; `Engine` composes them.
 - **Device doesn't know selectors.** `ElementSelector` is a Flows concept. `SelectorMatcher` lives in `Execution` and maps a
@@ -242,7 +242,7 @@ sequenceDiagram
 **Machine-local (not committed), local only in v1:**
 ```
 ~/Library/Application Support/Crampet/
-  crampet.sqlite                          # index: projects, runs, results, proposals, costs
+  crampet.sqlite                          # index: projects, runs, results, flow versions (§5.1); later proposals, costs
   drivers/ios/<xcode-build>/<runtime>/    # built CrampetDriver products (.xctestrun) cache
   builds/<projectId>/                     # app build cache (keyed by source fingerprint)
   projects/<projectId>/sessions/<sessionId>/
@@ -260,12 +260,40 @@ sequenceDiagram
 In CI, `--artifacts-dir` redirects session directories into the workspace for upload.
 
 Rules:
-- The engine is the single writer of SQLite.
+- Only Engine writes to SQLite, through `Persistence`'s repositories. The app and the CLI are separate processes that may
+  write at the same time: the store runs in WAL mode with a busy timeout (D37).
 - Flow files on disk are the source of truth for flow *content*. `FlowFiles` implements `FlowRepository` on them
   directly, reading them afresh on every load (D31, D32); SQLite only indexes them and is rebuilt on project open.
-- Event logs are the source of truth for session history.
-- Repositories (`FlowRepository`, `RunRepository`, `ProposalRepository`) are ports owned by their contexts and
-  implemented in `Persistence`, so a shared/team store can be added later (commercial candidate) without touching callers.
+- Event logs are the source of truth for session history. `crampet.sqlite` is a rebuildable index of them (D37): every
+  row can be rebuilt from `events.ndjson`, so a run's events carry its setup and the canonical text of each flow it runs.
+- Repositories (`FlowRepository`, `RunRepository`, `ProjectRepository`, `ProposalRepository`) are ports owned by their
+  contexts and implemented in `Persistence`, so a shared/team store can be added later (commercial candidate) without
+  touching callers.
+
+### 5.1 The index (`crampet.sqlite`)
+
+`IndexStore` opens the file (a GRDB `DatabasePool`; `IndexStore.inMemory()` for tests) and applies the versioned
+migrations in `IndexStore+Schema.swift`; a shipped migration is never edited, a new one is added.
+`SQLiteProjectRepository` and `SQLiteRunRepository` implement the `ProjectRepository` (Projects) and `RunRepository`
+(Execution) ports over it.
+
+| Table | Row | Columns |
+|---|---|---|
+| `project` | a project this machine has opened (D36) | `id` (`ProjectID`, from `crampet.yaml`), `root` (last seen), `seen_at` |
+| `flow_snapshot` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text` (unique) |
+| `run` | a run (`Run`) | `id` (`RunID`), `project_id`, `session_id` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `started_at`, `finished_at`; the setup: `platform`, `device_name`, `os_name`, `os_version`, `locale`, `build` (source fingerprint), `git_commit`, `git_dirty`, `started_by` (`cli`, `app`, `ci`), `environment`, `heal_mode` |
+| `run_result` | one flow's result in a run | `run_id`, `position` (order in the run), `flow_id`, `flow_snapshot_id` (the version that ran), `status`, `duration_ms`, `finished_at`, `stopped_at` (step path), `error_code`, `error_message`, `error_hint` |
+| `run_result_called_flow` | a flow the result called with `runFlow` | `result_id`, `flow_id`, `flow_snapshot_id` |
+| `step_result` | one step of a result | `result_id`, `position`, `path`, `flow_id`, `status`, `duration_ms`, `warnings` (JSON), `error_code`, `error_message`, `error_hint` |
+
+- Evidence (snapshots, screenshots, crash reports) isn't in the index: it's in the session's `artifacts/` folder, named
+  by D30, and found from `run.session_id`, the flow id and the step path.
+- Ids from the domain are text; dates are GRDB's UTC text (sorts by time); durations are whole milliseconds; step paths
+  are step ids joined by `/`, empty for preconditions.
+- A finished run is immutable: appending to it or finishing it again is `INVALID_ARGS`. SQLite errors are
+  `STORAGE_FAILED`.
+- The last green result of a flow is `history(of:in:status: .passed, limit: 1)`; whether the flow changed since is a
+  comparison of `flow_snapshot_id`s (or of canonical texts, across machines).
 
 ## 6. Cross-cutting concerns
 
