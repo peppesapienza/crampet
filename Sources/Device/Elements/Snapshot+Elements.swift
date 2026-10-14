@@ -5,9 +5,19 @@ extension Snapshot {
   /// The node with `ref` and whether it's on a system surface (an alert, a prompt, the keyboard)
   /// rather than in the app.
   public func element(_ ref: ElementRef) -> (node: ElementNode, isSystem: Bool)? {
-    if let node = root.first(where: { $0.ref == ref }) { return (node, false) }
+    path(to: ref).map { ($0.nodes[0], $0.isSystem) }
+  }
+
+  /// The node with `ref` and the nodes it's nested in, nearest first: up to the application, which
+  /// is no one's ancestor and so is left out, or to the system surface's root. `isSystem` says
+  /// which.
+  func path(to ref: ElementRef) -> (nodes: [ElementNode], isSystem: Bool)? {
+    if var nodes = root.path(to: ref) {
+      if nodes.count > 1 { nodes.removeLast() }
+      return (nodes, false)
+    }
     for surface in system {
-      if let node = surface.first(where: { $0.ref == ref }) { return (node, true) }
+      if let nodes = surface.path(to: ref) { return (nodes, true) }
     }
     return nil
   }
@@ -62,10 +72,15 @@ extension ElementNode {
       && identifier == parent.identifier && label == parent.label
   }
 
-  func first(where predicate: (ElementNode) -> Bool) -> ElementNode? {
-    if predicate(self) { return self }
+  /// The node with `ref` and the nodes from it up to this one, nearest first; `nil` when it isn't
+  /// in this subtree.
+  fileprivate func path(to ref: ElementRef) -> [ElementNode]? {
+    if self.ref == ref { return [self] }
     for child in children {
-      if let found = child.first(where: predicate) { return found }
+      if var path = child.path(to: ref) {
+        path.append(self)
+        return path
+      }
     }
     return nil
   }

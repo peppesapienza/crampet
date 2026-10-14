@@ -37,8 +37,8 @@ public struct ElementFingerprint: Codable, Sendable, Hashable {
   /// Whether it's on a system surface (an alert, a prompt, the keyboard) rather than in the app.
   public let isSystem: Bool
   /// The elements it's nested in, nearest first: up to the application, which is left out, or to
-  /// the system surface's root. An element nested in its twin (D21) is one element, so the outer
-  /// twin isn't its ancestor.
+  /// the system surface's root. An element nested in its twin is that twin (D21), as selectors
+  /// count it: the outer one.
   public let ancestry: [Ancestor]
 
   public init(
@@ -57,15 +57,17 @@ public struct ElementFingerprint: Codable, Sendable, Hashable {
 }
 
 extension ElementFingerprint {
-  /// `node`'s fingerprint, given the nodes above it, outermost first.
-  init(_ node: ElementNode, ancestors: [ElementNode], isSystem: Bool) {
-    let chain = ancestors + [node]
-    let ancestry = zip(chain, chain.dropFirst())
-      .filter { parent, child in !child.isTwin(of: parent) }
-      .map { parent, _ in Ancestor(parent) }
+  /// The fingerprint of `path[0]`, given `path`: the node and those it's nested in, nearest first.
+  init(path: [ElementNode], isSystem: Bool) {
+    // A node nested in its twin is one element with it, counted as the outer one (D21).
+    let nodes =
+      zip(path, path.dropFirst()).filter { node, parent in !node.isTwin(of: parent) }.map(\.0)
+      + path.suffix(1)
+    let node = nodes[0]
     self.init(
       role: node.role, identifier: node.identifier, label: node.label, text: node.text,
-      value: node.value, frame: node.frame, isSystem: isSystem, ancestry: ancestry.reversed())
+      value: node.value, frame: node.frame, isSystem: isSystem,
+      ancestry: nodes.dropFirst().map(Ancestor.init))
   }
 }
 

@@ -74,7 +74,7 @@ extension Snapshot {
     stacking elements: [ScriptedDriver.Element], system: [ScriptedDriver.Element] = [],
     generation: Int = 1
   ) {
-    var next = 1
+    var next = 2  // e1 is the application.
     func ref() -> ElementRef {
       defer { next += 1 }
       return ElementRef(next)
@@ -87,14 +87,19 @@ extension Snapshot {
         placeholder: element.placeholder,
         frame: Rect(x: 0, y: Double(index) * 40, width: 100, height: 40))
     }
-    let rootRef = ref()
     let children = elements.enumerated().map { node($1, at: $0) }
+    self.init(
+      app: children, system: system.enumerated().map { node($1, at: $0) },
+      generation: generation)
+  }
+
+  /// App `"app"` on a 400×800 screen with `children` under the application, e1.
+  package init(app children: [ElementNode], system: [ElementNode] = [], generation: Int = 1) {
     let root = ElementNode(
-      ref: rootRef, role: .application, nativeType: "Application",
+      ref: ElementRef(1), role: .application, nativeType: "Application",
       frame: Rect(x: 0, y: 0, width: 400, height: 800), children: children)
     self.init(
-      generation: generation, appID: "app", root: root,
-      system: system.enumerated().map { node($1, at: $0) },
+      generation: generation, appID: "app", root: root, system: system,
       screen: Size(width: 400, height: 800), takenAt: .now)
   }
 }

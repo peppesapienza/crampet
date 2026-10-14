@@ -191,7 +191,8 @@ What's in it and why (D33):
   focus, selection) and what a selector can't name (`nativeType`, `placeholder`).
 - **Look-alikes differ.** Ancestry tells apart the "Edit" button of each card, and the frame tells apart two rows with
   the same text in one list. Every ancestor is kept, unnamed containers too, so nothing is lost before synthesis
-  chooses an anchor. An element nested in its twin (D21) counts once: the outer twin isn't its ancestor.
+  chooses an anchor. An element nested in its twin (D21) is that twin: both refs give the outer one's fingerprint, as
+  `SelectorMatcher` counts it.
 - **Equality is exact.** The frame isn't bucketed, so a scroll or the keyboard makes a new fingerprint. A grid would
   flip elements that sit on a bucket edge and would lose the position a `point` selector needs. Whether an element
   that moved is still "the same" is up to the consumer, as `SessionRefs` decides with its 24 pt drift.
