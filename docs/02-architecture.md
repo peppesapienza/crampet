@@ -294,6 +294,9 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
   are text; dates are seconds since Foundation's reference date (2001-01-01 UTC) as `REAL`, which round-trips a `Date`
   exactly; durations are whole milliseconds (what `append` returns is already rounded); step paths are step ids joined
   by `/`, empty for preconditions.
+- Every column that points at a table of the index is a foreign key (SQLite enforces them). `flow_id` and `session_id`
+  aren't: flows are files, and history keeps the results of a flow that was renamed or deleted; a session is a folder
+  (`SessionID` is always a UUID) until Engine's sessions (#12) decide whether they get a table.
 - GRDB begins every write transaction `IMMEDIATE`, so a writer takes the lock before it reads and waits out another
   process's write (busy timeout) instead of failing on a lock upgrade.
 - A finished run is immutable: appending to it or finishing it again is `INVALID_ARGS`, and so is inserting a run whose
