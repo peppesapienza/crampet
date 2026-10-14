@@ -206,14 +206,14 @@ public actor DeviceSession {
   /// - Throws: `INVALID_ARGS` when there's no snapshot yet, or `ref` isn't in the latest one
   ///   (stale or made up); `UNSUPPORTED` for a system surface (alerts need their own tool).
   public func element(_ ref: ElementRef) throws -> ElementNode {
-    let (node, isSystem) = try resolve(ref) { $0.element(ref) }
+    let (nodes, isSystem) = try path(to: ref)
     guard !isSystem else {
       throw CrampetError(
         code: .unsupported,
         message: "\(ref) is on a system surface (an alert, a prompt or the keyboard)",
         hint: "System alerts can't be acted on yet")
     }
-    return node
+    return nodes[0]
   }
 
   /// The fingerprint of the element `ref` names in the latest snapshot, system surfaces included.
@@ -221,25 +221,26 @@ public actor DeviceSession {
   ///
   /// - Throws: `INVALID_ARGS` when there's no snapshot yet, or `ref` isn't in the latest one.
   public func fingerprint(of ref: ElementRef) throws -> ElementFingerprint {
-    try resolve(ref) { $0.fingerprint(of: ref) }
+    let (nodes, isSystem) = try path(to: ref)
+    return ElementFingerprint(path: nodes, isSystem: isSystem)
   }
 
-  /// What `find` gives for `ref` in the latest snapshot.
+  /// `Snapshot.path(to:)` in the latest snapshot.
   ///
-  /// - Throws: `INVALID_ARGS` when there's no snapshot yet, or `find` gives `nil`: `ref` isn't in
-  ///   the latest one (stale or made up).
-  private func resolve<T>(_ ref: ElementRef, _ find: (Snapshot) -> T?) throws -> T {
+  /// - Throws: `INVALID_ARGS` when there's no snapshot yet, or `ref` isn't in the latest one
+  ///   (stale or made up).
+  private func path(to ref: ElementRef) throws -> (nodes: [ElementNode], isSystem: Bool) {
     guard let latest else {
       throw CrampetError(
         code: .invalidArguments, message: "There's no screen yet", hint: "Call observe first")
     }
-    guard let found = find(latest) else {
+    guard let path = latest.path(to: ref) else {
       throw CrampetError(
         code: .invalidArguments,
         message: "\(ref) isn't on the latest screen (snapshot \(latest.generation))",
         hint: "Use a ref from the most recent screen, or call observe")
     }
-    return found
+    return path
   }
 
   private func act(_ action: ElementAction, on ref: ElementRef) async throws -> ActionReport {
