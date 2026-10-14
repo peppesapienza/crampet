@@ -1,0 +1,128 @@
+import CrampetExecution
+import CrampetFlows
+import CrampetPrimitives
+import Foundation
+import GRDB
+
+/// Run history in the index (`crampet.sqlite`). Each result is written in one transaction with
+/// its steps and the versions of every flow that ran; each distinct flow text is stored once
+/// (D23).
+public struct SQLiteRunRepository: RunRepository {
+  let store: IndexStore
+
+  public init(store: IndexStore) {
+    self.store = store
+  }
+
+  public func insert(_ run: Run) async throws {
+    guard (run.status == .running) == (run.finishedAt == nil) else {
+      throw CrampetError(
+        code: .invalidArguments,
+        message: "Run \(run.id) is \(run.status.rawValue), but its finish time disagrees.",
+        hint: "A running run has no finish time; a finished one has one.")
+    }
+    try await store.write("record run \(run.id)") { db in
+      var record = RunRecord(run)
+      try record.insert(db)
+    }
+  }
+
+  @discardableResult
+  public func append(
+    _ result: RunResult, flows: [FlowID: String], finishedAt: Date, to run: RunID
+  ) async throws -> RecordedResult {
+    func text(of flow: FlowID) throws -> String {
+      guard let text = flows[flow] else {
+        throw CrampetError(
+          code: .invalidArguments,
+          message: "No canonical text for flow \(flow), which ran in \(result.flowID)'s result.")
+      }
+      return text
+    }
+    let ownText = try text(of: result.flowID)
+    let calledTexts = try result.flowsThatRan.dropFirst().map { ($0, try text(of: $0)) }
+    return try await store.write("record \(result.flowID)'s result in run \(run)") { db in
+      _ = try db.runningRun(run)
+      let recorded = RecordedResult(
+        runID: run, flowID: result.flowID, version: try db.snapshot(of: ownText),
+        calledVersions: try Dictionary(
+          uniqueKeysWithValues: calledTexts.map { ($0, try db.snapshot(of: $1)) }),
+        status: result.status, duration: result.duration.indexPrecision, finishedAt: finishedAt,
+        stoppedAt: result.divergence?.path, error: result.divergence?.error,
+        steps: result.steps.map { step in
+          RecordedStep(
+            path: step.path, flowID: step.flowID, status: step.status,
+            duration: step.duration.indexPrecision, warnings: step.warnings, error: step.error)
+        })
+
+      let last = try ResultRecord.filter(ResultRecord.Columns.runID == run.description)
+        .select(max(ResultRecord.Columns.position), as: Int.self).fetchOne(db)
+      var record = ResultRecord(recorded, position: last.map { $0 + 1 } ?? 0)
+      let id = try record.insertReturningID(db)
+      for (flow, version) in recorded.calledVersions {
+        var called = CalledFlowRecord(runResultID: id, flowID: flow, flowSnapshotID: version)
+        try called.insert(db)
+      }
+      for (position, step) in recorded.steps.enumerated() {
+        var stepRecord = StepRecord(step, result: id, position: position)
+        try stepRecord.insert(db)
+      }
+      return recorded
+    }
+  }
+
+  public func finish(_ run: RunID, status: Run.Status, at date: Date) async throws {
+    guard status != .running else {
+      throw CrampetError(code: .invalidArguments, message: "Run \(run) can't finish as running.")
+    }
+    try await store.write("finish run \(run)") { db in
+      var record = try db.runningRun(run)
+      record.status = status
+      record.finishedAt = date
+      try record.update(db)
+    }
+  }
+
+  public func run(_ id: RunID) async throws -> Run? {
+    try await store.read("read run \(id)") { db in
+      try RunRecord.fetchOne(db, key: id.description)?.run
+    }
+  }
+
+  public func results(in run: RunID) async throws -> [RecordedResult] {
+    try await store.read("read run \(run)'s results") { db in
+      try ResultRecord.filter(ResultRecord.Columns.runID == run.description)
+        .order(ResultRecord.Columns.position).recorded(db)
+    }
+  }
+
+  public func runs(in project: ProjectID, limit: Int) async throws -> [Run] {
+    try await store.read("read \(project)'s runs") { db in
+      try RunRecord.filter(RunRecord.Columns.projectID == project.rawValue)
+        .order(RunRecord.Columns.startedAt.desc).limit(limit).fetchAll(db).map { try $0.run }
+    }
+  }
+
+  public func history(
+    of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int
+  ) async throws -> [RecordedResult] {
+    try await store.read("read \(flow)'s history") { db in
+      let inProject = ResultRecord.joining(
+        required: ResultRecord.run.filter(RunRecord.Columns.projectID == project.rawValue))
+      let ofFlow = inProject.filter(ResultRecord.Columns.flowID == flow.rawValue)
+      let request =
+        if let status { ofFlow.filter(ResultRecord.Columns.status == status.rawValue) } else {
+          ofFlow
+        }
+      return try request.order(
+        ResultRecord.Columns.finishedAt.desc, ResultRecord.Columns.id.desc
+      ).limit(limit).recorded(db)
+    }
+  }
+
+  public func flowText(_ snapshot: FlowSnapshotID) async throws -> String? {
+    try await store.read("read flow snapshot \(snapshot)") { db in
+      try FlowSnapshotRecord.fetchOne(db, key: snapshot.rawValue)?.text
+    }
+  }
+}

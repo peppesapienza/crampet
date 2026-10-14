@@ -22,9 +22,9 @@ Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1
 | Aggregate | Context | Invariants |
 |---|---|---|
 | `Flow` | Flows | Step ids are unique within the flow and stable (patches address ids, not indices). Every step has an intent and exactly one action. No computed version: two flows are the same version when their canonical text is equal (D23). |
-| `Run` | Execution | Pinned to one build, platform and flow snapshot per result. Results are appended as flows finish; a completed run is immutable. |
+| `Run` | Execution | Pinned to one setup (device, OS, locale, build, commit) and, per result, to the snapshots of every flow that ran (D23). Results are appended as flows finish; a finished run is immutable. |
 | `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. It applies only to its base flow: the current flow's canonical text equals `baseFlow` (otherwise `superseded`). |
-| `Project` | Projects | `id` is a stable hash of the root path. Config is parsed from `.crampet/crampet.yaml`. `supported` is true only for `.iosNative` in v1. |
+| `Project` | Projects | `id` comes from `crampet.yaml` (`project.id`, D36), not from the root path. Config is parsed from `.crampet/crampet.yaml`. `supported` is true only for `.iosNative` in v1. |
 
 ## Primitives
 
@@ -51,7 +51,7 @@ enum Permission: String { case camera, location, notifications, photos /* … */
 enum ProjectKind: String { case iosNative, reactNative, expo, flutter, androidNative, web, unknown }
 
 struct Project {                    // aggregate
-  let id: ProjectID                 // stable hash of root path
+  let id: ProjectID                 // crampet.yaml project.id: same on every clone, machine and CI (D36)
   let root: URL                     // picked by the user
   var descriptor: ProjectDescriptor // inspection result
   var config: ProjectConfig         // parsed .crampet/crampet.yaml
@@ -87,6 +87,11 @@ struct Build { let id: BuildID; let target: AppTarget; let fingerprint: String; 
 // Ports
 protocol BuildStrategy: Sendable { func build(_ target: AppTarget, force: Bool) async throws -> Build }  // XcodeBuildStrategy; Gradle later
 protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: Keychain / env
+struct KnownProject { let id: ProjectID; let root: URL; let seenAt: Date }                          // where it was last opened
+protocol ProjectRepository: Sendable {                                                              // Persistence (index)
+  func record(_ project: ProjectID, root: URL, at date: Date) async throws
+  func projects() async throws -> [KnownProject]                                                    // most recently seen first
+}
 ```
 
 ## Flows
@@ -152,10 +157,11 @@ struct InteractionTrace {           // append-only; recorded by AgentTools, read
 
 ```swift
 struct Run {                        // aggregate: one execution of a flow selection against one build
-  let id: RunID; let projectID: ProjectID; let buildID: BuildID; let platform: Platform
-  var results: [RunResult]          // one per flow, appended as flows finish
-  var status: Status                // queued, running, completed, error
-}
+  let id: RunID; let projectID: ProjectID; let sessionID: SessionID   // its session folder holds events + evidence
+  let setup: Setup                  // platform, device name, OS, locale; build fingerprint?; revision (commit, dirty)?;
+                                    // trigger (cli, app, ci); environment?; heal mode (off, propose, auto) (D37)
+  let startedAt: Date; let status: Status; let finishedAt: Date?     // running, completed, error, cancelled
+}                                   // its results are recorded through RunRepository as flows finish
 
 struct RunResult {                  // one flow's run (Execution); Engine adds the run, build and flow snapshot (D23)
   let flowID: FlowID
@@ -195,7 +201,27 @@ struct Runner {                     // deterministic: no LLM. DeviceSession + Se
   func run(_ flow: Flow, on session: DeviceSession, variables: Variables, events: (RunEvent) -> Void)
     async throws -> RunResult       // Engine builds the session (and its settle/poll tuning); healing reuses it
 }
-// Port: RunRepository (Persistence).
+struct RecordedResult {             // a RunResult as history keeps it: no evidence (that's in the D30 files)
+  let runID: RunID; let flowID: FlowID
+  let version: FlowSnapshotID       // the canonical text that ran (D23)
+  let calledVersions: [FlowID: FlowSnapshotID]   // and of every flow it called (D37)
+  let status: RunResult.Status; let duration: Duration; let finishedAt: Date
+  let stoppedAt: StepPath?; let error: CrampetError?
+  let steps: [RecordedStep]         // path, flowID, status, duration, warnings, error
+}
+
+protocol RunRepository: Sendable {  // Persistence: crampet.sqlite, a rebuildable index (D37); only Engine writes
+  func insert(_ run: Run) async throws
+  func append(_ result: RunResult, flows: [FlowID: String], finishedAt: Date, to run: RunID)  // canonical text of
+    async throws -> RecordedResult                                                          // every flow that ran
+  func finish(_ run: RunID, status: Run.Status, at date: Date) async throws
+  func run(_ id: RunID) async throws -> Run?
+  func results(in run: RunID) async throws -> [RecordedResult]
+  func runs(in project: ProjectID, limit: Int) async throws -> [Run]                     // newest first
+  func history(of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int)
+    async throws -> [RecordedResult]                                                     // last green: .passed, 1
+  func flowText(_ snapshot: FlowSnapshotID) async throws -> String?
+}
 ```
 
 ## Authoring

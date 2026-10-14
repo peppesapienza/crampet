@@ -26,6 +26,8 @@ public struct CrampetError: Error, Codable, Sendable, Hashable {
     case budgetExceeded = "BUDGET_EXCEEDED"
     case agentBackendUnavailable = "AGENT_BACKEND_UNAVAILABLE"
     case secretNotFound = "SECRET_NOT_FOUND"
+    /// Crampet's own store (`crampet.sqlite`) couldn't be read or written.
+    case storageFailed = "STORAGE_FAILED"
     case timeout = "TIMEOUT"
     case invalidArguments = "INVALID_ARGS"
     case unsupported = "UNSUPPORTED"

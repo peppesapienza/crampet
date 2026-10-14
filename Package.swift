@@ -122,7 +122,7 @@ let package = Package(
     .module("AgentTools", dependencies: [.primitives, .device, .projects, .http, .mcpSDK]),
     .module(
       "Persistence",
-      dependencies: [.primitives, .flows, .execution, .healing, .projects, .grdb]
+      dependencies: [.primitives, .flows, .device, .execution, .healing, .projects, .grdb]
     ),
     .module("Secrets", dependencies: [.primitives, .projects]),
 
@@ -148,8 +148,10 @@ let package = Package(
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device, .deviceTestSupport]),
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
-    .moduleTests("Persistence", dependencies: [.primitives, .flows, .persistence]),
     .moduleTests("Execution", dependencies: [.primitives, .flows, .device, .execution]),
+    .moduleTests(
+      "Persistence",
+      dependencies: [.primitives, .flows, .device, .execution, .projects, .persistence, .grdb]),
     .moduleTests(
       "DeviceIOS",
       dependencies: [
