@@ -2,6 +2,7 @@ import CrampetDevice
 import CrampetExecution
 import CrampetFlows
 import CrampetPrimitives
+import CrampetSecrets
 import Foundation
 import Synchronization
 import Testing
@@ -59,6 +60,31 @@ struct RunnerTests {
       $0.identifier == "signIn.password"
     }
     #expect(password?.value == "${secrets.TEST_USER_PASSWORD}")
+    let reported = try String(decoding: JSONEncoder().encode(result), as: UTF8.self)
+    #expect(!reported.contains(Self.password))
+    #expect(!events.withLock { "\($0)" }.contains(Self.password))
+  }
+
+  @Test func theFixtureFlowTypesItsPasswordFromTheEnvironment() async throws {
+    // As Engine wires a project's secrets: `CRAMPET_SECRET_<NAME>`, then `.crampet/secrets.env`.
+    let crampet = Self.fixtureFlow.deletingLastPathComponent().deletingLastPathComponent()
+      .deletingLastPathComponent()
+    let secrets = ProjectSecrets(
+      directory: crampet, environment: ["CRAMPET_SECRET_TEST_USER_PASSWORD": Self.password])
+    let variables = Variables(
+      values: Self.variables.values, runID: "run-1", timestamp: "20261012T120000",
+      platform: .ios, secret: secrets.secret)
+    let source = try String(contentsOf: Self.fixtureFlow, encoding: .utf8)
+    let flow = try Flow(yaml: source, source: Self.fixtureFlow.lastPathComponent)
+    let device = FakeDevice(screens: Self.journey, start: "welcome", appState: .notRunning)
+    let events = Mutex<[RunEvent]>([])
+
+    let result = try await runner(device).run(flow, on: session(device), variables: variables) {
+      event in events.withLock { $0.append(event) }
+    }
+
+    #expect(result.status == .passed)
+    #expect(device.value(of: "signIn.password") == Self.password)
     let reported = try String(decoding: JSONEncoder().encode(result), as: UTF8.self)
     #expect(!reported.contains(Self.password))
     #expect(!events.withLock { "\($0)" }.contains(Self.password))

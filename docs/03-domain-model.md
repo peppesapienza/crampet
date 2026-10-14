@@ -89,7 +89,7 @@ struct Build { let id: BuildID; let target: AppTarget; let fingerprint: String; 
 
 // Ports
 protocol BuildStrategy: Sendable { func build(_ target: AppTarget, force: Bool) async throws -> Build }  // XcodeBuildStrategy; Gradle later
-protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: Keychain / env
+protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: env, then .crampet/secrets.env (D39)
 struct KnownProject { let id: ProjectID; let root: URL; let seenAt: Date }                          // where it was last opened
 protocol ProjectRepository: Sendable {                                                              // Persistence (index)
   func record(_ project: ProjectID, root: URL, at date: Date) async throws

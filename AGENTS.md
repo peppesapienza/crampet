@@ -86,7 +86,7 @@ Sources/                         one folder per module; module name = `Crampet` 
   Agents/                        ClaudeCodeCLI, role implementations of agent ports, prompts
   AgentTools/                    MCP device tool server, guards, InteractionTrace recording
   Persistence/                   GRDB repositories, artifact store, NDJSON event logs
-  Secrets/                       SecretProvider: Keychain (macOS), environment (CI)
+  Secrets/                       SecretProvider: CRAMPET_SECRET_<NAME> env, then .crampet/secrets.env (D39)
   # application layer
   Engine/                        use cases, sessions, orchestration, policies, budgets; `Engine` façade actor
   crampet/                       CLI executable (swift-argument-parser)
