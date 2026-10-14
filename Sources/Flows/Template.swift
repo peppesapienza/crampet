@@ -15,7 +15,7 @@ public struct Template: Hashable, Sendable, CustomStringConvertible {
   public enum Variable: Hashable, Sendable {
     /// `${vars.NAME}`: from the environment file or `--var`.
     case value(String)
-    /// `${secrets.NAME}`: from the Keychain or `CRAMPET_SECRET_NAME`; never logged.
+    /// `${secrets.NAME}`: from `CRAMPET_SECRET_NAME` or `.crampet/secrets.env` (D39); never logged.
     case secret(String)
     /// `${run.id}`
     case runID

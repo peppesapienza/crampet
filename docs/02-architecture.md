@@ -15,7 +15,7 @@ flowchart LR
     ENG --> AGT[Agents<br/>ClaudeCodeCLI · roles]
     ENG --> TOOLS[AgentTools<br/>device tools · HTTP on 127.0.0.1]
     ENG --> PER[Persistence<br/>GRDB · artifacts · event logs]
-    ENG --> SEC[Secrets<br/>Keychain / env]
+    ENG --> SEC[Secrets<br/>env / secrets.env]
     ENG --> DIOS
     AGT -. implements ports .-> AUTH
     AGT -. implements ports .-> HEAL
@@ -66,7 +66,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
 | Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), artifact store, NDJSON event logs. Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
-| Adapter | `Secrets` | `CrampetSecrets` | `KeychainSecretProvider` (macOS), `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), implementing `Projects.SecretProvider` | Primitives, Projects |
+| Adapter | `Secrets` | `CrampetSecrets` | `EnvSecretProvider` (`CRAMPET_SECRET_<NAME>`), `SecretsFile` (`.crampet/secrets.env`, import), `ProjectSecrets` (the two chained, D39), implementing `Projects.SecretProvider`. Linux-buildable | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
 | CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp` | Engine, ArgumentParser |
 | App | `apps/macos` | — | SwiftUI views over `Engine` | Engine, Primitives |
@@ -240,8 +240,9 @@ sequenceDiagram
   flows/**/*.flow.yaml    # golden flows (Flow IR)
   env/<name>.yaml         # non-secret variables per environment (staging, local…)
   hooks/                  # optional hook definitions (HTTP requests) for data setup/teardown
-  .gitignore              # ignores local/
+  .gitignore              # ignores local/ and secrets.env
   local/                  # (ignored) scratch
+  secrets.env             # (ignored) local secret values, NAME=value (D39); written owner-only
 ```
 
 **Machine-local (not committed), local only in v1:**
@@ -336,7 +337,18 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
   code cannot become golden. Phase 2 can propose the bypass as a code change.
 
 ### Secrets
-- Keychain (app) or `CRAMPET_SECRET_<NAME>` (CI). Flows reference `${secrets.NAME}`.
+- Flows reference `${secrets.NAME}`. `ProjectSecrets` (in `Secrets`) looks in two places, in order (D39):
+  1. `CRAMPET_SECRET_<NAME>` in the environment: how CI passes them, and a one-off override locally. An empty
+     variable counts as unset (CI expands a secret it doesn't have to "").
+  2. `.crampet/secrets.env`, dotenv `NAME=value` lines. Never committed: Crampet writes it owner-only (0600) and
+     adds it to `.crampet/.gitignore`. `SecretsFile.importSecrets(from:)` merges another dotenv file into it
+     (a `CRAMPET_SECRET_` prefix is dropped, so CI's file imports as it is); the app and CLI surface this.
+- The Keychain isn't used for now: a file is simpler, the same on every platform and easy to import. Revisit if
+  plaintext at rest becomes a problem; another `SecretProvider` drops in behind the same port.
+- The file is plaintext in the working copy, so no agent with file tools may read it: device roles have none
+  (boundary 8), and the phase-2 code role works in a fresh git worktree, which has no ignored files.
+- Providers hold values only where they must, and print names only (`description`, `debugDescription`,
+  `customMirror`). Errors name a bad line of the file by number, never its text.
 - Agents only see names; `fill_secret` resolves inside `AgentTools` (via `Projects.SecretProvider`).
 - Values are redacted from event logs, traces and Claude transcripts.
 

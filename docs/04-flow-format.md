@@ -247,7 +247,7 @@ another platform and fill in the overrides.
 ## Variables
 
 - `${vars.X}` comes from `env/<name>.yaml` or CLI `--var X=Y`.
-- `${secrets.X}` comes from the Keychain or `CRAMPET_SECRET_X`, and is never logged.
+- `${secrets.X}` comes from `CRAMPET_SECRET_X` or the project's gitignored `.crampet/secrets.env` (D39), and is never logged.
 - `${run.id}` and `${run.timestamp}` are built-ins for unique data (e.g. `test+${run.id}@example.com`).
 - `${platform}` is the current platform.
 - `$$` is a literal `$`; a `$` not followed by `{` or `$` needs no escaping (`$4.99`). Any other `${…}` is an error

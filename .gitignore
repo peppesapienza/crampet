@@ -14,6 +14,7 @@ Package.resolved.bak
 
 # Crampet local state (in fixture/app repos)
 .crampet/local/
+.crampet/secrets.env
 
 # Spike outputs
 spikes/**/output/

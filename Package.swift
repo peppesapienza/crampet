@@ -157,7 +157,9 @@ let package = Package(
     .moduleTests("Projects", dependencies: [.primitives, .projects]),
     .moduleTests(
       "Engine", dependencies: [.primitives, .projects, .device, .execution, .engine]),
-    .moduleTests("Execution", dependencies: [.primitives, .flows, .device, .execution]),
+    .moduleTests(
+      "Execution", dependencies: [.primitives, .flows, .device, .execution, .projects, .secrets]),
+    .moduleTests("Secrets", dependencies: [.primitives, .projects, .secrets]),
     .moduleTests(
       "Persistence",
       dependencies: [.primitives, .flows, .device, .execution, .projects, .persistence, .grdb]),
