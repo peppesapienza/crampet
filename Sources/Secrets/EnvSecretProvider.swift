@@ -16,7 +16,9 @@ public struct EnvSecretProvider: SecretProvider {
   public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
     var values: [String: String] = [:]
     for (key, value) in environment where key.hasPrefix(Self.prefix) && !value.isEmpty {
-      values[String(key.dropFirst(Self.prefix.count))] = value
+      let name = key.droppingSecretPrefix
+      // `CRAMPET_SECRET_` alone, or `CRAMPET_SECRET_1PIN`, is no `${secrets.NAME}`.
+      if name.isSecretName { values[name] = value }
     }
     self.values = values
   }
@@ -46,4 +48,12 @@ extension EnvSecretProvider: CustomStringConvertible, CustomDebugStringConvertib
   public var description: String { "EnvSecretProvider(names: \(names))" }
   public var debugDescription: String { description }
   public var customMirror: Mirror { Mirror(self, children: ["names": names]) }
+}
+
+extension String {
+  /// The secret name a `CRAMPET_SECRET_<NAME>` variable is for; the string itself without the
+  /// prefix. May not be a secret name (`isSecretName`).
+  var droppingSecretPrefix: String {
+    hasPrefix(EnvSecretProvider.prefix) ? String(dropFirst(EnvSecretProvider.prefix.count)) : self
+  }
 }

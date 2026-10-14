@@ -25,6 +25,14 @@ struct SecretsTests {
     await #expect(throws: CrampetError.self) { try await provider.secret("HOME") }
   }
 
+  @Test func theEnvironmentKeepsOnlySecretNames() {
+    let provider = EnvSecretProvider(environment: [
+      "CRAMPET_SECRET_": "1", "CRAMPET_SECRET_1PIN": "2", "CRAMPET_SECRET_A-B": "3",
+      "CRAMPET_SECRET__OK": "4",
+    ])
+    #expect(provider.names == ["_OK"])
+  }
+
   // MARK: File
 
   @Test func theFileIsReadAsDotenv() async throws {
@@ -110,6 +118,44 @@ struct SecretsTests {
     try SecretsFile(directory: directory).importSecrets(from: source)
 
     #expect(try String(contentsOf: gitignore, encoding: .utf8) == "local/\nsecrets.env\n")
+  }
+
+  @Test func importingAMissingFileIsAnError() throws {
+    let directory = Self.temporaryDirectory()
+    let source = directory.appending(path: "missing.env")
+    let file = SecretsFile(directory: directory)
+
+    let error = #expect(throws: CrampetError.self) { try file.importSecrets(from: source) }
+
+    #expect(error?.code == .invalidArguments)
+    #expect(!FileManager.default.fileExists(atPath: file.url.path(percentEncoded: false)))
+  }
+
+  @Test(arguments: [
+    ("CRAMPET_SECRET_=1234", "CRAMPET_SECRET_ names no secret after CRAMPET_SECRET_"),
+    ("CRAMPET_SECRET_1PIN=1234", "CRAMPET_SECRET_1PIN names no secret after CRAMPET_SECRET_"),
+    ("CRAMPET_SECRET_OK=1234", "OK is set both as OK and as CRAMPET_SECRET_OK"),
+  ])
+  func importingABadNameImportsNothing(line: String, message: String) throws {
+    let file = try Self.file("KEEP=1\n")
+    let source = file.url.deletingLastPathComponent().appending(path: "ci.env")
+    try Data("OK=1\n\(line)\n".utf8).write(to: source)
+
+    let error = #expect(throws: CrampetError.self) { try file.importSecrets(from: source) }
+
+    #expect(error?.code == .configInvalid)
+    #expect(error?.message == "ci.env:2: \(message)")
+    #expect(try String(contentsOf: file.url, encoding: .utf8) == "KEEP=1\n")
+  }
+
+  @Test func importingSkipsEmptyValues() async throws {
+    let file = try Self.file("PIN=1234\n")
+    let source = file.url.deletingLastPathComponent().appending(path: "template.env")
+    try Data("PIN=\nTOKEN=\nNEW=abc\n".utf8).write(to: source)
+
+    #expect(try file.importSecrets(from: source) == ["NEW"])
+    #expect(try await file.secret("PIN") == "1234")
+    #expect(try file.names() == ["NEW", "PIN"])
   }
 
   // MARK: Chain
