@@ -76,10 +76,12 @@ Delivered so far:
 - `ProjectInspector` and `ProjectDescriptor`: a project's kind, schemes and bundle ids (2026-10-15; #7).
 - The fixture's hand-written flows, one per M1 action, run once each on a simulator (2026-10-15; #20), with the
   driver and matcher fixes they found (D21 extended; #89, #90, #94).
-- Repo hygiene: CI on pull requests and `main`, conventional commits checked by a hook and in CI (2026-10-14/15; #1,
-  #81, #82).
+- `crampet doctor`: `Engine.doctor()` checks Xcode, simulators, the driver build, `claude` and the agents' sign-in
+  (2026-10-15; #15).
+- Repo hygiene: the macOS CI workflow (started by hand since 2026-10-15: the runner's credits ran out), conventional
+  commits checked by a hook and in CI (2026-10-14/15; #1, #81, #82).
 
-Still to do: `BuildStrategy` (#8), the `Engine` façade and run sessions (#12, #13), the CLI commands (#15–#18) and the
+Still to do: `BuildStrategy` (#8), the `Engine` façade and run sessions (#12, #13), the CLI's `init`, `inspect`, `build` and `run` (#16–#18) and the
 exit check (#21).
 
 ## M2 — Authoring (engine + CLI)
