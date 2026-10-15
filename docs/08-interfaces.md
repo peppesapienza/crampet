@@ -143,7 +143,7 @@ Foundation; the DeviceIOS adapter maps one to the other.
 ```swift
 public actor Engine {                                            // module CrampetEngine
   public init(configuration: EngineConfiguration) async throws   // store location, secret provider, agent backend
-  public func doctor(project: ProjectID?) async -> DoctorReport
+  public nonisolated func doctor() async -> DoctorReport           // checks this Mac, not a project; see §4 `doctor`
   public func openProject(at root: URL) async throws -> Project
   public func initProject(at root: URL, config: ProjectConfig) async throws  // writes .crampet/crampet.yaml; config.id is the new UUID (D36)
   public func build(_ id: ProjectID, platform: Platform, force: Bool) async throws -> Build
@@ -199,6 +199,20 @@ variable is looked up in the env var `NAME`, then `.crampet/env/<name>.env`; a s
 imports as it is), skips empty values, which count as unset, and fails without importing anything when a name isn't
 one the environment declares. It writes the file owner-only and gitignored. `list` without `--env` shows only the
 `SECRET_<NAME>` env vars.
+
+`doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
+building CrampetDriver (a cache hit after the first time, `DriverBuild`), the `claude` CLI and its version, and the
+agents' sign-in. The sign-in is the authentication a run would use (ADR-0012): `ANTHROPIC_API_KEY` if set, else the
+Claude login in Crampet's config directory, and it's checked with one real, minimal request (a one-word answer from
+Haiku), since `claude auth status` can report a login that has expired (S5). Each failed check has a hint: the
+command to sign in, how to select Xcode, the driver's build log. A check that depends on a failed one is skipped
+(no Xcode: no simulator or driver check). `DoctorReport` marks each check as needed by every run or only by agents
+(`author`, healing). `doctor` exits `2` when a check runs need fails; agent checks show their failure but don't
+change the exit code, since `run --heal off` needs no LLM (boundary 4). The `claude` version is reported, not
+checked against a minimum, until O3 pins one. For now the driver is built from the Crampet checkout `crampet` was
+compiled in (`DriverBuild.defaultSourceRoot()`, the one place O1, #14, will change). Probing stays in the adapter
+that owns each tool (DeviceIOS: `Xcode`, `SimctlLifecycle`, `DriverBuild`; Agents: `ClaudeCodeCLI.version()`,
+`checkAuthentication()`); `Engine` only decides what passes and what to say.
 
 `run` selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either); an unknown id
 or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).

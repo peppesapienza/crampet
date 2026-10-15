@@ -1,3 +1,4 @@
+import CrampetPrimitives
 import Foundation
 
 extension ClaudeCodeCLI {
@@ -83,7 +84,31 @@ extension ClaudeCodeCLI {
   }
 }
 
+extension ClaudeCodeCLI.Configuration.Authentication {
+  /// The authentication a run uses (ADR-0012): an API key in `ANTHROPIC_API_KEY` if there's one,
+  /// else the Claude login in Crampet's config directory.
+  public init(environment: [String: String]) {
+    self =
+      if let key = environment["ANTHROPIC_API_KEY"], !key.isEmpty { .apiKey(key) } else {
+        .claudeLogin
+      }
+  }
+}
+
 extension ClaudeCodeCLI.Configuration {
+  /// How a run starts `claude` on this machine: the one `findExecutable` finds, in Crampet's
+  /// config directory, with the authentication `environment` gives.
+  ///
+  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` isn't installed.
+  public init(environment: [String: String]) throws {
+    guard let executable = Self.findExecutable(environment: environment) else {
+      throw CrampetError(
+        code: .agentBackendUnavailable, message: "`claude` isn't on PATH or in its usual places",
+        hint: "Install Claude Code (https://code.claude.com/docs) for `crampet author` and healing")
+    }
+    self.init(executable: executable, authentication: Authentication(environment: environment))
+  }
+
   /// Finds `claude` on `PATH`, then in the installer's usual places.
   public static func findExecutable(
     environment: [String: String] = ProcessInfo.processInfo.environment

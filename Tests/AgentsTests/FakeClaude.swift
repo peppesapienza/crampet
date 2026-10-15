@@ -4,7 +4,8 @@ import Synchronization
 
 @testable import CrampetProcesses
 
-/// A `claude` that prints `lines`, then exits, or waits for a signal first.
+/// A `claude` that prints `lines`, then exits, or waits for a signal first. `run` answers
+/// `--version` with `version` and anything else (`auth status`) with `status`.
 final class FakeClaude: ProcessRunning {
   private struct State {
     var command: ProcessCommand?
@@ -18,12 +19,13 @@ final class FakeClaude: ProcessRunning {
   private let afterInterrupt: [String]
   private let ignoresInterrupt: Bool
   private let status: String?
+  private let version: String?
   private let state = Mutex(State())
 
   init(
     lines: [String], exitCode: Int32 = 0, failsToStart: Bool = false,
     untilInterrupted: Bool = false, afterInterrupt: [String] = [], ignoresInterrupt: Bool = false,
-    status: String? = nil
+    status: String? = nil, version: String? = nil
   ) {
     self.lines = lines
     self.exitCode = exitCode
@@ -32,6 +34,7 @@ final class FakeClaude: ProcessRunning {
     self.afterInterrupt = afterInterrupt
     self.ignoresInterrupt = ignoresInterrupt
     self.status = status
+    self.version = version
   }
 
   var command: ProcessCommand? { state.withLock { $0.command } }
@@ -41,6 +44,10 @@ final class FakeClaude: ProcessRunning {
     -> ProcessOutput
   {
     state.withLock { $0.command = command }
+    if command.arguments == ["--version"], let version {
+      return ProcessOutput(
+        command: command, exitCode: 0, stdout: Data(version.utf8), stderr: Data())
+    }
     guard let status else {
       throw CrampetError(code: .unsupported, message: "FakeClaude has no auth status")
     }

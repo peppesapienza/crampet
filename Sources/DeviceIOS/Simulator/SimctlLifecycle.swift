@@ -33,6 +33,19 @@ public struct SimctlLifecycle: DeviceLifecycle {
     try [DeviceInfo](simctlList: try await simctl(["list", "devices", "-j"]).stdout)
   }
 
+  /// The iOS simulators that can boot.
+  ///
+  /// - Throws: `DEVICE_NOT_FOUND` when there's none, with how to get one.
+  public func available() async throws -> [DeviceInfo] {
+    let devices = try await list().filter(\.isAvailable)
+    guard !devices.isEmpty else {
+      throw CrampetError(
+        code: .deviceNotFound, message: "No iOS simulator is available",
+        hint: devices.availableHint)
+    }
+    return devices
+  }
+
   public func boot(_ spec: DeviceSpec) async throws -> DeviceID {
     let devices = try await list()
     guard let device = spec.select(from: devices) else {
@@ -173,7 +186,7 @@ extension [DeviceInfo] {
   fileprivate var availableHint: String {
     let names = Set(filter(\.isAvailable).map { "\($0.name) (\($0.osName) \($0.osVersion))" })
     guard !names.isEmpty else {
-      return "No iOS simulators are available; install a runtime in Xcode › Settings › Components."
+      return "Install an iOS runtime in Xcode › Settings › Components."
     }
     return "Available: " + names.sorted().joined(separator: ", ")
   }

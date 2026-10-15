@@ -36,6 +36,24 @@ struct XcodeTests {
     #expect(error?.hint != nil)
   }
 
+  @Test func xcode27AndLaterAreSupported() throws {
+    func xcode(_ version: String) -> Xcode {
+      Xcode(developerDirectory: URL(filePath: "/x"), version: version, buildVersion: "B")
+    }
+    try xcode("27.0").checkSupported()
+    try xcode("28.1.2").checkSupported()
+    let error = #expect(throws: CrampetError.self) { try xcode("26.4").checkSupported() }
+    #expect(error?.code == .toolchainMissing)
+    #expect(error?.message == "Xcode 26.4 (B) is too old: Crampet needs Xcode 27 or later")
+    #expect(throws: CrampetError.self) { try xcode("beta").checkSupported() }
+  }
+
+  @Test func driverSourcesAreInThisCheckout() throws {
+    let root = try DriverBuild.defaultSourceRoot()
+    #expect(
+      FileManager.default.fileExists(atPath: root.appending(path: "Sources/Driver").path))
+  }
+
   @Test func deviceViewerPrefersDeviceHub() {
     let xcode = Xcode.xcode27
     let deviceHub = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"

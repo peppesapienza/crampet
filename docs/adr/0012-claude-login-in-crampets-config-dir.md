@@ -61,8 +61,8 @@ user's login with another.
 - ✅ All nine S4 scenarios pass with `.claudeLogin` (2026-10-03). With `.api`, only `connect` has run (under `--bare`,
   without a key); run the spike once with `ANTHROPIC_API_KEY` before relying on that path.
 - ✅ `system/init` lists only Claude Code's built-in plugins under `.claudeLogin`, without `--bare` (S4, 2026-10-03).
-- `doctor` (M1) reports the login state and prints the sign-in command.
+- ✅ `doctor` (M1, #15) reports the login state and prints the sign-in command.
 - ⚠️ S5 (2026-10-04): a day after signing in, the logins of both Crampet's directory and `~/.claude` failed with "OAuth
   session expired and could not be refreshed", while `claude auth status` still said `loggedIn: true`. A fresh
   `claude auth login` fixed it; the cause is unknown. So `doctor` and the app must check the login with a real,
-  minimal request, and offer to sign in again.
+  minimal request, and offer to sign in again. `doctor` does (`ClaudeCodeCLI.checkAuthentication()`, #15).

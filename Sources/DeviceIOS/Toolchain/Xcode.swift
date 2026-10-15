@@ -1,3 +1,4 @@
+import CrampetDevice
 import CrampetPrimitives
 import CrampetProcesses
 import Foundation
@@ -15,6 +16,21 @@ public struct Xcode: Hashable, Sendable {
     self.developerDirectory = developerDirectory
     self.version = version
     self.buildVersion = buildVersion
+  }
+
+  /// The oldest Xcode Crampet supports: the driver and the fixture use Xcode 27's SDK.
+  static let minimumMajorVersion = 27
+
+  /// - Throws: `TOOLCHAIN_MISSING` when this Xcode is older than `minimumMajorVersion`.
+  public func checkSupported() throws {
+    guard let major = OSVersion(version)?.components.first, major >= Self.minimumMajorVersion
+    else {
+      throw CrampetError.toolchainMissing(
+        """
+        Xcode \(version) (\(buildVersion)) is too old: Crampet needs Xcode \
+        \(Self.minimumMajorVersion) or later
+        """)
+    }
   }
 
   /// Asks `xcode-select -p` and `xcodebuild -version`. Throws `TOOLCHAIN_MISSING` when either fails
@@ -72,10 +88,13 @@ public struct Xcode: Hashable, Sendable {
 }
 
 extension CrampetError {
-  /// `TOOLCHAIN_MISSING`: no Xcode, or only the Command Line Tools selected.
+  /// `TOOLCHAIN_MISSING`: no Xcode, only the Command Line Tools selected, or an old Xcode.
   static func toolchainMissing(_ message: String) -> CrampetError {
     CrampetError(
       code: .toolchainMissing, message: message,
-      hint: "Install Xcode and select it with `sudo xcode-select -s /Applications/Xcode.app`.")
+      hint: """
+        Install Xcode \(Xcode.minimumMajorVersion) or later and select it with \
+        `sudo xcode-select -s /Applications/Xcode.app`.
+        """)
   }
 }
