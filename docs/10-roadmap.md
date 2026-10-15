@@ -64,6 +64,23 @@ Delivered so far:
   `SimctlLifecycle`, driver build, cache and supervision.
 - `Execution`: `SelectorMatcher` (2026-10-08; D16, D21, D24) and the `Runner` (2026-10-12; D25–D30), with the
   fixture's flow passing on a simulator.
+- Flows as a project's set (2026-10-13): `FlowRepository`, `FlowLibrary` and `FlowFiles` (D31, D32; #3).
+- `Device` element fingerprints (2026-10-14; D33; #4).
+- Project config and identity (2026-10-14): `crampet.yaml` as `ProjectConfig` through the shared `YAML` module
+  (ADR-0013; D34–D36, D38; #5).
+- `Persistence`: the `crampet.sqlite` index with `RunRepository` and flow snapshots (2026-10-14; D37; #10), then run
+  evidence and the NDJSON event log per session (2026-10-15; D42, D43; #11).
+- Secrets and environments (2026-10-14/15): `SecretProvider`, then environments read from env vars and a gitignored
+  `.crampet/env/<name>.env` (D39–D41; #9, #6), with `crampet env import|list` through the first `Engine` use cases
+  (#79).
+- `ProjectInspector` and `ProjectDescriptor`: a project's kind, schemes and bundle ids (2026-10-15; #7).
+- The fixture's hand-written flows, one per M1 action, run once each on a simulator (2026-10-15; #20), with the
+  driver and matcher fixes they found (D21 extended; #89, #90, #94).
+- Repo hygiene: CI on pull requests and `main`, conventional commits checked by a hook and in CI (2026-10-14/15; #1,
+  #81, #82).
+
+Still to do: `BuildStrategy` (#8), the `Engine` façade and run sessions (#12, #13), the CLI commands (#15–#19) and the
+exit check (#21).
 
 ## M2 — Authoring (engine + CLI)
 

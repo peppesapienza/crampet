@@ -24,7 +24,7 @@ repeated product prefix.
 | Adapter | `Agents` → `CrampetAgents` | Claude Code backend, prompts, implementations of the Authoring and Healing agent ports |
 | Adapter | `AgentTools` → `CrampetAgentTools` | MCP device-tool server, guards, trace recording |
 | Adapter | `Persistence` → `CrampetPersistence` | GRDB repositories, artifact store, event logs |
-| Adapter | `Secrets` → `CrampetSecrets` | Environment and project-file secret providers (the Keychain was deferred, D39) |
+| Adapter | `Secrets` → `CrampetSecrets` | Environment-variable and per-environment dotenv file providers for secrets and variables (the Keychain was deferred, D39, D40) |
 | Application | `Engine` → `CrampetEngine` | use cases, sessions, orchestration; `Engine` façade actor |
 
 [ADR-0011](0011-shared-processes-and-http-modules.md) later added two infrastructure modules, `Processes` and `HTTP`;
