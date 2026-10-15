@@ -1,0 +1,35 @@
+crampet: 0
+id: auth.sign-in
+name: Sign in
+intent: Sign in with the test user from a fresh install and land on the Home tab
+tags: [auth]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode", "-crampetDisableAnimations"]
+steps:
+  - id: s1
+    intent: Open the sign-in screen
+    tapOn:
+      selector: { id: "welcome.signIn" }
+      fallbacks: [{ role: button, label: "Sign in" }]
+  - id: s2
+    intent: Enter the test user's email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "${vars.TEST_USER_EMAIL}"
+  - id: s3
+    intent: Enter the test user's password in the secure field
+    inputText:
+      selector: { id: "signIn.password" }
+      text: "${secrets.TEST_USER_PASSWORD}"
+  - id: s4
+    intent: Submit the sign-in form
+    tapOn:
+      selector: { role: button, label: "Continue" }
+    note: "Grade B: the Continue button has no accessibilityIdentifier yet"
+  - id: s5
+    intent: Home greets the signed-in user
+    assertVisible:
+      selector: { id: "home.greeting" }
+    locked: true

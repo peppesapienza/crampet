@@ -59,6 +59,20 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 | About (UIKit) | **UIKit** accessibility inside SwiftUI navigation |
 | Help (Web) | **Web view** content (no identifiers, only web accessibility) |
 
+## Flows
+
+Hand-written flows in `.crampet/flows/`, in canonical form, covering every M1 action. `Tests/DeviceIOSTests/FixtureFlowsE2ETests.swift`
+runs each once on a simulator (`CRAMPET_E2E=1 swift test --filter FixtureFlowsE2ETests`).
+
+| Flow | What it covers |
+|---|---|
+| `auth.sign-in` | A called flow with preconditions (D25): fresh install, test mode; a secret typed into the secure field |
+| `auth.sign-in-open-settings` | Spike S5's journey |
+| `auth.otp` | The OTP step: `hideKeyboard` on the number pad, `assertText` on the inline error, `inputText` replacing a field's text |
+| `home.details-sheet` | The sheet: open, close, `assertNotVisible`; `launchApp` as a step (a relaunch) |
+| `pay.single-use-card` | `runFlow` with `vars`; `scrollUntilVisible` down the lazy list; the optional explainer; `waitFor` the toast to show and go |
+| `pay.delete-card` | The in-app alert: `handleAlert` dismiss, then tap "Delete"; calls `pay.single-use-card`, which calls `auth.sign-in` |
+
 ## Variants
 
 | Variant | What changes | Expected healing outcome |

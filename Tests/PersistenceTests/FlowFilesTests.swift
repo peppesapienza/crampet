@@ -13,9 +13,25 @@ struct FlowFilesTests {
   @Test func loadsTheFixtureFlows() async throws {
     let library = try await FlowFiles(directory: Self.fixtureFlows).library()
 
-    #expect(library.flows.map(\.id) == ["auth.sign-in-open-settings"])
+    #expect(
+      library.flows.map(\.id) == [
+        "auth.otp", "auth.sign-in", "auth.sign-in-open-settings", "home.details-sheet",
+        "pay.delete-card", "pay.single-use-card",
+      ])
     #expect(
       library.path(of: "auth.sign-in-open-settings") == "auth/sign-in-open-settings.flow.yaml")
+  }
+
+  /// Hand-written flows are kept canonical, so saving one (a heal, say) changes only what changed.
+  @Test func fixtureFlowsAreCanonical() async throws {
+    let library = try await FlowFiles(directory: Self.fixtureFlows).library()
+
+    for flow in library.flows {
+      let path = try #require(library.path(of: flow.id))
+      let text = try String(
+        contentsOf: Self.fixtureFlows.appending(path: path), encoding: .utf8)
+      #expect(flow.yaml == text, "\(path) isn't canonical")
+    }
   }
 
   @Test func hasNoFlowsWithoutAFolder() async throws {

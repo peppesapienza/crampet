@@ -1,0 +1,57 @@
+crampet: 0
+id: pay.single-use-card
+name: Generate a single-use card
+intent: Sign in, find the single-use card at the bottom of the Pay list, generate a card and close it
+tags: [smoke, pay]
+steps:
+  - id: s1
+    intent: Be signed in
+    runFlow:
+      ref: auth.sign-in
+      vars: { TEST_USER_EMAIL: "pay@example.com" }
+  - id: s2
+    intent: Open the Pay tab
+    tapOn:
+      selector: { role: tab, label: "Pay" }
+  - id: s3
+    intent: Scroll the Pay list to the single-use card row
+    scrollUntilVisible:
+      selector: { role: button, label: "Single-use card" }
+  - id: s4
+    intent: Open the single-use card screen
+    tapOn:
+      selector: { role: button, label: "Single-use card" }
+  - id: s5
+    intent: Dismiss the one-time explainer if it shows
+    tapOn:
+      selector: { role: button, label: "Got it" }
+    optional: true
+    timeoutMs: 3000
+  - id: s6
+    intent: Generate a card
+    tapOn:
+      selector: { id: "suc.generate" }
+  - id: s7
+    intent: The card shows its masked number
+    assertText:
+      selector: { id: "suc.cardNumber" }
+      equals: "•••• •••• •••• 4242"
+    timeoutMs: 5000
+    locked: true
+  - id: s8
+    intent: The Card created toast shows over Done
+    waitFor:
+      selector: { id: "toast.message" }
+  - id: s9
+    intent: Wait for the toast to go, so it doesn't swallow the tap
+    waitFor:
+      selector: { id: "toast.message" }
+      state: absent
+  - id: s10
+    intent: Close the card screen
+    tapOn:
+      selector: { id: "suc.done" }
+  - id: s11
+    intent: Back on the Pay list
+    assertVisible:
+      selector: { role: button, label: "Single-use card" }
