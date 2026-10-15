@@ -79,7 +79,7 @@ Delivered so far:
 - Repo hygiene: CI on pull requests and `main`, conventional commits checked by a hook and in CI (2026-10-14/15; #1,
   #81, #82).
 
-Still to do: `BuildStrategy` (#8), the `Engine` façade and run sessions (#12, #13), the CLI commands (#15–#19) and the
+Still to do: `BuildStrategy` (#8), the `Engine` façade and run sessions (#12, #13), the CLI commands (#15–#18) and the
 exit check (#21).
 
 ## M2 — Authoring (engine + CLI)
