@@ -42,6 +42,9 @@ public struct XcodeBuildStrategy: BuildStrategy {
     #endif
   }
 
+  /// How long a checkout that still exists may go unbuilt before its DerivedData is removed.
+  static let pruneAfter = Duration.seconds(30 * 24 * 3600)
+
   public let buildsRoot: URL
   public let runner: any ProcessRunning
   /// How long one build may take: an hour covers a large app's clean build.
@@ -66,8 +69,10 @@ public struct XcodeBuildStrategy: BuildStrategy {
       switch target {
       case .ios(let ios): ios
       }
-    let checkout = Checkout(root: root, folder: buildsRoot.appending(path: project.rawValue))
-    return try await checkout.lock.withExclusiveLock {
+    let folder = buildsRoot.appending(path: project.rawValue, directoryHint: .isDirectory)
+    let checkout = Checkout(root: root, folder: folder)
+    let build = try await checkout.lock.withExclusiveLock {
+      checkout.recordBuild(of: root)
       if force {
         checkout.discardDerivedData()
       }
@@ -92,78 +97,12 @@ public struct XcodeBuildStrategy: BuildStrategy {
       try? await deleted
       return Build(target: target, fingerprint: fingerprint, artifact: app, createdAt: .now)
     }
-  }
-}
-
-/// Where one checkout of a project builds: its DerivedData, lock and log, named after a hash of
-/// its root's path, so two worktrees of a project never share a build database.
-private struct Checkout: Sendable {
-  let folder: URL
-  let name: String
-  let derivedData: URL
-  let lock: URL
-  let failedLog: URL
-
-  init(root: URL, folder: URL) {
-    let path = root.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
-    let name = String(SHA256.hash(data: Data(path.utf8)).hex.prefix(16))
-    self.folder = folder
-    self.name = name
-    derivedData = folder.appending(path: name, directoryHint: .isDirectory)
-    lock = folder.appending(path: "\(name).lock")
-    failedLog = folder.appending(path: "\(name).failed.log")
-  }
-
-  /// The prefix of a DerivedData moved aside to be deleted: `<checkout>.discarded-<uuid>`.
-  private var discardedPrefix: String { "\(name).discarded-" }
-
-  /// Moves the DerivedData aside, which is instant on one volume, for `deleteDiscarded` to
-  /// delete; the next build starts from clean.
-  func discardDerivedData() {
-    try? FileManager.default.moveItem(
-      at: derivedData, to: folder.appending(path: discardedPrefix + UUID().uuidString))
-  }
-
-  /// Deletes every DerivedData this checkout moved aside, which can take seconds each.
-  func deleteDiscarded() {
-    let files = FileManager.default
-    let names = (try? files.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
-    for name in names where name.hasPrefix(discardedPrefix) {
-      try? files.removeItem(at: folder.appending(path: name))
-    }
-  }
-
-  /// The app `target` built: the one in the configuration's products with the target's bundle id.
-  func app(_ target: ProjectConfig.IOSTarget) throws -> URL {
-    let products = derivedData.appending(
-      path: "Build/Products/\(target.configuration)-iphonesimulator", directoryHint: .isDirectory)
-    let names =
-      (try? FileManager.default.contentsOfDirectory(atPath: products.path(percentEncoded: false)))
-      ?? []
-    let apps = names.filter { $0.hasSuffix(".app") }.sorted().map {
-      products.appending(path: $0, directoryHint: .isDirectory)
-    }
-    if let app = apps.first(where: { $0.bundleID == target.bundleID }) {
-      return app
-    }
-    let found = apps.map { "`\($0.lastPathComponent)` (\($0.bundleID ?? "no bundle id"))" }
-    throw CrampetError(
-      code: .buildFailed,
-      message: "Scheme `\(target.scheme)` built, but no app with bundle id "
-        + "`\(target.bundleID)`"
-        + (found.isEmpty ? "" : ": it built \(found.joined(separator: ", "))"),
-      hint: "Check `targets.ios.bundleId` in crampet.yaml.")
+    await Checkout.prune(in: folder, keeping: checkout, unusedFor: Self.pruneAfter)
+    return build
   }
 }
 
 extension URL {
-  /// An app's `CFBundleIdentifier`.
-  fileprivate var bundleID: String? {
-    let plist = try? PropertyListSerialization.propertyList(
-      from: Data(contentsOf: appending(path: "Info.plist")), format: nil)
-    return (plist as? [String: Any])?["CFBundleIdentifier"] as? String
-  }
-
   /// SHA-256 over the relative path and bytes of every file in this bundle, as 16 hex digits.
   /// The whole bundle, as a Debug build's code is in `<App>.debug.dylib`, not the executable, and
   /// a resource can change what a run sees too.
