@@ -28,14 +28,18 @@ public struct ProjectDescriptor: Sendable, Hashable {
     guard supported else {
       throw CrampetError(
         code: .projectUnsupported, message: kind.unsupportedMessage,
-        hint: "Crampet tests native iOS apps for now: point it at a folder with the app's "
-          + ".xcodeproj or .xcworkspace.")
+        hint: """
+          Crampet tests native iOS apps for now: point it at a folder with the app's \
+          .xcodeproj or .xcworkspace.
+          """)
     }
     guard !targets.isEmpty else {
       throw CrampetError(
         code: .projectUnsupported, message: "No scheme builds an iOS app",
-        hint: "Share the app's scheme in Xcode (Product › Scheme › Manage Schemes…) so "
-          + "`xcodebuild -list` sees it.")
+        hint: """
+          Share the app's scheme in Xcode (Product › Scheme › Manage Schemes…) so \
+          `xcodebuild -list` sees it.
+          """)
     }
   }
 }

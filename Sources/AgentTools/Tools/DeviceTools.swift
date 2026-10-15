@@ -33,9 +33,10 @@ public final class DeviceTools: Sendable {
     return [
       try AgentTool(
         name: "observe",
-        description:
-          "Returns the current screen: one line per element, with a ref (e12) to act on. Actions "
-          + "already return the new screen, so call this only to look again.",
+        description: """
+          Returns the current screen: one line per element, with a ref (e12) to act on. Actions \
+          already return the new screen, so call this only to look again.
+          """,
         inputSchema: #"{"type":"object","properties":{},"additionalProperties":false}"#,
         arguments: Empty.self
       ) { _ in
@@ -43,9 +44,10 @@ public final class DeviceTools: Sendable {
       },
       try AgentTool(
         name: "tap",
-        description:
-          "Taps an element by its ref from the most recent screen. Returns the screen once it "
-          + "settles, or says nothing changed.",
+        description: """
+          Taps an element by its ref from the most recent screen. Returns the screen once it \
+          settles, or says nothing changed.
+          """,
         inputSchema: Self.refSchema(extra: ""), arguments: Ref.self
       ) { arguments in
         let ref = ElementRef(rawValue: arguments.ref)
@@ -53,9 +55,10 @@ public final class DeviceTools: Sendable {
       },
       try AgentTool(
         name: "fill",
-        description:
-          "Replaces the text of a text field (by ref from the most recent screen) with `text`; it "
-          + "focuses the field itself. Returns the screen once it settles.",
+        description: """
+          Replaces the text of a text field (by ref from the most recent screen) with `text`; it \
+          focuses the field itself. Returns the screen once it settles.
+          """,
         inputSchema: Self.refSchema(extra: #","text":{"type":"string"}"#, required: "text"),
         arguments: Fill.self
       ) { arguments in
@@ -73,9 +76,10 @@ public final class DeviceTools: Sendable {
       },
       try AgentTool(
         name: "finish",
-        description:
-          "Ends the task with a one-sentence summary of what you did and what the screen shows "
-          + "now, or of what blocked you. End your turn right after.",
+        description: """
+          Ends the task with a one-sentence summary of what you did and what the screen shows \
+          now, or of what blocked you. End your turn right after.
+          """,
         inputSchema: #"""
           {"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"],
            "additionalProperties":false}

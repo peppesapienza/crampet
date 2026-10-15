@@ -147,6 +147,8 @@ docs/                            design docs + ADRs (docs/adr/)
     `scripts/check-commit-range.sh origin/main`.
 - Formatting: `swift format` (bundled with the toolchain) using the repo's `.swift-format`: 2-space indent, 100 columns.
   Run `swift format -i -r <paths>` before committing; `swift format lint -r --strict` must pass.
+- Long strings (messages, hints, help text) are one `"""` literal with a trailing `\` on each continued line, not
+  literals joined with `+`; `+` is for adding a value that isn't a literal.
 - Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
   `DriverRouter`, whose handlers drive XCTest on the main thread).
 - `let` by default; `var` only when mutation is actually needed. Wire types and other value types use `public let`;

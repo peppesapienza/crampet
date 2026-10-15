@@ -70,8 +70,10 @@ struct XcodebuildProjectReaderTests {
     let runner = FakeProcessRunner { _ in
       .init(
         exitCode: 1,
-        stderr: "xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer "
-          + "directory '/Library/Developer/CommandLineTools' is a command line tools instance")
+        stderr: """
+          xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer \
+          directory '/Library/Developer/CommandLineTools' is a command line tools instance
+          """)
     }
     let error = await #expect(throws: CrampetError.self) {
       try await XcodebuildProjectReader(runner: runner)

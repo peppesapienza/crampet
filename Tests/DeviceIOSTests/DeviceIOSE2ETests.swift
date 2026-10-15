@@ -29,8 +29,10 @@ extension E2E {
       start = clock.now
       let product = try await E2E.driverBuild(runner: runner).build()
       print(
-        "▸ Driver build (\(product.wasCached ? "cached" : "cold"), key \(product.cacheKey)) "
-          + "in \(clock.now - start)")
+        """
+        ▸ Driver build (\(product.wasCached ? "cached" : "cold"), key \(product.cacheKey)) \
+        in \(clock.now - start)
+        """)
 
       start = clock.now
       let app = try await E2E.fixtureApp(device: device, runner: runner)
@@ -116,8 +118,10 @@ extension E2E {
       start = clock.now
       let logs = try await lifecycle.appLogs(appID: E2E.appID, on: device, since: since)
       print(
-        "▸ \(logs.count) log lines (\(logs.count(where: { !$0.isSystem })) from the app) in "
-          + "\(clock.now - start)")
+        """
+        ▸ \(logs.count) log lines (\(logs.count(where: { !$0.isSystem })) from the app) in \
+        \(clock.now - start)
+        """)
       #expect(
         logs.contains { !$0.isSystem && $0.message == "Launched variant=bug-crash-settings" })
 

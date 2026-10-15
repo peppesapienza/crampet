@@ -41,8 +41,10 @@ public struct ProjectInspector: Sendable {
     guard let descriptor = first else {
       throw CrampetError(
         code: .timeout,
-        message: "Reading the schemes of `\(root.path(percentEncoded: false))` took longer than "
-          + "\(timeLimit)",
+        message: """
+          Reading the schemes of `\(root.path(percentEncoded: false))` took longer than \
+          \(timeLimit)
+          """,
         hint: "Check that `xcodebuild -list` answers quickly for the app's project or workspace.")
     }
     return descriptor
@@ -71,8 +73,10 @@ public struct ProjectInspector: Sendable {
             bundleID: app.bundleID)
           if let same = targets.first(where: { $0.builds(as: target) }) {
             evidence.append(
-              "scheme `\(scheme)` in `\(container.path)` builds the same app as in "
-                + "`\(same.container.path)`")
+              """
+              scheme `\(scheme)` in `\(container.path)` builds the same app as in \
+              `\(same.container.path)`
+              """)
             continue
           }
           evidence.append(

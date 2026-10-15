@@ -146,8 +146,10 @@ public actor DriverProcess {
       guard health.protocolVersion == DriverCommands.version else {
         throw CrampetError(
           code: .driverProtocolMismatch,
-          message: "The driver speaks protocol v\(health.protocolVersion); this host needs "
-            + "v\(DriverCommands.version)",
+          message: """
+            The driver speaks protocol v\(health.protocolVersion); this host needs \
+            v\(DriverCommands.version)
+            """,
           hint: "Rebuild CrampetDriver from the same sources as this Crampet."
         )
       }

@@ -44,9 +44,10 @@ extension Variables {
     let (noun, pronoun) = unset.count == 1 ? ("value", "it") : ("values", "them")
     throw CrampetError(
       code: .invalidArguments, message: "No \(noun) for \(unset.joined(separator: ", "))",
-      hint:
-        "Declare \(pronoun) under the environment's `vars:` in crampet.yaml and set \(pronoun) in "
-        + ".crampet/env/<name>.env or the env var NAME, or pass --var NAME=…")
+      hint: """
+        Declare \(pronoun) under the environment's `vars:` in crampet.yaml and set \(pronoun) in \
+        .crampet/env/<name>.env or the env var NAME, or pass --var NAME=…
+        """)
   }
 
   /// A flow checked with these names set; again with other names, a called flow may differ.
