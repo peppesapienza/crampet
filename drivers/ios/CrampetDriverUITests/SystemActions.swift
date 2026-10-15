@@ -150,16 +150,22 @@ struct SystemActions {
   }
 
   /// Dismisses the keyboard through a button that only does that: the keyboard's own dismiss key
-  /// (iPad), or a "Done"-style button on its input-accessory bar (a toolbar sitting right on top
-  /// of the keyboard). It never presses Return (labelled "Done" when `returnKeyType` is `.done`),
-  /// which could submit a form, nor a toolbar elsewhere in the app.
-  func hideKeyboard(_ payload: AppPayload) throws(DriverError) {
+  /// (iPad), or a "Done"-style button on its input-accessory bar (a toolbar sitting on top of the
+  /// keyboard). It never presses Return (labelled "Done" when `returnKeyType` is `.done`), which
+  /// could submit a form, nor a toolbar elsewhere in the app.
+  ///
+  /// A keyboard that a field just brought up is still sliding in, with its accessory bar not yet
+  /// on top of it, so this first waits for it to settle on screen. When it doesn't come on screen
+  /// (a hardware keyboard hides the software one), no keyboard shows and there's nothing to do.
+  func hideKeyboard(_ payload: AppPayload) async throws(DriverError) {
     XCTestIssues.discardPending()
     let app = try XCUIApplication.foreground(payload.appId)
     let keyboard = app.keyboards.firstMatch
-    guard keyboard.exists else { return }
+    guard keyboard.exists, let keyboardFrame = await settledFrame(of: keyboard, in: app) else {
+      try XCTestIssues.throwPending()
+      return
+    }
 
-    let keyboardFrame = keyboard.frame
     let accessoryBars = app.toolbars.allElementsBoundByIndex.filter {
       $0.exists && $0.frame.isAccessoryBar(of: keyboardFrame)
     }
@@ -175,6 +181,23 @@ struct SystemActions {
     throw DriverError(
       code: .unsupported, message: "This keyboard has no button that only dismisses it",
       hint: "Tap outside the field, or use the app's own Done button")
+  }
+
+  /// The keyboard's frame once it's entirely on screen and has stopped moving (it slides in for
+  /// about a second on iOS 27), or its last on-screen frame after 2 s; `nil` when it goes or
+  /// doesn't come on screen by then.
+  private func settledFrame(of keyboard: XCUIElement, in app: XCUIApplication) async -> CGRect? {
+    let (screen, deadline) = (app.frame, clock.now + .seconds(2))
+    var previous: CGRect?
+    while keyboard.exists {
+      let frame = keyboard.frame
+      let onScreen = screen.contains(frame)
+      if onScreen, frame == previous { return frame }
+      if clock.now >= deadline { return onScreen ? frame : nil }
+      previous = frame
+      try? await Task.sleep(for: .milliseconds(100))
+    }
+    return nil
   }
 
   func screenshot() -> ScreenshotResult {
@@ -228,10 +251,13 @@ extension XCUIElement {
 }
 
 extension CGRect {
-  /// Whether this (a toolbar's frame) is the input-accessory bar of a keyboard at `keyboard`:
-  /// its bottom edge on the keyboard's top edge, and as wide.
+  /// Whether this (a toolbar's frame) is the input-accessory bar of a keyboard at `keyboard`: as
+  /// wide, with its bottom edge on the keyboard's top edge or just above it. iOS 27 floats
+  /// SwiftUI's keyboard toolbar 17 pt above the keyboard (measured 2026-10-14); a toolbar
+  /// elsewhere in the app ends far above the keyboard, or under it.
   fileprivate func isAccessoryBar(of keyboard: CGRect) -> Bool {
-    abs(maxY - keyboard.minY) <= 2 && minX <= keyboard.minX + 1 && maxX >= keyboard.maxX - 1
+    (keyboard.minY - 24...keyboard.minY + 2).contains(maxY) && minX <= keyboard.minX + 1
+      && maxX >= keyboard.maxX - 1
   }
 }
 

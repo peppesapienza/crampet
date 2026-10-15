@@ -182,6 +182,49 @@ extension E2E {
       }
     }
 
+    /// `hideKeyboard`: the email keyboard has no button that only hides it; the OTP number pad
+    /// has the "Done" of a keyboard toolbar, which iOS 27 floats above the keyboard.
+    @Test(.timeLimit(.minutes(30)))
+    func hideKeyboard() async throws {
+      try await withFixture(arguments: ["-crampetDisableAnimations"]) { driver in
+        try await driver.act(.tap, on: .label("Sign in", type: "button"), timeout: .seconds(10))
+        let email = try #require(Query(identifier: "signIn.email"))
+        let password = try #require(Query(identifier: "signIn.password"))
+        try await driver.act(
+          .typeText("ada@example.com", replace: true), on: .element(email, expectedFrame: nil))
+        let unsupported = await #expect(throws: CrampetError.self) {
+          try await driver.hideKeyboard(in: E2E.appID)
+        }
+        #expect(unsupported?.code == .unsupported, "only Return leaves the email keyboard")
+
+        try await driver.act(
+          .typeText("correct horse", replace: true), on: .element(password, expectedFrame: nil))
+        try await driver.act(.tap, on: .label("Continue", type: "button"))
+        let onOTP = try await waitUntil(within: .seconds(10)) {
+          // iOS may offer to save the password first.
+          if try await driver.alert(in: E2E.appID, timeout: .zero) != nil {
+            try await driver.handleAlert(.dismiss, in: E2E.appID, timeout: .seconds(2))
+          }
+          return try await driver.snapshot(of: E2E.appID, generation: 4)
+            .node(identifier: "otp.code") != nil
+        }
+        try #require(onOTP)
+
+        let code = try #require(Query(identifier: "otp.code"))
+        try await driver.act(
+          .typeText("123", replace: true), on: .element(code, expectedFrame: nil))
+        // Straight away, while the number pad is still sliding in.
+        try await driver.hideKeyboard(in: E2E.appID)
+        #expect(
+          try await waitUntil(within: .seconds(3)) {
+            try await !driver.snapshot(of: E2E.appID, generation: 5).showsKeyboard
+          })
+        #expect(try await driver.value(of: "otp.code") == "123")
+        // No keyboard: nothing to do.
+        try await driver.hideKeyboard(in: E2E.appID)
+      }
+    }
+
     /// A SpringBoard alert: the location permission prompt (the notifications one stays pending on
     /// the iOS 27 simulator). It's a system surface in the snapshot, `alert` reads it, and
     /// `dismiss` picks "Don't Allow". A fresh install makes the status "not determined" again.
@@ -331,6 +374,14 @@ extension ElementTarget {
 extension Snapshot {
   fileprivate func node(identifier: String) -> ElementNode? {
     root.preOrder.first { $0.identifier == identifier }
+  }
+
+  /// Whether a keyboard is on screen.
+  fileprivate var showsKeyboard: Bool {
+    let screen = Rect(size: screen)
+    return (root.preOrder + system.flatMap(\.preOrder)).contains {
+      $0.role == .keyboard && $0.frame.intersects(screen)
+    }
   }
 
   /// Whether an element labelled or showing `label` is entirely on screen.

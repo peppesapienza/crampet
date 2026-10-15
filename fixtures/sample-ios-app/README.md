@@ -29,7 +29,7 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 |---|---|
 | Welcome | text "Crampet Sample" (no id); button "Sign in" `welcome.signIn` |
 | Sign in (pushed) | text field "Email" `signIn.email`; secure field "Password" `signIn.password`; button "Continue" **no id** (disabled until both fields are filled; 1 s fake delay) |
-| OTP (pushed) | text field "Code" `otp.code` (number pad); button "Verify" `otp.verify`; text "Invalid code" `otp.error` |
+| OTP (pushed) | text field "Code" `otp.code` (number pad, with a "Done" button above it that hides it); button "Verify" `otp.verify`; text "Invalid code" `otp.error` |
 | Tabs | tab roots `tab.home`, `tab.pay`, `tab.settings` (ids on each tab's root content, not on the tab-bar buttons) |
 | Home | text "Welcome back" `home.greeting`; button "Show details" **no id** → sheet |
 | Details (sheet) | text "Details" (no id); button "Close" `details.close` |
@@ -48,7 +48,7 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 | Screen | Automation problem |
 |---|---|
 | Sign in | Text-entry readiness, email keyboard, **secure field** typing, a label-only button, a disabled→enabled button |
-| OTP | Number pad (no return key), inline validation error |
+| OTP | Number pad (no return key: `hideKeyboard` presses the keyboard toolbar's "Done"), inline validation error |
 | Home / Details | **Sheet** presentation and dismissal |
 | Pay | **Scrolling** a lazy list: the target row isn't in the tree until scrolled near it |
 | Card explainer | **Optional step**: a one-time sheet that only appears on the first visit per launch |
