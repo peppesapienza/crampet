@@ -97,10 +97,12 @@ struct Environment {                // ProjectConfig.Environment: names only, ne
 // ProjectConfig.environment(named:) is what `--env` selects: only a declared environment (D41). The values are in
 // env vars (NAME, SECRET_NAME) and the gitignored .crampet/env/<name>.env, read by the Secrets adapter.
 
-struct Build { let id: BuildID; let target: AppTarget; let fingerprint: String; let artifact: URL; let createdAt: Date }
+struct Build { let target: AppTarget; let fingerprint: String; let artifact: URL; let createdAt: Date }  // fingerprint: hash of the built app (D47)
 
 // Ports
-protocol BuildStrategy: Sendable { func build(_ target: AppTarget, force: Bool) async throws -> Build }  // XcodeBuildStrategy; Gradle later
+protocol BuildStrategy: Sendable {                                                                // DeviceIOS: XcodeBuildStrategy; Gradle later
+  func build(_ target: AppTarget, of project: ProjectID, at root: URL, force: Bool) async throws -> Build  // incremental; force: clean
+}
 protocol XcodeProjectReader: Sendable {                                                           // DeviceIOS: xcodebuild
   func schemes(in container: ProjectConfig.IOSTarget.Container, root: URL) async throws -> [String]
   func apps(of scheme: String, in container: ProjectConfig.IOSTarget.Container, root: URL) async throws -> [XcodeApp]
@@ -408,7 +410,7 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> Queued
   Queued --> Building
-  Building --> PreparingDevice: build cached or built
+  Building --> PreparingDevice: built (incremental: quick when up to date)
   Building --> Error: build failed
   PreparingDevice --> Executing: simulator booted, app installed, driver healthy
   PreparingDevice --> Error: device/driver unavailable

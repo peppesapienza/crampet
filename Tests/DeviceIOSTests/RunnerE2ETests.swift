@@ -34,7 +34,7 @@ extension E2E {
       let lifecycle = SimctlLifecycle(runner: processes)
       let device = try await lifecycle.boot(E2E.device)
       let product = try await E2E.driverBuild(runner: processes).build()
-      let build = try await E2E.fixtureApp(device: device, runner: processes)
+      let build = try await E2E.fixtureApp(runner: processes)
       try await lifecycle.install(build, on: device)
       let process = E2E.driverProcess(
         product, device: device, log: "driver-runner.log", runner: processes)

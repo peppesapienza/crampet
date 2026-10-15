@@ -1,6 +1,5 @@
 import CrampetPrimitives
 import CrampetProcesses
-import CryptoKit
 import Foundation
 
 /// Builds CrampetDriver (`build-for-testing`) into a cache and returns its `.xctestrun`.
@@ -67,27 +66,21 @@ public struct DriverBuild: Sendable {
     defer { try? files.removeItem(at: staging) }
     let derivedData = staging.appending(path: "DerivedData", directoryHint: .isDirectory)
 
-    let output = try await runner.run(
-      .xcrun([
-        "xcodebuild", "build-for-testing",
+    let output = try await runner.xcodebuild(
+      [
+        "build-for-testing",
         "-project", sourceRoot.appending(path: "drivers/ios/CrampetDriver.xcodeproj").path,
         "-scheme", "CrampetDriver",
         "-destination", "generic/platform=iOS Simulator",
         "-derivedDataPath", derivedData.path,
         "-clonedSourcePackagesDirPath", cacheRoot.appending(path: "SourcePackages").path,
         "-quiet",
-      ]),
+      ],
       timeout: timeout,
       check: false
     )
     guard output.succeeded else {
-      let log = cacheRoot.appending(path: "\(key).failed.log")
-      try? (output.stdout + output.stderr).write(to: log)
-      throw CrampetError(
-        code: .buildFailed,
-        message: "Building CrampetDriver failed: \(output.failure.message)",
-        hint: "Full log: \(log.path)"
-      )
+      throw output.buildFailed("CrampetDriver", log: cacheRoot.appending(path: "\(key).failed.log"))
     }
 
     let products = staging.appending(path: "Products", directoryHint: .isDirectory)
@@ -142,14 +135,7 @@ public struct DriverBuild: Sendable {
       }
     }
 
-    var hasher = SHA256()
-    for path in paths.sorted() {
-      hasher.update(data: Data(path.utf8))
-      hasher.update(data: Data([0]))
-      hasher.update(data: try Data(contentsOf: sourceRoot.appending(path: path)))
-      hasher.update(data: Data([0]))
-    }
-    return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    return try sourceRoot.contentHash(of: paths)
   }
 
   private static func xctestrun(in entry: URL) -> URL? {

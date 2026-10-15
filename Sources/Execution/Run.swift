@@ -53,7 +53,7 @@ public struct Run: Sendable, Hashable, Codable {
     public let osName: String
     public let osVersion: OSVersion
     public let locale: DeviceLocale
-    /// The app build's source fingerprint, when the run built or reused one.
+    /// The fingerprint of the app it ran, a hash of the built app (D47), when it built one.
     public let build: String?
     public let revision: Revision?
     public let trigger: Trigger

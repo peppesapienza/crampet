@@ -314,7 +314,7 @@ extension E2E {
       if let settings { try await lifecycle.prepare(device, settings: settings) }
       let product = try await E2E.driverBuild(runner: runner).build()
       if reinstall { try? await lifecycle.uninstall(E2E.appID, on: device) }
-      try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
+      try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
       try await lifecycle.launch(E2E.appID, on: device, arguments: arguments, environment: [:])
 
       let log = "driver-\(test.prefix { $0 != "(" }).log"
