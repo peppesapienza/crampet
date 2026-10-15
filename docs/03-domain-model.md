@@ -24,7 +24,7 @@ Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1
 | `Flow` | Flows | Step ids are unique within the flow and stable (patches address ids, not indices). Every step has an intent and exactly one action. No computed version: two flows are the same version when their canonical text is equal (D23). |
 | `Run` | Execution | Pinned to one setup (device, OS, locale, build, commit) and, per result, to the snapshots of every flow that ran (D23). Results are appended as flows finish; a finished run is immutable. |
 | `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. It applies only to its base flow: the current flow's canonical text equals `baseFlow` (otherwise `superseded`). |
-| `Project` | Projects | `id` comes from `crampet.yaml` (`project.id`, D36), not from the root path. Config is parsed from `.crampet/crampet.yaml`. `supported` is true only for `.iosNative` in v1. |
+| `Project` | Projects | One checkout of the project: its root and the `.crampet/crampet.yaml` parsed from it. `id` comes from `crampet.yaml` (`project.id`, D36), not from the root path, so every clone and worktree shares it; Engine's use cases take the `Project`, not the id (D45). Its descriptor isn't part of it: inspecting is a separate call, and `supported` is true only for `.iosNative` in v1. |
 
 ## Primitives
 
@@ -50,12 +50,11 @@ enum Permission: String { case camera, location, notifications, photos /* … */
 ```swift
 enum ProjectKind: String { case iosNative, reactNative, expo, flutter, androidNative, web, unknown }
 
-struct Project {                    // aggregate
-  let id: ProjectID                 // crampet.yaml project.id: same on every clone, machine and CI (D36)
-  let root: URL                     // picked by the user
-  var descriptor: ProjectDescriptor // inspection result
-  var config: ProjectConfig         // parsed .crampet/crampet.yaml
-}
+struct Project {                    // aggregate: one checkout; opening one only reads its config (D45)
+  let root: URL                     // the folder holding .crampet/
+  let config: ProjectConfig         // parsed .crampet/crampet.yaml, as it was opened
+  var id: ProjectID { config.id }   // project.id: same on every clone, worktree, machine and CI (D36)
+}                                   // what the folder holds (xcodebuild, seconds) is ProjectInspector's separate answer
 
 struct ProjectDescriptor {          // produced by ProjectInspector; not Codable (yet)
   let kind: ProjectKind
@@ -202,8 +201,9 @@ dangerousLabels: []               # agents ask before tapping these (06-agents)
 Flow IR types (`Flow`, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch`) are specified in
 [04-flow-format](04-flow-format.md). They are `Decodable` (from the flow file, strictly) but not `Encodable`: the
 canonical writer writes them. The context also owns the YAML codec, the canonical writer, the Maestro exporter,
-`FlowLibrary` (a project's flows, checked as a set: unique ids, every `runFlow` resolves; D32) and the `FlowRepository`
-port (`library()`, `save(_:)`; implemented by `FlowFiles` in `Persistence`). See
+`FlowLibrary` (a project's flows, checked as a set: unique ids, every `runFlow` resolves; D32), `FlowSummary` (a
+flow's header without its steps: id, name, intent, tags, environments, file path; `FlowLibrary.summaries`) and the
+`FlowRepository` port (`library()`, `save(_:)`; implemented by `FlowFiles` in `Persistence`). See
 [04 The project's flows](04-flow-format.md#the-projects-flows).
 
 ## Device (platform-neutral)
@@ -379,7 +379,8 @@ code repair (phase 2).
 ```swift
 enum SessionKind { case authoring, run, heal, codeRepair }
 
-struct Session { let id: SessionID; let kind: SessionKind; let projectID: ProjectID; var state: String; var cost: Cost }  // Engine
+struct Session { let id: SessionID; let kind: SessionKind; let projectID: ProjectID; var state: SessionState; var cost: Cost }  // Engine
+enum SessionState { case queued, building, preparingDevice, executing, completed, error, cancelled /* authoring and heal states come with them */ }
 ```
 
 ## State machines
@@ -416,9 +417,16 @@ stateDiagram-v2
   PreparingDevice --> Error: device/driver unavailable
   Executing --> Executing: next flow
   Executing --> Completed: all flows done
+  Queued --> Cancelled: cancel
+  Building --> Cancelled: cancel
+  PreparingDevice --> Cancelled: cancel
+  Executing --> Cancelled: cancel
   Completed --> [*]
   Error --> [*]
+  Cancelled --> [*]
 ```
+Each state is a `SessionState`, logged as a `stateChanged` event ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch));
+a terminal one ends the run, with the `Run.Status` of the same name.
 Each failed flow spawns a heal session unless the run's heal mode is `off`.
 
 ### Heal session (Healing · `HealSession`)

@@ -28,7 +28,7 @@ public struct StepPath: RawRepresentable, Hashable, Sendable, Codable, CustomStr
 
   /// `s1/s3`, or `preconditions`.
   public var description: String {
-    ids.isEmpty ? "preconditions" : ids.map(\.rawValue).joined(separator: "/")
+    ids.isEmpty ? "preconditions" : rawValue
   }
 }
 
@@ -166,5 +166,17 @@ extension StepResult {
     let number = String(position)
     let padded = String(repeating: "0", count: max(3 - number.count, 0)) + number
     return padded + "-" + path.ids.map(\.rawValue).joined(separator: "~")
+  }
+}
+
+extension StepResult.Warning {
+  /// With secrets' values shown as `${secrets.NAME}` in the texts of an answered alert.
+  public func redacting(_ redaction: SecretRedaction) -> StepResult.Warning {
+    switch self {
+    case .interruption(let alert, let pressed):
+      .interruption(alert: alert.redacting(redaction), pressed: redaction.redacting(pressed))
+    case .selectorDrift, .noEffect:
+      self
+    }
   }
 }

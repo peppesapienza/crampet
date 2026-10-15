@@ -1,5 +1,6 @@
 import ArgumentParser
 import CrampetEngine
+import CrampetProjects
 import Foundation
 
 /// `crampet env`: an environment's variables and secrets, by name only (D39, D40).
@@ -15,14 +16,18 @@ struct EnvCommand: AsyncParsableCommand {
     subcommands: [Import.self, List.self]
   )
 
-  struct Project: ParsableArguments {
+  struct ProjectOption: ParsableArguments {
     @Option(
       name: .long,
       help: "A folder in the project; its nearest ancestor holding .crampet is the root.",
       completion: .directory)
     var project = "."
 
-    var url: URL { URL(filePath: project, directoryHint: .isDirectory).absoluteURL }
+    /// Opens the project, for the calls that take it.
+    func open(with engine: Engine) async throws -> Project {
+      try await engine.openProject(
+        at: URL(filePath: project, directoryHint: .isDirectory).absoluteURL)
+    }
   }
 
   struct Import: AsyncParsableCommand {
@@ -40,12 +45,13 @@ struct EnvCommand: AsyncParsableCommand {
     @Option(name: .long, help: "The environment, as crampet.yaml declares it.")
     var env: String
 
-    @OptionGroup var project: Project
+    @OptionGroup var project: ProjectOption
 
     func run() async throws {
       let source = URL(filePath: file).absoluteURL
-      let names = try await Engine().importEnvironment(
-        from: source, into: env, project: project.url)
+      let engine = Engine()
+      let names = try await engine.importEnvironment(
+        from: source, into: env, project: project.open(with: engine))
       print(
         "Imported \(names.count) value\(names.count == 1 ? "" : "s") into .crampet/env/\(env).env")
       for name in names { print("  \(name)") }
@@ -59,10 +65,11 @@ struct EnvCommand: AsyncParsableCommand {
     @Option(name: .long, help: "The environment; without it, only SECRET_<NAME> env vars.")
     var env: String?
 
-    @OptionGroup var project: Project
+    @OptionGroup var project: ProjectOption
 
     func run() async throws {
-      let values = try await Engine().values(of: env, project: project.url)
+      let engine = Engine()
+      let values = try await engine.values(of: env, project: project.open(with: engine))
       guard !values.isEmpty else {
         print(
           env == nil

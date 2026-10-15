@@ -141,7 +141,8 @@ let package = Package(
         .healing, .deviceIOS, .agents, .agentTools, .persistence, .secrets,
       ]
     ),
-    .executableTarget(name: "crampet", dependencies: [.primitives, .engine, .argumentParser]),
+    .executableTarget(
+      name: "crampet", dependencies: [.primitives, .projects, .engine, .argumentParser]),
 
     // Tests
     .testSupport("Device", dependencies: [.primitives, .device]),
@@ -158,7 +159,10 @@ let package = Package(
     .moduleTests("Projects", dependencies: [.primitives, .projects]),
     .moduleTests(
       "Engine",
-      dependencies: [.primitives, .projects, .device, .execution, .deviceIOS, .agents, .engine]),
+      dependencies: [
+        .primitives, .projects, .device, .flows, .execution, .deviceIOS, .agents, .persistence,
+        .engine,
+      ]),
     .moduleTests(
       "Execution", dependencies: [.primitives, .flows, .device, .execution, .projects, .secrets]),
     .moduleTests("Secrets", dependencies: [.primitives, .projects, .secrets]),

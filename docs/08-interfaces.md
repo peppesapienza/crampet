@@ -142,38 +142,77 @@ Foundation; the DeviceIOS adapter maps one to the other.
 
 ```swift
 public actor Engine {                                            // module CrampetEngine
-  public init(configuration: EngineConfiguration) async throws   // store location, secret provider, agent backend
+  public init(configuration: EngineConfiguration = EngineConfiguration())  // store folder + process env (D44); index opens on first use
   public nonisolated func doctor() async -> DoctorReport           // checks this Mac, not a project; see §4 `doctor`
-  public func openProject(at root: URL) async throws -> Project
-  public func initProject(at root: URL, config: ProjectConfig) async throws  // writes .crampet/crampet.yaml; config.id is the new UUID (D36)
-  public func build(_ id: ProjectID, platform: Platform, force: Bool) async throws -> Build
 
-  public func flows(_ id: ProjectID) async throws -> [FlowSummary]
-  public func flow(_ id: FlowID, in: ProjectID) async throws -> Flow
-  public func saveFlow(_ flow: Flow, in: ProjectID) async throws
-  public func export(_ id: FlowID, in: ProjectID, format: ExportFormat, platform: Platform) async throws -> String
+  // Projects (D45): opening is cheap (reads crampet.yaml, records the root in the index); inspecting runs xcodebuild.
+  // A Project is one checkout (root + config as opened); every clone and worktree has the same id (D36).
+  public func openProject(at folder: URL) async throws -> Project   // nearest folder holding .crampet, as git finds a repo
+  public func initProject(at root: URL, config: ProjectConfig) async throws -> Project  // writes .crampet/crampet.yaml, flows/, .gitignore; config.id is the new UUID (D36)
+  public func inspect(at root: URL) async throws -> ProjectDescriptor
+  public func build(_ project: Project, platform: Platform, force: Bool) async throws -> Build
 
-  public func startAuthoring(_ id: ProjectID, intent: String, env: String?) async throws -> SessionHandle
-  public func startRun(_ id: ProjectID, selection: FlowSelection, env: String?, heal: HealMode) async throws -> SessionHandle  // env nil: none (D41)
+  public func flows(_ project: Project) async throws -> [FlowSummary]  // id order, read afresh; FLOW_INVALID when they don't read as a set
+  public func flow(_ id: FlowID, in: Project) async throws -> Flow
+  public func saveFlow(_ flow: Flow, in: Project) async throws
+  public func export(_ id: FlowID, in: Project, format: ExportFormat, platform: Platform) async throws -> String
+
+  public func startAuthoring(_ project: Project, intent: String, env: String?) async throws -> SessionHandle
+  public func startRun(_ project: Project, selection: FlowSelection, env: String?, heal: HealMode) async throws -> SessionHandle  // env nil: none (D41)
   public func reply(_ session: SessionID, _ message: UserMessage) async throws   // plan edits, answers, review feedback, approvals
   public func cancel(_ session: SessionID) async
 
   public func events(_ session: SessionID, from seq: Int) -> AsyncThrowingStream<SessionEvent, Error>
-  public func proposals(_ id: ProjectID) async throws -> [HealProposal]
-  public func accept(_ proposal: ProposalID) async throws
+  public func proposals(_ id: ProjectID) async throws -> [HealProposal]   // history: every checkout's, by identity
+  public func accept(_ proposal: ProposalID, in: Project) async throws   // patches that checkout's flow file
   public func reject(_ proposal: ProposalID, reason: String?) async throws
 
-  // Environments (D39–D41): names only, never values. `project` is a folder in the project until `openProject` lands.
-  public nonisolated func importEnvironment(from file: URL, into environment: String, project: URL) async throws -> [String]  // into .crampet/env/<name>.env; the names imported
-  public nonisolated func values(of environment: String?, project: URL) async throws -> [ValueSummary]  // name, variable|secret, sources (env var first)
+  // Environments (D39–D41): names only, never values.
+  public func importEnvironment(from file: URL, into environment: String, project: Project) async throws -> [String]  // into .crampet/env/<name>.env; the names imported
+  public func values(of environment: String?, project: Project) async throws -> [ValueSummary]  // name, variable|secret, sources (env var first)
 }
+
+public struct EngineConfiguration {      // D44; prints and dumps without `environment`
+  let store: URL                         // ~/Library/Application Support/Crampet: crampet.sqlite, sessions, caches
+  let environment: [String: String]      // the process env: SECRET_<NAME> and vars (D39, D40)
+}                                        // the agent backend joins it with AgentBackend
 ```
+
+The app and the CLI build an `Engine` with the default configuration; tests pass a temporary `store` and their own
+`environment`.
+
+A project's use cases take the `Project` that `openProject` or `initProject` returned, not its `ProjectID` (D45): the
+id is the same in every clone and worktree (D36), so it names the project's history (runs, sessions, proposals), not
+a folder. A `Project` is one checkout: its root, and its config as it was opened (open it again to see an edited
+`crampet.yaml`); flow files are read afresh on every call. A checkout whose folder no longer holds `.crampet` is
+`INVALID_ARGS`. A checkout's root has its symbolic links resolved, so one checkout reached through two paths is one
+`Project`. Opening records the project in the index at the folder it was opened in, for the app's recent projects; it's
+best effort, so a store that can't be written (a read-only home on CI) doesn't stop a project from opening, and the use
+cases that need the row (a run) record it and fail there. Use cases that only touch files run off the actor.
 
 `SessionEvent` is a `Codable` enum, a `LoggedEvent` that redacts its own free text (D43), and is exactly what's
 written to `events.ndjson`, one entry per line with its number and time (`EventLog`, D42,
-[02 §5.2](02-architecture.md#52-session-folders-and-event-logs)); `from` is that number, counting from 1:
-`stateChanged`, `planProposed`, `traceObserve`, `traceAction`, `traceStepBoundary`, `agentNote`, `agentQuestion`,
-`artifactCreated`, `runFlowStarted`, `runStepResult`, `runFlowFinished`, `healTriaged`, `healProposed`, `costUpdated`, `log`.
+[02 §5.2](02-architecture.md#52-session-folders-and-event-logs)); `from` is that number, counting from 1. Its
+payloads are the log's own types (D46): every associated value is labelled, durations are whole milliseconds
+(`durationMs`), step paths are `s1/s3` (empty for preconditions), and evidence is named by its path under
+`artifacts/`, never embedded. Run sessions' events:
+
+| Case | Payload | Redacted |
+|---|---|---|
+| `stateChanged` | `state` (`SessionState`: `queued`, `building`, `preparingDevice`, `executing`, then `completed`, `error` or `cancelled`, which end the session at the entry's time), `error?` | error message, hint |
+| `runStarted` | `runID`, `projectID`, `setup` (`Run.Setup`), `flows`: `[{id, text}]`, the canonical text of every flow the selection can reach, once (D23, D37) | — |
+| `runFlowStarted` | `flowID` | — |
+| `runStepStarted` | `path`, `flowID`, `intent` | — |
+| `runStepResult` | `step`: `path`, `flowID`, `status`, `durationMs`, `warnings`, `error?` | error, the texts of an answered alert |
+| `artifactCreated` | `path` under `artifacts/` (D30) | — |
+| `runFlowFinished` | `result`: `flowID`, `status`, `durationMs`, `stoppedAt?`, `error?`, `appState?` | error |
+| `log` | `level` (`debug`, `info`, `warning`, `error`), `message` | message |
+
+The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the
+`runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of
+every flow that ran. Authoring and heal sessions add their events with those sessions: `planProposed`,
+`traceObserve`, `traceAction`, `traceStepBoundary`, `agentNote`, `agentQuestion`, `healTriaged`, `healProposed`,
+`costUpdated`.
 
 ## 4. CLI (`crampet`)
 
