@@ -52,7 +52,7 @@ Delivered:
 ## M1 — Core skeleton, deterministic runner, CLI
 
 The deterministic half of Crampet: flow files, the runner, persistence, the `Engine` run sessions and the CLI
-(`doctor | init | inspect | build | run` + JUnit), with repo hygiene and CI. No LLM on this path.
+(`doctor | init | inspect | build | run`), with repo hygiene and CI. No LLM on this path.
 
 **Exit:** hand-written flows for the fixture run green 20/20 from the CLI.
 
@@ -88,8 +88,8 @@ invariants, verification, proposals, policy and the Heal inbox. Evaluated on the
 
 ## M5 — CI & distribution
 
-`crampet run --ci` with artifacts, `heal-summary.md` and exit codes; an example GitHub Actions workflow; the Maestro
-exporter; notarised releases, Homebrew, and `crampet mcp` (stdio).
+`crampet run --ci` with artifacts, `heal-summary.md`, a JUnit report (`--junit`) and exit codes; an example GitHub
+Actions workflow; the Maestro exporter; notarised releases, Homebrew, and `crampet mcp` (stdio).
 
 ## M6 — Phase 2: code-aware
 
