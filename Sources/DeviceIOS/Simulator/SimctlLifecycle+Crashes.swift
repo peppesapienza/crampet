@@ -119,9 +119,3 @@ extension Array {
     indices.contains(index) ? self[index] : nil
   }
 }
-
-extension URL {
-  fileprivate var modificationDate: Date? {
-    try? resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-  }
-}

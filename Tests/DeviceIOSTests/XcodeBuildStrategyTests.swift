@@ -152,6 +152,40 @@ final class XcodeBuildStrategyTests {
     #expect(runner.commands.count == 2)
   }
 
+  @Test func buildPrunesCheckoutsWhoseRootIsGone() async throws {
+    let runner = Self.fakeXcodebuild()
+    let worktree = folder.appending(path: "worktree", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
+    let strategy = strategy(runner)
+    let removed = try await strategy.build(target, of: project, at: worktree, force: false)
+    let kept = try await strategy.build(target, of: project, at: root, force: false)
+    #expect(FileManager.default.fileExists(atPath: removed.artifact.path))
+
+    try FileManager.default.removeItem(at: worktree)
+    let again = try await strategy.build(target, of: project, at: root, force: false)
+
+    #expect(!FileManager.default.fileExists(atPath: removed.artifact.path))
+    #expect(again.artifact == kept.artifact)
+    #expect(FileManager.default.fileExists(atPath: again.artifact.path))
+    let folder = builds.appending(path: project.rawValue)
+    let left = try FileManager.default.contentsOfDirectory(atPath: folder.path())
+    #expect(left.count == 3, "the DerivedData, lock and root record of the one checkout: \(left)")
+  }
+
+  @Test func failedBuildKeepsOtherCheckoutsAsTheyAre() async throws {
+    let worktree = folder.appending(path: "worktree", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
+    let removed = try await strategy(Self.fakeXcodebuild()).build(
+      target, of: project, at: worktree, force: false)
+    try FileManager.default.removeItem(at: worktree)
+
+    let failing = FakeProcessRunner { _ in .init(exitCode: 65, stderr: "error") }
+    _ = await #expect(throws: CrampetError.self) {
+      try await self.strategy(failing).build(target, of: project, at: root, force: false)
+    }
+    #expect(FileManager.default.fileExists(atPath: removed.artifact.path), "pruned after a build")
+  }
+
   @Test func failedBuildIsBuildFailedWithTheLog() async throws {
     let failing = FakeProcessRunner { _ in
       .init(exitCode: 65, stderr: "error: cannot find 'Sesion' in scope")

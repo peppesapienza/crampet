@@ -278,7 +278,17 @@ the driver, it keeps no cache of its own: Xcode's incremental build decides what
   - No prompt to trust a package's macros and plugins: a CLI build can't answer one.
 - `<dd>` is `~/Library/Application Support/Crampet/builds/<projectId>/<checkout>/`. `<checkout>` is a hash of the
   project root's path, so two worktrees never share Xcode's build database. A `flock` on `<checkout>.lock` serialises
-  builds of one checkout across processes (the app and the CLI).
+  builds of one checkout across processes (the app and the CLI). `<checkout>.root` holds the root's path and is
+  rewritten by every build, so its time is when the checkout was last built.
+- **Pruning.** After a successful build, the project's other checkouts are removed (DerivedData, any
+  `.discarded-*` beside it, `.lock`, `.root`, `.failed.log`) when their recorded root no longer exists (a removed
+  worktree), or when they weren't built for 30 days (`pruneAfter`), by `.root`'s time, or `.lock`'s for a folder with
+  no `.root`.
+  - Never pruned: the checkout just built; one whose lock is held (`withExclusiveLockIfFree`, which holds it while
+    removing, and `withExclusiveLock` re-takes a lock whose file was removed under it); files that aren't a checkout's
+    (a name of 16 hex digits).
+  - The deleting runs on `BlockingWork`. It is best effort: a failure leaves the folder for the next build, and a root
+    on an unmounted volume counts as gone (the cost of a wrong call is one clean build).
 - Measured on the fixture (2026-10-15, Xcode 27.0): about 10 s for a clean build, about 1.2 s for an up-to-date one.
 - `force` builds from clean. It moves `<dd>` aside to `<checkout>.discarded-<uuid>`, which is instant, and deletes it
   while Xcode builds. A real DerivedData can take seconds to delete. The next build also deletes any a crash left
