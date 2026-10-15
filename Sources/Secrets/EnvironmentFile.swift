@@ -126,7 +126,7 @@ public struct EnvironmentFile: Sendable {
     let temporary = folder.appending(path: ".\(url.lastPathComponent).\(UUID().uuidString)")
     do {
       try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-      try ignore(in: folder.deletingLastPathComponent())
+      try Self.ignore(in: folder.deletingLastPathComponent())
       guard
         manager.createFile(
           atPath: temporary.path(percentEncoded: false), contents: Data(text.utf8),
@@ -140,6 +140,9 @@ public struct EnvironmentFile: Sendable {
       else {
         throw CocoaError(.fileWriteUnknown)
       }
+    } catch let error as CrampetError {
+      try? manager.removeItem(at: temporary)
+      throw error
     } catch {
       try? manager.removeItem(at: temporary)
       throw CrampetError(
@@ -152,22 +155,31 @@ public struct EnvironmentFile: Sendable {
   static let ignored = "env/*.env"
 
   /// Adds `env/*.env` to `.crampet/.gitignore`, creating it with the documented `local/` too.
+  /// `crampet init` calls it too, so a project's environment files are ignored from the start.
   ///
   /// - Parameter directory: The project's `.crampet` folder.
-  private func ignore(in directory: URL) throws {
+  /// - Throws: `INTERNAL` when `.gitignore` can't be read or written.
+  public static func ignore(in directory: URL) throws {
     let gitignore = directory.appending(path: ".gitignore")
-    let text = try Self.read(gitignore)
+    let text = try read(gitignore)
     let lines = text?.split(whereSeparator: \.isNewline).map {
       $0.trimmingCharacters(in: .whitespaces)
     }
-    if let lines, lines.contains(Self.ignored) || lines.contains("/\(Self.ignored)") { return }
+    if let lines, lines.contains(ignored) || lines.contains("/\(ignored)") { return }
     let updated =
       if let text {
-        text + (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + "\(Self.ignored)\n"
+        text + (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + "\(ignored)\n"
       } else {
-        "local/\n\(Self.ignored)\n"
+        "local/\n\(ignored)\n"
       }
-    try Data(updated.utf8).write(to: gitignore, options: .atomic)
+    do {
+      try Data(updated.utf8).write(to: gitignore, options: .atomic)
+    } catch {
+      throw CrampetError(
+        code: .internal,
+        message:
+          "Couldn't write \(gitignore.path(percentEncoded: false)): \(error.localizedDescription)")
+    }
   }
 }
 

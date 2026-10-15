@@ -65,7 +65,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `DeviceIOS` | `CrampetDeviceIOS` | `SimctlLifecycle`, `DriverClient` + `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver build/cache/launch/supervision, Xcode tool helpers, `XcodebuildProjectReader` (the Projects `XcodeProjectReader` port: `xcodebuild -list` / `-showBuildSettings`) | Primitives, Projects, Device, Driver, Processes |
 | Adapter | `Agents` | `CrampetAgents` | `AgentBackend`, `ClaudeCodeCLI` (spawns `claude -p`, parses stream-json), role implementations of the Authoring and Healing ports, prompts as resources, output schemas. **Only module that spawns `claude`** | Primitives, Flows, Device, Authoring, Healing, Processes |
 | Adapter | `AgentTools` | `CrampetAgentTools` | MCP device tool server (observe/tap/fill/fill_secret/…), guards (ref validity, dangerous labels, budgets), `InteractionTrace` recording. MCP over HTTP (the SDK's stateless transport) on 127.0.0.1 via `CrampetHTTP`, per-session path and bearer token, served in-process; also stdio for `crampet mcp` | Primitives, Device, Projects, HTTP, MCP SDK |
-| Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), session folders and evidence (`SessionStore`), NDJSON event logs (`EventLog`, §5.2). Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
+| Adapter | `Persistence` | `CrampetPersistence` | `ProjectFolder` (a checkout's `.crampet`: finding it, `crampet.yaml`, creating it), `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), session folders and evidence (`SessionStore`), NDJSON event logs (`EventLog`, §5.2). Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `EnvironmentFile` (an environment's gitignored `.crampet/env/<name>.env`, import), `EnvSecretProvider` (`SECRET_<NAME>`), `ProjectSecrets` (the two chained, implementing `Projects.SecretProvider`), `ProjectVariables` (`${vars.NAME}`: the env var `NAME`, then the file; D39, D40). Linux-buildable | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
 | CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp · env` (only `env` exists so far) | Engine, ArgumentParser |
@@ -270,6 +270,9 @@ In CI, `--artifacts-dir <dir>` redirects session directories into the workspace 
 Rules:
 - Only Engine writes to SQLite, through `Persistence`'s repositories. The app and the CLI are separate processes that may
   write at the same time: the store runs in WAL mode with a busy timeout (D37).
+- A checkout's `.crampet` folder is `ProjectFolder`'s (Persistence): it finds the nearest one, as git finds a
+  repository, with symbolic links resolved so one checkout has one root; reads and creates `crampet.yaml`; and hands
+  out the checkout's `FlowFiles`. `env/` and `.gitignore` are `EnvironmentFile`'s (Secrets).
 - Flow files on disk are the source of truth for flow *content*. `FlowFiles` implements `FlowRepository` on them
   directly, reading them afresh on every load (D31, D32); SQLite only indexes them and is rebuilt on project open.
 - Event logs are the source of truth for session history. `crampet.sqlite` is a rebuildable index of them (D37): every
@@ -304,7 +307,7 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
   by `/`, empty for preconditions.
 - Every column that points at a table of the index is a foreign key (SQLite enforces them). `flow_id` and `session_id`
   aren't: flows are files, and history keeps the results of a flow that was renamed or deleted; a session is a folder
-  (`SessionID` is always a UUID) until Engine's sessions (#12) decide whether they get a table.
+  (`SessionID` is always a UUID) until Engine's run sessions (#13) decide whether they get a table.
 - GRDB begins every write transaction `IMMEDIATE`, so a writer takes the lock before it reads and waits out another
   process's write (busy timeout) instead of failing on a lock upgrade.
 - A finished run is immutable: appending to it or finishing it again is `INVALID_ARGS`, and so is inserting a run whose

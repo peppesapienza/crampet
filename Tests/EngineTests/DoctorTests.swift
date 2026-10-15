@@ -125,7 +125,8 @@ struct DoctorTests {
   }
 
   @Test func engineDescriptionsLeaveTheEnvironmentOut() {
-    let engine = Engine(environment: ["ANTHROPIC_API_KEY": "sk-secret"])
+    let engine = Engine(
+      configuration: EngineConfiguration(environment: ["ANTHROPIC_API_KEY": "sk-secret"]))
     #expect(!"\(engine)".contains("sk-secret"))
     #expect(!String(reflecting: engine).contains("sk-secret"))
   }

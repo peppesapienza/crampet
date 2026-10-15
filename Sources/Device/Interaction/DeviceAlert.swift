@@ -1,3 +1,5 @@
+import CrampetPrimitives
+
 /// An alert-style prompt over the app: a system prompt (a permission request, "Save Password?")
 /// or an alert of the app itself. Its texts come from the app or the system, so they're
 /// untrusted, like any screen text.
@@ -23,5 +25,14 @@ extension DeviceAlert {
     case dismiss
     /// The button with exactly this label.
     case tapButton(String)
+  }
+}
+
+extension DeviceAlert {
+  /// With secrets' values shown as `${secrets.NAME}` in its texts, which are screen text.
+  public func redacting(_ redaction: SecretRedaction) -> DeviceAlert {
+    DeviceAlert(
+      title: title.map(redaction.redacting), message: message.map(redaction.redacting),
+      buttons: buttons.map(redaction.redacting))
   }
 }

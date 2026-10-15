@@ -68,6 +68,15 @@ public struct FlowLibrary: Sendable {
   /// The path of the flow's file under `.crampet/flows/`.
   public func path(of id: FlowID) -> String? { paths[id] }
 
+  /// Every flow's summary, in id order.
+  public var summaries: [FlowSummary] {
+    files.map { path, flow in
+      FlowSummary(
+        id: flow.id, name: flow.name, intent: flow.intent, tags: flow.tags,
+        environments: flow.environments, path: path)
+    }.sorted { $0.id < $1.id }
+  }
+
   /// The flows `--flow … --tag …` pick, in id order: those whose id is one of `ids` or that have
   /// one of `tags`; every flow when both are empty. `selecting(ids:tags:environment:)` then leaves
   /// out those that can't run in the run's environment.

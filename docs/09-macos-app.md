@@ -19,7 +19,7 @@
 apps/macos/
   Crampet.xcodeproj
   Crampet/
-    CrampetApp.swift          composition root: builds EngineConfiguration (project secrets, store path, ClaudeCodeCLI)
+    CrampetApp.swift          composition root: builds the Engine (default EngineConfiguration: store path, process env; D44)
     Features/
       Projects/               welcome, recent projects, open (NSOpenPanel), detection summary, init wizard, doctor
       Author/                 intent → plan → live timeline → review → synthesis diff → verification → save

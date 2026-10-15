@@ -5,8 +5,7 @@ import Foundation
 
 // A project's environments (D39–D41): the names of the variables and secrets each one gives, and
 // its gitignored `.crampet/env/<name>.env`. These use cases return names, never values: values
-// are read only by the runner and `fill_secret` (boundary 7). They touch no actor state, so their
-// file I/O runs off the actor.
+// are read only by the runner and `fill_secret` (boundary 7). Their file I/O runs off the actor.
 
 extension Engine {
   /// Adds the entries of the dotenv file at `file` to the environment's `.crampet/env/<name>.env`,
@@ -14,18 +13,16 @@ extension Engine {
   ///
   /// - Parameters:
   ///   - environment: An environment `crampet.yaml` declares.
-  ///   - project: A folder in the project: its root, or one below it.
+  ///   - project: A project `openProject(at:)` or `initProject(at:config:)` returned.
   /// - Returns: The names imported, as the file writes them (`SECRET_` for a secret).
-  /// - Throws: `INVALID_ARGS` when `project` is in no project, `environment` isn't declared or
-  ///   there's no `file`; `CONFIG_INVALID` when `crampet.yaml` doesn't read, a file isn't dotenv
-  ///   or `file` holds a name the environment doesn't declare (see
-  ///   `EnvironmentFile.importValues(from:)`).
+  /// - Throws: `INVALID_ARGS` when the project's folder no longer holds `.crampet`, `environment`
+  ///   isn't declared or there's no `file`; `CONFIG_INVALID` when a file isn't dotenv or `file`
+  ///   holds a name the environment doesn't declare (see `EnvironmentFile.importValues(from:)`).
   @concurrent
   public nonisolated func importEnvironment(
-    from file: URL, into environment: String, project: URL
+    from file: URL, into environment: String, project: Project
   ) async throws -> [String] {
-    try self.file(of: environment, in: ProjectLocation(containing: project))
-      .importValues(from: file)
+    try self.file(of: environment, in: project).importValues(from: file)
   }
 
   /// The variables and secrets a run in `environment` can use, by name, and where each one's
@@ -33,14 +30,14 @@ extension Engine {
   ///
   /// - Parameters:
   ///   - environment: An environment `crampet.yaml` declares; `nil` for none.
-  ///   - project: A folder in the project: its root, or one below it.
+  ///   - project: A project `openProject(at:)` or `initProject(at:config:)` returned.
   /// - Throws: As `importEnvironment(from:into:project:)`, apart from the file to import.
   @concurrent
-  public nonisolated func values(of environment: String?, project: URL) async throws
+  public nonisolated func values(of environment: String?, project: Project) async throws
     -> [ValueSummary]
   {
-    let location = try ProjectLocation(containing: project)
-    let file = try environment.map { try self.file(of: $0, in: location) }
+    try project.folder.checkExists()
+    let file = try environment.map { try self.file(of: $0, in: project) }
     let secrets = try ProjectSecrets(file: file, environment: self.environment).sources()
       .map { ValueSummary(name: $0, kind: .secret, sources: $1.map(ValueSummary.Source.init)) }
     let variables = try file.map {
@@ -52,12 +49,13 @@ extension Engine {
   }
 
   /// The file of `environment`, which the project's `crampet.yaml` must declare.
-  private nonisolated func file(of environment: String, in location: ProjectLocation) throws
+  private nonisolated func file(of environment: String, in project: Project) throws
     -> EnvironmentFile
   {
-    EnvironmentFile(
-      directory: location.directory, environment: environment,
-      declaration: try location.config().environment(named: environment))
+    try project.folder.checkExists()
+    return EnvironmentFile(
+      directory: project.folder.directory, environment: environment,
+      declaration: try project.config.environment(named: environment))
   }
 }
 

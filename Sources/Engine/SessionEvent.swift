@@ -1,0 +1,188 @@
+import CrampetDevice
+import CrampetExecution
+import CrampetFlows
+import CrampetPersistence
+import CrampetPrimitives
+import Foundation
+
+/// What a session writes to its `events.ndjson`, one per line in `EventLog`'s envelope (D42), and
+/// what `events(session, from:)` streams: the session's history, which its UI state and the index
+/// (D37) are projections of.
+///
+/// Payloads are the log's own types, not the domain's as they are (D46): a domain type can change
+/// without changing the format, durations are whole milliseconds and step paths are `s1/s3`.
+/// Evidence stays in the session's `artifacts/`; the log names its files. Each case encodes as
+/// `{"<case>":{<labels>…}}`, so every associated value has a label:
+///
+/// ```
+/// {"runFlowStarted":{"flowID":"auth.sign-in-open-settings"}}
+/// ```
+///
+/// Run sessions only, for now; authoring and heal events (`planProposed`, `traceAction`,
+/// `healProposed`, `costUpdated`…) are added with those sessions.
+public enum SessionEvent: LoggedEvent, Hashable {
+  /// The session moved to `state`. A terminal state ends it, at the entry's time; `error` is why
+  /// it's `error`.
+  case stateChanged(state: SessionState, error: CrampetError?)
+  /// A run session's run: its id, project and setup (the index's `runs` row), and the canonical
+  /// text (`Flow.yaml`) of every flow its selection can reach, each once, so the version of every
+  /// flow that runs can be rebuilt (D23, D37). The entry's time is when it started.
+  case runStarted(runID: RunID, projectID: ProjectID, setup: Run.Setup, flows: [FlowText])
+  case runFlowStarted(flowID: FlowID)
+  case runStepStarted(path: StepPath, flowID: FlowID, intent: String)
+  case runStepResult(step: StepRecord)
+  /// A file of the session's evidence was written: its path under `artifacts/` (D30).
+  case artifactCreated(path: String)
+  /// A flow's run ended, after the results of its steps. The entry's time is when.
+  case runFlowFinished(result: FlowRecord)
+  case log(level: LogLevel, message: String)
+}
+
+/// Where a session is in its state machine (docs/03-domain-model.md, State machines). Run
+/// sessions' states for now; authoring and heal states come with those sessions.
+public enum SessionState: String, Codable, Sendable, Hashable {
+  case queued
+  case building
+  case preparingDevice
+  case executing
+  case completed
+  case error
+  case cancelled
+
+  /// Whether the session has ended.
+  public var isTerminal: Bool {
+    switch self {
+    case .completed, .error, .cancelled: true
+    case .queued, .building, .preparingDevice, .executing: false
+    }
+  }
+}
+
+extension SessionEvent {
+  /// A flow's canonical text, as a run's flows are logged.
+  public struct FlowText: Codable, Sendable, Hashable {
+    public let id: FlowID
+    /// `Flow.yaml`: two runs ran the same version when their texts are equal (D23).
+    public let text: String
+
+    public init(id: FlowID, text: String) {
+      self.id = id
+      self.text = text
+    }
+
+    public init(_ flow: Flow) {
+      self.init(id: flow.id, text: flow.yaml)
+    }
+  }
+
+  /// What one step did (`StepResult`), without its snapshot and screenshot, which are evidence.
+  public struct StepRecord: Codable, Sendable, Hashable {
+    public let path: StepPath
+    /// The flow the step belongs to.
+    public let flowID: FlowID
+    public let status: StepResult.Status
+    public let durationMs: Int
+    public let warnings: [StepResult.Warning]
+    /// Why it failed or was skipped.
+    public let error: CrampetError?
+
+    public init(
+      path: StepPath, flowID: FlowID, status: StepResult.Status, durationMs: Int,
+      warnings: [StepResult.Warning], error: CrampetError?
+    ) {
+      self.path = path
+      self.flowID = flowID
+      self.status = status
+      self.durationMs = durationMs
+      self.warnings = warnings
+      self.error = error
+    }
+
+    public init(_ step: StepResult) {
+      self.init(
+        path: step.path, flowID: step.flowID, status: step.status,
+        durationMs: step.duration.milliseconds, warnings: step.warnings, error: step.error)
+    }
+  }
+
+  /// How one flow's run ended (`RunResult`); its steps are logged as they finish, and the
+  /// divergence's snapshot, screenshot and crash report are evidence.
+  public struct FlowRecord: Codable, Sendable, Hashable {
+    public let flowID: FlowID
+    public let status: RunResult.Status
+    public let durationMs: Int
+    /// The step it stopped at; `nil` when it passed.
+    public let stoppedAt: StepPath?
+    /// Why it stopped; `nil` when it passed.
+    public let error: CrampetError?
+    /// The app's state when it stopped, when the driver could tell.
+    public let appState: AppState?
+
+    public init(
+      flowID: FlowID, status: RunResult.Status, durationMs: Int, stoppedAt: StepPath?,
+      error: CrampetError?, appState: AppState?
+    ) {
+      self.flowID = flowID
+      self.status = status
+      self.durationMs = durationMs
+      self.stoppedAt = stoppedAt
+      self.error = error
+      self.appState = appState
+    }
+
+    public init(_ result: RunResult) {
+      self.init(
+        flowID: result.flowID, status: result.status, durationMs: result.duration.milliseconds,
+        stoppedAt: result.divergence?.path, error: result.divergence?.error,
+        appState: result.divergence?.appState)
+    }
+  }
+
+  public enum LogLevel: String, Codable, Sendable, Hashable {
+    case debug
+    case info
+    case warning
+    case error
+  }
+}
+
+// MARK: - Redaction (D43, boundary 7)
+
+extension SessionEvent {
+  /// The event with each secret's value shown as `${secrets.NAME}` in its free text: error
+  /// messages and hints, the texts of the alerts a step answered, and log lines. Ids, paths,
+  /// states, a step's intent and a flow's text come from Crampet or the flow files, never from a
+  /// secret's value, and are left alone, so a flow's text stays its version (D23).
+  public func redactingSecrets(_ secrets: [String: String]) -> SessionEvent {
+    let redaction = SecretRedaction(secrets)
+    guard !redaction.isEmpty else { return self }
+    return switch self {
+    case .stateChanged(let state, let error):
+      .stateChanged(state: state, error: error?.redacting(redaction))
+    case .runStepResult(let step):
+      .runStepResult(step: step.redacting(redaction))
+    case .runFlowFinished(let result):
+      .runFlowFinished(result: result.redacting(redaction))
+    case .log(let level, let message):
+      .log(level: level, message: redaction.redacting(message))
+    case .runStarted, .runFlowStarted, .runStepStarted, .artifactCreated:
+      self
+    }
+  }
+}
+
+extension SessionEvent.StepRecord {
+  fileprivate func redacting(_ redaction: SecretRedaction) -> Self {
+    Self(
+      path: path, flowID: flowID, status: status, durationMs: durationMs,
+      warnings: warnings.map { $0.redacting(redaction) }, error: error?.redacting(redaction))
+  }
+}
+
+extension SessionEvent.FlowRecord {
+  fileprivate func redacting(_ redaction: SecretRedaction) -> Self {
+    Self(
+      flowID: flowID, status: status, durationMs: durationMs, stoppedAt: stoppedAt,
+      error: error?.redacting(redaction), appState: appState)
+  }
+}

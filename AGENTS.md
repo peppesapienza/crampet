@@ -20,18 +20,20 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Phase: M0 done (2026-10-05).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
   Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
-  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`FlowFiles`, the
+  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`ProjectFolder`, `FlowFiles`, the
   `crampet.sqlite` index, session folders with run evidence and the NDJSON event log), `Projects` (`ProjectConfig`,
   environments, `ProjectInspector`) and `Secrets` (env vars and the gitignored `.crampet/env/<name>.env`); `Engine`
-  has only the environment use cases so far, and `Authoring` and `Healing` are still empty shells.
+  has the project and environment use cases so far, and `Authoring` and `Healing` are still empty shells.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
     D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's hand-written
     flows (`fixtures/sample-ios-app/.crampet/flows/`, #20) use every M1 action, starting with spike S5's journey
     (`auth/sign-in-open-settings.flow.yaml`); `FixtureFlowsE2ETests` runs each once on a simulator.
   - `Projects` reads and writes `crampet.yaml` (`ProjectConfig`, #5) through the shared `YAML` module (ADR-0013);
     `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
-  - `Engine` has its first use cases, an environment's variables and secrets, and the CLI its first command,
-    `crampet env import|list` (#79, #6; D39–D41); `EngineConfiguration` and the project use cases come with #12.
+  - `Engine` is built from an `EngineConfiguration` (store folder, process env; D44). It has the project use cases
+    (`openProject`, `initProject`, `inspect`, `flows`, `flow`), which take the opened `Project`, one checkout (D45),
+    and an environment's variables and secrets; the CLI has `crampet env import|list` (#79, #6, #12). `SessionEvent`
+    is what a session's `events.ndjson` holds (D46).
   - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver build, `claude` and the agents'
     sign-in (a real request); only failures runs need exit 2.
   - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids

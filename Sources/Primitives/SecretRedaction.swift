@@ -47,3 +47,12 @@ extension String {
     SecretRedaction(secrets).redacting(self)
   }
 }
+
+extension CrampetError {
+  /// With secrets' values shown as `${secrets.NAME}` in its message and hint, which can quote
+  /// what was typed or shown.
+  public func redacting(_ redaction: SecretRedaction) -> CrampetError {
+    CrampetError(
+      code: code, message: redaction.redacting(message), hint: hint.map(redaction.redacting))
+  }
+}
