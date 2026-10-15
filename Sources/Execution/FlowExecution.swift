@@ -290,8 +290,10 @@ final class FlowExecution {
     guard let after = try await answer(alert, warnings: &warnings) else {
       throw CrampetError(
         code: .targetNotFound,
-        message: "A prompt is in the way: \(alert.title.map { "\"\($0)\"" } ?? "untitled") "
-          + "with buttons \(alert.buttons.map { "\"\($0)\"" }.joined(separator: ", "))",
+        message: """
+          A prompt is in the way: \(alert.title.map { "\"\($0)\"" } ?? "untitled") \
+          with buttons \(alert.buttons.map { "\"\($0)\"" }.joined(separator: ", "))
+          """,
         hint: "Answer it with a handleAlert step, or list it under interruptions in crampet.yaml")
     }
     return after
@@ -339,8 +341,10 @@ final class FlowExecution {
     }
     throw CrampetError(
       code: .assertionFailed,
-      message: "\(assertion.selector) shows \(node.shownText.map { "\"\($0)\"" } ?? "no text"), "
-        + "not \(assertion.expected) (after \(timeout))")
+      message: """
+        \(assertion.selector) shows \(node.shownText.map { "\"\($0)\"" } ?? "no text"), \
+        not \(assertion.expected) (after \(timeout))
+        """)
   }
 
   /// Scrolls until `scroll`'s target is on screen (D27), at most `maxScrolls` times; stops early
@@ -376,8 +380,10 @@ final class FlowExecution {
         }
         throw CrampetError(
           code: .targetNotFound,
-          message: "\(scroll.target.selector) isn't on screen, and scrolling \(scroll.direction) "
-            + "reached the end after \(scrolls) scroll\(scrolls == 1 ? "" : "s")")
+          message: """
+            \(scroll.target.selector) isn't on screen, and scrolling \(scroll.direction) \
+            reached the end after \(scrolls) scroll\(scrolls == 1 ? "" : "s")
+            """)
       }
       snapshot = report.snapshot
     }

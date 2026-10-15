@@ -56,8 +56,10 @@ struct VariablesTests {
       let error = error as? CrampetError
       return error?.code == .invalidArguments
         && error?.message
-          == "No values for ${vars.API_HOST} (`pay.card` preconditions), "
-          + "${vars.EMAIL} (`auth.login` step s1)"
+          == """
+          No values for ${vars.API_HOST} (`pay.card` preconditions), \
+          ${vars.EMAIL} (`auth.login` step s1)
+          """
         && error?.hint?.contains(".crampet/env/<name>.env") == true
     }
     // `pay.card` passes NAME to `auth.login`, so only a direct run of `auth.login` needs it.

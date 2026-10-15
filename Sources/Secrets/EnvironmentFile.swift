@@ -95,9 +95,10 @@ public struct EnvironmentFile: Sendable {
       let list = isSecret ? "secrets" : "vars"
       throw CrampetError(
         code: .configInvalid,
-        message:
-          "\(source):\(entry.line + 1): \(entry.name) isn't one of `\(self.name)`'s \(list) in "
-          + "crampet.yaml",
+        message: """
+          \(source):\(entry.line + 1): \(entry.name) isn't one of `\(self.name)`'s \(list) in \
+          crampet.yaml
+          """,
         hint: "Add \(name) to `environments.\(self.name).\(list)`, or remove the line")
     }
     return contents
