@@ -1,18 +1,21 @@
 name: Commits
 
 # Branch commits land on main as written (PRs are rebase-merged), so each one is checked.
-# Unlike ci.yml there is no paths-ignore: a docs-only PR has commits too, and a required check
-# that is skipped never reports.
+# Disabled while the runner credits are exhausted: it only runs when started by hand from the
+# Actions tab, on the commits the chosen branch has beyond main (use `scripts/check-commit-range.sh
+# origin/main` locally meanwhile). To re-enable, restore the triggers below, drop `workflow_dispatch`
+# and restore the PR event's base and head in the step's env.
 on:
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+  # pull_request:
+  #   branches: [main]
 
 permissions:
   contents: read
   issues: read
 
 concurrency:
-  group: commits-${{ github.event.pull_request.number }}
+  group: commits-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,15 +24,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # The PR's own commits, not the synthetic merge commit the event checks out by default.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
       - name: Check conventional commits and linked issues
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: origin/main
+          HEAD: ${{ github.sha }}
         run: scripts/check-commit-range.sh --check-issues "$BASE" "$HEAD"
