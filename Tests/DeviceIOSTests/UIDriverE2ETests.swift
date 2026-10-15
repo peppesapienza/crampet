@@ -146,8 +146,10 @@ extension E2E {
     /// SpringBoard alerts: `springBoardAlert`; the app's own alerts: `DeviceIOSE2ETests`.
     @Test(.timeLimit(.minutes(30)))
     func systemAlert() async throws {
+      // A Runner run before this one may have prevented the OS's prompts on the device (D28).
       try await withFixture(
-        arguments: ["-crampetTestMode", "-crampetDisableAnimations"], reinstall: true
+        arguments: ["-crampetTestMode", "-crampetDisableAnimations"], reinstall: true,
+        settings: DeviceSettings(preventsSystemPrompts: false)
       ) { driver in
         #expect(try await driver.alert(in: E2E.appID, timeout: .zero) == nil)
 
@@ -256,15 +258,17 @@ extension E2E {
     typealias Target = ElementTarget
     typealias Query = CrampetDevice.ElementQuery
 
-    /// Boots the device, installs (with `reinstall`, first uninstalls) and launches the fixture app,
-    /// starts the driver, waits for the app to be in the foreground, and runs `body`.
+    /// Boots the device, applies `settings`, installs (with `reinstall`, first uninstalls) and
+    /// launches the fixture app, starts the driver, waits for the app to be in the foreground, and
+    /// runs `body`.
     func withFixture(
-      arguments: [String], reinstall: Bool = false, test: String = #function,
-      _ body: (XCUITestUIDriver) async throws -> Void
+      arguments: [String], reinstall: Bool = false, settings: DeviceSettings? = nil,
+      test: String = #function, _ body: (XCUITestUIDriver) async throws -> Void
     ) async throws {
       let runner = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: runner)
       let device = try await lifecycle.boot(E2E.device)
+      if let settings { try await lifecycle.prepare(device, settings: settings) }
       let product = try await E2E.driverBuild(runner: runner).build()
       if reinstall { try? await lifecycle.uninstall(E2E.appID, on: device) }
       try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
