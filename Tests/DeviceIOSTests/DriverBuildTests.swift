@@ -43,10 +43,8 @@ final class DriverBuildTests {
       guard exitCode == 0 else {
         return .init(exitCode: exitCode, stderr: "error: Build input file cannot be found")
       }
-      let arguments = command.arguments
-      let derivedData = try #require(
-        arguments.firstIndex(of: "-derivedDataPath").map { arguments[$0 + 1] })
-      let products = URL(filePath: derivedData).appending(path: "Build/Products")
+      let products = URL(filePath: try command.argument(after: "-derivedDataPath"))
+        .appending(path: "Build/Products")
       try FileManager.default.createDirectory(
         at: products.appending(path: "Debug-iphonesimulator"), withIntermediateDirectories: true)
       try Data().write(

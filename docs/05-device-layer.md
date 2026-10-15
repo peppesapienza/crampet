@@ -267,6 +267,32 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
    dies; `stop()` sends `/v1/shutdown`, then escalates SIGINT → SIGTERM → SIGKILL. Restart on crash or health failure
    (`restart()`), with the restart recorded as an `environment` event (Engine, later).
 
+### The app under test
+`XcodeBuildStrategy` (`DeviceIOS/Build`, the `BuildStrategy` port of Projects) builds the project's iOS target. Unlike
+the driver, it keeps no cache of its own: Xcode's incremental build decides what changed (D47).
+- `xcodebuild build -quiet -project|-workspace <root>/… -scheme S -configuration C
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath <dd> -skipMacroValidation
+  -skipPackagePluginValidation ARCHS=<this Mac's arch> CODE_SIGNING_ALLOWED=NO`.
+  - One architecture: a generic destination builds both otherwise, at nearly twice the time.
+  - No signing, which the simulator doesn't need and CI can't provide.
+  - No prompt to trust a package's macros and plugins: a CLI build can't answer one.
+- `<dd>` is `~/Library/Application Support/Crampet/builds/<projectId>/<checkout>/`. `<checkout>` is a hash of the
+  project root's path, so two worktrees never share Xcode's build database. A `flock` on `<checkout>.lock` serialises
+  builds of one checkout across processes (the app and the CLI).
+- Measured on the fixture (2026-10-15, Xcode 27.0): about 10 s for a clean build, about 1.2 s for an up-to-date one.
+- `force` builds from clean. It moves `<dd>` aside to `<checkout>.discarded-<uuid>`, which is instant, and deletes it
+  while Xcode builds. A real DerivedData can take seconds to delete. The next build also deletes any a crash left
+  behind.
+- Deleting a DerivedData and hashing the app run on a queue of their own (`BlockingWork`), not on Swift's cooperative
+  pool. That pool has one thread per core, so blocking work there would stall the app's other tasks.
+- The `.app` is the one in `Build/Products/<configuration>-iphonesimulator/` with the target's bundle id. If none
+  matches, that's `BUILD_FAILED` naming the apps it did build.
+- A failed build writes its output to `<checkout>.failed.log` and throws `BUILD_FAILED` with that path, like
+  `DriverBuild`. No usable Xcode is `TOOLCHAIN_MISSING`.
+- `Build.fingerprint` is SHA-256 over every file in the `.app` (16 hex digits). A run records it, so two runs show
+  whether the app under test changed. It covers the whole bundle because a Debug build's code is in
+  `<App>.debug.dylib`, not the executable.
+
 ### DeviceIOS layout
 One module, colocated by concern:
 ```
@@ -277,7 +303,7 @@ Sources/DeviceIOS/
                   XCUITestUIDriver (the UIDriver port, since S5)
   Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
                   `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
-  Build/          XcodeBuildStrategy (Projects.BuildStrategy) — later
+  Build/          XcodeBuildStrategy (Projects.BuildStrategy): builds the app under test (below)
 ```
 
 ### API

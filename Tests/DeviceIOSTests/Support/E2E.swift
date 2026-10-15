@@ -1,5 +1,7 @@
 import CrampetDevice
+import CrampetPrimitives
 import CrampetProcesses
+import CrampetProjects
 import Foundation
 import Testing
 
@@ -32,19 +34,21 @@ enum E2E {
   static let output = repo.appending(path: ".build/e2e", directoryHint: .isDirectory)
   static let appID = "dev.crampet.fixtures.sampleapp"
 
-  /// An incremental `xcodebuild build` of the fixture app (quick when nothing changed).
-  static func fixtureApp(device: DeviceID, runner: ProcessRunner) async throws -> URL {
-    let derivedData = output.appending(path: "dd-fixture")
-    _ = try await runner.run(
-      .xcrun([
-        "xcodebuild", "build", "-quiet",
-        "-project", repo.appending(path: "fixtures/sample-ios-app/SampleApp.xcodeproj").path,
-        "-scheme", "SampleApp",
-        "-destination", "id=\(device.rawValue)",
-        "-derivedDataPath", derivedData.path,
-      ]),
-      timeout: .seconds(900))
-    return derivedData.appending(path: "Build/Products/Debug-iphonesimulator/SampleApp.app")
+  static let fixture = repo.appending(path: "fixtures/sample-ios-app", directoryHint: .isDirectory)
+
+  /// Builds the target the fixture's `crampet.yaml` names, as `crampet build` would, into
+  /// `.build/e2e/builds` (incremental: quick when nothing changed).
+  static func fixtureBuild(runner: ProcessRunner) async throws -> Build {
+    let config = try ProjectConfig(
+      yaml: String(contentsOf: fixture.appending(path: ".crampet/crampet.yaml"), encoding: .utf8))
+    let target = try #require(config.targets.ios)
+    let strategy = XcodeBuildStrategy(buildsRoot: output.appending(path: "builds"), runner: runner)
+    return try await strategy.build(.ios(target), of: config.id, at: fixture, force: false)
+  }
+
+  /// The fixture app's `.app`, built by `fixtureBuild`.
+  static func fixtureApp(runner: ProcessRunner) async throws -> URL {
+    try await fixtureBuild(runner: runner).artifact
   }
 }
 

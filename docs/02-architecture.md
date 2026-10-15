@@ -252,7 +252,7 @@ sequenceDiagram
 ~/Library/Application Support/Crampet/
   crampet.sqlite                          # index: projects, runs, results, flow versions (§5.1); later proposals, costs
   drivers/ios/<xcode-build>/<runtime>/    # built CrampetDriver products (.xctestrun) cache
-  builds/<projectId>/                     # app build cache (keyed by source fingerprint)
+  builds/<projectId>/<checkout>/          # the app's DerivedData, kept per checkout for incremental builds (D47)
   projects/<projectId>/sessions/<sessionId>/
     events.ndjson                         # append-only event log (source of truth for the session)
     trace.json
@@ -290,7 +290,7 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
 |---|---|---|
 | `projects` | a project this machine has opened (D36) | `id` (`ProjectID`, from `crampet.yaml`), `root` (last seen), `seen_at` |
 | `flow_snapshots` | a distinct canonical flow text (D23) | `id` (`FlowSnapshotID`: the version), `text`, `text_key` (FNV-1a of the text: only narrows the lookup, texts are compared whole); the `flow_snapshot_once` trigger refuses a text that's already stored |
-| `runs` | a run (`Run`) | `id` (`RunID`), `project_id`, `session_id` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `started_at`, `finished_at`; the setup: `platform`, `device_name`, `os_name`, `os_version`, `locale`, `build` (source fingerprint), `git_commit` and `git_dirty` (both or neither), `started_by` (`cli`, `app`, `ci`), `environment`, `heal_mode` (`off`, `propose`, `auto`) |
+| `runs` | a run (`Run`) | `id` (`RunID`), `project_id`, `session_id` (its folder under `sessions/`), `status` (`running`, `completed`, `error`, `cancelled`), `started_at`, `finished_at`; the setup: `platform`, `device_name`, `os_name`, `os_version`, `locale`, `build` (the app's fingerprint, D47), `git_commit` and `git_dirty` (both or neither), `started_by` (`cli`, `app`, `ci`), `environment`, `heal_mode` (`off`, `propose`, `auto`) |
 | `run_results` | one flow's result in a run | `run_id`, `position` (order in the run), `flow_id`, `flow_snapshot_id` (the version that ran), `status`, `duration_ms`, `finished_at`, `stopped_at` (step path), `error_code`, `error_message`, `error_hint` |
 | `called_flows` | a flow the result called with `runFlow` | `run_result_id`, `flow_id`, `flow_snapshot_id` |
 | `step_results` | one step of a result | `run_result_id`, `position`, `path`, `flow_id`, `status`, `duration_ms`, `warnings` (JSON), `error_code`, `error_message`, `error_hint` |

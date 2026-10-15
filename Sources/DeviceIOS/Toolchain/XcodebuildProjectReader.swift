@@ -43,14 +43,7 @@ public struct XcodebuildProjectReader: XcodeProjectReader {
   private func xcodebuild<Output: Decodable>(
     _ arguments: [String], as _: Output.Type, for subject: String
   ) async throws -> Output {
-    let output: Data
-    do {
-      output = try await runner.run(.xcrun(["xcodebuild"] + arguments), timeout: timeout).stdout
-    } catch let error as CrampetError
-      where error.code == .processFailed && error.message.isMissingXcode
-    {
-      throw CrampetError.toolchainMissing(error.message)
-    }
+    let output = try await runner.xcodebuild(arguments, timeout: timeout).stdout
     guard let decoded = try? JSONDecoder().decode(Output.self, from: output) else {
       throw CrampetError(
         code: .processFailed,
@@ -107,14 +100,5 @@ extension XcodeApp {
       let configuration = settings.configuration, !configuration.isEmpty
     else { return nil }
     self.init(target: entry.target, bundleID: bundleID, configuration: configuration)
-  }
-}
-
-extension String {
-  /// Whether a failed `xcrun xcodebuild` says there's no usable Xcode (only the Command Line Tools,
-  /// or none).
-  fileprivate var isMissingXcode: Bool {
-    contains("requires Xcode") || contains("unable to find utility")
-      || contains("active developer directory")
   }
 }

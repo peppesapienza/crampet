@@ -41,6 +41,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - Repo hygiene: CI (`ci.yml`, run by hand for now: the macOS runner credits ran out) and commit checks
     (`commits.yml`, the `commit-msg` hook) are in place (#1, #81, #82); making them required checks on `main` is the
     owner's repo setting (rest of #82).
+  - The `BuildStrategy` port (#8) builds a target: `XcodeBuildStrategy` in `DeviceIOS` runs Xcode's incremental build
+    in a DerivedData kept per checkout, with no cache of its own; a build's fingerprint is a hash of the app (D47).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.

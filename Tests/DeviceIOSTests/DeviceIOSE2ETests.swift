@@ -35,7 +35,7 @@ extension E2E {
         """)
 
       start = clock.now
-      let app = try await E2E.fixtureApp(device: device, runner: runner)
+      let app = try await E2E.fixtureApp(runner: runner)
       try await lifecycle.install(app, on: device)
       try await lifecycle.launch(
         E2E.appID, on: device, arguments: ["-crampetSkipLogin"], environment: [:])
@@ -82,7 +82,7 @@ extension E2E {
       let device = try await lifecycle.boot(E2E.device)
       let product = try await E2E.driverBuild(runner: runner).build()
       try? await lifecycle.uninstall(E2E.appID, on: device)
-      try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
+      try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
 
       // Settings: read back through simctl itself.
       try await lifecycle.prepare(device, settings: .standard)
@@ -153,7 +153,7 @@ extension E2E {
       let lifecycle = SimctlLifecycle(runner: runner)
       let device = try await lifecycle.boot(E2E.device)
       let product = try await E2E.driverBuild(runner: runner).build()
-      try await lifecycle.install(E2E.fixtureApp(device: device, runner: runner), on: device)
+      try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
       try await lifecycle.launch(
         E2E.appID, on: device, arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"],
         environment: [:])
