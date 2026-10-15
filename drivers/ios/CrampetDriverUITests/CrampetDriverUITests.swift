@@ -137,7 +137,7 @@ final class Driver {
       return EmptyPayload()
     }
     router.handle(.hideKeyboard) { payload throws(DriverError) in
-      try system.hideKeyboard(payload)
+      try await system.hideKeyboard(payload)
       return EmptyPayload()
     }
     router.handle(.screenshot) { _ in

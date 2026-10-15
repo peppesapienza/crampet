@@ -13,12 +13,14 @@ struct OTPView: View {
 
   @State private var code = ""
   @State private var showError = false
+  @FocusState private var isCodeFocused: Bool
 
   var body: some View {
     VStack(spacing: 16) {
       TextField("Code", text: $code)
         .keyboardType(.numberPad)
         .textFieldStyle(.roundedBorder)
+        .focused($isCodeFocused)
         .accessibilityIdentifier("otp.code")
       if showError {
         Text("Invalid code")
@@ -37,5 +39,14 @@ struct OTPView: View {
     }
     .padding()
     .navigationTitle("Verification")
+    .toolbar {
+      // The number pad has no return key: "Done" above it is the only way to hide it.
+      ToolbarItemGroup(placement: .keyboard) {
+        Spacer()
+        Button("Done") {
+          isCodeFocused = false
+        }
+      }
+    }
   }
 }
