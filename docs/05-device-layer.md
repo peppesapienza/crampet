@@ -251,7 +251,9 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
      place atomically. Package clones are shared across keys in `SourcePackages/`.
    - Cold build: 18–23 s measured (2026-09-30, Xcode 27.0). The first build also clones the root package's
      dependencies (~550 MB, all of them, though the driver only needs `Driver`). Sources ship inside the app
-     bundle / CLI install; prebuilt products are a later optimisation.
+     bundle / CLI install; prebuilt products are a later optimisation. Until O1 (#14) decides how an installed
+     CLI finds them, `DriverBuild.defaultSourceRoot()` is the Crampet checkout the module was compiled in (`swift run
+     crampet`), and the one place that changes. `crampet doctor` builds the driver this way.
 2. Per device session, `DriverProcess` picks a free loopback port and a random token and runs
    `xcodebuild test-without-building -xctestrun <file> -destination id=<udid>
    -only-testing:CrampetDriverUITests/CrampetDriverUITests/testServe` as a supervised child, with

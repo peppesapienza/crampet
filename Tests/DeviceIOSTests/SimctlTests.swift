@@ -156,6 +156,21 @@ struct SimctlTests {
     #expect(devices.count(where: \.isAvailable) == 3)
   }
 
+  @Test func availableSkipsUnavailableDevices() async throws {
+    let devices = try await SimctlLifecycle(runner: Self.listingRunner()).available()
+    #expect(devices.count == 3)
+    #expect(devices.allSatisfy { $0.isAvailable })
+  }
+
+  @Test func noAvailableDeviceSaysHowToGetOne() async throws {
+    let runner = FakeProcessRunner { _ in .init(stdout: #"{"devices":{}}"#) }
+    let error = await #expect(throws: CrampetError.self) {
+      try await SimctlLifecycle(runner: runner).available()
+    }
+    #expect(error?.code == .deviceNotFound)
+    #expect(error?.hint == "Install an iOS runtime in Xcode › Settings › Components.")
+  }
+
   @Test func bootPrefersTheBootedDeviceAndOnlyWaits() async throws {
     let runner = Self.listingRunner()
     let id = try await SimctlLifecycle(runner: runner).boot(

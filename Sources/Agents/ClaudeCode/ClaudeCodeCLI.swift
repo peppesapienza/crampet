@@ -146,7 +146,7 @@ public struct ClaudeCodeCLI: Sendable {
   ///
   /// - Throws: `CancellationError` instead when the task was cancelled, since that's why `error`
   ///   happened.
-  private func unavailable(_ error: any Error, _ action: String, hint: String) throws
+  func unavailable(_ error: any Error, _ action: String, hint: String) throws
     -> CrampetError
   {
     try Task.checkCancellation()

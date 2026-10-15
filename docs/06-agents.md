@@ -122,7 +122,10 @@ claude --bare -p "<role input rendered from template>" \
   `CLAUDE_CONFIG_DIR=<Crampet's dir> claude auth login` (Anthropic's flow; Claude Code keeps the token in its own
   Keychain entry, and Crampet never sees it). `--bare` never reads OAuth, so those turns drop it and rely on Crampet's
   `CLAUDE_CONFIG_DIR`, `--strict-mcp-config` and `--tools ""` for isolation. `ClaudeCodeCLI.loginStatus()` reads
-  `claude auth status`. Crampet never offers its own Claude sign-in or stores Claude tokens.
+  `claude auth status`. A run uses `.apiKey` when `ANTHROPIC_API_KEY` is set, else `.claudeLogin`
+(`ClaudeCodeCLI.Configuration(environment:)`, which also finds `claude`). `ClaudeCodeCLI.checkAuthentication()` sends one real, minimal request with it, for
+`doctor` ([08 §4](08-interfaces.md#4-cli-crampet)), and says what to do when it fails: sign in again, or check the
+key. Crampet never offers its own Claude sign-in or stores Claude tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
 
 `AgentBackend` keeps the door open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a

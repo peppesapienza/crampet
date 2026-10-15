@@ -157,7 +157,8 @@ let package = Package(
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
     .moduleTests("Projects", dependencies: [.primitives, .projects]),
     .moduleTests(
-      "Engine", dependencies: [.primitives, .projects, .device, .execution, .engine]),
+      "Engine",
+      dependencies: [.primitives, .projects, .device, .execution, .deviceIOS, .agents, .engine]),
     .moduleTests(
       "Execution", dependencies: [.primitives, .flows, .device, .execution, .projects, .secrets]),
     .moduleTests("Secrets", dependencies: [.primitives, .projects, .secrets]),

@@ -31,6 +31,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
   - `Engine` has its first use cases, an environment's variables and secrets, and the CLI its first command,
     `crampet env import|list` (#79, #6); `EngineConfiguration` and the project use cases come with #12.
+  - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver build, `claude` and the agents'
+    sign-in (a real request); only failures runs need exit 2.
   - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
     through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
