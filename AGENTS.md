@@ -21,8 +21,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
   Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
   `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`FlowFiles`, the
-  `crampet.sqlite` index, session folders with run evidence and the NDJSON event log) and `Projects` (`ProjectConfig`,
-  `ProjectInspector`); the other modules are still empty shells.
+  `crampet.sqlite` index, session folders with run evidence and the NDJSON event log), `Projects` (`ProjectConfig`,
+  environments, `ProjectInspector`) and `Secrets` (env vars and the gitignored `.crampet/env/<name>.env`); `Engine`
+  has only the environment use cases so far, and `Authoring` and `Healing` are still empty shells.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
     D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's hand-written
     flows (`fixtures/sample-ios-app/.crampet/flows/`, #20) use every M1 action, starting with spike S5's journey
@@ -30,11 +31,16 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - `Projects` reads and writes `crampet.yaml` (`ProjectConfig`, #5) through the shared `YAML` module (ADR-0013);
     `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
   - `Engine` has its first use cases, an environment's variables and secrets, and the CLI its first command,
-    `crampet env import|list` (#79, #6); `EngineConfiguration` and the project use cases come with #12.
+    `crampet env import|list` (#79, #6; D39–D41); `EngineConfiguration` and the project use cases come with #12.
   - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver build, `claude` and the agents'
     sign-in (a real request); only failures runs need exit 2.
   - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
     through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
+  - `Device` has element fingerprints (`ElementFingerprint`, #4, D33); `Primitives` has the one secret redactor
+    (`SecretRedaction`, #96, boundary 7).
+  - Repo hygiene: CI (`ci.yml`, run by hand for now: the macOS runner credits ran out) and commit checks
+    (`commits.yml`, the `commit-msg` hook) are in place (#1, #81, #82); making them required checks on `main` is the
+    owner's repo setting (rest of #82).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
@@ -44,7 +50,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - Next step: the rest of milestone **M1**. Work is tracked as GitHub issues, not in the docs: pick from the
   [M1 milestone](https://github.com/peppesapienza/crampet/milestone/1) or the "Ready" column of the
   [project board](https://github.com/users/peppesapienza/projects/3) (`gh issue list --milestone "M1 — Core skeleton, deterministic runner, CLI"`).
-  Exit: hand-written fixture flows run green 20/20 from the CLI.
+  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: `BuildStrategy` (#8), the Engine
+  façade and run sessions (#12, #13), the CLI's `init`/`inspect`, `build` and `run` (#16–#18), the O1
+  decision (#14), the driver's typing and keyboard issues (#88, #91) and the exit check (#21).
 - Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
   issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
   and ADRs.
@@ -222,8 +230,8 @@ swift format lint -r --strict Package.swift Sources Tests apps/macos/Crampet dri
 
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).
 
-CI (`.github/workflows/ci.yml`, on PRs and pushes to `main`, skipped for docs-only changes) runs the macOS commands above on
-the `xcode-27` runner. E2E tests and the Linux checks below are not run in CI. A second workflow, `commits.yml`, checks
+CI (`.github/workflows/ci.yml`, triggered by hand while the `xcode-27` runner's credits are out; its PR and `main` triggers
+are commented in place, and skip docs-only changes) runs the macOS commands above on that runner. E2E tests and the Linux checks below are not run in CI. A second workflow, `commits.yml`, checks
 commit messages on every PR, docs-only ones included.
 
 Boundary 10 (Linux-buildable modules) is enforced by two scripts you run yourself before touching a domain module's imports

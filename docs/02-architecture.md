@@ -68,11 +68,13 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `Persistence` | `CrampetPersistence` | `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), session folders and evidence (`SessionStore`), NDJSON event logs (`EventLog`, §5.2). Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `EnvironmentFile` (an environment's gitignored `.crampet/env/<name>.env`, import), `EnvSecretProvider` (`SECRET_<NAME>`), `ProjectSecrets` (the two chained, implementing `Projects.SecretProvider`), `ProjectVariables` (`${vars.NAME}`: the env var `NAME`, then the file; D39, D40). Linux-buildable | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncStream<SessionEvent>`), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
-| CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp` | Engine, ArgumentParser |
+| CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp · env` (only `env` exists so far) | Engine, ArgumentParser |
 | App | `apps/macos` | — | SwiftUI views over `Engine` | Engine, Primitives |
 
-Products: libraries `CrampetEngine`, `CrampetPrimitives`, `CrampetFlows`, `CrampetExecution`, `CrampetAuthoring`,
-`CrampetHealing`, `CrampetProjects`, `CrampetDevice`, `CrampetDriver`, plus the `crampet` executable. The macOS
+Products: a library per module except `Persistence` and `Secrets`, which only `Engine` links so far (`CrampetEngine`,
+`CrampetPrimitives`, `CrampetYAML`, `CrampetProcesses`, `CrampetHTTP`, `CrampetFlows`, `CrampetExecution`,
+`CrampetAuthoring`, `CrampetHealing`, `CrampetProjects`, `CrampetDevice`, `CrampetDeviceIOS`, `CrampetDriver`,
+`CrampetAgents`, `CrampetAgentTools`), plus the `crampet` executable. The macOS
 app links `CrampetEngine` and `CrampetPrimitives` for now. Tests live in `Tests/<Folder>Tests` (target
 `Crampet<Folder>Tests`). Fakes that several test targets share live in a non-product target
 `Tests/<Folder>TestSupport` (target `Crampet<Folder>TestSupport`, `package` access), e.g. `DeviceTestSupport`'s
