@@ -23,8 +23,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`FlowFiles`, the
   `crampet.sqlite` index, session folders with run evidence and the NDJSON event log) and `Projects` (`ProjectConfig`); the other modules are still empty shells.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
-    D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's first flow,
-    `fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml`, is spike S5's journey.
+    D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's hand-written
+    flows (`fixtures/sample-ios-app/.crampet/flows/`, #20) use every M1 action, starting with spike S5's journey
+    (`auth/sign-in-open-settings.flow.yaml`); `FixtureFlowsE2ETests` runs each once on a simulator.
   - `Projects` reads and writes `crampet.yaml` (`ProjectConfig`, #5) through the shared `YAML` module (ADR-0013);
     `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
   - `Engine` has its first use cases, a project's secrets, and the CLI its first command, `crampet secrets import|list`
