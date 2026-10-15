@@ -371,6 +371,9 @@ final class FlowExecution {
       let report = try await session.scroll(DeviceSession.ScrollDirection(scroll.direction))
       scrolls += 1
       guard report.changed else {
+        if case .ambiguous = shown {
+          throw shown.miss(scroll.target.selector, onScreen: true, afterScrolls: scrolls)
+        }
         throw CrampetError(
           code: .targetNotFound,
           message: "\(scroll.target.selector) isn't on screen, and scrolling \(scroll.direction) "

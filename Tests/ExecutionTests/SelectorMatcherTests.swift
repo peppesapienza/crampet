@@ -83,6 +83,73 @@ struct SelectorMatcherTests {
     #expect(try ref(of: ElementSelector(text: "Cancel"), in: screen) == "e5")
   }
 
+  @Test func countsATextThatRepeatsItsParentOnce() throws {
+    // A NavigationLink row: SwiftUI puts the button's title inside it as a static text.
+    let row = "Single-use card"
+    let screen = Screen(
+      N(
+        .list, identifier: "pay.list",
+        children: [
+          N(
+            .cell,
+            children: [
+              N(.button, label: row, children: [N(.staticText, label: row, text: row)])
+            ])
+        ]))
+    #expect(
+      try ref(of: ElementSelector(label: .equals(Template(literal: row))), in: screen) == "e4")
+    let button = try ElementSelector(role: .button, label: .equals(Template(literal: row)))
+    #expect(try ref(of: button, in: screen) == "e4")
+    // A selector the button doesn't match still finds the text.
+    let text = try ElementSelector(role: .staticText, label: .equals(Template(literal: row)))
+    #expect(try ref(of: text, in: screen) == "e5")
+    #expect(try ref(of: ElementSelector(text: .equals(Template(literal: row))), in: screen) == "e5")
+    // Relations still see the text (D24).
+    let containing = try ElementSelector(
+      role: .button, relations: [.containsChild: .init(label: .equals(Template(literal: row)))])
+    #expect(try ref(of: containing, in: screen) == "e4")
+    let inACell = try ElementSelector(
+      label: .equals(Template(literal: row)), relations: [.childOf: .init(role: .cell)])
+    #expect(try ref(of: inACell, in: screen) == "e4")
+    // An index counts what a user sees.
+    let first = try ElementSelector(label: .equals(Template(literal: row)), index: 0)
+    #expect(try ref(of: first, in: screen) == "e4")
+    let second = try ElementSelector(label: .equals(Template(literal: row)), index: 1)
+    #expect(try match(second, in: screen) == .none)
+  }
+
+  @Test func echoesOfSeveralElementsLeaveThemAmbiguous() throws {
+    let screen = Screen(
+      N(.cell, children: [N(.button, label: "Card", children: [N(.staticText, label: "Card")])]),
+      N(.cell, children: [N(.button, label: "Card", children: [N(.staticText, label: "Card")])]))
+    #expect(try refs(of: ElementSelector(label: "Card"), in: screen) == ["e3", "e6"])
+  }
+
+  @Test func aTextWithItsOwnIdentifierIsNotAnEcho() throws {
+    let screen = Screen(
+      N(
+        .button, label: "Done",
+        children: [N(.staticText, identifier: "done.text", label: "Done")]))
+    #expect(try refs(of: ElementSelector(label: "Done"), in: screen) == ["e2", "e3"])
+  }
+
+  @Test func anEchoInsideATwinCountsAsTheOuterOne() throws {
+    let screen = Screen(
+      N(
+        .alert, label: "Delete card?",
+        children: [
+          N(
+            .button, identifier: "suc.deleteCancel", label: "Cancel",
+            children: [
+              N(
+                .button, identifier: "suc.deleteCancel", label: "Cancel",
+                children: [N(.staticText, label: "Cancel")])
+            ])
+        ]))
+    #expect(try ref(of: ElementSelector(label: "Cancel"), in: screen) == "e3")
+    #expect(try ref(of: ElementSelector(role: .staticText, label: "Cancel"), in: screen) == "e5")
+  }
+
   @Test func searchesOnlyTheAppsDescendants() throws {
     let screen = Screen(
       root: N(.application, label: "SampleApp", children: [N(.button, label: "Save")]),

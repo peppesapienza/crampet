@@ -72,6 +72,17 @@ extension ElementNode {
       && identifier == parent.identifier && label == parent.label
   }
 
+  /// Whether it only repeats the name of `parent`, the node it's nested in: a static text without
+  /// an identifier whose label (else text) is the parent's label, text or identifier, as SwiftUI
+  /// puts a button's or a row's title inside it. Agents see the parent only, and a selector that
+  /// matches both counts it once, as the parent (D21).
+  public func repeatsName(of parent: ElementNode) -> Bool {
+    guard role == .staticText, identifier == nil,
+      let name = [label, text].lazy.compactMap(\.self).first(where: { !$0.isEmpty })
+    else { return false }
+    return [parent.label, parent.text, parent.identifier].contains(name)
+  }
+
   /// The node with `ref` and the nodes from it up to this one, nearest first; `nil` when it isn't
   /// in this subtree.
   fileprivate func path(to ref: ElementRef) -> [ElementNode]? {

@@ -295,7 +295,9 @@ instead of running twice (idempotency).
   The snapshot keeps both, because the driver's XCTest queries see both: the host's identity query for the outer one
   carries `index: 0`. The agent view hoists the inner twin (one line, the outer ref), and `SelectorMatcher` must count
   a node nested in a twin (same role, identifier and label) as the same element, so `{ id: "suc.deleteCancel" }`
-  matches once (D21).
+  matches once (D21). Likewise a static text that only repeats its parent's name (a `NavigationLink` row's title, inside
+  its button): the agent view drops it, and `SelectorMatcher` counts it as the parent when a selector matches both
+  (`ElementNode.repeatsName(of:)`, shared by the two).
 
 ### Input
 - Element actions are `POST /v1/act`: resolve the `ElementQuery` via `XCUIElementQuery`, then call the XCUIElement API
