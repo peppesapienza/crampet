@@ -193,7 +193,7 @@ extension ElementNode {
         && !parent.names.isEmpty
       return isNamed && !inNamedControl ? .shown : .dropped
     case .staticText:
-      return identifier == nil && parent.names.contains(name ?? "") ? .dropped : .shown
+      return if let parent = parent.node, repeatsName(of: parent) { .dropped } else { .shown }
     case .toolbar, .tabBar, .navigationBar:
       // A navigation bar names the screen even when empty (iOS sets its identifier to the title).
       if role == .navigationBar, isNamed { return .shown }

@@ -324,6 +324,17 @@ struct RunnerTests {
     #expect(result.divergence?.error.message.contains("reached the end") == true)
   }
 
+  @Test func scrollUntilVisibleReportsAnAmbiguousTargetAtTheEnd() async throws {
+    var screens = Self.journey
+    screens["pay"]?.append(.row("Row 20"))
+    let device = FakeDevice(screens: screens, start: "pay")
+    let twice = try Self.flow(
+      #"- { id: s1, intent: Find row 20, scrollUntilVisible: { selector: { text: "Row 20" } } }"#)
+    let result = try await run(twice, on: device)
+    #expect(result.divergence?.error.code == .ambiguousSelector)
+    #expect(result.divergence?.error.message.hasPrefix("2 elements on screen match") == true)
+  }
+
   @Test func aCrashIsInTheDivergence() async throws {
     var screens = Self.journey
     screens["home"]?.append(FakeElement(role: .button, label: "Crash", crashes: true))

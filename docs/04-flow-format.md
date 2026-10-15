@@ -205,6 +205,9 @@ selector: { point: { x: 0.5, y: 0.82 } }                 # grade F: normalised c
 Keys: `id`, `label`, `text`, `value`, `role`, `index`, relational `childOf` / `containsChild` / `below` /
 `above`. Resolution: all keys must match; if multiple matches → error `AMBIGUOUS_SELECTOR` unless `index`
 given. An element nested in its twin (same role, identifier and label: SwiftUI's alert buttons on iOS 27) counts once.
+So does a static text without an identifier that only repeats its parent's name (a `NavigationLink` row's title), when
+the selector matches the parent too: `{ label: "Single-use card" }` is the row's button, as the agent view shows it,
+while `{ role: staticText, label: "Single-use card" }` still finds the text (D21). An `index` counts them once too.
 Only the app's elements are searched, never system surfaces (alerts there are `handleAlert` steps or interruptions).
 
 Relations are judged against **any** element their own selector matches (D24): `{ label: "Edit", childOf: { role: cell } }`

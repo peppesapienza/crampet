@@ -7,7 +7,8 @@ import Foundation
 /// implementation for the runner, the healer's verification and every platform:
 /// - Every key must match. String keys compare after normalising both sides (D16); `role` exactly.
 /// - A relation holds against any element its own selector matches (D24).
-/// - A node nested in its twin counts once, as the outer one (D21).
+/// - A node nested in its twin counts once, as the outer one; so does a static text that only
+///   repeats its parent's name, when the selector matches the parent too (D21).
 /// - It searches the app's descendants in tree order, as the driver does: not the application
 ///   itself, nor system surfaces, whose alerts are `handleAlert` steps and runner policy (D15).
 /// - Whether the element is on screen is up to the step: the driver scrolls a target into view.
@@ -44,8 +45,10 @@ public struct SelectorMatcher: Sendable {
       throw CrampetError(
         code: .invalidArguments, message: "A `point` selector names a place, not an element")
     }
-    let elements = snapshot.root.children.flatMap { $0.located(under: snapshot.root, path: []) }
-    return Match(try matches(selector, among: elements).map(\.node))
+    let elements = snapshot.root.children.flatMap {
+      $0.located(under: snapshot.root, countedAs: nil, path: [])
+    }
+    return Match(try matches(selector, among: elements).withoutEchoes.map(\.node))
   }
 
   /// The target's selector, else its first fallback that matches exactly one element. When none
@@ -77,23 +80,48 @@ public struct SelectorMatcher: Sendable {
       let anchors = try matches(anchor, among: elements)
       found = found.filter { relation.holds(for: $0, anchors: anchors) }
     }
+    // Relations see every match (an anchor's echo included); an index counts what a user sees.
     guard let index = selector.index else { return found }
-    return found.indices.contains(index) ? [found[index]] : []
+    let distinct = found.withoutEchoes
+    return distinct.indices.contains(index) ? [distinct[index]] : []
   }
 }
 
-/// An element and the refs of its ancestors below the application, for relations.
+/// An element, the element its parent counts as, and the refs of its ancestors below the
+/// application, for relations.
 private struct Located {
   let node: ElementNode
+  /// `nil` at the top, under the application.
+  let parent: ElementNode?
   let ancestors: [ElementRef]
 }
 
 extension ElementNode {
   /// This node and its descendants in tree order, leaving out a node nested in its twin (D21).
-  /// The twin's own descendants stay.
-  fileprivate func located(under parent: ElementNode, path: [ElementRef]) -> [Located] {
-    let own = isTwin(of: parent) ? [] : [Located(node: self, ancestors: path)]
-    return own + children.flatMap { $0.located(under: self, path: path + [ref]) }
+  /// The twin's own descendants stay, as the outer one's children.
+  ///
+  /// - Parameter counted: the element `parent` counts as: itself, or the outer one of a twin.
+  fileprivate func located(
+    under parent: ElementNode, countedAs counted: ElementNode?, path: [ElementRef]
+  ) -> [Located] {
+    let isTwin = isTwin(of: parent)
+    let own = isTwin ? [] : [Located(node: self, parent: counted, ancestors: path)]
+    return own
+      + children.flatMap {
+        $0.located(under: self, countedAs: isTwin ? counted : self, path: path + [ref])
+      }
+  }
+}
+
+extension [Located] {
+  /// These without a static text that only repeats the name of a parent that's here too: it's
+  /// the same element to a user (D21).
+  fileprivate var withoutEchoes: [Located] {
+    let refs = Set(map(\.node.ref))
+    return filter { element in
+      guard let parent = element.parent, refs.contains(parent.ref) else { return true }
+      return !element.node.repeatsName(of: parent)
+    }
   }
 }
 
