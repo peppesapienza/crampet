@@ -12,8 +12,7 @@ enum TestEvent: LoggedEvent, Hashable {
 
   func redactingSecrets(_ secrets: [String: String]) -> TestEvent {
     guard case .note(let text) = self else { return self }
-    return .note(
-      secrets.reduce(text) { $0.replacing($1.value, with: "${secrets.\($1.key)}") })
+    return .note(text.redactingSecrets(secrets))
   }
 }
 
