@@ -1,0 +1,60 @@
+crampet: 0
+id: auth.otp
+name: Sign in with a one-time code
+intent: Sign in without the test-mode bypass, get the one-time code wrong once, then right
+tags: [auth]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetDisableAnimations"]
+steps:
+  - id: s1
+    intent: Open the sign-in screen
+    tapOn:
+      selector: { id: "welcome.signIn" }
+  - id: s2
+    intent: Enter the test user's email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "${vars.TEST_USER_EMAIL}"
+  - id: s3
+    intent: Enter the test user's password
+    inputText:
+      selector: { id: "signIn.password" }
+      text: "${secrets.TEST_USER_PASSWORD}"
+  - id: s4
+    intent: Submit the sign-in form
+    tapOn:
+      selector: { role: button, label: "Continue" }
+  - id: s5
+    intent: Enter a wrong one-time code
+    inputText:
+      selector: { id: "otp.code" }
+      text: "000000"
+  - id: s6
+    intent: Hide the number pad, which has no return key
+    hideKeyboard: {}
+  - id: s7
+    intent: Submit the wrong code
+    tapOn:
+      selector: { id: "otp.verify" }
+  - id: s8
+    intent: The wrong code is refused
+    assertText:
+      selector: { id: "otp.error" }
+      equals: "Invalid code"
+    locked: true
+  - id: s9
+    intent: Replace it with the right code
+    inputText:
+      selector: { id: "otp.code" }
+      text: "123456"
+  - id: s10
+    intent: Submit the right code
+    tapOn:
+      selector: { id: "otp.verify" }
+  - id: s11
+    intent: Home greets the signed-in user
+    assertVisible:
+      selector: { id: "home.greeting" }
+    locked: true

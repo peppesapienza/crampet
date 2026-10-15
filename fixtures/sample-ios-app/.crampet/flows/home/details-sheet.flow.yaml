@@ -1,0 +1,42 @@
+crampet: 0
+id: home.details-sheet
+name: Open and close the details sheet
+intent: Open the account details sheet from Home, close it, and check it stays closed after a relaunch
+tags: [home]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]
+steps:
+  - id: s1
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+    note: "Grade B: the Show details button has no accessibilityIdentifier"
+  - id: s2
+    intent: The sheet shows the account's standing
+    assertText:
+      selector: { role: staticText, label: { contains: "Your account" } }
+      contains: "good standing"
+  - id: s3
+    intent: Close the sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: s4
+    intent: The sheet is gone
+    assertNotVisible:
+      selector: { id: "details.close" }
+    locked: true
+  - id: s5
+    intent: Relaunch the app, still signed in
+    launchApp:
+      arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]
+  - id: s6
+    intent: Home shows without the sheet
+    assertText:
+      selector: { id: "home.greeting" }
+      equals: "Welcome back"
+  - id: s7
+    intent: The sheet didn't come back
+    assertNotVisible:
+      selector: { id: "details.close" }

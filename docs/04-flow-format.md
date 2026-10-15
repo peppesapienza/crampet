@@ -29,9 +29,10 @@ project's flows as a set are a `FlowLibrary`, loaded and saved through the `Flow
 ## Example
 
 These show the whole v0 format; M1 reads its core (✓ in the actions table) and refuses the rest with "isn't
-supported yet". A complete M1 flow is the fixture's
-[`auth/sign-in-open-settings.flow.yaml`](../fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml),
-spike S5's journey, in canonical form.
+supported yet". Complete M1 flows, in canonical form, are the fixture's
+[`.crampet/flows/`](../fixtures/sample-ios-app/.crampet/flows/): between them they use every M1 action
+([list](../fixtures/sample-ios-app/README.md#flows)), starting with spike S5's journey,
+[`auth/sign-in-open-settings.flow.yaml`](../fixtures/sample-ios-app/.crampet/flows/auth/sign-in-open-settings.flow.yaml).
 
 ```yaml
 # .crampet/flows/auth/login.flow.yaml

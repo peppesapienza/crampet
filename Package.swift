@@ -167,6 +167,7 @@ let package = Package(
       "DeviceIOS",
       dependencies: [
         .primitives, .processes, .http, .device, .driver, .deviceIOS, .flows, .execution,
+        .persistence, .secrets,
       ]),
   ]
 )

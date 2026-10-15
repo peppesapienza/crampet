@@ -1,0 +1,50 @@
+crampet: 0
+id: pay.delete-card
+name: Delete a single-use card
+intent: Generate a single-use card, back out of deleting it once, then delete it
+tags: [pay]
+steps:
+  - id: s1
+    intent: Have generated a card before, and be on the Pay list
+    runFlow:
+      ref: pay.single-use-card
+  - id: s2
+    intent: Open the single-use card screen again (no explainer the second time)
+    tapOn:
+      selector: { role: button, label: "Single-use card" }
+  - id: s3
+    intent: Generate a card
+    tapOn:
+      selector: { id: "suc.generate" }
+  - id: s4
+    intent: Ask to delete the card
+    tapOn:
+      selector: { id: "suc.delete" }
+    timeoutMs: 5000
+  - id: s5
+    intent: Cancel deleting the card in the alert
+    handleAlert:
+      action: dismiss
+  - id: s6
+    intent: The card is still there
+    assertVisible:
+      selector: { id: "suc.cardNumber" }
+  - id: s7
+    intent: Ask to delete the card again
+    tapOn:
+      selector: { id: "suc.delete" }
+  - id: s8
+    intent: Confirm deleting the card in the alert
+    handleAlert:
+      action: tap
+      button: "Delete"
+  - id: s9
+    intent: The card is replaced by a deleted notice
+    assertVisible:
+      selector: { id: "suc.deleted" }
+    locked: true
+  - id: s10
+    intent: The card number is gone
+    assertNotVisible:
+      selector: { id: "suc.cardNumber" }
+    locked: true
