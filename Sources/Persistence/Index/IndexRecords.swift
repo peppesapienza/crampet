@@ -208,7 +208,7 @@ struct ResultRecord: AutoIncrementedRecord {
     status = result.status
     durationMs = result.duration.milliseconds
     finishedAt = result.finishedAt
-    stoppedAt = result.stoppedAt?.column
+    stoppedAt = result.stoppedAt?.rawValue
     errorCode = result.error?.code
     errorMessage = result.error?.message
     errorHint = result.error?.hint
@@ -227,7 +227,7 @@ struct ResultRecord: AutoIncrementedRecord {
           calledVersions: Dictionary(
             uniqueKeysWithValues: calledFlows.map { ($0.flowID, $0.flowSnapshotID) }),
           status: result.status, duration: .milliseconds(result.durationMs),
-          finishedAt: result.finishedAt, stoppedAt: result.stoppedAt.map(StepPath.init(column:)),
+          finishedAt: result.finishedAt, stoppedAt: result.stoppedAt.map(StepPath.init(rawValue:)),
           error: try CrampetError(
             code: result.errorCode, message: result.errorMessage, hint: result.errorHint),
           steps: try steps.map { try $0.recorded })
@@ -274,7 +274,7 @@ struct StepRecord: IndexRecord {
   init(_ step: RecordedStep, result: Int64, position: Int) {
     runResultID = result
     self.position = position
-    path = step.path.column
+    path = step.path.rawValue
     flowID = step.flowID
     status = step.status
     durationMs = step.duration.milliseconds
@@ -287,7 +287,7 @@ struct StepRecord: IndexRecord {
   var recorded: RecordedStep {
     get throws {
       RecordedStep(
-        path: StepPath(column: path), flowID: flowID, status: status,
+        path: StepPath(rawValue: path), flowID: flowID, status: status,
         duration: .milliseconds(durationMs), warnings: warnings,
         error: try CrampetError(code: errorCode, message: errorMessage, hint: errorHint))
     }
@@ -304,15 +304,6 @@ extension CrampetError {
         hint: "The index can be rebuilt from the sessions' event logs.")
     }
     self.init(code: code, message: message, hint: hint)
-  }
-}
-
-extension StepPath {
-  /// Step ids joined by `/`; empty for preconditions (a step may be called `preconditions`).
-  fileprivate var column: String { ids.map(\.rawValue).joined(separator: "/") }
-
-  fileprivate init(column: String) {
-    self.init(column.split(separator: "/").map { Step.ID(rawValue: String($0)) })
   }
 }
 

@@ -160,7 +160,8 @@ struct RunnerTests {
 
     // The prompt came up with the tap that left the sign-in screen: that step answers it.
     #expect(result.status == .passed)
-    #expect(result.steps.map(\.warnings) == [[.interruption(Self.rating, pressed: "Later")], []])
+    #expect(
+      result.steps.map(\.warnings) == [[.interruption(alert: Self.rating, pressed: "Later")], []])
     #expect(device.log.contains(#"answer "Enjoying the app?" with tapButton("Later")"#))
     #expect(device.screen == "settings")
   }
@@ -226,7 +227,7 @@ struct RunnerTests {
     let result = try await run(flow, on: device)
 
     #expect(result.status == .passed)
-    #expect(result.steps.first?.warnings == [.interruption(Self.rating, pressed: "Later")])
+    #expect(result.steps.first?.warnings == [.interruption(alert: Self.rating, pressed: "Later")])
     #expect(device.log.filter { $0.hasPrefix("tap") }.count == 2)
     #expect(device.screen == "settings")
   }

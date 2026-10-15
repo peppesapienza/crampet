@@ -110,7 +110,8 @@ struct RunRepositoryTests {
           warnings: [
             .selectorDrift(fallback: 1), .noEffect,
             .interruption(
-              DeviceAlert(title: "Allow?", message: nil, buttons: ["Allow"]), pressed: "Allow"),
+              alert: DeviceAlert(title: "Allow?", message: nil, buttons: ["Allow"]),
+              pressed: "Allow"),
           ]),
         step(["s2"], flow: "pay.card", status: .failed, error: error),
       ],

@@ -6,12 +6,21 @@ import Foundation
 /// Where a step is in a run: its id, after the ids of the `runFlow` steps that called its flow
 /// (`s1/s3` is step `s3` of the flow that step `s1` called). Empty for the top-level flow's
 /// preconditions.
-public struct StepPath: Hashable, Sendable, Codable, CustomStringConvertible {
+///
+/// Its raw value, and how it encodes, is the ids joined by `/`, empty for the preconditions: how
+/// the event log and the index spell it.
+public struct StepPath: RawRepresentable, Hashable, Sendable, Codable, CustomStringConvertible {
   public let ids: [Step.ID]
 
   public init(_ ids: [Step.ID]) {
     self.ids = ids
   }
+
+  public init(rawValue: String) {
+    self.init(rawValue.split(separator: "/").map { Step.ID(rawValue: String($0)) })
+  }
+
+  public var rawValue: String { ids.map(\.rawValue).joined(separator: "/") }
 
   public static let preconditions = StepPath([])
 
@@ -39,7 +48,7 @@ public struct StepResult: Sendable, Hashable, Codable {
     /// The step acted, but nothing visible changed.
     case noEffect
     /// A known OS prompt showed while the step waited, and this button answered it (D15).
-    case interruption(DeviceAlert, pressed: String)
+    case interruption(alert: DeviceAlert, pressed: String)
   }
 
   public let path: StepPath

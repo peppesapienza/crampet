@@ -308,7 +308,7 @@ final class FlowExecution {
       return nil
     }
     let report = try await session.handleAlert(.tapButton(interruption.press), timeout: .seconds(2))
-    warnings.append(.interruption(alert, pressed: interruption.press))
+    warnings.append(.interruption(alert: alert, pressed: interruption.press))
     return report.snapshot
   }
 
