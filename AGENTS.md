@@ -159,6 +159,12 @@ docs/                            design docs + ADRs (docs/adr/)
     `scripts/check-commit-range.sh origin/main`.
 - Formatting: `swift format` (bundled with the toolchain) using the repo's `.swift-format`: 2-space indent, 100 columns.
   Run `swift format -i -r <paths>` before committing; `swift format lint -r --strict` must pass.
+- Comments say *why*, not *what*: a constraint, a measured fact, a decision (`D21`, `ADR-0013`), a gotcha or an
+  invariant the code can't show. Don't write one that restates a name or signature (`/// The app's tree.` on
+  `app`), narrates the next line, or repeats a doc in `docs/`: link it instead. Keep doc comments short, one to
+  three lines; reach for a bulleted block only for a spec the types can't carry (`AgentView`'s pruning rules).
+  Document `Throws` and parameters only when they add something. When you touch a comment, tighten it. No
+  Xcode file headers (`//  Foo.swift  Created by …`).
 - Long strings (messages, hints, help text) are one `"""` literal with a trailing `\` on each continued line, not
   literals joined with `+`; `+` is for adding a value that isn't a literal.
 - Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
