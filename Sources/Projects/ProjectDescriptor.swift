@@ -1,10 +1,8 @@
 import CrampetPrimitives
 
-/// What `ProjectInspector` found in a project's folder: what kind of app it is, why it thinks so,
-/// and the apps Crampet could build and run from it (docs/03-domain-model.md, Projects).
-///
-/// An unsupported kind is a finding, not an error: `crampet inspect` prints it, and
-/// `checkSupported()` turns it into one for `crampet init`.
+/// What `ProjectInspector` found in a project's folder: the kind of app, why it thinks so, and the
+/// apps Crampet could build and run from it. An unsupported kind is a finding, not an error:
+/// `crampet inspect` prints it, and `checkSupported()` turns it into one for `crampet init`.
 public struct ProjectDescriptor: Sendable, Hashable {
   public let kind: ProjectKind
   /// What the inspector saw, in the order it looked: `found SampleApp.xcodeproj`,

@@ -1,10 +1,3 @@
-//
-//  HomeView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 struct HomeView: View {

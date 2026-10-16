@@ -1,8 +1,7 @@
-/// The driver's native element type: `XCUIElement.ElementType` names on iOS, and class names
-/// (e.g. `android.widget.Button`) from the future Android driver. An open set, so an unknown value
-/// decodes fine and a new Xcode or another platform can't break snapshot decoding. Encoded as a
-/// plain JSON string. Platform-neutral code never sees this type: device adapters normalise it to
-/// `Role` (Primitives; docs/05-device-layer.md).
+/// The driver's native element type: `XCUIElement.ElementType` names on iOS, class names (e.g.
+/// `android.widget.Button`) from the future Android driver. An open set encoded as a plain JSON
+/// string, so an unknown value decodes fine. Platform-neutral code never sees it: adapters
+/// normalise it to `Role` (docs/05-device-layer.md).
 public struct ElementType: RawRepresentable, Hashable, Codable, Sendable,
   ExpressibleByStringLiteral, CustomStringConvertible
 {

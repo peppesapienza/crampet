@@ -1,10 +1,3 @@
-//
-//  CrampetDriverUITests.swift
-//  CrampetDriverUITests
-//
-//  Created by Crampet contributors.
-//
-
 import CrampetDriver
 import CrampetHTTP
 import CrampetPrimitives

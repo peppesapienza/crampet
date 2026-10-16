@@ -1,10 +1,3 @@
-//
-//  SystemActions.swift
-//  CrampetDriverUITests
-//
-//  Created by Crampet contributors.
-//
-
 import CrampetDriver
 import CrampetPrimitives
 import XCTest
@@ -150,13 +143,13 @@ struct SystemActions {
   }
 
   /// Dismisses the keyboard through a button that only does that: the keyboard's own dismiss key
-  /// (iPad), or a "Done"-style button on its input-accessory bar (a toolbar sitting on top of the
-  /// keyboard). It never presses Return (labelled "Done" when `returnKeyType` is `.done`), which
-  /// could submit a form, nor a toolbar elsewhere in the app.
+  /// (iPad), or a "Done"-style button on its input-accessory bar. It never presses Return (labelled
+  /// "Done" when `returnKeyType` is `.done`), which could submit a form, nor a toolbar elsewhere in
+  /// the app.
   ///
-  /// A keyboard that a field just brought up is still sliding in, with its accessory bar not yet
-  /// on top of it, so this first waits for it to settle on screen. When it doesn't come on screen
-  /// (a hardware keyboard hides the software one), no keyboard shows and there's nothing to do.
+  /// A keyboard a field just brought up is still sliding in, its accessory bar not yet on top of it,
+  /// so this first waits for it to settle. When none comes on screen (a hardware keyboard hides the
+  /// software one), there's nothing to do.
   func hideKeyboard(_ payload: AppPayload) async throws(DriverError) {
     XCTestIssues.discardPending()
     let app = try XCUIApplication.foreground(payload.appId)

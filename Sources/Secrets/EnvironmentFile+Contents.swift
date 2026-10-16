@@ -106,7 +106,6 @@ extension EnvironmentFile.Contents.Entry {
 }
 
 extension Substring {
-  /// The value after a dotenv `=`.
   fileprivate var dotenvValue: String {
     get throws {
       let text = drop { $0 == " " || $0 == "\t" }

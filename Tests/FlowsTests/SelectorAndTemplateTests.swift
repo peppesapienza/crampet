@@ -55,7 +55,6 @@ struct TemplateTests {
   func parses(_ string: String, _ parts: [Template.Part]) throws {
     let template = try Template(string)
     #expect(template.parts == parts)
-    // Written back, it reads as the same template.
     #expect(try Template(template.description) == template, "\(template.description)")
   }
 

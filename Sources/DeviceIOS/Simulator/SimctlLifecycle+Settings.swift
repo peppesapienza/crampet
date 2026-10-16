@@ -23,10 +23,9 @@ extension SimctlLifecycle {
     }
   }
 
-  /// Makes the booted device run in `locale`. A no-op when it already does; otherwise sets the
-  /// language and region and reboots, as iOS reads them at boot only (~8 s on an iPhone 17,
-  /// measured 2026-10-12). They go in the device's global defaults, not the app's launch
-  /// arguments, so the OS's own prompts follow them too.
+  /// Makes the booted device run in `locale`: a no-op when it already does, otherwise sets the
+  /// language and region in the device's global defaults (so the OS's own prompts follow them too)
+  /// and reboots, as iOS reads them at boot only (~8 s on an iPhone 17, measured 2026-10-12).
   func pin(_ locale: DeviceLocale, on id: DeviceID) async throws {
     guard try await self.locale(of: id) != locale else { return }
     try await defaults(["write", "-g", "AppleLanguages", "-array", locale.languageTag], on: id)

@@ -2,19 +2,16 @@ import CrampetPrimitives
 import Foundation
 
 extension URL {
-  /// Runs `body` holding an exclusive `flock(2)` on this file, created if needed, and waits while
-  /// another process (the app, the CLI) or task holds it. The kernel drops the lock if the
-  /// process dies, so a crash never leaves it held.
+  /// Runs `body` holding an exclusive `flock(2)` on this file, created if needed, waiting while
+  /// another process (the app, the CLI) or task holds it. The kernel drops the lock if the process
+  /// dies, so a crash never leaves it held. The wait polls, so a cancelled task stops waiting (a
+  /// blocking `flock` would hold a cooperative thread).
   ///
-  /// The wait polls, so a cancelled task stops waiting: a blocking `flock` would hold a
-  /// cooperative thread.
+  /// `body` may remove the file: a lock taken on a file since removed or replaced is dropped and
+  /// retaken on the one that's there, so two holders never share a lock on a nameless file.
   ///
-  /// `body` may remove the file. A lock taken on a file that has since been
-  /// removed or replaced is dropped and taken again on the one that's there, so two holders
-  /// never share a lock by sharing a file that no longer has a name.
-  ///
-  /// - Throws: `CancellationError` when cancelled while waiting; `INTERNAL` when the file can't
-  ///   be created or locked; what `body` throws.
+  /// - Throws: `CancellationError` when cancelled while waiting; `INTERNAL` when the file can't be
+  ///   created or locked; what `body` throws.
   func withExclusiveLock<T>(
     isolation: isolated (any Actor)? = #isolation, _ body: () async throws -> T
   ) async throws -> T {

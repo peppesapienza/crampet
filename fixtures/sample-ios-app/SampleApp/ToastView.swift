@@ -1,10 +1,3 @@
-//
-//  ToastView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// A bottom toast that swallows every touch on its frame, so a tap aimed at whatever it

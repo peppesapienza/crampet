@@ -1,8 +1,7 @@
 import CrampetPrimitives
 
-/// Which element a step means, by what a user or the accessibility tree can see: never by
-/// coordinates from an earlier snapshot (docs/04-flow-format.md, Selectors). Matched on the host
-/// by Execution's `SelectorMatcher`; all keys must match.
+/// Which element a step means, by what a user or the accessibility tree can see; never coordinates
+/// from an earlier snapshot. All keys must match (`SelectorMatcher`).
 ///
 /// Named `ElementSelector`, not `Selector`, which Objective-C already defines on Apple platforms.
 public struct ElementSelector: Hashable, Sendable {
@@ -11,7 +10,6 @@ public struct ElementSelector: Hashable, Sendable {
   public let role: Role?
   /// iOS `accessibilityLabel`, Android `content-desc`.
   public let label: TextMatch?
-  /// The text shown on screen.
   public let text: TextMatch?
   public let value: TextMatch?
   /// Which match to take, counting from 0 in tree order, when the other keys match several.
@@ -58,7 +56,6 @@ public struct ElementSelector: Hashable, Sendable {
     }
   }
 
-  /// The string keys it uses.
   var textMatches: [TextMatch] { [identifier, label, text, value].compactMap(\.self) }
 
   private var hasNonPointKeys: Bool {

@@ -9,17 +9,16 @@ import Foundation
 /// what `events(session, from:)` streams: the session's history, which its UI state and the index
 /// (D37) are projections of.
 ///
-/// Payloads are the log's own types, not the domain's as they are (D46): a domain type can change
-/// without changing the format, durations are whole milliseconds and step paths are `s1/s3`.
-/// Evidence stays in the session's `artifacts/`; the log names its files. Each case encodes as
+/// Payloads are the log's own types, not the domain's (D46): a domain type can change without
+/// changing the format, durations are whole milliseconds and step paths are `s1/s3`. Evidence
+/// stays in the session's `artifacts/`; the log names its files. Each case encodes as
 /// `{"<case>":{<labels>…}}`, so every associated value has a label:
 ///
 /// ```
 /// {"runFlowStarted":{"flowID":"auth.sign-in-open-settings"}}
 /// ```
 ///
-/// Run sessions only, for now; authoring and heal events (`planProposed`, `traceAction`,
-/// `healProposed`, `costUpdated`…) are added with those sessions.
+/// Run sessions only, for now; authoring and heal events are added with those sessions.
 public enum SessionEvent: LoggedEvent, Hashable {
   /// The session moved to `state`. A terminal state ends it, at the entry's time; `error` is why
   /// it's `error`.
@@ -38,8 +37,8 @@ public enum SessionEvent: LoggedEvent, Hashable {
   case log(level: LogLevel, message: String)
 }
 
-/// Where a session is in its state machine (docs/03-domain-model.md, State machines). Run
-/// sessions' states for now; authoring and heal states come with those sessions.
+/// Where a session is in its state machine (docs/03-domain-model.md, State machines); run
+/// sessions' states for now.
 public enum SessionState: String, Codable, Sendable, Hashable {
   case queued
   case building
@@ -49,7 +48,6 @@ public enum SessionState: String, Codable, Sendable, Hashable {
   case error
   case cancelled
 
-  /// Whether the session has ended.
   public var isTerminal: Bool {
     switch self {
     case .completed, .error, .cancelled: true
@@ -78,12 +76,10 @@ extension SessionEvent {
   /// What one step did (`StepResult`), without its snapshot and screenshot, which are evidence.
   public struct StepRecord: Codable, Sendable, Hashable {
     public let path: StepPath
-    /// The flow the step belongs to.
     public let flowID: FlowID
     public let status: StepResult.Status
     public let durationMs: Int
     public let warnings: [StepResult.Warning]
-    /// Why it failed or was skipped.
     public let error: CrampetError?
 
     public init(
@@ -111,11 +107,8 @@ extension SessionEvent {
     public let flowID: FlowID
     public let status: RunResult.Status
     public let durationMs: Int
-    /// The step it stopped at; `nil` when it passed.
     public let stoppedAt: StepPath?
-    /// Why it stopped; `nil` when it passed.
     public let error: CrampetError?
-    /// The app's state when it stopped, when the driver could tell.
     public let appState: AppState?
 
     public init(

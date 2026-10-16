@@ -2,22 +2,18 @@ import CrampetPrimitives
 import CrampetProjects
 import Foundation
 
-/// An environment's local values, `.crampet/env/<name>.env` (D40): dotenv `NAME=value` lines
-/// (see `Contents`) named as the env vars a pipeline sets. `TEST_USER_EMAIL=…` gives
-/// `${vars.TEST_USER_EMAIL}`; `SECRET_TEST_USER_PASSWORD=…` gives
-/// `${secrets.TEST_USER_PASSWORD}`.
+/// An environment's local values, `.crampet/env/<name>.env` (D40): dotenv `NAME=value` lines (see
+/// `Contents`) named as the env vars a pipeline sets: `TEST_USER_EMAIL=…` gives
+/// `${vars.TEST_USER_EMAIL}`, `SECRET_TEST_USER_PASSWORD=…` gives `${secrets.TEST_USER_PASSWORD}`.
 ///
-/// - Never committed: Crampet writes it owner-only and keeps `env/*.env` in `.crampet/.gitignore`.
-/// - Every entry must be one the environment declares in `crampet.yaml`, under `vars:` or
-///   `secrets:`, so a typo is an error rather than a value nobody reads.
-/// - Read afresh on every lookup, so an edit applies to the next run.
-///
-/// Holds no values, only where the file is and what it may hold.
+/// - Never committed: written owner-only, with `env/*.env` in `.crampet/.gitignore`.
+/// - Every entry must be declared by the environment in `crampet.yaml`, so a typo is an error
+///   rather than a value nobody reads.
+/// - Read afresh on every lookup. Holds no values, only where the file is and what it may hold.
 public struct EnvironmentFile: Sendable {
   /// What marks an entry, or an env var, as a secret: `SECRET_<NAME>` holds `${secrets.NAME}`.
   public static let secretPrefix = "SECRET_"
 
-  /// The environment's name.
   public let name: String
   /// `.crampet/env/<name>.env`. It may not exist: then it has no values.
   public let url: URL
@@ -36,10 +32,8 @@ public struct EnvironmentFile: Sendable {
   /// Where the file of the environment `name` is, under `.crampet/`: `env/<name>.env`.
   public static func path(of name: String) -> String { "env/\(name).env" }
 
-  /// The value of every variable the file sets.
-  ///
-  /// - Throws: `CONFIG_INVALID` when the file isn't dotenv or holds a name the environment
-  ///   doesn't declare.
+  /// The value of every variable the file sets. Throws `CONFIG_INVALID` when the file isn't dotenv or
+  /// holds a name the environment doesn't declare.
   public func variables() throws -> [String: String] {
     try contents().set.filter { !$0.key.hasPrefix(Self.secretPrefix) }
   }
@@ -53,17 +47,14 @@ public struct EnvironmentFile: Sendable {
     )
   }
 
-  /// The secret `name`'s value, when the file sets it.
   func secret(_ name: String) throws -> String? {
     try contents().set[Self.secretPrefix + name]
   }
 
   /// Adds the entries of the dotenv file at `source` (a pipeline's env file, a teammate's copy),
-  /// replacing those with the same names. An empty value is unset: it's skipped, and doesn't
-  /// replace a value already here.
-  ///
-  /// Writes the file owner-only (0600), and adds `env/*.env` to `.crampet/.gitignore` if it isn't
-  /// there.
+  /// replacing those with the same names. An empty value is unset: skipped, and it doesn't replace a
+  /// value already here. Writes the file owner-only (0600) and adds `env/*.env` to
+  /// `.crampet/.gitignore` if needed.
   ///
   /// - Returns: The names imported, as the file writes them (`SECRET_` for a secret).
   /// - Throws: `INVALID_ARGS` when there's no file at `source`; `CONFIG_INVALID` when either file

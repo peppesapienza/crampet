@@ -14,7 +14,6 @@ public struct Run: Sendable, Hashable, Codable {
     case cancelled
   }
 
-  /// How the run was started.
   public enum Trigger: String, Sendable, Codable {
     case cli
     case app
@@ -31,7 +30,6 @@ public struct Run: Sendable, Hashable, Codable {
 
   /// The source the app was built from, when the project is a git repo.
   public struct Revision: Sendable, Hashable, Codable {
-    /// The commit at `HEAD`.
     public let commit: String
     /// Whether the working tree had changes the commit doesn't hold.
     public let isDirty: Bool
@@ -49,7 +47,6 @@ public struct Run: Sendable, Hashable, Codable {
     public let platform: Platform
     /// The device's model, e.g. `iPhone 17`; not its id, which means nothing on another machine.
     public let deviceName: String
-    /// The device's OS, e.g. `iOS`.
     public let osName: String
     public let osVersion: OSVersion
     public let locale: DeviceLocale

@@ -1,13 +1,11 @@
 import Foundation
 
 extension Checkout {
-  /// Removes the builds of the project's other checkouts that are gone or forgotten.
-  ///
-  /// A checkout is pruned when it hasn't been built for `maxAge` (by when `rootRecord` was last
-  /// written, or, for a folder that has none, when its lock was created), or when its recorded
-  /// root no longer exists (a removed worktree). A checkout whose lock is held, so one being
-  /// built, is left alone, as are files in `folder` that no checkout owns. Best effort: what
-  /// can't be removed stays for the next build to try. Deleting runs through `BlockingWork`.
+  /// Removes the builds of the project's other checkouts that are gone or forgotten: not built for
+  /// `maxAge` (by when `rootRecord` was last written, or, for a folder with none, when its lock was
+  /// created), or whose recorded root no longer exists (a removed worktree). A checkout whose lock is
+  /// held, so one being built, is left alone, as are files in `folder` that no checkout owns. Best
+  /// effort: what can't be removed stays for the next build.
   func pruneOthers(unusedFor maxAge: Duration) async {
     let others = Set(folder.entryNames.compactMap { Checkout(file: $0, in: folder)?.name })
       .subtracting([name])
@@ -31,7 +29,6 @@ extension Checkout {
     }
   }
 
-  /// Whether the checkout hasn't been built for `maxAge`, or its root is gone.
   private func isUnused(for maxAge: Duration) -> Bool {
     guard let lastBuilt = [rootRecord, lock].lazy.compactMap(\.modificationDate).first,
       Duration.seconds(Date.now.timeIntervalSince(lastBuilt)) <= maxAge

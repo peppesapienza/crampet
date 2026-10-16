@@ -9,7 +9,6 @@ public struct RunID: RawRepresentable, Hashable, Codable, Sendable, CustomString
     self.rawValue = rawValue
   }
 
-  /// A new, random id.
   public init() {
     self.init(rawValue: UUID())
   }

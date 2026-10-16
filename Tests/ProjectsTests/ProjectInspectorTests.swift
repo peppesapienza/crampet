@@ -302,7 +302,6 @@ private final class FakeXcodeReader: XcodeProjectReader {
   let schemes: [String: [String]]
   let apps: [String: [XcodeApp]]
   let error: CrampetError?
-  /// How long each answer takes.
   let delay: Duration
   private let asked = Mutex<[ProjectConfig.IOSTarget.Container]>([])
 

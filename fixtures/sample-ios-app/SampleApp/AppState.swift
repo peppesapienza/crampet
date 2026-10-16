@@ -1,10 +1,3 @@
-//
-//  AppState.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import Observation
 
 /// App-wide state shared through the environment.

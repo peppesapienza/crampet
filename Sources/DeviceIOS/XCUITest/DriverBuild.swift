@@ -14,9 +14,8 @@ import Foundation
 /// <cacheRoot>/<key>.failed.log    output of the last failed build for that key
 /// ```
 ///
-/// Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself), and
-/// it is moved into place atomically, so a crashed or concurrent build never leaves a half-written
-/// entry.
+/// Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself),
+/// moved into place atomically so a crashed or concurrent build never leaves a half-written entry.
 public struct DriverBuild: Sendable {
   public struct Product: Hashable, Sendable {
     public let xctestrun: URL

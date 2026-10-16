@@ -1,10 +1,3 @@
-//
-//  SingleUseCardView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// Generates a single-use card. Stresses an optional explainer, a slow async action, a delayed

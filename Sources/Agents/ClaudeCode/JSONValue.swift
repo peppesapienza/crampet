@@ -55,6 +55,5 @@ extension JSONValue: Codable {
 }
 
 extension JSONValue: CustomStringConvertible {
-  /// The value as compact JSON.
   public var description: String { String(decoding: jsonData, as: UTF8.self) }
 }

@@ -1,20 +1,17 @@
 import CrampetPrimitives
 import Foundation
 
-/// Works out what a project folder holds (docs/03-domain-model.md, Projects): the kind of app,
-/// from the files at its root and the Xcode projects and workspaces near it, and for a native iOS
-/// app the schemes that build it, from `XcodeProjectReader`.
-///
-/// Cross-platform stacks win over the Xcode projects they generate, so a React Native app's
-/// `ios/App.xcworkspace` makes it `reactNative`, not `iosNative`. Unsupported kinds are reported in
-/// the descriptor, not thrown.
+/// Works out what a project folder holds: the kind of app, from the files at its root and the Xcode
+/// projects and workspaces near it, and for a native iOS app the schemes that build it, from
+/// `XcodeProjectReader`. Cross-platform stacks win over the Xcode projects they generate (a React
+/// Native app's `ios/App.xcworkspace` is `reactNative`, not `iosNative`). Unsupported kinds are
+/// reported in the descriptor, not thrown.
 public struct ProjectInspector: Sendable {
   /// Every scheme costs an `xcodebuild` call of a few seconds, and the first may resolve Swift
   /// packages; ten minutes covers a large workspace.
   public static let defaultTimeLimit: Duration = .seconds(600)
 
   let xcode: any XcodeProjectReader
-  /// How long inspecting may take in all.
   let timeLimit: Duration
 
   public init(xcode: some XcodeProjectReader, timeLimit: Duration = defaultTimeLimit) {

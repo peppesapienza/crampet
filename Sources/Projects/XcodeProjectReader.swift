@@ -16,7 +16,6 @@ public protocol XcodeProjectReader: Sendable {
 
 /// An iOS app target a scheme builds.
 public struct XcodeApp: Sendable, Hashable {
-  /// The Xcode target's name.
   public let target: String
   public let bundleID: String
   /// The build configuration of the scheme's Run action: `Debug` unless the project says otherwise.

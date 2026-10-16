@@ -5,10 +5,8 @@ import Foundation
 
 /// Where a step is in a run: its id, after the ids of the `runFlow` steps that called its flow
 /// (`s1/s3` is step `s3` of the flow that step `s1` called). Empty for the top-level flow's
-/// preconditions.
-///
-/// Its raw value, and how it encodes, is the ids joined by `/`, empty for the preconditions: how
-/// the event log and the index spell it.
+/// preconditions. The raw value, and the encoding, is the ids joined by `/`, as the event log and
+/// the index spell it.
 public struct StepPath: RawRepresentable, Hashable, Sendable, Codable, CustomStringConvertible {
   public let ids: [Step.ID]
 
@@ -52,7 +50,6 @@ public struct StepResult: Sendable, Hashable, Codable {
   }
 
   public let path: StepPath
-  /// The flow the step belongs to.
   public let flowID: FlowID
   public let status: Status
   public let duration: Duration
@@ -79,7 +76,6 @@ public struct RunResult: Sendable, Hashable, Codable {
   public let status: Status
   public let duration: Duration
   public let steps: [StepResult]
-  /// Where the run stopped; `nil` when it passed.
   public let divergence: Divergence?
 }
 
@@ -87,7 +83,6 @@ public struct RunResult: Sendable, Hashable, Codable {
 /// (docs/07-healing.md, Pipeline).
 public struct Divergence: Sendable, Hashable, Codable {
   public let path: StepPath
-  /// The flow the step belongs to.
   public let flowID: FlowID
   /// What the step is for; the flow's intent for a failure in its preconditions.
   public let intent: String
@@ -110,12 +105,11 @@ public enum RunEvent: Sendable, Hashable {
 
 /// One file of a run's evidence, named by the convention for a session's `artifacts/` folder
 /// (D30): a folder per flow run, named after the flow, holding
-/// - per step, its position in the run (three digits, so files sort in run order), then its step
-///   path with nested calls joined by `~` (which step ids can't contain): `004-s1~s3`, then
-///   `.snapshot.json` (every step, D26) or `.png` (screenshots of every step);
+/// - per step, its position in the run (three digits, so files sort in run order) and its step path
+///   with nested calls joined by `~`, then `.snapshot.json` or `.png`: `004-s1~s3.png`;
 /// - where the run stopped: `divergence.snapshot.json`, `divergence.png` and `crash.ips`.
 ///
-/// Persistence writes them; a retry's folder will be `<flow-id>@<attempt>`.
+/// A retry's folder will be `<flow-id>@<attempt>`.
 public struct EvidenceFile: Sendable, Hashable {
   public enum Contents: Sendable, Hashable {
     /// To be written as JSON.

@@ -3,14 +3,14 @@ import CrampetFlows
 import CrampetPrimitives
 import Foundation
 
-/// Finds the element a selector means in a snapshot (docs/04-flow-format.md, Selectors). One
-/// implementation for the runner, the healer's verification and every platform:
-/// - Every key must match. String keys compare after normalising both sides (D16); `role` exactly.
+/// Finds the element a selector means in a snapshot (docs/04-flow-format.md, Selectors); one
+/// implementation for the runner, the healer's verification and every platform.
+/// - Every key must match; string keys compare after normalising both sides (D16), `role` exactly.
 /// - A relation holds against any element its own selector matches (D24).
 /// - A node nested in its twin counts once, as the outer one; so does a static text that only
-///   repeats its parent's name, when the selector matches the parent too (D21).
-/// - It searches the app's descendants in tree order, as the driver does: not the application
-///   itself, nor system surfaces, whose alerts are `handleAlert` steps and runner policy (D15).
+///   repeats its parent's name when the selector matches the parent too (D21).
+/// - It searches the app's descendants in tree order, as the driver does: not system surfaces,
+///   whose alerts are `handleAlert` steps and runner policy (D15).
 /// - Whether the element is on screen is up to the step: the driver scrolls a target into view.
 ///
 /// It reports what it found rather than throwing: the runner polls until exactly one element
@@ -163,7 +163,6 @@ extension ElementSelector.TextMatch {
 }
 
 extension SelectorMatcher.Match {
-  /// `nodes`, in tree order, as a match.
   init(_ nodes: [ElementNode]) {
     self =
       switch nodes.count {
@@ -173,7 +172,6 @@ extension SelectorMatcher.Match {
       }
   }
 
-  /// Every element it matched, in tree order.
   var nodes: [ElementNode] {
     switch self {
     case .one(let node): [node]

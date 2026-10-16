@@ -1,10 +1,3 @@
-//
-//  PayView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// A long list: the single-use card row sits near the bottom, so reaching it needs scrolling.

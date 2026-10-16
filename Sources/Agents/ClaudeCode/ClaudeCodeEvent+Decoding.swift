@@ -151,7 +151,6 @@ private enum StreamJSON {
     let message: Message
   }
 
-  /// A block of a message's `content`.
   enum ContentBlock: Decodable {
     case text(String)
     case thinking(String)

@@ -22,10 +22,9 @@ extension Snapshot {
     return nil
   }
 
-  /// The identity query the driver will resolve to exactly `node` (docs/05-device-layer.md §1.1):
-  /// the identifier when there is one, else the native type with the label, else with the text;
-  /// an index only when other app elements match the same query. `nil` when the node has none of
-  /// identifier, label and text, so it can't be acted on by identity.
+  /// The identity query the driver will resolve to exactly `node`: its identifier, else its native
+  /// type with the label, else with the text, plus an index only when other app elements match the
+  /// same query. `nil` when it has none of the three, so it can't be acted on by identity.
   public func query(for node: ElementNode) -> ElementQuery? {
     let candidates = [
       node.identifier.flatMap { ElementQuery(identifier: $0) },
@@ -72,10 +71,9 @@ extension ElementNode {
       && identifier == parent.identifier && label == parent.label
   }
 
-  /// Whether it only repeats the name of `parent`, the node it's nested in: a static text without
-  /// an identifier whose label (else text) is the parent's label, text or identifier, as SwiftUI
-  /// puts a button's or a row's title inside it. Agents see the parent only, and a selector that
-  /// matches both counts it once, as the parent (D21).
+  /// Whether it only repeats the name of `parent`, the node it's nested in: a static text without an
+  /// identifier whose label (else text) is one of the parent's names, as SwiftUI puts a button's
+  /// title inside it. Agents and selectors count it once, as the parent (D21).
   public func repeatsName(of parent: ElementNode) -> Bool {
     guard role == .staticText, identifier == nil,
       let name = [label, text].lazy.compactMap(\.self).first(where: { !$0.isEmpty })

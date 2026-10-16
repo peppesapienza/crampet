@@ -1,10 +1,3 @@
-//
-//  WhatsNewView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// Full-screen interstitial shown after sign-in in the drift-interstitial variant.

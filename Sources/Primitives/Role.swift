@@ -1,9 +1,8 @@
 /// What an element is for, the same on every platform. Adapters map their native types onto it
 /// (docs/05-device-layer.md §4); matching and the agent view use it. Several native types share a
-/// role, so a role is never sent back to a driver: queries echo `ElementNode.nativeType` (D2).
-///
-/// A native type gets its own role only when it *behaves* differently (a menu button opens a
-/// menu); where it sits is left to the tree (a toolbar button is a `button` inside a `toolbar`).
+/// role, so a role is never sent back to a driver: queries echo `ElementNode.nativeType` (D2). A
+/// native type gets its own role only when it *behaves* differently (a menu button opens a menu),
+/// not for where it sits (a toolbar button is a `button` in a `toolbar`).
 public enum Role: String, Codable, Sendable, Hashable, CaseIterable {
   // Controls
   case button

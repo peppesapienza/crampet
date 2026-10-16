@@ -8,10 +8,9 @@ import GRDB
 // The index's rows, one GRDB record per table (IndexStore+Schema.swift). They stay in
 // Persistence: the domain types they map to know nothing of GRDB.
 
-/// A row of the index, read and written through `Codable`, with the schema's conventions: columns
-/// in snake_case (`runResultID` is `run_result_id`); dates as seconds since the reference date,
-/// which round-trip exactly. Because columns aren't named like coding keys, `Columns` enums name
-/// them as strings.
+/// A row of the index, read and written through `Codable` with the schema's conventions: snake_case
+/// columns (`runResultID` is `run_result_id`) and dates as seconds since the reference date, which
+/// round-trip exactly. `Columns` enums name the columns as strings.
 protocol IndexRecord: Codable, FetchableRecord, MutablePersistableRecord {}
 
 /// A record whose id SQLite assigns as it's inserted.
@@ -24,7 +23,6 @@ extension AutoIncrementedRecord {
     id = inserted.rowID
   }
 
-  /// Inserts the record and returns the id it got.
   mutating func insertReturningID(_ db: Database) throws -> Int64 {
     try insert(db)
     guard let id else {
@@ -237,7 +235,6 @@ struct ResultRecord: AutoIncrementedRecord {
 }
 
 extension QueryInterfaceRequest<ResultRecord> {
-  /// The results this request selects, with their called flows and steps.
   func recorded(_ db: Database) throws -> [RecordedResult] {
     try including(all: ResultRecord.calledFlows).including(all: ResultRecord.steps)
       .asRequest(of: ResultRecord.Loaded.self).fetchAll(db).map { try $0.recorded }

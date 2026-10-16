@@ -1,10 +1,3 @@
-//
-//  ActionPerformer.swift
-//  CrampetDriverUITests
-//
-//  Created by Crampet contributors.
-//
-
 import CrampetDriver
 import CrampetPrimitives
 import XCTest
@@ -339,7 +332,6 @@ extension XCUIApplication {
     return app
   }
 
-  /// A coordinate at a point in screen coordinates.
   func coordinate(at point: CGPoint) -> XCUICoordinate {
     coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y))
   }
@@ -364,15 +356,13 @@ extension XCUIApplication {
   }
 
   /// `nil` when nothing but the element (and its content) is at its centre; otherwise what is: a
-  /// toast, sheet or system alert over it, or nothing when the snapshot doesn't show it at all (a
-  /// system sheet such as "Save Password?" can hide the whole app). No input may land on
-  /// something else.
+  /// toast, sheet or system alert over it, or nothing when the snapshot doesn't show it (a system
+  /// sheet such as "Save Password?" can hide the whole app). No input may land on something else.
   ///
   /// The tree can't say which of two overlapping elements is drawn on top (SwiftUI orders it by
   /// position, not z-order), so any other element there counts as covering the target: a false
-  /// refusal is recoverable, a tap on the wrong element isn't.
-  ///
-  /// One app snapshot per call; SpringBoard is only queried once the app itself looks clear.
+  /// refusal is recoverable, a wrong tap isn't. One app snapshot per call; SpringBoard is queried
+  /// only once the app itself looks clear.
   fileprivate func occluder(of frame: CGRect) -> String? {
     guard let root = try? snapshot() else { return "an unreadable snapshot" }
     let solids = root.solidElements(at: frame.center, target: frame)

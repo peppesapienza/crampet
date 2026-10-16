@@ -2,15 +2,13 @@ import CrampetPrimitives
 import Foundation
 
 extension DriverBuild {
-  /// Where CrampetDriver's sources are: a repo-shaped root holding `drivers/ios` and
-  /// `Sources/Driver`, for `sourceRoot`.
+  /// Where CrampetDriver's sources are: a repo-shaped root holding `drivers/ios` and `Sources/Driver`.
   ///
-  /// For now, the Crampet checkout this module was compiled in, as `swift run crampet` and the
-  /// tests use it. Where an installed CLI or the app finds them is open (O1, #14); this is the one
-  /// place that changes when it's decided.
+  /// For now, the Crampet checkout this module was compiled in. Where an installed CLI or the app
+  /// finds them is open (O1, #14); this is the one place that changes when it's decided.
   ///
-  /// - Throws: `BUILD_FAILED` when that checkout doesn't have them (it moved, or this is an
-  ///   installed build).
+  /// - Throws: `BUILD_FAILED` when that checkout doesn't have them (it moved, or this is an installed
+  ///   build).
   public static func defaultSourceRoot() throws -> URL {
     // Sources/DeviceIOS/XCUITest/<this file> → the checkout.
     let checkout = URL(filePath: #filePath).deletingLastPathComponent()

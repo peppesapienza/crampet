@@ -3,12 +3,12 @@ import CrampetPrimitives
 import Foundation
 
 extension SessionFolder {
-  /// Writes `files` into `artifacts/` under their D30 names (`RunResult.evidenceFiles`): snapshots
-  /// as JSON (times as in the event log), screenshots as they are, crash reports copied. A file
-  /// that's already there is replaced. Snapshots come redacted from the runner (D26, boundary 7).
+  /// Writes `files` into `artifacts/` under their D30 names (`RunResult.evidenceFiles`): snapshots as
+  /// JSON, screenshots as they are, crash reports copied; an existing file is replaced. Snapshots
+  /// come redacted from the runner (D26, boundary 7).
   ///
-  /// - Throws: `INVALID_ARGS` for a path outside `artifacts/`; `STORAGE_FAILED` when a file
-  ///   can't be written.
+  /// - Throws: `INVALID_ARGS` for a path outside `artifacts/`; `STORAGE_FAILED` when a file can't be
+  ///   written.
   public func write(_ files: [EvidenceFile]) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

@@ -1,10 +1,3 @@
-//
-//  DetailsView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// Sheet presented from Home.

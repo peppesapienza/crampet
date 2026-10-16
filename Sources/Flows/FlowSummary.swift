@@ -9,7 +9,6 @@ public struct FlowSummary: Sendable, Hashable {
   public let tags: [String]
   /// The environments it's restricted to (D41); empty for any.
   public let environments: [String]
-  /// Its file's path under `.crampet/flows/`.
   public let path: String
 
   public init(

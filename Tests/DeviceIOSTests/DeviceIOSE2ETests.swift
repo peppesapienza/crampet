@@ -84,7 +84,6 @@ extension E2E {
       try? await lifecycle.uninstall(E2E.appID, on: device)
       try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
 
-      // Settings: read back through simctl itself.
       try await lifecycle.prepare(device, settings: .standard)
       let statusBar = try await runner.run(
         .xcrun(["simctl", "status_bar", device.rawValue, "list"]))
@@ -143,10 +142,10 @@ extension E2E {
       print("  \(report.exception ?? "?") · \(report.frames.prefix(3).joined(separator: " · "))")
     }
 
-    /// The fixture's in-app alert ("Delete card?" on the single-use card screen) through the
-    /// driver's `alert` command: read it, cancel it, then confirm it and see the card go. Also
-    /// records where a SwiftUI alert lands in a snapshot: in the app's own tree, not on a system
-    /// surface, so `DeviceSession` lets an agent tap its buttons by ref.
+    /// The fixture's in-app alert ("Delete card?") through the driver's `alert` command: read it,
+    /// cancel it, then confirm it and see the card go. Also records where a SwiftUI alert lands in a
+    /// snapshot: in the app's own tree, not on a system surface, so `DeviceSession` lets an agent tap
+    /// its buttons by ref.
     @Test(.timeLimit(.minutes(30)))
     func driverHandlesTheInAppAlert() async throws {
       let runner = ProcessRunner()
@@ -171,7 +170,6 @@ extension E2E {
       try await client.act(.tap, on: .identifier("suc.generate"))
       try await client.waitFor(identifier: "suc.cardNumber")
 
-      // Read it: title, message and both buttons.
       try await client.act(.tap, on: .identifier("suc.delete"))
       let shown = try await client.send(
         .alert, AlertPayload(action: .get, appId: E2E.appID, timeoutMs: 3000))
@@ -249,7 +247,6 @@ extension E2E {
 }
 
 extension DriverClient {
-  /// Acts on the element `query` finds in the fixture app.
   fileprivate func act(
     _ action: ActPayload.Action, on query: CrampetDriver.ElementQuery, timeoutMs: Int = 5000
   ) async throws {
@@ -291,7 +288,6 @@ extension DriverClient {
 }
 
 extension RawSnapshot.Node {
-  /// Whether this node or any descendant satisfies `predicate`.
   fileprivate func contains(where predicate: (RawSnapshot.Node) -> Bool) -> Bool {
     predicate(self) || children.contains { $0.contains(where: predicate) }
   }

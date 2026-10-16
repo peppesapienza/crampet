@@ -3,7 +3,6 @@ import CrampetPrimitives
 // Decoding a Crampet YAML file strictly (D17): unknown keys, booleans other than `true`/`false`
 // and unknown keywords are `ReadError`s, located by `YAMLFormat.decode`.
 
-/// Any key of a mapping.
 public struct AnyKey: CodingKey {
   public let stringValue: String
   public var intValue: Int? { nil }

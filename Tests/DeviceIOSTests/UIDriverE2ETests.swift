@@ -103,7 +103,6 @@ extension E2E {
     func scrollingSwipingAndRefusals() async throws {
       try await withFixture(arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]) {
         driver in
-        // Swipe the Details sheet down by its top edge.
         try await driver.act(.tap, on: .label("Show details", type: "button"))
         let sheet = try await driver.waitFor(identifier: "details.close")
         let screen = try await driver.snapshot(of: E2E.appID, generation: 3).screen
@@ -301,9 +300,8 @@ extension E2E {
     typealias Target = ElementTarget
     typealias Query = CrampetDevice.ElementQuery
 
-    /// Boots the device, applies `settings`, installs (with `reinstall`, first uninstalls) and
-    /// launches the fixture app, starts the driver, waits for the app to be in the foreground, and
-    /// runs `body`.
+    /// Boots the device, applies `settings`, installs (first uninstalling with `reinstall`) and
+    /// launches the fixture app, starts the driver, waits for the foreground, and runs `body`.
     func withFixture(
       arguments: [String], reinstall: Bool = false, settings: DeviceSettings? = nil,
       test: String = #function, _ body: (XCUITestUIDriver) async throws -> Void
@@ -359,7 +357,6 @@ extension XCUITestUIDriver {
     try await node(identifier: identifier)?.value
   }
 
-  /// The element with `identifier` on the current screen.
   private func node(identifier: String) async throws -> ElementNode? {
     try await snapshot(of: E2E.appID, generation: 0).node(identifier: identifier)
   }
@@ -376,7 +373,6 @@ extension Snapshot {
     root.preOrder.first { $0.identifier == identifier }
   }
 
-  /// Whether a keyboard is on screen.
   fileprivate var showsKeyboard: Bool {
     let screen = Rect(size: screen)
     return (root.preOrder + system.flatMap(\.preOrder)).contains {
@@ -384,7 +380,6 @@ extension Snapshot {
     }
   }
 
-  /// Whether an element labelled or showing `label` is entirely on screen.
   fileprivate func onScreen(label: String) -> Bool {
     let screen = Rect(size: screen)
     return root.preOrder.contains {

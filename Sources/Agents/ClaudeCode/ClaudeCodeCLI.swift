@@ -19,17 +19,14 @@ public struct ClaudeCodeCLI: Sendable {
     self.environment = environment
   }
 
-  /// Runs `turn` until Claude Code reports its result, passing every event to `onEvent` as it
-  /// arrives.
+  /// Runs `turn` until Claude Code reports its result, passing every event to `onEvent`. Cancelling
+  /// the calling task interrupts the turn with SIGINT, like Ctrl-C, and terminates it if it hasn't
+  /// exited after `interruptGracePeriod`.
   ///
-  /// Cancelling the calling task interrupts the turn with SIGINT, like Ctrl-C; if it hasn't
-  /// exited after `interruptGracePeriod` it's terminated.
-  ///
-  /// - Returns: The turn's result, including failed turns (`isError`, e.g. a bad API key) and,
-  ///   when the turn was cancelled, the result Claude Code reported on its way out, so its cost
-  ///   still counts.
-  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` can't be started or exits without a
-  ///   result; `CancellationError` when cancelled before any result.
+  /// - Returns: The turn's result, failed turns included (`isError`, e.g. a bad API key) and, for a
+  ///   cancelled turn, the result Claude Code reported on its way out, so its cost still counts.
+  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` can't be started or exits without a result;
+  ///   `CancellationError` when cancelled before any result.
   public func run(
     _ turn: Turn,
     onEvent: @escaping @Sendable (ClaudeCodeEvent) async -> Void = { _ in }
@@ -42,10 +39,8 @@ public struct ClaudeCodeCLI: Sendable {
     throw noResult(status: status, turn: turn)
   }
 
-  /// Asks `claude auth status` whether Crampet's config directory has a login.
-  ///
-  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` can't run or answers something else;
-  ///   `CancellationError` when cancelled.
+  /// Asks `claude auth status` whether Crampet's config directory has a login. Throws
+  /// `AGENT_BACKEND_UNAVAILABLE` when `claude` can't run or answers something else.
   public func loginStatus() async throws -> LoginStatus {
     try createConfigDirectory()
     let output: ProcessOutput
@@ -136,16 +131,13 @@ public struct ClaudeCodeCLI: Sendable {
 
   // MARK: - Helpers
 
-  /// Creates Crampet's `CLAUDE_CONFIG_DIR`, if it has one.
   private func createConfigDirectory() throws {
     guard let configDirectory = configuration.configDirectory else { return }
     try FileManager.default.ensureDirectory(at: configDirectory)
   }
 
-  /// `AGENT_BACKEND_UNAVAILABLE` for `error`, which happened while doing `action`.
-  ///
-  /// - Throws: `CancellationError` instead when the task was cancelled, since that's why `error`
-  ///   happened.
+  /// `AGENT_BACKEND_UNAVAILABLE` for `error`, which happened while doing `action`; a
+  /// `CancellationError` instead when the task was cancelled, since that's why `error` happened.
   func unavailable(_ error: any Error, _ action: String, hint: String) throws
     -> CrampetError
   {

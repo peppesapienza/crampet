@@ -1,10 +1,3 @@
-//
-//  CardExplainerView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// One-time explainer over the single-use card screen (the flow marks this step optional).

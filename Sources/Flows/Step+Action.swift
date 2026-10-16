@@ -4,7 +4,6 @@ extension Step {
   /// What a step does: M1's core set (D13). The rest of the v0 actions come later, each with its
   /// runner support.
   public enum Action: Hashable, Sendable {
-    /// Relaunch the app mid-flow.
     case launchApp(AppLaunch)
     case tapOn(Target)
     case inputText(InputText)
@@ -171,13 +170,11 @@ extension Step {
     case accept
     /// The declining button (Don't Allow, Cancel…).
     case dismiss
-    /// The button with exactly this label.
     case tap(String)
   }
 
   public struct RunFlow: Hashable, Sendable {
     public let ref: FlowID
-    /// Values for the called flow's `${vars.…}`.
     public let vars: [String: Template]
 
     /// - Throws: `FLOW_INVALID` for a malformed `ref`, a bad variable name, or a secret passed as

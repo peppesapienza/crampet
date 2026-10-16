@@ -1,10 +1,3 @@
-//
-//  LaunchOptions.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import Foundation
 
 /// A drift or bug variant of the app, selected with `-crampetVariant <name>`.

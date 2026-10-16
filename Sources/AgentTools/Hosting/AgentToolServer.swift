@@ -11,11 +11,9 @@ public struct ToolEndpoint: Hashable, Sendable {
   public let token: String
 }
 
-/// Serves agent tools over MCP on 127.0.0.1.
-///
-/// Each tool session gets its own MCP server, path and bearer token, so an agent can only reach the
-/// tools of the session it was given. Uses the SDK's stateless HTTP transport: one JSON response
-/// per POST, no SSE stream (GET is 405, which MCP allows).
+/// Serves agent tools over MCP on 127.0.0.1. Each tool session gets its own MCP server, path and
+/// bearer token, so an agent can only reach the tools of its session. Uses the SDK's stateless HTTP
+/// transport: one JSON response per POST, no SSE stream (GET is 405, which MCP allows).
 public actor AgentToolServer {
   private struct Session {
     let token: String

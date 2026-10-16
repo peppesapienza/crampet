@@ -2,17 +2,14 @@ import CrampetPrimitives
 import Foundation
 
 /// What one element of a snapshot is and where it sits, captured when it's acted on: the record
-/// `InteractionTrace` keeps of each action's target, from which synthesis picks selectors
-/// (docs/05-device-layer.md §1.2).
+/// `InteractionTrace` keeps of each action's target, from which synthesis picks selectors.
 ///
-/// Only what describes the element on screen is in it: no ref, generation or time, nor state that
-/// changes between two snapshots of the same screen (traits) or that a selector can't name
-/// (`nativeType`, `placeholder`). So the same element on an unchanged screen always has an equal
-/// fingerprint, and two look-alikes (an "Edit" button in each of two cells) differ by frame and
-/// ancestry. Equality is exact: whether an element that moved is still "the same" is the
-/// consumer's call, as `SessionRefs` decides with its drift tolerance.
+/// Only what describes the element on screen: no ref, generation or time, nor state that changes
+/// between snapshots of the same screen (traits) or that a selector can't name (`nativeType`,
+/// `placeholder`). So the same element on an unchanged screen has an equal fingerprint, and
+/// look-alikes differ by frame and ancestry. Equality is exact; whether a moved element is still
+/// the same is the consumer's call (`SessionRefs` uses a drift tolerance).
 public struct ElementFingerprint: Codable, Sendable, Hashable {
-  /// One element the fingerprinted one is nested in.
   public struct Ancestor: Codable, Sendable, Hashable {
     public let role: Role
     public let identifier: String?

@@ -1,10 +1,3 @@
-//
-//  OTPView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// One-time code step, skipped with `-crampetTestMode`. The only valid code is 123456.

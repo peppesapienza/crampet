@@ -2,10 +2,10 @@ import CrampetPrimitives
 import CrampetProjects
 import Foundation
 
-/// An environment's `${vars.NAME}` values as Engine resolves them (D40): the env var `NAME` first
-/// (a pipeline, or a one-off override), then the environment's `.crampet/env/<name>.env`. Only the
-/// names the environment declares under `vars:` are read, so a flow can't read any other env var
-/// (a CI token would end up in logs: variables aren't redacted). `--var` overrides both.
+/// An environment's `${vars.NAME}` values as Engine resolves them (D40): the env var `NAME` first,
+/// then the environment's `.crampet/env/<name>.env`; `--var` overrides both. Only names the
+/// environment declares under `vars:` are read, so a flow can't read any other env var (a CI token
+/// would end up in logs: variables aren't redacted).
 public struct ProjectVariables: Sendable {
   /// Where a variable's value can be, in lookup order.
   public enum Source: Sendable, Hashable, CaseIterable {

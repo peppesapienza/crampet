@@ -47,7 +47,6 @@ public struct ElementNode: Codable, Sendable, Hashable {
   public let identifier: String?
   /// iOS `accessibilityLabel`, Android `content-desc`.
   public let label: String?
-  /// The text shown on screen.
   public let text: String?
   public let value: String?
   public let placeholder: String?

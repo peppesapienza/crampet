@@ -7,9 +7,8 @@ import Testing
 
 @testable import CrampetDeviceIOS
 
-/// `XCUITestUIDriver` maps the `UIDriver` port onto the driver's wire types: checked against the
-/// real driver-side `HTTPServer` + `DriverRouter` on 127.0.0.1, with handlers that record what
-/// arrives.
+/// `XCUITestUIDriver` maps the `UIDriver` port onto the driver's wire types, checked against the
+/// real driver-side `HTTPServer` + `DriverRouter` with handlers that record what arrives.
 @MainActor
 struct XCUITestUIDriverTests {
   static let token = "secret"

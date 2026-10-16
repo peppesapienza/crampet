@@ -2,11 +2,9 @@ import CrampetPrimitives
 import CrampetYAML
 
 extension Flow {
-  /// Reads a flow file, strictly (D17): unknown keys and actions, values of the wrong kind and
-  /// broken invariants are errors, located by file, line, column and step id.
-  ///
-  /// - Parameter source: The file's path, for error messages.
-  /// - Throws: `FLOW_INVALID`.
+  /// Reads a flow file strictly (D17): unknown keys and actions, values of the wrong kind and broken
+  /// invariants throw `FLOW_INVALID`, located by file, line, column and step id. `source` is the
+  /// file's path, for messages.
   public init(yaml: String, source: String? = nil) throws {
     self = try FlowFormat.file.decode(Flow.self, from: yaml, source: source)
   }

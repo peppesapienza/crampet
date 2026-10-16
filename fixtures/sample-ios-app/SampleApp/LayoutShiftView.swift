@@ -1,10 +1,3 @@
-//
-//  LayoutShiftView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// The layout-shift wrong-target test: every 0.5 s a "Decline" button is inserted above

@@ -15,7 +15,6 @@ extension Flow {
 extension FlowLibrary {
   /// Why a flow can't run in an environment: its own `env`, or that of a flow it calls.
   public struct Restriction: Sendable, Hashable, CustomStringConvertible {
-    /// The flow that can't run.
     public let flow: FlowID
     /// The flow whose `env` leaves the environment out: `flow` itself, or one it calls (directly
     /// or not).
@@ -32,7 +31,6 @@ extension FlowLibrary {
 
   /// The flows a run picks and those it leaves out for their environment (D41).
   public struct Selection: Sendable, Hashable {
-    /// The flows to run, in id order.
     public let flows: [Flow]
     /// The flows picked by tag, or as every flow, that can't run in the run's environment, in id
     /// order: reported as skipped, not failed.
@@ -40,10 +38,9 @@ extension FlowLibrary {
   }
 
   /// The flows `crampet run --flow … --tag … --env …` runs: those whose id is one of `ids` or that
-  /// have one of `tags`, every flow when both are empty; without those that can't run in
-  /// `environment` (`restriction(of:in:)`), which are skipped.
+  /// have one of `tags` (every flow when both are empty), minus those that can't run in
+  /// `environment`, which are skipped (`restriction(of:in:)`).
   ///
-  /// - Parameter environment: The run's, from `--env`; `nil` when it has none.
   /// - Throws: `INVALID_ARGS` for an id or a tag no flow has (a typo would run fewer flows than
   ///   meant), or a flow named by id that can't run in `environment`: it was asked for.
   public func selecting(
@@ -69,10 +66,8 @@ extension FlowLibrary {
     return Selection(flows: flows, skipped: skipped)
   }
 
-  /// Why `flow` can't run in `environment`: the first flow, `flow` itself or one it calls (in
-  /// step order, depth first), whose `env` leaves `environment` out. `nil` when it can run.
-  ///
-  /// - Parameter environment: `nil` for a run without one.
+  /// Why `flow` can't run in `environment` (`nil` for a run without one): the first flow, `flow`
+  /// itself or one it calls (step order, depth first), whose `env` leaves it out; `nil` when it can.
   public func restriction(of flow: Flow, in environment: String?) -> Restriction? {
     var visited = Set<FlowID>()
     func restricting(_ flow: Flow) -> Flow? {

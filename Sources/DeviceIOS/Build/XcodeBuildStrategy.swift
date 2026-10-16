@@ -9,10 +9,7 @@ import Foundation
 /// Each checkout of a project builds into its own DerivedData under `<buildsRoot>/<projectId>/`,
 /// kept between builds, so a build with nothing to do takes about a second. A lock serialises
 /// builds of one checkout across processes (the app and the CLI), since Xcode can't share a build
-/// database. `Checkout` names the files; every build prunes the project's other checkouts that
-/// are gone or unused.
-///
-/// The `.app` is used where Xcode put it; the build's fingerprint is a hash of it.
+/// database. The `.app` is used where Xcode put it; the build's fingerprint is a hash of it.
 public struct XcodeBuildStrategy: BuildStrategy {
   /// `~/Library/Application Support/Crampet/builds`.
   public static var defaultBuildsRoot: URL {
@@ -52,10 +49,9 @@ public struct XcodeBuildStrategy: BuildStrategy {
     self.timeout = timeout
   }
 
-  /// Builds `target` in the checkout's DerivedData, and hashes its `.app` before another build
-  /// of the checkout can change it. Deleting a DerivedData and hashing an app take a while, so
-  /// they run through `BlockingWork`: this checkout's discarded DerivedData while Xcode builds,
-  /// other checkouts' builds once it has built.
+  /// Builds `target` in the checkout's DerivedData and hashes its `.app` before another build can
+  /// change it. Deleting a DerivedData and hashing an app take a while, so they run through
+  /// `BlockingWork`.
   public func build(_ target: AppTarget, of project: ProjectID, at root: URL, force: Bool)
     async throws -> Build
   {

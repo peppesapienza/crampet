@@ -1,17 +1,16 @@
 import CrampetPrimitives
 import Foundation
 
-/// The identity of one element, re-resolved by the driver at action time (docs/05-device-layer.md
-/// §1.1). Exact-match attributes only; the fields are ANDed.
+/// The identity of one element, re-resolved by the driver at action time. Exact-match attributes,
+/// ANDed.
 ///
-/// A query always has an identity key (`identifier`, `label` or `text`): `nativeType` and `index`
-/// only narrow, and on their own would be a positional guess. `nativeType` is echoed from
+/// There is always an identity key (`identifier`, `label` or `text`): `nativeType` and `index` only
+/// narrow, and alone would be a positional guess. `nativeType` is echoed from
 /// `ElementNode.nativeType`, never derived from a `Role`.
 public struct ElementQuery: Codable, Sendable, Hashable, CustomStringConvertible {
   public private(set) var nativeType: String?
   public private(set) var identifier: String?
   public private(set) var label: String?
-  /// The visible text (`ElementNode.text`).
   public private(set) var text: String?
   /// Zero-based among the matches, in tree order.
   public private(set) var index: Int?
@@ -29,7 +28,6 @@ public struct ElementQuery: Codable, Sendable, Hashable, CustomStringConvertible
     self.index = index
   }
 
-  /// A copy that picks the `index`-th match.
   public func index(_ index: Int) -> ElementQuery {
     var copy = self
     copy.index = index
@@ -53,7 +51,6 @@ public struct ElementQuery: Codable, Sendable, Hashable, CustomStringConvertible
   }
 }
 
-/// What an action is aimed at.
 public enum ElementTarget: Codable, Sendable, Hashable {
   /// The normal case: the driver re-finds the element and refuses if it moved further than
   /// allowed from `expectedFrame`.
@@ -72,7 +69,6 @@ public enum ElementAction: Codable, Sendable, Hashable {
   case scrollIntoView
 }
 
-/// How the driver carried out an action.
 public struct ActionOutcome: Codable, Sendable, Hashable {
   public enum Method: String, Codable, Sendable {
     /// Through the element API.

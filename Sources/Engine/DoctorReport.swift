@@ -17,7 +17,6 @@ public struct DoctorReport: Sendable, Hashable {
   public var allPassed: Bool { checks.allSatisfy { $0.status == .passed } }
 
   public struct Check: Sendable, Hashable {
-    /// What's checked.
     public enum Item: Sendable, Hashable, CaseIterable {
       /// The selected Xcode, and whether it's new enough.
       case xcode
@@ -30,7 +29,6 @@ public struct DoctorReport: Sendable, Hashable {
       /// An API key or a Claude login that answers a real request (ADR-0012).
       case agentSignIn
 
-      /// A short name to show.
       public var title: String {
         switch self {
         case .xcode: "Xcode"
@@ -41,7 +39,6 @@ public struct DoctorReport: Sendable, Hashable {
         }
       }
 
-      /// What needs it.
       public var requirement: Requirement {
         switch self {
         case .xcode, .simulators, .driver: .runs

@@ -3,10 +3,9 @@ import CrampetPrimitives
 import CrampetProcesses
 import Foundation
 
-/// `DeviceLifecycle` for iOS simulators, on `xcrun simctl` (and the host's crash reports).
-///
-/// Every call goes through a `ProcessRunning`, so tests can replay recorded output. Failures are
-/// `PROCESS_FAILED` (with simctl's message) or `TIMEOUT`.
+/// `DeviceLifecycle` for iOS simulators, on `xcrun simctl` and the host's crash reports, through a
+/// `ProcessRunning` so tests can replay recorded output. Failures are `PROCESS_FAILED` (with
+/// simctl's message) or `TIMEOUT`.
 public struct SimctlLifecycle: DeviceLifecycle {
   public let runner: any ProcessRunning
   /// Default timeout for quick commands.
@@ -123,9 +122,6 @@ public struct SimctlLifecycle: DeviceLifecycle {
         code: .processFailed, message: "simctl didn't write the screenshot of \(id): \(error)")
     }
   }
-
-  // Settings and permissions, video, app logs and crash reports are in the extension files next
-  // to this one.
 
   // MARK: Plumbing
 

@@ -2,16 +2,12 @@ import CrampetDriver
 import CrampetPrimitives
 import Foundation
 
-/// Typed host-side client for the driver HTTP API (docs/08-interfaces.md §1).
-///
-/// ```swift
-/// let health = try await client.send(.health)
-/// let snapshot = try await client.send(.snapshot, SnapshotPayload(appId: app))
-/// ```
+/// Typed host-side client for the driver HTTP API (docs/08-interfaces.md §1):
+/// `try await client.send(.snapshot, SnapshotPayload(appId: app))`.
 ///
 /// Errors are `CrampetError`s: a `DriverError` maps to the matching code (`TARGET_NOT_FOUND`, …),
-/// transport failures to `DRIVER_UNAVAILABLE` or `TIMEOUT`, and an undecodable reply to
-/// `DRIVER_PROTOCOL_MISMATCH`. Task cancellation throws `CancellationError`.
+/// transport failures to `DRIVER_UNAVAILABLE` or `TIMEOUT`, an undecodable reply to
+/// `DRIVER_PROTOCOL_MISMATCH`. Cancellation throws `CancellationError`.
 public struct DriverClient: Sendable {
   public let baseURL: URL
   /// HTTP timeout when a call doesn't pass its own.
@@ -38,11 +34,9 @@ public struct DriverClient: Sendable {
     self.init(baseURL: URL(string: "http://127.0.0.1:\(port)")!, token: token, timeout: timeout)
   }
 
-  /// Sends one command.
-  ///
-  /// Each call gets a fresh `commandId`. To retry a call whose outcome is unknown (a timeout or a
-  /// dropped connection), pass the first attempt's id: if it is still executing, the driver
-  /// attaches to it instead of running the command twice. The client never retries on its own.
+  /// Sends one command with a fresh `commandId`. To retry a call whose outcome is unknown (a timeout
+  /// or dropped connection), pass the first attempt's id: if it is still executing, the driver
+  /// attaches to it instead of running it twice. The client never retries on its own.
   public func send<C: DriverCommand>(
     _ command: C,
     _ payload: C.Payload,

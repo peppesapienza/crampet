@@ -12,7 +12,6 @@ func poll<T>(
   }
 }
 
-/// Whether `condition` holds within `timeout`, checked every `interval`.
 func waitUntil(
   isolation: isolated (any Actor)? = #isolation, within timeout: Duration,
   every interval: Duration = .milliseconds(100), _ condition: () async throws -> Bool

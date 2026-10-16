@@ -1,10 +1,3 @@
-//
-//  ElementTypeNames.swift
-//  CrampetDriverUITests
-//
-//  Created by Crampet contributors.
-//
-
 import CrampetDriver
 import XCTest
 

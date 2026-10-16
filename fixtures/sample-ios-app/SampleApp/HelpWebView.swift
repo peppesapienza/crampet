@@ -1,10 +1,3 @@
-//
-//  HelpWebView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 import WebKit
 

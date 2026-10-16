@@ -1,13 +1,11 @@
 import CrampetPrimitives
 import Foundation
 
-/// Hands out a session's refs (`e12`).
-///
-/// An app element keeps its ref from one screen to the next while it's unmistakably the same
-/// element: its identity query is unique without an index, and its centre is within `maxDrift`
-/// points of where it was. That lets an agent batch actions on elements an earlier action didn't
-/// touch (fill the email, then the password). Anything else gets a new number, and numbers are
-/// never reused, so a ref from an older screen names the same element or is rejected as stale.
+/// Hands out a session's refs (`e12`). An app element keeps its ref from one screen to the next
+/// while it's unmistakably the same element (its identity query is unique without an index and its
+/// centre is within `maxDrift` points), so an agent can batch actions on elements an earlier action
+/// didn't touch. Anything else gets a new number, never reused, so an old ref names the same
+/// element or is rejected as stale.
 struct SessionRefs {
   /// Where each kept identity was on the last committed screen.
   struct Memory {
