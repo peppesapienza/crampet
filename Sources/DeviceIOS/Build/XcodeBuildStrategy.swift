@@ -1,23 +1,16 @@
 import CrampetPrimitives
 import CrampetProcesses
 import CrampetProjects
-import CryptoKit
 import Foundation
 
 /// The `BuildStrategy` port on `xcodebuild`: builds an iOS target for the simulator, unsigned, and
 /// leaves knowing what changed to Xcode's incremental build (D47).
 ///
-/// Each checkout of a project builds into its own DerivedData, kept between builds, so a build
-/// with nothing to do takes about a second. A lock serialises builds of one checkout across
-/// processes (the app and the CLI), since Xcode can't share a build database. Layout:
-///
-/// ```
-/// <buildsRoot>/<projectId>/<checkout>/        DerivedData of one checkout (hash of its root's path)
-/// <buildsRoot>/<projectId>/<checkout>.lock
-/// <buildsRoot>/<projectId>/<checkout>.failed.log   output of the last failed build
-/// <buildsRoot>/<projectId>/<checkout>.discarded-<uuid>/   a DerivedData `force` moved aside,
-///                                                         deleted while the next build runs
-/// ```
+/// Each checkout of a project builds into its own DerivedData under `<buildsRoot>/<projectId>/`,
+/// kept between builds, so a build with nothing to do takes about a second. A lock serialises
+/// builds of one checkout across processes (the app and the CLI), since Xcode can't share a build
+/// database. `Checkout` names the files; every build prunes the project's other checkouts that
+/// are gone or unused.
 ///
 /// The `.app` is used where Xcode put it; the build's fingerprint is a hash of it.
 public struct XcodeBuildStrategy: BuildStrategy {
@@ -61,7 +54,8 @@ public struct XcodeBuildStrategy: BuildStrategy {
 
   /// Builds `target` in the checkout's DerivedData, and hashes its `.app` before another build
   /// of the checkout can change it. Deleting a DerivedData and hashing an app take a while, so
-  /// they run on `BlockingWork`'s queue.
+  /// they run through `BlockingWork`: this checkout's discarded DerivedData while Xcode builds,
+  /// other checkouts' builds once it has built.
   public func build(_ target: AppTarget, of project: ProjectID, at root: URL, force: Bool)
     async throws -> Build
   {
@@ -72,12 +66,12 @@ public struct XcodeBuildStrategy: BuildStrategy {
     let folder = buildsRoot.appending(path: project.rawValue, directoryHint: .isDirectory)
     let checkout = Checkout(root: root, folder: folder)
     let build = try await checkout.lock.withExclusiveLock {
-      checkout.recordBuild(of: root)
+      checkout.recordBuild()
       if force {
         checkout.discardDerivedData()
       }
-      // Deletes what's discarded (now, or by a build that crashed) while Xcode builds.
-      async let deleted: Void = BlockingWork.run { checkout.deleteDiscarded() }
+      // What's discarded (now, or by a build that crashed) has a name of its own.
+      async let deleted: Void = BlockingWork.run(.utility) { checkout.deleteDiscarded() }
       let output = try await runner.xcodebuild(
         ["build", "-quiet"] + ios.container.xcodebuildArguments(root: root)
           + [
@@ -87,7 +81,7 @@ public struct XcodeBuildStrategy: BuildStrategy {
           ] + Self.buildArguments,
         timeout: timeout, check: false)
       guard output.succeeded else {
-        throw output.buildFailed("scheme `\(ios.scheme)`", log: checkout.failedLog)
+        throw output.buildFailure("scheme `\(ios.scheme)`", writingLogTo: checkout.failedLog)
       }
       try? FileManager.default.removeItem(at: checkout.failedLog)
       let (app, fingerprint) = try await BlockingWork.run {
@@ -97,7 +91,7 @@ public struct XcodeBuildStrategy: BuildStrategy {
       try? await deleted
       return Build(target: target, fingerprint: fingerprint, artifact: app, createdAt: .now)
     }
-    await Checkout.prune(in: folder, keeping: checkout, unusedFor: Self.pruneAfter)
+    await checkout.pruneOthers(unusedFor: Self.pruneAfter)
     return build
   }
 }
@@ -117,6 +111,6 @@ extension URL {
         files.append(file)
       }
     }
-    return String(try contentHash(of: files).prefix(16))
+    return try contentHash(of: files).shortHex
   }
 }

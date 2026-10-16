@@ -10,25 +10,22 @@ extension ProcessRunning {
   func xcodebuild(_ arguments: [String], timeout: Duration?, check: Bool = true) async throws
     -> ProcessOutput
   {
-    let output: ProcessOutput
-    do {
-      output = try await run(.xcrun(["xcodebuild"] + arguments), timeout: timeout, check: check)
-    } catch let error as CrampetError
-      where error.code == .processFailed && error.message.isMissingXcode
-    {
-      throw CrampetError.toolchainMissing(error.message)
-    }
-    if !output.succeeded, output.failure.message.isMissingXcode {
-      throw CrampetError.toolchainMissing(output.failure.message)
+    let output = try await run(
+      .xcrun(["xcodebuild"] + arguments), timeout: timeout, check: false)
+    if !output.succeeded {
+      if output.failure.message.isMissingXcode {
+        throw CrampetError.toolchainMissing(output.failure.message)
+      }
+      if check { throw output.failure }
     }
     return output
   }
 }
 
 extension ProcessOutput {
-  /// `BUILD_FAILED` for a failed `xcodebuild` build of `subject`, its whole output kept in `log`
-  /// (the hint says where).
-  func buildFailed(_ subject: String, log: URL) -> CrampetError {
+  /// Writes the whole output of a failed `xcodebuild` build of `subject` to `log`, and returns
+  /// `BUILD_FAILED` with the log's path in the hint.
+  func buildFailure(_ subject: String, writingLogTo log: URL) -> CrampetError {
     try? (stdout + stderr).write(to: log)
     return CrampetError(
       code: .buildFailed, message: "Building \(subject) failed: \(failure.message)",
