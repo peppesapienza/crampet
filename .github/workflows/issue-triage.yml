@@ -1,0 +1,78 @@
+name: Issue triage
+
+# GitHub can't make a label or milestone mandatory, so this flags what an issue is missing
+# (`needs-triage`, one comment) and clears the flag once it has an `area:` label and a milestone.
+# `gh issue create` skips the issue forms, which is why the check lives here.
+# Events from GITHUB_TOKEN don't start workflows, so a label this adds never re-triggers it.
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled, milestoned, demilestoned]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: issue-triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    name: Flag missing area or milestone
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number }}
+      ACTION: ${{ github.event.action }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
+    steps:
+      - name: Apply the form's area, then flag or clear
+        run: |
+          set -euo pipefail
+
+          # Read the labels and milestone from the API: the event payload is stale once this
+          # job (or a concurrent one) has changed them.
+          state() { gh issue view "$NUMBER" --json labels,milestone; }
+          area_count() { jq '[.labels[].name | select(startswith("area:"))] | length' <<<"$1"; }
+
+          current=$(state)
+
+          # The forms can't apply the chosen dropdown option as a label, so copy it over.
+          if [ "$ACTION" = opened ] && [ "$(area_count "$current")" = 0 ]; then
+            chosen=$(printf '%s\n' "$ISSUE_BODY" \
+              | awk '/^### Area[[:space:]]*$/ { found = 1; next } found && NF { print; exit }' \
+              | tr -d '\r')
+            case "$chosen" in
+              area:*)
+                gh issue edit "$NUMBER" --add-label "$chosen" \
+                  || echo "::warning::Could not apply the label '$chosen'"
+                current=$(state)
+                ;;
+            esac
+          fi
+
+          missing=()
+          [ "$(area_count "$current")" = 0 ] && missing+=("an \`area:\` label")
+          [ "$(jq -r '.milestone // empty' <<<"$current")" = "" ] && missing+=("a milestone")
+          flagged=$(jq 'any(.labels[]; .name == "needs-triage")' <<<"$current")
+
+          if [ "${#missing[@]}" -eq 0 ]; then
+            if [ "$flagged" = true ]; then
+              gh issue edit "$NUMBER" --remove-label needs-triage
+            fi
+            exit 0
+          fi
+
+          if [ "$flagged" = false ]; then
+            gh issue edit "$NUMBER" --add-label needs-triage
+          fi
+
+          # One comment per issue: the marker survives the label being removed and re-added.
+          marker='<!-- crampet-issue-triage -->'
+          if ! gh issue view "$NUMBER" --json comments --jq '.comments[].body' | grep -qF "$marker"; then
+            what="${missing[0]}"
+            [ "${#missing[@]}" -gt 1 ] && what="$what and ${missing[1]}"
+            gh issue comment "$NUMBER" --body "$marker
+          This issue is missing $what, so it is labelled \`needs-triage\`. Every issue gets an \`area:\` label and a milestone (AGENTS.md › Tracking). The label goes away once both are set."
+          fi

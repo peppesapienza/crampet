@@ -59,7 +59,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   decision (#14), the driver's typing and keyboard issues (#88, #91) and the exit check (#21).
 - Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
   issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
-  and ADRs.
+  and ADRs. The issue forms ask for the area; the `issue-triage` workflow labels any issue still missing an `area:`
+  label or a milestone `needs-triage` (it flags, it doesn't block: `gh issue create` skips the forms), so set both.
 
 ## Architecture in one paragraph
 

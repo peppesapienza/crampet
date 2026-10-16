@@ -1,0 +1,58 @@
+name: Task
+description: A piece of work (feature, refactor, chore, docs).
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every issue also needs a **milestone**, which a form can't set: pick one in the sidebar after
+        creating it. The triage workflow labels the issue `needs-triage` until it has both.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: The module or part of the repo this is about. It is applied as the issue's label.
+      options:
+        - area:execution
+        - area:flows
+        - area:authoring
+        - area:healing
+        - area:projects
+        - area:device
+        - area:agents
+        - area:device-ios
+        - area:agent-tools
+        - area:persistence
+        - area:secrets
+        - area:cli
+        - area:engine
+        - area:app
+        - area:fixture
+        - area:evals
+        - area:android
+        - area:distribution
+        - area:repo
+        - area:docs
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this is needed, and where it comes from (a doc, an ADR, a decision, another issue).
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What to build or change, and what is out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: A checklist someone else can verify.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
