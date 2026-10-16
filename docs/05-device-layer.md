@@ -293,8 +293,9 @@ the driver, it keeps no cache of its own: Xcode's incremental build decides what
 - `force` builds from clean. It moves `<dd>` aside to `<checkout>.discarded-<uuid>`, which is instant, and deletes it
   while Xcode builds. A real DerivedData can take seconds to delete. The next build also deletes any a crash left
   behind.
-- Deleting a DerivedData and hashing the app run on a queue of their own (`BlockingWork`), not on Swift's cooperative
-  pool. That pool has one thread per core, so blocking work there would stall the app's other tasks.
+- Deleting a DerivedData and hashing the app run on dispatch queues (`BlockingWork`), not on Swift's cooperative pool.
+  That pool has one thread per core, so blocking work there would stall the app's other tasks. Hashing, which the
+  build waits for, runs at user-initiated priority; deleting runs at utility priority.
 - The `.app` is the one in `Build/Products/<configuration>-iphonesimulator/` with the target's bundle id. If none
   matches, that's `BUILD_FAILED` naming the apps it did build.
 - A failed build writes its output to `<checkout>.failed.log` and throws `BUILD_FAILED` with that path, like
@@ -307,13 +308,16 @@ the driver, it keeps no cache of its own: Xcode's incremental build decides what
 One module, colocated by concern:
 ```
 Sources/DeviceIOS/
-  Toolchain/      Xcode (dev dir, version, device viewer), `.xcrun` commands; ProcessRunner itself lives in `Processes`
+  Toolchain/      Xcode (dev dir, version, device viewer), `.xcrun` commands, the one `xcodebuild` entry point;
+                  ProcessRunner itself lives in `Processes`
+  Files/          file helpers the builds share: content hashes, an exclusive `flock`, `BlockingWork`
   Simulator/      SimctlLifecycle (DeviceLifecycle on `xcrun simctl`; later methods go here, split by area)
   XCUITest/       DriverClient (typed HTTP client), DriverBuild, DriverProcess
                   XCUITestUIDriver (the UIDriver port, since S5)
   Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
                   `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
-  Build/          XcodeBuildStrategy (Projects.BuildStrategy): builds the app under test (below)
+  Build/          XcodeBuildStrategy (Projects.BuildStrategy): builds the app under test (above); Checkout
+                  (one checkout's files) and their pruning
 ```
 
 ### API

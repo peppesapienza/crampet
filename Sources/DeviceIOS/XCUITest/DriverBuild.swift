@@ -80,7 +80,8 @@ public struct DriverBuild: Sendable {
       check: false
     )
     guard output.succeeded else {
-      throw output.buildFailed("CrampetDriver", log: cacheRoot.appending(path: "\(key).failed.log"))
+      throw output.buildFailure(
+        "CrampetDriver", writingLogTo: cacheRoot.appending(path: "\(key).failed.log"))
     }
 
     let products = staging.appending(path: "Products", directoryHint: .isDirectory)
@@ -135,13 +136,12 @@ public struct DriverBuild: Sendable {
       }
     }
 
-    return try sourceRoot.contentHash(of: paths)
+    return try sourceRoot.contentHash(of: paths).hex
   }
 
   private static func xctestrun(in entry: URL) -> URL? {
     let products = entry.appending(path: "Products", directoryHint: .isDirectory)
-    let names = (try? FileManager.default.contentsOfDirectory(atPath: products.path)) ?? []
-    return names.filter { $0.hasSuffix(".xctestrun") }.sorted().first.map {
+    return products.entryNames.filter { $0.hasSuffix(".xctestrun") }.sorted().first.map {
       products.appending(path: $0)
     }
   }

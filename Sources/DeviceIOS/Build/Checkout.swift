@@ -3,38 +3,72 @@ import CrampetProjects
 import CryptoKit
 import Foundation
 
-/// Where one checkout of a project builds: its DerivedData, lock, root record and log, named after
-/// a hash of its root's path, so two worktrees of a project never share a build database.
+/// Where one checkout of a project builds, named after a hash of its root's path, so two worktrees
+/// of a project never share a build database. In the project's folder:
+///
+/// ```
+/// <checkout>/                    its DerivedData
+/// <checkout>.lock                held while it builds, or while pruning removes it
+/// <checkout>.root                its root's path; written on every build, so dated by the last
+/// <checkout>.failed.log          the output of its last build, if that failed
+/// <checkout>.discarded-<uuid>/   a DerivedData `force` moved aside, deleted while the next
+///                                build runs
+/// ```
 struct Checkout: Sendable {
+  static let nameLength = SHA256.Digest.shortHexLength
+  static let lockSuffix = ".lock"
+  static let rootSuffix = ".root"
+  static let failedLogSuffix = ".failed.log"
+  static let discardedInfix = ".discarded-"
+
   /// The project's folder in the builds root, which holds the checkout's files.
   let folder: URL
   /// A hash of the root's path, 16 hex digits: what the checkout's files are named after.
   let name: String
+  /// The root's resolved path, for `recordBuild`; `nil` for a checkout found by its files.
+  private let rootPath: String?
 
   init(root: URL, folder: URL) {
-    let path = Self.resolvedPath(of: root)
-    self.init(
-      name: String(SHA256.hash(data: Data(path.utf8)).hex.prefix(Self.nameLength)), folder: folder)
+    let path = root.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+    self.init(name: SHA256.hash(data: Data(path.utf8)).shortHex, folder: folder, rootPath: path)
   }
 
   init(name: String, folder: URL) {
+    self.init(name: name, folder: folder, rootPath: nil)
+  }
+
+  /// The checkout `file`, an entry of a project's folder, belongs to, if it's one of ours: its
+  /// DerivedData, lock, root record, log, or a DerivedData moved aside.
+  init?(file: String, in folder: URL) {
+    let name = String(file.prefix(Self.nameLength))
+    let rest = String(file.dropFirst(Self.nameLength))
+    let isOurs =
+      rest.isEmpty || [Self.lockSuffix, Self.rootSuffix, Self.failedLogSuffix].contains(rest)
+      || rest.hasPrefix(Self.discardedInfix)
+    guard name.count == Self.nameLength, name.allSatisfy(\.isHexDigit), isOurs else { return nil }
+    self.init(name: name, folder: folder)
+  }
+
+  private init(name: String, folder: URL, rootPath: String?) {
     self.folder = folder
     self.name = name
+    self.rootPath = rootPath
   }
 
   var derivedData: URL { folder.appending(path: name, directoryHint: .isDirectory) }
-  var lock: URL { folder.appending(path: "\(name)\(Self.lockSuffix)") }
+  var lock: URL { folder.appending(path: name + Self.lockSuffix) }
   /// The checkout's root and, by when it was last written, when the checkout was last built.
-  var rootRecord: URL { folder.appending(path: "\(name)\(Self.rootSuffix)") }
-  var failedLog: URL { folder.appending(path: "\(name)\(Self.failedLogSuffix)") }
+  var rootRecord: URL { folder.appending(path: name + Self.rootSuffix) }
+  var failedLog: URL { folder.appending(path: name + Self.failedLogSuffix) }
+  /// What the names of the DerivedData this checkout moved aside start with.
+  var discardedPrefix: String { name + Self.discardedInfix }
 
-  private static func resolvedPath(of root: URL) -> String {
-    root.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+  /// Notes that the checkout is being built now, for pruning to read. Call it holding the lock.
+  /// Best effort: without the record, the checkout is pruned only by age.
+  func recordBuild() {
+    guard let rootPath else { return }
+    try? Data(rootPath.utf8).write(to: rootRecord)
   }
-
-  /// The prefix of a DerivedData moved aside to be deleted: `<checkout>.discarded-<uuid>`.
-  static let discardedInfix = ".discarded-"
-  private var discardedPrefix: String { "\(name)\(Self.discardedInfix)" }
 
   /// Moves the DerivedData aside, which is instant on one volume, for `deleteDiscarded` to
   /// delete; the next build starts from clean.
@@ -49,17 +83,6 @@ struct Checkout: Sendable {
     for name in folder.entryNames where name.hasPrefix(discardedPrefix) {
       try? files.removeItem(at: folder.appending(path: name))
     }
-  }
-
-  static let nameLength = 16
-  static let lockSuffix = ".lock"
-  static let rootSuffix = ".root"
-  static let failedLogSuffix = ".failed.log"
-
-  /// Notes that the checkout is being built now, for `prune` to read. Call it holding the lock.
-  /// Best effort: without the record, the checkout is pruned only by age.
-  func recordBuild(of root: URL) {
-    try? Data(Self.resolvedPath(of: root).utf8).write(to: rootRecord)
   }
 
   /// The app `target` built: the one in the configuration's products with the target's bundle id.

@@ -42,15 +42,15 @@ extension E2E {
       let lifecycle = SimctlLifecycle(runner: processes)
       let device = try await lifecycle.boot(E2E.device)
       let product = try await E2E.driverBuild(runner: processes).build()
-      let build = try await E2E.fixtureApp(runner: processes)
-      try await lifecycle.install(build, on: device)
+      let app = try await E2E.fixtureApp(runner: processes)
+      try await lifecycle.install(app, on: device)
       let process = E2E.driverProcess(
         product, device: device, log: "driver-fixture-flows.log", runner: processes)
       let driver = XCUITestUIDriver(client: try await process.start())
       defer { await process.stop() }
 
       let runner = Runner(
-        app: AppUnderTest(appID: E2E.appID, build: build), device: device,
+        app: AppUnderTest(appID: E2E.appID, build: app), device: device,
         lifecycle: lifecycle, flows: library)
       let password = try await Self.secrets.secret("TEST_USER_PASSWORD")
       var passed: [FlowID] = []

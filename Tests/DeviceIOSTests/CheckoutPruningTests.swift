@@ -7,7 +7,7 @@ import Testing
 final class CheckoutPruningTests {
   let folder = FileManager.default.temporaryDirectory.appending(
     path: "crampet-pruning-\(UUID())", directoryHint: .isDirectory)
-  let maxAge = Duration.seconds(30 * 24 * 3600)
+  let maxAge = XcodeBuildStrategy.pruneAfter
 
   init() throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -32,7 +32,7 @@ final class CheckoutPruningTests {
     try Data("app".utf8).write(to: checkout.derivedData.appending(path: "Build/app"))
     try Data().write(to: checkout.lock)
     try Data("error".utf8).write(to: checkout.failedLog)
-    checkout.recordBuild(of: root)
+    checkout.recordBuild()
     try age(checkout, days: days)
     return checkout
   }
@@ -40,24 +40,21 @@ final class CheckoutPruningTests {
   /// Makes the checkout look last built `days` ago.
   func age(_ checkout: Checkout, days: Double) throws {
     let date = Date.now.addingTimeInterval(-days * 24 * 3600)
-    for url in [checkout.rootRecord, checkout.lock] where exists(url) {
+    for url in [checkout.rootRecord, checkout.lock] where url.exists {
       try FileManager.default.setAttributes(
         [.modificationDate: date], ofItemAtPath: url.path(percentEncoded: false))
     }
   }
 
-  func exists(_ url: URL) -> Bool {
-    FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
-  }
-
   /// Whether anything of the checkout is left.
   func isThere(_ checkout: Checkout) -> Bool {
-    [checkout.derivedData, checkout.lock, checkout.rootRecord, checkout.failedLog].contains(
-      where: exists)
+    [checkout.derivedData, checkout.lock, checkout.rootRecord, checkout.failedLog].contains {
+      $0.exists
+    }
   }
 
   func prune(keeping current: Checkout) async {
-    await Checkout.prune(in: folder.appending(path: "builds"), keeping: current, unusedFor: maxAge)
+    await current.pruneOthers(unusedFor: maxAge)
   }
 
   @Test func removesACheckoutWhoseRootIsGone() async throws {
@@ -128,7 +125,7 @@ final class CheckoutPruningTests {
       checkout.discardDerivedData()
     }
     func discarded(_ checkout: Checkout) -> [String] {
-      checkout.folder.entryNames.filter { $0.hasPrefix("\(checkout.name).discarded-") }
+      checkout.folder.entryNames.filter { $0.hasPrefix(checkout.discardedPrefix) }
     }
     #expect(discarded(current).count == 1)
     #expect(discarded(gone).count == 1)
@@ -150,7 +147,7 @@ final class CheckoutPruningTests {
 
     await prune(keeping: current)
     for other in others + ["Caches"] {
-      #expect(exists(builds.appending(path: other)), "\(other)")
+      #expect(builds.appending(path: other).exists, "\(other)")
     }
   }
 
@@ -168,7 +165,7 @@ final class CheckoutPruningTests {
     let current = try checkout("main", builtDaysAgo: 10)
     let before = try #require(current.rootRecord.modificationDate)
 
-    current.recordBuild(of: root)
+    current.recordBuild()
 
     let recorded = try String(contentsOf: current.rootRecord, encoding: .utf8)
     #expect(recorded == root.resolvingSymlinksInPath().path(percentEncoded: false))

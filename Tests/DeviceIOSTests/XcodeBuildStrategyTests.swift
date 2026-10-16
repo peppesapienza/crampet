@@ -111,13 +111,13 @@ final class XcodeBuildStrategyTests {
     try Data().write(to: marker)
 
     _ = try await strategy.build(target, of: project, at: root, force: false)
-    #expect(FileManager.default.fileExists(atPath: marker.path), "incremental keeps the output")
+    #expect(marker.exists, "incremental keeps the output")
     _ = try await strategy.build(target, of: project, at: root, force: true)
-    #expect(!FileManager.default.fileExists(atPath: marker.path), "force starts from clean")
+    #expect(!marker.exists, "force starts from clean")
     let folder = URL(filePath: derivedData).deletingLastPathComponent()
     #expect(
-      try FileManager.default.contentsOfDirectory(atPath: folder.path)
-        .allSatisfy { !$0.contains(".discarded-") }, "the old DerivedData is deleted")
+      folder.entryNames.allSatisfy { !$0.contains(Checkout.discardedInfix) },
+      "the old DerivedData is deleted")
   }
 
   @Test func deletesDerivedDataACrashLeftAside() async throws {
@@ -127,11 +127,11 @@ final class XcodeBuildStrategyTests {
     let derivedData = URL(
       filePath: try #require(runner.commands.first).argument(after: "-derivedDataPath"))
     let leftover = derivedData.deletingLastPathComponent().appending(
-      path: "\(derivedData.lastPathComponent).discarded-crashed/Build")
+      path: "\(derivedData.lastPathComponent)\(Checkout.discardedInfix)crashed/Build")
     try FileManager.default.createDirectory(at: leftover, withIntermediateDirectories: true)
 
     _ = try await strategy.build(target, of: project, at: root, force: false)
-    #expect(!FileManager.default.fileExists(atPath: leftover.deletingLastPathComponent().path))
+    #expect(!leftover.deletingLastPathComponent().exists)
   }
 
   @Test func buildsOfOneCheckoutTakeTurns() async throws {
@@ -141,7 +141,7 @@ final class XcodeBuildStrategyTests {
         $0.now += 1
         $0.most = max($0.most, $0.now)
       }
-      Thread.sleep(forTimeInterval: 0.2)
+      Thread.sleep(forTimeInterval: 0.1)
       running.withLock { $0.now -= 1 }
     })
     let (strategy, target, project, root) = (strategy(runner), target, project, root)
@@ -159,16 +159,16 @@ final class XcodeBuildStrategyTests {
     let strategy = strategy(runner)
     let removed = try await strategy.build(target, of: project, at: worktree, force: false)
     let kept = try await strategy.build(target, of: project, at: root, force: false)
-    #expect(FileManager.default.fileExists(atPath: removed.artifact.path))
+    #expect(removed.artifact.exists)
 
     try FileManager.default.removeItem(at: worktree)
     let again = try await strategy.build(target, of: project, at: root, force: false)
 
-    #expect(!FileManager.default.fileExists(atPath: removed.artifact.path))
+    #expect(!removed.artifact.exists)
     #expect(again.artifact == kept.artifact)
-    #expect(FileManager.default.fileExists(atPath: again.artifact.path))
+    #expect(again.artifact.exists)
     let folder = builds.appending(path: project.rawValue)
-    let left = try FileManager.default.contentsOfDirectory(atPath: folder.path())
+    let left = folder.entryNames
     #expect(left.count == 3, "the DerivedData, lock and root record of the one checkout: \(left)")
   }
 
@@ -183,7 +183,7 @@ final class XcodeBuildStrategyTests {
     _ = await #expect(throws: CrampetError.self) {
       try await self.strategy(failing).build(target, of: project, at: root, force: false)
     }
-    #expect(FileManager.default.fileExists(atPath: removed.artifact.path), "pruned after a build")
+    #expect(removed.artifact.exists, "pruned after a build")
   }
 
   @Test func failedBuildIsBuildFailedWithTheLog() async throws {
@@ -200,7 +200,7 @@ final class XcodeBuildStrategyTests {
 
     _ = try await strategy(Self.fakeXcodebuild()).build(
       target, of: project, at: root, force: false)
-    #expect(!FileManager.default.fileExists(atPath: log), "a good build drops the old log")
+    #expect(!URL(filePath: log).exists, "a good build drops the old log")
   }
 
   @Test func missingXcodeIsToolchainMissing() async throws {
