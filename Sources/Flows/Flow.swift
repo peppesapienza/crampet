@@ -1,11 +1,10 @@
 import CrampetPrimitives
 
-/// A deterministic test of one user journey: the aggregate of the Flows context. Read from and
-/// written to `.crampet/flows/**/<name>.flow.yaml` (`Flow(yaml:)`, `yaml`), in the format of
-/// docs/04-flow-format.md.
+/// A deterministic test of one user journey: the aggregate of the Flows context, read from and
+/// written to `.crampet/flows/**/<name>.flow.yaml` (docs/04-flow-format.md).
 ///
-/// Invariants, checked by `init`: at least one step, unique step ids, unique tags and
-/// environments, a well-formed id.
+/// Invariants, checked by `init`: at least one step, unique step ids, tags and environments, and a
+/// well-formed id.
 public struct Flow: Hashable, Sendable {
   /// The format version this Crampet reads and writes. `0` is unstable (D17).
   public static let formatVersion = 0
@@ -62,7 +61,6 @@ public struct Flow: Hashable, Sendable {
     }
   }
 
-  /// The step with this id.
   public subscript(step id: Step.ID) -> Step? { steps.first { $0.id == id } }
 }
 

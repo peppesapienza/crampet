@@ -1,8 +1,6 @@
 /// How a device should look and behave before a run or a flow, so screenshots and recordings are
-/// stable and the app sees the same environment every time. `nil` leaves a setting as it is. Each
-/// takes effect at once, without a reboot.
-///
-/// Locale isn't here: on iOS changing it needs a reboot; it's `DeviceSpec.locale`.
+/// stable. `nil` leaves a setting as it is; each takes effect at once. Locale isn't here: on iOS it
+/// needs a reboot, so it's `DeviceSpec.locale`.
 public struct DeviceSettings: Codable, Sendable, Hashable {
   public enum Appearance: String, Codable, Sendable, Hashable {
     case light

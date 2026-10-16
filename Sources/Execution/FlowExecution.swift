@@ -6,7 +6,6 @@ import Foundation
 /// One `Runner.run`: works through the steps, records their results and gathers the evidence of
 /// where it stopped. Used by one task at a time.
 final class FlowExecution {
-  /// Where and why a run stopped.
   struct Stop {
     let path: StepPath
     let flowID: FlowID
@@ -129,7 +128,6 @@ final class FlowExecution {
 
   // MARK: Steps
 
-  /// What a step needs besides its action.
   private struct StepContext {
     let path: StepPath
     let variables: Variables
@@ -195,10 +193,9 @@ final class FlowExecution {
   }
 
   /// Waits until `target` matches exactly one element (on screen, when `onScreen`; D27) that no
-  /// prompt covers, answering known interruptions meanwhile (D15). A prompt's elements still show
-  /// in the app's tree under a system prompt, so one that covers the target counts as the target
-  /// not being there yet. A fallback match is recorded as drift. Returns the element and the
-  /// screen it was found on, the session's latest.
+  /// prompt covers, answering known interruptions meanwhile (D15). A prompt's elements still show in
+  /// the app's tree, so one covering the target counts as the target not being there yet. A fallback
+  /// match is recorded as drift. Returns the element and the screen it was found on.
   private func find(
     _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool = false,
     timeout: Duration, warnings: inout [StepResult.Warning]
@@ -239,13 +236,12 @@ final class FlowExecution {
     return (node, shown)
   }
 
-  /// Finds `target` and does `action` on it, all within `timeout`, and returns whether the screen
-  /// changed:
-  /// - When the driver refuses (the element moved, went or is covered: the screen changed after it
-  ///   was found), it finds the element again and retries (docs/05-device-layer.md §1.1, step 4).
-  /// - When a known interruption showed up during the action, it answers it (D15). If the screen
-  ///   is then just as it was before, the prompt swallowed the action, so it's done again; an
-  ///   action that changed anything is never repeated.
+  /// Finds `target` and does `action` on it within `timeout`, and returns whether the screen changed.
+  /// - When the driver refuses (the element moved, went or is covered since it was found), it finds
+  ///   the element again and retries.
+  /// - When a known interruption showed up during the action, it answers it (D15). If the screen is
+  ///   then as it was before, the prompt swallowed the action, so it's done again; an action that
+  ///   changed anything is never repeated.
   private func act(
     on target: Step.Target, _ matcher: SelectorMatcher, timeout: Duration,
     warnings: inout [StepResult.Warning],
@@ -282,8 +278,8 @@ final class FlowExecution {
   /// Answers the prompt showing when it's a known interruption; returns the screen after, or `nil`
   /// when the prompt was gone already and the caller should look again.
   ///
-  /// - Throws: `TARGET_NOT_FOUND` when it's any other prompt: it's in the way of the step, and the
-  ///   runner never guesses an answer (D15).
+  /// - Throws: `TARGET_NOT_FOUND` for any other prompt: it's in the way, and the runner never guesses
+  ///   an answer (D15).
   @discardableResult
   private func answerInterruption(warnings: inout [StepResult.Warning]) async throws -> Snapshot? {
     guard let alert = try await session.alert() else { return nil }
@@ -403,10 +399,9 @@ final class FlowExecution {
 
   // MARK: The app
 
-  /// Sets up the device as a flow needs: the OS's own prompts prevented or shown (D28); with
-  /// `clearState`, a fresh install; then permissions, then the launch (D25 for called flows).
-  /// A top-level flow that doesn't say prevents the prompts; a called flow that doesn't say keeps
-  /// its caller's choice.
+  /// Sets up the device as a flow needs: system prompts prevented or shown (D28), a fresh install
+  /// with `clearState`, permissions, then the launch (D25 for called flows). A flow that doesn't say
+  /// prevents the prompts at the top level and keeps its caller's choice when called.
   private func prepare(
     _ preconditions: Flow.Preconditions, variables: Variables, isTopLevel: Bool
   ) async throws {

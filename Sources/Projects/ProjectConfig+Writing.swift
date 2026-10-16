@@ -3,11 +3,9 @@ import CrampetYAML
 
 extension ProjectConfig {
   /// The config in canonical form, as flow files are written (D22): fixed key order and layout,
-  /// defaults left out. `ProjectConfig(yaml: config.yaml)` is `config`.
-  ///
-  /// Text from the app (prompt titles and buttons, labels) is always double-quoted; names (paths,
-  /// schemes, environments, models) only when plain YAML would misread them. Comments aren't kept
-  /// (O4).
+  /// defaults left out; `ProjectConfig(yaml: config.yaml)` is `config`. Text from the app (prompt
+  /// titles, buttons, labels) is always double-quoted; names only when plain YAML would misread them.
+  /// Comments aren't kept (O4).
   public var yaml: String {
     var writer = ConfigWriter()
     writer.write(self)

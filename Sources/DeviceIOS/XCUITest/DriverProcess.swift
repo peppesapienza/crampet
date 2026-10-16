@@ -4,16 +4,13 @@ import CrampetPrimitives
 import CrampetProcesses
 import Foundation
 
-/// Launches and supervises one CrampetDriver on one simulator.
+/// Launches and supervises one CrampetDriver on a booted simulator.
 ///
-/// `start()` picks a free loopback port and a random token, runs
-/// `xcodebuild test-without-building -xctestrun … -only-testing:…/testServe` with them in
-/// `TEST_RUNNER_CRAMPET_DRIVER_PORT` / `_TOKEN` (xcodebuild strips the prefix and hands the rest to
-/// the test runner), writes xcodebuild's output to `log`, and polls `health` until the driver
-/// answers. The process is watched for exit: `state` becomes `.exited(code)` if it dies on its own.
-///
-/// The simulator must be booted. Calls are serialised by the actor, but `start()` and `stop()`
-/// suspend, so callers shouldn't race them against each other.
+/// `start()` picks a free loopback port and a random token, runs `xcodebuild test-without-building
+/// -xctestrun … -only-testing:…/testServe` with them in `TEST_RUNNER_CRAMPET_DRIVER_PORT` / `_TOKEN`
+/// (xcodebuild strips the prefix), logs its output to `log` and polls `health` until the driver
+/// answers. `state` becomes `.exited(code)` if the process dies on its own. Calls are serialised by
+/// the actor, but `start()` and `stop()` suspend, so don't race them against each other.
 public actor DriverProcess {
   public enum State: Hashable, Sendable {
     case idle
@@ -59,12 +56,12 @@ public actor DriverProcess {
     self.pollInterval = pollInterval
   }
 
-  /// Starts the driver (or joins a start in progress) and returns a client once `health` answers
-  /// with this host's protocol version. Returns the current client when already ready.
+  /// Starts the driver (or joins a start in progress) and returns a client once `health` answers with
+  /// this host's protocol version; returns the current client when already ready.
   ///
-  /// - Throws: `DRIVER_START_FAILED` when the process exits early or doesn't become healthy within
-  ///   `startTimeout` (the hint has the log path and tail), `DRIVER_PROTOCOL_MISMATCH` for a driver
-  ///   speaking another protocol version, `CancellationError`.
+  /// - Throws: `DRIVER_START_FAILED` when the process exits early or isn't healthy within
+  ///   `startTimeout` (the hint has the log path and tail), `DRIVER_PROTOCOL_MISMATCH` for another
+  ///   protocol version, `CancellationError`.
   @discardableResult
   public func start() async throws -> DriverClient {
     if state == .ready, let client { return client }

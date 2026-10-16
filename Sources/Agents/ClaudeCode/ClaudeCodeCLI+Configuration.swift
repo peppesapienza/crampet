@@ -11,11 +11,10 @@ extension ClaudeCodeCLI {
       /// Claude Code's standard variables for Bedrock or Vertex (`CLAUDE_CODE_USE_BEDROCK`, the
       /// cloud's region and credentials, …), under `--bare`.
       case cloudProvider([String: String])
-      /// The login Claude Code keeps for Crampet's config directory: the user's own Claude
-      /// subscription (or Console account), signed in once through Anthropic's own flow
-      /// (`loginCommand`). Crampet never sees or stores the token. Runs without `--bare`, which
-      /// never reads OAuth; Crampet's config directory, `--strict-mcp-config` and `--tools ""` keep
-      /// the user's own setup out.
+      /// The login Claude Code keeps for Crampet's config directory: the user's own Claude subscription
+      /// (or Console account), signed in once through Anthropic's flow (`loginCommand`); Crampet never
+      /// sees the token. Runs without `--bare`, which never reads OAuth; Crampet's config directory,
+      /// `--strict-mcp-config` and `--tools ""` keep the user's own setup out.
       case claudeLogin
 
       var variables: [String: String] {
@@ -26,7 +25,6 @@ extension ClaudeCodeCLI {
         }
       }
 
-      /// Whether turns run with `--bare`.
       var isBare: Bool {
         switch self {
         case .apiKey, .cloudProvider: true
@@ -35,13 +33,10 @@ extension ClaudeCodeCLI {
       }
     }
 
-    /// The `claude` executable.
     public let executable: URL
-    /// `CLAUDE_CONFIG_DIR`, owned by Crampet: agents never see the user's own plugins, skills,
-    /// settings or MCP servers, and session transcripts land under it
-    /// (`projects/<cwd>/<id>.jsonl`).
-    /// `nil` runs on the user's own Claude Code setup (`~/.claude`, its login, plugins, hooks and
-    /// CLAUDE.md): for experiments only, since agents then behave differently per machine
+    /// `CLAUDE_CONFIG_DIR`, owned by Crampet: agents never see the user's own plugins, skills, settings
+    /// or MCP servers, and session transcripts land under it. `nil` runs on the user's own Claude Code
+    /// setup (`~/.claude`): for experiments only, since agents then behave differently per machine
     /// (ADR-0012).
     public let configDirectory: URL?
     public let authentication: Authentication
@@ -75,7 +70,6 @@ extension ClaudeCodeCLI {
       "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS",
     ]
 
-    /// The whole environment for `claude`.
     func environment(inheriting current: [String: String]) -> [String: String] {
       current.filter { Self.inheritedVariables.contains($0.key) }
         .merging(authentication.variables) { $1 }
@@ -96,10 +90,9 @@ extension ClaudeCodeCLI.Configuration.Authentication {
 }
 
 extension ClaudeCodeCLI.Configuration {
-  /// How a run starts `claude` on this machine: the one `findExecutable` finds, in Crampet's
-  /// config directory, with the authentication `environment` gives.
-  ///
-  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` isn't installed.
+  /// How a run starts `claude` on this machine: the one `findExecutable` finds, in Crampet's config
+  /// directory, with the authentication `environment` gives. Throws `AGENT_BACKEND_UNAVAILABLE` when
+  /// `claude` isn't installed.
   public init(environment: [String: String]) throws {
     guard let executable = Self.findExecutable(environment: environment) else {
       throw CrampetError(

@@ -1,10 +1,3 @@
-//
-//  SampleAppApp.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import OSLog
 import SwiftUI
 

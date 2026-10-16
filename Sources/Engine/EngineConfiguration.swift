@@ -1,12 +1,10 @@
 import Foundation
 
 /// What an `Engine` is built from (D44): where this machine's store is, and the process
-/// environment. The app and the CLI use the defaults; tests pass a temporary store and their own
-/// environment.
+/// environment. The app and the CLI use the defaults; tests pass a temporary store and environment.
 ///
-/// It names no secret provider: since D40 a run's secrets depend on its environment
-/// (`SECRET_<NAME>` env vars, then `.crampet/env/<name>.env`), so Engine builds the provider per
-/// run from `environment`. The agent backend joins it when `AgentBackend` exists.
+/// It names no secret provider: since D40 a run's secrets depend on its environment, so Engine
+/// builds the provider per run from `environment`.
 public struct EngineConfiguration: Sendable {
   /// `~/Library/Application Support/Crampet`.
   public static var defaultStore: URL {
@@ -29,7 +27,6 @@ public struct EngineConfiguration: Sendable {
     self.environment = environment
   }
 
-  /// The index of projects and runs (D37).
   var index: URL { store.appending(path: "crampet.sqlite") }
 }
 

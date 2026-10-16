@@ -77,10 +77,8 @@ extension ClaudeCodeCLI {
     /// Where `claude`'s stderr is written, for the error when it exits without a result.
     var errorLogFile: URL { workingDirectory.appending(path: ".crampet-claude-stderr.log") }
 
-    /// Creates the working directory and writes the MCP config into it, owner-only since it holds
-    /// the tool session's token.
-    ///
-    /// - Throws: `INTERNAL` when the directory or the config can't be written.
+    /// Creates the working directory and writes the MCP config into it, owner-only since it holds the
+    /// tool session's token. Throws `INTERNAL` when either can't be written.
     func prepareWorkingDirectory() throws {
       try FileManager.default.ensureDirectory(at: workingDirectory)
       guard let mcpConfig = try mcpConfig() else { return }
@@ -94,7 +92,6 @@ extension ClaudeCodeCLI {
       }
     }
 
-    /// The `--mcp-config` file's contents.
     func mcpConfig() throws -> Data? {
       guard let mcpServer else { return nil }
       struct Config: Encodable {
@@ -113,8 +110,8 @@ extension ClaudeCodeCLI {
     }
 
     /// The `claude` arguments for the turn itself; how it authenticates (`--bare`) is the
-    /// configuration's. The prompt comes right after `-p`: the options that take several values
-    /// (`--tools`, `--allowedTools`, `--mcp-config`) would swallow a trailing one.
+    /// configuration's. The prompt comes right after `-p`: the options that take several values would
+    /// swallow a trailing one.
     ///
     /// - Throws: `INVALID_ARGS` when the prompt starts with "-" and would parse as an option.
     func arguments() throws -> [String] {

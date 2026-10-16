@@ -2,14 +2,13 @@ import CrampetPrimitives
 import CrampetYAML
 
 extension Flow {
-  /// The flow in canonical form: fixed key order and layout, defaults left out, so the same flow
-  /// always gives the same text and a patch gives a minimal diff. `Flow(yaml: flow.yaml)` is
-  /// `flow`.
+  /// The flow in canonical form (fixed key order and layout, defaults left out), so the same flow
+  /// always gives the same text and a patch a minimal diff: `Flow(yaml: flow.yaml)` is `flow`.
   ///
-  /// Layout: block mappings down to each action's arguments; selectors, lists and small mappings
-  /// in flow style on one line. Values from the app or the user (selector strings, typed text,
-  /// launch arguments) are always double-quoted; names (ids, intents, tags) only when plain YAML
-  /// would misread them. Comments aren't kept (O4); notes go in `note`.
+  /// Block mappings go down to each action's arguments; selectors, lists and small mappings are one
+  /// line in flow style. Values from the app or the user (selector strings, typed text, launch
+  /// arguments) are always double-quoted; names only when plain YAML would misread them. Comments
+  /// aren't kept (O4); notes go in `note`.
   public var yaml: String {
     var writer = FlowWriter()
     writer.write(self)
@@ -127,7 +126,6 @@ private struct FlowWriter: YAMLWriting {
     }
   }
 
-  /// `launchApp`, as a precondition or a step.
   private mutating func write(_ launch: AppLaunch, at level: Int) {
     let key = Step.Action.Kind.launchApp
     guard launch.clearState || !launch.arguments.isEmpty || !launch.environment.isEmpty else {

@@ -146,11 +146,9 @@ public struct DeviceSpec: Hashable, Codable, Sendable, CustomStringConvertible {
     return osVersion.map { "\(name) on OS \($0)" } ?? name
   }
 
-  /// Picks the device to use, or `nil` when none matches.
-  ///
-  /// An explicit id must match exactly. Otherwise, among available devices with this name (and OS
-  /// version, if given), prefer one that is already booted, then the newest OS version; ties go to
-  /// the smallest id so the choice is stable.
+  /// Picks the device to use, or `nil` when none matches: an explicit id must match exactly;
+  /// otherwise the available devices with this name (and OS version, if given), preferring one
+  /// already booted, then the newest OS, then the smallest id so the choice is stable.
   public func select(from devices: [DeviceInfo]) -> DeviceInfo? {
     if let id {
       return devices.first { $0.id == id && $0.isAvailable }

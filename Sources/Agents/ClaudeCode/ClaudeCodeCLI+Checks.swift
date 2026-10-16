@@ -6,10 +6,8 @@ import Foundation
 // authentication.
 
 extension ClaudeCodeCLI {
-  /// Asks `claude --version`: `2.1.289` for `2.1.289 (Claude Code)`.
-  ///
-  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` can't run or answers something else;
-  ///   `CancellationError` when cancelled.
+  /// Asks `claude --version`: `2.1.289` for `2.1.289 (Claude Code)`. Throws `AGENT_BACKEND_UNAVAILABLE`
+  /// when `claude` can't run or answers something else.
   public func version() async throws -> String {
     let output: ProcessOutput
     do {
@@ -29,16 +27,14 @@ extension ClaudeCodeCLI {
     return String(version)
   }
 
-  /// Checks that `claude` answers with the configuration's authentication, by sending it a
-  /// real, minimal request (a one-word answer from Haiku, no tools). For a Claude login it asks
-  /// `claude auth status` first, which costs nothing, but a login it reports can still have
-  /// expired (S5, finding 4), hence the request.
+  /// Checks that `claude` answers with the configuration's authentication by sending it a real,
+  /// minimal request (a one-word answer from Haiku, no tools). For a Claude login it asks `claude
+  /// auth status` first, which costs nothing, but a login it reports can still have expired (S5,
+  /// finding 4), hence the request.
   ///
-  /// - Parameter timeout: How long the request may take before it's interrupted.
   /// - Returns: For `.claudeLogin`, what `claude auth status` reported; `nil` otherwise.
-  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` with what to do (sign in, check the key) when there's
-  ///   no login or the request fails; `TIMEOUT` after `timeout`; `CancellationError` when
-  ///   cancelled.
+  /// - Throws: `AGENT_BACKEND_UNAVAILABLE` with what to do (sign in, check the key) when there's no
+  ///   login or the request fails; `TIMEOUT` after `timeout`.
   public func checkAuthentication(timeout: Duration = .seconds(90)) async throws -> LoginStatus? {
     let login = configuration.authentication == .claudeLogin ? try await loginStatus() : nil
     if let login, !login.isLoggedIn {

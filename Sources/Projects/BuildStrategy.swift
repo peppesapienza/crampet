@@ -21,10 +21,9 @@ public struct Build: Sendable, Hashable {
   }
 }
 
-/// Builds a project's app for a platform's simulator or emulator (docs/02-architecture.md §5).
-/// The platform's own build tool decides what to rebuild (D47): a strategy keeps its build output
-/// between builds, so one with nothing to do is quick. DeviceIOS implements it on `xcodebuild`
-/// (`XcodeBuildStrategy`); Gradle and Expo strategies come with their platforms.
+/// Builds a project's app for a platform's simulator or emulator (docs/02-architecture.md §5). The
+/// platform's own build tool decides what to rebuild (D47): a strategy keeps its build output
+/// between builds, so one with nothing to do is quick. DeviceIOS implements it on `xcodebuild`.
 public protocol BuildStrategy: Sendable {
   /// Builds the app `target` describes from the project at `root`, incrementally unless `force`,
   /// which builds from clean.

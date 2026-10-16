@@ -1,10 +1,3 @@
-//
-//  AboutUIKitView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 import UIKit
 

@@ -37,7 +37,6 @@ final class CheckoutPruningTests {
     return checkout
   }
 
-  /// Makes the checkout look last built `days` ago.
   func age(_ checkout: Checkout, days: Double) throws {
     let date = Date.now.addingTimeInterval(-days * 24 * 3600)
     for url in [checkout.rootRecord, checkout.lock] where url.exists {
@@ -46,7 +45,6 @@ final class CheckoutPruningTests {
     }
   }
 
-  /// Whether anything of the checkout is left.
   func isThere(_ checkout: Checkout) -> Bool {
     [checkout.derivedData, checkout.lock, checkout.rootRecord, checkout.failedLog].contains {
       $0.exists

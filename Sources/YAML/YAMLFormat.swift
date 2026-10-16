@@ -2,9 +2,9 @@ import CrampetPrimitives
 import Yams
 
 /// One of Crampet's YAML files (the flow file, `crampet.yaml`): how its reader names the file and
-/// its errors. Reading is strict (D17): each type reads its own part of the file through its
-/// `Decodable` conformance, refusing unknown keys and values of the wrong kind with
-/// `strictContainer` and friends; this composes the file, decodes it and locates any error in it.
+/// its errors. Reading is strict (D17): each type reads its own part through its `Decodable`
+/// conformance, refusing unknown keys and wrong kinds with `strictContainer` and friends; this
+/// composes the file, decodes it and locates any error in it.
 public struct YAMLFormat: Sendable {
   /// A list whose items errors name by one of their keys: a flow's `steps` by `id`, so an error
   /// inside one reads `step s3: …`.
@@ -32,11 +32,9 @@ public struct YAMLFormat: Sendable {
     self.namedItems = namedItems
   }
 
-  /// Reads a file of this format, strictly: unknown keys, values of the wrong kind and broken
-  /// invariants are errors, located by file, line and column.
-  ///
-  /// - Parameter source: The file's path, for error messages.
-  /// - Throws: A `CrampetError` with `errorCode`.
+  /// Reads a file of this format strictly: unknown keys, wrong kinds and broken invariants throw a
+  /// `CrampetError` with `errorCode`, located by file, line and column. `source` is the file's path,
+  /// for messages.
   public func decode<Value: Decodable>(
     _ type: Value.Type, from yaml: String, source: String? = nil
   ) throws -> Value {

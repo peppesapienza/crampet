@@ -6,11 +6,10 @@ import GRDB
 /// (docs/02-architecture.md §5). It can be rebuilt from the sessions' event logs (D37), so it's
 /// never the only copy of anything.
 ///
-/// One file per machine, shared by the app and the CLI, which may both run: in WAL mode readers
-/// never wait. GRDB begins every write transaction `IMMEDIATE`, so a write takes the lock before
-/// it reads and waits up to `busyTimeout` for another process's write, instead of failing when a
-/// read lock can't be upgraded. GRDB serialises writes within a process. Only Engine writes,
-/// through the repositories.
+/// One file per machine, shared by the app and the CLI: WAL mode, so readers never wait, and GRDB's
+/// `IMMEDIATE` write transactions take the lock before reading, waiting up to `busyTimeout` for
+/// another process's write instead of failing on a lock upgrade. Only Engine writes, through the
+/// repositories.
 public struct IndexStore: Sendable {
   /// How long a write waits for another process's write to finish.
   static let busyTimeout: TimeInterval = 5
@@ -47,7 +46,6 @@ public struct IndexStore: Sendable {
     }
   }
 
-  /// The migrations applied to the store, in the order they apply.
   public func appliedMigrations() async throws -> [String] {
     try await read("read the index's migrations") { db in
       let applied = try Self.migrator.appliedIdentifiers(db)

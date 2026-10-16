@@ -216,9 +216,7 @@ final class GatedDriver: ScreenOnlyDriver {
     scripted = ScriptedDriver(screens: screens)
   }
 
-  /// Snapshots waiting at the gate.
   var suspended: Int { state.withLock { $0.waiting.count } }
-  /// The generations of the snapshots taken, in order.
   var snapshotGenerations: [Int] { state.withLock { $0.generations } }
 
   func close() { state.withLock { $0.closed = true } }

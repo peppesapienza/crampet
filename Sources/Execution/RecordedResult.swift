@@ -43,7 +43,6 @@ public struct RecordedResult: Sendable, Hashable {
 /// and its duration to the millisecond.
 public struct RecordedStep: Sendable, Hashable {
   public let path: StepPath
-  /// The flow the step belongs to.
   public let flowID: FlowID
   public let status: StepResult.Status
   public let duration: Duration

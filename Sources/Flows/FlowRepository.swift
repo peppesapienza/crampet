@@ -8,10 +8,10 @@ public protocol FlowRepository: Sendable {
   /// - Throws: `FLOW_INVALID` naming every problem (see `FlowLibrary.init(files:)`).
   func library() async throws -> FlowLibrary
 
-  /// Writes `flow` in canonical form (`Flow.yaml`): to the file of the flow with its id, or for a
-  /// new flow to the path its id implies (`FlowID.filePath`).
+  /// Writes `flow` in canonical form, to the file of the flow with its id or, for a new flow, to the
+  /// path its id implies.
   ///
-  /// - Throws: `FLOW_INVALID` when the flows wouldn't hold as a set with it (see
-  ///   `FlowLibrary.saving(_:)`), or the others don't read.
+  /// - Throws: `FLOW_INVALID` when the flows wouldn't hold as a set with it (`FlowLibrary.saving(_:)`)
+  ///   or the others don't read.
   func save(_ flow: Flow) async throws
 }

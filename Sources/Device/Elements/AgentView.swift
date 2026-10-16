@@ -1,29 +1,23 @@
 import CrampetPrimitives
 import Foundation
 
-/// The compact view of a screen that agents see (the `observe` tool, triage and heal prompts):
-/// one line per meaningful element, indented by depth. Its `description` is the text sent to the
-/// model, e.g. `e12 [button] "Continue" id=signIn.continue`; the lines are values, so callers can
-/// pick or trim them without parsing text.
+/// The compact view of a screen that agents see (the `observe` tool, triage and heal prompts): one
+/// line per meaningful element, indented by depth, e.g. `e12 [button] "Continue" id=signIn.continue`.
+/// The lines are values, so callers can pick or trim them without parsing text.
 ///
-/// - Containers and cells without an identifier or label, the window and the application are left
-///   out and their children hoisted.
-/// - Dropped: scroll bars, unlabelled images, an icon inside a named button, a static text that
-///   only repeats its parent's name, and toolbars and tab bars with nothing in them (SwiftUI's
-///   empty toolbar). A navigation bar stays: its identifier is the screen's title.
-/// - An element inside one with the same role, identifier and label is the same element to a
-///   user (SwiftUI nests each alert button in such a twin on iOS 27): it's hoisted, so it shows
-///   once, under the outer ref. The tree keeps both, so identity queries still count both.
-/// - Elements entirely off screen are left out unless asked for; an `offscreen` line says how many
-///   under each parent, so the agent knows to scroll.
-/// - The keyboard is one line.
-/// - Screen text is untrusted: every string from the app is rendered as a quoted, escaped literal,
-///   so it can't break the tree's structure or pass for an instruction.
+/// - Dropped, with their children hoisted: containers without an identifier or label, the window,
+///   the application, scroll bars, unlabelled images, an icon inside a named button, a static text
+///   that only repeats its parent's name, and empty toolbars and tab bars. A navigation bar stays:
+///   its identifier is the screen's title.
+/// - An element nested in a twin (same role, identifier and label; SwiftUI does this to alert
+///   buttons on iOS 27) shows once, under the outer ref; the tree keeps both for identity queries.
+/// - Off-screen elements are left out unless asked for; an `offscreen` line counts them per parent.
+/// - Screen text is untrusted: every app string is a quoted, escaped literal, so it can't break the
+///   tree's structure or pass for an instruction.
 public struct AgentView: Sendable, Hashable, CustomStringConvertible {
   public struct Line: Sendable, Hashable, CustomStringConvertible {
     public enum Content: Sendable, Hashable {
       case element(ref: ElementRef, role: Role, name: String?, attributes: [Attribute])
-      /// How many elements under the same parent are off screen.
       case offscreen(count: Int)
     }
 
@@ -80,7 +74,6 @@ public struct AgentView: Sendable, Hashable, CustomStringConvertible {
 
   public let appID: String
   public let generation: Int
-  /// The app's tree.
   public let app: [Line]
   /// Alerts, prompts and the keyboard over the app, under a `system:` heading.
   public let system: [Line]
@@ -103,8 +96,6 @@ public struct AgentView: Sendable, Hashable, CustomStringConvertible {
 }
 
 extension Snapshot {
-  /// The agent view of this screen (see `AgentView`); off-screen elements only when
-  /// `includeOffscreen`.
   public func agentView(includeOffscreen: Bool = false) -> AgentView {
     let viewport = Viewport(screen: Rect(size: screen), includeOffscreen: includeOffscreen)
     return AgentView(
@@ -141,7 +132,6 @@ private struct Parent {
   }
 
   var role: Role? { node?.role }
-  /// Its label, text and identifier.
   var names: Set<String> { Set([node?.label, node?.text, node?.identifier].compactMap(\.self)) }
 }
 
@@ -216,7 +206,6 @@ extension ElementNode {
       content: .element(ref: ref, role: role, name: name, attributes: attributes))
   }
 
-  /// What the element is called on screen: its label, else its text.
   private var name: String? {
     label.nonEmpty ?? text.nonEmpty
   }

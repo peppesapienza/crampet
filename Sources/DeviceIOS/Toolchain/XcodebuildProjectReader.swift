@@ -3,11 +3,9 @@ import CrampetProcesses
 import CrampetProjects
 import Foundation
 
-/// The `XcodeProjectReader` port on `xcodebuild`: `-list -json` for a container's schemes, and
-/// `-showBuildSettings -json` for the apps a scheme builds.
-///
-/// Both load the project as Xcode does, so a project with Swift packages may resolve them first;
-/// hence the generous timeout.
+/// The `XcodeProjectReader` port on `xcodebuild`: `-list -json` for a container's schemes and
+/// `-showBuildSettings -json` for the apps a scheme builds. Both load the project as Xcode does and
+/// may resolve Swift packages first, hence the generous timeout.
 public struct XcodebuildProjectReader: XcodeProjectReader {
   public let runner: any ProcessRunning
   public let timeout: Duration

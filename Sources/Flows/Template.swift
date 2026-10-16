@@ -1,11 +1,8 @@
 import CrampetPrimitives
 
 /// A string in a flow that may contain variables: `test+${run.id}@example.com`,
-/// `${secrets.TEST_USER_PASSWORD}` (docs/04-flow-format.md, Variables). Parsed when the flow is
-/// read, so a typo in a variable fails there; resolved by the runner.
-///
-/// `$$` is a literal `$`. A `$` not followed by `{` or `$` is literal too, so `$4.99` needs no
-/// escaping.
+/// `${secrets.TEST_USER_PASSWORD}`. Parsed when the flow is read, so a typo fails there; resolved
+/// by the runner. `$$` is a literal `$`, and so is a `$` not followed by `{` or `$` (`$4.99`).
 public struct Template: Hashable, Sendable, CustomStringConvertible {
   public enum Part: Hashable, Sendable {
     case literal(String)

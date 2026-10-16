@@ -18,7 +18,6 @@ extension ClaudeCodeEvent {
     public let version: String?
     /// Every tool the model can call, e.g. `mcp__crampet__observe`.
     public let tools: [String]
-    /// MCP server name → status.
     public let mcpServers: [String: MCPServerStatus]
     public let capabilities: [String]
     /// Loaded plugins by name; with Crampet's own config directory only Claude Code's built-in
@@ -27,7 +26,6 @@ extension ClaudeCodeEvent {
     /// Where the API key came from (`ANTHROPIC_API_KEY`, `none`, …).
     public let apiKeySource: String?
 
-    /// Whether the MCP server `name` connected.
     public func isConnected(_ name: String) -> Bool { mcpServers[name] == .connected }
   }
 }

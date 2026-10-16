@@ -1,9 +1,7 @@
 import CrampetPrimitives
 
 extension ProjectConfig {
-  /// The environment `crampet run --env <name>` selects (D41). Only an environment declared in
-  /// `crampet.yaml` can be selected; its values are in the gitignored `.crampet/env/<name>.env`
-  /// or the pipeline's env vars (D40). A run without `--env` has no environment.
+  /// The environment `crampet run --env <name>` selects (D41); a run without `--env` has none.
   ///
   /// - Throws: `INVALID_ARGS` when `crampet.yaml` doesn't declare `name`, listing those it does.
   public func environment(named name: String) throws -> Environment {

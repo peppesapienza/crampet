@@ -21,7 +21,6 @@ struct Checkout: Sendable {
   static let failedLogSuffix = ".failed.log"
   static let discardedInfix = ".discarded-"
 
-  /// The project's folder in the builds root, which holds the checkout's files.
   let folder: URL
   /// A hash of the root's path, 16 hex digits: what the checkout's files are named after.
   let name: String
@@ -60,7 +59,6 @@ struct Checkout: Sendable {
   /// The checkout's root and, by when it was last written, when the checkout was last built.
   var rootRecord: URL { folder.appending(path: name + Self.rootSuffix) }
   var failedLog: URL { folder.appending(path: name + Self.failedLogSuffix) }
-  /// What the names of the DerivedData this checkout moved aside start with.
   var discardedPrefix: String { name + Self.discardedInfix }
 
   /// Notes that the checkout is being built now, for pruning to read. Call it holding the lock.
@@ -106,7 +104,6 @@ struct Checkout: Sendable {
 }
 
 extension URL {
-  /// An app's `CFBundleIdentifier`.
   fileprivate var bundleID: String? {
     let plist = try? PropertyListSerialization.propertyList(
       from: Data(contentsOf: appending(path: "Info.plist")), format: nil)

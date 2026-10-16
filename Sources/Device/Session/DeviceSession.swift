@@ -4,19 +4,13 @@ import Foundation
 /// One app on one device, as agents and the runner see it: snapshots with refs, and actions on
 /// elements of the latest snapshot (docs/05-device-layer.md §1).
 ///
-/// - Refs belong to the session (`SessionRefs`): an element keeps its ref while it's unmistakably
-///   the same element, so agents can batch actions; otherwise refs are new and never reused, so a
-///   ref from an older snapshot is never mistaken for a different element: it's rejected as stale.
-/// - Actions go by identity: the session turns the node into an `ElementQuery` and the driver
-///   re-finds it at action time. Coordinates from a snapshot are never sent.
-/// - After an action the session waits for the screen to settle and reports whether it changed
-///   (the effect check of §1.1, step 5).
-/// - Calls run one at a time, in the order they arrive. Each waits for the previous call to
-///   finish, settle and waits included, so overlapping
-///   requests (an MCP client sending a batch concurrently, a UI preview observing during an action)
-///   can't interleave their snapshots and refs. A queued action resolves its ref against the
-///   screen at its turn, so one planned on an earlier screen gets a stale-ref error rather than a
-///   different element. Cancelling a waiting call removes it from the queue without running it.
+/// - Refs belong to the session (`SessionRefs`) and are never reused, so a stale ref is rejected
+///   rather than mistaken for another element.
+/// - Actions go by identity (an `ElementQuery` the driver re-finds), never by coordinates from a
+///   snapshot, then wait for the screen to settle and report whether it changed.
+/// - Calls run one at a time, in arrival order, so overlapping requests (a concurrent MCP batch, a
+///   UI preview) can't interleave snapshots and refs. A queued action resolves its ref against the
+///   screen at its turn; cancelling a waiting call removes it from the queue.
 public actor DeviceSession {
   /// What an action did, and the screen after it.
   public struct ActionReport: Sendable {
@@ -80,17 +74,14 @@ public actor DeviceSession {
     try await inTurn { try await self.takeAndCommit() }
   }
 
-  /// Taps the element `ref` of the latest snapshot.
   public func tap(_ ref: ElementRef) async throws -> ActionReport {
     try await inTurn { try await self.act(.tap, on: ref) }
   }
 
-  /// Replaces the text of the field `ref` of the latest snapshot with `text`.
   public func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport {
     try await type(text, into: ref, replace: true)
   }
 
-  /// Types `text` into the field `ref` of the latest snapshot, after clearing it when `replace`.
   public func type(_ text: String, into ref: ElementRef, replace: Bool) async throws
     -> ActionReport
   {
@@ -136,10 +127,9 @@ public actor DeviceSession {
     }
   }
 
-  /// Polls the screen until `condition` holds or `timeout` passes, every `pollInterval` at first
-  /// and backing off to a second; never sleeps past the deadline. The first snapshot is taken
-  /// right away, and the last one becomes `latest` whether the condition held or not, so a caller
-  /// can act on its refs or report it. A throwing `condition` ends the wait.
+  /// Polls the screen until `condition` holds or `timeout` passes, backing off from `pollInterval`
+  /// to a second and never sleeping past the deadline. The last snapshot becomes `latest` whether or
+  /// not the condition held. A throwing `condition` ends the wait.
   public func waitUntil(
     timeout: Duration, _ condition: @Sendable (Snapshot) throws -> Bool
   ) async throws -> WaitReport {
@@ -158,8 +148,7 @@ public actor DeviceSession {
     try await inTurn { try await self.driver.appState(of: self.appID) }
   }
 
-  /// Polls until the app is in the foreground, as `waitUntil` polls the screen: after a launch,
-  /// which returns before the driver sees the app.
+  /// Polls until the app is in the foreground (a launch returns before the driver sees it).
   ///
   /// - Throws: `APP_NOT_RUNNING` when it isn't after `timeout`.
   public func waitUntilForeground(timeout: Duration) async throws {
@@ -178,11 +167,9 @@ public actor DeviceSession {
 
   /// Scrolls one swipe so that content `direction` of what's shown comes into view, then settles.
   /// The swipe runs through the middle of `container` (an element of the latest snapshot), by
-  /// default the largest scroll view on screen, else the screen. `changed` false means the
-  /// content didn't move: it was already at that end.
-  ///
-  /// A raw swipe inside an area, not an action on an element: nothing is aimed at a point taken
-  /// from the snapshot, so nothing can be hit by mistake if the layout moved.
+  /// default the largest scroll view on screen, else the screen. `changed` false means the content
+  /// was already at that end. A raw swipe, not an action on an element, so a moved layout can't make
+  /// it hit the wrong one.
   public func scroll(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws
     -> ActionReport
   {
@@ -203,8 +190,8 @@ public actor DeviceSession {
 
   /// The node `ref` names in the latest snapshot.
   ///
-  /// - Throws: `INVALID_ARGS` when there's no snapshot yet, or `ref` isn't in the latest one
-  ///   (stale or made up); `UNSUPPORTED` for a system surface (alerts need their own tool).
+  /// - Throws: `INVALID_ARGS` when there's no snapshot yet or `ref` isn't in it (stale or made up);
+  ///   `UNSUPPORTED` for a system surface (alerts need their own tool).
   public func element(_ ref: ElementRef) throws -> ElementNode {
     let (nodes, isSystem) = try path(to: ref)
     guard !isSystem else {
@@ -225,10 +212,8 @@ public actor DeviceSession {
     return ElementFingerprint(path: nodes, isSystem: isSystem)
   }
 
-  /// `Snapshot.path(to:)` in the latest snapshot.
-  ///
-  /// - Throws: `INVALID_ARGS` when there's no snapshot yet, or `ref` isn't in the latest one
-  ///   (stale or made up).
+  /// `Snapshot.path(to:)` in the latest snapshot; throws `INVALID_ARGS` when there's none yet or
+  /// `ref` isn't in it.
   private func path(to ref: ElementRef) throws -> (nodes: [ElementNode], isSystem: Bool) {
     guard let latest else {
       throw CrampetError(

@@ -4,11 +4,9 @@ import Foundation
 import Synchronization
 
 /// The device tools an agent drives an app with (docs/06-agents.md §2), on one `DeviceSession`:
-/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`.
-///
-/// Actions return the screen they settled on, with fresh refs, so the agent doesn't need an
-/// `observe` after each one. Refusals (a stale ref, `TARGET_NOT_FOUND`, `TARGET_AMBIGUOUS`,
-/// `TARGET_MOVED`, `TARGET_NOT_HITTABLE`…) come back as error results the agent can recover from.
+/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`. Actions return the screen they settled
+/// on, with fresh refs, so the agent needn't `observe` after each one; refusals (a stale ref,
+/// `TARGET_NOT_FOUND`…) come back as error results the agent can recover from.
 public final class DeviceTools: Sendable {
   public let session: DeviceSession
   private let summary = Mutex<String?>(nil)

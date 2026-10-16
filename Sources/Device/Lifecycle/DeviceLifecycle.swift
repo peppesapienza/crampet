@@ -1,13 +1,10 @@
 import CrampetPrimitives
 import Foundation
 
-/// Device lifecycle outside the app's UI: find, boot, prepare, install, launch, permissions, and the
-/// evidence a run collects (screenshots, video, logs, crash reports). iOS: `SimctlLifecycle` in
-/// DeviceIOS; Android (future): adb/emulator. See docs/05-device-layer.md §1–2.
+/// Device lifecycle outside the app's UI: find, boot, prepare, install, launch, permissions, and
+/// the evidence a run collects (screenshots, video, logs, crash reports). iOS: `SimctlLifecycle`.
 ///
 /// Errors are `CrampetError`s. App ids are platform app identifiers (a bundle id on iOS).
-///
-/// Later: `capabilities` (what this platform supports), push and location.
 public protocol DeviceLifecycle: Sendable {
   associatedtype Recording: DeviceRecording
 

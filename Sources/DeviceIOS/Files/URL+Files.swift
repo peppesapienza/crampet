@@ -14,7 +14,6 @@ extension URL {
     return hasher.finalize()
   }
 
-  /// When this file was last modified.
   var modificationDate: Date? {
     try? resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
   }

@@ -5,7 +5,6 @@ public protocol YAMLWriting {
 }
 
 extension YAMLWriting {
-  /// The lines, as a file.
   public var text: String { lines.joined(separator: "\n") + "\n" }
 
   /// `key:` at `level` (two spaces each), followed by `value` when there is one.

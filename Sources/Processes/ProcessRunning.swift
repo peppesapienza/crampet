@@ -6,9 +6,7 @@ public protocol RunningProcess: Sendable {
   var isRunning: Bool { get }
   /// Sends SIGINT (like Ctrl-C; `xcodebuild` and `simctl io recordVideo` stop gracefully).
   func interrupt()
-  /// Sends SIGTERM.
   func terminate()
-  /// Sends SIGKILL.
   func kill()
   /// Returns the exit code (128 + signal when killed by a signal) once the process has exited.
   /// Not cancellable: stop the process to end the wait.

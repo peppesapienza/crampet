@@ -1,10 +1,3 @@
-//
-//  MainTabView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// Signed-in root. Each tab's root view carries `tab.home`, `tab.pay` or `tab.settings`.

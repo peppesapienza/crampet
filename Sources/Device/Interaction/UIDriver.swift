@@ -1,9 +1,8 @@
 import CrampetPrimitives
 import Foundation
 
-/// Drives an app's UI from inside the device (iOS: CrampetDriver over HTTP). The `Device` context's
-/// port; `DeviceSession` builds on it. Everything outside the app's UI (boot, install, launch,
-/// permissions, screenshots and other evidence) is `DeviceLifecycle`'s.
+/// Drives an app's UI from inside the device (iOS: CrampetDriver over HTTP); `DeviceSession`
+/// builds on it. Everything outside the UI is `DeviceLifecycle`'s.
 ///
 /// Errors are `CrampetError`s. App ids are platform app identifiers (a bundle id on iOS).
 public protocol UIDriver: Sendable {
@@ -23,10 +22,9 @@ public protocol UIDriver: Sendable {
   /// renumbers them for the session.
   func snapshot(of appID: String, generation: Int) async throws -> Snapshot
 
-  /// Re-resolves `target` by identity *now* and acts on it (docs/05-device-layer.md §1.1). Throws
-  /// `TARGET_NOT_FOUND`, `TARGET_AMBIGUOUS`, `TARGET_MOVED` or `TARGET_NOT_HITTABLE` rather than
-  /// guess; `NOT_FOCUSED` when text can't be typed; `APP_NOT_RUNNING` unless the app is in the
-  /// foreground.
+  /// Re-resolves `target` by identity *now* and acts on it. Throws `TARGET_NOT_FOUND`,
+  /// `TARGET_AMBIGUOUS`, `TARGET_MOVED` or `TARGET_NOT_HITTABLE` rather than guess, `NOT_FOCUSED`
+  /// when text can't be typed, and `APP_NOT_RUNNING` unless the app is in the foreground.
   func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)
     async throws -> ActionOutcome
 

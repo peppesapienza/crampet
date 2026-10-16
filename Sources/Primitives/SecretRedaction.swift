@@ -1,10 +1,10 @@
 /// Shows each of a set of secrets' values as `${secrets.NAME}` wherever it appears in a string, so
-/// text that may have been typed or echoed (a field's value, an agent's note, an error message) can
-/// leave the process (boundary 7). The one implementation: `Snapshot` and every `LoggedEvent` use it.
+/// text that may have been typed or echoed can leave the process (boundary 7). The one
+/// implementation: `Snapshot` and every `LoggedEvent` use it.
 ///
-/// Build it once and apply it to many strings. Matching is a single left-to-right pass, and at each
-/// position the longest value wins, so a secret that contains another is replaced whole, and a
-/// replacement is never itself rescanned (a secret named like another's value can't corrupt it).
+/// Build it once, apply it to many strings. Matching is a single left-to-right pass where the
+/// longest value wins, so a secret containing another is replaced whole and a replacement is never
+/// rescanned.
 public struct SecretRedaction: Sendable {
   /// Values longest first, with the text that stands for each.
   private let replacements: [(value: String, shown: String)]

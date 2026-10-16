@@ -1,10 +1,3 @@
-//
-//  SettingsView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import CoreLocation
 import SwiftUI
 import UserNotifications

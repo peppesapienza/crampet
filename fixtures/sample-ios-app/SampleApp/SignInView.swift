@@ -1,10 +1,3 @@
-//
-//  SignInView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// Any non-empty email and password succeed after a fake 1 s delay.

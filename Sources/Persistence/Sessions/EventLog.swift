@@ -2,24 +2,21 @@ import CrampetPrimitives
 import Foundation
 
 /// An event a session writes to its log. It redacts itself: it knows which of its strings are free
-/// text that a secret's value can reach (an agent's note, a log line, an error message, a
-/// snapshot), and the log calls `redactingSecrets` on every append, so no event is written
-/// without it (boundary 7).
+/// text a secret's value can reach, and the log calls `redactingSecrets` on every append, so no
+/// event is written without it (boundary 7).
 public protocol LoggedEvent: Codable, Sendable {
   /// With the value of each of `secrets` (by name) shown as `${secrets.NAME}` wherever it can
   /// appear, like `Snapshot.redactingSecrets`.
   func redactingSecrets(_ secrets: [String: String]) -> Self
 }
 
-/// A session's `events.ndjson`: append-only, one JSON object per line, the source of truth for
-/// the session (docs/02-architecture.md §5). Each line is an `Entry`: its sequence number (from 1,
-/// so it's also the line number), when it was appended and the event, in that order (D42):
-/// `{"seq":1,"at":"2026-10-14T09:12:00Z","event":{…}}`. Times, the event's included, are
-/// ISO-8601 in UTC, to the second.
+/// A session's `events.ndjson`: append-only, one JSON object per line, the source of truth for the
+/// session (docs/02-architecture.md §5). Each line is an `Entry` (D42): sequence number (from 1, so
+/// also the line number), append time and event: `{"seq":1,"at":"2026-10-14T09:12:00Z","event":{…}}`.
+/// Times are ISO-8601 in UTC, to the second.
 ///
 /// One writer per session. A line is written in one call, so a crash leaves at most a torn last
-/// line, without its newline: reading ignores it, and opening the log again cuts it off. Lines
-/// aren't synced to disk one by one (a process crash doesn't lose what was written; a power cut
+/// line, which reading ignores and reopening cuts off. Lines aren't synced one by one (a power cut
 /// may lose the last few); `close` syncs.
 public actor EventLog<Event: LoggedEvent> {
   /// Decoded only: the log writes its lines itself, to keep their keys in order.
@@ -39,7 +36,6 @@ public actor EventLog<Event: LoggedEvent> {
   /// Values to redact from every event, by secret name.
   private let secrets: [String: String]
   private var handle: FileHandle?
-  /// The next line's number.
   private var seq: Int
   /// Where the next line starts: a failed append is cut back to it.
   private var end: UInt64
@@ -79,18 +75,16 @@ public actor EventLog<Event: LoggedEvent> {
     self.end = end
     handle = try Self.storing("open", url) {
       let handle = try FileHandle(forWritingTo: url)
-      // Cuts off a torn last line, if there is one, and moves to the end.
       try handle.truncate(atOffset: end)
       return handle
     }
   }
 
-  /// Appends `event`, redacted, as the next line.
+  /// Appends `event`, redacted, as the next line, and returns the entry as a replay reads it (times
+  /// to the second), so what's shown live is what a replay shows.
   ///
-  /// - Returns: the entry as a replay reads it, times to the second, so what's shown live is what
-  ///   a replay shows.
-  /// - Throws: `STORAGE_FAILED` when it can't be written (nothing of it stays in the log), or
-  ///   the log is closed; `INTERNAL` when the event can't be encoded or decoded back.
+  /// - Throws: `STORAGE_FAILED` when it can't be written (nothing of it stays in the log) or the log
+  ///   is closed; `INTERNAL` when the event can't be encoded or decoded back.
   @discardableResult
   public func append(_ event: Event, at date: Date = .now) throws -> Entry {
     guard let handle else {

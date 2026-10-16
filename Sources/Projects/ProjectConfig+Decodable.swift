@@ -12,7 +12,6 @@ extension ProjectConfig: Decodable {
     case healing, agents, dangerousLabels
   }
 
-  /// The keys of `project:`.
   enum ProjectKeys: String, CodingKey, CaseIterable {
     case id
   }

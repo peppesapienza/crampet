@@ -1,10 +1,3 @@
-//
-//  SnapshotReader.swift
-//  CrampetDriverUITests
-//
-//  Created by Crampet contributors.
-//
-
 import CrampetDriver
 import CrampetPrimitives
 import XCTest

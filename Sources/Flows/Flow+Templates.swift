@@ -2,7 +2,6 @@
 // (docs/04-flow-format.md, Variables) rather than at the step that uses one.
 
 extension Flow.Preconditions {
-  /// The templates of `launchApp`.
   public var templates: [Template] { launchApp?.templates ?? [] }
 }
 

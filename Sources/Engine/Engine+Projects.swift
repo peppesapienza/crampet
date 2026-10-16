@@ -8,18 +8,15 @@ import Foundation
 
 // Projects and their flows (D45). Opening a project is cheap: it reads `crampet.yaml` and records
 // where the project is; inspecting, which asks `xcodebuild`, is a call of its own. Later calls take
-// the `Project` opening returned: a checkout, at its folder, with its config as it was opened (open
-// it again to see an edited `crampet.yaml`). Flow files are read afresh on every call: they're the
-// source of truth (docs/02-architecture.md §5).
+// the `Project` opening returned, with its config as it was opened (open it again to see an edit).
+// Flow files are read afresh on every call: they're the source of truth.
 
 extension Engine {
-  /// Opens the project `folder` is in: the checkout the project's other calls take. Records it,
-  /// as far as the store can be written, in the index, which knows each project by id at the
-  /// folder it was last opened in.
+  /// Opens the project `folder` is in: the checkout the project's other calls take. Records it in the
+  /// index (best effort), which knows each project by id at the folder it was last opened in.
   ///
-  /// - Parameter folder: A folder in the project: its root, or one below it. The root is the
-  ///   nearest folder holding `.crampet`, as git finds a repository, with links resolved.
-  /// - Throws: `INVALID_ARGS` when `folder` is in no project, or it has no `crampet.yaml`;
+  /// - Parameter folder: A folder in the project: its root, or one below it.
+  /// - Throws: `INVALID_ARGS` when `folder` is in no project or it has no `crampet.yaml`;
   ///   `CONFIG_INVALID` when that doesn't read.
   @concurrent
   public nonisolated func openProject(at folder: URL) async throws -> Project {
@@ -45,8 +42,8 @@ extension Engine {
   }
 
   /// What the folder `root` holds: the kind of app, why, and for a native iOS app the apps its
-  /// schemes build. Asks `xcodebuild` about each scheme, so it takes seconds; an unsupported kind
-  /// is a finding, not an error.
+  /// schemes build. Asks `xcodebuild` about each scheme, so it takes seconds; an unsupported kind is
+  /// a finding, not an error.
   ///
   /// - Throws: `INVALID_ARGS` when `root` isn't a folder; `TIMEOUT` when the schemes take too
   ///   long; `TOOLCHAIN_MISSING` or `PROCESS_FAILED` when `xcodebuild` doesn't answer.
@@ -77,7 +74,6 @@ extension Engine {
     return flow
   }
 
-  /// The project's flows, read and checked as a set.
   private nonisolated func library(of project: Project) async throws -> FlowLibrary {
     try project.folder.checkExists()
     return try await project.folder.flows.library()
@@ -85,6 +81,5 @@ extension Engine {
 }
 
 extension Project {
-  /// The project's files.
   var folder: ProjectFolder { ProjectFolder(root: root) }
 }

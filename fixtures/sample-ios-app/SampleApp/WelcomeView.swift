@@ -1,10 +1,3 @@
-//
-//  WelcomeView.swift
-//  SampleApp
-//
-//  Created by Crampet contributors.
-//
-
 import SwiftUI
 
 /// Steps pushed on the signed-out navigation stack.

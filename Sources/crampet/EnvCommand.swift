@@ -23,7 +23,6 @@ struct EnvCommand: AsyncParsableCommand {
       completion: .directory)
     var project = "."
 
-    /// Opens the project, for the calls that take it.
     func open(with engine: Engine) async throws -> Project {
       try await engine.openProject(
         at: URL(filePath: project, directoryHint: .isDirectory).absoluteURL)

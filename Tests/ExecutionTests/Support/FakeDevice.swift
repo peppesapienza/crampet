@@ -3,19 +3,16 @@ import CrampetPrimitives
 import Foundation
 import Synchronization
 
-/// One element of a fake screen.
 struct FakeElement: Sendable {
   var role: Role
   var identifier: String?
   var label: String?
   var text: String?
-  /// The screen a tap moves to.
   var next: String?
   /// A prompt the first tap shows instead of doing anything else, as if the prompt swallowed it.
   var prompt: DeviceAlert?
   /// Whether the driver refuses the first tap as covered (`TARGET_NOT_HITTABLE`).
   var refusesOnce = false
-  /// Whether a tap crashes the app.
   var crashes = false
   /// Scrolls with its screen's list: placed by its position in the list, not stacked.
   var inList = false

@@ -1,9 +1,8 @@
-/// Exact-match identity used to re-find an element at action time. The fields are ANDed filters.
+/// Exact-match identity used to re-find an element at action time; the fields are ANDed filters.
 ///
-/// A query always carries at least one identity key: `identifier`, `label` or `text`.
-/// `elementType` and `index` only narrow; on their own they would be a positional guess, and the
-/// driver refuses rather than guesses. The builder can't express a query without a key, and
-/// decoding one fails, so the driver answers `INVALID_ARGS`.
+/// A query always carries at least one identity key (`identifier`, `label` or `text`):
+/// `elementType` and `index` only narrow, and alone would be a positional guess the driver refuses.
+/// The builder can't express a keyless query and decoding one fails (`INVALID_ARGS`).
 ///
 /// ```swift
 /// .identifier("details.close")

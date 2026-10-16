@@ -1,7 +1,6 @@
-/// The language and region a device runs in, as a locale identifier: `en_US`, `de_DE`, `pt_BR`.
-/// The OS's own prompts and the app both follow it. Every run pins it (default `en_US`, D29), so
-/// text on screen, and with it selectors and interruption titles, doesn't depend on whatever the
-/// device or the host happens to be set to. On iOS a change takes a reboot.
+/// The language and region a device runs in, as a locale identifier (`en_US`, `pt_BR`). Every run
+/// pins it (default `en_US`, D29), so screen text, and with it selectors and interruption titles,
+/// doesn't depend on the host's settings. On iOS a change takes a reboot.
 public struct DeviceLocale: RawRepresentable, Hashable, Codable, Sendable, CustomStringConvertible {
   public let rawValue: String
 

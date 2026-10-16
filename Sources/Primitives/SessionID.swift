@@ -10,7 +10,6 @@ public struct SessionID: RawRepresentable, Hashable, Codable, Sendable, CustomSt
     self.rawValue = rawValue
   }
 
-  /// A new, random id.
   public init() {
     self.init(rawValue: UUID())
   }

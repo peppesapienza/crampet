@@ -27,6 +27,5 @@ extension Tool.Content {
 }
 
 extension Array where Element == Tool.Content {
-  /// The text blocks, joined.
   var text: String { compactMap(\.text).joined(separator: "\n") }
 }

@@ -1,11 +1,9 @@
 import CrampetPrimitives
 
 /// A project's `.crampet/crampet.yaml` (docs/03-domain-model.md, Projects): what to build and run,
-/// on which device, and the policies of runs, heals and agents. Every section has defaults that
-/// match the owner's decisions, so a config only says what differs.
-///
-/// Sections other contexts consume are plain settings here; `Engine` maps them to the owning
-/// context's types (`Runner.Configuration`, `DeviceSpec`, the heal policy, agent roles).
+/// on which device, and the policies of runs, heals and agents. Every section defaults to the
+/// owner's decisions, so a config only says what differs. Sections other contexts consume are plain
+/// settings here; `Engine` maps them to those contexts' types.
 public struct ProjectConfig: Sendable, Hashable {
   /// The `crampet:` version this Crampet reads; like the flow format's, unstable while 0 (D17).
   public static let formatVersion = 0
@@ -75,7 +73,6 @@ extension ProjectConfig {
       case project(String)
       case workspace(String)
 
-      /// The project's or workspace's path, relative to the repository root.
       public var path: String {
         switch self {
         case .project(let path), .workspace(let path): path
@@ -203,7 +200,6 @@ extension ProjectConfig {
     public let title: String
     /// When set, the prompt's buttons must be exactly these, in order.
     public let buttons: [String]?
-    /// The label of the button to press.
     public let press: String
 
     /// - Throws: `CONFIG_INVALID` when `buttons` doesn't include `press`.
@@ -266,19 +262,15 @@ extension ProjectConfig {
   public struct AutoApply: Sendable, Hashable {
     /// The kinds of change a heal may make (docs/07-healing.md, Pipeline step 5).
     public enum Change: String, Sendable, CaseIterable {
-      /// A step's selector.
       case selector
-      /// A step's fallback selectors.
       case fallback
       /// A per-platform selector override.
       case override
-      /// An added `waitFor` step.
       case waitFor
       /// An added `optional` step that dismisses something.
       case optionalStep
       /// Inserted steps that reach the same intent (a new intermediate screen).
       case insertSteps
-      /// A scroll's direction or count.
       case scroll
     }
 

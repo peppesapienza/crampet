@@ -78,7 +78,6 @@ struct DriverClientTests {
       #expect(shutdown == EmptyPayload())
       #expect(shutdowns == 1)
 
-      // A protocol command this driver doesn't handle: 404 `UNKNOWN_COMMAND`.
       let error = await #expect(throws: CrampetError.self) { try await client.send(.screenshot) }
       #expect(error?.code == .driverProtocolMismatch)
     }

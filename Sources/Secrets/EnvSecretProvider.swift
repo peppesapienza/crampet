@@ -2,11 +2,10 @@ import CrampetPrimitives
 import CrampetProjects
 import Foundation
 
-/// Secrets from the process environment: `SECRET_<NAME>` holds `${secrets.NAME}`. How a pipeline
-/// passes them, and how a local run overrides the environment's file for once (D39, D40). The
-/// prefix is the allow-list: no other env var is read as a secret.
-///
-/// An empty variable counts as unset: CI systems expand a secret they don't have to "".
+/// Secrets from the process environment: `SECRET_<NAME>` holds `${secrets.NAME}`, as a pipeline
+/// passes them or a local run overrides the environment's file (D39, D40). The prefix is the
+/// allow-list: no other env var is read as a secret. An empty variable counts as unset, since CI
+/// systems expand a secret they don't have to "".
 public struct EnvSecretProvider: SecretProvider {
   public static let prefix = EnvironmentFile.secretPrefix
 
@@ -24,10 +23,8 @@ public struct EnvSecretProvider: SecretProvider {
     self.values = values
   }
 
-  /// The secrets the environment has, by name.
   public var names: [String] { values.keys.sorted() }
 
-  /// The environment variable that holds the secret `name`.
   public static func variable(for name: String) -> String { prefix + name }
 
   public func secret(_ name: String) async throws -> String {

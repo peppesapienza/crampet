@@ -3,9 +3,7 @@ import CrampetPrimitives
 import Foundation
 
 /// Run history: runs, the results of their flows and the flow versions that ran (D23).
-/// Implemented by Persistence over `crampet.sqlite`, an index that can be rebuilt from the
-/// sessions' event logs (D37); a shared store could implement it later without touching callers.
-/// Only Engine writes to it.
+/// Persistence implements it over `crampet.sqlite`, a rebuildable index (D37). Only Engine writes.
 public protocol RunRepository: Sendable {
   /// Records a run as it starts. Its project must have been recorded.
   func insert(_ run: Run) async throws
@@ -13,8 +11,7 @@ public protocol RunRepository: Sendable {
   /// Records one flow's result, after the run's earlier ones.
   ///
   /// - Parameter flows: the canonical text (`Flow.yaml`) of every flow that ran
-  ///   (`result.flowsThatRan`). Each distinct text is stored once, and its snapshot is the
-  ///   version the result points to.
+  ///   (`result.flowsThatRan`); each distinct text is stored once and the result points to its version.
   /// - Throws: `INVALID_ARGS` when the run isn't running or a flow that ran has no text.
   @discardableResult
   func append(_ result: RunResult, flows: [FlowID: String], finishedAt: Date, to run: RunID)
@@ -37,6 +34,5 @@ public protocol RunRepository: Sendable {
   func history(of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int)
     async throws -> [RecordedResult]
 
-  /// The canonical text of a flow version.
   func flowText(_ snapshot: FlowSnapshotID) async throws -> String?
 }

@@ -2,16 +2,11 @@ import CrampetFlows
 import CrampetPrimitives
 
 extension Variables {
-  /// Checks, before a run starts, that every `${vars.NAME}` the flows use has a value: one of
-  /// `values` (the environment file's and `--var`'s), or in a called flow one its `runFlow` step
-  /// passes. A run then never stops halfway, or after minutes of other flows, for a variable
-  /// nobody set.
+  /// Checks, before a run starts, that every `${vars.NAME}` the flows use (and the flows they call)
+  /// has a value: one of `values`, or in a called flow one its `runFlow` step passes. A run then
+  /// never stops halfway for a variable nobody set. Secrets aren't checked: they're fetched only
+  /// when a step types one (boundary 7).
   ///
-  /// Secrets aren't checked: they're fetched only when a step types one (boundary 7).
-  ///
-  /// - Parameters:
-  ///   - flows: The flows the run runs; the flows they call are checked too.
-  ///   - library: Where `runFlow` finds the flows it calls.
   /// - Throws: `INVALID_ARGS` naming every variable without a value, and the flows and steps that
   ///   use it.
   public func check(_ flows: [Flow], in library: FlowLibrary) throws {

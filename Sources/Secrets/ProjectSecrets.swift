@@ -2,10 +2,9 @@ import CrampetPrimitives
 import CrampetProjects
 import Foundation
 
-/// A run's secrets as Engine resolves them, in the app and the CLI alike (D39, D40):
-/// `SECRET_<NAME>` from the process environment first (a pipeline, or a one-off override), then
-/// the selected environment's gitignored `.crampet/env/<name>.env`. A run without an environment
-/// has only the env vars.
+/// A run's secrets as Engine resolves them (D39, D40): `SECRET_<NAME>` from the process environment
+/// first (a pipeline, or a one-off override), then the selected environment's
+/// `.crampet/env/<name>.env`. A run without an environment has only the env vars.
 public struct ProjectSecrets: SecretProvider {
   /// Where a secret's value can be, in lookup order.
   public enum Source: Sendable, Hashable, CaseIterable {

@@ -2,11 +2,11 @@ import CrampetPrimitives
 import CrampetYAML
 
 /// A project's flows, checked as a set: every flow file reads (D17), no two flows share an id, and
-/// every `runFlow` calls a flow that's here. A `FlowRepository` loads it; a run resolves `runFlow`
-/// through it, so the flows a run calls are the ones it started with.
+/// every `runFlow` calls a flow that's here. A run resolves `runFlow` through it, so the flows a
+/// run calls are the ones it started with.
 ///
-/// A flow's identity is its `id`, not its file (docs/04-flow-format.md): a file can be anywhere
-/// under `.crampet/flows/`, and a new flow is saved at the path its id implies.
+/// A flow's identity is its `id`, not its file: a file can be anywhere under `.crampet/flows/`, and
+/// a new flow is saved at the path its id implies.
 public struct FlowLibrary: Sendable {
   /// Every flow, in id order.
   public let flows: [Flow]
@@ -15,12 +15,10 @@ public struct FlowLibrary: Sendable {
   /// Each flow's path, by id.
   private let paths: [FlowID: String]
 
-  /// Reads and checks a project's flow files.
+  /// Reads and checks a project's flow files, `texts` by their path under `.crampet/flows/`.
   ///
-  /// - Parameter texts: Each flow file's text, by its path under `.crampet/flows/`
-  ///   (`auth/login.flow.yaml`), which errors name.
-  /// - Throws: `FLOW_INVALID` naming every problem: a file that doesn't read, two flows with the
-  ///   same id, a `runFlow` calling an id no flow has (with its file, line and step id).
+  /// - Throws: `FLOW_INVALID` naming every problem: a file that doesn't read, two flows with the same
+  ///   id, a `runFlow` calling an id no flow has (with its file, line and step id).
   public init(files texts: [String: String]) throws {
     var problems: [CrampetError] = []
     var read: [String: (flow: Flow, document: YAMLDocument)] = [:]
@@ -68,7 +66,6 @@ public struct FlowLibrary: Sendable {
   /// The path of the flow's file under `.crampet/flows/`.
   public func path(of id: FlowID) -> String? { paths[id] }
 
-  /// Every flow's summary, in id order.
   public var summaries: [FlowSummary] {
     files.map { path, flow in
       FlowSummary(
@@ -77,9 +74,8 @@ public struct FlowLibrary: Sendable {
     }.sorted { $0.id < $1.id }
   }
 
-  /// The flows `--flow … --tag …` pick, in id order: those whose id is one of `ids` or that have
-  /// one of `tags`; every flow when both are empty. `selecting(ids:tags:environment:)` then leaves
-  /// out those that can't run in the run's environment.
+  /// The flows `--flow … --tag …` pick, in id order: those whose id is one of `ids` or that have one
+  /// of `tags`; every flow when both are empty.
   ///
   /// - Throws: `INVALID_ARGS` for an id or a tag no flow has.
   func picking(ids: [FlowID], tags: [String]) throws -> [Flow] {
@@ -95,8 +91,8 @@ public struct FlowLibrary: Sendable {
     return flows.filter { ids.contains($0.id) || !tags.isDisjoint(with: $0.tags) }
   }
 
-  /// The library with `flow` saved, and the path of its file: the file of the flow it replaces
-  /// (the one with its id), or for a new flow the path its id implies (`FlowID.filePath`).
+  /// The library with `flow` saved, and its file's path: that of the flow it replaces, or for a new
+  /// flow the path its id implies (`FlowID.filePath`).
   ///
   /// - Throws: `FLOW_INVALID` when the set wouldn't hold: `flow` calls a flow that isn't here, or
   ///   the path its id implies already holds another flow.

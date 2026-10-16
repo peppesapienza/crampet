@@ -5,7 +5,6 @@ import Foundation
 enum TestProjects {
   static let id = "3F2504E0-4F89-41D3-9A0C-0305E82C3301"
 
-  /// A new, empty folder.
   static func folder() throws -> URL {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "crampet-engine-\(UUID().uuidString)", directoryHint: .isDirectory)
