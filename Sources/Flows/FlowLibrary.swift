@@ -63,6 +63,18 @@ public struct FlowLibrary: Sendable {
     return flow
   }
 
+  /// `flows` and every flow they call, at any depth, each once, in id order: the flows a run of
+  /// `flows` can reach.
+  public func reachable(from flows: [Flow]) -> [Flow] {
+    var reached: [FlowID: Flow] = [:]
+    var pending = flows
+    while let flow = pending.popLast() {
+      guard reached.updateValue(flow, forKey: flow.id) == nil else { continue }
+      pending += flow.calls.compactMap { try? self.flow($0.ref) }
+    }
+    return reached.values.sorted { $0.id < $1.id }
+  }
+
   /// The path of the flow's file under `.crampet/flows/`.
   public func path(of id: FlowID) -> String? { paths[id] }
 

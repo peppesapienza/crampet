@@ -13,7 +13,9 @@ extension Engine.Adapters {
     simulators: [DeviceInfo] = [], apps: [String: [XcodeApp]] = [:],
     builds: FakeBuildStrategy = FakeBuildStrategy()
   ) -> Self {
-    Self(builds: builds, devices: FakeSimulators(devices: simulators), xcode: FakeXcode(apps: apps))
+    Self(
+      builds: builds, devices: FakeSimulators(devices: simulators), xcode: FakeXcode(apps: apps),
+      drivers: NoDrivers())
   }
 }
 
@@ -34,15 +36,35 @@ final class FakeBuildStrategy: BuildStrategy {
   }
 
   private let calls = Mutex<[Call]>([])
+  private let failure: CrampetError?
+  private let gate: AsyncStream<Void>
+  private let opener: AsyncStream<Void>.Continuation
+
+  /// - Parameters:
+  ///   - failure: What every build throws.
+  ///   - gated: Whether a build waits for `release()`.
+  init(failure: CrampetError? = nil, gated: Bool = false) {
+    self.failure = failure
+    (gate, opener) = AsyncStream.makeStream(of: Void.self)
+    if !gated { release() }
+  }
 
   var received: [Call] { calls.withLock(\.self) }
+
+  /// Lets a gated build go on.
+  func release() {
+    opener.yield()
+    opener.finish()
+  }
 
   func build(_ target: AppTarget, of project: ProjectID, at root: URL, force: Bool) async throws
     -> Build
   {
+    for await _ in gate { break }
     calls.withLock {
       $0.append(Call(target: target, project: project, root: root, force: force))
     }
+    if let failure { throw failure }
     return Build(
       target: target, fingerprint: "0123456789abcdef",
       artifact: root.appending(path: "Build/App.app"), createdAt: .now)
@@ -109,5 +131,18 @@ extension DeviceInfo {
     DeviceInfo(
       id: DeviceID("\(name) \(version)"), name: name, osName: "iOS",
       osVersion: OSVersion(version)!, state: .shutdown)
+  }
+}
+
+/// Builds and starts no driver.
+struct NoDrivers: DriverLauncher {
+  private var unsupported: CrampetError {
+    CrampetError(code: .unsupported, message: "NoDrivers has no driver")
+  }
+
+  func build() async throws -> URL { throw unsupported }
+
+  func start(_ driver: URL, on device: DeviceID, log: URL) async throws -> any LaunchedDriver {
+    throw unsupported
   }
 }

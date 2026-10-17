@@ -11,21 +11,27 @@ extension Engine {
     let builds: any BuildStrategy
     let devices: any DeviceLifecycle
     let xcode: any XcodeProjectReader
+    let drivers: any DriverLauncher
 
     init(
-      builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader
+      builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader,
+      drivers: some DriverLauncher
     ) {
       self.builds = builds
       self.devices = devices
       self.xcode = xcode
+      self.drivers = drivers
     }
 
-    /// The iOS adapters, building into `<store>/builds` so a test's store keeps its builds too.
+    /// The iOS adapters, building into `<store>/builds` and `<store>/drivers/ios` so a test's
+    /// store keeps its builds too.
     static func live(store: URL) -> Adapters {
       Adapters(
         builds: XcodeBuildStrategy(
           buildsRoot: store.appending(path: "builds", directoryHint: .isDirectory)),
-        devices: SimctlLifecycle(), xcode: XcodebuildProjectReader())
+        devices: SimctlLifecycle(), xcode: XcodebuildProjectReader(),
+        drivers: XCUITestDriverLauncher(
+          cacheRoot: store.appending(path: "drivers/ios", directoryHint: .isDirectory)))
     }
   }
 }

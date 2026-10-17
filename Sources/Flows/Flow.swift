@@ -62,6 +62,11 @@ public struct Flow: Hashable, Sendable {
   }
 
   public subscript(step id: Step.ID) -> Step? { steps.first { $0.id == id } }
+
+  /// Its `runFlow` steps' calls, in step order.
+  public var calls: [Step.RunFlow] {
+    steps.compactMap { if case .runFlow(let call) = $0.action { call } else { nil } }
+  }
 }
 
 extension Flow {

@@ -16,6 +16,8 @@ public actor Engine {
   public nonisolated let configuration: EngineConfiguration
   nonisolated let adapters: Adapters
   private var openedIndex: IndexStore?
+  /// The sessions this engine started, running or ended, for `events` and `cancel`.
+  var sessions: [SessionID: RunSession] = [:]
 
   public init(configuration: EngineConfiguration = EngineConfiguration()) {
     self.init(configuration: configuration, adapters: .live(store: configuration.store))

@@ -152,6 +152,8 @@ struct FlowLibraryTests {
 
     #expect(try library.restriction(of: library.flow("a"), in: "staging") == nil)
     #expect(try library.restriction(of: library.flow("a"), in: "prod")?.restrictedBy == "c")
+    #expect(try library.reachable(from: [library.flow("b")]).map(\.id) == ["a", "b", "c"])
+    #expect(try library.reachable(from: [library.flow("c")]).map(\.id) == ["c"])
   }
 
   @Test func savesANewFlowAtThePathItsIDImplies() throws {

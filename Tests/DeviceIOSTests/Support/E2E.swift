@@ -51,9 +51,11 @@ enum E2E {
 }
 
 extension E2E {
-  /// The driver, built once per source change into `.build/e2e/drivers`.
+  /// The driver, built once per source change into `.build/e2e/drivers/ios`, where an engine whose
+  /// store is `.build/e2e` builds it too.
   static func driverBuild(runner: ProcessRunner) -> DriverBuild {
-    DriverBuild(sourceRoot: repo, cacheRoot: output.appending(path: "drivers"), runner: runner)
+    DriverBuild(
+      sourceRoot: repo, cacheRoot: output.appending(path: "drivers/ios"), runner: runner)
   }
 
   /// A driver process for `device`, logging to `.build/e2e/<log>`.

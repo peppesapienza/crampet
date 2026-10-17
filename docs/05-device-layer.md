@@ -1,7 +1,8 @@
 # 05 — Device layer
 
 The **`Device` context** (module `CrampetDevice`) holds the platform-neutral model (`ElementNode`, `Snapshot`,
-`ElementQuery`, `InteractionTrace`…), the ports `DeviceLifecycle` + `UIDriver` (together, `DevicePort`) and `DeviceSession`.
+`ElementQuery`, `InteractionTrace`…), the ports `DeviceLifecycle` + `UIDriver` (together, `DevicePort`), `DriverLauncher`
+(builds the driver and starts it on a device, giving a `UIDriver`) and `DeviceSession`.
 The **`DeviceIOS` adapter** (`CrampetDeviceIOS`) is the only module that knows how iOS simulators are controlled:
 `SimctlLifecycle`, `DriverClient` and `XCUITestUIDriver` (the `UIDriver` port), snapshot normalisation, driver
 build/cache/launch/supervision and the Xcode tool helpers.
@@ -329,6 +330,7 @@ Sources/DeviceIOS/
   Simulator/      SimctlLifecycle (DeviceLifecycle on `xcrun simctl`; later methods go here, split by area)
   XCUITest/       DriverClient (typed HTTP client), DriverBuild, DriverProcess
                   XCUITestUIDriver (the UIDriver port, since S5)
+                  XCUITestDriverLauncher (the DriverLauncher port: DriverBuild, then DriverProcess; #13)
   Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
                   `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
   Build/          XcodeBuildStrategy (Projects.BuildStrategy): builds the app under test (above); Checkout

@@ -159,11 +159,11 @@ public actor Engine {                                            // module Cramp
   public func export(_ id: FlowID, in: Project, format: ExportFormat, platform: Platform) async throws -> String
 
   public func startAuthoring(_ project: Project, intent: String, env: String?) async throws -> SessionHandle
-  public func startRun(_ project: Project, selection: FlowSelection, env: String?, heal: HealMode) async throws -> SessionHandle  // env nil: none (D41)
+  public func startRun(_ project: Project, _ request: RunRequest) async throws -> RunHandle  // D51; returns once queued
   public func reply(_ session: SessionID, _ message: UserMessage) async throws   // plan edits, answers, review feedback, approvals
-  public func cancel(_ session: SessionID) async
+  public func cancel(_ session: SessionID) async                  // returns once the session has ended: driver stopped, `cancelled` logged
 
-  public func events(_ session: SessionID, from seq: Int) -> AsyncThrowingStream<SessionEvent, Error>
+  public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51)
   public func proposals(_ id: ProjectID) async throws -> [HealProposal]   // history: every checkout's, by identity
   public func accept(_ proposal: ProposalID, in: Project) async throws   // patches that checkout's flow file
   public func reject(_ proposal: ProposalID, reason: String?) async throws
@@ -177,6 +177,28 @@ public struct EngineConfiguration {      // D44; prints and dumps without `envir
   let store: URL                         // ~/Library/Application Support/Crampet: crampet.sqlite, sessions, caches
   let environment: [String: String]      // the process env: SECRET_<NAME> and vars (D39, D40)
 }                                        // the agent backend joins it with AgentBackend
+
+public struct RunRequest {               // `crampet run`'s options; each defaults to a plain `crampet run` (D51)
+  var flows: [FlowID]                    // --flow; with tags, either matches; both empty: every flow
+  var tags: [String]                     // --tag
+  var environment: String?               // --env (D41)
+  var variables: [String: String]        // --var: over the environment's values (D40)
+  var locale: DeviceLocale?              // --locale; nil: crampet.yaml's (D29)
+  var device: DeviceID?                  // a simulator by id; nil: the model crampet.yaml pins
+  var heal: Run.HealMode                 // only .off for now (UNSUPPORTED otherwise)
+  var trigger: Run.Trigger               // cli, app, ci
+  var artifactsDirectory: URL?           // --artifacts-dir: the session folder is <dir>/<sessionId>/
+}
+
+public struct RunHandle {
+  let session: SessionID
+  let run: RunID                         // in the index only from `runStarted`
+  let folder: SessionFolder              // events.ndjson, artifacts/
+  let flows: [FlowID]                    // what it runs, in order
+  let skipped: [FlowLibrary.Restriction] // picked, but can't run in the environment (D41)
+}
+
+public typealias SessionEntry = EventLog<SessionEvent>.Entry   // seq, at, event (D42)
 ```
 
 The app and the CLI build an `Engine` with the default configuration; tests pass a temporary `store` and their own
@@ -208,6 +230,34 @@ payloads are the log's own types (D46): every associated value is labelled, dura
 | `artifactCreated` | `path` under `artifacts/` (D30) | — |
 | `runFlowFinished` | `result`: `flowID`, `status`, `durationMs`, `stoppedAt?`, `error?`, `appState?` | error |
 | `log` | `level` (`debug`, `info`, `warning`, `error`), `message` | message |
+
+**Run sessions (D51).** `startRun` checks what it's asked for before anything starts, and throws without leaving a
+session: an unknown flow, tag or environment, a flow named by id that can't run in the environment, a `${vars.…}`
+without a value, or nothing to run (`INVALID_ARGS`); a `crampet.yaml` that pins no device (`CONFIG_INVALID`); the
+flows not reading as a set (`FLOW_INVALID`); a heal mode other than `off` (`UNSUPPORTED`); an index or log that can't
+be written (`STORAGE_FAILED`, recording the project's row first, which a run needs). It then opens the session's log,
+redacting the value of every secret the run's environment has, logs `queued` and a `log` line per skipped flow, and
+returns while the session goes on by itself:
+
+1. `building`: the app, through `build` (D47), and the driver, side by side. The driver is built from the Crampet
+   checkout, as `doctor` does (`DriverBuild.defaultSourceRoot()`, until O1, #14), through Device's
+   `DriverLauncher` port (`XCUITestDriverLauncher`). The simulator boots meanwhile: it needs neither build.
+2. `preparingDevice`: boot the simulator in the run's locale (D29), install the app, start the driver, whose
+   output is `artifacts/driver.log`.
+3. `runStarted`, and the run's row in the index, now that its setup is known: device, OS, locale, the build's
+   fingerprint. A build, device or driver that fails before this ends the session `error`, with no run in the index.
+4. `executing`: each flow on a new `DeviceSession`, through `Runner`. Its steps are logged as they start and
+   finish; when it ends, its evidence is written (D30, `artifactCreated` for each file), then `runFlowFinished`,
+   then its result in the index. A driver that exits during a flow ends the run `error` after that flow.
+5. The terminal `stateChanged`, then the run's end in the index at the entry's time. The driver is stopped first,
+   whether the run completed, failed or was cancelled, and the cleanup ignores the cancellation, so it gets its
+   shutdown request and grace period (`RunningProcess.stopEscalating`).
+
+`events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
+session has, its index rows written, so a caller can read the results as soon as it ends. It covers the sessions
+this engine started; another session's id ends the stream with `INVALID_ARGS` (a past run is found through the
+index, once something needs it). `cancel` stops the work and returns when the session has ended `cancelled`: the
+flow that was running has no result, those before it keep theirs.
 
 The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the
 `runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of

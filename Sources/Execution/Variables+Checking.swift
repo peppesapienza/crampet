@@ -25,9 +25,8 @@ extension Variables {
           }
         }
       }
-      for step in flow.steps {
-        guard case .runFlow(let call) = step.action, let called = try? library.flow(call.ref)
-        else { continue }
+      for call in flow.calls {
+        guard let called = try? library.flow(call.ref) else { continue }
         visit(called, names: names.union(call.vars.keys))
       }
     }
