@@ -45,6 +45,17 @@ protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (Crampet
 // Not on the port: screenshots (DeviceLifecycle's), and animations: the app under test turns them off with a
 // launch argument (`-crampetDisableAnimations`; D4), since XCTest has no public API to do it from outside the app.
 
+/// How a run gets its `UIDriver`: builds the platform's driver, starts it on a device (#13).
+protocol DriverLauncher: Sendable {                      // iOS: XCUITestDriverLauncher (DriverBuild, then DriverProcess)
+  func build() async throws -> URL                         // unless up to date; what `start` launches
+  func start(_ driver: URL, on: DeviceID, log: URL) async throws -> any LaunchedDriver   // returns once it answers
+}
+protocol LaunchedDriver: Sendable {
+  var ui: any UIDriver { get }
+  func hasExited() async -> Bool                           // without being asked to
+  func stop() async                                        // and the processes it started, escalating to SIGKILL
+}
+
 struct Alert { let title: String?; let message: String?; let buttons: [String]   // untrusted screen text
   enum Action { case accept, dismiss, tapButton(String) } }  // well-known label (Allow/OK…, Don't Allow/Cancel…),
                                                             // else last/first button; ALERT_NOT_FOUND when none

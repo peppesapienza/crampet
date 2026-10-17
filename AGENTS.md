@@ -17,13 +17,15 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Current state (update this section as it changes)
 
-- **Phase: M0 done (2026-10-05).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
+- **Phase: M1 in progress (M0 done 2026-10-05; M2 started 2026-10-17).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
   Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
-  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`ProjectFolder`, `FlowFiles`, the
+  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Authoring` (the session's state machine and
+  plan), `Persistence` (`ProjectFolder`, `FlowFiles`, the
   `crampet.sqlite` index, session folders with run evidence and the NDJSON event log), `Projects` (`ProjectConfig`,
   environments, `ProjectInspector`) and `Secrets` (env vars and the gitignored `.crampet/env/<name>.env`); `Engine`
-  has the project and environment use cases so far, and `Healing` is still an empty shell.
+  has the project, environment, build and run-session use cases and `doctor` so far, and `Healing` is still an empty
+  shell.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
     D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's hand-written
     flows (`fixtures/sample-ios-app/.crampet/flows/`, #20) use every M1 action, starting with spike S5's journey

@@ -14,10 +14,10 @@ authoritative once they exist; update this doc when they diverge. All types are 
 |---|---|---|---|---|
 | Primitives | Primitives | `Primitives` / `CrampetPrimitives` | typed IDs, `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, `Role`, `Permission`, geometry | below |
 | Projects | Supporting | `Projects` / `CrampetProjects` | **`Project`**, `ProjectDescriptor`, `ProjectConfig`, `Build` | below |
-| Flows | Core | `Flows` / `CrampetFlows` | **`Flow`**, `Step`, `Step.Action`, `ElementSelector`, `Template`, `FlowPatch` | [04-flow-format](04-flow-format.md) |
+| Flows | Core | `Flows` / `CrampetFlows` | **`Flow`**, `Step`, `Step.Action`, `ElementSelector`, `Template`, `FlowPatch`, `FlowDiff` | [04-flow-format](04-flow-format.md) |
 | Device | Supporting | `Device` / `CrampetDevice` | `ElementNode`, `Snapshot`, `InteractionTrace`, `DeviceSession` | below, [05-device-layer](05-device-layer.md) |
 | Execution | Core | `Execution` / `CrampetExecution` | **`Run`**, `RunResult`, `Divergence`, `Runner`, `SelectorMatcher` | below |
-| Authoring | Core | `Authoring` / `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer` | below, [06-agents](06-agents.md) |
+| Authoring | Core | `Authoring` / `CrampetAuthoring` | `AuthoringSession`, `Plan` (`Synthesizer`: #32, not written yet) | below, [06-agents](06-agents.md) |
 | Healing | Core | `Healing` / `CrampetHealing` | **`HealProposal`**, `TriageClass`, `HealPolicy`, `HealSession` | below, [07-healing](07-healing.md) |
 
 Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1](02-architecture.md#21-context-map--dependency-rule).
@@ -352,7 +352,7 @@ struct AuthoringSession {           // state machine below (D50); value type, En
   mutating func handle(_ input: Input) throws -> [AuthoringEvent]   // pure; throws INVALID_ARGS, changes nothing
 }                                   // the InteractionTrace isn't held: AgentTools records it in the session folder
 
-struct Synthesizer {                // deterministic, no LLM: trace → flow draft (see 06-agents §1)
+struct Synthesizer {                // not written yet (#32). Deterministic, no LLM: trace → flow draft (see 06-agents §1)
   func synthesize(_ trace: InteractionTrace, plan: Plan) throws -> Flow
 }
 
