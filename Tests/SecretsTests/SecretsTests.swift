@@ -191,6 +191,11 @@ struct SecretsTests {
         "API_TOKEN": [], "HASHED": [], "PIN": [.file], "GITHUB": [.environment],
         "TEST_USER_PASSWORD": [.environment, .file],
       ])
+    // Each one's value from its first source; a declared secret nothing sets has none.
+    #expect(
+      try secrets.values() == [
+        "PIN": "1111", "GITHUB": "ghp", "TEST_USER_PASSWORD": Self.password,
+      ])
   }
 
   @Test func withoutAnEnvironmentSecretsComeFromEnvVarsOnly() async throws {

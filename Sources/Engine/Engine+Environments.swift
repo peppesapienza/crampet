@@ -49,7 +49,7 @@ extension Engine {
   }
 
   /// The file of `environment`, which the project's `crampet.yaml` must declare.
-  private nonisolated func file(of environment: String, in project: Project) throws
+  nonisolated func file(of environment: String, in project: Project) throws
     -> EnvironmentFile
   {
     try project.folder.checkExists()

@@ -55,6 +55,23 @@ extension ProjectSecrets {
     return sources
   }
 
+  /// The value of every secret it has, by name: what a session's log redacts (D43), whichever
+  /// step types one.
+  ///
+  /// - Throws: `CONFIG_INVALID` when the environment's file isn't dotenv.
+  public func values() throws -> [String: String] {
+    var values: [String: String] = [:]
+    for name in try sources().keys {
+      for source in Source.allCases {
+        if let found = try value(name, in: source) {
+          values[name] = found
+          break
+        }
+      }
+    }
+    return values
+  }
+
   private func value(_ name: String, in source: Source) throws -> String? {
     switch source {
     case .environment: environment.value(name)

@@ -109,7 +109,7 @@ extension Engine {
     return flow
   }
 
-  private nonisolated func library(of project: Project) async throws -> FlowLibrary {
+  nonisolated func library(of project: Project) async throws -> FlowLibrary {
     try project.folder.checkExists()
     return try await project.folder.flows.library()
   }

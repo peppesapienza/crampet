@@ -73,10 +73,8 @@ extension FlowLibrary {
     func restricting(_ flow: Flow) -> Flow? {
       guard visited.insert(flow.id).inserted else { return nil }
       if !flow.runs(in: environment) { return flow }
-      for step in flow.steps {
-        guard case .runFlow(let call) = step.action, let called = try? self.flow(call.ref) else {
-          continue
-        }
+      for call in flow.calls {
+        guard let called = try? self.flow(call.ref) else { continue }
         if let restricting = restricting(called) { return restricting }
       }
       return nil

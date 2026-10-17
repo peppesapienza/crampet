@@ -160,8 +160,8 @@ let package = Package(
     .moduleTests(
       "Engine",
       dependencies: [
-        .primitives, .projects, .device, .flows, .execution, .deviceIOS, .agents, .persistence,
-        .engine,
+        .primitives, .projects, .device, .deviceTestSupport, .flows, .execution, .deviceIOS,
+        .agents, .persistence, .engine,
       ]),
     .moduleTests(
       "Execution", dependencies: [.primitives, .flows, .device, .execution, .projects, .secrets]),
@@ -173,7 +173,7 @@ let package = Package(
       "DeviceIOS",
       dependencies: [
         .primitives, .processes, .http, .projects, .device, .driver, .deviceIOS, .flows,
-        .execution, .persistence, .secrets,
+        .execution, .persistence, .secrets, .engine,
       ]),
   ]
 )

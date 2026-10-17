@@ -427,7 +427,9 @@ stateDiagram-v2
   Cancelled --> [*]
 ```
 Each state is a `SessionState`, logged as a `stateChanged` event ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch));
-a terminal one ends the run, with the `Run.Status` of the same name.
+a terminal one ends the run, with the `Run.Status` of the same name. The run itself starts (`runStarted`, its row in
+the index) between `PreparingDevice` and `Executing`, once its setup is known (D51): a session that ends in `Error`
+before that has no run.
 Each failed flow spawns a heal session unless the run's heal mode is `off`.
 
 ### Heal session (Healing · `HealSession`)

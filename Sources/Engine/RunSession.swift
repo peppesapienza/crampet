@@ -1,0 +1,100 @@
+import CrampetPersistence
+import CrampetPrimitives
+import Foundation
+
+/// A run session's event log and its followers: every event is appended to `events.ndjson`, then
+/// handed to each live stream. A stream replays the file from where it asks, then follows, and
+/// ends once the session has: after the terminal `stateChanged`, and the index written.
+///
+/// One writer: the session's pipeline records its events one after another, then calls `end`.
+actor RunSession {
+  nonisolated let id: SessionID
+  nonisolated let folder: SessionFolder
+  private let log: EventLog<SessionEvent>
+  /// `nil` once the session has ended.
+  private var followers: [UUID: Follower]? = [:]
+  private var task: Task<Void, Never>?
+
+  private struct Follower {
+    let continuation: AsyncThrowingStream<SessionEntry, any Error>.Continuation
+    /// The number of the next entry it wants: one it already has isn't sent again.
+    var next: Int
+  }
+
+  /// Opens the session's log, redacting `secrets`' values from every event (D43).
+  ///
+  /// - Throws: `STORAGE_FAILED` when the log can't be created.
+  init(id: SessionID, folder: SessionFolder, secrets: [String: String]) throws {
+    self.id = id
+    self.folder = folder
+    log = try EventLog(at: folder.events, redacting: secrets)
+  }
+
+  /// Appends `event` and hands the entry to the followers.
+  ///
+  /// - Throws: `STORAGE_FAILED` when the log can't be written.
+  @discardableResult
+  func record(_ event: SessionEvent) async throws -> SessionEntry {
+    let entry = try await log.append(event)
+    for (id, follower) in followers ?? [:] where entry.seq >= follower.next {
+      follower.continuation.yield(entry)
+      followers?[id]?.next = entry.seq + 1
+    }
+    return entry
+  }
+
+  /// Ends the followers' streams, with `error` when the end couldn't be recorded, and closes the
+  /// log.
+  func end(_ error: (any Error)? = nil) async {
+    for follower in (followers ?? [:]).values { follower.continuation.finish(throwing: error) }
+    followers = nil
+    // A failed sync can lose only what a power cut would.
+    try? await log.close()
+  }
+
+  /// The session's entries from number `seq` on: those in the log now, then each one as it's
+  /// recorded, until the terminal one.
+  func events(from seq: Int) -> AsyncThrowingStream<SessionEntry, any Error> {
+    let (stream, continuation) = AsyncThrowingStream.makeStream(of: SessionEntry.self)
+    let logged: [SessionEntry]
+    do {
+      logged = try EventLog<SessionEvent>.entries(at: folder.events, from: seq)
+    } catch {
+      continuation.finish(throwing: error)
+      return stream
+    }
+    for entry in logged { continuation.yield(entry) }
+    // `record` may be between appending an entry and handing it out: the file has it, and
+    // `next` keeps it from being sent twice. An ended session has all its entries in the file.
+    guard followers != nil else {
+      continuation.finish()
+      return stream
+    }
+    let id = UUID()
+    followers?[id] = Follower(
+      continuation: continuation, next: max(seq, (logged.last?.seq ?? 0) + 1))
+    continuation.onTermination = { _ in
+      // `onTermination` is synchronous; the follower is removed on the actor once it can be.
+      Task { await self.unfollow(id) }
+    }
+    return stream
+  }
+
+  private func unfollow(_ id: UUID) {
+    followers?[id] = nil
+  }
+
+  /// Runs `pipeline` as the session's work, which `cancel` stops.
+  func start(_ pipeline: @escaping @Sendable () async -> Void) {
+    // The run outlives `startRun`, which returns as soon as it's queued: the caller follows it with
+    // `events` and stops it with `cancel`.
+    task = Task { await pipeline() }
+  }
+
+  /// Cancels the session's work and returns once it has ended: its driver stopped, its terminal
+  /// event recorded.
+  func cancel() async {
+    task?.cancel()
+    await task?.value
+  }
+}

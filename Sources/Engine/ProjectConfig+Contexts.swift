@@ -39,11 +39,7 @@ extension DeviceSpec {
   /// - Throws: `CONFIG_INVALID` when the locale or the runtime isn't one.
   init?(iOS device: ProjectConfig.Device) throws {
     guard let ios = device.ios else { return nil }
-    guard let locale = DeviceLocale(rawValue: device.locale) else {
-      throw CrampetError(
-        code: .configInvalid, message: "crampet.yaml: `\(device.locale)` isn't a locale",
-        hint: "Set device.locale to a locale identifier such as en_US or de_DE")
-    }
+    let locale = try DeviceLocale(device)
     let osVersion = try ios.runtime.map { runtime in
       guard let version = OSVersion(runtime) else {
         throw CrampetError(
@@ -60,5 +56,19 @@ extension ProjectConfig.IOSDevice {
   /// What `crampet init` pins for `device` (D49): its model and its OS version.
   init(pinning device: DeviceInfo) {
     self.init(model: device.name, runtime: device.osVersion.description)
+  }
+}
+
+extension DeviceLocale {
+  /// The locale the config pins devices to (D29).
+  ///
+  /// - Throws: `CONFIG_INVALID` when it isn't one.
+  init(_ device: ProjectConfig.Device) throws {
+    guard let locale = DeviceLocale(rawValue: device.locale) else {
+      throw CrampetError(
+        code: .configInvalid, message: "crampet.yaml: `\(device.locale)` isn't a locale",
+        hint: "Set device.locale to a locale identifier such as en_US or de_DE")
+    }
+    self = locale
   }
 }
