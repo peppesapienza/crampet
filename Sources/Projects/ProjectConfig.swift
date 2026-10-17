@@ -63,6 +63,18 @@ extension ProjectConfig {
 
     /// The platforms with a target: those a flow applies to unless it says otherwise.
     public var platforms: [Platform] { ios == nil ? [] : [.ios] }
+
+    /// What `BuildStrategy` builds for `platform`.
+    ///
+    /// - Throws: `UNSUPPORTED` when the config has no target for it.
+    public func target(for platform: Platform) throws -> AppTarget {
+      guard platform == .ios, let ios else {
+        throw CrampetError(
+          code: .unsupported, message: "crampet.yaml has no \(platform.rawValue) target",
+          hint: "Its targets are for \(platforms.map(\.rawValue).joined(separator: ", "))")
+      }
+      return .ios(ios)
+    }
   }
 
   /// An iOS app target: how `xcodebuild` builds it and the bundle id it installs as.

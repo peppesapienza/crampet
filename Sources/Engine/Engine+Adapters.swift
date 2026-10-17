@@ -8,17 +8,24 @@ extension Engine {
   /// ones from `Engine(configuration:)`; tests pass fakes to `init(configuration:adapters:)`, which
   /// stays internal so composing adapters remains Engine's job (D44).
   struct Adapters: Sendable {
+    let builds: any BuildStrategy
     let devices: any DeviceLifecycle
     let xcode: any XcodeProjectReader
 
-    init(devices: some DeviceLifecycle, xcode: some XcodeProjectReader) {
+    init(
+      builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader
+    ) {
+      self.builds = builds
       self.devices = devices
       self.xcode = xcode
     }
 
-    /// The iOS adapters.
+    /// The iOS adapters, building into `<store>/builds` so a test's store keeps its builds too.
     static func live(store: URL) -> Adapters {
-      Adapters(devices: SimctlLifecycle(), xcode: XcodebuildProjectReader())
+      Adapters(
+        builds: XcodeBuildStrategy(
+          buildsRoot: store.appending(path: "builds", directoryHint: .isDirectory)),
+        devices: SimctlLifecycle(), xcode: XcodebuildProjectReader())
     }
   }
 }

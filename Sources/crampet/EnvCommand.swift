@@ -16,19 +16,6 @@ struct EnvCommand: AsyncParsableCommand {
     subcommands: [Import.self, List.self]
   )
 
-  struct ProjectOption: ParsableArguments {
-    @Option(
-      name: .long,
-      help: "A folder in the project; its nearest ancestor holding .crampet is the root.",
-      completion: .directory)
-    var project = "."
-
-    func open(with engine: Engine) async throws -> Project {
-      try await engine.openProject(
-        at: URL(filePath: project, directoryHint: .isDirectory).absoluteURL)
-    }
-  }
-
   struct Import: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
       abstract: "Add a dotenv file's entries to .crampet/env/<name>.env.",

@@ -2,13 +2,18 @@ import CrampetDevice
 import CrampetPrimitives
 import CrampetProjects
 import Foundation
+import Synchronization
 
 @testable import CrampetEngine
 
 extension Engine.Adapters {
-  /// Fakes of every adapter: these simulators and this Xcode project's apps.
-  static func fake(simulators: [DeviceInfo] = [], apps: [String: [XcodeApp]] = [:]) -> Self {
-    Self(devices: FakeSimulators(devices: simulators), xcode: FakeXcode(apps: apps))
+  /// Fakes of every adapter: these simulators, this Xcode project's apps, and builds that record
+  /// what they were asked for.
+  static func fake(
+    simulators: [DeviceInfo] = [], apps: [String: [XcodeApp]] = [:],
+    builds: FakeBuildStrategy = FakeBuildStrategy()
+  ) -> Self {
+    Self(builds: builds, devices: FakeSimulators(devices: simulators), xcode: FakeXcode(apps: apps))
   }
 }
 
@@ -16,6 +21,31 @@ extension TestProjects {
   /// An engine with a store of its own and fake adapters.
   static func engine(adapters: Engine.Adapters) throws -> Engine {
     Engine(configuration: try engine().configuration, adapters: adapters)
+  }
+}
+
+/// Builds nothing: returns a `.app` path under the root and records each call.
+final class FakeBuildStrategy: BuildStrategy {
+  struct Call: Equatable {
+    let target: AppTarget
+    let project: ProjectID
+    let root: URL
+    let force: Bool
+  }
+
+  private let calls = Mutex<[Call]>([])
+
+  var received: [Call] { calls.withLock(\.self) }
+
+  func build(_ target: AppTarget, of project: ProjectID, at root: URL, force: Bool) async throws
+    -> Build
+  {
+    calls.withLock {
+      $0.append(Call(target: target, project: project, root: root, force: force))
+    }
+    return Build(
+      target: target, fingerprint: "0123456789abcdef",
+      artifact: root.appending(path: "Build/App.app"), createdAt: .now)
   }
 }
 

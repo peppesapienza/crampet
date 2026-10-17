@@ -151,7 +151,7 @@ public actor Engine {                                            // module Cramp
   public func initProject(at root: URL, config: ProjectConfig) async throws -> Project  // writes .crampet/crampet.yaml, flows/, .gitignore; config.id is the new UUID (D36)
   public func initProject(at root: URL, scheme: String?, bundleID: String?, device: String?) async throws -> Project  // `crampet init`: inspects, then a new id, the chosen app, the device pinned (D49)
   public func inspect(at root: URL) async throws -> ProjectDescriptor
-  public func build(_ project: Project, platform: Platform, force: Bool) async throws -> Build
+  public func build(_ project: Project, platform: Platform, force: Bool) async throws -> Build  // the config's target, Xcode's incremental build (D47); runs build through it
 
   public func flows(_ project: Project) async throws -> [FlowSummary]  // id order, read afresh; FLOW_INVALID when they don't read as a set
   public func flow(_ id: FlowID, in: Project) async throws -> Flow
@@ -221,7 +221,7 @@ every flow that ran. Authoring and heal sessions add their events with those ses
 crampet doctor                          # Xcode, simulators, claude CLI + version, API key or Claude login, driver buildable
 crampet init [path] [--scheme s] [--bundle-id b] [--device model]  # inspect, then write .crampet/ (D49)
 crampet inspect [path]                  # the ProjectDescriptor: kind, apps, evidence
-crampet build [--platform ios]
+crampet build [--platform ios] [--force] [--project p]   # the app's path and fingerprint (D47)
 crampet run [--flow id…] [--tag t…] [--env staging] [--var NAME=value…] [--locale de_DE] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
 crampet author "<intent>" [--env staging] [--model m]  # interactive in terminal: plan review, questions, approve
 crampet heal <run-id> [--flow id] [--model m]          # re-triage/heal a past failure
@@ -265,6 +265,13 @@ runtime (D49): the `--device` model, by default the newest iPhone (on the newest
 latest generation's base model: `iPhone 18` before `iPhone 18 Pro`), on the newest iOS it's available with
 (`[DeviceInfo].newest(model:)` in DeviceIOS). An unsupported project, a folder that's already a project, or no
 matching simulator exits `2`.
+
+`build` builds the target `crampet.yaml` names for `--platform` in the project `--project` is in (found as `env`
+finds it) through `BuildStrategy`, as a run does: Xcode's incremental build, in a DerivedData kept per checkout, so
+a build with nothing to do takes about a second (D47); `--force` builds from clean. It prints the copy of the `.app`
+the build handed out (D48), the build's fingerprint (a hash of the app: it changes only when the app does) and how
+long it took. Xcode doesn't report whether it rebuilt anything, so neither does `build`: an unchanged fingerprint
+says the app is the same. A failed build exits `2`, with the build log's path in the hint.
 
 `run` selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either); an unknown id
 or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).
