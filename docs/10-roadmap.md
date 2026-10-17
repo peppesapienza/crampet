@@ -80,9 +80,15 @@ Delivered so far:
   (2026-10-15; #15).
 - Repo hygiene: the macOS CI workflow (started by hand since 2026-10-15: the runner's credits ran out), conventional
   commits checked by a hook and in CI (2026-10-14/15; #1, #81, #82).
+- `BuildStrategy` and `XcodeBuildStrategy` (2026-10-15; D47, D48; #8, #111): the app under test built with Xcode's
+  incremental build, no cache of ours.
+- The `Engine` façade and `EngineConfiguration` (2026-10-15; D44–D46; #12).
+- The CLI's `init`, `inspect` and `build` over `Engine.build` (2026-10-17; D49; #16, #17).
+- `Engine` run sessions (2026-10-17; D51; #13): `startRun`, `events` and `cancel`, with an E2E test that runs the
+  fixture's flows on a simulator.
 
-Still to do: `BuildStrategy` (#8), the `Engine` façade and run sessions (#12, #13), the CLI's `init`, `inspect`, `build` and `run` (#16–#18) and the
-exit check (#21).
+Still to do: `crampet run` (#18), the O1 decision on where the driver's sources come from (#14), the driver's typing
+and keyboard bugs (#88, #91) and the exit check (#21).
 
 ## M2 — Authoring (engine + CLI)
 
@@ -91,6 +97,10 @@ exit check (#21).
 makes it golden. Eval harness v1 measures success, determinism and cost.
 
 **Exit:** 5 intents on the fixture become golden flows that pass verification without manual edits.
+
+Started 2026-10-17. Delivered so far:
+- `FlowPatch` and `FlowDiff` (D23; #22): a JSON Patch over a flow with steps addressed by id, and its unified diff.
+- The authoring session's state machine and the plan's review (D50, D52; #31), with the `Planner` and `Explorer` ports.
 
 ## M3 — Mac app v1
 
