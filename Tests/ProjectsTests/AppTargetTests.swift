@@ -2,7 +2,7 @@ import CrampetPrimitives
 import CrampetProjects
 import Testing
 
-/// Picking the target `crampet init` writes.
+/// Picking the target `crampet init` writes, and the one a build of a platform uses.
 struct AppTargetTests {
   static func target(_ scheme: String, _ bundleID: String) -> AppTarget {
     .ios(.init(container: .project("App.xcodeproj"), scheme: scheme, bundleID: bundleID))
@@ -56,5 +56,17 @@ struct AppTargetTests {
       try ProjectDescriptor(kind: .flutter, evidence: []).target()
     }
     #expect(error.code == .projectUnsupported)
+  }
+
+  @Test func aConfigsTargetForAPlatform() throws {
+    let ios = ProjectConfig.IOSTarget(
+      container: .workspace("App.xcworkspace"), scheme: "App", bundleID: "com.example.app")
+    let targets = ProjectConfig.Targets(ios: ios)
+
+    #expect(try targets.target(for: .ios) == .ios(ios))
+    let error = try #require(throws: CrampetError.self) { try targets.target(for: .web) }
+    #expect(error.code == .unsupported)
+    #expect(error.message == "crampet.yaml has no web target")
+    #expect(error.hint == "Its targets are for ios")
   }
 }
