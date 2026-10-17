@@ -94,25 +94,44 @@ public struct ReadError: Error {
     }
   }
 
-  func crampetError(in root: Node?, format: YAMLFormat, source: String?) -> CrampetError {
+  /// - Parameter byPointer: Locate it by JSON Pointer, for a file built from a `YAMLValue`, which
+  ///   has no lines.
+  func crampetError(
+    in root: Node?, format: YAMLFormat, source: String?, byPointer: Bool = false
+  ) -> CrampetError {
     let (key, value) = root?.descendant(at: path) ?? (nil, nil)
+    let items = format.namedItems
+    let item = root.flatMap { itemName(in: $0, items) }
     var location = source ?? format.name
-    if let mark = mark ?? (isAboutKey ? key : value)?.mark {
+    if byPointer {
+      if !path.isEmpty { location += " at " + pointer(item: item, items) }
+    } else if let mark = mark ?? (isAboutKey ? key : value)?.mark {
       location += ":\(mark.line):\(mark.column)"
     }
-    let item = root.flatMap { itemName(in: $0, format.namedItems) }.map { "\($0): " } ?? ""
+    // A pointer already names the item.
+    let prefix = if let item, let items, !byPointer { "\(items.noun) \(item): " } else { "" }
     let message = expected.map { "Expected \($0), found \(value?.kind ?? "nothing")" } ?? message
     return CrampetError(
-      code: format.errorCode, message: "\(location): \(item)\(message)", hint: hint)
+      code: format.errorCode, message: "\(location): \(prefix)\(message)", hint: hint)
   }
 
-  /// The name of the item the error is in (`step s3`), if any.
+  /// The name of the item the error is in (`s3` for `step s3`), if any.
   private func itemName(in root: Node, _ items: YAMLFormat.NamedItems?) -> String? {
     guard let items, path.count >= 2, path[0].key == items.list else { return nil }
     let item = root.descendant(at: path.prefix(2)).value
-    return item.descendant(at: [PathComponent(AnyKey(items.key))]).value.string.map {
-      "\(items.noun) \($0)"
-    }
+    return item.descendant(at: [PathComponent(AnyKey(items.key))]).value.string
+  }
+
+  /// `path` as a JSON Pointer (RFC 6901), with a named item's index replaced by its key, as a
+  /// flow patch addresses it: `/steps/{id=s4}/tapOn`.
+  private func pointer(item: String?, _ items: YAMLFormat.NamedItems?) -> String {
+    path.enumerated().map { offset, component in
+      if offset == 1, let item, let items {
+        return "/{\(items.key)=\(item)}"
+      }
+      let token = component.index.map(String.init) ?? component.key
+      return "/" + token.replacing("~", with: "~0").replacing("/", with: "~1")
+    }.joined()
   }
 }
 
