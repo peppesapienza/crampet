@@ -79,20 +79,17 @@ final class FakeLifecycle: DeviceLifecycle {
     log.note(call)
   }
 
-  func list() async throws -> [DeviceInfo] {
-    [
-      DeviceInfo(
-        id: Self.id, name: "iPhone 17", osName: "iOS", osVersion: OSVersion([27, 0]),
-        state: .booted)
-    ]
-  }
+  static let device = DeviceInfo(
+    id: id, name: "iPhone 17", osName: "iOS", osVersion: OSVersion([27, 0]), state: .booted)
 
-  func boot(_ spec: DeviceSpec) async throws -> DeviceID {
+  func list() async throws -> [DeviceInfo] { [Self.device] }
+
+  func boot(_ spec: DeviceSpec) async throws -> DeviceInfo {
     note("boot \(spec) in \(spec.locale)")
     guard spec.id == nil || spec.id == Self.id else {
       throw CrampetError(code: .deviceNotFound, message: "No simulator \(spec)")
     }
-    return Self.id
+    return Self.device
   }
 
   func shutdown(_ id: DeviceID) async throws {}

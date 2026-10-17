@@ -240,7 +240,11 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
   // MARK: DeviceLifecycle
 
   func list() async throws -> [DeviceInfo] { [] }
-  func boot(_ spec: DeviceSpec) async throws -> DeviceID { DeviceID("fake") }
+  func boot(_ spec: DeviceSpec) async throws -> DeviceInfo {
+    DeviceInfo(
+      id: DeviceID("fake"), name: "Fake", osName: "iOS", osVersion: OSVersion([27]),
+      state: .booted)
+  }
   func shutdown(_ id: DeviceID) async throws {}
 
   func install(_ artifact: URL, on id: DeviceID) async throws {

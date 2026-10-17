@@ -308,7 +308,7 @@ extension E2E {
     ) async throws {
       let runner = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: runner)
-      let device = try await lifecycle.boot(E2E.device)
+      let device = try await lifecycle.boot(E2E.device).id
       if let settings { try await lifecycle.prepare(device, settings: settings) }
       let product = try await E2E.driverBuild(runner: runner).build()
       if reinstall { try? await lifecycle.uninstall(E2E.appID, on: device) }
