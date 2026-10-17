@@ -26,7 +26,7 @@ final class XcodeBuildStrategyTests {
   }
 
   /// Pretends to be `xcodebuild build`: writes an app with `bundleID` and `code` into
-  /// `-derivedDataPath`, after `before` sees the command.
+  /// `CONFIGURATION_BUILD_DIR`, after `before` sees the command.
   static func fakeXcodebuild(
     bundleID: String = "dev.crampet.app",
     code: @escaping @Sendable () -> String = {
@@ -35,8 +35,10 @@ final class XcodeBuildStrategyTests {
   ) -> FakeProcessRunner {
     FakeProcessRunner { command in
       try before(command)
-      let app = URL(filePath: try command.argument(after: "-derivedDataPath")).appending(
-        path: "Build/Products/Debug-iphonesimulator/App.app")
+      let products = try #require(
+        command.arguments.first { $0.hasPrefix("CONFIGURATION_BUILD_DIR=") }?
+          .dropFirst("CONFIGURATION_BUILD_DIR=".count))
+      let app = URL(filePath: String(products)).appending(path: "App.app")
       try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
       try PropertyListSerialization.data(
         fromPropertyList: ["CFBundleIdentifier": bundleID], format: .xml, options: 0
@@ -66,11 +68,17 @@ final class XcodeBuildStrategyTests {
         "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", derivedData,
         "-skipMacroValidation", "-skipPackagePluginValidation",
         "ARCHS=\(XcodeBuildStrategy.hostArchitecture)", "CODE_SIGNING_ALLOWED=NO",
+        "CONFIGURATION_BUILD_DIR="
+          + URL(filePath: derivedData).appending(
+            path: "Build/Products/Debug-iphonesimulator", directoryHint: .isDirectory
+          ).path(percentEncoded: false),
       ])
     #expect(build.target == target)
-    let app = URL(filePath: derivedData).appending(
-      path: "Build/Products/Debug-iphonesimulator/App.app", directoryHint: .isDirectory)
-    #expect(build.artifact.path(percentEncoded: false) == app.path(percentEncoded: false))
+    #expect(build.artifact.lastPathComponent == "App.app")
+    #expect(
+      !build.artifact.path(percentEncoded: false).hasPrefix(derivedData),
+      "a copy, out of the DerivedData the next build rewrites")
+    #expect(build.artifact.exists)
     #expect(build.fingerprint.count == 16)
     #expect(build.fingerprint.allSatisfy { $0.isHexDigit })
   }
@@ -83,7 +91,6 @@ final class XcodeBuildStrategyTests {
     let first = try await strategy.build(target, of: project, at: root, force: false)
     let again = try await strategy.build(target, of: project, at: root, force: false)
     #expect(again.fingerprint == first.fingerprint, "the same app is the same fingerprint")
-    #expect(again.artifact == first.artifact)
     #expect(runner.commands.count == 2, "Xcode decides what's up to date")
 
     code.withLock { $0 = "v2" }
@@ -165,14 +172,15 @@ final class XcodeBuildStrategyTests {
     let again = try await strategy.build(target, of: project, at: root, force: false)
 
     #expect(!removed.artifact.exists)
-    #expect(again.artifact == kept.artifact)
+    #expect(kept.artifact.exists, "a build's copy stays for the caller")
     #expect(again.artifact.exists)
     let folder = builds.appending(path: project.rawValue)
-    let left = folder.entryNames
-    #expect(left.count == 3, "the DerivedData, lock and root record of the one checkout: \(left)")
+    let left = folder.entryNames.sorted()
+    #expect(
+      left.count == 4, "the DerivedData, lock, root record and copies of the one checkout: \(left)")
   }
 
-  @Test func failedBuildKeepsOtherCheckoutsAsTheyAre() async throws {
+  @Test func failedBuildPrunesToo() async throws {
     let worktree = folder.appending(path: "worktree", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
     let removed = try await strategy(Self.fakeXcodebuild()).build(
@@ -183,7 +191,102 @@ final class XcodeBuildStrategyTests {
     _ = await #expect(throws: CrampetError.self) {
       try await self.strategy(failing).build(target, of: project, at: root, force: false)
     }
-    #expect(removed.artifact.exists, "pruned after a build")
+    #expect(!removed.artifact.exists, "pruning doesn't depend on how this build went")
+  }
+
+  @Test func pruningRunsWhileXcodeBuilds() async throws {
+    let worktree = folder.appending(path: "worktree", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
+    let removed = try await strategy(Self.fakeXcodebuild()).build(
+      target, of: project, at: worktree, force: false)
+    try FileManager.default.removeItem(at: worktree)
+
+    let artifact = removed.artifact
+    let seen = Mutex(true)
+    let runner = Self.fakeXcodebuild(before: { _ in
+      // Pruning started with the build and is quick here, so wait for it to finish.
+      for _ in 0..<100 where artifact.exists { Thread.sleep(forTimeInterval: 0.05) }
+      seen.withLock { $0 = artifact.exists }
+    })
+    _ = try await strategy(runner).build(target, of: project, at: root, force: false)
+    #expect(!seen.withLock { $0 }, "it was gone before Xcode finished")
+  }
+
+  @Test func theAppOutlivesTheNextBuild() async throws {
+    let runner = Self.fakeXcodebuild()
+    let strategy = strategy(runner)
+    let first = try await strategy.build(target, of: project, at: root, force: false)
+    let second = try await strategy.build(target, of: project, at: root, force: true)
+
+    #expect(first.artifact != second.artifact, "each build has a folder of its own")
+    #expect(first.artifact.exists, "force deleted the DerivedData it came from")
+    #expect(try first.artifact.fingerprint() == first.fingerprint)
+    #expect(second.artifact.exists)
+  }
+
+  @Test func sweepsCopiesOfTheAppOlderThanADay() async throws {
+    let runner = Self.fakeXcodebuild()
+    let strategy = strategy(runner)
+    let old = try await strategy.build(target, of: project, at: root, force: false)
+    let recent = try await strategy.build(target, of: project, at: root, force: false)
+    let oldFolder = old.artifact.deletingLastPathComponent()
+    try FileManager.default.setAttributes(
+      [.modificationDate: Date.now.addingTimeInterval(-25 * 3600)],
+      ofItemAtPath: oldFolder.path(percentEncoded: false))
+
+    let latest = try await strategy.build(target, of: project, at: root, force: false)
+    #expect(!oldFolder.exists)
+    #expect(recent.artifact.exists)
+    #expect(latest.artifact.exists)
+  }
+
+  @Test func oneRootIsOneCheckoutHoweverItIsSpelled() throws {
+    let bare = root.path(percentEncoded: false).dropLast()
+    let spellings = [
+      root, URL(filePath: String(bare)), URL(string: "file://" + bare)!,
+      URL(string: "file://" + bare + "/")!, URL(fileURLWithPath: bare + "/"),
+      folder.appending(path: "app/../app", directoryHint: .isDirectory),
+    ]
+    let names = Set(spellings.map { Checkout(root: $0, folder: builds).name })
+    #expect(names.count == 1, "\(names)")
+  }
+
+  @Test func theAppIsFoundWhereTheBuildWasToldToPutIt() async throws {
+    let runner = Self.fakeXcodebuild()
+    let ios = ProjectConfig.IOSTarget(
+      container: .project("App.xcodeproj"), scheme: "App", configuration: "Staging Release",
+      bundleID: "dev.crampet.app")
+    let build = try await strategy(runner).build(.ios(ios), of: project, at: root, force: false)
+    let command = try #require(runner.commands.first)
+    #expect(
+      command.arguments.contains {
+        $0.hasPrefix("CONFIGURATION_BUILD_DIR=")
+          && $0.hasSuffix("/Build/Products/Staging Release-iphonesimulator/")
+      })
+    #expect(build.artifact.exists)
+  }
+
+  @Test func unreadableAppIsBuildFailedNotAFoundationError() async throws {
+    let app = folder.appending(path: "Broken.app", directoryHint: .isDirectory)
+    let secret = app.appending(path: "locked")
+    try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+    try Data("x".utf8).write(to: secret)
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0], ofItemAtPath: secret.path(percentEncoded: false))
+    defer {
+      try? FileManager.default.setAttributes(
+        [.posixPermissions: 0o644], ofItemAtPath: secret.path(percentEncoded: false))
+    }
+
+    let error = #expect(throws: CrampetError.self) { try app.fingerprint() }
+    #expect(error?.code == .buildFailed)
+    #expect(error?.message.contains("locked") == true)
+  }
+
+  @Test func architectureFollowsTheHardwareNotTheBuildOfCrampet() {
+    #expect(Architecture(arm64Hardware: true) == .arm64, "also for an x86_64 process in Rosetta")
+    #expect(Architecture(arm64Hardware: false) == .x8664)
+    #expect(XcodeBuildStrategy.hostArchitecture == Architecture.host.rawValue)
   }
 
   @Test func failedBuildIsBuildFailedWithTheLog() async throws {

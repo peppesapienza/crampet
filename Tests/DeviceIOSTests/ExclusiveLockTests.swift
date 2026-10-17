@@ -1,3 +1,4 @@
+import CrampetPrimitives
 import Foundation
 import Synchronization
 import Testing
@@ -40,5 +41,14 @@ final class ExclusiveLockTests {
     }
     #expect(ran == true, "a new file is a new lock")
     #expect(file.exists)
+  }
+
+  @Test func aFolderThatCantBeCreatedIsACrampetError() async throws {
+    try Data().write(to: file)
+    let lock = file.appending(path: "inside/x.lock")
+    let error = await #expect(throws: CrampetError.self) {
+      try await lock.withExclusiveLock {}
+    }
+    #expect(error?.code == .internal)
   }
 }

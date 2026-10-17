@@ -11,6 +11,8 @@ import Foundation
 /// <checkout>.lock                held while it builds, or while pruning removes it
 /// <checkout>.root                its root's path; written on every build, so dated by the last
 /// <checkout>.failed.log          the output of its last build, if that failed
+/// <checkout>.apps/<uuid>/        the copies of the app that builds handed out, each its own
+///                                folder, swept once they are a day old
 /// <checkout>.discarded-<uuid>/   a DerivedData `force` moved aside, deleted while the next
 ///                                build runs
 /// ```
@@ -19,6 +21,7 @@ struct Checkout: Sendable {
   static let lockSuffix = ".lock"
   static let rootSuffix = ".root"
   static let failedLogSuffix = ".failed.log"
+  static let appsSuffix = ".apps"
   static let discardedInfix = ".discarded-"
 
   let folder: URL
@@ -28,7 +31,7 @@ struct Checkout: Sendable {
   private let rootPath: String?
 
   init(root: URL, folder: URL) {
-    let path = root.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+    let path = root.canonicalPath
     self.init(name: SHA256.hash(data: Data(path.utf8)).shortHex, folder: folder, rootPath: path)
   }
 
@@ -42,7 +45,8 @@ struct Checkout: Sendable {
     let name = String(file.prefix(Self.nameLength))
     let rest = String(file.dropFirst(Self.nameLength))
     let isOurs =
-      rest.isEmpty || [Self.lockSuffix, Self.rootSuffix, Self.failedLogSuffix].contains(rest)
+      rest.isEmpty
+      || [Self.lockSuffix, Self.rootSuffix, Self.failedLogSuffix, Self.appsSuffix].contains(rest)
       || rest.hasPrefix(Self.discardedInfix)
     guard name.count == Self.nameLength, name.allSatisfy(\.isHexDigit), isOurs else { return nil }
     self.init(name: name, folder: folder)
@@ -59,6 +63,8 @@ struct Checkout: Sendable {
   /// The checkout's root and, by when it was last written, when the checkout was last built.
   var rootRecord: URL { folder.appending(path: name + Self.rootSuffix) }
   var failedLog: URL { folder.appending(path: name + Self.failedLogSuffix) }
+  /// The copies of the app that builds of this checkout handed out (D48).
+  var apps: URL { folder.appending(path: name + Self.appsSuffix, directoryHint: .isDirectory) }
   var discardedPrefix: String { name + Self.discardedInfix }
 
   /// Notes that the checkout is being built now, for pruning to read. Call it holding the lock.
@@ -83,10 +89,16 @@ struct Checkout: Sendable {
     }
   }
 
+  /// What a build gets as `CONFIGURATION_BUILD_DIR` (Xcode's default folder), so a project that
+  /// sets its own products folder still builds where `app(_:)` looks.
+  func products(configuration: String) -> URL {
+    derivedData.appending(
+      path: "Build/Products/\(configuration)-iphonesimulator", directoryHint: .isDirectory)
+  }
+
   /// The app `target` built: the one in the configuration's products with the target's bundle id.
   func app(_ target: ProjectConfig.IOSTarget) throws -> URL {
-    let products = derivedData.appending(
-      path: "Build/Products/\(target.configuration)-iphonesimulator", directoryHint: .isDirectory)
+    let products = products(configuration: target.configuration)
     let apps = products.entryNames.filter { $0.hasSuffix(".app") }.sorted().map {
       products.appending(path: $0, directoryHint: .isDirectory)
     }
@@ -101,9 +113,47 @@ struct Checkout: Sendable {
         + (found.isEmpty ? "" : ": it built \(found.joined(separator: ", "))"),
       hint: "Check `targets.ios.bundleId` in crampet.yaml.")
   }
+
+  /// Clones `app` (a plain copy where the volume can't) into a folder of its own in `apps`: the
+  /// next build rewrites, or with `force` deletes, the DerivedData it came from (D48). Call it
+  /// holding the lock.
+  func cloneApp(_ app: URL) throws -> URL {
+    let copy = apps.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+      .appending(path: app.lastPathComponent, directoryHint: .isDirectory)
+    do {
+      try FileManager.default.createDirectory(
+        at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+      if clonefile(app.path(percentEncoded: false), copy.path(percentEncoded: false), 0) != 0 {
+        try FileManager.default.copyItem(at: app, to: copy)
+      }
+    } catch {
+      throw CrampetError(
+        code: .internal,
+        message: "Can't copy `\(app.lastPathComponent)` for the caller: "
+          + error.localizedDescription)
+    }
+    return copy
+  }
+
+  func deleteOldApps(olderThan maxAge: Duration) {
+    for name in apps.entryNames {
+      let copy = apps.appending(path: name, directoryHint: .isDirectory)
+      if let made = copy.modificationDate,
+        Duration.seconds(Date.now.timeIntervalSince(made)) > maxAge
+      {
+        try? FileManager.default.removeItem(at: copy)
+      }
+    }
+  }
 }
 
 extension URL {
+  /// Resolved, with no trailing slash, so every spelling of a folder is one string.
+  fileprivate var canonicalPath: String {
+    let path = standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+    return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+  }
+
   fileprivate var bundleID: String? {
     let plist = try? PropertyListSerialization.propertyList(
       from: Data(contentsOf: appending(path: "Info.plist")), format: nil)

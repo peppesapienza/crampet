@@ -10,8 +10,8 @@ extension URL {
   /// `body` may remove the file: a lock taken on a file since removed or replaced is dropped and
   /// retaken on the one that's there, so two holders never share a lock on a nameless file.
   ///
-  /// - Throws: `CancellationError` when cancelled while waiting; `INTERNAL` when the file can't be
-  ///   created or locked; what `body` throws.
+  /// - Throws: `CancellationError` when cancelled while waiting; `INTERNAL` when the file or its
+  /// folder can't be created or locked; what `body` throws.
   func withExclusiveLock<T>(
     isolation: isolated (any Actor)? = #isolation, _ body: () async throws -> T
   ) async throws -> T {
@@ -30,8 +30,14 @@ extension URL {
     waiting: Bool, isolation: isolated (any Actor)?, _ body: () async throws -> T
   ) async throws -> T? {
     let path = path(percentEncoded: false)
-    try FileManager.default.createDirectory(
-      at: deletingLastPathComponent(), withIntermediateDirectories: true)
+    do {
+      try FileManager.default.createDirectory(
+        at: deletingLastPathComponent(), withIntermediateDirectories: true)
+    } catch {
+      throw CrampetError(
+        code: .internal,
+        message: "Can't create the folder of the lock `\(path)`: \(error.localizedDescription)")
+    }
     while true {
       let descriptor = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
       guard descriptor >= 0 else {

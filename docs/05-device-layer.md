@@ -272,18 +272,25 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
 the driver, it keeps no cache of its own: Xcode's incremental build decides what changed (D47).
 - `xcodebuild build -quiet -project|-workspace <root>/… -scheme S -configuration C
   -destination 'generic/platform=iOS Simulator' -derivedDataPath <dd> -skipMacroValidation
-  -skipPackagePluginValidation ARCHS=<this Mac's arch> CODE_SIGNING_ALLOWED=NO`.
-  - One architecture: a generic destination builds both otherwise, at nearly twice the time.
+  -skipPackagePluginValidation ARCHS=<this Mac's arch> CODE_SIGNING_ALLOWED=NO
+  CONFIGURATION_BUILD_DIR=<dd>/Build/Products/<C>-iphonesimulator`.
+  - One architecture: a generic destination builds both otherwise, at nearly twice the time. It is the Mac's
+    hardware, read at runtime (`hw.optional.arm64`), so an x86_64 Crampet under Rosetta still builds `arm64` for the
+    simulator.
   - No signing, which the simulator doesn't need and CI can't provide.
   - No prompt to trust a package's macros and plugins: a CLI build can't answer one.
+  - The products folder is passed, so a project that sets its own `CONFIGURATION_BUILD_DIR` or `SYMROOT` still builds
+    where Crampet looks for the app. It is the folder Xcode uses by default, so a default project is unaffected.
 - `<dd>` is `~/Library/Application Support/Crampet/builds/<projectId>/<checkout>/`. `<checkout>` is a hash of the
-  project root's path, so two worktrees never share Xcode's build database. A `flock` on `<checkout>.lock` serialises
-  builds of one checkout across processes (the app and the CLI). `<checkout>.root` holds the root's path and is
-  rewritten by every build, so its time is when the checkout was last built.
-- **Pruning.** After a successful build, the project's other checkouts are removed (DerivedData, any
-  `.discarded-*` beside it, `.lock`, `.root`, `.failed.log`) when their recorded root no longer exists (a removed
-  worktree), or when they weren't built for 30 days (`pruneAfter`), by `.root`'s time, or `.lock`'s for a folder with
-  no `.root`.
+  project root's path (resolved, no trailing slash, so every spelling of a folder is one checkout), so two worktrees
+  never share Xcode's build database. A `flock` on `<checkout>.lock` serialises builds of one checkout across
+  processes (the app and the CLI). `<checkout>.root` holds the root's path and is rewritten by every build, so its time
+  is when the checkout was last built.
+- **Pruning.** Every build prunes the project's other checkouts, while Xcode builds, whether or not the build
+  succeeds. A checkout is removed (DerivedData, copies of the app, any `.discarded-*` beside it, `.lock`, `.root`,
+  `.failed.log`) when its recorded root no longer exists (a removed worktree), or when it wasn't built for 30 days
+  (`pruneAfter`), by `.root`'s time, or `.lock`'s for a folder that has a lock but no `.root`. A folder with neither
+  has never been built and goes at once: the lock that pruning itself takes to remove it is never read as a build.
   - Never pruned: the checkout just built; one whose lock is held (`withExclusiveLockIfFree`, which holds it while
     removing, and `withExclusiveLock` re-takes a lock whose file was removed under it); files that aren't a checkout's
     (a name of 16 hex digits).
@@ -293,16 +300,24 @@ the driver, it keeps no cache of its own: Xcode's incremental build decides what
 - `force` builds from clean. It moves `<dd>` aside to `<checkout>.discarded-<uuid>`, which is instant, and deletes it
   while Xcode builds. A real DerivedData can take seconds to delete. The next build also deletes any a crash left
   behind.
-- Deleting a DerivedData and hashing the app run on dispatch queues (`BlockingWork`), not on Swift's cooperative pool.
-  That pool has one thread per core, so blocking work there would stall the app's other tasks. Hashing, which the
-  build waits for, runs at user-initiated priority; deleting runs at utility priority.
-- The `.app` is the one in `Build/Products/<configuration>-iphonesimulator/` with the target's bundle id. If none
-  matches, that's `BUILD_FAILED` naming the apps it did build.
+- Deleting a DerivedData, copying the app and hashing it run on dispatch queues (`BlockingWork`), not on Swift's
+  cooperative pool. That pool has one thread per core, so blocking work there would stall the app's other tasks.
+  Hashing, which the caller waits for, runs at user-initiated priority; deleting runs at utility priority.
+- **The artifact is a copy** (D48). The `.app` is the one in the products folder with the target's bundle id (if none
+  matches, `BUILD_FAILED` naming the apps it did build). Inside the lock, the build clones it (`clonefile`: copy on
+  write on APFS, so nearly free; a plain copy elsewhere) into `<checkout>.apps/<uuid>/<App>.app` and returns that as
+  `Build.artifact`. The lock is released when `build` returns, and the next build of the checkout, above all a `force`
+  one, rewrites or deletes the DerivedData, so a caller installing from it could lose the files; the copy is the
+  caller's. Copies are swept when they're a day old (`appsKeptFor`), by the next build of the checkout, or with the
+  checkout when it's pruned. A caller that keeps one longer copies it.
 - A failed build writes its output to `<checkout>.failed.log` and throws `BUILD_FAILED` with that path, like
-  `DriverBuild`. No usable Xcode is `TOOLCHAIN_MISSING`.
-- `Build.fingerprint` is SHA-256 over every file in the `.app` (16 hex digits). A run records it, so two runs show
-  whether the app under test changed. It covers the whole bundle because a Debug build's code is in
-  `<App>.debug.dylib`, not the executable.
+  `DriverBuild`. No usable Xcode is `TOOLCHAIN_MISSING`. Errors from the file system (the lock's folder, the copy,
+  reading the app to hash it) are `CrampetError`s too, not Foundation's.
+- `Build.fingerprint` is SHA-256 over every file in the copy (16 hex digits), taken after the lock is released, so it
+  doesn't hold up other builds. A run records it, so two runs show whether the app under test changed. It covers the
+  whole bundle because a Debug build's code is in `<App>.debug.dylib`, not the executable. Every build hashes the
+  whole app, a few hundred ms for a large one. That isn't worth a manifest of file sizes and times to skip: it would
+  be the cache state D47 rejected, and could go stale.
 
 ### DeviceIOS layout
 One module, colocated by concern:
@@ -317,7 +332,7 @@ Sources/DeviceIOS/
   Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
                   `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
   Build/          XcodeBuildStrategy (Projects.BuildStrategy): builds the app under test (above); Checkout
-                  (one checkout's files) and their pruning
+                  (one checkout's files) and their pruning; Architecture (this Mac's)
 ```
 
 ### API
