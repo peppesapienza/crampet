@@ -45,23 +45,52 @@ public struct YAMLFormat: Sendable {
   public func read<Value: Decodable>(
     _ type: Value.Type, from yaml: String, source: String? = nil
   ) throws -> (value: Value, document: YAMLDocument) {
-    let root: Node
+    let root = try compose(yaml, source: source)
+    let value = try decode(type, from: root, source: source, byPointer: false)
+    return (value, YAMLDocument(root: root, format: self, source: source))
+  }
+
+  /// A file of this format as plain data, to edit by path (a patch) and then read with
+  /// `decode(_:from:source:)`. Its errors are located like reading errors.
+  public func value(of yaml: String, source: String? = nil) throws -> YAMLValue {
+    let root = try compose(yaml, source: source)
+    do {
+      return try YAMLValue(root)
+    } catch let error as ReadError {
+      throw error.crampetError(in: root, format: self, source: source)
+    }
+  }
+
+  /// Reads `value` as strictly as a file. It has no lines, so errors are located by JSON Pointer,
+  /// a named item by its key: `patched flow at /steps/{id=s4}/tapOn: …`.
+  public func decode<Value: Decodable>(
+    _ type: Value.Type, from value: YAMLValue, source: String? = nil
+  ) throws -> Value {
+    try decode(type, from: value.node, source: source, byPointer: true)
+  }
+
+  private func compose(_ yaml: String, source: String?) throws -> Node {
     do {
       guard let node = try Yams.compose(yaml: yaml) else {
         throw ReadError(at: [], "The \(name) file is empty")
           .crampetError(in: nil, format: self, source: source)
       }
-      root = node
+      return node
     } catch let error as YamlError {
       throw ReadError(error).crampetError(in: nil, format: self, source: source)
     }
+  }
+
+  private func decode<Value: Decodable>(
+    _ type: Value.Type, from root: Node, source: String?, byPointer: Bool
+  ) throws -> Value {
     do {
-      let value = try YAMLDecoder().decode(type, from: root)
-      return (value, YAMLDocument(root: root, format: self, source: source))
+      return try YAMLDecoder().decode(type, from: root)
     } catch let error as ReadError {
-      throw error.crampetError(in: root, format: self, source: source)
+      throw error.crampetError(in: root, format: self, source: source, byPointer: byPointer)
     } catch let error as DecodingError {
-      throw ReadError(error).crampetError(in: root, format: self, source: source)
+      throw ReadError(error)
+        .crampetError(in: root, format: self, source: source, byPointer: byPointer)
     }
   }
 }
