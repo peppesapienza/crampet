@@ -1,5 +1,8 @@
 # Spike S3 — Snapshot → agent view
 
+> **Archive.** M0 spike findings, kept for history and not maintained. What was decided is in the ADRs and
+> [11-decisions](../11-decisions.md); for how the code works today read the current docs.
+
 Date: 2026-10-02 · Xcode 27.0 · iPhone 17 simulator, iOS 27.0 · fixture app with `-crampetDisableAnimations`.
 Reproduce with `spikes/03-agent-view/run.sh` (`--device-name`; `--count-only` recounts the saved views without a
 simulator). Token counting needs a logged-in `claude` CLI or `ANTHROPIC_API_KEY`; run it from your own terminal, since a
@@ -12,7 +15,7 @@ simulator). Token counting needs a logged-in `claude` CLI or `ANTHROPIC_API_KEY`
   `Driver` on 2026-10-03, so the wire format and the domain share one type and nothing imports CoreGraphics).
 - `DeviceIOS/Normalization/`: `Role(_ elementType:)`, `Snapshot(_ raw:generation:appID:takenAt:)` (internal) and
   `DriverClient.snapshot(of:generation:)` (public).
-- Rules: [05-device-layer §4](../05-device-layer.md#4-snapshot-normalisation--elementnode). Unit tests:
+- Rules: [05-device-layer §4](../device-layer/snapshot-normalisation.md#4-snapshot-normalisation--elementnode). Unit tests:
   `AgentViewTests` (Device), `SnapshotNormalizationTests` (DeviceIOS).
 
 ## Results

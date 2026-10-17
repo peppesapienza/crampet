@@ -1,5 +1,8 @@
 # 08 — Interfaces
 
+> **Map** (read a section, not the file)
+> - §1 driver HTTP API (v1) and its commands · §2 MCP tool surface · §3 Engine public API (Swift sketch) · §4 CLI
+
 With an all-Swift core there's no app ⇄ engine wire protocol. The app calls the `Engine` actor (module `CrampetEngine`) directly.
 The interfaces that do cross a process boundary are the **driver HTTP API** and the **MCP tool surface**.
 This doc also sketches the engine's public Swift API and the CLI.
@@ -112,7 +115,7 @@ Device context.
   interruptible, so an action can overrun it (see docs/spikes/01-driver.md for the measured cost). `maxFrameDrift` (points) is how far the element may have moved from
   `expectedFrame` before failing with `TARGET_MOVED`. `allowCoordinateFallback: false` disables the resolved-frame
   fallback (the spike uses this to measure the pure element-API success rate).
-- Semantics are defined in [05-device-layer §1.1](05-device-layer.md#11-how-an-action-reaches-an-element).
+- Semantics are defined in [05-device-layer §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element).
 
 **Errors** (`DriverError.Code`, a closed enum): `APP_NOT_RUNNING`, `TARGET_NOT_FOUND`, `TARGET_AMBIGUOUS`,
 `TARGET_MOVED`, `TARGET_NOT_HITTABLE`, `NOT_FOCUSED`, `KEYBOARD_NOT_READY`, `ALERT_NOT_FOUND`, `XCTEST_EXCEPTION`,

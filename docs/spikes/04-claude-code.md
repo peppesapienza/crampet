@@ -1,5 +1,8 @@
 # Spike S4 — Claude Code integration
 
+> **Archive.** M0 spike findings, kept for history and not maintained. What was decided is in the ADRs and
+> [11-decisions](../11-decisions.md); for how the code works today read the current docs.
+
 Date: 2026-10-03 · Claude Code 2.1.288 · macOS 27 · Xcode 27.0.
 Reproduce with `spikes/04-claude-code/run.sh [--model M] [scenario …]`. Output: `.build/spike-04/report.md` and one
 `<scenario>.events.txt` per scenario; transcripts land in Crampet's config directory

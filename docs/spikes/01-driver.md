@@ -1,5 +1,8 @@
 # Spike S1 — CrampetDriver
 
+> **Archive.** M0 spike findings, kept for history and not maintained. What was decided is in the ADRs and
+> [11-decisions](../11-decisions.md); for how the code works today read the current docs.
+
 Date: 2026-09-28 · Xcode 27.0 · iPhone 17 simulator, iOS 27.0 · fixture app with `-crampetSkipLogin`.
 Reproduce with `spikes/01-driver/run.sh` (`--headless`, `--step-delay-ms 1500`, `--device-name`; report at `.build/spike-01/report.md`). Since 2026-09-30 the spike runs on `DeviceIOS` (SimctlLifecycle, DriverBuild, DriverProcess, DriverClient); `run.sh` is now a one-line wrapper.
 

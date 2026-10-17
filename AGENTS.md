@@ -146,7 +146,7 @@ docs/                            design docs + ADRs (docs/adr/)
    - Selector matching lives in `SelectorMatcher` in the `Execution` context (an `ElementSelector` from Flows × a `Snapshot` from Device → `ElementNode`). `Device` knows only elements and exact-match `ElementQuery`s, never selectors.
    - Actions send an exact-match `ElementQuery` with at least one identity key (identifier, label or text); type and index only narrow. Never send coordinates from an earlier snapshot.
    - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
-   - See [05-device-layer §1.1](docs/05-device-layer.md#11-how-an-action-reaches-an-element).
+   - See [05-device-layer §1.1](docs/device-layer/interfaces.md#11-how-an-action-reaches-an-element).
 10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `YAML`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters. `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
 11. **Dependency rule: `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.**
     - Domain contexts never import adapters or third-party SDKs. The one exception is the `YAML` module (Yams), imported by `Flows` and `Projects` because the flow file and `crampet.yaml` are those contexts' published languages ([ADR-0013](docs/adr/0013-shared-yaml-module.md)).
@@ -285,3 +285,6 @@ needs Swift 6.4, like macOS; 6.2 doesn't compile `Driver`.
 | [11-decisions](docs/11-decisions.md) | Before making a call that belongs to the owner |
 | [12-references](docs/12-references.md) | External tools, prior art, verified facts |
 | [adr/](docs/adr/README.md) | Why things are the way they are |
+
+The big docs (02, 03, 04, 06, 08) open with a **Map** of their sections: read the section you need, not the whole file.
+`05-device-layer` and `11-decisions` are indexes over `docs/device-layer/` and `docs/decisions/`: open the part you need. Look a decision up by ID (`grep -rn '^| D44 ' docs/decisions/`; the index is in [11-decisions](docs/11-decisions.md)). `docs/spikes/` is archive: don't read it for current behaviour.

@@ -1,5 +1,10 @@
 # 03 — Domain model
 
+> **Map** (read a section, not the file)
+> - Context map, aggregates and invariants, primitives
+> - Types per context: Projects (inspection, `crampet.yaml`), Flows, Device, Execution, Authoring, Healing, Sessions
+> - State machines: authoring session, run session, heal session
+
 Swift sketches, grouped by bounded context ([ADR-0010](adr/0010-ddd-bounded-contexts.md)). The types in the code are
 authoritative once they exist; update this doc when they diverge. All types are `Codable, Sendable, Hashable` unless noted.
 
@@ -255,7 +260,7 @@ struct InteractionTrace {           // append-only; recorded by AgentTools, read
 ```
 
 `ElementQuery`, `ElementTarget`, `ElementAction`, the `DeviceLifecycle` / `UIDriver` ports and `DeviceSession` are in
-[05-device-layer §1](05-device-layer.md#1-interfaces).
+[05-device-layer §1](device-layer/interfaces.md#1-interfaces).
 
 ## Execution
 

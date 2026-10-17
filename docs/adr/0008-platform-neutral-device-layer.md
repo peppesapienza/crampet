@@ -11,7 +11,7 @@ neutrality later would touch the runner, synthesis, healing and the flow format.
   mappings for iOS and Android.
 - The driver HTTP API (`/v1`) is platform-neutral. A future Kotlin instrumentation driver implements it, so the host client is reused.
   Its raw element type (`ElementType`) is an open string set of native names, normalised to `Role` by each platform's
-  adapter ([05 §5.1](../05-device-layer.md#51-android-how-the-raw-snapshot-maps)).
+  adapter ([05 §5.1](../device-layer/android.md#51-android-how-the-raw-snapshot-maps)).
 - Selector matching, waits and scrolling live on the host, so they're shared across platforms.
 - The Flow IR supports per-platform selector overrides and `when: { platform }`. `crampet.yaml` holds per-platform targets.
 - `BuildStrategy` is chosen per platform. Non-Apple-specific modules stay Linux-buildable (cheaper Android CI).

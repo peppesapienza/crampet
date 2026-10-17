@@ -1,5 +1,12 @@
 # 02 — Architecture
 
+> **Map** (read a section, not the file)
+> - §1 shape of the system (diagram) · §2 modules and responsibilities · §2.1 context map and dependency rule
+> - §3 the three pipelines (authoring, run, heal) · §4 how an agent turn flows
+> - §5 data and persistence: §5.1 the `crampet.sqlite` index, §5.2 session folders and event logs
+> - §6 cross-cutting: determinism, test data, auth walls, environments and secrets, security of agent actions, observability and cost, concurrency
+> - §7 extensibility seams (Android, React Native, web)
+
 ## 1. Shape of the system
 
 ```mermaid

@@ -1,5 +1,8 @@
 # Spike S2 — simctl lifecycle
 
+> **Archive.** M0 spike findings, kept for history and not maintained. What was decided is in the ADRs and
+> [11-decisions](../11-decisions.md); for how the code works today read the current docs.
+
 Date: 2026-10-03 · Xcode 27.0 · iPhone 17 simulator, iOS 27.0 · fixture app.
 Reproduce with `CRAMPET_E2E=1 swift test --filter DeviceIOSE2ETests` (`simctlCollectsEvidence`): it prepares the
 device, sets a permission, records video while the fixture's `bug-crash-settings` variant crashes in Settings › About,

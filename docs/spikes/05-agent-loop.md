@@ -1,5 +1,8 @@
 # Spike S5 — End-to-end agent loop
 
+> **Archive.** M0 spike findings, kept for history and not maintained. What was decided is in the ADRs and
+> [11-decisions](../11-decisions.md); for how the code works today read the current docs.
+
 Date: 2026-10-03/04 · Claude Code 2.1.288 · Xcode 27.0 · iPhone 17 simulator, iOS 27.0 · fixture app.
 Reproduce with `spikes/05-agent-loop/run.sh [--runs N] [--model M] [--headless] [--user-config]`. Each run reinstalls
 the fixture, so it starts signed out on Welcome. A run passes only if the agent called `finish` **and** the app's final

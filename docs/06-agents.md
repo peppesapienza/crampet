@@ -1,5 +1,9 @@
 # 06 — Agents
 
+> **Map** (read a section, not the file)
+> - §1 roles (synthesis is deterministic first, LLM second) · §2 device tools served by `AgentTools`
+> - §3 `ClaudeCodeCLI`, MCP transport · §4 models and budgets · §5 context management · §6 evals
+
 All LLM usage lives in `CrampetAgents`. A **role** is made of: a system prompt (a resource file), a tool
 allow-list, an input contract, an output contract (JSON Schema), a model and a budget. The engine calls roles;
 roles never call each other.

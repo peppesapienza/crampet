@@ -1,5 +1,11 @@
 # 04 — Flow format (Crampet Flow IR) — draft v0
 
+> **Map** (read a section, not the file)
+> - Example flow, top-level and step fields
+> - Waiting (D14), interruptions (D15), selectors and per-platform overrides, variables, environments (D40, D41), hooks
+> - Parsing and versioning (D17), the project's flows, canonical form, versioning and patches
+> - Maestro export (lossy points), open items for v1
+
 Owner decisions of 2026-10-05 (D13–D17) settle M1's action set, waiting, interruptions, selector matching and
 strictness; see the sections below.
 
@@ -162,7 +168,7 @@ OS interruptions that aren't part of the journey are handled by the runner, not 
 - Prompts race with actions: a prompt can show a moment after the screen that caused it goes ("Save Password?",
   when shown, comes about a second after the sign-in screen), so it can land on the next tap. Within the step's timeout the runner therefore
   - finds the element again and retries when the driver refuses to act (the element moved, went or is covered;
-    [05 §1.1](05-device-layer.md#11-how-an-action-reaches-an-element), step 4);
+    [05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element), step 4);
   - answers a known interruption that showed during an action and, if the screen is then exactly as it was before
     the action, does the action again: the prompt swallowed it. An action that changed anything is never repeated.
 - Alerts that belong to the journey (the app's own confirmations, a prompt the flow means to answer) are explicit
@@ -233,7 +239,7 @@ selector's grade by one. Grades are computed, not stored. They feed the UI badge
 
 Selectors never become stored coordinates. At execution time the runner resolves the selector to one element, then the
 driver **re-finds that element by identity and acts on it**
-(see [05-device-layer §1.1](05-device-layer.md#11-how-an-action-reaches-an-element)). Only `point` selectors tap coordinates.
+(see [05-device-layer §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element)). Only `point` selectors tap coordinates.
 
 **Matching runs on the host** (`SelectorMatcher`, in the Execution context) against a normalised `ElementNode` snapshot
 from the Device context. It is one implementation, shared by the runner, the healer's verification and future Android
