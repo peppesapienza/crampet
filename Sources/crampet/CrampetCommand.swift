@@ -9,7 +9,10 @@ struct CrampetCommand: AsyncParsableCommand {
     abstract:
       "Describe a user journey in plain English; get a deterministic, self-healing e2e test.",
     version: "0.0.1",
-    subcommands: [DoctorCommand.self, EnvCommand.self]
+    subcommands: [
+      DoctorCommand.self, InitCommand.self, InspectCommand.self,
+      EnvCommand.self,
+    ]
   )
 
   /// Parses and runs the command, so that every command exits the same way

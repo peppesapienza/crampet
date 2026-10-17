@@ -87,17 +87,7 @@ public struct ProjectFolder: Sendable, Hashable {
   /// - Throws: `INVALID_ARGS` when `root` isn't a folder or already holds a `crampet.yaml` (one
   ///   written meanwhile included); `INTERNAL` naming the file that couldn't be written.
   public func create(_ config: ProjectConfig) throws {
-    guard root.isFolder else {
-      throw CrampetError(
-        code: .invalidArguments, message: "`\(root.path(percentEncoded: false))` isn't a folder")
-    }
-    let exists = CrampetError(
-      code: .invalidArguments,
-      message: "\(root.path(percentEncoded: false)) is already a Crampet project",
-      hint: "Its config is .crampet/crampet.yaml: edit it, or open the project")
-    guard !FileManager.default.fileExists(atPath: configFile.path(percentEncoded: false)) else {
-      throw exists
-    }
+    try checkCanCreate()
     let flows = flows.directory
     do {
       try FileManager.default.createDirectory(at: flows, withIntermediateDirectories: true)
@@ -107,10 +97,30 @@ public struct ProjectFolder: Sendable, Hashable {
     do {
       try Data(config.yaml.utf8).write(to: configFile, options: .withoutOverwriting)
     } catch let error as CocoaError where error.code == .fileWriteFileExists {
-      throw exists
+      throw alreadyAProject
     } catch {
       throw Self.writeFailed(configFile, error)
     }
+  }
+
+  /// Whether `create(_:)` could make this folder a project, checked before slower work.
+  ///
+  /// - Throws: `INVALID_ARGS` when `root` isn't a folder or already holds a `crampet.yaml`.
+  public func checkCanCreate() throws {
+    guard root.isFolder else {
+      throw CrampetError(
+        code: .invalidArguments, message: "`\(root.path(percentEncoded: false))` isn't a folder")
+    }
+    guard !FileManager.default.fileExists(atPath: configFile.path(percentEncoded: false)) else {
+      throw alreadyAProject
+    }
+  }
+
+  private var alreadyAProject: CrampetError {
+    CrampetError(
+      code: .invalidArguments,
+      message: "\(root.path(percentEncoded: false)) is already a Crampet project",
+      hint: "Its config is .crampet/crampet.yaml: edit it, or open the project")
   }
 
   private static func writeFailed(_ url: URL, _ error: any Error) -> CrampetError {

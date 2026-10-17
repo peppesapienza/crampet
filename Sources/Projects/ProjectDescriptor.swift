@@ -22,7 +22,7 @@ public struct ProjectDescriptor: Sendable, Hashable {
 
   /// - Throws: `PROJECT_UNSUPPORTED` when Crampet can't test this kind of project, or no scheme
   ///   builds an iOS app.
-  public func checkSupported() throws {
+  public func checkSupported() throws(CrampetError) {
     guard supported else {
       throw CrampetError(
         code: .projectUnsupported, message: kind.unsupportedMessage,
@@ -78,5 +78,49 @@ public enum AppTarget: Sendable, Hashable {
     switch self {
     case .ios: .ios
     }
+  }
+}
+
+extension AppTarget: CustomStringConvertible {
+  /// `` scheme `App` in App.xcodeproj: com.example.app (Debug) ``.
+  public var description: String {
+    switch self {
+    case .ios(let ios):
+      "scheme `\(ios.scheme)` in \(ios.container.path): \(ios.bundleID) (\(ios.configuration))"
+    }
+  }
+
+  fileprivate func matches(scheme: String?, bundleID: String?) -> Bool {
+    switch self {
+    case .ios(let ios):
+      (scheme.map { $0 == ios.scheme } ?? true) && (bundleID.map { $0 == ios.bundleID } ?? true)
+    }
+  }
+}
+
+extension ProjectDescriptor {
+  /// The one target `crampet init` writes: the only one, or the one with this scheme and bundle id
+  /// (either is enough when it's the only match).
+  ///
+  /// - Throws: As `checkSupported()`; `INVALID_ARGS`, listing the targets, when none or several
+  ///   match.
+  public func target(scheme: String? = nil, bundleID: String? = nil) throws -> AppTarget {
+    try checkSupported()
+    let matches = targets.filter { $0.matches(scheme: scheme, bundleID: bundleID) }
+    if matches.count == 1 { return matches[0] }
+    let listed = (matches.isEmpty ? targets : matches).map(\.description)
+      .joined(separator: "; ")
+    let message =
+      if matches.isEmpty {
+        // Only a scheme or a bundle id can rule out every target.
+        "No app here has "
+          + [scheme.map { "scheme `\($0)`" }, bundleID.map { "bundle id `\($0)`" }]
+          .compactMap(\.self).joined(separator: " and ")
+      } else {
+        "\(matches.count) apps can be tested here"
+      }
+    throw CrampetError(
+      code: .invalidArguments, message: message,
+      hint: "Choose one by its scheme, and its bundle id if the scheme builds several: \(listed)")
   }
 }

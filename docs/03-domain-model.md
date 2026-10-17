@@ -131,8 +131,9 @@ protocol ProjectRepository: Sendable {                                          
   → `web`; anything else, including a `Package.swift` alone, → `unknown`.
 - For `iosNative`, every scheme of every container is asked for its apps: `com.apple.product-type.application`
   targets whose `SUPPORTED_PLATFORMS` include the simulator, with their bundle id and the configuration of the scheme's
-  Run action. Each is an `AppTarget`; `crampet init` picks one (#16) and `BuildStrategy` builds it (#8). The same
-  scheme building the same app from two containers (two workspaces holding one project) is one target.
+  Run action. Each is an `AppTarget`; `crampet init` writes one (`ProjectDescriptor.target(scheme:bundleID:)`, D49)
+  and `BuildStrategy` builds it. The same scheme building the same app from two containers (two workspaces holding
+  one project) is one target.
 - Asking about the schemes has a time limit, 10 minutes by default (`TIMEOUT`): each scheme costs an `xcodebuild`
   call, and the first may resolve Swift packages.
 - Errors from the reader (no Xcode: `TOOLCHAIN_MISSING`; a project `xcodebuild` can't load: `PROCESS_FAILED`) are
