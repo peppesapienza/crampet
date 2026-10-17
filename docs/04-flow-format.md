@@ -365,9 +365,40 @@ and a heal's diff shows only what changed:
   equal, so layout never makes a new version and every content change does. A heal proposal keeps its base flow's
   canonical text and is `superseded` when the current flow's differs. A run result points to the snapshots of its
   flow and of every flow it called, each a canonical text `Persistence` stores once (D37).
-- Heal proposals are RFC 6902 JSON Patches against the IR, addressed by step `id`
-  (`/steps/{id=s4}/tapOn/selector`), rendered as YAML diffs in review. The canonical writer keeps key order and
-  formatting fixed, so diffs stay minimal. Comments aren't preserved (O4); notes go in `note:`.
+- Heal proposals and authoring review edits are a `FlowPatch`: an RFC 6902 JSON Patch over the flow file's data,
+  so paths use the file's keys, with steps addressed by `id`. Review shows it as a diff of canonical texts
+  (`FlowDiff`). The canonical writer keeps key order and formatting fixed, so diffs stay minimal. Comments aren't
+  preserved (O4); notes go in `note:`.
+
+```json
+[
+  { "op": "move", "from": "/steps/{id=s1}/tapOn/fallbacks/0", "path": "/steps/{id=s1}/tapOn/selector" },
+  { "op": "remove", "path": "/steps/{id=s1}/tapOn/fallbacks" },
+  { "op": "add", "path": "/steps/{id=s5}",
+    "value": { "id": "s4b", "intent": "Wait for home", "waitFor": { "selector": { "id": "home.title" } } } }
+]
+```
+
+- **Paths** are JSON Pointers (RFC 6901). A step is `{id=…}` and never an index (`/steps/0` is refused), so a
+  patch keeps meaning what it says if steps move. Other lists take an index or `-` (`…/fallbacks/0`).
+  `add` and `move` to `/steps/{id=s5}` insert *before* s5, as RFC's array index does; `/steps/-` appends.
+- **Ops:** all six, `add`, `remove`, `replace`, `move`, `copy` and `test`. `test` compares numbers by value.
+- **Applying** (`patch.applied(to: flow)`) runs the ops in order, all or none. The result is then read as strictly
+  as a flow file, by the same `Decodable` code. So a patch can't produce what a file couldn't say: an empty
+  `fallbacks`, a number written as text, an optional locked step. Errors are `FLOW_INVALID`:
+  - an op that doesn't apply is named with its position: `Patch operation 2 (remove /steps/{id=s9}): No step has
+    the id s9`;
+  - a result that doesn't read is located by pointer: ``patched flow at /steps/{id=s4}/tapOn: `selector` is
+    missing``.
+- **Values** are the file's data as JSON (`YAMLValue` in the `YAML` module). Text stays text: `"500"` for
+  `timeoutMs` is an error, as it is in a file.
+- **No version in the patch** (D23). Whoever keeps a patch keeps its base flow's canonical text, and the patch is
+  stale once the current flow's `yaml` differs from it. A proposal's diff is `FlowDiff(base:patched:)` of the base
+  text and the patched flow's `yaml`. `unified(path:)` spells it as a `git apply`-able unified diff, which is
+  how CI writes a proposal's `.patch` file.
+- What a heal may change (no weakening `locked` or assertion steps, size limits) is Healing's rule, not the patch's
+  ([07 Pipeline](07-healing.md#pipeline)). To check it, an op's `path` and `from` are `Pointer`s that name their
+  `step` and their `tokensInStep`.
 
 ## Maestro export (lossy points)
 

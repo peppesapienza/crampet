@@ -54,6 +54,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     `Engine.Adapters` (internal: tests pass fakes).
   - M2 started 2026-10-17: `Authoring` has the session's state machine (`AuthoringSession`, D50), the `Plan` and
     its review (D52), and the `Planner` and `Explorer` ports (#31).
+  - `Flows` has `FlowPatch` (#22), an RFC 6902 JSON Patch over the flow file's data with steps addressed by id,
+    applied all-or-none and then read as strictly as a file (through the `YAML` module's `YAMLValue`); `FlowDiff`
+    shows it as a unified diff of canonical texts.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
