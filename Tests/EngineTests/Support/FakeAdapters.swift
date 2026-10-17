@@ -86,7 +86,7 @@ struct FakeSimulators: DeviceLifecycle {
     CrampetError(code: .unsupported, message: "FakeSimulators only lists devices")
   }
 
-  func boot(_ spec: DeviceSpec) async throws -> DeviceID { throw unsupported }
+  func boot(_ spec: DeviceSpec) async throws -> DeviceInfo { throw unsupported }
   func shutdown(_ id: DeviceID) async throws { throw unsupported }
   func install(_ artifact: URL, on id: DeviceID) async throws { throw unsupported }
   func uninstall(_ appID: String, on id: DeviceID) async throws { throw unsupported }

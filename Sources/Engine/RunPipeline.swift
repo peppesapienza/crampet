@@ -65,10 +65,8 @@ struct RunPipeline: Sendable {
     let driverBuild = try await builtDriver
 
     try await record(.stateChanged(state: .preparingDevice, error: nil))
-    let id = try await booted
-    guard let info = try await lifecycle.list().first(where: { $0.id == id }) else {
-      throw CrampetError(code: .deviceNotFound, message: "The simulator \(id) went away")
-    }
+    let info = try await booted
+    let id = info.id
     try await lifecycle.install(build.artifact, on: id)
     let log = session.folder.artifacts.appending(path: "driver.log")
     let driver = try await drivers.start(driverBuild, on: id, log: log)

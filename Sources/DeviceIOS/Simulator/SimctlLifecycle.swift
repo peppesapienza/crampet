@@ -45,7 +45,7 @@ public struct SimctlLifecycle: DeviceLifecycle {
     return devices
   }
 
-  public func boot(_ spec: DeviceSpec) async throws -> DeviceID {
+  public func boot(_ spec: DeviceSpec) async throws -> DeviceInfo {
     let devices = try await list()
     guard let device = spec.select(from: devices) else {
       throw CrampetError(
@@ -63,7 +63,9 @@ public struct SimctlLifecycle: DeviceLifecycle {
     // Cheap when already booted; otherwise waits for SpringBoard and the data migrator.
     try await simctl(["bootstatus", device.id.rawValue, "-b"], timeout: bootTimeout)
     try await pin(spec.locale, on: device.id)
-    return device.id
+    return DeviceInfo(
+      id: device.id, name: device.name, osName: device.osName, osVersion: device.osVersion,
+      state: .booted, isAvailable: device.isAvailable)
   }
 
   /// Succeeds if the device is already shut down.

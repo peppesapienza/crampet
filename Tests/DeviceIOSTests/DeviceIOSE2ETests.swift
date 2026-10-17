@@ -23,7 +23,7 @@ extension E2E {
       let lifecycle = SimctlLifecycle(runner: runner)
 
       var start = clock.now
-      let device = try await lifecycle.boot(E2E.device)
+      let device = try await lifecycle.boot(E2E.device).id
       print("▸ Booted \(device) in \(clock.now - start)")
 
       start = clock.now
@@ -79,7 +79,7 @@ extension E2E {
       let clock = ContinuousClock()
       let runner = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: runner)
-      let device = try await lifecycle.boot(E2E.device)
+      let device = try await lifecycle.boot(E2E.device).id
       let product = try await E2E.driverBuild(runner: runner).build()
       try? await lifecycle.uninstall(E2E.appID, on: device)
       try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
@@ -150,7 +150,7 @@ extension E2E {
     func driverHandlesTheInAppAlert() async throws {
       let runner = ProcessRunner()
       let lifecycle = SimctlLifecycle(runner: runner)
-      let device = try await lifecycle.boot(E2E.device)
+      let device = try await lifecycle.boot(E2E.device).id
       let product = try await E2E.driverBuild(runner: runner).build()
       try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
       try await lifecycle.launch(

@@ -173,10 +173,11 @@ struct SimctlTests {
 
   @Test func bootPrefersTheBootedDeviceAndOnlyWaits() async throws {
     let runner = Self.listingRunner()
-    let id = try await SimctlLifecycle(runner: runner).boot(
+    let device = try await SimctlLifecycle(runner: runner).boot(
       DeviceSpec(name: "iPhone 17"))
 
-    #expect(id == DeviceID(SimctlFixtures.bootedIPhone17))
+    #expect(device.id == DeviceID(SimctlFixtures.bootedIPhone17))
+    #expect(device.state == .booted)
     #expect(
       runner.xcrunArguments == [
         ["simctl", "list", "devices", "-j"],
@@ -240,10 +241,12 @@ struct SimctlTests {
 
   @Test func bootHonoursTheOSVersionAndBootsAShutDownDevice() async throws {
     let runner = Self.listingRunner()
-    let id = try await SimctlLifecycle(runner: runner).boot(
+    let device = try await SimctlLifecycle(runner: runner).boot(
       DeviceSpec(name: "iPhone 17", osVersion: OSVersion("26")))
 
-    #expect(id == DeviceID(SimctlFixtures.iPhone17OnIOS26))
+    #expect(device.id == DeviceID(SimctlFixtures.iPhone17OnIOS26))
+    #expect(device.state == .booted)
+    #expect(device.osVersion.matches(OSVersion([26])))
     #expect(
       Array(runner.xcrunArguments.dropFirst()) == [
         ["simctl", "boot", SimctlFixtures.iPhone17OnIOS26],
