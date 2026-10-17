@@ -331,21 +331,35 @@ protocol RunRepository: Sendable {  // Persistence: crampet.sqlite, a rebuildabl
 ## Authoring
 
 ```swift
-struct Plan { var intents: [String]; var reusedFlows: [FlowID]; var vars: [String]; var secrets: [String]; var openQuestions: [String] }
-
-struct AuthoringSession {           // state machine below
-  let id: SessionID; let projectID: ProjectID; let intent: String
-  var plan: Plan?; var trace: InteractionTrace; var draft: Flow?; var state: State
+struct Plan {                       // invariants checked by init: ≥1 intent, no blanks, no duplicates but intents
+  let intents: [String]; let reusedFlows: [FlowID]; let vars: [String]; let secrets: [String]
+  let openQuestions: [Question]     // Question { text; answer? }: answered in plan review
+  var unansweredQuestions: [Question]                // approval waits until it's empty
 }
+
+struct AuthoringSession {           // state machine below (D50); value type, Engine holds it
+  let id: SessionID; let projectID: ProjectID; let intent: String
+  let flows: Set<FlowID>            // the project's flows at the start: what a plan may reuse
+  let maxSynthesisAttempts: Int     // default 3
+  private(set) var state: State; plan: Plan?; question: String?; report: ExplorationReport?
+  private(set) var draft: Flow?; synthesisAttempts: Int; error: CrampetError?; savedFlow: FlowID?
+  static func start(id:projectID:intent:flows:maxSynthesisAttempts:) throws -> (session: Self, events: [AuthoringEvent])
+  mutating func handle(_ input: Input) throws -> [AuthoringEvent]   // pure; throws INVALID_ARGS, changes nothing
+}                                   // the InteractionTrace isn't held: AgentTools records it in the session folder
 
 struct Synthesizer {                // deterministic, no LLM: trace → flow draft (see 06-agents §1)
   func synthesize(_ trace: InteractionTrace, plan: Plan) throws -> Flow
 }
 
 // Ports, implemented by Agents
-protocol Planner { func plan(intent: String, project: ProjectSummary, flows: [FlowSummary]) async throws -> Plan }
-protocol Explorer { func explore(_ plan: Plan, session: SessionID) async throws -> ExplorationOutcome }  // records InteractionTrace
-protocol SynthesisReviewer { func review(_ draft: Flow, trace: InteractionTrace) async throws -> FlowPatch }
+protocol Planner { func plan(_ request: PlanRequest) async throws -> Plan }   // intent, flows, revision: (plan, feedback)?
+protocol Explorer {                 // one agent conversation per session, resumed turn by turn
+  func explore(_ turn: ExplorationTurn, in session: SessionID) async throws -> ExplorationOutcome
+}
+enum ExplorationTurn { case start(Plan), answer(String), feedback(String) }
+enum ExplorationOutcome { case finished(ExplorationReport), asked(question: String) }  // finish / ask_user
+struct ExplorationReport { let summary: String; let proposedAssertions: [String] }
+protocol SynthesisReviewer { func review(_ draft: Flow, trace: InteractionTrace) async throws -> FlowPatch }  // with #30
 ```
 
 ## Healing
@@ -387,25 +401,58 @@ enum SessionState { case queued, building, preparingDevice, executing, completed
 ## State machines
 
 ### Authoring session (Authoring · `AuthoringSession`)
+Agreed 2026-10-17 (D50). The session decides and Engine acts: Engine runs the agents, the device and the synthesizer
+and feeds their results to `handle`, with the human's replies (`reply`). Each input moves the session and returns
+its `AuthoringEvent`s (the facts, then `stateChanged`), or throws `INVALID_ARGS` and leaves it as it was.
 ```mermaid
 stateDiagram-v2
-  [*] --> Drafting
-  Drafting --> Planning: submit intent
-  Planning --> AwaitingPlanReview: plan ready
-  AwaitingPlanReview --> Exploring: accept/edit plan (reused flows run deterministically first)
-  Exploring --> NeedsInput: ask_user / dangerous action blocked
-  NeedsInput --> Exploring: user answers (claude --resume)
-  Exploring --> AwaitingReview: agent calls finish()
-  Exploring --> Failed: budget exhausted / unrecoverable
-  AwaitingReview --> Exploring: reject with feedback (claude --resume)
-  AwaitingReview --> Synthesizing: approve
-  Synthesizing --> Verifying
-  Verifying --> Synthesizing: nondeterminism detected (bounded retries)
-  Verifying --> AwaitingSave: N/N passed
-  AwaitingSave --> Done: write flow to .crampet/flows
-  Failed --> [*]
+  [*] --> Planning: start(intent)
+  Planning --> AwaitingPlanReview: planned(plan)
+  AwaitingPlanReview --> AwaitingPlanReview: editPlan(plan)
+  AwaitingPlanReview --> Planning: revisePlan(feedback)
+  AwaitingPlanReview --> Preparing: approvePlan (no open question unanswered)
+  Preparing --> Exploring: prepared (built, device ready, reused flows ran)
+  Exploring --> NeedsInput: asked (ask_user / dangerous action refused)
+  NeedsInput --> Exploring: answer (claude --resume)
+  Exploring --> AwaitingReview: explored (agent calls finish)
+  AwaitingReview --> Exploring: rejectRecording(feedback) (claude --resume)
+  AwaitingReview --> Synthesizing: approveRecording
+  Synthesizing --> Verifying: synthesized(draft)
+  Verifying --> Synthesizing: verificationFailed, attempts left
+  Verifying --> Failed: verificationFailed, attempts used up
+  Verifying --> AwaitingSave: verified (N/N passed)
+  AwaitingSave --> Done: saved (written to .crampet/flows)
   Done --> [*]
+  Failed --> [*]
+  Cancelled --> [*]
 ```
+From every state but the terminal ones (`done`, `failed`, `cancelled`), `fail(error)` (a budget, the build, the
+device, an agent) goes to `failed` and `cancel` to `cancelled`; the diagram leaves those edges out.
+
+| From | Input | To | Events before `stateChanged` |
+|---|---|---|---|
+| (start) | `start(intent)` | planning | `started(intent)` |
+| planning | `planned(plan)` (Planner) | awaitingPlanReview | `planProposed(plan)` |
+| awaitingPlanReview | `editPlan(plan)` (human) | awaitingPlanReview | `planEdited(plan)` (no state change) |
+| awaitingPlanReview | `revisePlan(feedback)` (human) | planning | `planRevisionRequested(feedback)` |
+| awaitingPlanReview | `approvePlan` (human) | preparing | `planApproved(plan)` |
+| preparing | `prepared` (Engine) | exploring | — |
+| exploring | `asked(question)` (Explorer) | needsInput | `questionAsked` |
+| needsInput | `answer(text)` (human) | exploring | `questionAnswered` |
+| exploring | `explored(report)` (Explorer) | awaitingReview | `explorationFinished(report)` |
+| awaitingReview | `rejectRecording(feedback)` (human) | exploring | `recordingRejected(feedback)` |
+| awaitingReview | `approveRecording` (human) | synthesizing | `recordingApproved` |
+| synthesizing | `synthesized(draft)` | verifying | `draftSynthesized(draft, attempt)` |
+| verifying | `verified` | awaitingSave | `verificationPassed` |
+| verifying | `verificationFailed(error)` | synthesizing, or failed after `maxSynthesisAttempts` drafts | `verificationFailed(error, attempt)` (+ `failed`) |
+| awaitingSave | `saved(flowID)` (Engine) | done | `flowSaved(flowID)` |
+| any but terminal | `fail(error)` | failed | `failed(error)` |
+| any but terminal | `cancel` | cancelled | — |
+
+The plan is reviewed whole (D52): an edit replaces it, and a plan, the Planner's or the human's, is refused when it
+breaks `Plan`'s invariants or reuses a flow the project didn't have when the session started. While it's replanned the
+session keeps the old plan, which Engine sends back to the Planner with the feedback (`PlanRequest.Revision`). Feedback,
+questions and answers can't be empty. Engine writes the events to the session's log in its own types (#34).
 
 ### Run session (Engine, over Execution's `Run`)
 ```mermaid

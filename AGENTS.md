@@ -23,7 +23,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Persistence` (`ProjectFolder`, `FlowFiles`, the
   `crampet.sqlite` index, session folders with run evidence and the NDJSON event log), `Projects` (`ProjectConfig`,
   environments, `ProjectInspector`) and `Secrets` (env vars and the gitignored `.crampet/env/<name>.env`); `Engine`
-  has the project and environment use cases so far, and `Authoring` and `Healing` are still empty shells.
+  has the project and environment use cases so far, and `Healing` is still an empty shell.
   - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
     D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's hand-written
     flows (`fixtures/sample-ios-app/.crampet/flows/`, #20) use every M1 action, starting with spike S5's journey
@@ -52,6 +52,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - `crampet inspect` prints a folder's `ProjectDescriptor`; `crampet init` writes `.crampet/` with a new id, the
     inspected app and the pinned device, model and runtime (#16, D49). Engine reaches its adapters through
     `Engine.Adapters` (internal: tests pass fakes).
+  - M2 started 2026-10-17: `Authoring` has the session's state machine (`AuthoringSession`, D50), the `Plan` and
+    its review (D52), and the `Planner` and `Explorer` ports (#31).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
