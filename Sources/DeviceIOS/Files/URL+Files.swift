@@ -1,14 +1,24 @@
+import CrampetPrimitives
 import CryptoKit
 import Foundation
 
 extension URL {
   /// SHA-256 over each path, relative to this folder, and that file's bytes, in path order: the
   /// files a build reads or makes, as one value (`DriverBuild`'s key, an app's fingerprint).
+  ///
+  /// - Throws: `BUILD_FAILED` when a file can't be read.
   func contentHash(of relativePaths: [String]) throws -> SHA256.Digest {
     var hasher = SHA256()
-    for path in relativePaths.sorted() {
-      hasher.update(data: Data("\(path)\0".utf8))
-      hasher.update(data: try Data(contentsOf: appending(path: path), options: .mappedIfSafe))
+    for file in relativePaths.sorted() {
+      hasher.update(data: Data("\(file)\0".utf8))
+      do {
+        hasher.update(data: try Data(contentsOf: appending(path: file), options: .mappedIfSafe))
+      } catch {
+        throw CrampetError(
+          code: .buildFailed,
+          message: "Can't read `\(file)` in `\(path(percentEncoded: false))`: "
+            + error.localizedDescription)
+      }
       hasher.update(data: Data([0]))
     }
     return hasher.finalize()

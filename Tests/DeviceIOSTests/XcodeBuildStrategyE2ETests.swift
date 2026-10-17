@@ -19,7 +19,9 @@ struct XcodeBuildStrategyE2ETests {
     let second = try await E2E.fixtureBuild(runner: runner)
     let elapsed = clock.now - start
     #expect(second.fingerprint == first.fingerprint, "the same app")
-    #expect(second.artifact == first.artifact)
+    #expect(second.artifact != first.artifact, "a copy for each build")
+    #expect(second.artifact.lastPathComponent == "SampleApp.app")
+    #expect(first.artifact.exists)
     #expect(elapsed < .seconds(15), "an up-to-date build took \(elapsed)")
   }
 }

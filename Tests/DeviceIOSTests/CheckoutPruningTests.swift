@@ -32,6 +32,8 @@ final class CheckoutPruningTests {
     try Data("app".utf8).write(to: checkout.derivedData.appending(path: "Build/app"))
     try Data().write(to: checkout.lock)
     try Data("error".utf8).write(to: checkout.failedLog)
+    try FileManager.default.createDirectory(
+      at: checkout.apps.appending(path: "copy/App.app"), withIntermediateDirectories: true)
     checkout.recordBuild()
     try age(checkout, days: days)
     return checkout
@@ -46,9 +48,9 @@ final class CheckoutPruningTests {
   }
 
   func isThere(_ checkout: Checkout) -> Bool {
-    [checkout.derivedData, checkout.lock, checkout.rootRecord, checkout.failedLog].contains {
-      $0.exists
-    }
+    [
+      checkout.derivedData, checkout.apps, checkout.lock, checkout.rootRecord, checkout.failedLog,
+    ].contains { $0.exists }
   }
 
   func prune(keeping current: Checkout) async {
@@ -149,6 +151,18 @@ final class CheckoutPruningTests {
     }
   }
 
+  @Test func prunesALeftoverWithNeitherRootRecordNorLockAndDoesNotKeepItByItsNewLock() async throws
+  {
+    let current = try checkout("main")
+    let leftover = try checkout("leftover", builtDaysAgo: 40)
+    for url in [leftover.rootRecord, leftover.lock] {
+      try FileManager.default.removeItem(at: url)
+    }
+
+    await prune(keeping: current)
+    #expect(!isThere(leftover), "the lock pruning takes isn't a build")
+  }
+
   @Test func prunesLeftoversWhoseDerivedDataIsAlreadyGone() async throws {
     let current = try checkout("main")
     let half = try checkout("half", rootExists: false)
@@ -166,7 +180,9 @@ final class CheckoutPruningTests {
     current.recordBuild()
 
     let recorded = try String(contentsOf: current.rootRecord, encoding: .utf8)
-    #expect(recorded == root.resolvingSymlinksInPath().path(percentEncoded: false))
+    #expect(
+      recorded + "/" == root.resolvingSymlinksInPath().path(percentEncoded: false),
+      "resolved, with no trailing slash")
     let after = try #require(current.rootRecord.modificationDate)
     #expect(after.timeIntervalSince(before) > 9 * 24 * 3600)
   }

@@ -8,7 +8,9 @@ public struct Build: Sendable, Hashable {
   /// A hash of the built app, as 16 hex digits: the same fingerprint is the same app, so a run
   /// records it (`Run.Setup.build`) and two runs tell whether the app under test changed (D47).
   public let fingerprint: String
-  /// What installs on a device: the `.app` for iOS.
+  /// What installs on a device: the `.app` for iOS. A copy that belongs to the caller, so a later
+  /// build of the same checkout can't change it while it installs; the strategy deletes it after
+  /// a day (D48).
   public let artifact: URL
   /// When the build finished; one with nothing to do finishes quickly.
   public let createdAt: Date
