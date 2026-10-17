@@ -149,6 +149,7 @@ public actor Engine {                                            // module Cramp
   // A Project is one checkout (root + config as opened); every clone and worktree has the same id (D36).
   public func openProject(at folder: URL) async throws -> Project   // nearest folder holding .crampet, as git finds a repo
   public func initProject(at root: URL, config: ProjectConfig) async throws -> Project  // writes .crampet/crampet.yaml, flows/, .gitignore; config.id is the new UUID (D36)
+  public func initProject(at root: URL, scheme: String?, bundleID: String?, device: String?) async throws -> Project  // `crampet init`: inspects, then a new id, the chosen app, the device pinned (D49)
   public func inspect(at root: URL) async throws -> ProjectDescriptor
   public func build(_ project: Project, platform: Platform, force: Bool) async throws -> Build
 
@@ -218,8 +219,8 @@ every flow that ran. Authoring and heal sessions add their events with those ses
 
 ```text
 crampet doctor                          # Xcode, simulators, claude CLI + version, API key or Claude login, driver buildable
-crampet init [path]                     # inspect + write .crampet/crampet.yaml
-crampet inspect [path]                  # print ProjectDescriptor
+crampet init [path] [--scheme s] [--bundle-id b] [--device model]  # inspect, then write .crampet/ (D49)
+crampet inspect [path]                  # the ProjectDescriptor: kind, apps, evidence
 crampet build [--platform ios]
 crampet run [--flow id…] [--tag t…] [--env staging] [--var NAME=value…] [--locale de_DE] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
 crampet author "<intent>" [--env staging] [--model m]  # interactive in terminal: plan review, questions, approve
@@ -252,6 +253,18 @@ checked against a minimum, until O3 pins one. For now the driver is built from t
 compiled in (`DriverBuild.defaultSourceRoot()`, the one place O1, #14, will change). Probing stays in the adapter
 that owns each tool (DeviceIOS: `Xcode`, `SimctlLifecycle`, `DriverBuild`; Agents: `ClaudeCodeCLI.version()`,
 `checkAuthentication()`); `Engine` only decides what passes and what to say.
+
+`inspect` and `init` look at the folder `path` (by default the current directory) itself, the app's repository root.
+`inspect` prints the kind of project, the apps its schemes build (scheme, container, bundle id, configuration) and
+what the inspector saw; a kind Crampet can't test is reported with the reason and exits `0`. `init` refuses a folder
+that's already a project before asking `xcodebuild` anything, inspects it while listing the simulators, then writes
+`.crampet/crampet.yaml` with a new `project.id` (D36), the app and the device, creates `.crampet/flows/` and a
+`.crampet/.gitignore` that ignores `local/` and `env/*.env`. It picks the only app, or the one `--scheme` and
+`--bundle-id` narrow it to; several or none left is `INVALID_ARGS`, listing the apps. The device is pinned with its
+runtime (D49): the `--device` model, by default the newest iPhone (on the newest iOS an iPhone simulator has, the
+latest generation's base model: `iPhone 18` before `iPhone 18 Pro`), on the newest iOS it's available with
+(`[DeviceInfo].newest(model:)` in DeviceIOS). An unsupported project, a folder that's already a project, or no
+matching simulator exits `2`.
 
 `run` selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either); an unknown id
 or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).

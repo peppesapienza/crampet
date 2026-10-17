@@ -14,10 +14,16 @@ import Foundation
 /// `ProjectID` is every clone's and worktree's (D45).
 public actor Engine {
   public nonisolated let configuration: EngineConfiguration
+  nonisolated let adapters: Adapters
   private var openedIndex: IndexStore?
 
   public init(configuration: EngineConfiguration = EngineConfiguration()) {
+    self.init(configuration: configuration, adapters: .live(store: configuration.store))
+  }
+
+  init(configuration: EngineConfiguration, adapters: Adapters) {
     self.configuration = configuration
+    self.adapters = adapters
   }
 
   nonisolated var environment: [String: String] { configuration.environment }

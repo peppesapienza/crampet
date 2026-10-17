@@ -1,3 +1,4 @@
+import CrampetDevice
 import CrampetDeviceIOS
 import CrampetFlows
 import CrampetPersistence
@@ -41,6 +42,40 @@ extension Engine {
     return project
   }
 
+  /// `crampet init`: inspects `root`, then makes it a project, as `initProject(at:config:)` does,
+  /// with a new id, the app `scheme` and `bundleID` choose (`ProjectDescriptor.target`), and the
+  /// device pinned with its runtime (D49): the `model` simulator, by default the newest iPhone.
+  /// A folder that's already a project is refused before `xcodebuild` is asked anything.
+  ///
+  /// - Throws: As `inspect(at:)` and `ProjectDescriptor.target(scheme:bundleID:)`;
+  ///   `DEVICE_NOT_FOUND` when no available simulator is a `model` (or an iPhone); as
+  ///   `initProject(at:config:)`.
+  @concurrent
+  public nonisolated func initProject(
+    at root: URL, scheme: String? = nil, bundleID: String? = nil, device model: String? = nil
+  ) async throws -> Project {
+    try ProjectFolder(root: root).checkCanCreate()
+    async let descriptor = inspect(at: root)
+    async let simulators = adapters.devices.list()
+    let target = try await descriptor.target(scheme: scheme, bundleID: bundleID)
+    let available = try await simulators
+    guard let device = available.newest(model: model) else {
+      throw CrampetError(
+        code: .deviceNotFound,
+        message: model.map { "No available simulator is a `\($0)`" }
+          ?? "No iPhone simulator is available",
+        hint: available.availableHint)
+    }
+    let config =
+      switch target {
+      case .ios(let ios):
+        try ProjectConfig(
+          id: ProjectID(rawValue: UUID().uuidString), targets: .init(ios: ios),
+          device: .init(ios: .init(pinning: device)))
+      }
+    return try await initProject(at: root, config: config)
+  }
+
   /// What the folder `root` holds: the kind of app, why, and for a native iOS app the apps its
   /// schemes build. Asks `xcodebuild` about each scheme, so it takes seconds; an unsupported kind is
   /// a finding, not an error.
@@ -49,7 +84,7 @@ extension Engine {
   ///   long; `TOOLCHAIN_MISSING` or `PROCESS_FAILED` when `xcodebuild` doesn't answer.
   @concurrent
   public nonisolated func inspect(at root: URL) async throws -> ProjectDescriptor {
-    try await ProjectInspector(xcode: XcodebuildProjectReader()).inspect(root.standardizedFileURL)
+    try await ProjectInspector(xcode: adapters.xcode).inspect(root.standardizedFileURL)
   }
 
   /// The project's flows, in id order, read afresh from its files.

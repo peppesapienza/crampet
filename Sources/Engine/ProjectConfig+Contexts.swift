@@ -55,3 +55,10 @@ extension DeviceSpec {
     self.init(name: ios.model, osVersion: osVersion, locale: locale)
   }
 }
+
+extension ProjectConfig.IOSDevice {
+  /// What `crampet init` pins for `device` (D49): its model and its OS version.
+  init(pinning device: DeviceInfo) {
+    self.init(model: device.name, runtime: device.osVersion.description)
+  }
+}

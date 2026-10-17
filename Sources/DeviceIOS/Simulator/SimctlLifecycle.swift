@@ -177,15 +177,6 @@ extension [DeviceInfo] {
       }
     }
   }
-
-  /// The `DEVICE_NOT_FOUND` hint: the available simulators, or how to get one.
-  fileprivate var availableHint: String {
-    let names = Set(filter(\.isAvailable).map { "\($0.name) (\($0.osName) \($0.osVersion))" })
-    guard !names.isEmpty else {
-      return "Install an iOS runtime in Xcode › Settings › Components."
-    }
-    return "Available: " + names.sorted().joined(separator: ", ")
-  }
 }
 
 /// The shape of `simctl list devices -j`.

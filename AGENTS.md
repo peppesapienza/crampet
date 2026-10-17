@@ -45,6 +45,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     owner's repo setting (rest of #82).
   - The `BuildStrategy` port (#8) builds a target: `XcodeBuildStrategy` in `DeviceIOS` runs Xcode's incremental build
     in a DerivedData kept per checkout, with no cache of its own; a build's fingerprint is a hash of the app (D47).
+  - `crampet inspect` prints a folder's `ProjectDescriptor`; `crampet init` writes `.crampet/` with a new id, the
+    inspected app and the pinned device, model and runtime (#16, D49). Engine reaches its adapters through
+    `Engine.Adapters` (internal: tests pass fakes).
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
   - `apps/macos`: linked to the package; sandbox off; Swift 6.
@@ -54,9 +57,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - Next step: the rest of milestone **M1**. Work is tracked as GitHub issues, not in the docs: pick from the
   [M1 milestone](https://github.com/peppesapienza/crampet/milestone/1) or the "Ready" column of the
   [project board](https://github.com/users/peppesapienza/projects/3) (`gh issue list --milestone "M1 — Core skeleton, deterministic runner, CLI"`).
-  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: `BuildStrategy` (#8), the Engine
-  façade and run sessions (#12, #13), the CLI's `init`/`inspect`, `build` and `run` (#16–#18), the O1
-  decision (#14), the driver's typing and keyboard issues (#88, #91) and the exit check (#21).
+  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: run sessions (#13), the CLI's `build`
+  and `run` (#17, #18), the O1 decision (#14), the driver's typing and keyboard issues (#88, #91) and the exit check (#21).
 - Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
   issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
   and ADRs.
