@@ -96,10 +96,11 @@ Device context.
     failable `ElementQuery(elementType:identifier:label:text:index:)`, which returns `nil` without a key.
 - `action` is one of `tap`, `doubleTap`, `longPress { durationMs }`, `typeText { text, replace }`, `clear`,
   `scrollIntoView`.
-  - `typeText`/`clear` tap the field (`element.tap()`), wait briefly for the keyboard, then type into the focused
-    field. `replace` (and `clear`) select all (⌘A) and delete, delete any remaining characters one by one, and
-    check the field is empty: `NOT_FOCUSED` when it has no keyboard focus, `INTERNAL` when it has focus but text
-    is left. They need an element target (a point answers `INVALID_ARGS`).
+  - `typeText`/`clear` tap the field (`element.tap()`) until it has keyboard focus itself, tapping again each
+    second, then type into it (`element.typeText`), never into whatever field has focus: `NOT_FOCUSED` when it
+    doesn't take focus within `timeoutMs` (at least 1 s). `replace` (and `clear`) select all (⌘A) and delete,
+    delete any remaining characters one by one, and check the field is empty: `NOT_FOCUSED` when it lost focus,
+    `INTERNAL` when it has focus but text is left. They need an element target (a point answers `INVALID_ARGS`).
   - `scrollIntoView` swipes the innermost hittable collection/table/scroll view that already contains the target
     (it exists offscreen), else the largest hittable one (vertical preferred): down first, then back up once the
     visible content stops changing, until the query resolves to one hittable element; `TARGET_NOT_FOUND` otherwise.

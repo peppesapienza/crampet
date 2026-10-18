@@ -90,7 +90,7 @@ Delivered so far:
   (2026-10-18; D55, closing O1; #14). Amended 2026-10-19: installs ship the built driver, not its sources. Finding
   and shipping the products is #138, in M5 with the packaging (#58, #59).
 
-Still to do: `crampet run` (#18), the driver's typing and keyboard bugs (#88, #91) and the exit check (#21).
+Still to do: `crampet run` (#18) and the exit check (#21).
 
 ## M2 — Authoring (engine + CLI)
 
