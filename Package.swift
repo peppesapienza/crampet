@@ -142,7 +142,11 @@ let package = Package(
       ]
     ),
     .executableTarget(
-      name: "crampet", dependencies: [.primitives, .projects, .engine, .argumentParser]),
+      name: "crampet",
+      dependencies: [
+        .primitives, .projects, .device, .flows, .execution, .persistence, .engine,
+        .argumentParser,
+      ]),
 
     // Tests
     .testSupport("Device", dependencies: [.primitives, .device]),
@@ -170,6 +174,14 @@ let package = Package(
     .moduleTests(
       "Persistence",
       dependencies: [.primitives, .flows, .device, .execution, .projects, .persistence, .grdb]),
+    // The CLI's parsing and exit codes; `crampet` is an executable, so it's named by hand.
+    .testTarget(
+      name: "CrampetCLITests",
+      dependencies: [
+        "crampet", .primitives, .device, .flows, .execution, .persistence, .engine,
+        .argumentParser,
+      ],
+      path: "Tests/CLITests"),
     .moduleTests(
       "DeviceIOS",
       dependencies: [

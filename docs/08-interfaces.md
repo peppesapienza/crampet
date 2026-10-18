@@ -210,6 +210,11 @@ public struct RunHandle {
 }
 
 public typealias SessionEntry = EventLog<SessionEvent>.Entry   // seq, at, event (D42)
+
+public enum RunOutcome {                 // a run session's verdict: crampet run's exit code, the app's
+  case passed, failed, error, cancelled  // cancelled > failed > error (or unfinished) > passed
+  init(state: SessionState?, results: [SessionEvent.FlowRecord])
+}
 ```
 
 The app and the CLI build an `Engine` with the default configuration; tests pass a temporary `store` and their own
@@ -283,7 +288,7 @@ crampet doctor                          # Xcode, simulators, claude CLI + versio
 crampet init [path] [--scheme s] [--bundle-id b] [--device model]  # inspect, then write .crampet/ (D49)
 crampet inspect [path]                  # the ProjectDescriptor: kind, apps, evidence
 crampet build [--platform ios] [--force] [--project p]   # the app's path and fingerprint (D47)
-crampet run [--flow id…] [--tag t…] [--env staging] [--var NAME=value…] [--locale de_DE] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--junit f]
+crampet run [--flow id…] [--tag t…] [--env staging] [--var NAME=value…] [--locale de_DE] [--device-id udid] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--project p]  # --junit f: M5
 crampet author "<intent>" [--env staging] [--model m]  # interactive in terminal: plan review, questions, approve
 crampet heal <run-id> [--flow id] [--model m]          # re-triage/heal a past failure
 crampet proposals [list|show|accept|reject] …
@@ -334,11 +339,42 @@ the build handed out (D48), the build's fingerprint (a hash of the app: it chang
 long it took. Xcode doesn't report whether it rebuilt anything, so neither does `build`: an unchanged fingerprint
 says the app is the same. A failed build exits `2`, with the build log's path in the hint.
 
-`run` selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either); an unknown id
-or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).
+`run` runs the flows of the project `--project` is in (found as `env` finds it); each option is one of
+`RunRequest`'s (D51), so the CLI only parses them, calls `startRun`, and prints the session's events as `events`
+streams them. It selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either);
+an unknown id or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).
 `--env` names an environment `crampet.yaml` declares; without it the run has none. Flows that can't run in the
 environment are skipped, or, named with `--flow`, an error. `${vars.…}` come from `--var`, then the env var, then
 `.crampet/env/<name>.env`, and every one the selected flows use must have a value before the run starts (D40, D41;
-[04 Environments](04-flow-format.md#environments-d40-d41)). These errors exit with `2`.
+[04 Environments](04-flow-format.md#environments-d40-d41)); a later `--var` for the same name wins. These errors exit
+with `2`, before anything is built. `--locale` sets the simulator's language and region for this run (D29),
+`--device-id` runs on that simulator instead of the model `crampet.yaml` pins (D54), `--ci` records the run's trigger
+as `ci`, and `--artifacts-dir` puts the session's folder (`events.ndjson`, `artifacts/`) in `<dir>/<sessionId>/`
+instead of the store. `--heal` takes only `off` for now, its default even with `--ci` until healing exists (`propose`
+is CI's default then, Q5); the run needs no API key and never calls an agent (boundary 4).
 
-Exit codes: `0` ok, `1` test failures, `2` environment/config error, `3` passed after auto-heal (changes pending).
+It prints a line as the session builds and prepares the simulator, the device, OS, locale and app fingerprint once
+the run has started, then each flow's steps as they finish (status, path, intent, duration, then warnings or the
+error) and how the flow ended; of the log's lines, only warnings and errors (info lines, such as a skipped flow,
+are the summary's). The summary gives the counts (passed, failed, errored, stopped, skipped, not run), each flow that
+didn't pass with the step it stopped at, its error and the full paths of the evidence where it stopped
+(`divergence.png`, `divergence.snapshot.json`, `crash.ips`, D30, told apart by `EvidenceFile.Kind`) and its folder
+of step snapshots, the flow a cancel or an error stopped midway and its step, the skipped flows with why
+(`RunHandle.skipped`), the flows a cancelled or failed run didn't get to, and the session's folder. A session that
+ended `error` (a build, the simulator, the driver) also prints its error and hint on stderr, and so does a log that
+couldn't be read to its end, after the summary of what was read. Output is line-buffered, so a CI log shows each
+line as it's printed. Ctrl-C cancels the run through `Engine.cancel`, which stops the driver (with its shutdown
+request) and everything it started and logs `cancelled`; the summary still prints.
+
+`run`'s exit code is its `RunOutcome` (Engine, from the session's state and flow results, so the app shows the
+same verdict): `130` cancelled (as a shell reports an interrupt); else `1` a flow failed; else `2` the run couldn't
+start, ended `error` or didn't end, or a flow couldn't go on (`RunResult.Status.error`: the device or the driver);
+else `0`. A failure wins over an error, so a driver crash after a failed flow doesn't hide the failure. Skipped
+flows don't count.
+
+Ctrl-C stops any command: `main` runs it as a task the first Ctrl-C cancels, so it stops its child processes in
+order (`ProcessRunner` starts each in a process group of its own, which a terminal's SIGINT doesn't reach), and
+exits `130`. A second Ctrl-C quits at once, leaving what's still running.
+
+Exit codes: `0` ok, `1` test failures, `2` environment/config error, `3` passed after auto-heal (changes pending),
+`130` stopped by Ctrl-C.

@@ -84,11 +84,3 @@ extension FlowLibrary {
     }
   }
 }
-
-extension [String] {
-  /// `a`, `a and b`, `a, b and c`.
-  fileprivate var listed: String {
-    guard let last, count > 1 else { return first ?? "" }
-    return dropLast().joined(separator: ", ") + " and " + last
-  }
-}
