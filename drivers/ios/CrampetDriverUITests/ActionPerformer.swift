@@ -161,11 +161,12 @@ struct ActionPerformer {
       }
     case .typeText(let text, let replace):
       try await focus(target, in: app, deadline: deadline)
-      if replace { try clear(target, in: app) }
-      try catching { app.typeText(text) }
+      if replace { try clear(target) }
+      // Into the element: XCTest refuses unless it (or a descendant) has keyboard focus.
+      try catching { element.typeText(text) }
     case .clear:
       try await focus(target, in: app, deadline: deadline)
-      try clear(target, in: app)
+      try clear(target)
     case .scrollIntoView:
       break  // Handled before resolution.
     }
@@ -186,23 +187,31 @@ struct ActionPerformer {
     }
   }
 
-  /// Taps the field (the usual XCTest way) and waits for the keyboard. A hardware keyboard hides
-  /// the software one, so a missing keyboard isn't fatal: typing then fails with `NOT_FOCUSED` if
-  /// the field really has no focus.
+  /// Taps the field until it has keyboard focus itself, tapping again each second it doesn't take
+  /// it; `NOT_FOCUSED` past `deadline` (given at least a second). It waits for the field's focus, not
+  /// for a keyboard: the previous field's may still be up, and a minimized one never shows (#88).
   private func focus(_ target: Target, in app: XCUIApplication, deadline: ContinuousClock.Instant)
     async throws(DriverError)
   {
-    try catching {
-      if target.method == .element {
-        target.element.tap()
-      } else {
-        app.coordinate(at: target.frame.center).tap()
+    let field = target.element
+    let giveUp = max(deadline, clock.now + .seconds(1))
+    while !field.holdsKeyboardFocus {
+      guard clock.now < giveUp else {
+        throw DriverError(
+          code: .notFocused, message: "The field didn't take keyboard focus",
+          hint: "It may not be editable, or something else keeps the focus")
       }
-    }
-
-    let keyboardDeadline = min(deadline, clock.now + .seconds(1))
-    while !app.keyboards.firstMatch.exists, clock.now < keyboardDeadline {
-      try? await Task.sleep(for: .milliseconds(50))
+      try catching {
+        if target.method == .element {
+          field.tap()
+        } else {
+          app.coordinate(at: target.frame.center).tap()
+        }
+      }
+      let retap = min(giveUp, clock.now + .seconds(1))
+      while !field.holdsKeyboardFocus, clock.now < retap {
+        try? await Task.sleep(for: .milliseconds(50))
+      }
     }
   }
 
@@ -210,25 +219,25 @@ struct ActionPerformer {
   /// caret anywhere, so it selects all (⌘A) and deletes; if text is left (e.g. no selection
   /// support), it deletes one character per remaining character. Secure fields report one bullet
   /// per character, so the count still works.
-  private func clear(_ target: Target, in app: XCUIApplication) throws(DriverError) {
+  private func clear(_ target: Target) throws(DriverError) {
     let field = target.element
     if field.editableTextLength == 0 { return }
     try catching {
       field.typeKey("a", modifierFlags: .command)
-      app.typeText(XCUIKeyboardKey.delete.rawValue)
+      field.typeText(XCUIKeyboardKey.delete.rawValue)
     }
     let remaining = field.editableTextLength
     if remaining > 0 {
       try catching {
-        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: remaining))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: remaining))
       }
     }
 
     let left = field.editableTextLength
     guard left > 0 else { return }
-    guard app.keyboards.firstMatch.exists else {
+    guard field.holdsKeyboardFocus else {
       throw DriverError(
-        code: .notFocused, message: "Couldn't clear the field: it has no keyboard focus")
+        code: .notFocused, message: "Couldn't clear the field: it lost keyboard focus")
     }
     throw DriverError(
       code: .internal, message: "Couldn't clear the field: \(left) characters left",
@@ -377,6 +386,16 @@ extension XCUIApplication {
 
 @MainActor
 extension XCUIElement {
+  /// Whether it or a descendant has keyboard focus, as XCTest's `typeText` on it requires.
+  /// `hasKeyboardFocus` is an undocumented element attribute, only read here: nothing private is
+  /// called (D4).
+  fileprivate var holdsKeyboardFocus: Bool {
+    if value(forKey: "hasKeyboardFocus") as? Bool == true { return true }
+    return descendants(matching: .any).matching(Self.hasKeyboardFocus).firstMatch.exists
+  }
+
+  private static let hasKeyboardFocus = NSPredicate(format: "hasKeyboardFocus == true")
+
   /// Characters in a text field, ignoring a placeholder shown as its value when empty.
   fileprivate var editableTextLength: Int {
     guard let text = value as? String, text != placeholderValue else { return 0 }

@@ -24,7 +24,8 @@ public protocol UIDriver: Sendable {
 
   /// Re-resolves `target` by identity *now* and acts on it. Throws `TARGET_NOT_FOUND`,
   /// `TARGET_AMBIGUOUS`, `TARGET_MOVED` or `TARGET_NOT_HITTABLE` rather than guess, `NOT_FOCUSED`
-  /// when text can't be typed, and `APP_NOT_RUNNING` unless the app is in the foreground.
+  /// when the target doesn't take keyboard focus (text never goes into another field), and
+  /// `APP_NOT_RUNNING` unless the app is in the foreground.
   func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)
     async throws -> ActionOutcome
 

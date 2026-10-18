@@ -97,6 +97,41 @@ extension E2E {
       }
     }
 
+    /// `typeText` types into its target only (#88): straight from one field into the next, the
+    /// secure one included, and `NOT_FOCUSED` for a target that can't take focus while another
+    /// field has it.
+    @Test(.timeLimit(.minutes(30)))
+    func typingGoesIntoTheTarget() async throws {
+      try await withFixture(arguments: ["-crampetDisableAnimations"]) { driver in
+        try await driver.act(.tap, on: .label("Sign in", type: "button"), timeout: .seconds(10))
+        let email = Target.element(
+          try #require(Query(identifier: "signIn.email")), expectedFrame: nil)
+        let password = Target.element(
+          try #require(Query(identifier: "signIn.password")), expectedFrame: nil)
+
+        try await driver.act(.typeText("first@example.com", replace: false), on: email)
+        // Continue stays disabled while the password is empty.
+        let notFocused = await #expect(throws: CrampetError.self) {
+          try await driver.act(
+            .typeText("stray", replace: false), on: .label("Continue", type: "button"),
+            timeout: .seconds(1))
+        }
+        #expect(notFocused?.code == .notFocused)
+        #expect(try await driver.value(of: "signIn.email") == "first@example.com")
+
+        for round in 1...3 {
+          let address = "user\(round)@example.com"
+          let secret = String(repeating: "s", count: 8 + round)
+          try await driver.act(.typeText(address, replace: true), on: email)
+          try await driver.act(.typeText(secret, replace: true), on: password)
+          #expect(try await driver.value(of: "signIn.email") == address, "round \(round)")
+          // A secure field shows one bullet per character.
+          #expect(
+            try await driver.value(of: "signIn.password")?.count == secret.count, "round \(round)")
+        }
+      }
+    }
+
     /// `scrollIntoView`, a raw `swipe` that dismisses a sheet, and the refusals that need a
     /// particular screen: `TARGET_AMBIGUOUS` and `TARGET_NOT_HITTABLE` (a toast over "Done").
     @Test(.timeLimit(.minutes(30)))
