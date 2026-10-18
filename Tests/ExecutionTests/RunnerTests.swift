@@ -499,5 +499,10 @@ extension RunnerTests {
         "pay.card/divergence.snapshot.json",
         "pay.card/divergence.png",
       ])
+    #expect(
+      result.evidenceFiles.map { EvidenceFile.Kind(path: $0.path) } == [
+        .step, .step, .divergence, .divergence,
+      ])
+    #expect(EvidenceFile.Kind(path: "pay.card/crash.ips") == .crash)
   }
 }

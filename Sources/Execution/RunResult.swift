@@ -122,12 +122,43 @@ public struct EvidenceFile: Sendable, Hashable {
   /// Relative to the session's `artifacts/` folder: `auth.login/004-s1~s3.png`.
   public let path: String
   public let contents: Contents
+
+  /// What a file shows, for a reader of the session's folder that has only its path.
+  public enum Kind: Sendable, Hashable {
+    /// The screen after a step.
+    case step
+    /// The screen where the run stopped: `divergence.png`, `divergence.snapshot.json`.
+    case divergence
+    /// The app's crash report: `crash.ips`.
+    case crash
+
+    /// The kind of the file at `path`, under `artifacts/`.
+    public init(path: String) {
+      let name = path.split(separator: "/").last ?? ""
+      self =
+        if name.hasPrefix(EvidenceFile.divergence + ".") {
+          .divergence
+        } else if name == EvidenceFile.crash {
+          .crash
+        } else {
+          .step
+        }
+    }
+  }
+
+  fileprivate static let divergence = "divergence"
+  fileprivate static let crash = "crash.ips"
+}
+
+extension FlowID {
+  /// The folder of the flow's evidence under a session's `artifacts/` (D30).
+  public var evidenceFolder: String { rawValue }
 }
 
 extension RunResult {
   /// The run's evidence, named by convention (D30), in run order.
   public var evidenceFiles: [EvidenceFile] {
-    let folder = flowID.rawValue
+    let folder = flowID.evidenceFolder
     var files: [EvidenceFile] = []
     for (index, step) in steps.enumerated() {
       let name = "\(folder)/\(step.evidenceName(position: index + 1))"
@@ -139,7 +170,7 @@ extension RunResult {
       }
     }
     if let divergence {
-      let name = "\(folder)/divergence"
+      let name = "\(folder)/\(EvidenceFile.divergence)"
       if let snapshot = divergence.snapshot {
         files.append(EvidenceFile(path: name + ".snapshot.json", contents: .snapshot(snapshot)))
       }
@@ -147,7 +178,8 @@ extension RunResult {
         files.append(EvidenceFile(path: name + ".png", contents: .png(screenshot)))
       }
       if let crash = divergence.crash {
-        files.append(EvidenceFile(path: "\(folder)/crash.ips", contents: .copy(crash.file)))
+        files.append(
+          EvidenceFile(path: "\(folder)/\(EvidenceFile.crash)", contents: .copy(crash.file)))
       }
     }
     return files

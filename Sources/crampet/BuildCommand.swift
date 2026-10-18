@@ -30,8 +30,7 @@ struct BuildCommand: AsyncParsableCommand {
     let clock = ContinuousClock()
     let start = clock.now
     let build = try await engine.build(opened, platform: platform, force: force)
-    let duration = (clock.now - start).formatted(
-      .units(allowed: [.minutes, .seconds], width: .abbreviated, fractionalPart: .show(length: 1)))
+    let duration = (clock.now - start).shown
     print(
       """
       Built \(build.target) in \(duration)

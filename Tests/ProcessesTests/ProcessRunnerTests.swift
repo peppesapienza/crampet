@@ -109,6 +109,13 @@ struct ProcessRunnerTests {
     #expect(try String(contentsOf: log, encoding: .utf8) == "started\noops\n")
   }
 
+  /// A terminal's Ctrl-C goes to its foreground process group: crampet's, which children leave.
+  @Test func childrenRunInAProcessGroupOfTheirOwn() async throws {
+    let output = try await runner.run(Self.tool("/bin/sh", "-c", "ps -o pgid= -p $$"))
+    let group = Int32(output.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines))
+    #expect(group != nil && group != getpgrp())
+  }
+
   @Test func startedProcessReportsItsExitCode() async throws {
     let child = try await runner.start(Self.tool("/bin/sh", "-c", "exit 7"), output: nil)
     #expect(await child.waitForExit() == 7)

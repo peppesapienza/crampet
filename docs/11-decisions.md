@@ -81,6 +81,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D51 | Run sessions | [Runs and projects](decisions/runs-and-projects.md) |
 | D52 | How plan edits arrive through `reply` | [Agents](decisions/agents.md) |
 | D53 | A software keyboard iOS minimizes after typing | [Device](decisions/device.md) |
+| D54 | Running on a simulator other than the pinned one | [Runs and projects](decisions/runs-and-projects.md) |
 | D55 | Where an installed `crampet` finds the driver | [Runs and projects](decisions/runs-and-projects.md) |
 | D56 | Window chrome | [Mac app](decisions/app.md) |
 | D57 | Appearance | [Mac app](decisions/app.md) |
