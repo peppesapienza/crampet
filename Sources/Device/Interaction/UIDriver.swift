@@ -46,6 +46,6 @@ public protocol UIDriver: Sendable {
   func pressButton(_ button: DeviceButton) async throws
 
   /// Dismisses the keyboard with a button that only does that; `UNSUPPORTED` when there's none.
-  /// Does nothing when no keyboard shows.
+  /// Does nothing when no keyboard shows; `KEYBOARD_NOT_READY` when it stays minimized (D53).
   func hideKeyboard(in appID: String) async throws
 }
