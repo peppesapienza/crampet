@@ -148,13 +148,15 @@ struct SystemActions {
   /// the app.
   ///
   /// A keyboard a field just brought up is still sliding in, its accessory bar not yet on top of it,
-  /// so this first waits for it to settle. When none comes on screen (a hardware keyboard hides the
-  /// software one), there's nothing to do.
+  /// so this first waits for it to settle on screen. XCUITest types like a hardware keyboard, so iOS
+  /// may minimize the software keyboard below the screen after typing; it comes back within 0.5 s
+  /// (measured), and one that stays minimized is `KEYBOARD_NOT_READY` rather than left as it is
+  /// (D53).
   func hideKeyboard(_ payload: AppPayload) async throws(DriverError) {
     XCTestIssues.discardPending()
     let app = try XCUIApplication.foreground(payload.appId)
     let keyboard = app.keyboards.firstMatch
-    guard keyboard.exists, let keyboardFrame = await settledFrame(of: keyboard, in: app) else {
+    guard keyboard.exists, let keyboardFrame = try await settledFrame(of: keyboard, in: app) else {
       try XCTestIssues.throwPending()
       return
     }
@@ -177,16 +179,26 @@ struct SystemActions {
   }
 
   /// The keyboard's frame once it's entirely on screen and has stopped moving (it slides in for
-  /// about a second on iOS 27), or its last on-screen frame after 2 s; `nil` when it goes or
-  /// doesn't come on screen by then.
-  private func settledFrame(of keyboard: XCUIElement, in app: XCUIApplication) async -> CGRect? {
-    let (screen, deadline) = (app.frame, clock.now + .seconds(2))
+  /// about a second on iOS 27); `nil` when it goes. `KEYBOARD_NOT_READY` when it isn't on screen
+  /// after 5 s: minimized, as with a hardware keyboard.
+  private func settledFrame(of keyboard: XCUIElement, in app: XCUIApplication)
+    async throws(DriverError) -> CGRect?
+  {
+    let (screen, deadline) = (app.frame, clock.now + .seconds(5))
     var previous: CGRect?
     while keyboard.exists {
       let frame = keyboard.frame
       let onScreen = screen.contains(frame)
-      if onScreen, frame == previous { return frame }
-      if clock.now >= deadline { return onScreen ? frame : nil }
+      if onScreen, frame == previous || clock.now >= deadline { return frame }
+      if clock.now >= deadline {
+        throw DriverError(
+          code: .keyboardNotReady,
+          message: "The keyboard stayed minimized at \(Rect(frame)) for 5 s",
+          hint: """
+            A hardware keyboard may be connected: turn off I/O > Keyboard > Connect Hardware \
+            Keyboard in Simulator
+            """)
+      }
       previous = frame
       try? await Task.sleep(for: .milliseconds(100))
     }
