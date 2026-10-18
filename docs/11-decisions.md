@@ -79,6 +79,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D50 | The authoring session's state machine | [Agents](decisions/agents.md) |
 | D51 | Run sessions | [Runs and projects](decisions/runs-and-projects.md) |
 | D52 | How plan edits arrive through `reply` | [Agents](decisions/agents.md) |
+| D53 | A software keyboard iOS minimizes after typing | [Device](decisions/device.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

@@ -159,6 +159,9 @@ instead of running twice (idempotency).
 - Text: the driver focuses the field with `element.tap()` (the usual XCTest way), waits up to 1 s for the keyboard, then
   types. `replace: true` clears first (⌘A + delete, then per-character deletes, verifying the field is empty); see
   [08-interfaces](../08-interfaces.md) for the error codes.
+- XCUITest types like a hardware keyboard, so iOS may minimize the software keyboard after typing: it parks below the
+  screen and its accessory bar drops to the bottom, then it comes back (within 0.5 s, measured). `hideKeyboard` waits
+  for it, and fails with `KEYBOARD_NOT_READY` if it stays minimized (D53).
 - `XCUICoordinate` is used only for explicit `point` targets, raw `swipe` gestures, and the resolved-frame fallback.
 - Alerts are handled through SpringBoard buttons, matched by label (host-side policy picks accept/dismiss). With an
   `appId`, the `alert` command also handles the app's own alerts and sheets; it counts only the outermost buttons, so
