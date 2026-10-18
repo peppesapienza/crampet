@@ -156,9 +156,11 @@ instead of running twice (idempotency).
 - Element actions are `POST /v1/act`: resolve the `ElementQuery` via `XCUIElementQuery`, then call the XCUIElement API
   on the result, with the fallback ladder from §1.1. Identifier queries use `matching(identifier:)`, which is the fast
   path; other attributes use an `NSPredicate` on `elementType`/`label`/`title`.
-- Text: the driver focuses the field with `element.tap()` (the usual XCTest way), waits up to 1 s for the keyboard, then
-  types. `replace: true` clears first (⌘A + delete, then per-character deletes, verifying the field is empty); see
-  [08-interfaces](../08-interfaces.md) for the error codes.
+- Text: the driver taps the field (`element.tap()`, the usual XCTest way) until the field itself has keyboard focus
+  (`hasKeyboardFocus`, on it or a descendant), tapping again each second, then types into it with `element.typeText()`,
+  which XCTest refuses unless that element has focus. It never waits for "a keyboard": the previous field's may still
+  be up, and a minimized one never shows (#88). `replace: true` clears first (⌘A + delete, then per-character
+  deletes, verifying the field is empty); see [08-interfaces](../08-interfaces.md) for the error codes.
 - XCUITest types like a hardware keyboard, so iOS may minimize the software keyboard after typing: it parks below the
   screen and its accessory bar drops to the bottom, then it comes back (within 0.5 s, measured). `hideKeyboard` waits
   for it, and fails with `KEYBOARD_NOT_READY` if it stays minimized (D53).

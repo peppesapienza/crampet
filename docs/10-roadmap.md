@@ -87,8 +87,8 @@ Delivered so far:
 - `Engine` run sessions (2026-10-17; D51; #13): `startRun`, `events` and `cancel`, with an E2E test that runs the
   fixture's flows on a simulator.
 
-Still to do: `crampet run` (#18), the O1 decision on where the driver's sources come from (#14), the driver's typing
-and keyboard bugs (#88, #91) and the exit check (#21).
+Still to do: `crampet run` (#18), the O1 decision on where the driver's sources come from (#14) and the exit check
+(#21).
 
 ## M2 — Authoring (engine + CLI)
 
