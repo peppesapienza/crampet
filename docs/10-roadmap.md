@@ -105,7 +105,8 @@ Started 2026-10-17. Delivered so far:
 
 ## M3 — Mac app v1
 
-The SwiftUI app over the `Engine`: Projects, Author, Flows, Runs, Settings ([09-macos-app](09-macos-app.md)).
+The SwiftUI app over the `Engine`: Projects, Overview, Author, Flows, Runs, Settings, with the live device mirror and
+session replay ([09-macos-app](09-macos-app.md), D56–D62).
 
 **Exit:** author and run a flow on a real (non-fixture) iOS project end-to-end from the app.
 

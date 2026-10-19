@@ -1,9 +1,16 @@
 # 09 — macOS app
 
+> **Map** (read a section, not the file)
+> - Principles · Project settings · Structure (the `CrampetMac` package) · Scenes & navigation · State & the Engine
+>   seam · Design system · Screens (v1) · Seeing the device · Previews & tests · SwiftUI notes for macOS 27 ·
+>   Distribution
+
 ## Principles
 - A thin SwiftUI front-end over the `Engine` actor (module `CrampetEngine`), linked in-process. If logic would be needed in CI, it belongs in the root package.
 - Every screen is a projection of engine events. The app can quit and reopen a session from its event log.
 - Swift 6 language mode, strict concurrency, `@Observable`, default MainActor isolation (app target only), SwiftUI only.
+- Dark, quiet and keyboard-first: native chrome, flat content surfaces, one accent, status that reads at a glance
+  (D56–D58). Every action in a menu is also in the ⌘K palette.
 
 ## Project settings (applied 2026-09-27)
 | Setting | Now | Target | Why |
@@ -15,43 +22,149 @@
 | Location | ✅ `apps/macos/` | — | Links `CrampetEngine` + `CrampetPrimitives` from the root package (local package reference `../..`) |
 
 ## Structure
+The app's UI lives in a local package next to the Xcode project ([ADR-0014](adr/0014-macos-ui-package.md), D59):
+
 ```
 apps/macos/
-  Crampet.xcodeproj
-  Crampet/
-    CrampetApp.swift          composition root: builds the Engine (default EngineConfiguration: store path, process env; D44)
-    Features/
-      Projects/               welcome, recent projects, open (NSOpenPanel), detection summary, init wizard, doctor
-      Author/                 intent → plan → live timeline → review → synthesis diff → verification → save
-      Flows/                  list, detail (structured + YAML), selector grade badges, export
-      Runs/                   configure, live progress, results, artifacts, JUnit
-      Heal/                   inbox, proposal detail (diff, before/after, video, rationale, cost)
-      Settings/               Claude login or API key, default device, budgets, claude path, logs
-    Shared/                   timeline view, screenshot strip, YAML diff view, video player (AVKit)
+  Crampet.xcodeproj               app target: links CrampetFeatures and the root package
+  Crampet/                        composition root only: CrampetApp.swift (Engine, scenes, commands), assets, entitlements
+  Package.swift                   package CrampetMac · macOS 27 · Swift 6
+  Sources/
+    DesignSystem/                 CrampetDesignSystem: Tokens/, Styles/, Components/, Gallery/ (SwiftUI only)
+    Workspace/                    CrampetWorkspace: window models, Route, view states + reducers, service protocols,
+                                  Engine's conformances, replay services and fakes (no views)
+    Features/                     CrampetFeatures: Welcome/ Overview/ Flows/ Runs/ Author/ Heal/ Settings/ Palette/
+  Tests/
+    WorkspaceTests/               reducers over recorded events.ndjson (Swift Testing)
+  Fixtures/sessions/              recorded session folders for previews and tests (D61)
 ```
-Each feature has a `@Observable` model that subscribes to `engine.events(session)` and reduces events into view
-state. Reducers are pure functions and unit-tested.
+Features → Workspace and DesignSystem → the root package. DesignSystem never imports `Engine` or a domain module;
+only the composition root and Workspace's conformances name `Engine`.
+
+## Scenes & navigation
+- **`WindowGroup(for:)` keyed by a checkout's folder: one window per checkout** (D60). A `Project` is a checkout
+  (D45), so two worktrees of one project can be open side by side, each with its own sessions, selection and
+  inspector. macOS restores them on relaunch.
+- **Switching checkouts:** the project switcher at the top of the sidebar, and ⌘K, list the project's checkouts
+  (`Engine.checkouts`, #132), then recent projects. Choosing one focuses or opens its window; ⌥ replaces the current
+  window's checkout through the window's value binding. Window → Merge All Windows gives one tabbed window.
+- **`Window("Welcome")`**: recent projects, Open…, Init, a doctor summary. It opens when no project window is open.
+- **`Settings`**: appearance (Light / Dark / System, dark by default: D57), Claude sign-in or API key
+  ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)), the `claude` path, the default device, budgets.
+- **Commands:** Run ⌘R, Run again ⇧⌘R, New flow ⌘N, Command palette ⌘K, Inspector ⌥⌘I, Cancel session ⌘. ; the
+  palette lists the same commands plus flows and checkouts. Later: a `MenuBarExtra` with live runs and proposals.
+- **In a window:** a two-column `NavigationSplitView`. The sidebar lists the project's places (Overview, Flows, Runs,
+  Heal inbox, Environments) above its live sessions, each with a status dot (as Conductor lists workspaces). The
+  detail has its own `NavigationStack` (Flows → flow → step). The `.inspector` holds context: the live device, a
+  step's evidence, a session's cost. The selection is a `Route` on the window's model, restored with
+  `@SceneStorage`.
+- **Toolbar** (unified, system-drawn: D56): breadcrumbs, the environment and device pickers, New flow, Run, the
+  inspector toggle. `visibilityPriority` decides what overflows first.
+
+## State & the Engine seam
+Each session's model follows `engine.events(session)` from a view's `.task`, so leaving the screen cancels the
+subscription (the session goes on in Engine). It folds each entry into a value-type view state with a pure reducer:
+
+```swift
+struct RunViewState: Equatable {
+  var phase: SessionState = .queued
+  var flows: [FlowID: FlowProgress] = [:]
+  mutating func apply(_ entry: SessionEntry) { … }   // pure; tested over recorded logs
+}
+
+@Observable final class RunModel {
+  private(set) var state = RunViewState()
+  private let sessions: any SessionEvents
+  func follow(_ id: SessionID) async throws {
+    for try await entry in await sessions.events(id, from: 1) { state.apply(entry) }
+  }
+}
+```
+- Workspace declares narrow protocols per feature (`FlowCatalog`, `RunLauncher`, `SessionEvents`, `Doctoring`, …).
+  `Engine` conforms in one file; its method names already match. The models take them as `some P`, stored as `any P`.
+- `@State var model = RunModel(…)` is safe on macOS 27: `@State` is a macro there and creates an `@Observable`
+  model once per view lifetime.
+- Engine use cases the app needs that don't exist yet: listing past runs and sessions, `checkouts` (#132),
+  `startAuthoring`, `reply`, `proposals` / `accept` / `reject`, and reading a session's evidence by path
+  ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch)).
+
+## Design system
+`CrampetDesignSystem` holds every value a view uses; no view writes a literal color, size or radius.
+- **Color**: slightly cool neutrals with hairline borders instead of shadows, a near-white primary button, one accent
+  (glacier teal: focus, links, agent activity), and a separate semantic set. Each token is an asset-catalog color
+  with dark and light values (D57), exposed as `ShapeStyle` members (`.background(.surface)`,
+  `.foregroundStyle(.inkMuted)`).
+
+  | Token | Dark | Use |
+  |---|---|---|
+  | `canvas` | `#0B0B0D` | window content |
+  | `sidebar` | `#0F0F12` | inspector, side panels (the sidebar itself is system glass) |
+  | `surface` | `#131317` | panels, tables |
+  | `raised` | `#1A1A1F` | selected rows, inputs |
+  | `hairline` / `hairlineStrong` | `#24242B` / `#33333C` | borders |
+  | `ink` / `inkMuted` / `inkSubtle` | `#EDEDF1` / `#A0A0AB` / `#6C6C78` | text: primary, secondary, labels |
+  | `glacier` | `#5FD4C6` | accent |
+  | `pass` / `fail` / `running` / `attention` | `#4CC87F` / `#F26D6D` / `#6EA8FF` / `#F2B84B` | passed, failed or destructive, executing, needs input |
+
+  Light values are designed with the first screens and checked in both themes.
+- **Type** (D58): SF Pro and SF Mono through `Font.TextStyle` (body 13, callout 12, caption 11, headline 13
+  semibold, title2 17, largeTitle 26 on macOS); ids, selectors, YAML and logs use the same styles `.monospaced`.
+- **Space and shape:** a 4 pt grid (`Space.xxs` 2 … `Space.xxl` 32); radii 4 (badges), 6 (controls), 8–10
+  (panels), 12 (sheets), capsule. Shadows only on floating layers (palette, toasts, popovers).
+- **Styles:** `.buttonStyle(.crampet(.primary | .secondary | .ghost | .destructive | .agent))`,
+  `.textFieldStyle(.crampet)`, tabs, `KeyHint("⌘R")`, `StatusBadge(SessionState)`, `SelectorGradeBadge(grade)`.
+- **Domain components:** `SessionRow`, `StateStepper` (a session's state machine as a rail), `StepRow`, `CodeView`
+  (read-only highlighted YAML in one `TextEditor`, so selection spans lines), `FlowDiffView` (`FlowDiff`),
+  `DeviceFrame` (a frame or screenshot with the target element outlined), `ReplayTimeline`, `ToolCallRow`,
+  `QuestionCard`, `Composer`, `CommandPalette`.
 
 ## Screens (v1)
-1. **Projects.** Recent list, "Open project…", detection result (kind, evidence, schemes, bundle id), and an init
-   wizard that writes `crampet.yaml`. Doctor panel with fix hints (install Claude Code, sign in to Claude or set an API key, Xcode version).
-2. **Author.**
-   - Intent prompt + environment picker → editable plan checklist.
-   - Live timeline: per-action screenshot thumbnails, agent narration, current step, with Simulator.app alongside.
-   - Questions appear inline.
-   - Review: video + steps → Approve / Reject with feedback.
-   - Synthesis diff → verification progress → Save.
-3. **Flows.** Tags, last result, selector-grade badge, structured editor + raw YAML, Maestro export.
-4. **Runs.** Selection (flows/tags/env/heal mode), live progress, per-step results with evidence, artifacts.
-5. **Heal inbox.** Triage class + rationale, YAML diff, before/after screenshots, video, verification results,
-   cost → Accept / Reject.
-6. **Settings.** Claude: "Sign in with Claude" (opens Terminal running `claude auth login` with Crampet's
-   `CLAUDE_CONFIG_DIR`, then shows `claude auth status`) or an Anthropic API key (Keychain)
-   ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)); `claude` binary path override, default device, budgets.
+1. **Welcome and projects.** Recent projects, "Open project…", detection result (kind, evidence, schemes, bundle id),
+   and an init wizard that writes `crampet.yaml`. Doctor with fix hints (install Claude Code, sign in to Claude or
+   set an API key, Xcode version).
+2. **Overview.** The project's flows, recent pass rate, selector debt and pending proposals; what needs attention
+   (an agent's question, a proposal, weak selectors); recent runs.
+3. **Author.** A thread, as in Conductor:
+   - intent and environment → an editable plan checklist (reorderable) → approve;
+   - live: the agent's narration and tool calls with a thumbnail each, the session's state as a rail, questions
+     inline with quick replies and a composer; the live mirror in the inspector;
+   - review: the recording replayed (see below) → Approve / Reject with feedback;
+   - synthesis diff → verification progress → Save.
+4. **Flows.** A table (tags, steps, worst selector grade, last result, duration); a flow's Steps (intent, action,
+   selector, grade, lock), YAML and History; Maestro export.
+5. **Runs.** Selection (flows, tags, environment, heal mode), live progress (state rail, flows, the running flow's
+   steps, the log), results with evidence, and replay of any finished run.
+6. **Heal inbox.** Triage class, confidence and rationale; the patch as a YAML diff with its invariant checks;
+   before and after; verification runs; cost → Accept / Reject.
+7. **Settings.** As listed under Scenes.
 
-## Live device view
-v1: rely on Simulator.app next to Crampet (offer to arrange windows), plus per-action screenshots in the timeline.
-Later: an embedded mirror via ScreenCaptureKit (needs Screen Recording permission).
+## Seeing the device
+- **Live mirror** (D62): the inspector, and a larger focus view, show the device live during runs and authoring,
+  from frames CrampetDriver streams on its loopback API. View-only in v1. No Screen Recording permission, and
+  Simulator.app needn't be open. Spike #134 measures the frame rate and the cost to `snapshot` and `act` first;
+  ScreenCaptureKit on the Simulator window is the fallback.
+- **Replay:** every session records video (`artifacts/video.mp4`, #135), with its start time logged so any event's
+  `at` maps to a video offset. The app replays a finished session like product session replay (Amplitude,
+  FullStory): the video beside the session's events, with steps, flows and failures as markers on the scrubber;
+  choosing an event seeks the video; ←/→ step through events (#136). Step thumbnails come from the video
+  (`AVAssetImageGenerator`), so runs don't pay for extra device screenshots (D26).
+
+## Previews & tests
+- Previews and app tests run against **recorded event logs** (D61): replay services in Workspace stream session
+  folders from `apps/macos/Fixtures/sessions/` (copied from E2E runs) through `SessionEvents`, timed or all at
+  once. Calls that return one answer (`flows`, `flow`, `doctor`, `checkouts`) get small fakes.
+- `swift test --package-path apps/macos` runs the reducers. Authoring and heal logs are hand-written until those
+  sessions exist; record them again when `SessionEvent` changes (D46).
+- The design system's gallery previews every component in both themes.
+
+## SwiftUI notes for macOS 27
+- Used: `@State` as a macro (lazy `@Observable` models), `reorderable()` (plan review), `visibilityPriority` (toolbar
+  overflow), item-bound `alert` / `confirmationDialog`, `\.backgroundProminence` for selection in custom rows,
+  `Table`, `.inspector`, `@SceneStorage`, `WindowGroup(for:)`.
+- Reported problems to design around (check before relying on them): a view that presents a **popover** more than
+  once can crash, and `reorderable()` crashes with `if #available` or a popover inside: prefer sheets and the
+  inspector. Text selection can't span several `Text` views: long text goes in one read-only `TextEditor`. The app
+  menu is built once: state-dependent actions belong in the toolbar and the palette.
 
 ## Distribution (open source, MIT)
 - GitHub releases: a Developer ID-signed, notarised `.app` (zip/dmg).

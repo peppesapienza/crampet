@@ -11,6 +11,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 - [Flows](decisions/flows.md): the flow format, selectors, waiting, interruptions, versions, loading a project's flows
 - [Device](decisions/device.md): element identity, input, the UIDriver port, visibility, fingerprints, shared UI vocabulary
 - [Runs and projects](decisions/runs-and-projects.md): test data, secrets, environments, run history, evidence, event logs, project identity, the Engine, builds, the driver's sources
+- [Mac app](decisions/app.md): window chrome, appearance, typefaces, the UI package, windows, previews, the device mirror and replay
 
 | # | Question | Group |
 |---|---|---|
@@ -80,6 +81,13 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D51 | Run sessions | [Runs and projects](decisions/runs-and-projects.md) |
 | D52 | How plan edits arrive through `reply` | [Agents](decisions/agents.md) |
 | D55 | Where an installed `crampet` finds the driver's sources | [Runs and projects](decisions/runs-and-projects.md) |
+| D56 | Window chrome | [Mac app](decisions/app.md) |
+| D57 | Appearance | [Mac app](decisions/app.md) |
+| D58 | Typefaces | [Mac app](decisions/app.md) |
+| D59 | Where the app's UI code lives | [Mac app](decisions/app.md) |
+| D60 | Windows | [Mac app](decisions/app.md) |
+| D61 | What previews and app tests run against | [Mac app](decisions/app.md) |
+| D62 | Seeing the device | [Mac app](decisions/app.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

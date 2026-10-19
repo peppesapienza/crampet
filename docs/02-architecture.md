@@ -76,7 +76,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `Secrets` | `CrampetSecrets` | `EnvironmentFile` (an environment's gitignored `.crampet/env/<name>.env`, import), `EnvSecretProvider` (`SECRET_<NAME>`), `ProjectSecrets` (the two chained, implementing `Projects.SecretProvider`), `ProjectVariables` (`${vars.NAME}`: the env var `NAME`, then the file; D39, D40). Linux-buildable | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncThrowingStream<SessionEntry, Error>`, D51), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
 | CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp · env` (`run`, `author`, `heal`, `export` and `mcp` aren't written yet) | Engine, ArgumentParser |
-| App | `apps/macos` | — | SwiftUI views over `Engine` | Engine, Primitives |
+| App | `apps/macos` | — | SwiftUI app over `Engine`: a composition root, and its UI in the local `CrampetMac` package (`CrampetDesignSystem`, `CrampetWorkspace`, `CrampetFeatures`: [ADR-0014](adr/0014-macos-ui-package.md)) | Engine, Primitives, the domain modules it shows |
 
 Products: a library per module except `Persistence` and `Secrets`, which only `Engine` links so far (`CrampetEngine`,
 `CrampetPrimitives`, `CrampetYAML`, `CrampetProcesses`, `CrampetHTTP`, `CrampetFlows`, `CrampetExecution`,

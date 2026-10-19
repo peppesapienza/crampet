@@ -64,7 +64,10 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     shows it as a unified diff of canonical texts.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
   - Root package: all modules, dependencies resolved.
-  - `apps/macos`: linked to the package; sandbox off; Swift 6.
+  - `apps/macos`: linked to the package; sandbox off; Swift 6. Its design was agreed on 2026-10-19 (D56–D62,
+    [ADR-0014](docs/adr/0014-macos-ui-package.md), [09-macos-app](docs/09-macos-app.md)): native chrome over flat
+    dark-first content, a local `CrampetMac` package for the UI, one window per checkout, screens that replay event
+    logs, a live device mirror streamed by the driver and session replay. Nothing of it is built yet (M3).
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
     an in-app alert ("Delete card?").
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
@@ -130,7 +133,8 @@ Tests/                           Tests/<Folder>Tests (target Crampet<Folder>Test
                                  fakes shared by test targets: Tests/<Folder>TestSupport (target Crampet<Folder>TestSupport)
 drivers/ios/                     CrampetDriver.xcodeproj — host app + UI-test bundle with HTTP server
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
-apps/macos/                      Crampet.xcodeproj + Crampet/ (SwiftUI app; links CrampetEngine + CrampetPrimitives)
+apps/macos/                      Crampet.xcodeproj + Crampet/ (the app's composition root) + Package.swift (`CrampetMac`:
+                                 DesignSystem, Workspace, Features; ADR-0014, created with #39)
 spikes/                          throwaway M0 spike code (findings go to docs/spikes/)
 fixtures/sample-ios-app/         SwiftUI fixture app for spikes, contract tests and evals
 docs/                            design docs + ADRs (docs/adr/)
