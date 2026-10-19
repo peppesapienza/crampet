@@ -1,0 +1,4 @@
+{"seq":1,"at":"2026-10-19T09:16:10Z","event":{"stateChanged":{"state":"queued"}}}
+{"seq":2,"at":"2026-10-19T09:16:10Z","event":{"stateChanged":{"state":"building"}}}
+{"seq":3,"at":"2026-10-19T09:20:17Z","event":{"stateChanged":{"state":"preparingDevice"}}}
+{"seq":4,"at":"2026-10-19T09:20:17Z","event":{"stateChanged":{"error":{"code":"TIMEOUT","message":"`xcrun simctl boot 4AB583E6-79C4-4E40-BA6A-2EB9C175BDF3` timed out after 60.0 seconds"},"state":"error"}}}
