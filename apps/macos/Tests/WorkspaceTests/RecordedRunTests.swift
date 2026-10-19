@@ -24,6 +24,7 @@ struct RecordedRunTests {
     let state = try await state(of: "fixture-flows")
 
     #expect(state.phase == .completed)
+    #expect(state.outcome == .passed)
     #expect(state.error == nil)
     #expect(state.lastSeq == 229)
     #expect(
@@ -72,6 +73,7 @@ struct RecordedRunTests {
     let state = try await state(of: "cancelled-run")
 
     #expect(state.phase == .cancelled)
+    #expect(state.outcome == .cancelled)
     #expect(state.error == nil)
     #expect(state.flows.map(\.id.rawValue) == ["auth.otp"])
     #expect(state.flows[0].isRunning)

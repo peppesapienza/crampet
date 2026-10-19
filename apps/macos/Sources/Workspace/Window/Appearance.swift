@@ -1,6 +1,6 @@
 /// The app's color scheme setting (D57): stored with `@AppStorage(Appearance.storageKey)` and
 /// applied to every scene with `.preferredColorScheme`, where `system` is `nil`.
-public enum Appearance: String, CaseIterable, Codable, Sendable {
+public enum Appearance: String, CaseIterable, Sendable {
   case system
   case light
   case dark

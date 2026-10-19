@@ -60,8 +60,12 @@ public struct RunViewState: Equatable, Sendable {
 
   public var finishedFlowCount: Int { flows.count { !$0.isRunning } }
   public var passedFlowCount: Int { flows.count { $0.result?.status == .passed } }
-  public var failedFlowCount: Int {
-    flows.count { $0.result.map { $0.status != .passed } ?? false }
+  /// Failed or errored.
+  public var failedFlowCount: Int { finishedFlowCount - passedFlowCount }
+
+  /// The run's verdict, as `crampet run` gives it, once the session has ended.
+  public var outcome: RunOutcome? {
+    phase.isTerminal ? RunOutcome(state: phase, results: flows.compactMap(\.result)) : nil
   }
 
   /// The elapsed time of the session, once it has ended.
@@ -89,18 +93,26 @@ public struct RunViewState: Equatable, Sendable {
     case .runStepResult(let step):
       guard let flow = flows.indices.last,
         let index = flows[flow].steps.lastIndex(where: {
-          $0.result == nil && $0.path == step.path && $0.flowID == step.flowID
+          $0.isRunning && $0.path == step.path && $0.flowID == step.flowID
         })
       else { return }
       flows[flow].steps[index].result = step
     case .artifactCreated(let path):
       artifacts.append(path)
     case .runFlowFinished(let result):
-      guard let index = flows.lastIndex(where: { $0.id == result.flowID && $0.result == nil })
+      guard let index = flows.lastIndex(where: { $0.id == result.flowID && $0.isRunning })
       else { return }
       flows[index].result = result
     case .log(let level, let message):
       log.append(LogLine(at: entry.at, level: level, message: message))
     }
   }
+}
+
+extension SessionEvent.FlowRecord {
+  public var duration: Duration { .milliseconds(durationMs) }
+}
+
+extension SessionEvent.StepRecord {
+  public var duration: Duration { .milliseconds(durationMs) }
 }

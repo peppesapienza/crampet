@@ -37,16 +37,11 @@ public struct Gallery: View {
     }
 
     var body: some View {
-      VStack(alignment: .leading, spacing: Space.md) {
-        Text(title).font(.headline)
-        content
-      }
-      .padding(Space.lg)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(.surface, in: .rect(cornerRadius: Radius.panel))
-      .overlay {
-        RoundedRectangle(cornerRadius: Radius.panel)
-          .strokeBorder(.hairline, lineWidth: Stroke.hairline)
+      Panel {
+        VStack(alignment: .leading, spacing: Space.md) {
+          Text(title).font(.headline)
+          content
+        }
       }
     }
   }

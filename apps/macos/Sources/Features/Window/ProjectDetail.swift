@@ -37,9 +37,7 @@ struct ProjectDetail: View {
     case .healInbox: HealInboxView()
     case .environments: EnvironmentsView()
     case .session:
-      ContentUnavailableView(
-        model.route.title, systemImage: model.route.systemImage,
-        description: Text("A session's events show here."))
+      PlaceholderScreen(route: model.route, message: "A session's events show here.")
     }
   }
 }

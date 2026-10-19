@@ -5,25 +5,31 @@ import SwiftUI
 // DesignSystem never sees the domain (ADR-0014): run states map to its tones here.
 
 extension RunViewState {
-  var phaseTitle: LocalizedStringKey {
-    switch phase {
-    case .queued: "Queued"
-    case .building: "Building"
-    case .preparingDevice: "Preparing Device"
-    case .executing: "Executing"
-    case .completed: "Completed"
+  /// The phase while the session runs, then the run's verdict (`RunOutcome`), as the CLI gives it.
+  var statusTitle: LocalizedStringKey {
+    switch outcome {
+    case .passed: "Passed"
+    case .failed: "Failed"
     case .error: "Error"
     case .cancelled: "Cancelled"
+    case nil:
+      switch phase {
+      case .queued: "Queued"
+      case .building: "Building"
+      case .preparingDevice: "Preparing Device"
+      case .executing: "Executing"
+      // A session in a terminal phase always has an outcome.
+      case .completed, .error, .cancelled: "Ended"
+      }
     }
   }
 
-  var phaseTone: StatusTone {
-    switch phase {
-    case .queued, .cancelled: .neutral
-    case .building, .preparingDevice, .executing: .running
-    // A run completes when its flows have run, whether or not they passed.
-    case .completed: failedFlowCount > 0 ? .fail : .pass
-    case .error: .fail
+  var statusTone: StatusTone {
+    switch outcome {
+    case .passed: .pass
+    case .failed, .error: .fail
+    case .cancelled: .neutral
+    case nil: phase == .queued ? .neutral : .running
     }
   }
 }

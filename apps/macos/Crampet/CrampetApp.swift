@@ -39,14 +39,18 @@ struct CrampetApp: App {
       #endif
     }
 
-    WindowGroup("Recorded Session", id: RecordedSessionView.windowID, for: URL.self) { $location in
-      if let location {
-        RecordedSessionView(location: location)
-          .crampetAppearance()
+    #if DEBUG
+      // Opened by Debug > Open Session Log... until the Runs screen lists sessions (#43).
+      WindowGroup("Recorded Session", id: RecordedSessionView.windowID, for: URL.self) {
+        $location in
+        if let location {
+          RecordedSessionView(location: location)
+            .crampetAppearance()
+        }
       }
-    }
-    .defaultSize(width: 760, height: 640)
-    .defaultLaunchBehavior(.suppressed)
+      .defaultSize(width: 760, height: 640)
+      .defaultLaunchBehavior(.suppressed)
+    #endif
 
     Settings {
       SettingsView()

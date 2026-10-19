@@ -17,13 +17,13 @@ public struct RecordedSessionView: View {
   public var body: some View {
     let state = model.run.state
     ScrollView {
-      VStack(alignment: .leading, spacing: Space.lg) {
+      LazyVStack(alignment: .leading, spacing: Space.lg) {
         header(state)
         if let failure = model.run.failure {
-          Panel { Message(title: "Can't Read the Log", text: failure.message, tone: .fail) }
+          Panel { FailureMessage(title: "Can't Read the Log", text: failure.message) }
         }
         if let error = state.error {
-          Panel { Message(title: "The Session Failed", text: error.message, tone: .fail) }
+          Panel { FailureMessage(title: "The Session Failed", text: error.message) }
         }
         ForEach(state.flows) { flow in
           Panel { FlowSection(flow: flow) }
@@ -48,7 +48,7 @@ public struct RecordedSessionView: View {
         Text(model.name)
           .font(.title2.weight(.semibold))
           .foregroundStyle(.ink)
-        StatusBadge(state.phaseTitle, tone: state.phaseTone)
+        StatusBadge(state.statusTitle, tone: state.statusTone)
       }
       HStack(spacing: Space.lg) {
         if let run = state.run {
@@ -70,28 +70,13 @@ public struct RecordedSessionView: View {
   }
 }
 
-/// A flat content panel: surface on canvas, a hairline instead of a shadow (D56).
-private struct Panel<Content: View>: View {
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-    content
-      .padding(Space.lg)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(.surface, in: shape)
-      .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
-  }
-}
-
-private struct Message: View {
+private struct FailureMessage: View {
   let title: LocalizedStringKey
   let text: String
-  let tone: StatusTone
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-      StatusDot(tone)
+      StatusDot(.fail)
       VStack(alignment: .leading, spacing: Space.xs) {
         Text(title).font(.headline).foregroundStyle(.ink)
         Text(text).font(.callout).foregroundStyle(.inkMuted).textSelection(.enabled)
@@ -111,7 +96,7 @@ private struct FlowSection: View {
           .foregroundStyle(.ink)
         Spacer()
         if let result = flow.result {
-          Text(Duration.milliseconds(result.durationMs).brief)
+          Text(result.duration.brief)
             .font(.callout)
             .foregroundStyle(.inkMuted)
         }
@@ -123,9 +108,10 @@ private struct FlowSection: View {
           .foregroundStyle(.fail)
           .textSelection(.enabled)
       }
-      VStack(alignment: .leading, spacing: Space.xs) {
-        ForEach(Array(flow.steps.enumerated()), id: \.offset) { _, step in
-          StepLine(step: step, isCalled: step.flowID != flow.id)
+      LazyVStack(alignment: .leading, spacing: Space.xs) {
+        // A step's path repeats in a called flow, so rows are told apart by position.
+        ForEach(flow.steps.indices, id: \.self) { index in
+          StepLine(step: flow.steps[index], isCalled: flow.steps[index].flowID != flow.id)
         }
       }
     }
@@ -149,7 +135,7 @@ private struct StepLine: View {
         .lineLimit(1)
       Spacer()
       if let result = step.result {
-        Text(Duration.milliseconds(result.durationMs).brief)
+        Text(result.duration.brief)
           .font(.caption)
           .foregroundStyle(.inkSubtle)
       }
@@ -173,12 +159,14 @@ private struct LogSection: View {
   }
 }
 
-#Preview("Fixture flows, dark") {
-  RecordedSessionView(location: SessionReplay.fixture("fixture-flows").folder)
-    .preferredColorScheme(.dark)
-}
+#if DEBUG
+  #Preview("Fixture flows, dark") {
+    RecordedSessionView(location: SessionReplay.fixture("fixture-flows").folder)
+      .preferredColorScheme(.dark)
+  }
 
-#Preview("Fixture flows, light") {
-  RecordedSessionView(location: SessionReplay.fixture("fixture-flows").folder)
-    .preferredColorScheme(.light)
-}
+  #Preview("Fixture flows, light") {
+    RecordedSessionView(location: SessionReplay.fixture("fixture-flows").folder)
+      .preferredColorScheme(.light)
+  }
+#endif
