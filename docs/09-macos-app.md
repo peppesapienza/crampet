@@ -141,8 +141,9 @@ struct RunViewState: Equatable {
 ## Seeing the device
 - **Live mirror** (D62): the inspector, and a larger focus view, show the device live during runs and authoring,
   from frames CrampetDriver streams on its loopback API. View-only in v1. No Screen Recording permission, and
-  Simulator.app needn't be open. Spike #134 measures the frame rate and the cost to `snapshot` and `act` first;
-  ScreenCaptureKit on the Simulator window is the fallback.
+  Simulator.app needn't be open. The driver captures off the main thread at ~7–8 fps (spike #134: a capture is
+  ~100 ms whatever the size); the inspector uses 0.33×, the focus view 0.5×, and frames flow only while a mirror is
+  visible. Driver command #141, `ScreenFrames` port #142, mirror view #143.
 - **Replay:** every session records video (`artifacts/video.mp4`, #135), with its start time logged so any event's
   `at` maps to a video offset. The app replays a finished session like product session replay (Amplitude,
   FullStory): the video beside the session's events, with steps, flows and failures as markers on the scrubber;
