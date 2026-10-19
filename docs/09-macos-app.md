@@ -68,15 +68,15 @@ subscription (the session goes on in Engine). It folds each entry into a value-t
 ```swift
 struct RunViewState: Equatable {
   var phase: SessionState = .queued
-  var flows: [FlowID: FlowProgress] = [:]
+  var flows: [FlowProgress] = []           // in run order, each with its steps
   mutating func apply(_ entry: SessionEntry) { … }   // pure; tested over recorded logs
 }
 
-@Observable final class RunModel {
+@MainActor @Observable final class RunModel {
   private(set) var state = RunViewState()
   private let sessions: any SessionEvents
-  func follow(_ id: SessionID) async throws {
-    for try await entry in await sessions.events(id, from: 1) { state.apply(entry) }
+  func follow(_ id: SessionID) async {       // resumes after state.lastSeq; keeps a stream error in `failure`
+    for try await entry in await sessions.events(id, from: state.lastSeq + 1) { state.apply(entry) }
   }
 }
 ```
