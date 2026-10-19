@@ -7,17 +7,21 @@ import Synchronization
 @testable import CrampetEngine
 
 /// Adapters for run sessions without Xcode or a simulator: builds that succeed at once (or fail,
-/// or wait for `builds.release()`), one booted "iPhone 17", and a driver that is `ui`.
+/// or wait for `builds.release()`), one booted "iPhone 17", and a driver that is `ui` and logs
+/// that it typed `typed`.
 final class FakePlatform: Sendable {
   let builds: FakeBuildStrategy
   let device: FakeLifecycle
   let drivers: FakeDrivers
   private let calls = CallLog()
 
-  init(ui: any UIDriver, buildFailure: CrampetError? = nil, gated: Bool = false) {
+  init(
+    ui: any UIDriver, buildFailure: CrampetError? = nil, gated: Bool = false,
+    typed: String? = nil
+  ) {
     builds = FakeBuildStrategy(failure: buildFailure, gated: gated)
     device = FakeLifecycle(log: calls)
-    drivers = FakeDrivers(ui: ui, log: calls)
+    drivers = FakeDrivers(ui: ui, log: calls, typed: typed)
   }
 
   var adapters: Engine.Adapters {
@@ -43,14 +47,23 @@ final class CallLog: Sendable {
 struct FakeDrivers: DriverLauncher {
   let ui: any UIDriver
   let log: CallLog
+  let typed: String?
 
   func build() async throws -> URL {
     log.note("buildDriver")
     return URL(filePath: "/drivers/CrampetDriver.xctestrun")
   }
 
-  func start(_ driver: URL, on device: DeviceID, log: URL) async throws -> any LaunchedDriver {
+  /// Writes `typed` to the driver's log, as XCTest logs a typed text.
+  func start(_ driver: URL, on device: DeviceID, log: URL, redacting redaction: SecretRedaction)
+    async throws -> any LaunchedDriver
+  {
     self.log.note("startDriver \(device)")
+    if let typed {
+      try FileManager.default.createDirectory(
+        at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(redaction.redacting("Type '\(typed)' into Application\n").utf8).write(to: log)
+    }
     return FakeDriver(ui: ui) { self.log.note("stopDriver") }
   }
 }

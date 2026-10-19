@@ -24,10 +24,12 @@ final class SubprocessChild: StreamingProcess {
     self.exit = exit
   }
 
-  /// Starts a child whose stdout and stderr are copied to `log`; `lines` is empty.
-  static func start(_ command: ProcessCommand, _ configuration: Configuration, log: URL?)
-    async throws -> SubprocessChild
-  {
+  /// Starts a child whose stdout and stderr are copied to `log`, redacted unless `redaction` is
+  /// empty; `lines` is empty.
+  static func start(
+    _ command: ProcessCommand, _ configuration: Configuration, log: URL?,
+    redaction: SecretRedaction
+  ) async throws -> SubprocessChild {
     let output = try log.map(FileHandle.init(truncatingForWritingTo:))
     return try await launch(command, lines: AsyncThrowingStream { $0.finish() }) {
       pending, spawned in
@@ -37,11 +39,16 @@ final class SubprocessChild: StreamingProcess {
       ) { execution in
         spawned(execution.processIdentifier.value)
         await execution.forwarding(pending) {
+          var redacting = redaction.isEmpty ? nil : RedactingLog(redaction)
           do {
             for try await buffer in execution.standardOutput {
-              buffer.withUnsafeBytes { bytes in try? output?.write(contentsOf: Data(bytes)) }
+              buffer.withUnsafeBytes { bytes in
+                let data = redacting?.write(bytes) ?? Data(bytes)
+                try? output?.write(contentsOf: data)
+              }
             }
           } catch {}
+          if let rest = redacting?.finish() { try? output?.write(contentsOf: rest) }
         }
       }.terminationStatus
     }

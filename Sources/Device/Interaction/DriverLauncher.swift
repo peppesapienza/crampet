@@ -7,9 +7,11 @@ public protocol DriverLauncher: Sendable {
   /// Builds the driver unless it's up to date; returns what `start` launches.
   func build() async throws -> URL
 
-  /// Starts the driver built at `driver` on `device`, writing its output to `log`; returns once
-  /// it answers.
-  func start(_ driver: URL, on device: DeviceID, log: URL) async throws -> any LaunchedDriver
+  /// Starts the driver built at `driver` on `device`, writing its output to `log` with
+  /// `redaction`'s secrets shown as `${secrets.NAME}` (XCTest logs what it types); returns once it
+  /// answers.
+  func start(_ driver: URL, on device: DeviceID, log: URL, redacting redaction: SecretRedaction)
+    async throws -> any LaunchedDriver
 }
 
 /// A driver started on a device.

@@ -24,6 +24,8 @@ struct RunPipeline: Sendable {
   let device: DeviceSpec
   let appID: String
   let variables: Variables
+  /// The run's secrets, which the driver's log hides as the session's events do (D43).
+  let redaction: SecretRedaction
   let engine: Engine
   let runs: any RunRepository
   let session: RunSession
@@ -69,7 +71,7 @@ struct RunPipeline: Sendable {
     let id = info.id
     try await lifecycle.install(build.artifact, on: id)
     let log = session.folder.artifacts.appending(path: "driver.log")
-    let driver = try await drivers.start(driverBuild, on: id, log: log)
+    let driver = try await drivers.start(driverBuild, on: id, log: log, redacting: redaction)
     started = driver
     try await record(.artifactCreated(path: "driver.log"))
 

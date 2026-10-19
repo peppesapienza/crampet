@@ -23,10 +23,10 @@ public struct XCUITestDriverLauncher: DriverLauncher {
     return try await DriverBuild(sourceRoot: sources.root, cacheRoot: cacheRoot).build().xctestrun
   }
 
-  public func start(_ driver: URL, on device: DeviceID, log: URL) async throws
-    -> any LaunchedDriver
-  {
-    let process = DriverProcess(xctestrun: driver, device: device, log: log)
+  public func start(
+    _ driver: URL, on device: DeviceID, log: URL, redacting redaction: SecretRedaction
+  ) async throws -> any LaunchedDriver {
+    let process = DriverProcess(xctestrun: driver, device: device, log: log, redacting: redaction)
     do {
       return Launched(process: process, ui: XCUITestUIDriver(client: try await process.start()))
     } catch {

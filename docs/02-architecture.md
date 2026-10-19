@@ -346,6 +346,9 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
 - **Redaction (D43, boundary 7).** `LoggedEvent` is `Codable & Sendable` with `redactingSecrets(_:) -> Self`. The log
   is opened with the session's secret values (`EventLog(at:redacting:)`) and redacts every event before encoding it,
   so `${secrets.NAME}` is all that reaches the file. The event decides which of its strings are free text.
+  The driver's output, `artifacts/driver.log`, is redacted with the same values line by line as it's written
+  (`ProcessRunning.start(_:output:redacting:)`): XCTest logs every text it types (`Type '…' into Application`), and
+  CI uploads the session's folder (#128).
 - **Crashes.** A line is written in one call. A crash can leave a torn last line, without its newline:
   `EventLog.entries(at:from:)` skips it, and opening the log again cuts it off and numbers on from the last whole line.
   A failed write is truncated away, so a later append never follows a partial line. Lines aren't synced one by one (a

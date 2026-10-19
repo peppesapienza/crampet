@@ -54,7 +54,9 @@ final class FakeClaude: ProcessRunning {
     return ProcessOutput(command: command, exitCode: 0, stdout: Data(status.utf8), stderr: Data())
   }
 
-  func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess {
+  func start(_ command: ProcessCommand, output: URL?, redacting redaction: SecretRedaction)
+    async throws -> any RunningProcess
+  {
     throw CrampetError(code: .unsupported, message: "FakeClaude only streams")
   }
 

@@ -47,7 +47,9 @@ final class FakeProcessRunner: ProcessRunning {
     return output
   }
 
-  func start(_ command: ProcessCommand, output: URL?) throws -> any RunningProcess {
+  func start(_ command: ProcessCommand, output: URL?, redacting redaction: SecretRedaction) throws
+    -> any RunningProcess
+  {
     recorded.withLock { $0.append(command) }
     guard let starter else { throw CrampetError(code: .unsupported, message: "no starter") }
     return try starter(command, output)

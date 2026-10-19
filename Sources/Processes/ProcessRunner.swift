@@ -56,8 +56,11 @@ public struct ProcessRunner: ProcessRunning {
     return output
   }
 
-  public func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess {
-    try await SubprocessChild.start(command, configuration(for: command), log: output)
+  public func start(_ command: ProcessCommand, output: URL?, redacting redaction: SecretRedaction)
+    async throws -> any RunningProcess
+  {
+    try await SubprocessChild.start(
+      command, configuration(for: command), log: output, redaction: redaction)
   }
 
   public func startStreaming(_ command: ProcessCommand, errorOutput: URL?) async throws

@@ -24,6 +24,8 @@ public actor DriverProcess {
   public nonisolated let xctestrun: URL
   public nonisolated let device: DeviceID
   public nonisolated let log: URL
+  /// What the log hides: XCTest logs every text it types, secrets included (boundary 7).
+  private let redaction: SecretRedaction
   public nonisolated let startTimeout: Duration
   private let runner: any ProcessRunning
   private let pollInterval: Duration
@@ -44,6 +46,7 @@ public actor DriverProcess {
     xctestrun: URL,
     device: DeviceID,
     log: URL,
+    redacting redaction: SecretRedaction = .none,
     runner: some ProcessRunning = ProcessRunner(),
     startTimeout: Duration = .seconds(60),
     pollInterval: Duration = .milliseconds(250)
@@ -51,6 +54,7 @@ public actor DriverProcess {
     self.xctestrun = xctestrun
     self.device = device
     self.log = log
+    self.redaction = redaction
     self.runner = runner
     self.startTimeout = startTimeout
     self.pollInterval = pollInterval
@@ -129,7 +133,7 @@ public actor DriverProcess {
     )
     try FileManager.default.createDirectory(
       at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let child = try await runner.start(command, output: log)
+    let child = try await runner.start(command, output: log, redacting: redaction)
     self.child = child
     // Watches for the exit for as long as the child lives, past this start.
     Task { [weak self] in
