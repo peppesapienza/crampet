@@ -107,9 +107,13 @@ Device context.
   - Before any input the driver checks, in one app snapshot, that nothing but the target and its content is at its
     centre (XCTest's `isHittable` misses some overlays), then that no system alert is showing; otherwise
     `TARGET_NOT_HITTABLE` naming what covers it. The accessibility tree has no z-order (SwiftUI orders it by position),
-    so *any* other leaf there counts as covering the target, even one that's actually drawn behind it: a false
-    refusal is recoverable, a wrong-target tap isn't. It keeps refusing until `timeoutMs`, so a short-lived overlay
-    (a toast) is simply waited out.
+    so *any* other leaf or control there counts as covering the target, even one that's actually drawn behind it: a
+    false refusal is recoverable, a wrong-target tap isn't. The target's content is what the tree puts under it, not
+    whatever fits in its frame (a tab's icon fits in a list row, #126), and a navigation bar, tab bar or toolbar covers
+    its whole frame. It keeps refusing until `timeoutMs`, so a short-lived overlay (a toast) is simply waited out.
+  - A target whose centre is under the bars at the screen's top or bottom edge, or off screen, is scrolled clear
+    first (D56): the driver drags its scroll view just far enough, holding at the end so the content doesn't coast,
+    at most four times. Any other cover is waited out as above.
   - XCTest failures never pass silently: a failure XCTest records (e.g. tapping an element that vanished) comes
     back as `XCTEST_EXCEPTION` (`NOT_FOCUSED` when it's about focus).
 - `timeoutMs` bounds resolution and waiting. XCTest's own wait for the app to go idle after an input is not

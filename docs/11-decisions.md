@@ -80,6 +80,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D51 | Run sessions | [Runs and projects](decisions/runs-and-projects.md) |
 | D52 | How plan edits arrive through `reply` | [Agents](decisions/agents.md) |
 | D53 | A software keyboard iOS minimizes after typing | [Device](decisions/device.md) |
+| D56 | A target under the screen's bars | [Device](decisions/device.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

@@ -53,18 +53,22 @@ struct ActionPerformer {
 
   /// Finds exactly one element for `query` and waits (until `deadline`) for it to be actionable:
   /// uncovered, then hittable for the element API, or not hittable but allowed the coordinate
-  /// fallback.
+  /// fallback. A target whose centre is under the screen's bars or off screen is scrolled clear
+  /// first (D56); any other cover is waited out.
   private func resolve(
     _ query: ElementQuery, expectedFrame: Rect?, payload: ActPayload, in app: XCUIApplication,
     deadline: ContinuousClock.Instant
   ) async throws(DriverError) -> Target {
-    let elements = try XCUIQuerySpec(query).elements(in: app)
+    let spec = try XCUIQuerySpec(query)
+    let elements = spec.elements(in: app)
     var lastError = DriverError(code: .targetNotFound, message: "No element matches \(query)")
+    var scrolls = 0
 
     while true {
       if let (element, matches) = try elements.single(at: query.index, for: query) {
         let frame = element.frame
-        if let expectedFrame,
+        // Only the host's snapshot can have moved it: after our own scroll it's meant to.
+        if scrolls == 0, let expectedFrame,
           frame.center.distance(to: expectedFrame.cgCenter) > payload.maxFrameDrift
         {
           throw DriverError(
@@ -75,18 +79,27 @@ struct ActionPerformer {
         // XCTest's `isHittable` misses some overlays (a sibling view drawn on top), so our own
         // check runs before every input, whichever path performs it.
         let hittable = element.isHittable
-        if !hittable, !payload.allowCoordinateFallback {
-          lastError = DriverError(
-            code: .targetNotHittable, message: "Element is not hittable",
-            hint: "Allow the coordinate fallback, or retry after the UI settles")
-        } else if let occluder = app.occluder(of: frame) {
-          lastError = DriverError(
-            code: .targetNotHittable, message: "Element is covered by \(occluder)",
-            hint: "An overlay or system sheet may be showing; retry after it's gone")
-        } else {
+        let cover: DriverError? =
+          if !hittable, !payload.allowCoordinateFallback {
+            DriverError(
+              code: .targetNotHittable, message: "Element is not hittable",
+              hint: "Allow the coordinate fallback, or retry after the UI settles")
+          } else if let occluder = app.occluder(of: frame) {
+            DriverError(
+              code: .targetNotHittable, message: "Element is covered by \(occluder)",
+              hint: "An overlay or system sheet may be showing; retry after it's gone")
+          } else {
+            nil
+          }
+        guard let cover else {
           return Target(
             element: element, frame: frame, matches: matches,
             method: hittable ? .element : .coordinateAtResolvedFrame)
+        }
+        lastError = cover
+        if scrolls < 4, try app.scrollClear(frame, spec: spec) {
+          scrolls += 1
+          continue
         }
       }
       if clock.now >= deadline { throw lastError }
@@ -364,19 +377,70 @@ extension XCUIApplication {
       .max(by: { area($0.frame) < area($1.frame) })?.element
   }
 
+  /// Drags the scroll view holding the element at `frame` just far enough to bring it between
+  /// the bars at the screen's top and bottom edges (navigation bar, tab bar, toolbar), when its
+  /// centre is under one of them or off screen; returns whether it dragged. The drag holds at its
+  /// end, so the content doesn't coast on (D56).
+  fileprivate func scrollClear(_ frame: CGRect, spec: XCUIQuerySpec) throws(DriverError) -> Bool {
+    let margin: CGFloat = 8
+    guard let clear = clearBand(for: frame), !(clear.minY...clear.maxY).contains(frame.midY),
+      let container = scrollContainer(for: spec)
+    else { return false }
+    // Positive: the content moves up.
+    let shift =
+      if frame.midY > clear.maxY {
+        frame.maxY - (clear.maxY - margin)
+      } else {
+        -((clear.minY + margin) - frame.minY)
+      }
+    let area = container.frame.intersection(clear).insetBy(dx: 0, dy: 20)
+    guard !area.isNull, area.height > 0 else { return false }
+    // Past touch slop, the content tracks the finger (12 pt covers the slop).
+    let distance = min(abs(shift) + 12, area.height)
+    let (from, to) =
+      shift > 0
+      ? (CGPoint(x: area.midX, y: area.maxY), CGPoint(x: area.midX, y: area.maxY - distance))
+      : (CGPoint(x: area.midX, y: area.minY), CGPoint(x: area.midX, y: area.minY + distance))
+    try catching {
+      coordinate(at: from).press(
+        forDuration: 0.05, thenDragTo: coordinate(at: to), withVelocity: .slow,
+        thenHoldForDuration: 0.3)
+    }
+    return true
+  }
+
+  /// The part of the screen between the bars at its top and bottom edges; `nil` when the target
+  /// at `target` is in one of them (a tab's button), or the screen can't be read.
+  private func clearBand(for target: CGRect) -> CGRect? {
+    let screen = frame
+    guard let root = try? snapshot() else { return nil }
+    let bars = root.bars(on: screen)
+    guard !bars.contains(where: { $0.holds(target) }) else { return nil }
+    let top = bars.map(\.frame).filter { $0.midY < screen.midY }.map(\.maxY).max() ?? screen.minY
+    let bottom =
+      bars.map(\.frame).filter { $0.midY >= screen.midY }.map(\.minY).min() ?? screen.maxY
+    return CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
+  }
+
   /// `nil` when nothing but the element (and its content) is at its centre; otherwise what is: a
-  /// toast, sheet or system alert over it, or nothing when the snapshot doesn't show it (a system
-  /// sheet such as "Save Password?" can hide the whole app). No input may land on something else.
+  /// toast, sheet, tab bar or system alert over it, or nothing when the snapshot doesn't show it (a
+  /// system sheet such as "Save Password?" can hide the whole app). No input may land on something
+  /// else.
   ///
   /// The tree can't say which of two overlapping elements is drawn on top (SwiftUI orders it by
   /// position, not z-order), so any other element there counts as covering the target: a false
-  /// refusal is recoverable, a wrong tap isn't. One app snapshot per call; SpringBoard is queried
-  /// only once the app itself looks clear.
+  /// refusal is recoverable, a wrong tap isn't. Its content is what the tree puts under it, not
+  /// what fits in its frame: a tab's icon fits in a list row scrolled under the tab bar (#126).
+  /// One app snapshot per call; SpringBoard is queried only once the app itself looks clear.
   fileprivate func occluder(of frame: CGRect) -> String? {
     guard let root = try? snapshot() else { return "an unreadable snapshot" }
     let solids = root.solidElements(at: frame.center, target: frame)
     if solids.isEmpty { return "nothing visible (the app may be hidden by a system sheet)" }
-    if let other = solids.first(where: { !frame.insetBy(dx: -1, dy: -1).contains($0.frame) }) {
+    // A bar takes touches anywhere in its frame, not only on its buttons.
+    let bar = root.bars(on: self.frame).first {
+      $0.frame.contains(frame.center) && !$0.holds(frame)
+    }
+    if let other = bar ?? solids.first(where: { !$0.isTarget })?.element {
       return
         "\(other.elementType.wireType) id=\(other.identifier) label=\(other.label) \(Rect(other.frame))"
     }
@@ -416,26 +480,55 @@ extension XCUIElement {
 
 @MainActor
 extension XCUIElementSnapshot {
-  /// The elements that would take a touch at `point` (the centre of `target`), in tree order:
-  /// leaves, and the target itself. Other containers are transparent wherever none of their
-  /// children are (SwiftUI lays full-screen toolbar hosts over the app), and so are anonymous
-  /// elements (`other`/`group` without identifier or label).
-  fileprivate func solidElements(at point: CGPoint, target: CGRect) -> [any XCUIElementSnapshot] {
+  /// The elements that would take a touch at `point` (the centre of `target`), in tree order, and
+  /// whether each is the target or inside it: the outermost element with the target's frame and
+  /// everything under it. Leaves are solid, and so are controls (a tab's button takes a touch
+  /// anywhere in its frame) unless they hold the target. Other containers are transparent wherever
+  /// none of their children are (SwiftUI lays full-screen toolbar hosts over the app), and so are
+  /// anonymous elements (`other`/`group` without identifier or label).
+  fileprivate func solidElements(at point: CGPoint, target: CGRect, inTarget: Bool = false)
+    -> [(element: any XCUIElementSnapshot, isTarget: Bool)]
+  {
     guard frame.contains(point) else { return [] }
-    let inside = children.flatMap { $0.solidElements(at: point, target: target) }
-    guard children.isEmpty || frame.isAlmostEqual(to: target) else { return inside }
+    let isTarget = inTarget || frame.isAlmostEqual(to: target)
+    let inside = children.flatMap {
+      $0.solidElements(at: point, target: target, inTarget: isTarget)
+    }
+    let solid =
+      children.isEmpty || frame.isAlmostEqual(to: target)
+      || (elementType.isControl && !inside.contains { $0.isTarget })
+    guard solid else { return inside }
     switch elementType {
     case .application, .window: return inside
     case .other, .group:
-      return identifier.isEmpty && label.isEmpty ? inside : [self] + inside
-    default: return [self] + inside
+      return identifier.isEmpty && label.isEmpty ? inside : [(self, isTarget)] + inside
+    default: return [(self, isTarget)] + inside
     }
+  }
+
+  /// The navigation bars, tab bars and toolbars on `screen`, in tree order: those under a third of
+  /// its height, as SwiftUI also hosts toolbars in full-screen elements.
+  fileprivate func bars(on screen: CGRect) -> [any XCUIElementSnapshot] {
+    let isBar =
+      [.navigationBar, .tabBar, .toolbar].contains(elementType) && frame.height < screen.height / 3
+    return (isBar ? [self] : []) + children.flatMap { $0.bars(on: screen) }
+  }
+
+  /// Whether the element at `target` is this one or under it.
+  fileprivate func holds(_ target: CGRect) -> Bool {
+    frame.isAlmostEqual(to: target) || children.contains { $0.holds(target) }
   }
 
   /// Leaves with a label or identifier, in tree order.
   fileprivate var namedLeaves: [any XCUIElementSnapshot] {
     guard children.isEmpty else { return children.flatMap(\.namedLeaves) }
     return label.isEmpty && identifier.isEmpty ? [] : [self]
+  }
+}
+
+extension XCUIElement.ElementType {
+  fileprivate var isControl: Bool {
+    [.button, .tab, .link, .switch, .toggle].contains(self)
   }
 }
 

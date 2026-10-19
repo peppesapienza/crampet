@@ -175,6 +175,49 @@ extension E2E {
       }
     }
 
+    /// A row whose centre is under the tab bar (#126, D56): the tap scrolls it clear and opens it,
+    /// rather than landing on the "Pay" tab over it, which would scroll the list back to the top.
+    @Test(.timeLimit(.minutes(30)))
+    func tapScrollsATargetClearOfTheTabBar() async throws {
+      try await withFixture(arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]) {
+        driver in
+        try await driver.act(.tap, on: .label("Pay", type: "button"))
+        _ = try await driver.waitFor(identifier: "tab.pay")
+
+        let row = Target.label("Single-use card", type: "button")
+        try await driver.act(.scrollIntoView, on: row, timeout: .seconds(20))
+
+        // Park the row's centre on the tab bar with slow swipes (they barely coast).
+        var parked = false
+        for _ in 0..<10 where !parked {
+          let screen = try await driver.snapshot(of: E2E.appID, generation: 1)
+          let bar = try #require(screen.root.preOrder.first { $0.role == .tabBar }).frame
+          let node = try #require(
+            screen.root.preOrder.first {
+              $0.nativeType == "button" && $0.label == "Single-use card"
+            })
+          let shift = node.frame.center.y - bar.center.y
+          parked = abs(shift) < bar.height / 4
+          if !parked {
+            let (x, from) = (screen.screen.width / 2, screen.screen.height / 2)
+            try await driver.swipe(
+              from: Point(x: x, y: from), to: Point(x: x, y: from - shift),
+              duration: .milliseconds(Int(abs(shift) * 10)))
+          }
+        }
+        try #require(parked, "Couldn't park the row under the tab bar")
+
+        let outcome = try await driver.act(.tap, on: row, timeout: .seconds(10))
+        #expect(outcome.method == .element)
+        let opened = try await waitUntil(within: .seconds(5)) {
+          let screen = try await driver.snapshot(of: E2E.appID, generation: 2)
+          return screen.node(identifier: "suc.generate") != nil
+            || screen.root.preOrder.contains { $0.label == "Got it" }
+        }
+        #expect(opened, "The card screen didn't open")
+      }
+    }
+
     /// `alert` and `handleAlert` on a system prompt: iOS's "Save Password?" sheet after signing in,
     /// which the system presents inside the app's tree. A fresh install makes iOS offer it.
     /// SpringBoard alerts: `springBoardAlert`; the app's own alerts: `DeviceIOSE2ETests`.
