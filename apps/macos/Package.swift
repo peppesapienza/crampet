@@ -27,6 +27,7 @@ let package = Package(
       dependencies: [
         .product(name: "CrampetEngine", package: "Crampet"),
         .product(name: "CrampetPrimitives", package: "Crampet"),
+        .product(name: "CrampetProjects", package: "Crampet"),
       ],
       path: "Sources/Workspace"
     ),
