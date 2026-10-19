@@ -74,6 +74,61 @@ extension E2E {
       #expect(!FileManager.default.fileExists(atPath: "-"))
     }
 
+    /// `inputText` without a selector types into the field that has keyboard focus (#130): the
+    /// snapshot marks it `focused`.
+    @Test(.timeLimit(.minutes(30)))
+    func typesIntoTheFocusedField() async throws {
+      let flow = try Flow(
+        yaml: """
+          crampet: 0
+          id: auth.focused-field
+          name: Type into the focused field
+          intent: Tap the email field, then type without a selector
+          preconditions:
+            launchApp:
+              clearState: true
+              arguments: ["-crampetTestMode", "-crampetDisableAnimations"]
+          steps:
+            - id: s1
+              intent: Open the sign-in screen
+              tapOn:
+                selector: { id: "welcome.signIn" }
+            - id: s2
+              intent: Focus the email field
+              tapOn:
+                selector: { id: "signIn.email" }
+            - id: s3
+              intent: Type the email into the focused field
+              inputText:
+                text: "ada@example.com"
+            - id: s4
+              intent: The email field holds it
+              assertText:
+                selector: { id: "signIn.email" }
+                equals: "ada@example.com"
+          """,
+        source: "focused-field.flow.yaml")
+
+      let processes = ProcessRunner()
+      let lifecycle = SimctlLifecycle(runner: processes)
+      let device = try await lifecycle.boot(E2E.device).id
+      let product = try await E2E.driverBuild(runner: processes).build()
+      let app = try await E2E.fixtureApp(runner: processes)
+      try await lifecycle.install(app, on: device)
+      let process = E2E.driverProcess(
+        product, device: device, log: "driver-runner-focus.log", runner: processes)
+      let driver = XCUITestUIDriver(client: try await process.start())
+      defer { await process.stop() }
+
+      let runner = Runner(
+        app: AppUnderTest(appID: E2E.appID, build: app), device: device,
+        lifecycle: lifecycle, flows: OneFlow(flow))
+      let session = DeviceSession(appID: E2E.appID, driver: driver)
+      let result = try await runner.run(flow, on: session, variables: Self.variables)
+      if let divergence = result.divergence { print("  ✗ \(divergence.path): \(divergence.error)") }
+      #expect(result.status == .passed)
+    }
+
     static let variables = Variables(
       values: ["TEST_USER_EMAIL": "qa@example.com"], runID: "e2e", timestamp: "e2e", platform: .ios
     ) { name in

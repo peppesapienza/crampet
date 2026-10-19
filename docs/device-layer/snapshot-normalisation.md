@@ -21,7 +21,7 @@ scroll view and at least half its length.
 | `value` | `value` | `text` for editable fields, `checked` state for toggles |
 | `placeholder` | `placeholderValue` | `hint` |
 | `frame` | `frame` (points) | `bounds` (px → dp using density) |
-| `traits` | enabled, selected, hasFocus, (hittable computed host-side) | enabled, selected, focused, clickable, scrollable, checked |
+| `traits` | enabled, selected, keyboard focus (`hasKeyboardFocus`), (hittable computed host-side) | enabled, selected, focused, clickable, scrollable, checked |
 
 **Role vocabulary** (2026-10-03): roles are the shared language of the agent view, flow selectors and the app, the
 same on every platform. A native type gets its own role only when it *behaves* differently, and position comes from

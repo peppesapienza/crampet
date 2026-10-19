@@ -57,7 +57,7 @@ extension RawSnapshot.Node {
       frame: Rect(snapshot.frame),
       isEnabled: snapshot.isEnabled,
       isSelected: snapshot.isSelected,
-      hasFocus: snapshot.hasFocus,
+      hasFocus: snapshot.hasKeyboardFocus,
       children: children
     )
   }
@@ -68,6 +68,20 @@ extension RawSnapshot.Node {
     case let number as NSNumber: number.stringValue
     default: nil
     }
+  }
+}
+
+@MainActor
+extension XCUIElementSnapshot {
+  /// `hasFocus` is the tvOS focus engine's, never set for an iOS field, and
+  /// `dictionaryRepresentation` doesn't carry keyboard focus (#130). The snapshot object has the
+  /// undocumented `hasKeyboardFocus` attribute, as `XCUIElement` does: only read (D4), and free,
+  /// where a `hasKeyboardFocus == true` query costs 10–100 ms per snapshot (measured, iOS 27).
+  fileprivate var hasKeyboardFocus: Bool {
+    guard let object = self as? NSObject,
+      object.responds(to: NSSelectorFromString("hasKeyboardFocus"))
+    else { return false }
+    return object.value(forKey: "hasKeyboardFocus") as? Bool == true
   }
 }
 
