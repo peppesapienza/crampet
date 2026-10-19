@@ -20,7 +20,8 @@ let package = Package(
   targets: [
     .target(
       name: "CrampetDesignSystem",
-      path: "Sources/DesignSystem"
+      path: "Sources/DesignSystem",
+      resources: [.process("Resources")]
     ),
     .target(
       name: "CrampetWorkspace",
