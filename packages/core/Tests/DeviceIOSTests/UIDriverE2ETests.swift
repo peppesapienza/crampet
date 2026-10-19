@@ -380,27 +380,15 @@ extension E2E {
     typealias Target = ElementTarget
     typealias Query = CrampetDevice.ElementQuery
 
-    /// Boots the device, applies `settings`, installs (first uninstalling with `reinstall`) and
-    /// launches the fixture app, starts the driver, waits for the foreground, and runs `body`.
+    /// `E2E.withFixture`, through the `UIDriver` port.
     func withFixture(
       arguments: [String], reinstall: Bool = false, settings: DeviceSettings? = nil,
       test: String = #function, _ body: (XCUITestUIDriver) async throws -> Void
     ) async throws {
-      let runner = ProcessRunner()
-      let lifecycle = SimctlLifecycle(runner: runner)
-      let device = try await lifecycle.boot(E2E.device).id
-      if let settings { try await lifecycle.prepare(device, settings: settings) }
-      let product = try await E2E.driverBuild(runner: runner).build()
-      if reinstall { try? await lifecycle.uninstall(E2E.appID, on: device) }
-      try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
-      try await lifecycle.launch(E2E.appID, on: device, arguments: arguments, environment: [:])
-
-      let log = "driver-\(test.prefix { $0 != "(" }).log"
-      try await E2E.driverProcess(product, device: device, log: log, runner: runner).run {
-        client in
-        let driver = XCUITestUIDriver(client: client)
-        #expect(try await driver.waitForState(.foreground, of: E2E.appID))
-        try await body(driver)
+      try await E2E.withFixture(
+        arguments: arguments, reinstall: reinstall, settings: settings, test: test
+      ) { client, _ in
+        try await body(XCUITestUIDriver(client: client))
       }
     }
   }

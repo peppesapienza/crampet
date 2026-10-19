@@ -1,4 +1,5 @@
 import CrampetDevice
+import CrampetDriver
 import CrampetProcesses
 import CrampetProjects
 import Foundation
@@ -63,6 +64,47 @@ extension E2E {
     DriverProcess(
       xctestrun: product.xctestrun, device: device, log: output.appending(path: log),
       runner: runner)
+  }
+}
+
+extension E2E {
+  /// Boots the device, applies `settings`, installs (first uninstalling with `reinstall`) and
+  /// launches the fixture app, starts the driver, waits for the foreground, and runs `body`.
+  static func withFixture(
+    arguments: [String], reinstall: Bool = false, settings: DeviceSettings? = nil,
+    test: String = #function, _ body: (DriverClient, DeviceID) async throws -> Void
+  ) async throws {
+    let runner = ProcessRunner()
+    let lifecycle = SimctlLifecycle(runner: runner)
+    let device = try await lifecycle.boot(E2E.device).id
+    if let settings { try await lifecycle.prepare(device, settings: settings) }
+    let product = try await E2E.driverBuild(runner: runner).build()
+    if reinstall { try? await lifecycle.uninstall(E2E.appID, on: device) }
+    try await lifecycle.install(E2E.fixtureApp(runner: runner), on: device)
+    try await lifecycle.launch(E2E.appID, on: device, arguments: arguments, environment: [:])
+
+    let log = "driver-\(test.prefix { $0 != "(" }).log"
+    try await E2E.driverProcess(product, device: device, log: log, runner: runner).run {
+      client in
+      let foreground = try await waitUntil(within: .seconds(10)) {
+        try await client.send(.appState, AppPayload(appId: E2E.appID)).state == .foreground
+      }
+      #expect(foreground, "the fixture app didn't reach the foreground")
+      try await body(client, device)
+    }
+  }
+}
+
+extension DriverClient {
+  /// Acts on the fixture app's element matching `query`.
+  func act(
+    _ action: ActPayload.Action, on query: CrampetDriver.ElementQuery, timeoutMs: Int = 5000
+  ) async throws {
+    _ = try await send(
+      .act,
+      ActPayload(
+        appId: E2E.appID, target: .element(query: query, expectedFrame: nil),
+        action: action, timeoutMs: timeoutMs))
   }
 }
 
