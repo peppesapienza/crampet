@@ -1,0 +1,229 @@
+{"seq":1,"at":"2026-10-17T10:23:02Z","event":{"stateChanged":{"state":"queued"}}}
+{"seq":2,"at":"2026-10-17T10:23:02Z","event":{"stateChanged":{"state":"building"}}}
+{"seq":3,"at":"2026-10-17T10:23:04Z","event":{"stateChanged":{"state":"preparingDevice"}}}
+{"seq":4,"at":"2026-10-17T10:23:17Z","event":{"artifactCreated":{"path":"driver.log"}}}
+{"seq":5,"at":"2026-10-17T10:23:17Z","event":{"runStarted":{"flows":[{"id":"auth.otp","text":"crampet: 0\nid: auth.otp\nname: Sign in with a one-time code\nintent: Sign in without the test-mode bypass, get the one-time code wrong once, then right\ntags: [auth]\npreconditions:\n  launchApp:\n    clearState: true\n    arguments: [\"-crampetDisableAnimations\"]\nsteps:\n  - id: s1\n    intent: Open the sign-in screen\n    tapOn:\n      selector: { id: \"welcome.signIn\" }\n  - id: s2\n    intent: Enter the test user's email\n    inputText:\n      selector: { id: \"signIn.email\" }\n      text: \"${vars.TEST_USER_EMAIL}\"\n  - id: s3\n    intent: Enter the test user's password\n    inputText:\n      selector: { id: \"signIn.password\" }\n      text: \"${secrets.TEST_USER_PASSWORD}\"\n  - id: s4\n    intent: Submit the sign-in form\n    tapOn:\n      selector: { role: button, label: \"Continue\" }\n  - id: s5\n    intent: Enter a wrong one-time code\n    inputText:\n      selector: { id: \"otp.code\" }\n      text: \"000000\"\n  - id: s6\n    intent: Hide the number pad, which has no return key\n    hideKeyboard: {}\n  - id: s7\n    intent: Submit the wrong code\n    tapOn:\n      selector: { id: \"otp.verify\" }\n  - id: s8\n    intent: The wrong code is refused\n    assertText:\n      selector: { id: \"otp.error\" }\n      equals: \"Invalid code\"\n    locked: true\n  - id: s9\n    intent: Replace it with the right code\n    inputText:\n      selector: { id: \"otp.code\" }\n      text: \"123456\"\n  - id: s10\n    intent: Submit the right code\n    tapOn:\n      selector: { id: \"otp.verify\" }\n  - id: s11\n    intent: Home greets the signed-in user\n    assertVisible:\n      selector: { id: \"home.greeting\" }\n    locked: true\n"},{"id":"auth.sign-in","text":"crampet: 0\nid: auth.sign-in\nname: Sign in\nintent: Sign in with the test user from a fresh install and land on the Home tab\ntags: [auth]\npreconditions:\n  launchApp:\n    clearState: true\n    arguments: [\"-crampetTestMode\", \"-crampetDisableAnimations\"]\nsteps:\n  - id: s1\n    intent: Open the sign-in screen\n    tapOn:\n      selector: { id: \"welcome.signIn\" }\n      fallbacks: [{ role: button, label: \"Sign in\" }]\n  - id: s2\n    intent: Enter the test user's email\n    inputText:\n      selector: { id: \"signIn.email\" }\n      text: \"${vars.TEST_USER_EMAIL}\"\n  - id: s3\n    intent: Enter the test user's password in the secure field\n    inputText:\n      selector: { id: \"signIn.password\" }\n      text: \"${secrets.TEST_USER_PASSWORD}\"\n  - id: s4\n    intent: Submit the sign-in form\n    tapOn:\n      selector: { role: button, label: \"Continue\" }\n    note: \"Grade B: the Continue button has no accessibilityIdentifier yet\"\n  - id: s5\n    intent: Home greets the signed-in user\n    assertVisible:\n      selector: { id: \"home.greeting\" }\n    locked: true\n"},{"id":"auth.sign-in-open-settings","text":"crampet: 0\nid: auth.sign-in-open-settings\nname: Sign in and open Settings\nintent: Sign in with the test user, then open the Settings tab\ntags: [smoke, auth]\npreconditions:\n  launchApp:\n    clearState: true\n    arguments: [\"-crampetTestMode\", \"-crampetDisableAnimations\"]\nsteps:\n  - id: s1\n    intent: Open the sign-in screen\n    tapOn:\n      selector: { id: \"welcome.signIn\" }\n      fallbacks: [{ role: button, label: \"Sign in\" }]\n  - id: s2\n    intent: Enter the test user's email\n    inputText:\n      selector: { id: \"signIn.email\" }\n      text: \"${vars.TEST_USER_EMAIL}\"\n  - id: s3\n    intent: Enter the test user's password\n    inputText:\n      selector: { id: \"signIn.password\" }\n      text: \"${secrets.TEST_USER_PASSWORD}\"\n  - id: s4\n    intent: Submit the sign-in form\n    tapOn:\n      selector: { role: button, label: \"Continue\" }\n    note: \"Grade B: the Continue button has no accessibilityIdentifier yet\"\n  - id: s5\n    intent: Open the Settings tab\n    tapOn:\n      selector: { role: tab, label: \"Settings\" }\n    note: \"A tab-bar item's identifier is its SF Symbol's name (gear); tab.settings is on the tab's content\"\n  - id: s6\n    intent: Settings is shown for the signed-in user\n    assertVisible:\n      selector: { id: \"settings.signOut\" }\n    locked: true\n"},{"id":"home.details-sheet","text":"crampet: 0\nid: home.details-sheet\nname: Open and close the details sheet\nintent: Open the account details sheet from Home, close it, and check it stays closed after a relaunch\ntags: [home]\npreconditions:\n  launchApp:\n    clearState: true\n    arguments: [\"-crampetSkipLogin\", \"-crampetDisableAnimations\"]\nsteps:\n  - id: s1\n    intent: Open the details sheet\n    tapOn:\n      selector: { role: button, label: \"Show details\" }\n    note: \"Grade B: the Show details button has no accessibilityIdentifier\"\n  - id: s2\n    intent: The sheet shows the account's standing\n    assertText:\n      selector: { role: staticText, label: { contains: \"Your account\" } }\n      contains: \"good standing\"\n  - id: s3\n    intent: Close the sheet\n    tapOn:\n      selector: { id: \"details.close\" }\n  - id: s4\n    intent: The sheet is gone\n    assertNotVisible:\n      selector: { id: \"details.close\" }\n    locked: true\n  - id: s5\n    intent: Relaunch the app, still signed in\n    launchApp:\n      arguments: [\"-crampetSkipLogin\", \"-crampetDisableAnimations\"]\n  - id: s6\n    intent: Home shows without the sheet\n    assertText:\n      selector: { id: \"home.greeting\" }\n      equals: \"Welcome back\"\n  - id: s7\n    intent: The sheet didn't come back\n    assertNotVisible:\n      selector: { id: \"details.close\" }\n"},{"id":"pay.delete-card","text":"crampet: 0\nid: pay.delete-card\nname: Delete a single-use card\nintent: Generate a single-use card, back out of deleting it once, then delete it\ntags: [pay]\nsteps:\n  - id: s1\n    intent: Have generated a card before, and be on the Pay list\n    runFlow:\n      ref: pay.single-use-card\n  - id: s2\n    intent: Open the single-use card screen again (no explainer the second time)\n    tapOn:\n      selector: { role: button, label: \"Single-use card\" }\n  - id: s3\n    intent: Generate a card\n    tapOn:\n      selector: { id: \"suc.generate\" }\n  - id: s4\n    intent: Ask to delete the card\n    tapOn:\n      selector: { id: \"suc.delete\" }\n    timeoutMs: 5000\n  - id: s5\n    intent: Cancel deleting the card in the alert\n    handleAlert:\n      action: dismiss\n  - id: s6\n    intent: The card is still there\n    assertVisible:\n      selector: { id: \"suc.cardNumber\" }\n  - id: s7\n    intent: Ask to delete the card again\n    tapOn:\n      selector: { id: \"suc.delete\" }\n  - id: s8\n    intent: Confirm deleting the card in the alert\n    handleAlert:\n      action: tap\n      button: \"Delete\"\n  - id: s9\n    intent: The card is replaced by a deleted notice\n    assertVisible:\n      selector: { id: \"suc.deleted\" }\n    locked: true\n  - id: s10\n    intent: The card number is gone\n    assertNotVisible:\n      selector: { id: \"suc.cardNumber\" }\n    locked: true\n"},{"id":"pay.single-use-card","text":"crampet: 0\nid: pay.single-use-card\nname: Generate a single-use card\nintent: Sign in, find the single-use card at the bottom of the Pay list, generate a card and close it\ntags: [smoke, pay]\nsteps:\n  - id: s1\n    intent: Be signed in\n    runFlow:\n      ref: auth.sign-in\n      vars: { TEST_USER_EMAIL: \"pay@example.com\" }\n  - id: s2\n    intent: Open the Pay tab\n    tapOn:\n      selector: { role: tab, label: \"Pay\" }\n  - id: s3\n    intent: Scroll the Pay list to the single-use card row\n    scrollUntilVisible:\n      selector: { role: button, label: \"Single-use card\" }\n  - id: s4\n    intent: Open the single-use card screen\n    tapOn:\n      selector: { role: button, label: \"Single-use card\" }\n  - id: s5\n    intent: Dismiss the one-time explainer if it shows\n    tapOn:\n      selector: { role: button, label: \"Got it\" }\n    optional: true\n    timeoutMs: 3000\n  - id: s6\n    intent: Generate a card\n    tapOn:\n      selector: { id: \"suc.generate\" }\n  - id: s7\n    intent: The card shows its masked number\n    assertText:\n      selector: { id: \"suc.cardNumber\" }\n      equals: \"•••• •••• •••• 4242\"\n    timeoutMs: 5000\n    locked: true\n  - id: s8\n    intent: The Card created toast shows over Done\n    waitFor:\n      selector: { id: \"toast.message\" }\n  - id: s9\n    intent: Wait for the toast to go, so it doesn't swallow the tap\n    waitFor:\n      selector: { id: \"toast.message\" }\n      state: absent\n  - id: s10\n    intent: Close the card screen\n    tapOn:\n      selector: { id: \"suc.done\" }\n  - id: s11\n    intent: Back on the Pay list\n    assertVisible:\n      selector: { role: button, label: \"Single-use card\" }\n"}],"projectID":"DDA1AF22-EE29-4753-8EE9-9C27C5640389","runID":"BE4E53DD-F2A3-48D4-8308-6C1F5E7B5081","setup":{"build":"0c016728913c4389","deviceName":"Crampet run-sessions","environment":"local","healMode":"off","locale":"en_US","osName":"iOS","osVersion":"27.0","platform":"ios","trigger":"cli"}}}}
+{"seq":6,"at":"2026-10-17T10:23:17Z","event":{"stateChanged":{"state":"executing"}}}
+{"seq":7,"at":"2026-10-17T10:23:17Z","event":{"runFlowStarted":{"flowID":"auth.otp"}}}
+{"seq":8,"at":"2026-10-17T10:23:19Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Open the sign-in screen","path":"s1"}}}
+{"seq":9,"at":"2026-10-17T10:23:23Z","event":{"runStepResult":{"step":{"durationMs":4593,"flowID":"auth.otp","path":"s1","status":"passed","warnings":[]}}}}
+{"seq":10,"at":"2026-10-17T10:23:23Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Enter the test user's email","path":"s2"}}}
+{"seq":11,"at":"2026-10-17T10:23:26Z","event":{"runStepResult":{"step":{"durationMs":2048,"flowID":"auth.otp","path":"s2","status":"passed","warnings":[]}}}}
+{"seq":12,"at":"2026-10-17T10:23:26Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Enter the test user's password","path":"s3"}}}
+{"seq":13,"at":"2026-10-17T10:23:27Z","event":{"runStepResult":{"step":{"durationMs":1576,"flowID":"auth.otp","path":"s3","status":"passed","warnings":[]}}}}
+{"seq":14,"at":"2026-10-17T10:23:27Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Submit the sign-in form","path":"s4"}}}
+{"seq":15,"at":"2026-10-17T10:23:28Z","event":{"runStepResult":{"step":{"durationMs":1381,"flowID":"auth.otp","path":"s4","status":"passed","warnings":[]}}}}
+{"seq":16,"at":"2026-10-17T10:23:28Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Enter a wrong one-time code","path":"s5"}}}
+{"seq":17,"at":"2026-10-17T10:23:30Z","event":{"runStepResult":{"step":{"durationMs":1836,"flowID":"auth.otp","path":"s5","status":"passed","warnings":[]}}}}
+{"seq":18,"at":"2026-10-17T10:23:30Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Hide the number pad, which has no return key","path":"s6"}}}
+{"seq":19,"at":"2026-10-17T10:23:31Z","event":{"runStepResult":{"step":{"durationMs":1018,"flowID":"auth.otp","path":"s6","status":"passed","warnings":[]}}}}
+{"seq":20,"at":"2026-10-17T10:23:31Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Submit the wrong code","path":"s7"}}}
+{"seq":21,"at":"2026-10-17T10:23:32Z","event":{"runStepResult":{"step":{"durationMs":1164,"flowID":"auth.otp","path":"s7","status":"passed","warnings":[]}}}}
+{"seq":22,"at":"2026-10-17T10:23:32Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"The wrong code is refused","path":"s8"}}}
+{"seq":23,"at":"2026-10-17T10:23:33Z","event":{"runStepResult":{"step":{"durationMs":46,"flowID":"auth.otp","path":"s8","status":"passed","warnings":[]}}}}
+{"seq":24,"at":"2026-10-17T10:23:33Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Replace it with the right code","path":"s9"}}}
+{"seq":25,"at":"2026-10-17T10:23:35Z","event":{"runStepResult":{"step":{"durationMs":2452,"flowID":"auth.otp","path":"s9","status":"passed","warnings":[]}}}}
+{"seq":26,"at":"2026-10-17T10:23:35Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Submit the right code","path":"s10"}}}
+{"seq":27,"at":"2026-10-17T10:23:36Z","event":{"runStepResult":{"step":{"durationMs":1130,"flowID":"auth.otp","path":"s10","status":"passed","warnings":[]}}}}
+{"seq":28,"at":"2026-10-17T10:23:36Z","event":{"runStepStarted":{"flowID":"auth.otp","intent":"Home greets the signed-in user","path":"s11"}}}
+{"seq":29,"at":"2026-10-17T10:23:36Z","event":{"runStepResult":{"step":{"durationMs":59,"flowID":"auth.otp","path":"s11","status":"passed","warnings":[]}}}}
+{"seq":30,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/001-s1.snapshot.json"}}}
+{"seq":31,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/002-s2.snapshot.json"}}}
+{"seq":32,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/003-s3.snapshot.json"}}}
+{"seq":33,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/004-s4.snapshot.json"}}}
+{"seq":34,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/005-s5.snapshot.json"}}}
+{"seq":35,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/006-s6.snapshot.json"}}}
+{"seq":36,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/007-s7.snapshot.json"}}}
+{"seq":37,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/008-s8.snapshot.json"}}}
+{"seq":38,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/009-s9.snapshot.json"}}}
+{"seq":39,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/010-s10.snapshot.json"}}}
+{"seq":40,"at":"2026-10-17T10:23:36Z","event":{"artifactCreated":{"path":"auth.otp/011-s11.snapshot.json"}}}
+{"seq":41,"at":"2026-10-17T10:23:36Z","event":{"runFlowFinished":{"result":{"durationMs":19358,"flowID":"auth.otp","status":"passed"}}}}
+{"seq":42,"at":"2026-10-17T10:23:36Z","event":{"runFlowStarted":{"flowID":"auth.sign-in"}}}
+{"seq":43,"at":"2026-10-17T10:23:37Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Open the sign-in screen","path":"s1"}}}
+{"seq":44,"at":"2026-10-17T10:23:41Z","event":{"runStepResult":{"step":{"durationMs":3848,"flowID":"auth.sign-in","path":"s1","status":"passed","warnings":[]}}}}
+{"seq":45,"at":"2026-10-17T10:23:41Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Enter the test user's email","path":"s2"}}}
+{"seq":46,"at":"2026-10-17T10:23:43Z","event":{"runStepResult":{"step":{"durationMs":2158,"flowID":"auth.sign-in","path":"s2","status":"passed","warnings":[]}}}}
+{"seq":47,"at":"2026-10-17T10:23:43Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Enter the test user's password in the secure field","path":"s3"}}}
+{"seq":48,"at":"2026-10-17T10:23:45Z","event":{"runStepResult":{"step":{"durationMs":1530,"flowID":"auth.sign-in","path":"s3","status":"passed","warnings":[]}}}}
+{"seq":49,"at":"2026-10-17T10:23:45Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Submit the sign-in form","path":"s4"}}}
+{"seq":50,"at":"2026-10-17T10:23:46Z","event":{"runStepResult":{"step":{"durationMs":1430,"flowID":"auth.sign-in","path":"s4","status":"passed","warnings":[]}}}}
+{"seq":51,"at":"2026-10-17T10:23:46Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Home greets the signed-in user","path":"s5"}}}
+{"seq":52,"at":"2026-10-17T10:23:47Z","event":{"runStepResult":{"step":{"durationMs":322,"flowID":"auth.sign-in","path":"s5","status":"passed","warnings":[]}}}}
+{"seq":53,"at":"2026-10-17T10:23:47Z","event":{"artifactCreated":{"path":"auth.sign-in/001-s1.snapshot.json"}}}
+{"seq":54,"at":"2026-10-17T10:23:47Z","event":{"artifactCreated":{"path":"auth.sign-in/002-s2.snapshot.json"}}}
+{"seq":55,"at":"2026-10-17T10:23:47Z","event":{"artifactCreated":{"path":"auth.sign-in/003-s3.snapshot.json"}}}
+{"seq":56,"at":"2026-10-17T10:23:47Z","event":{"artifactCreated":{"path":"auth.sign-in/004-s4.snapshot.json"}}}
+{"seq":57,"at":"2026-10-17T10:23:47Z","event":{"artifactCreated":{"path":"auth.sign-in/005-s5.snapshot.json"}}}
+{"seq":58,"at":"2026-10-17T10:23:47Z","event":{"runFlowFinished":{"result":{"durationMs":10474,"flowID":"auth.sign-in","status":"passed"}}}}
+{"seq":59,"at":"2026-10-17T10:23:47Z","event":{"runFlowStarted":{"flowID":"auth.sign-in-open-settings"}}}
+{"seq":60,"at":"2026-10-17T10:23:51Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Open the sign-in screen","path":"s1"}}}
+{"seq":61,"at":"2026-10-17T10:23:55Z","event":{"runStepResult":{"step":{"durationMs":3834,"flowID":"auth.sign-in-open-settings","path":"s1","status":"passed","warnings":[]}}}}
+{"seq":62,"at":"2026-10-17T10:23:55Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Enter the test user's email","path":"s2"}}}
+{"seq":63,"at":"2026-10-17T10:23:57Z","event":{"runStepResult":{"step":{"durationMs":1647,"flowID":"auth.sign-in-open-settings","path":"s2","status":"passed","warnings":[]}}}}
+{"seq":64,"at":"2026-10-17T10:23:57Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Enter the test user's password","path":"s3"}}}
+{"seq":65,"at":"2026-10-17T10:23:58Z","event":{"runStepResult":{"step":{"durationMs":1580,"flowID":"auth.sign-in-open-settings","path":"s3","status":"passed","warnings":[]}}}}
+{"seq":66,"at":"2026-10-17T10:23:58Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Submit the sign-in form","path":"s4"}}}
+{"seq":67,"at":"2026-10-17T10:24:00Z","event":{"runStepResult":{"step":{"durationMs":1408,"flowID":"auth.sign-in-open-settings","path":"s4","status":"passed","warnings":[]}}}}
+{"seq":68,"at":"2026-10-17T10:24:00Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Open the Settings tab","path":"s5"}}}
+{"seq":69,"at":"2026-10-17T10:24:02Z","event":{"runStepResult":{"step":{"durationMs":1714,"flowID":"auth.sign-in-open-settings","path":"s5","status":"passed","warnings":[]}}}}
+{"seq":70,"at":"2026-10-17T10:24:02Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Settings is shown for the signed-in user","path":"s6"}}}
+{"seq":71,"at":"2026-10-17T10:24:02Z","event":{"runStepResult":{"step":{"durationMs":132,"flowID":"auth.sign-in-open-settings","path":"s6","status":"passed","warnings":[]}}}}
+{"seq":72,"at":"2026-10-17T10:24:02Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/001-s1.snapshot.json"}}}
+{"seq":73,"at":"2026-10-17T10:24:02Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/002-s2.snapshot.json"}}}
+{"seq":74,"at":"2026-10-17T10:24:02Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/003-s3.snapshot.json"}}}
+{"seq":75,"at":"2026-10-17T10:24:02Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/004-s4.snapshot.json"}}}
+{"seq":76,"at":"2026-10-17T10:24:02Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/005-s5.snapshot.json"}}}
+{"seq":77,"at":"2026-10-17T10:24:02Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/006-s6.snapshot.json"}}}
+{"seq":78,"at":"2026-10-17T10:24:02Z","event":{"runFlowFinished":{"result":{"durationMs":14979,"flowID":"auth.sign-in-open-settings","status":"passed"}}}}
+{"seq":79,"at":"2026-10-17T10:24:02Z","event":{"runFlowStarted":{"flowID":"home.details-sheet"}}}
+{"seq":80,"at":"2026-10-17T10:24:03Z","event":{"runStepStarted":{"flowID":"home.details-sheet","intent":"Open the details sheet","path":"s1"}}}
+{"seq":81,"at":"2026-10-17T10:24:07Z","event":{"runStepResult":{"step":{"durationMs":3645,"flowID":"home.details-sheet","path":"s1","status":"passed","warnings":[]}}}}
+{"seq":82,"at":"2026-10-17T10:24:07Z","event":{"runStepStarted":{"flowID":"home.details-sheet","intent":"The sheet shows the account's standing","path":"s2"}}}
+{"seq":83,"at":"2026-10-17T10:24:07Z","event":{"runStepResult":{"step":{"durationMs":39,"flowID":"home.details-sheet","path":"s2","status":"passed","warnings":[]}}}}
+{"seq":84,"at":"2026-10-17T10:24:07Z","event":{"runStepStarted":{"flowID":"home.details-sheet","intent":"Close the sheet","path":"s3"}}}
+{"seq":85,"at":"2026-10-17T10:24:08Z","event":{"runStepResult":{"step":{"durationMs":910,"flowID":"home.details-sheet","path":"s3","status":"passed","warnings":[]}}}}
+{"seq":86,"at":"2026-10-17T10:24:08Z","event":{"runStepStarted":{"flowID":"home.details-sheet","intent":"The sheet is gone","path":"s4"}}}
+{"seq":87,"at":"2026-10-17T10:24:08Z","event":{"runStepResult":{"step":{"durationMs":58,"flowID":"home.details-sheet","path":"s4","status":"passed","warnings":[]}}}}
+{"seq":88,"at":"2026-10-17T10:24:08Z","event":{"runStepStarted":{"flowID":"home.details-sheet","intent":"Relaunch the app, still signed in","path":"s5"}}}
+{"seq":89,"at":"2026-10-17T10:24:08Z","event":{"runStepResult":{"step":{"durationMs":236,"flowID":"home.details-sheet","path":"s5","status":"passed","warnings":[]}}}}
+{"seq":90,"at":"2026-10-17T10:24:08Z","event":{"runStepStarted":{"flowID":"home.details-sheet","intent":"Home shows without the sheet","path":"s6"}}}
+{"seq":91,"at":"2026-10-17T10:24:11Z","event":{"runStepResult":{"step":{"durationMs":2691,"flowID":"home.details-sheet","path":"s6","status":"passed","warnings":[]}}}}
+{"seq":92,"at":"2026-10-17T10:24:11Z","event":{"runStepStarted":{"flowID":"home.details-sheet","intent":"The sheet didn't come back","path":"s7"}}}
+{"seq":93,"at":"2026-10-17T10:24:11Z","event":{"runStepResult":{"step":{"durationMs":80,"flowID":"home.details-sheet","path":"s7","status":"passed","warnings":[]}}}}
+{"seq":94,"at":"2026-10-17T10:24:11Z","event":{"artifactCreated":{"path":"home.details-sheet/001-s1.snapshot.json"}}}
+{"seq":95,"at":"2026-10-17T10:24:11Z","event":{"artifactCreated":{"path":"home.details-sheet/002-s2.snapshot.json"}}}
+{"seq":96,"at":"2026-10-17T10:24:11Z","event":{"artifactCreated":{"path":"home.details-sheet/003-s3.snapshot.json"}}}
+{"seq":97,"at":"2026-10-17T10:24:11Z","event":{"artifactCreated":{"path":"home.details-sheet/004-s4.snapshot.json"}}}
+{"seq":98,"at":"2026-10-17T10:24:11Z","event":{"artifactCreated":{"path":"home.details-sheet/005-s5.snapshot.json"}}}
+{"seq":99,"at":"2026-10-17T10:24:11Z","event":{"artifactCreated":{"path":"home.details-sheet/006-s6.snapshot.json"}}}
+{"seq":100,"at":"2026-10-17T10:24:11Z","event":{"artifactCreated":{"path":"home.details-sheet/007-s7.snapshot.json"}}}
+{"seq":101,"at":"2026-10-17T10:24:11Z","event":{"runFlowFinished":{"result":{"durationMs":9139,"flowID":"home.details-sheet","status":"passed"}}}}
+{"seq":102,"at":"2026-10-17T10:24:11Z","event":{"runFlowStarted":{"flowID":"pay.delete-card"}}}
+{"seq":103,"at":"2026-10-17T10:24:11Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"Have generated a card before, and be on the Pay list","path":"s1"}}}
+{"seq":104,"at":"2026-10-17T10:24:11Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Be signed in","path":"s1/s1"}}}
+{"seq":105,"at":"2026-10-17T10:24:12Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Open the sign-in screen","path":"s1/s1/s1"}}}
+{"seq":106,"at":"2026-10-17T10:24:16Z","event":{"runStepResult":{"step":{"durationMs":3603,"flowID":"auth.sign-in","path":"s1/s1/s1","status":"passed","warnings":[]}}}}
+{"seq":107,"at":"2026-10-17T10:24:16Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Enter the test user's email","path":"s1/s1/s2"}}}
+{"seq":108,"at":"2026-10-17T10:24:17Z","event":{"runStepResult":{"step":{"durationMs":1639,"flowID":"auth.sign-in","path":"s1/s1/s2","status":"passed","warnings":[]}}}}
+{"seq":109,"at":"2026-10-17T10:24:17Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Enter the test user's password in the secure field","path":"s1/s1/s3"}}}
+{"seq":110,"at":"2026-10-17T10:24:19Z","event":{"runStepResult":{"step":{"durationMs":1590,"flowID":"auth.sign-in","path":"s1/s1/s3","status":"passed","warnings":[]}}}}
+{"seq":111,"at":"2026-10-17T10:24:19Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Submit the sign-in form","path":"s1/s1/s4"}}}
+{"seq":112,"at":"2026-10-17T10:24:20Z","event":{"runStepResult":{"step":{"durationMs":1379,"flowID":"auth.sign-in","path":"s1/s1/s4","status":"passed","warnings":[]}}}}
+{"seq":113,"at":"2026-10-17T10:24:20Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Home greets the signed-in user","path":"s1/s1/s5"}}}
+{"seq":114,"at":"2026-10-17T10:24:21Z","event":{"runStepResult":{"step":{"durationMs":413,"flowID":"auth.sign-in","path":"s1/s1/s5","status":"passed","warnings":[]}}}}
+{"seq":115,"at":"2026-10-17T10:24:21Z","event":{"runStepResult":{"step":{"durationMs":9630,"flowID":"pay.single-use-card","path":"s1/s1","status":"passed","warnings":[]}}}}
+{"seq":116,"at":"2026-10-17T10:24:21Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Open the Pay tab","path":"s1/s2"}}}
+{"seq":117,"at":"2026-10-17T10:24:22Z","event":{"runStepResult":{"step":{"durationMs":1222,"flowID":"pay.single-use-card","path":"s1/s2","status":"passed","warnings":[]}}}}
+{"seq":118,"at":"2026-10-17T10:24:22Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Scroll the Pay list to the single-use card row","path":"s1/s3"}}}
+{"seq":119,"at":"2026-10-17T10:24:28Z","event":{"runStepResult":{"step":{"durationMs":6196,"flowID":"pay.single-use-card","path":"s1/s3","status":"passed","warnings":[]}}}}
+{"seq":120,"at":"2026-10-17T10:24:28Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Open the single-use card screen","path":"s1/s4"}}}
+{"seq":121,"at":"2026-10-17T10:24:29Z","event":{"runStepResult":{"step":{"durationMs":1174,"flowID":"pay.single-use-card","path":"s1/s4","status":"passed","warnings":[]}}}}
+{"seq":122,"at":"2026-10-17T10:24:29Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Dismiss the one-time explainer if it shows","path":"s1/s5"}}}
+{"seq":123,"at":"2026-10-17T10:24:30Z","event":{"runStepResult":{"step":{"durationMs":901,"flowID":"pay.single-use-card","path":"s1/s5","status":"passed","warnings":[]}}}}
+{"seq":124,"at":"2026-10-17T10:24:30Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Generate a card","path":"s1/s6"}}}
+{"seq":125,"at":"2026-10-17T10:24:31Z","event":{"runStepResult":{"step":{"durationMs":977,"flowID":"pay.single-use-card","path":"s1/s6","status":"passed","warnings":[]}}}}
+{"seq":126,"at":"2026-10-17T10:24:31Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"The card shows its masked number","path":"s1/s7"}}}
+{"seq":127,"at":"2026-10-17T10:24:33Z","event":{"runStepResult":{"step":{"durationMs":2158,"flowID":"pay.single-use-card","path":"s1/s7","status":"passed","warnings":[]}}}}
+{"seq":128,"at":"2026-10-17T10:24:33Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"The Card created toast shows over Done","path":"s1/s8"}}}
+{"seq":129,"at":"2026-10-17T10:24:34Z","event":{"runStepResult":{"step":{"durationMs":67,"flowID":"pay.single-use-card","path":"s1/s8","status":"passed","warnings":[]}}}}
+{"seq":130,"at":"2026-10-17T10:24:34Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Wait for the toast to go, so it doesn't swallow the tap","path":"s1/s9"}}}
+{"seq":131,"at":"2026-10-17T10:24:37Z","event":{"runStepResult":{"step":{"durationMs":3383,"flowID":"pay.single-use-card","path":"s1/s9","status":"passed","warnings":[]}}}}
+{"seq":132,"at":"2026-10-17T10:24:37Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Close the card screen","path":"s1/s10"}}}
+{"seq":133,"at":"2026-10-17T10:24:38Z","event":{"runStepResult":{"step":{"durationMs":1253,"flowID":"pay.single-use-card","path":"s1/s10","status":"passed","warnings":[]}}}}
+{"seq":134,"at":"2026-10-17T10:24:38Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Back on the Pay list","path":"s1/s11"}}}
+{"seq":135,"at":"2026-10-17T10:24:38Z","event":{"runStepResult":{"step":{"durationMs":209,"flowID":"pay.single-use-card","path":"s1/s11","status":"passed","warnings":[]}}}}
+{"seq":136,"at":"2026-10-17T10:24:38Z","event":{"runStepResult":{"step":{"durationMs":27175,"flowID":"pay.delete-card","path":"s1","status":"passed","warnings":[]}}}}
+{"seq":137,"at":"2026-10-17T10:24:38Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"Open the single-use card screen again (no explainer the second time)","path":"s2"}}}
+{"seq":138,"at":"2026-10-17T10:24:40Z","event":{"runStepResult":{"step":{"durationMs":1235,"flowID":"pay.delete-card","path":"s2","status":"passed","warnings":[]}}}}
+{"seq":139,"at":"2026-10-17T10:24:40Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"Generate a card","path":"s3"}}}
+{"seq":140,"at":"2026-10-17T10:24:41Z","event":{"runStepResult":{"step":{"durationMs":930,"flowID":"pay.delete-card","path":"s3","status":"passed","warnings":[]}}}}
+{"seq":141,"at":"2026-10-17T10:24:41Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"Ask to delete the card","path":"s4"}}}
+{"seq":142,"at":"2026-10-17T10:24:44Z","event":{"runStepResult":{"step":{"durationMs":3260,"flowID":"pay.delete-card","path":"s4","status":"passed","warnings":[]}}}}
+{"seq":143,"at":"2026-10-17T10:24:44Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"Cancel deleting the card in the alert","path":"s5"}}}
+{"seq":144,"at":"2026-10-17T10:24:45Z","event":{"runStepResult":{"step":{"durationMs":1073,"flowID":"pay.delete-card","path":"s5","status":"passed","warnings":[]}}}}
+{"seq":145,"at":"2026-10-17T10:24:45Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"The card is still there","path":"s6"}}}
+{"seq":146,"at":"2026-10-17T10:24:45Z","event":{"runStepResult":{"step":{"durationMs":67,"flowID":"pay.delete-card","path":"s6","status":"passed","warnings":[]}}}}
+{"seq":147,"at":"2026-10-17T10:24:45Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"Ask to delete the card again","path":"s7"}}}
+{"seq":148,"at":"2026-10-17T10:24:46Z","event":{"runStepResult":{"step":{"durationMs":966,"flowID":"pay.delete-card","path":"s7","status":"passed","warnings":[]}}}}
+{"seq":149,"at":"2026-10-17T10:24:46Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"Confirm deleting the card in the alert","path":"s8"}}}
+{"seq":150,"at":"2026-10-17T10:24:47Z","event":{"runStepResult":{"step":{"durationMs":1054,"flowID":"pay.delete-card","path":"s8","status":"passed","warnings":[]}}}}
+{"seq":151,"at":"2026-10-17T10:24:47Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"The card is replaced by a deleted notice","path":"s9"}}}
+{"seq":152,"at":"2026-10-17T10:24:47Z","event":{"runStepResult":{"step":{"durationMs":72,"flowID":"pay.delete-card","path":"s9","status":"passed","warnings":[]}}}}
+{"seq":153,"at":"2026-10-17T10:24:47Z","event":{"runStepStarted":{"flowID":"pay.delete-card","intent":"The card number is gone","path":"s10"}}}
+{"seq":154,"at":"2026-10-17T10:24:47Z","event":{"runStepResult":{"step":{"durationMs":62,"flowID":"pay.delete-card","path":"s10","status":"passed","warnings":[]}}}}
+{"seq":155,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/001-s1~s1~s1.snapshot.json"}}}
+{"seq":156,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/002-s1~s1~s2.snapshot.json"}}}
+{"seq":157,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/003-s1~s1~s3.snapshot.json"}}}
+{"seq":158,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/004-s1~s1~s4.snapshot.json"}}}
+{"seq":159,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/005-s1~s1~s5.snapshot.json"}}}
+{"seq":160,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/007-s1~s2.snapshot.json"}}}
+{"seq":161,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/008-s1~s3.snapshot.json"}}}
+{"seq":162,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/009-s1~s4.snapshot.json"}}}
+{"seq":163,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/010-s1~s5.snapshot.json"}}}
+{"seq":164,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/011-s1~s6.snapshot.json"}}}
+{"seq":165,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/012-s1~s7.snapshot.json"}}}
+{"seq":166,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/013-s1~s8.snapshot.json"}}}
+{"seq":167,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/014-s1~s9.snapshot.json"}}}
+{"seq":168,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/015-s1~s10.snapshot.json"}}}
+{"seq":169,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/016-s1~s11.snapshot.json"}}}
+{"seq":170,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/018-s2.snapshot.json"}}}
+{"seq":171,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/019-s3.snapshot.json"}}}
+{"seq":172,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/020-s4.snapshot.json"}}}
+{"seq":173,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/021-s5.snapshot.json"}}}
+{"seq":174,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/022-s6.snapshot.json"}}}
+{"seq":175,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/023-s7.snapshot.json"}}}
+{"seq":176,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/024-s8.snapshot.json"}}}
+{"seq":177,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/025-s9.snapshot.json"}}}
+{"seq":178,"at":"2026-10-17T10:24:47Z","event":{"artifactCreated":{"path":"pay.delete-card/026-s10.snapshot.json"}}}
+{"seq":179,"at":"2026-10-17T10:24:47Z","event":{"runFlowFinished":{"result":{"durationMs":36253,"flowID":"pay.delete-card","status":"passed"}}}}
+{"seq":180,"at":"2026-10-17T10:24:47Z","event":{"runFlowStarted":{"flowID":"pay.single-use-card"}}}
+{"seq":181,"at":"2026-10-17T10:24:48Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Be signed in","path":"s1"}}}
+{"seq":182,"at":"2026-10-17T10:24:48Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Open the sign-in screen","path":"s1/s1"}}}
+{"seq":183,"at":"2026-10-17T10:24:52Z","event":{"runStepResult":{"step":{"durationMs":3953,"flowID":"auth.sign-in","path":"s1/s1","status":"passed","warnings":[]}}}}
+{"seq":184,"at":"2026-10-17T10:24:52Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Enter the test user's email","path":"s1/s2"}}}
+{"seq":185,"at":"2026-10-17T10:24:54Z","event":{"runStepResult":{"step":{"durationMs":1702,"flowID":"auth.sign-in","path":"s1/s2","status":"passed","warnings":[]}}}}
+{"seq":186,"at":"2026-10-17T10:24:54Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Enter the test user's password in the secure field","path":"s1/s3"}}}
+{"seq":187,"at":"2026-10-17T10:24:55Z","event":{"runStepResult":{"step":{"durationMs":1510,"flowID":"auth.sign-in","path":"s1/s3","status":"passed","warnings":[]}}}}
+{"seq":188,"at":"2026-10-17T10:24:55Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Submit the sign-in form","path":"s1/s4"}}}
+{"seq":189,"at":"2026-10-17T10:24:57Z","event":{"runStepResult":{"step":{"durationMs":1407,"flowID":"auth.sign-in","path":"s1/s4","status":"passed","warnings":[]}}}}
+{"seq":190,"at":"2026-10-17T10:24:57Z","event":{"runStepStarted":{"flowID":"auth.sign-in","intent":"Home greets the signed-in user","path":"s1/s5"}}}
+{"seq":191,"at":"2026-10-17T10:24:57Z","event":{"runStepResult":{"step":{"durationMs":633,"flowID":"auth.sign-in","path":"s1/s5","status":"passed","warnings":[]}}}}
+{"seq":192,"at":"2026-10-17T10:24:57Z","event":{"runStepResult":{"step":{"durationMs":9934,"flowID":"pay.single-use-card","path":"s1","status":"passed","warnings":[]}}}}
+{"seq":193,"at":"2026-10-17T10:24:57Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Open the Pay tab","path":"s2"}}}
+{"seq":194,"at":"2026-10-17T10:24:59Z","event":{"runStepResult":{"step":{"durationMs":1219,"flowID":"pay.single-use-card","path":"s2","status":"passed","warnings":[]}}}}
+{"seq":195,"at":"2026-10-17T10:24:59Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Scroll the Pay list to the single-use card row","path":"s3"}}}
+{"seq":196,"at":"2026-10-17T10:25:05Z","event":{"runStepResult":{"step":{"durationMs":6144,"flowID":"pay.single-use-card","path":"s3","status":"passed","warnings":[]}}}}
+{"seq":197,"at":"2026-10-17T10:25:05Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Open the single-use card screen","path":"s4"}}}
+{"seq":198,"at":"2026-10-17T10:25:06Z","event":{"runStepResult":{"step":{"durationMs":1191,"flowID":"pay.single-use-card","path":"s4","status":"passed","warnings":[]}}}}
+{"seq":199,"at":"2026-10-17T10:25:06Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Dismiss the one-time explainer if it shows","path":"s5"}}}
+{"seq":200,"at":"2026-10-17T10:25:07Z","event":{"runStepResult":{"step":{"durationMs":938,"flowID":"pay.single-use-card","path":"s5","status":"passed","warnings":[]}}}}
+{"seq":201,"at":"2026-10-17T10:25:07Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Generate a card","path":"s6"}}}
+{"seq":202,"at":"2026-10-17T10:25:08Z","event":{"runStepResult":{"step":{"durationMs":968,"flowID":"pay.single-use-card","path":"s6","status":"passed","warnings":[]}}}}
+{"seq":203,"at":"2026-10-17T10:25:08Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"The card shows its masked number","path":"s7"}}}
+{"seq":204,"at":"2026-10-17T10:25:10Z","event":{"runStepResult":{"step":{"durationMs":2156,"flowID":"pay.single-use-card","path":"s7","status":"passed","warnings":[]}}}}
+{"seq":205,"at":"2026-10-17T10:25:10Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"The Card created toast shows over Done","path":"s8"}}}
+{"seq":206,"at":"2026-10-17T10:25:10Z","event":{"runStepResult":{"step":{"durationMs":70,"flowID":"pay.single-use-card","path":"s8","status":"passed","warnings":[]}}}}
+{"seq":207,"at":"2026-10-17T10:25:10Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Wait for the toast to go, so it doesn't swallow the tap","path":"s9"}}}
+{"seq":208,"at":"2026-10-17T10:25:13Z","event":{"runStepResult":{"step":{"durationMs":3322,"flowID":"pay.single-use-card","path":"s9","status":"passed","warnings":[]}}}}
+{"seq":209,"at":"2026-10-17T10:25:13Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Close the card screen","path":"s10"}}}
+{"seq":210,"at":"2026-10-17T10:25:15Z","event":{"runStepResult":{"step":{"durationMs":1758,"flowID":"pay.single-use-card","path":"s10","status":"passed","warnings":[]}}}}
+{"seq":211,"at":"2026-10-17T10:25:15Z","event":{"runStepStarted":{"flowID":"pay.single-use-card","intent":"Back on the Pay list","path":"s11"}}}
+{"seq":212,"at":"2026-10-17T10:25:15Z","event":{"runStepResult":{"step":{"durationMs":205,"flowID":"pay.single-use-card","path":"s11","status":"passed","warnings":[]}}}}
+{"seq":213,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/001-s1~s1.snapshot.json"}}}
+{"seq":214,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/002-s1~s2.snapshot.json"}}}
+{"seq":215,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/003-s1~s3.snapshot.json"}}}
+{"seq":216,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/004-s1~s4.snapshot.json"}}}
+{"seq":217,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/005-s1~s5.snapshot.json"}}}
+{"seq":218,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/007-s2.snapshot.json"}}}
+{"seq":219,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/008-s3.snapshot.json"}}}
+{"seq":220,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/009-s4.snapshot.json"}}}
+{"seq":221,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/010-s5.snapshot.json"}}}
+{"seq":222,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/011-s6.snapshot.json"}}}
+{"seq":223,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/012-s7.snapshot.json"}}}
+{"seq":224,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/013-s8.snapshot.json"}}}
+{"seq":225,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/014-s9.snapshot.json"}}}
+{"seq":226,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/015-s10.snapshot.json"}}}
+{"seq":227,"at":"2026-10-17T10:25:15Z","event":{"artifactCreated":{"path":"pay.single-use-card/016-s11.snapshot.json"}}}
+{"seq":228,"at":"2026-10-17T10:25:15Z","event":{"runFlowFinished":{"result":{"durationMs":28347,"flowID":"pay.single-use-card","status":"passed"}}}}
+{"seq":229,"at":"2026-10-17T10:25:16Z","event":{"stateChanged":{"state":"completed"}}}
