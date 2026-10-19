@@ -1,3 +1,4 @@
+import CrampetDesignSystem
 import CrampetWorkspace
 import SwiftUI
 
@@ -18,7 +19,7 @@ struct ProjectSidebar: View {
         // Session rows (`SessionRow`, tagged `Route.session(id)`) replace this once Engine lists
         // a checkout's sessions.
         Text("No sessions")
-          .foregroundStyle(.secondary)
+          .foregroundStyle(.inkSubtle)
           .selectionDisabled()
       }
     }

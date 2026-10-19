@@ -1,3 +1,4 @@
+import CrampetDesignSystem
 import CrampetWorkspace
 import SwiftUI
 
@@ -17,11 +18,15 @@ struct ProjectDetail: View {
           Text(error.message)
         } actions: {
           Button("Try Again") { Task { await model.open() } }
+            .buttonStyle(.crampet(.secondary))
         }
       case .opened:
         screen
       }
     }
+    // Native chrome, flat content (D56): the detail sits on the canvas.
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(.canvas)
   }
 
   @ViewBuilder private var screen: some View {

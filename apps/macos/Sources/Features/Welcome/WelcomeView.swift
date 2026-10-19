@@ -1,10 +1,12 @@
 import AppKit
+import CrampetDesignSystem
 import CrampetWorkspace
 import SwiftUI
 
 /// The Welcome window: open a project. Recent projects, init and doctor join it (#40).
 public struct WelcomeView: View {
   public static let windowID = "welcome"
+  private static let iconSize: CGFloat = 96
 
   @State private var model: OpenProjectModel
   @Environment(\.openWindow) private var openWindow
@@ -14,23 +16,24 @@ public struct WelcomeView: View {
   }
 
   public var body: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: Space.md) {
       Image(nsImage: NSApplication.shared.applicationIconImage)
         .resizable()
-        .frame(width: 96, height: 96)
+        .frame(width: Self.iconSize, height: Self.iconSize)
       Text("Crampet")
         .font(.largeTitle.weight(.semibold))
+        .foregroundStyle(.ink)
       Text("Deterministic, self-healing e2e tests for iOS apps.")
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.inkMuted)
       Button("Open Project…", systemImage: "folder", action: chooseFolder)
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.crampet(.primary))
         .keyboardShortcut("o")
         .disabled(model.isOpening)
-        .padding(.top, 12)
+        .padding(.top, Space.md)
     }
-    .padding(40)
+    .padding(Space.xxl)
     .frame(width: 480, height: 360)
+    .background(.canvas)
     .alert(
       "Can't Open This Folder", isPresented: isShowingFailure, presenting: model.failure
     ) { _ in
