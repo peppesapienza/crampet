@@ -1,3 +1,4 @@
+import CrampetPrimitives
 import Foundation
 
 /// A child process started with `ProcessRunning.start` or `startStreaming`.
@@ -53,8 +54,10 @@ public protocol ProcessRunning: Sendable {
   func run(_ command: ProcessCommand, timeout: Duration?, check: Bool) async throws -> ProcessOutput
 
   /// Starts a long-running child that writes stdout and stderr to `output` (created or truncated;
-  /// discarded when `nil`). Returns once the child has been spawned.
-  func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess
+  /// discarded when `nil`), each line with `redaction`'s secrets shown as `${secrets.NAME}`.
+  /// Returns once the child has been spawned.
+  func start(_ command: ProcessCommand, output: URL?, redacting redaction: SecretRedaction)
+    async throws -> any RunningProcess
 
   /// Starts a long-running child whose stdout is read through `lines`; stderr goes to
   /// `errorOutput` (created or truncated; discarded when `nil`). Returns once the child has been
@@ -64,6 +67,11 @@ public protocol ProcessRunning: Sendable {
 }
 
 extension ProcessRunning {
+  /// Starts a long-running child whose output is written to `output` as it is.
+  public func start(_ command: ProcessCommand, output: URL?) async throws -> any RunningProcess {
+    try await start(command, output: output, redacting: .none)
+  }
+
   /// Runs `command` and throws `PROCESS_FAILED` on a non-zero exit.
   public func run(_ command: ProcessCommand, timeout: Duration? = nil) async throws
     -> ProcessOutput

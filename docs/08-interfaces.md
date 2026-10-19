@@ -254,7 +254,7 @@ returns while the session goes on by itself:
    `doctor` reports (`DriverBuild.locateSources()`, D55), through Device's
    `DriverLauncher` port (`XCUITestDriverLauncher`). The simulator boots meanwhile: it needs neither build.
 2. `preparingDevice`: boot the simulator in the run's locale (D29), install the app, start the driver, whose
-   output is `artifacts/driver.log`.
+   output is `artifacts/driver.log`, with the run's secrets redacted (XCTest logs what it types; #128).
 3. `runStarted`, and the run's row in the index, now that its setup is known: device, OS, locale, the build's
    fingerprint. A build, device or driver that fails before this ends the session `error`, with no run in the index.
 4. `executing`: each flow on a new `DeviceSession`, through `Runner`. Its steps are logged as they start and

@@ -79,7 +79,8 @@ extension Engine {
       run: run, project: project, request: request, library: library, flows: selection.flows,
       texts: Dictionary(
         uniqueKeysWithValues: library.reachable(from: selection.flows).map { ($0.id, $0.yaml) }),
-      device: device, appID: target.bundleID, variables: variables, engine: self,
+      device: device, appID: target.bundleID, variables: variables,
+      redaction: SecretRedaction(secrets), engine: self,
       runs: SQLiteRunRepository(store: index), session: session)
     await session.start { await pipeline.execute() }
     return RunHandle(

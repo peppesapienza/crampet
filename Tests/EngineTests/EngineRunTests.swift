@@ -112,6 +112,19 @@ struct EngineRunTests {
     #expect(!lines.contains { $0.contains("4321") })
   }
 
+  /// XCTest logs every text the driver types, so the driver's log hides the same values (#128).
+  @Test func theDriversLogHidesTheEnvironmentsSecrets() async throws {
+    let (engine, _, project) = try await Self.setUp(staging: "SECRET_PIN=4321\n", typed: "4321")
+
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["d.staging"], environment: "staging", device: FakeLifecycle.id))
+    _ = try await Self.collect(engine.events(handle.session))
+
+    let log = handle.folder.artifacts.appending(path: "driver.log")
+    #expect(
+      try String(contentsOf: log, encoding: .utf8) == "Type '${secrets.PIN}' into Application\n")
+  }
+
   // MARK: Failing before the run
 
   @Test func aBuildThatFailsEndsTheSessionWithoutARun() async throws {
@@ -288,10 +301,11 @@ extension EngineRunTests {
 
   static func setUp(
     ui: (any UIDriver)? = nil, buildFailure: CrampetError? = nil, gated: Bool = false,
-    staging: String? = nil, extraFlows: [String: String] = [:]
+    staging: String? = nil, extraFlows: [String: String] = [:], typed: String? = nil
   ) async throws -> (Engine, FakePlatform, Project) {
     let platform = FakePlatform(
-      ui: ui ?? ScriptedDriver(screens: screens), buildFailure: buildFailure, gated: gated)
+      ui: ui ?? ScriptedDriver(screens: screens), buildFailure: buildFailure, gated: gated,
+      typed: typed)
     let engine = try TestProjects.engine(adapters: platform.adapters)
     let root = try TestProjects.project(
       staging: staging, flows: flows.merging(extraFlows) { $1 })

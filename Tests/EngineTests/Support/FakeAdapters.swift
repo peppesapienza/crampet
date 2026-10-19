@@ -142,7 +142,9 @@ struct NoDrivers: DriverLauncher {
 
   func build() async throws -> URL { throw unsupported }
 
-  func start(_ driver: URL, on device: DeviceID, log: URL) async throws -> any LaunchedDriver {
+  func start(_ driver: URL, on device: DeviceID, log: URL, redacting redaction: SecretRedaction)
+    async throws -> any LaunchedDriver
+  {
     throw unsupported
   }
 }

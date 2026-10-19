@@ -48,7 +48,8 @@ protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (Crampet
 /// How a run gets its `UIDriver`: builds the platform's driver, starts it on a device (#13).
 protocol DriverLauncher: Sendable {                      // iOS: XCUITestDriverLauncher (DriverBuild, then DriverProcess)
   func build() async throws -> URL                         // unless up to date; what `start` launches
-  func start(_ driver: URL, on: DeviceID, log: URL) async throws -> any LaunchedDriver   // returns once it answers
+  func start(_ driver: URL, on: DeviceID, log: URL, redacting: SecretRedaction) async throws -> any LaunchedDriver
+                                                           // returns once it answers; the log hides the secrets XCTest echoes
 }
 protocol LaunchedDriver: Sendable {
   var ui: any UIDriver { get }
