@@ -295,7 +295,7 @@ one the environment declares. It writes the file owner-only and gitignored. `lis
 
 `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
 where CrampetDriver's sources are and why there (`DriverBuild.locateSources()`, D55: `CRAMPET_DRIVER_SOURCES`, next
-to the executable, or the checkout), building CrampetDriver (a cache hit after the first time, `DriverBuild`), the
+to the executable, or the checkout; installs will ship built products instead, #138), building CrampetDriver (a cache hit after the first time, `DriverBuild`), the
 `claude` CLI and its version, and the agents' sign-in. The sign-in is the authentication a run would use (ADR-0012):
 `ANTHROPIC_API_KEY` if set, else the Claude login in Crampet's config directory, and it's checked with one real,
 minimal request (a one-word answer from Haiku), since `claude auth status` can report a login that has expired (S5).

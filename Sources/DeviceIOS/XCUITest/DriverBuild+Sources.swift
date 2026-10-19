@@ -3,14 +3,15 @@ import Foundation
 
 extension DriverBuild {
   /// A folder holding CrampetDriver's sources, laid out like the repo, and why it was picked
-  /// (D55; the layout is in docs/device-layer/ios.md, "Where the driver's sources are").
+  /// (D55; the layout is in docs/device-layer/ios.md, "Where the driver is"). Installs will ship
+  /// built products instead, which this lookup doesn't recognise yet (#138).
   public struct Sources: Sendable, Hashable {
     public enum Origin: Sendable, Hashable {
       /// `CRAMPET_DRIVER_SOURCES`.
       case environment
-      /// `../share/crampet/driver` next to the executable: a Homebrew-style prefix.
+      /// `../share/crampet/driver` next to the executable: a Homebrew-style prefix (#138).
       case share
-      /// `../Resources/driver` next to the executable: the app bundle's copy.
+      /// `../Resources/driver` next to the executable: the app bundle's copy (#138).
       case appResources
       /// The checkout `crampet` was compiled in (`swift run`).
       case checkout
