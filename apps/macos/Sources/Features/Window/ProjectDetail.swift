@@ -1,0 +1,40 @@
+import CrampetWorkspace
+import SwiftUI
+
+/// The route's screen, in its own stack (Flows → flow → step), once the checkout is open.
+struct ProjectDetail: View {
+  let model: ProjectWindowModel
+
+  var body: some View {
+    NavigationStack {
+      switch model.phase {
+      case .opening:
+        ProgressView()
+      case .failed(let error):
+        ContentUnavailableView {
+          Label("Can't Open \(model.checkout.name)", systemImage: "exclamationmark.triangle")
+        } description: {
+          Text(error.message)
+        } actions: {
+          Button("Try Again") { Task { await model.open() } }
+        }
+      case .opened:
+        screen
+      }
+    }
+  }
+
+  @ViewBuilder private var screen: some View {
+    switch model.route {
+    case .overview: OverviewView(checkout: model.checkout)
+    case .flows: FlowsView()
+    case .runs: RunsView()
+    case .healInbox: HealInboxView()
+    case .environments: EnvironmentsView()
+    case .session:
+      ContentUnavailableView(
+        model.route.title, systemImage: model.route.systemImage,
+        description: Text("A session's events show here."))
+    }
+  }
+}
