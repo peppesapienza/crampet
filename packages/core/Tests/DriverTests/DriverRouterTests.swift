@@ -1,6 +1,7 @@
 import CrampetDriver
 import CrampetHTTP
 import Foundation
+import Synchronization
 import Testing
 
 @MainActor
@@ -127,7 +128,109 @@ struct DriverRouterTests {
     #expect(calls == 2, "the journal only dedups in-flight commands")
   }
 
+  @Test func rawCommandAnswersItsBytesWithHeaders() async throws {
+    let router = DriverRouter(token: token)
+    router.handle(.screenFrame) { payload in
+      Self.frame(capture: payload.capture)
+    }
+
+    let unauthorized = await router.respond(
+      to: HTTPRequest(method: "POST", path: "/v1/screen/frame", body: try frameBody()))
+    #expect(unauthorized.status == 401)
+    #expect(try unauthorized.errorCode == .unauthorized)
+
+    let response = await router.respond(
+      to: request("POST", "/v1/screen/frame", body: try frameBody(.mainActor)))
+    #expect(response.status == 200)
+    #expect(response.headers["Content-Type"] == "image/jpeg")
+    #expect(response.body == Self.frame().jpeg)
+    let frame = try ScreenFrame(body: response.body, header: { response.headers[$0] })
+    #expect(frame.capture == .mainActor)
+  }
+
+  @Test func rawCommandFailuresUseTheEnvelope() async throws {
+    let router = DriverRouter(token: token)
+    router.handle(.screenFrame) { _ throws(DriverError) in
+      throw DriverError(code: .unsupported, message: "no screenshot")
+    }
+
+    let failure = await router.respond(
+      to: request("POST", "/v1/screen/frame", body: try frameBody()))
+    #expect(failure.status == 200)
+    #expect(failure.headers["Content-Type"] == "application/json")
+    #expect(try failure.errorCode == .unsupported)
+
+    let wire =
+      #"{"commandId":"00000000-0000-0000-0000-000000000001","payload":"#
+      + #"{"capture":"offMain","quality":0.6,"scale":2}}"#
+    let invalid = await router.respond(
+      to: request("POST", "/v1/screen/frame", body: Data(wire.utf8)))
+    #expect(invalid.status == 400)
+    #expect(try invalid.errorCode == .invalidArguments)
+  }
+
+  @Test func rawCommandsAnswerWhileACommandHoldsTheMainActor() async throws {
+    let router = DriverRouter(token: token)
+    let frameServed = Flag()
+    router.handle(.act) { _ in
+      // Blocks the main actor, as a synchronous XCTest call does.
+      let deadline = ContinuousClock.now + .seconds(2)
+      while !frameServed.isSet, ContinuousClock.now < deadline {}
+      return Self.tapped
+    }
+    router.handle(.screenFrame) { _ in
+      frameServed.set()
+      return Self.frame()
+    }
+
+    let actRequest = try act(appId: "app")
+    let frameRequest = request("POST", "/v1/screen/frame", body: try frameBody())
+    async let act = router.respond(to: actRequest)
+    async let frame = Task.detached {
+      try? await Task.sleep(for: .milliseconds(50))
+      return await router.respond(to: frameRequest)
+    }.value
+    let (frameResponse, _) = await (frame, act)
+    #expect(frameResponse.status == 200)
+    #expect(frameServed.isSet, "the frame didn't wait for the act")
+  }
+
+  @Test func whenIdleWaitsOutRunningCommandsButNotRawOnes() async throws {
+    let router = DriverRouter(token: token)
+    var log: [String] = []
+    router.handle(.act) { _ in
+      log.append("act started")
+      try? await Task.sleep(for: .milliseconds(100))
+      log.append("act finished")
+      return Self.tapped
+    }
+    router.handle(.screenFrame) { _ in Self.frame() }
+    #expect(!router.isRunningCommand)
+    #expect(await router.whenIdle { 1 } == 1, "at once when idle")
+
+    _ = await router.respond(to: request("POST", "/v1/screen/frame", body: try frameBody()))
+    #expect(!router.isRunningCommand, "a raw command doesn't count")
+    let request = try act(appId: "app")
+    async let act = router.respond(to: request)
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(router.isRunningCommand)
+    await router.whenIdle { log.append("idle") }
+    _ = await act
+    #expect(log == ["act started", "act finished", "idle"])
+    #expect(!router.isRunningCommand)
+  }
+
   // MARK: - Helpers
+
+  nonisolated static func frame(capture: FramePayload.Capture = .offMain) -> ScreenFrame {
+    ScreenFrame(
+      jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9]), width: 2, height: 4, capture: capture,
+      capturedAt: Date(timeIntervalSince1970: 1_792_000_000), captureMs: 100)
+  }
+
+  func frameBody(_ capture: FramePayload.Capture = .offMain) throws -> Data {
+    try JSONEncoder.driver.encode(DriverRequest(payload: FramePayload(capture: capture)))
+  }
 
   static let health = HealthInfo(
     driverVersion: "test", platform: .ios, osVersion: "27.0", deviceName: "Test", uptimeMs: 0,
@@ -147,6 +250,15 @@ struct DriverRouterTests {
       DriverRequest(commandId: commandId, payload: payload))
     return request("POST", "/v1/act", body: body)
   }
+}
+
+/// Set once, read from any thread.
+private final class Flag: Sendable {
+  private let value = Mutex(false)
+
+  var isSet: Bool { value.withLock { $0 } }
+
+  func set() { value.withLock { $0 = true } }
 }
 
 extension HTTPResponse {
