@@ -57,4 +57,7 @@ Later: an embedded mirror via ScreenCaptureKit (needs Screen Recording permissio
 - GitHub releases: a Developer ID-signed, notarised `.app` (zip/dmg).
 - Homebrew cask for the app and a formula for the CLI.
 - Sparkle for updates (later).
-- The iOS driver sources ship inside the app bundle and are built on first use per Xcode version.
+- The iOS driver sources ship inside the app bundle (`Contents/Resources/driver/`) and are built on first use per
+  Crampet version and Xcode build (D55). The app carries its own `crampet` (`Contents/Helpers/`) with an "Install
+  command-line tool" item that symlinks it; the cask can expose the same binary. The layout packages follow is in
+  [05 Where the driver's sources are](device-layer/ios.md#where-the-drivers-sources-are).

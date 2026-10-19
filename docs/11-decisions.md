@@ -10,7 +10,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 - [Agents](decisions/agents.md): LLM access, auth, models, budgets, roles, tool results, refs, the authoring session
 - [Flows](decisions/flows.md): the flow format, selectors, waiting, interruptions, versions, loading a project's flows
 - [Device](decisions/device.md): element identity, input, the UIDriver port, visibility, fingerprints, shared UI vocabulary
-- [Runs and projects](decisions/runs-and-projects.md): test data, secrets, environments, run history, evidence, event logs, project identity, the Engine, builds
+- [Runs and projects](decisions/runs-and-projects.md): test data, secrets, environments, run history, evidence, event logs, project identity, the Engine, builds, the driver's sources
 
 | # | Question | Group |
 |---|---|---|
@@ -79,13 +79,14 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D50 | The authoring session's state machine | [Agents](decisions/agents.md) |
 | D51 | Run sessions | [Runs and projects](decisions/runs-and-projects.md) |
 | D52 | How plan edits arrive through `reply` | [Agents](decisions/agents.md) |
+| D55 | Where an installed `crampet` finds the driver's sources | [Runs and projects](decisions/runs-and-projects.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)
 
 | # | Question | Working assumption | Needed by |
 |---|---|---|---|
-| O1 | Driver distribution: build on first use vs ship prebuilt `.xctestrun` products | **Build on first use**, cached per Xcode build | M1 |
+| O1 | Driver distribution: build on first use vs ship prebuilt `.xctestrun` products | **Closed (2026-10-17, D55): build on first use** from sources shipped in one layout, found relative to the executable, cached per Crampet version and Xcode build | M1 |
 | O2 | MCP transport: in-process streamable HTTP vs stdio shim over a Unix socket | **Closed (S4, 2026-10-03): in-process HTTP**, the SDK's `StatelessHTTPServerTransport` on `CrampetHTTP` (SwiftNIO); `claude` connects ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)) | M0/S4 |
 | O3 | Minimum Claude Code version and feature detection strategy | **Pin a minimum in `doctor`**; feature-detect via `system/init.capabilities` | M2 |
 | O4 | YAML comments in flows are not preserved on rewrite; notes go in `note:` | **Accept** (canonical writer) | M1 |

@@ -258,7 +258,7 @@ sequenceDiagram
 ```
 ~/Library/Application Support/Crampet/
   crampet.sqlite                          # index: projects, runs, results, flow versions (§5.1); later proposals, costs
-  drivers/ios/<xcode-build>/<runtime>/    # built CrampetDriver products (.xctestrun) cache
+  driver/<crampet-version>/<xcode-build>/<source-hash>/   # built CrampetDriver products (.xctestrun) cache (D55)
   builds/<projectId>/<checkout>/          # the app's DerivedData, kept per checkout for incremental builds (D47)
   builds/<projectId>/<checkout>.apps/     # the copies of the built app that builds hand out, a day each (D48)
   projects/<projectId>/sessions/<sessionId>/

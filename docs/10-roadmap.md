@@ -86,9 +86,10 @@ Delivered so far:
 - The CLI's `init`, `inspect` and `build` over `Engine.build` (2026-10-17; D49; #16, #17).
 - `Engine` run sessions (2026-10-17; D51; #13): `startRun`, `events` and `cancel`, with an E2E test that runs the
   fixture's flows on a simulator.
+- Where an installed `crampet` finds the driver's sources, and the driver cache keyed by Crampet's version
+  (2026-10-18; D55, closing O1; #14). Packaging them is M5 (#58, #59).
 
-Still to do: `crampet run` (#18), the O1 decision on where the driver's sources come from (#14), the driver's typing
-and keyboard bugs (#88, #91) and the exit check (#21).
+Still to do: `crampet run` (#18), the driver's typing and keyboard bugs (#88, #91) and the exit check (#21).
 
 ## M2 — Authoring (engine + CLI)
 

@@ -39,8 +39,11 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - Run sessions (#13, D51): `Engine.startRun(project, RunRequest)` builds the app and the driver, boots and pins the
     simulator, runs each flow with `Runner`, and logs, indexes and keeps the evidence of each; `events` replays the
     log then follows it, and `cancel` stops the driver. `EngineRunE2ETests` runs the fixture's flows through it.
-  - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver build, `claude` and the agents'
-    sign-in (a real request); only failures runs need exit 2.
+  - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver's sources and build, `claude` and
+    the agents' sign-in (a real request); only failures runs need exit 2.
+  - The driver's sources (#14, D55, closing O1): `DriverBuild.locateSources()` takes `CRAMPET_DRIVER_SOURCES`, then
+    `../share/crampet/driver` or `../Resources/driver` next to the executable, then the checkout; builds are cached
+    per `Crampet.version` (Primitives) and Xcode build.
   - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
     through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
   - `Device` has element fingerprints (`ElementFingerprint`, #4, D33); `Primitives` has the one secret redactor
@@ -68,8 +71,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - Next step: the rest of milestone **M1**. Work is tracked as GitHub issues, not in the docs: pick from the
   [M1 milestone](https://github.com/peppesapienza/crampet/milestone/1) or the "Ready" column of the
   [project board](https://github.com/users/peppesapienza/projects/3) (`gh issue list --milestone "M1 — Core skeleton, deterministic runner, CLI"`).
-  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: `crampet run` (#18), the O1 decision
-  (#14), the driver's typing and keyboard issues (#88, #91) and the exit check (#21).
+  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: `crampet run` (#18), the driver's
+  typing and keyboard issues (#88, #91) and the exit check (#21).
 - Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
   issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
   and ADRs.
