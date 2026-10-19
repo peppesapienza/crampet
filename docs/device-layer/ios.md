@@ -232,7 +232,13 @@ instead of running twice (idempotency).
 - XCUITest types like a hardware keyboard, so iOS may minimize the software keyboard after typing: it parks below the
   screen and its accessory bar drops to the bottom, then it comes back (within 0.5 s, measured). `hideKeyboard` waits
   for it, and fails with `KEYBOARD_NOT_READY` if it stays minimized (D53).
-- `XCUICoordinate` is used only for explicit `point` targets, raw `swipe` gestures, and the resolved-frame fallback.
+- Before an element action, a target whose centre is under a navigation bar, tab bar or toolbar at the screen's edge
+  (one under a third of the screen high: SwiftUI also hosts toolbars in full-screen elements), or off screen, is dragged
+  clear in its scroll view (D63). The occlusion check takes a target's content from the tree, not its frame, and counts
+  those bars as covering their whole frame: on a tall iPhone a list row scrolled under the floating tab bar got the
+  "Pay" tab's tap (#126).
+- `XCUICoordinate` is used only for explicit `point` targets, raw `swipe` gestures, the resolved-frame fallback and the
+  drag that scrolls a target clear.
 - Alerts are handled through SpringBoard buttons, matched by label (host-side policy picks accept/dismiss). With an
   `appId`, the `alert` command also handles the app's own alerts and sheets; it counts only the outermost buttons, so
   a nested SwiftUI button is one button.

@@ -89,6 +89,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D60 | Windows | [Mac app](decisions/app.md) |
 | D61 | What previews and app tests run against | [Mac app](decisions/app.md) |
 | D62 | Seeing the device | [Mac app](decisions/app.md) |
+| D63 | A target under the screen's bars | [Device](decisions/device.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

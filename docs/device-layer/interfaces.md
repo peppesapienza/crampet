@@ -149,7 +149,8 @@ So every element action goes through these steps:
    - attach the expected frame.
 2. **Resolve at action time (driver).** The driver runs an `XCUIElementQuery` for that identity and requires exactly one
    match (or the given index). Then:
-   - scroll into view if needed;
+   - scroll into view if needed: a target under the screen's top or bottom bars, or off screen, is dragged clear
+     (D63);
    - check it is hittable;
    - act on the element itself: `element.tap()`, `element.typeText()` (which also handles focus), and so on.
 3. **Fallback, still identity-based.** If the XCUIElement API can't act, the driver taps the centre of the frame it
