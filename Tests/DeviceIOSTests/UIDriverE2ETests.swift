@@ -99,7 +99,7 @@ extension E2E {
 
     /// `typeText` types into its target only (#88): straight from one field into the next, the
     /// secure one included, and `NOT_FOCUSED` for a target that can't take focus while another
-    /// field has it.
+    /// field has it. The snapshot marks the field being typed into, and only it, `focused` (#130).
     @Test(.timeLimit(.minutes(30)))
     func typingGoesIntoTheTarget() async throws {
       try await withFixture(arguments: ["-crampetDisableAnimations"]) { driver in
@@ -110,6 +110,7 @@ extension E2E {
           try #require(Query(identifier: "signIn.password")), expectedFrame: nil)
 
         try await driver.act(.typeText("first@example.com", replace: false), on: email)
+        #expect(try await driver.focusedIdentifiers() == ["signIn.email"])
         // Continue stays disabled while the password is empty.
         let notFocused = await #expect(throws: CrampetError.self) {
           try await driver.act(
@@ -128,6 +129,7 @@ extension E2E {
           // A secure field shows one bullet per character.
           #expect(
             try await driver.value(of: "signIn.password")?.count == secret.count, "round \(round)")
+          #expect(try await driver.focusedIdentifiers() == ["signIn.password"], "round \(round)")
         }
       }
     }
@@ -390,6 +392,11 @@ extension XCUITestUIDriver {
 
   fileprivate func value(of identifier: String) async throws -> String? {
     try await node(identifier: identifier)?.value
+  }
+
+  fileprivate func focusedIdentifiers() async throws -> [String?] {
+    try await snapshot(of: E2E.appID, generation: 0).root.preOrder
+      .filter { $0.traits.contains(.focused) }.map(\.identifier)
   }
 
   private func node(identifier: String) async throws -> ElementNode? {

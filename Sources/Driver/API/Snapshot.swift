@@ -31,6 +31,7 @@ extension RawSnapshot {
     public let frame: Rect
     public let isEnabled: Bool
     public let isSelected: Bool
+    /// Keyboard focus: the field typing goes into (on iOS, not XCTest's tvOS-only `hasFocus`).
     public let hasFocus: Bool
     public let children: [Node]
 
