@@ -23,15 +23,15 @@ extension Engine {
       self.drivers = drivers
     }
 
-    /// The iOS adapters, building into `<store>/builds` and `<store>/drivers/ios` so a test's
-    /// store keeps its builds too.
-    static func live(store: URL) -> Adapters {
+    /// The iOS adapters, building into the configuration's store so a test's store keeps its
+    /// builds too.
+    static func live(_ configuration: EngineConfiguration) -> Adapters {
       Adapters(
         builds: XcodeBuildStrategy(
-          buildsRoot: store.appending(path: "builds", directoryHint: .isDirectory)),
+          buildsRoot: configuration.store.appending(path: "builds", directoryHint: .isDirectory)),
         devices: SimctlLifecycle(), xcode: XcodebuildProjectReader(),
         drivers: XCUITestDriverLauncher(
-          cacheRoot: store.appending(path: "drivers/ios", directoryHint: .isDirectory)))
+          cacheRoot: configuration.driverCache, environment: configuration.environment))
     }
   }
 }

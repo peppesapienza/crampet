@@ -27,10 +27,7 @@ final class DriverBuildTests {
   }
 
   func write(_ contents: String, to path: String) throws {
-    let url = sources.appending(path: path)
-    try FileManager.default.createDirectory(
-      at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try contents.write(to: url, atomically: true, encoding: .utf8)
+    try sources.write(contents, to: path)
   }
 
   deinit {
@@ -69,8 +66,9 @@ final class DriverBuildTests {
     #expect(changed != original)
 
     try write("// driver v2", to: "drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift")
-    #expect(try build.sourceHash() != changed)
-    #expect(try build.cacheKey(xcode: xcode).hasPrefix("27A266a-"))
+    let latest = try build.sourceHash()
+    #expect(latest != changed)
+    #expect(try build.cacheKey(xcode: xcode) == "\(Crampet.version)/27A266a/\(latest.prefix(16))")
   }
 
   @Test func buildsOnceThenHitsTheCache() async throws {
@@ -87,13 +85,11 @@ final class DriverBuildTests {
     #expect(arguments.starts(with: ["xcodebuild", "build-for-testing", "-project"]))
     #expect(arguments.contains(sources.appending(path: "drivers/ios/CrampetDriver.xcodeproj").path))
     #expect(arguments.contains("generic/platform=iOS Simulator"))
-    #expect(arguments.contains(cache.appending(path: "SourcePackages").path))
+    #expect(arguments.contains(cache.appending(path: "\(Crampet.version)/SourcePackages").path))
 
-    let cacheEntries = try FileManager.default.contentsOfDirectory(atPath: cache.path)
-    #expect(Set(cacheEntries) == [cold.cacheKey], "staging directory removed")
-    let entry = try FileManager.default.contentsOfDirectory(
-      atPath: cache.appending(path: cold.cacheKey).path)
-    #expect(entry == ["Products"], "intermediates removed")
+    let entry = cache.appending(path: cold.cacheKey)
+    #expect(entry.deletingLastPathComponent().entryNames == [entry.lastPathComponent], "no staging")
+    #expect(entry.entryNames == ["Products"], "intermediates removed")
 
     let warm = try await build.build(xcode: xcode)
     #expect(warm.wasCached)
@@ -106,6 +102,22 @@ final class DriverBuildTests {
     #expect(!(try await build.build(xcode: newXcode)).wasCached)
   }
 
+  /// The app and the CLI of one version share a build; another version builds its own (D55).
+  @Test func aNewCrampetVersionIsANewKey() async throws {
+    let runner = Self.fakeXcodebuild()
+    let current = DriverBuild(sourceRoot: sources, cacheRoot: cache, runner: runner)
+    let next = DriverBuild(
+      sourceRoot: sources, cacheRoot: cache, crampetVersion: "9.9.9", runner: runner)
+    #expect(try current.cacheKey(xcode: xcode).hasPrefix("\(Crampet.version)/"))
+    #expect(try next.cacheKey(xcode: xcode).hasPrefix("9.9.9/27A266a/"))
+
+    #expect(!(try await current.build(xcode: xcode)).wasCached)
+    #expect(!(try await next.build(xcode: xcode)).wasCached)
+    #expect(try await current.build(xcode: xcode).wasCached)
+    #expect(runner.commands.count == 2)
+    #expect(Set(cache.entryNames) == [Crampet.version, "9.9.9"])
+  }
+
   @Test func failedBuildIsBuildFailedWithTheLog() async throws {
     let build = DriverBuild(
       sourceRoot: sources, cacheRoot: cache, runner: Self.fakeXcodebuild(exitCode: 65))
@@ -114,6 +126,7 @@ final class DriverBuildTests {
     #expect(error?.code == .buildFailed)
     #expect(error?.message.contains("Build input file cannot be found") == true)
     let log = try #require(error?.hint?.replacing("Full log: ", with: ""))
+    #expect(log.hasSuffix("\(try build.cacheKey(xcode: xcode)).failed.log"))
     #expect(try String(contentsOfFile: log, encoding: .utf8).contains("cannot be found"))
   }
 

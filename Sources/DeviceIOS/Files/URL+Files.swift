@@ -28,6 +28,15 @@ extension URL {
     try? resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
   }
 
+  var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
+
+  var isFolder: Bool {
+    var isDirectory: ObjCBool = false
+    return FileManager.default.fileExists(
+      atPath: path(percentEncoded: false), isDirectory: &isDirectory)
+      && isDirectory.boolValue
+  }
+
   /// The names of what this folder holds; empty when it can't be read.
   var entryNames: [String] {
     (try? FileManager.default.contentsOfDirectory(atPath: path(percentEncoded: false))) ?? []

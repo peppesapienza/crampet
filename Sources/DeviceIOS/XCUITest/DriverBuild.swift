@@ -4,14 +4,15 @@ import Foundation
 
 /// Builds CrampetDriver (`build-for-testing`) into a cache and returns its `.xctestrun`.
 ///
-/// The cache key is the Xcode build version plus a hash of the driver's sources, so a new Xcode or
-/// any change to the driver or the `Driver` module triggers one rebuild and everything else is a
-/// cache hit. Layout:
+/// The cache key is Crampet's version, the Xcode build version and a hash of the driver's sources
+/// (D55): the app and the CLI of one version share a build, two versions never do, and a new Xcode
+/// or any change to the driver or the `Driver` module triggers one rebuild. Layout:
 ///
 /// ```
-/// <cacheRoot>/<xcode-build>-<source-hash>/Products/*.xctestrun, Debug-iphonesimulator/…
-/// <cacheRoot>/SourcePackages/     package clones shared by all keys
-/// <cacheRoot>/<key>.failed.log    output of the last failed build for that key
+/// <cacheRoot>/<version>/<xcode-build>/<source-hash>/Products/*.xctestrun, Debug-iphonesimulator/…
+/// <cacheRoot>/<version>/<xcode-build>/<source-hash>.failed.log   the key's last failed build
+/// <cacheRoot>/<version>/SourcePackages/   package clones, shared by the version's keys only, so
+///                                         two versions building at once never share a checkout
 /// ```
 ///
 /// Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself),
@@ -24,26 +25,34 @@ public struct DriverBuild: Sendable {
     public let wasCached: Bool
   }
 
-  /// Repo-shaped root containing `drivers/ios` and `Sources/Driver` (and `Package.swift`).
+  /// Repo-shaped root holding `sourceFolders`, `project` and `manifest`.
   public let sourceRoot: URL
   public let cacheRoot: URL
+  public let crampetVersion: String
   public let runner: any ProcessRunning
   public let timeout: Duration
 
-  /// `~/Library/Application Support/Crampet/drivers/ios`.
+  /// What the build reads below `sourceRoot`: the folders its key hashes, the project inside them,
+  /// and the manifest declaring the `Driver` module. `locateSources()` checks for the same.
+  static let sourceFolders = ["drivers/ios", "Sources/Driver"]
+  static let project = "drivers/ios/CrampetDriver.xcodeproj"
+  static let manifest = "Package.swift"
+
+  /// `~/Library/Application Support/Crampet/driver`.
   public static var defaultCacheRoot: URL {
-    URL.applicationSupportDirectory.appending(
-      path: "Crampet/drivers/ios", directoryHint: .isDirectory)
+    URL.applicationSupportDirectory.appending(path: "Crampet/driver", directoryHint: .isDirectory)
   }
 
   public init(
     sourceRoot: URL,
     cacheRoot: URL = defaultCacheRoot,
+    crampetVersion: String = Crampet.version,
     runner: some ProcessRunning = ProcessRunner(),
     timeout: Duration = .seconds(1200)
   ) {
     self.sourceRoot = sourceRoot
     self.cacheRoot = cacheRoot
+    self.crampetVersion = crampetVersion
     self.runner = runner
     self.timeout = timeout
   }
@@ -59,20 +68,21 @@ public struct DriverBuild: Sendable {
     }
 
     let files = FileManager.default
-    try files.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
-    let staging = cacheRoot.appending(
-      path: ".\(key).\(UUID().uuidString)", directoryHint: .isDirectory)
+    let parent = entry.deletingLastPathComponent()
+    try files.createDirectory(at: parent, withIntermediateDirectories: true)
+    let staging = parent.appending(
+      path: ".\(entry.lastPathComponent).\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { try? files.removeItem(at: staging) }
     let derivedData = staging.appending(path: "DerivedData", directoryHint: .isDirectory)
 
     let output = try await runner.xcodebuild(
       [
         "build-for-testing",
-        "-project", sourceRoot.appending(path: "drivers/ios/CrampetDriver.xcodeproj").path,
+        "-project", sourceRoot.appending(path: Self.project).path,
         "-scheme", "CrampetDriver",
         "-destination", "generic/platform=iOS Simulator",
         "-derivedDataPath", derivedData.path,
-        "-clonedSourcePackagesDirPath", cacheRoot.appending(path: "SourcePackages").path,
+        "-clonedSourcePackagesDirPath", sourcePackages.path,
         "-quiet",
       ],
       timeout: timeout,
@@ -102,9 +112,15 @@ public struct DriverBuild: Sendable {
     return Product(xctestrun: xctestrun, cacheKey: key, wasCached: false)
   }
 
-  /// `<xcode-build>-<first 16 hex chars of the source hash>`.
+  /// Where this version's builds clone the packages the driver depends on.
+  var sourcePackages: URL {
+    cacheRoot.appending(path: "\(crampetVersion)/SourcePackages", directoryHint: .isDirectory)
+  }
+
+  /// `<crampet-version>/<xcode-build>/<first 16 hex chars of the source hash>`, the entry's path
+  /// below `cacheRoot`.
   public func cacheKey(xcode: Xcode) throws -> String {
-    "\(xcode.buildVersion)-\(try sourceHash().prefix(16))"
+    "\(crampetVersion)/\(xcode.buildVersion)/\(try sourceHash().prefix(16))"
   }
 
   /// SHA-256 over the relative path and contents of every file the driver build reads from this
@@ -112,11 +128,10 @@ public struct DriverBuild: Sendable {
   /// module). Ignores `xcuserdata`, `.DS_Store` and Markdown.
   public func sourceHash() throws -> String {
     let files = FileManager.default
-    var paths: [String] = ["Package.swift"]
-    for directory in ["drivers/ios", "Sources/Driver"] {
+    var paths = [Self.manifest]
+    for directory in Self.sourceFolders {
       let url = sourceRoot.appending(path: directory, directoryHint: .isDirectory)
-      var isDirectory: ObjCBool = false
-      guard files.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue,
+      guard url.isFolder,
         let enumerator = files.enumerator(
           at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [])
       else {

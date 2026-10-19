@@ -22,6 +22,8 @@ public struct DoctorReport: Sendable, Hashable {
       case xcode
       /// The iOS simulators that can boot.
       case simulators
+      /// Where CrampetDriver's sources are, and why there (D55).
+      case driverSources
       /// Building CrampetDriver, or finding it in the cache.
       case driver
       /// The `claude` CLI and its version.
@@ -33,6 +35,7 @@ public struct DoctorReport: Sendable, Hashable {
         switch self {
         case .xcode: "Xcode"
         case .simulators: "Simulators"
+        case .driverSources: "Driver sources"
         case .driver: "CrampetDriver"
         case .claudeCode: "Claude Code"
         case .agentSignIn: "Agent sign-in"
@@ -41,7 +44,7 @@ public struct DoctorReport: Sendable, Hashable {
 
       public var requirement: Requirement {
         switch self {
-        case .xcode, .simulators, .driver: .runs
+        case .xcode, .simulators, .driverSources, .driver: .runs
         case .claudeCode, .agentSignIn: .agents
         }
       }
