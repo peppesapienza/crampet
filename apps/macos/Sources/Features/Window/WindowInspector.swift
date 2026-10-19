@@ -1,3 +1,4 @@
+import CrampetDesignSystem
 import CrampetWorkspace
 import SwiftUI
 
@@ -21,5 +22,7 @@ struct WindowInspector: View {
       }
     }
     .formStyle(.grouped)
+    .scrollContentBackground(.hidden)
+    .background(.sidebar)
   }
 }
