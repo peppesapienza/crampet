@@ -68,7 +68,12 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - `apps/macos`: linked to the package; sandbox off; Swift 6. Its design was agreed on 2026-10-19 (D56–D62,
     [ADR-0014](docs/adr/0014-macos-ui-package.md), [09-macos-app](docs/09-macos-app.md)): native chrome over flat
     dark-first content, a local `CrampetMac` package for the UI, one window per checkout, screens that replay event
-    logs, a live device mirror streamed by the driver and session replay. Nothing of it is built yet (M3).
+    logs, a live device mirror streamed by the driver and session replay.
+  - App-0 (#39): the `CrampetMac` package (apps/macos/Package.swift) holds the design system (tokens with dark and
+    light values, button and field styles, badges, a gallery), the Workspace seam (`SessionEvents`, `SessionReplay`,
+    `RunViewState` and its reducer tests over recorded logs in `apps/macos/Fixtures/sessions/`) and the shell (one
+    window per checkout, Welcome, Settings with the appearance, sidebar, inspector, commands). Debug ▸ Open Session
+    Log… reopens a session from its event log. The screens themselves are next (#40–#44).
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
     an in-app alert ("Delete card?").
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
@@ -135,7 +140,7 @@ Tests/                           Tests/<Folder>Tests (target Crampet<Folder>Test
 drivers/ios/                     CrampetDriver.xcodeproj — host app + UI-test bundle with HTTP server
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
 apps/macos/                      Crampet.xcodeproj + Crampet/ (the app's composition root) + Package.swift (`CrampetMac`:
-                                 DesignSystem, Workspace, Features; ADR-0014, created with #39)
+                                 DesignSystem, Workspace, Features; ADR-0014) + Tests/ + Fixtures/sessions/
 spikes/                          throwaway M0 spike code (findings go to docs/spikes/)
 fixtures/sample-ios-app/         SwiftUI fixture app for spikes, contract tests and evals
 docs/                            design docs + ADRs (docs/adr/)
@@ -244,6 +249,7 @@ docs/                            design docs + ADRs (docs/adr/)
 ```bash
 swift build                     # all modules + CLI
 swift test                      # unit tests (Swift Testing)
+swift test --package-path apps/macos   # the Mac app's reducers over recorded logs
 swift run crampet --help        # CLI
 
 # macOS app (links the root package)
@@ -257,8 +263,8 @@ xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleAp
 git config core.hooksPath .githooks
 
 # formatting
-swift format -i -r Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
-swift format lint -r --strict Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+swift format -i -r Package.swift Sources Tests apps/macos/Package.swift apps/macos/Sources apps/macos/Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+swift format lint -r --strict Package.swift Sources Tests apps/macos/Package.swift apps/macos/Sources apps/macos/Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
 ```
 
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).
