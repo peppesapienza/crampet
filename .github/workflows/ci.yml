@@ -51,13 +51,17 @@ jobs:
       - name: Format lint
         run: >
           swift format lint -r --strict
-          Package.swift Sources Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+          Package.swift Sources Tests apps/macos/Package.swift apps/macos/Sources apps/macos/Tests
+          apps/macos/Crampet drivers/ios fixtures/sample-ios-app
 
       - name: Build package
         run: swift build
 
       - name: Unit tests
         run: swift test
+
+      - name: Mac app tests
+        run: swift test --package-path apps/macos
 
       - name: Build macOS app
         run: >

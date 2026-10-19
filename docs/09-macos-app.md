@@ -19,7 +19,7 @@
 | `SWIFT_VERSION` | ✅ 6.0 | — | Strict concurrency |
 | `ENABLE_HARDENED_RUNTIME` | ✅ YES | — | Notarisation |
 | `MACOSX_DEPLOYMENT_TARGET` | 27.0 | 27.0 (decision Q11) | |
-| Location | ✅ `apps/macos/` | — | Links `CrampetEngine` + `CrampetPrimitives` from the root package (local package reference `../..`) |
+| Location | ✅ `apps/macos/` | — | Links `CrampetFeatures` from `CrampetMac` (local package reference `.`) and `CrampetEngine` + `CrampetPrimitives` from the root package (`../..`) |
 
 ## Structure
 The app's UI lives in a local package next to the Xcode project ([ADR-0014](adr/0014-macos-ui-package.md), D59):
@@ -31,9 +31,12 @@ apps/macos/
   Package.swift                   package CrampetMac · macOS 27 · Swift 6
   Sources/
     DesignSystem/                 CrampetDesignSystem: Tokens/, Styles/, Components/, Gallery/ (SwiftUI only)
-    Workspace/                    CrampetWorkspace: window models, Route, view states + reducers, service protocols,
-                                  Engine's conformances, replay services and fakes (no views)
-    Features/                     CrampetFeatures: Welcome/ Overview/ Flows/ Runs/ Author/ Heal/ Settings/ Palette/
+    Workspace/                    CrampetWorkspace (no views): Window/ (the window model, Route, Appearance,
+                                  ProjectOpening), Sessions/ (SessionEvents, SessionReplay, RecordedSessionModel),
+                                  Runs/ (RunViewState, RunModel); Engine's conformances sit next to their protocols
+    Features/                     CrampetFeatures: Window/ (the project window: sidebar, toolbar, inspector, commands)
+                                  Welcome/ Overview/ Flows/ Runs/ Heal/ Environments/ Settings/ Sessions/;
+                                  Author/ and Palette/ come with their screens
   Tests/
     WorkspaceTests/               reducers over recorded events.ndjson (Swift Testing)
   Fixtures/sessions/              recorded session folders for previews and tests (D61)
@@ -82,6 +85,12 @@ struct RunViewState: Equatable {
 ```
 - Workspace declares narrow protocols per feature (`FlowCatalog`, `RunLauncher`, `SessionEvents`, `Doctoring`, …).
   `Engine` conforms in one file; its method names already match. The models take them as `some P`, stored as `any P`.
+  App-0 (#39) has `SessionEvents` (`events(_:from:)`) and `ProjectOpening` (`openProject`).
+- A window's value is a `CheckoutReference` (the checkout's folder); `OpenCheckouts` tracks the open ones so the
+  Welcome window opens again when the last closes.
+- Until Engine lists a checkout's sessions, Debug ▸ Open Session Log… (debug builds) opens any session folder in a
+  Recorded Session window: `RecordedSessionModel` replays its `events.ndjson` through `SessionReplay` into
+  `RunViewState`, so the app reopens a session from its log.
 - `@State var model = RunModel(…)` is safe on macOS 27: `@State` is a macro there and creates an `@Observable`
   model once per view lifetime.
 - Engine use cases the app needs that don't exist yet: listing past runs and sessions, `checkouts` (#132),
@@ -106,13 +115,18 @@ struct RunViewState: Equatable {
   | `glacier` | `#5FD4C6` | accent |
   | `pass` / `fail` / `running` / `attention` | `#4CC87F` / `#F26D6D` / `#6EA8FF` / `#F2B84B` | passed, failed or destructive, executing, needs input |
 
-  Light values are designed with the first screens and checked in both themes.
+  Each has a designed light value in the asset catalog (`Sources/DesignSystem/Resources/Colors.xcassets`), checked in
+  both themes in the gallery.
 - **Type** (D58): SF Pro and SF Mono through `Font.TextStyle` (body 13, callout 12, caption 11, headline 13
-  semibold, title2 17, largeTitle 26 on macOS); ids, selectors, YAML and logs use the same styles `.monospaced`.
-- **Space and shape:** a 4 pt grid (`Space.xxs` 2 … `Space.xxl` 32); radii 4 (badges), 6 (controls), 8–10
-  (panels), 12 (sheets), capsule. Shadows only on floating layers (palette, toasts, popovers).
+  semibold, title2 17, largeTitle 26 on macOS); ids, selectors, YAML and logs use `Font.code` (callout,
+  `.monospaced`).
+- **Space and shape:** a 4 pt grid (`Space.xxs` 2 … `Space.xxl` 32); `Radius.badge` 4, `.control` 6, `.group` 8,
+  `.panel` 10, `.sheet` 12, and capsules; `Stroke.hairline` borders. Shadows only on floating layers (palette, toasts,
+  popovers).
 - **Styles:** `.buttonStyle(.crampet(.primary | .secondary | .ghost | .destructive | .agent))`,
-  `.textFieldStyle(.crampet)`, tabs, `KeyHint("⌘R")`, `StatusBadge(SessionState)`, `SelectorGradeBadge(grade)`.
+  `.textFieldStyle(.crampet)`, tabs, `KeyHint("⌘R")`, `StatusBadge("Executing", tone: .running)`, `StatusDot(tone)`,
+  `SelectorGradeBadge(grade)`. DesignSystem can't see the domain, so badges take its own `StatusTone` and
+  `SelectorGrade`; Features maps session, run and step states to them (`RunViewState+Presentation`).
 - **Domain components:** `SessionRow`, `StateStepper` (a session's state machine as a rail), `StepRow`, `CodeView`
   (read-only highlighted YAML in one `TextEditor`, so selection spans lines), `FlowDiffView` (`FlowDiff`),
   `DeviceFrame` (a frame or screenshot with the target element outlined), `ReplayTimeline`, `ToolCallRow`,
@@ -153,7 +167,10 @@ struct RunViewState: Equatable {
 ## Previews & tests
 - Previews and app tests run against **recorded event logs** (D61): replay services in Workspace stream session
   folders from `apps/macos/Fixtures/sessions/` (copied from E2E runs) through `SessionEvents`, timed or all at
-  once. Calls that return one answer (`flows`, `flow`, `doctor`, `checkouts`) get small fakes.
+  once (`SessionReplay`, `.recorded(maxGap:)` or `.immediate`). Calls that return one answer (`flows`, `flow`,
+  `doctor`, `checkouts`) get small fakes.
+- The fixtures: `fixture-flows` (the fixture app's six flows, all passed), `cancelled-run` and `boot-timeout` (a
+  session that ends in `error` before its run starts).
 - `swift test --package-path apps/macos` runs the reducers. Authoring and heal logs are hand-written until those
   sessions exist; record them again when `SessionEvent` changes (D46).
 - The design system's gallery previews every component in both themes.
