@@ -32,7 +32,21 @@ struct CrampetApp: App {
     .defaultSize(width: 1200, height: 760)
     .windowToolbarStyle(.unified)
     .defaultLaunchBehavior(.suppressed)
-    .commands { ProjectCommands() }
+    .commands {
+      ProjectCommands()
+      #if DEBUG
+        SessionLogCommands()
+      #endif
+    }
+
+    WindowGroup("Recorded Session", id: RecordedSessionView.windowID, for: URL.self) { $location in
+      if let location {
+        RecordedSessionView(location: location)
+          .crampetAppearance()
+      }
+    }
+    .defaultSize(width: 760, height: 640)
+    .defaultLaunchBehavior(.suppressed)
 
     Settings {
       SettingsView()
