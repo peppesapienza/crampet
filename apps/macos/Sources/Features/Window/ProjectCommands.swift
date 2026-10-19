@@ -1,0 +1,34 @@
+import CrampetWorkspace
+import SwiftUI
+
+/// The menu bar's commands, acting on the focused project window. The menu is built once, so
+/// titles don't follow state (docs/09-macos-app.md, SwiftUI notes).
+public struct ProjectCommands: Commands {
+  @FocusedValue(ProjectWindowModel.self) private var window
+
+  public init() {}
+
+  public var body: some Commands {
+    SidebarCommands()
+    // Replaces New Window: a project window only opens for a checkout (D60).
+    CommandGroup(replacing: .newItem) {
+      Button("New Flow") {}
+        .keyboardShortcut("n")
+        .disabled(true)
+    }
+    CommandGroup(after: .sidebar) {
+      Button("Toggle Inspector") { window?.toggleInspector() }
+        .keyboardShortcut("i", modifiers: [.command, .option])
+        .disabled(window == nil)
+      Divider()
+      Button("Command Palette…") {}
+        .keyboardShortcut("k")
+        .disabled(true)
+    }
+    CommandMenu("Run") {
+      Button("Run") {}
+        .keyboardShortcut("r")
+        .disabled(true)
+    }
+  }
+}

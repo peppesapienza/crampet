@@ -1,0 +1,60 @@
+import AppKit
+import CrampetWorkspace
+import SwiftUI
+
+/// The Welcome window: open a project. Recent projects, init and doctor join it (#40).
+public struct WelcomeView: View {
+  public static let windowID = "welcome"
+
+  @State private var model: OpenProjectModel
+  @Environment(\.openWindow) private var openWindow
+
+  public init(projects: some ProjectOpening) {
+    _model = State(initialValue: OpenProjectModel(projects: projects))
+  }
+
+  public var body: some View {
+    VStack(spacing: 12) {
+      Image(nsImage: NSApplication.shared.applicationIconImage)
+        .resizable()
+        .frame(width: 96, height: 96)
+      Text("Crampet")
+        .font(.largeTitle.weight(.semibold))
+      Text("Deterministic, self-healing e2e tests for iOS apps.")
+        .foregroundStyle(.secondary)
+      Button("Open Project…", systemImage: "folder", action: chooseFolder)
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .keyboardShortcut("o")
+        .disabled(model.isOpening)
+        .padding(.top, 12)
+    }
+    .padding(40)
+    .frame(width: 480, height: 360)
+    .alert(
+      "Can't Open This Folder", isPresented: isShowingFailure, presenting: model.failure
+    ) { _ in
+      Button("OK") {}
+    } message: { failure in
+      Text(failure.hint.map { "\(failure.message)\n\n\($0)" } ?? failure.message)
+    }
+  }
+
+  private var isShowingFailure: Binding<Bool> {
+    Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
+  }
+
+  private func chooseFolder() {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.message = "Choose a folder with a .crampet/crampet.yaml, or one inside it."
+    panel.prompt = "Open"
+    guard panel.runModal() == .OK, let folder = panel.url else { return }
+    Task {
+      if let checkout = await model.checkout(at: folder) {
+        openWindow(value: checkout)
+      }
+    }
+  }
+}
