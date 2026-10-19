@@ -130,6 +130,58 @@ struct DriverClientTests {
     }
   }
 
+  @Test func fetchesAFrame() async throws {
+    let capturedAt = Date(timeIntervalSince1970: 1_792_000_000.5)
+    try await withDriverRouter(token: Self.token) { router in
+      // Echoes the payload in the size, so the test sees what arrived.
+      router.handle(.screenFrame) { payload in
+        ScreenFrame(
+          jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9]), width: Int(payload.scale * 100),
+          height: Int(payload.quality * 100), capture: payload.capture, capturedAt: capturedAt,
+          captureMs: 104)
+      }
+    } run: { port in
+      let fetched = try await DriverClient(port: port, token: Self.token)
+        .send(.screenFrame, FramePayload(scale: 0.33, quality: 0.5, capture: .mainActor))
+      #expect(
+        fetched
+          == ScreenFrame(
+            jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9]), width: 33, height: 50, capture: .mainActor,
+            capturedAt: capturedAt, captureMs: 104))
+    }
+  }
+
+  @Test func frameFailuresMapToCrampetErrors() async throws {
+    try await withDriverRouter(token: Self.token) { router in
+      router.handle(.screenFrame) { _ throws(DriverError) in
+        throw DriverError(code: .unsupported, message: "No screenshot", hint: "mainActor")
+      }
+    } run: { port in
+      let client = DriverClient(port: port, token: Self.token)
+      let error = await #expect(throws: CrampetError.self) {
+        try await client.send(.screenFrame, FramePayload())
+      }
+      #expect(
+        error == CrampetError(code: .unsupported, message: "No screenshot", hint: "mainActor"))
+
+      let invalid = await #expect(throws: CrampetError.self) {
+        try await client.send(.screenFrame, FramePayload(scale: 3))
+      }
+      #expect(invalid?.code == .invalidArguments)
+    }
+  }
+
+  @Test func frameWithoutItsHeadersIsProtocolMismatch() async throws {
+    try await withServer { _ in
+      HTTPResponse(status: 200, headers: ["Content-Type": "image/jpeg"], body: Data([0xFF]))
+    } run: { port in
+      let error = await #expect(throws: CrampetError.self) {
+        try await DriverClient(port: port, token: Self.token).send(.screenFrame, FramePayload())
+      }
+      #expect(error?.code == .driverProtocolMismatch)
+    }
+  }
+
   @Test func noDriverIsDriverUnavailable() async throws {
     let port = try LoopbackPort.free()
     let error = await #expect(throws: CrampetError.self) {

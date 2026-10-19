@@ -43,6 +43,46 @@ public struct DriverClient: Sendable {
     commandId: UUID = UUID(),
     timeout: Duration? = nil
   ) async throws -> C.Result {
+    let (data, response) = try await exchange(
+      C.self, payload, commandId: commandId, timeout: timeout)
+    return try Self.unwrap(C.self, C.Result.self, data, response)
+  }
+
+  public func send<C: DriverCommand>(
+    _ command: C,
+    commandId: UUID = UUID(),
+    timeout: Duration? = nil
+  ) async throws -> C.Result where C.Payload == EmptyPayload {
+    try await send(command, EmptyPayload(), commandId: commandId, timeout: timeout)
+  }
+
+  /// Sends a command that answers raw bytes, e.g. `send(.screenFrame, FramePayload(scale: 0.5))`.
+  public func send<C: DriverRawCommand>(
+    _ command: C,
+    _ payload: C.Payload,
+    commandId: UUID = UUID(),
+    timeout: Duration? = nil
+  ) async throws -> C.Result {
+    let (data, response) = try await exchange(
+      C.self, payload, commandId: commandId, timeout: timeout)
+    let contentType = response.value(forHTTPHeaderField: "Content-Type") ?? ""
+    guard response.statusCode == 200, contentType.hasPrefix(C.Result.contentType) else {
+      // A failure answers the envelope, with no data.
+      _ = try Self.unwrap(C.self, EmptyPayload.self, data, response)
+      throw CrampetError(
+        code: .driverProtocolMismatch,
+        message: "\(C.method.rawValue) \(C.path) answered \(contentType), not an error")
+    }
+    do throws(DriverError) {
+      return try C.Result(body: data, header: response.value(forHTTPHeaderField:))
+    } catch {
+      throw CrampetError(error)
+    }
+  }
+
+  private func exchange<C: DriverEndpoint>(
+    _: C.Type, _ payload: C.Payload, commandId: UUID, timeout: Duration?
+  ) async throws -> (Data, HTTPURLResponse) {
     var request = URLRequest(url: baseURL.appending(path: C.path))
     request.httpMethod = C.method.rawValue
     request.timeoutInterval = (timeout ?? self.timeout).timeInterval
@@ -55,23 +95,32 @@ public struct DriverClient: Sendable {
         DriverRequest(commandId: commandId, payload: payload))
     }
 
-    let data: Data
-    let response: URLResponse
     do {
-      (data, response) = try await Self.session.data(for: request)
+      let (data, response) = try await Self.session.data(for: request)
+      guard let response = response as? HTTPURLResponse else {
+        throw URLError(.badServerResponse)
+      }
+      return (data, response)
     } catch {
       throw Self.transportError(error, command: C.self, timeout: timeout ?? self.timeout)
     }
+  }
 
-    let envelope: DriverResponse<C.Result>
+  /// The envelope's data, or its `DriverError` as a `CrampetError`; `DRIVER_PROTOCOL_MISMATCH`
+  /// when the body isn't an envelope.
+  private static func unwrap<C: DriverEndpoint, R: Codable & Sendable>(
+    _: C.Type, _: R.Type, _ data: Data, _ response: HTTPURLResponse
+  ) throws -> R {
+    let envelope: DriverResponse<R>
     do {
-      envelope = try JSONDecoder.driver.decode(DriverResponse<C.Result>.self, from: data)
+      envelope = try JSONDecoder.driver.decode(DriverResponse<R>.self, from: data)
     } catch {
-      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
       throw CrampetError(
         code: .driverProtocolMismatch,
-        message: "\(C.method.rawValue) \(C.path) answered HTTP \(status) with an unexpected body: "
-          + data.tailText(maxLength: 500)
+        message: """
+          \(C.method.rawValue) \(C.path) answered HTTP \(response.statusCode) with an unexpected \
+          body: \(data.tailText(maxLength: 500))
+          """
       )
     }
     do {
@@ -81,15 +130,7 @@ public struct DriverClient: Sendable {
     }
   }
 
-  public func send<C: DriverCommand>(
-    _ command: C,
-    commandId: UUID = UUID(),
-    timeout: Duration? = nil
-  ) async throws -> C.Result where C.Payload == EmptyPayload {
-    try await send(command, EmptyPayload(), commandId: commandId, timeout: timeout)
-  }
-
-  private static func transportError<C: DriverCommand>(
+  private static func transportError<C: DriverEndpoint>(
     _ error: any Error, command: C.Type, timeout: Duration
   ) -> any Error {
     let urlError = error as? URLError
