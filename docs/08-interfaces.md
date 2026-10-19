@@ -68,6 +68,9 @@ supports: that's `health.supportedCommands`.
 **Raw snapshots.** `RawSnapshot.Node { elementType, identifier?, label?, title?, value?, placeholder?, frame, isEnabled,
 isSelected, hasFocus, children }`. Mapping to Crampet roles, ref allocation and pruning happen on the host, in the
 Device context.
+- `hasFocus` is keyboard (input) focus: the field that typing goes into, and it alone. The host maps it to the
+  `focused` trait, which `inputText` without a selector looks for. On iOS it's the snapshot's `hasKeyboardFocus`,
+  not XCTest's `hasFocus`, which is the tvOS focus engine's and never set for an iOS field (#130).
 - `elementType` is an `ElementType`: an open set of platform-native type names, encoded as a plain JSON string. On
   iOS the values are `XCUIElement.ElementType` case names (`button`, `secureTextField`, …; constants such as
   `ElementType.button`); on Android they will be class names (`android.widget.Button`).

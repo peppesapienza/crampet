@@ -139,6 +139,10 @@ instead of running twice (idempotency).
 ### Snapshot
 - `XCUIApplication(bundleIdentifier:).snapshot()` returns an `XCUIElementSnapshot` tree, flattened to
   `RawSnapshot.Node { elementType, identifier, label, title, value, placeholderValue, frame, isEnabled, isSelected, hasFocus, children }`.
+- `hasFocus` is keyboard focus, read from each snapshot node's `hasKeyboardFocus`: an undocumented attribute the
+  snapshot object has (not in `dictionaryRepresentation`), only read (D4). XCTest's own `hasFocus` is the tvOS focus
+  engine's and never true for an iOS field. A `hasKeyboardFocus == true` query would find the same field but cost
+  10–100 ms per snapshot, where reading the attribute off ~90 nodes takes 0.1 ms (iOS 27, #130).
 - One call per snapshot. Never query elements one by one, which is slow.
 - Options: `maxDepth`, `interactiveOnly` (applied host-side for the agent view; the raw tree is kept for evidence).
 - System surfaces (alerts, permission prompts, keyboard) come from `XCUIApplication(bundleIdentifier: "com.apple.springboard")`
