@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		742EAFA13067A900002225EA /* CrampetEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 742EAFA23067A900002225EA /* CrampetEngine */; };
 		742EAFA33067A900002225EA /* CrampetPrimitives in Frameworks */ = {isa = PBXBuildFile; productRef = 742EAFA43067A900002225EA /* CrampetPrimitives */; };
+		742EAFA63067A900002225EA /* CrampetFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = 742EAFA73067A900002225EA /* CrampetFeatures */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,6 +30,7 @@
 			files = (
 				742EAFA13067A900002225EA /* CrampetEngine in Frameworks */,
 				742EAFA33067A900002225EA /* CrampetPrimitives in Frameworks */,
+				742EAFA63067A900002225EA /* CrampetFeatures in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -70,6 +72,7 @@
 			packageProductDependencies = (
 				742EAFA23067A900002225EA /* CrampetEngine */,
 				742EAFA43067A900002225EA /* CrampetPrimitives */,
+				742EAFA73067A900002225EA /* CrampetFeatures */,
 			);
 			productName = Crampet;
 			productReference = 742EAF8D3067A810002225EA /* Crampet.app */;
@@ -101,6 +104,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				742EAFA53067A900002225EA /* XCLocalSwiftPackageReference "../.." */,
+				742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "." */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 742EAF8E3067A810002225EA /* Products */;
@@ -337,6 +341,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../..;
 		};
+		742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -347,6 +355,11 @@
 		742EAFA43067A900002225EA /* CrampetPrimitives */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CrampetPrimitives;
+		};
+		742EAFA73067A900002225EA /* CrampetFeatures */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "." */;
+			productName = CrampetFeatures;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
