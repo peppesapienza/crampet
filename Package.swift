@@ -75,6 +75,7 @@ let package = Package(
   products: [
     .module("Engine"),
     .module("Primitives"),
+    .module("Persistence"),
     .module("YAML"),
     .module("Processes"),
     .module("HTTP"),

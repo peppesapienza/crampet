@@ -27,6 +27,9 @@ let package = Package(
       name: "CrampetWorkspace",
       dependencies: [
         .product(name: "CrampetEngine", package: "Crampet"),
+        .product(name: "CrampetExecution", package: "Crampet"),
+        .product(name: "CrampetFlows", package: "Crampet"),
+        .product(name: "CrampetPersistence", package: "Crampet"),
         .product(name: "CrampetPrimitives", package: "Crampet"),
         .product(name: "CrampetProjects", package: "Crampet"),
       ],
@@ -39,7 +42,14 @@ let package = Package(
     ),
     .testTarget(
       name: "CrampetWorkspaceTests",
-      dependencies: ["CrampetWorkspace"],
+      dependencies: [
+        "CrampetWorkspace",
+        .product(name: "CrampetEngine", package: "Crampet"),
+        .product(name: "CrampetExecution", package: "Crampet"),
+        .product(name: "CrampetFlows", package: "Crampet"),
+        .product(name: "CrampetPersistence", package: "Crampet"),
+        .product(name: "CrampetPrimitives", package: "Crampet"),
+      ],
       path: "Tests/WorkspaceTests"
     ),
   ],
