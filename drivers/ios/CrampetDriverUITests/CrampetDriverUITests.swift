@@ -90,6 +90,7 @@ final class Driver {
     let snapshots = SnapshotReader()
     let actions = ActionPerformer()
     let system = SystemActions()
+    let frames = FrameCapture(router: router)
 
     // Every handler is registered here, before `serve`, so the list is complete when read.
     router.handle(.health) { [unowned router, startedAt] _ in
@@ -135,6 +136,9 @@ final class Driver {
     }
     router.handle(.screenshot) { _ in
       system.screenshot()
+    }
+    router.handle(.screenFrame) { payload throws(DriverError) in
+      try await frames.frame(payload)
     }
     router.handle(.shutdown) { [unowned self] _ in
       // Let the response go out before the test method returns and the runner exits.
