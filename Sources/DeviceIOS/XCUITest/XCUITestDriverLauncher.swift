@@ -6,15 +6,21 @@ import Foundation
 /// on the device, talked to through `XCUITestUIDriver`.
 public struct XCUITestDriverLauncher: DriverLauncher {
   public let cacheRoot: URL
+  /// Only `CRAMPET_DRIVER_SOURCES` of the environment it's given, which may hold secrets: a run
+  /// builds from the sources `doctor` reports.
+  let sourcesOverride: [String: String]
 
-  public init(cacheRoot: URL = DriverBuild.defaultCacheRoot) {
+  public init(
+    cacheRoot: URL = DriverBuild.defaultCacheRoot,
+    environment: [String: String] = ProcessInfo.processInfo.environment
+  ) {
     self.cacheRoot = cacheRoot
+    sourcesOverride = environment.filter { $0.key == DriverBuild.sourcesVariable }
   }
 
   public func build() async throws -> URL {
-    // The checkout's sources, as `doctor` builds them, until O1 (#14) decides.
-    let build = DriverBuild(sourceRoot: try DriverBuild.defaultSourceRoot(), cacheRoot: cacheRoot)
-    return try await build.build().xctestrun
+    let sources = try DriverBuild.locateSources(environment: sourcesOverride)
+    return try await DriverBuild(sourceRoot: sources.root, cacheRoot: cacheRoot).build().xctestrun
   }
 
   public func start(_ driver: URL, on device: DeviceID, log: URL) async throws

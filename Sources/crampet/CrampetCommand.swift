@@ -8,7 +8,7 @@ struct CrampetCommand: AsyncParsableCommand {
     commandName: "crampet",
     abstract:
       "Describe a user journey in plain English; get a deterministic, self-healing e2e test.",
-    version: "0.0.1",
+    version: Crampet.version,
     subcommands: [
       DoctorCommand.self, InitCommand.self, InspectCommand.self, BuildCommand.self,
       EnvCommand.self,

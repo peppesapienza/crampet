@@ -5,6 +5,7 @@ import CrampetPrimitives
 import Foundation
 import Testing
 
+@testable import CrampetDeviceIOS
 @testable import CrampetEngine
 
 /// `doctor`'s checks against a fake probe: each one passing, and each one failing.
@@ -18,6 +19,11 @@ struct DoctorTests {
     #expect(report.canRun && report.allPassed)
     #expect(report[.xcode].summary == "Xcode 27.0 (27A266a)")
     #expect(report[.simulators].summary == "3 available: iOS 26.4 (1), iOS 27.0 (2)")
+    #expect(
+      report[.driverSources].summary == """
+        /Users/me/crampet: the checkout crampet was built in (no CRAMPET_DRIVER_SOURCES, none \
+        installed next to crampet)
+        """)
     #expect(report[.driver].summary == "Built for this Xcode (cached)")
     #expect(report[.claudeCode].summary == "2.1.289 at /usr/local/bin/claude")
     #expect(report[.agentSignIn].summary == "ANTHROPIC_API_KEY works")
@@ -33,6 +39,7 @@ struct DoctorTests {
     #expect(report[.simulators].status == .skipped)
     #expect(report[.driver].status == .skipped)
     #expect(report[.driver].summary == "Needs Xcode")
+    #expect(report[.driverSources].status == .passed, "needs no Xcode")
     #expect(report[.agentSignIn].status == .passed)
     #expect(!report.canRun)
   }
@@ -82,6 +89,28 @@ struct DoctorTests {
     #expect(!report.canRun)
   }
 
+  @Test func noDriverSourcesFailAndSkipTheBuild() async throws {
+    var probe = FakeProbe()
+    probe.sources = .failure(
+      CrampetError(
+        code: .buildFailed, message: "CrampetDriver's sources aren't in any of: /x",
+        hint: "Set CRAMPET_DRIVER_SOURCES to a Crampet checkout"))
+    let report = await Doctor(probe: probe).report()
+    #expect(report[.driverSources].status == .failed)
+    #expect(report[.driverSources].hint == "Set CRAMPET_DRIVER_SOURCES to a Crampet checkout")
+    #expect(report[.driver].status == .skipped)
+    #expect(report[.driver].summary == "Needs Driver sources")
+    #expect(!report.canRun)
+  }
+
+  @Test func driverSourcesFromTheEnvironmentSaySo() async throws {
+    var probe = FakeProbe()
+    probe.sources = .success(
+      DriverBuild.Sources(root: URL(filePath: "/src/crampet"), origin: .environment))
+    let report = await Doctor(probe: probe).report()
+    #expect(report[.driverSources].summary == "/src/crampet: set by CRAMPET_DRIVER_SOURCES")
+  }
+
   @Test func aFreshDriverBuildSaysHowLongItTook() async throws {
     var probe = FakeProbe()
     probe.driverWasCached = .success(false)
@@ -124,6 +153,20 @@ struct DoctorTests {
     #expect(report[.agentSignIn].summary.contains("Claude login (claude.ai)"))
   }
 
+  /// Doctor reports the sources and the cache a run builds from (D55).
+  @Test func doctorAndRunsShareTheDriverCacheAndSources() throws {
+    let configuration = EngineConfiguration(
+      store: URL(filePath: "/tmp/crampet-store"),
+      environment: ["CRAMPET_DRIVER_SOURCES": "/src/crampet", "SECRET_PASSWORD": "hunter2"])
+    let launcher = try #require(
+      Engine.Adapters.live(configuration).drivers as? XCUITestDriverLauncher)
+    #expect(launcher.cacheRoot == configuration.driverCache)
+    #expect(launcher.sourcesOverride == ["CRAMPET_DRIVER_SOURCES": "/src/crampet"])
+    let probe = Engine(configuration: configuration).hostProbe
+    #expect(probe.driverCache == configuration.driverCache)
+    #expect(probe.environment == configuration.environment)
+  }
+
   @Test func engineDescriptionsLeaveTheEnvironmentOut() {
     let engine = Engine(
       configuration: EngineConfiguration(environment: ["ANTHROPIC_API_KEY": "sk-secret"]))
@@ -147,6 +190,8 @@ private struct FakeProbe: DoctorProbe {
   var simulators: Result<[DeviceInfo], any Error> = .success([
     simulator(), simulator(), simulator(osVersion: "26.4"),
   ])
+  var sources: Result<DriverBuild.Sources, any Error> = .success(
+    DriverBuild.Sources(root: URL(filePath: "/Users/me/crampet"), origin: .checkout))
   var driverWasCached: Result<Bool, any Error> = .success(true)
   var claudeCode: Result<ClaudeCodeInstall, any Error> = .success(
     ClaudeCodeInstall(executable: URL(filePath: "/usr/local/bin/claude"), version: "2.1.289"))
@@ -160,7 +205,10 @@ private struct FakeProbe: DoctorProbe {
 
   func xcode() async throws -> Xcode { try xcode.get() }
   func simulators() async throws -> [DeviceInfo] { try simulators.get() }
-  func buildDriver(with xcode: Xcode) async throws -> Bool { try driverWasCached.get() }
+  func driverSources() throws -> DriverBuild.Sources { try sources.get() }
+  func buildDriver(from sources: DriverBuild.Sources, with xcode: Xcode) async throws -> Bool {
+    try driverWasCached.get()
+  }
   func claudeCode() async throws -> ClaudeCodeInstall { try claudeCode.get() }
   func checkSignIn() async throws -> ClaudeCodeCLI.LoginStatus? { try signIn.get() }
 }

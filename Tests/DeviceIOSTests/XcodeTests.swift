@@ -48,12 +48,6 @@ struct XcodeTests {
     #expect(throws: CrampetError.self) { try xcode("beta").checkSupported() }
   }
 
-  @Test func driverSourcesAreInThisCheckout() throws {
-    let root = try DriverBuild.defaultSourceRoot()
-    #expect(
-      FileManager.default.fileExists(atPath: root.appending(path: "Sources/Driver").path))
-  }
-
   @Test func deviceViewerPrefersDeviceHub() {
     let xcode = Xcode.xcode27
     let deviceHub = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"

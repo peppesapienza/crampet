@@ -20,7 +20,7 @@ public actor Engine {
   var sessions: [SessionID: RunSession] = [:]
 
   public init(configuration: EngineConfiguration = EngineConfiguration()) {
-    self.init(configuration: configuration, adapters: .live(store: configuration.store))
+    self.init(configuration: configuration, adapters: .live(configuration))
   }
 
   init(configuration: EngineConfiguration, adapters: Adapters) {
