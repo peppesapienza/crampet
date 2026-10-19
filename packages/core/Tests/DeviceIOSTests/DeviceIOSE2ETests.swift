@@ -247,16 +247,6 @@ extension E2E {
 }
 
 extension DriverClient {
-  fileprivate func act(
-    _ action: ActPayload.Action, on query: CrampetDriver.ElementQuery, timeoutMs: Int = 5000
-  ) async throws {
-    _ = try await send(
-      .act,
-      ActPayload(
-        appId: E2E.appID, target: .element(query: query, expectedFrame: nil),
-        action: action, timeoutMs: timeoutMs))
-  }
-
   /// Polls snapshots until an element with `identifier` shows up (one look when `timeoutMs` is 0).
   fileprivate func waitFor(identifier: String, timeoutMs: Int = 8000) async throws {
     let shown = try await waitUntil(within: .milliseconds(timeoutMs), every: .milliseconds(200)) {
