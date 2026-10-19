@@ -5,12 +5,35 @@ public enum HTTPMethod: String, Codable, Sendable {
   case post = "POST"
 }
 
-public protocol DriverCommand<Payload, Result>: Sendable {
+/// One method + path of the driver API, whatever its answer's shape.
+public protocol DriverEndpoint<Payload>: Sendable {
   associatedtype Payload: Codable & Sendable = EmptyPayload
-  associatedtype Result: Codable & Sendable = EmptyPayload
 
   static var method: HTTPMethod { get }
   static var path: String { get }
+}
+
+/// A command whose answer is the JSON envelope, `DriverResponse<Result>`.
+public protocol DriverCommand<Payload, Result>: DriverEndpoint {
+  associatedtype Result: Codable & Sendable = EmptyPayload
+}
+
+/// A command whose answer is raw bytes (a frame's JPEG), not JSON and base64, with its metadata in
+/// headers. A failure still answers the JSON envelope, with no `data`.
+public protocol DriverRawCommand<Payload, Result>: DriverEndpoint {
+  associatedtype Result: DriverRawBody
+}
+
+/// The answer of a `DriverRawCommand`.
+public protocol DriverRawBody: Sendable {
+  static var contentType: String { get }
+  var body: Data { get }
+  /// Metadata headers; `Content-Type` is `contentType`.
+  var headers: [String: String] { get }
+  /// Reads an answer back. `header` looks a header up by name, ignoring case (as
+  /// `HTTPURLResponse.value(forHTTPHeaderField:)` does); a missing or malformed one is
+  /// `PROTOCOL_MISMATCH`.
+  init(body: Data, header: (String) -> String?) throws(DriverError)
 }
 
 /// Re-sending a `commandId` that is still executing attaches to it instead of running it twice.

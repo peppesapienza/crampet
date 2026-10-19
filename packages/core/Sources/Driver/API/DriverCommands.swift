@@ -2,7 +2,7 @@ public enum DriverCommands {
   /// Version of the `/v1` command set; `health` reports it as `protocolVersion`.
   public static let version = 1
 
-  public static let all: [any DriverCommand.Type] = [
+  public static let all: [any DriverEndpoint.Type] = [
     HealthCommand.self,
     ActivateCommand.self,
     AppStateCommand.self,
@@ -12,6 +12,7 @@ public enum DriverCommands {
     AlertCommand.self,
     PressButtonCommand.self,
     ScreenshotCommand.self,
+    ScreenFrameCommand.self,
     HideKeyboardCommand.self,
     ShutdownCommand.self,
   ]
@@ -107,6 +108,17 @@ public struct ScreenshotCommand: DriverCommand<EmptyPayload, ScreenshotResult> {
 
 extension DriverCommand where Self == ScreenshotCommand {
   public static var screenshot: Self { Self() }
+}
+
+/// One frame for the app's live mirror (D62), answered as the JPEG itself.
+public struct ScreenFrameCommand: DriverRawCommand<FramePayload, ScreenFrame> {
+  public static let method = HTTPMethod.post
+  public static let path = "/v1/screen/frame"
+  public init() {}
+}
+
+extension DriverRawCommand where Self == ScreenFrameCommand {
+  public static var screenFrame: Self { Self() }
 }
 
 public struct HideKeyboardCommand: DriverCommand<AppPayload, EmptyPayload> {

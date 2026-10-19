@@ -115,7 +115,7 @@ struct WireFormatTests {
 
   @Test func commandPathsAreVersionedAndUnique() {
     let paths = DriverCommands.all.map { $0.path }
-    #expect(DriverCommands.all.count == 11)
+    #expect(DriverCommands.all.count == 12)
     #expect(paths.allSatisfy { $0.hasPrefix("/v1/") })
     #expect(Set(paths).count == paths.count)
     for command in DriverCommands.all {
@@ -123,7 +123,57 @@ struct WireFormatTests {
     }
   }
 
+  @Test func framePayloadMatchesDocumentedShape() throws {
+    #expect(
+      try wireJSON(FramePayload()) == #"{"capture":"offMain","quality":0.6,"scale":0.5}"#)
+    let fallback = FramePayload(scale: 1, quality: 0.8, capture: .mainActor)
+    #expect(try roundTrip(fallback) == fallback)
+  }
+
+  @Test(arguments: [
+    #"{"capture":"offMain","quality":0.6,"scale":0}"#,
+    #"{"capture":"offMain","quality":0.6,"scale":1.5}"#,
+    #"{"capture":"offMain","quality":-0.1,"scale":0.5}"#,
+    #"{"capture":"elsewhere","quality":0.6,"scale":0.5}"#,
+    #"{"quality":0.6,"scale":0.5}"#,
+  ])
+  func framePayloadOutOfRangeFailsDecoding(wire: String) {
+    #expect(throws: DecodingError.self) { try decodeWire(FramePayload.self, from: wire) }
+  }
+
+  @Test func screenFrameTravelsInTheBodyAndHeaders() throws {
+    let frame = ScreenFrame(
+      jpeg: Data([0xFF, 0xD8, 0xFF]), width: 603, height: 1311, capture: .offMain,
+      capturedAt: Date(timeIntervalSince1970: 1_792_000_000.123), captureMs: 104)
+    #expect(frame.body == frame.jpeg)
+    #expect(
+      frame.headers == [
+        "x-crampet-frame-width": "603", "x-crampet-frame-height": "1311",
+        "x-crampet-frame-capture": "offMain", "x-crampet-frame-captured-at": "1792000000123",
+        "x-crampet-frame-capture-ms": "104",
+      ])
+    #expect(try ScreenFrame(body: frame.body, header: { frame.headers[$0] }) == frame)
+  }
+
+  @Test func screenFrameWithoutItsHeadersOrBodyIsProtocolMismatch() {
+    let frame = ScreenFrame(
+      jpeg: Data([0xFF]), width: 1, height: 1, capture: .mainActor, capturedAt: Date(),
+      captureMs: 1)
+    var headers = frame.headers
+    headers[ScreenFrame.Header.width] = "wide"
+    #expect(throws: DriverError.self) { try ScreenFrame(body: frame.body, header: { headers[$0] }) }
+    headers[ScreenFrame.Header.width] = nil
+    #expect(throws: DriverError.self) { try ScreenFrame(body: frame.body, header: { headers[$0] }) }
+    #expect(throws: DriverError.self) {
+      try ScreenFrame(body: Data(), header: { frame.headers[$0] })
+    }
+  }
+
   private func describe<C: DriverCommand>(_ command: C) -> (HTTPMethod, String) {
+    (C.method, C.path)
+  }
+
+  private func describe<C: DriverRawCommand>(_ command: C) -> (HTTPMethod, String) {
     (C.method, C.path)
   }
 
@@ -134,6 +184,7 @@ struct WireFormatTests {
   @Test func staticMembersInferCommandTypes() {
     #expect(describe(.act) == (.post, "/v1/act"))
     #expect(describe(.health) == (.get, "/v1/health"))
+    #expect(describe(.screenFrame) == (.post, "/v1/screen/frame"))
     #expect(resultType(.snapshot) == RawSnapshot.self)
     #expect(payloadType(.snapshot) == SnapshotPayload.self)
     #expect(payloadType(.hideKeyboard) == AppPayload.self)
