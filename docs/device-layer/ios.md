@@ -28,7 +28,7 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 - `CrampetDriverHost`: an empty iOS app that XCTest UI tests need as a host.
 - `CrampetDriverUITests`: one long-running test method, `testServe()`. It starts an HTTP/1.1 server
   (`CrampetHTTP`, SwiftNIO; [ADR-0011](../adr/0011-shared-processes-and-http-modules.md)) on `127.0.0.1:<port>` and serves until told to stop. Only the XCTest-bound
-  parts live in the bundle (`Driver`, `SnapshotReader`, `ActionPerformer`, `ElementTypeNames`); the server and
+  parts live in the bundle (`Driver`, `SnapshotReader`, `ActionPerformer`, `SystemActions`, `FrameCapture`, `ElementTypeNames`); the server and
   router come from the `Driver` module's `Server/` folder and are unit-tested on macOS without a simulator. Simulators share the host
   network stack, so the host connects to localhost directly.
 - It depends on the `Driver` module (`CrampetDriver`, from `packages/core`) for request/response types and the server. This is the one
@@ -273,6 +273,42 @@ instead of running twice (idempotency).
 - Animations: validated in S1. The app under test opts in with a launch argument (`-crampetDisableAnimations` in the
   fixture) that calls `UIView.setAnimationsEnabled(false)`; that cuts a tap from ~750 ms to ~410 ms. No private XCTest
   API (D4).
+
+### Frames
+`POST /v1/screen/frame` serves one JPEG of the screen for the app's live mirror (D62; the command is in
+[08-interfaces](../08-interfaces.md#commands)). `FrameCapture` in the driver bundle; spike #134 measured the choices
+([06-frame-stream](../spikes/06-frame-stream.md)).
+- **Off the main thread** (`capture: offMain`, the default). `XCUIScreen.main.screenshot()` is the public API, but Swift
+  marks it main-actor only (`XCUI_SWIFT_MAIN_ACTOR`), so the driver calls the same selectors (`mainScreen`,
+  `screenshot`, `PNGRepresentation`) through the Objective-C runtime from a `@concurrent` function, each screenshot
+  in an autorelease pool of its own. Decoding, scaling (`UIGraphicsImageRenderer`) and JPEG encoding run off the
+  main thread too.
+  - Why: XCTest asks testmanagerd for a full-resolution PNG, ~100 ms whatever the output size. On the main actor that
+    holds every command up: `snapshot` took ~3× as long, `act` ~100 ms more, and once an `act` stalled for 60 s.
+    Off the main thread, `snapshot` and `act` were unchanged and the fixture's flows ran 20/20 green with a stream.
+  - It's legal API, but Apple doesn't promise it works off the main thread: recheck it with each new Xcode. When it
+    gives no screenshot the command answers `UNSUPPORTED`, hinting at the fallback.
+- **The fallback** (`capture: mainActor`): `XCUIScreen.main.screenshot()` on the main actor, at most 2 fps, and only
+  while no command runs. `DriverRouter` counts the commands that are running (raw ones excluded, suspended ones
+  included), and `whenIdle` runs the capture once there are none, with no suspension point in between, so no
+  command starts during it. A command that arrives meanwhile waits for it, up to ~100 ms.
+- **The router serves frames off the main actor.** `DriverRouter` is `@MainActor` for the commands, but `respond`
+  checks auth and looks raw commands up off it. Routed through the main actor, a frame needs it twice (in and out),
+  and each wait is as long as the XCTest call holding it: the stream dropped to 3.1 fps during the flows, against
+  6.3 fps served off it.
+- **Measured** (#141, 2026-10-19, Xcode 27.0, iPhone 17 simulator, a Mac shared with other agents):
+  - The fixture's 6 flows ran green with a host polling `offMain` frames at 0.5× every 140 ms: 742 frames in
+    119 s (6.3 fps), 33 KB each, capture p50 111 ms, none failed.
+  - The fallback, at 0.33×: 2.2 fps polled back to back while idle, 1.7 fps between back-to-back `act`s, and no
+    frame captured during an `act`.
+  - The runner's RSS over a 5-minute stream (0.5×, one request in flight, 2,162 frames at 7.2 fps, none failed):
+    305 MB at the start, 256 MB from minute 3 to the end. No growth.
+  - Under heavy load (load average 200–700) the flows failed with no stream too (`simctl` timeouts, a sign-in tap
+    the app ignored); at a load under 10 they passed 6/6 with and without this change. Rerun on a quiet machine
+    before blaming a stream.
+- Polling, not `multipart/x-mixed-replace`: a request per frame costs nothing next to the capture on loopback,
+  `HTTPServer` sends whole responses, and a poll can be cancelled cleanly. The host side (the `ScreenFrames` port) is
+  #142.
 
 ### Known hard problems (budget for them; agent-device's runner is proof they exist)
 agent-device's MIT runner (`apple/runner` in their repo, about 120 Swift/ObjC files) is a useful **reference**

@@ -27,9 +27,15 @@ a future Android driver implements the same JSON, checked by contract tests. The
   idempotent: re-sending an id that is still executing attaches to it instead of running it twice.
 - **Response envelope:** `{ "ok": true, "data": { … } }` or `{ "ok": false, "error": { "code", "message", "hint"? } }`
   (`DriverResponse<Result>`, whose `get()` returns the data or throws `DriverError`).
+- **Raw answers:** a `DriverRawCommand` (today only `.screenFrame`) answers its bytes as the body, with their own
+  `Content-Type` and metadata in `X-Crampet-*` headers, not JSON and base64. Its request is the usual envelope, and a
+  failure answers the usual error envelope (`application/json`), so a host tells them apart by `Content-Type`. Auth
+  and routing are the same, but a raw command is served off the driver's main actor, so it never waits for a
+  command, and has no `commandId` dedup: it only reads, so a retry reads again.
 
 ### Commands
-Each endpoint is a type conforming to `DriverCommand<Payload, Result>`, exposed as a static member on the protocol
+Each endpoint is a type conforming to `DriverCommand<Payload, Result>` (or `DriverRawCommand<Payload, Result>`, whose
+`Result` is a `DriverRawBody`; both refine `DriverEndpoint`), exposed as a static member on the protocol
 (the SwiftUI `EnvironmentKey`/`EnvironmentValues` pattern). Call sites name the command with a leading dot, and the
 payload and result types are inferred, so a mismatch is a compile error:
 
@@ -62,6 +68,7 @@ supports: that's `health.supportedCommands`.
 | `.alert` | `POST /v1/alert` | `AlertPayload { action: get \| accept \| dismiss \| tapButton(label), appId?, timeoutMs }` → `AlertResult { alert: AlertResult.Alert? }`. Alert-style prompts: system (SpringBoard) alerts first, then, with `appId`, that app's alerts and sheets (the system "Save Password?" sheet is presented inside the app's tree; `dismiss` taps "Not Now"). `get` returns `nil` when none shows; the others answer `ALERT_NOT_FOUND`. `accept`/`dismiss` pick a well-known label (Allow/OK…, Don't Allow/Cancel…), else the last/first button. Buttons are the prompt's outermost ones (SwiftUI nests each alert button in another with the same label); two separate buttons with the tapped label answer `TARGET_AMBIGUOUS`. The driver waits for the prompt to settle, taps, and checks that *the same prompt* (same texts, buttons and place) went away; if it's still showing it retries once at that button's frame, and it never touches a different prompt that appears afterwards |
 | `.pressButton` | `POST /v1/button` | `ButtonPayload { button: home \| back \| volumeUp \| volumeDown }` → empty. iOS answers `UNSUPPORTED` for `back`, and for volume on a simulator |
 | `.screenshot` | `POST /v1/screenshot` | empty → `ScreenshotResult { png }` (base64 in JSON; fallback when `simctl io` isn't suitable) |
+| `.screenFrame` | `POST /v1/screen/frame` | `FramePayload { scale, quality, capture: offMain \| mainActor }` → raw `ScreenFrame`: the JPEG as the body (`image/jpeg`), with `X-Crampet-Frame-Width`/`-Height` (pixels), `-Capture`, `-Captured-At` (ms since 1970; the simulator shares the host's clock) and `-Capture-Ms` (the screenshot alone). One frame for the app's live mirror (D62), polled, not streamed. `scale` is of the screen's pixels, in (0, 1], and `quality` in [0, 1]; out of range is `INVALID_ARGS`. A capture takes ~100 ms whatever the scale, so ~10 fps is the ceiling. `offMain` (the default) costs the other commands nothing; `mainActor` is the fallback should a new Xcode break it: at most 2 fps, taken only while no command runs. `offMain` answers `UNSUPPORTED` when XCTest gives no screenshot off the main thread. See [05-device-layer](device-layer/ios.md#frames) |
 | `.hideKeyboard` | `POST /v1/keyboard/hide` | `AppPayload { appId }` → empty. Waits (up to 5 s) for the keyboard to settle on screen, then uses its own dismiss key (Hide keyboard), or a Done-style button on its input-accessory bar (a toolbar on top of the keyboard, or up to 24 pt above it: iOS 27 floats SwiftUI's keyboard toolbar 17 pt up); never Return (labelled "Done" with `returnKeyType = .done`), which could submit, nor any other toolbar. Does nothing when there's no keyboard; `KEYBOARD_NOT_READY` when it stays minimized below the screen (as after XCUITest's typing, or with a hardware keyboard; D53); `UNSUPPORTED` when there's no such button |
 | `.shutdown` | `POST /v1/shutdown` | empty → empty (ends `testServe()`) |
 

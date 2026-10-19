@@ -51,6 +51,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     the driver project's package pins (#157). Amended 2026-10-19 (#138): the install candidates
     hold the built products (`DriverProducts`), used with no build, which `scripts/build-driver-products.sh` makes;
     `doctor` warns when the selected Xcode didn't build them. Whether they run under another Xcode is #145.
+  - Frames for the app's mirror (#141, D62): CrampetDriver serves `POST /v1/screen/frame`, one JPEG captured off the
+    main thread, the first `DriverRawCommand` (a raw body, not JSON); `capture: mainActor` is the fallback. The
+    host's `ScreenFrames` port is #142.
   - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
     through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
   - `Device` has element fingerprints (`ElementFingerprint`, #4, D33); `Primitives` has the one secret redactor
