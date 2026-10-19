@@ -9,9 +9,10 @@ import Foundation
 // `claude`); this file only runs the checks and decides what's skipped.
 
 extension Engine {
-  /// Checks Xcode, the simulators, where CrampetDriver's sources are and its build, the `claude`
-  /// CLI and the agents' sign-in. Builds the driver if the cache doesn't have it yet (about 20 s),
-  /// and sends Claude one minimal request.
+  /// Checks Xcode, the simulators, where CrampetDriver is and its build, the `claude` CLI and the
+  /// agents' sign-in. Builds the driver from sources if the cache doesn't have it yet (about 20 s),
+  /// checks an install's built driver against the selected Xcode, and sends Claude one minimal
+  /// request.
   @concurrent
   public nonisolated func doctor() async -> DoctorReport {
     await Doctor(probe: hostProbe).report()
@@ -32,12 +33,14 @@ protocol DoctorProbe: Sendable {
   /// - Throws: `DEVICE_NOT_FOUND` when there's none.
   func simulators() async throws -> [DeviceInfo]
   /// - Throws: As `DriverBuild.locateSources()`.
-  func driverSources() throws -> DriverBuild.Sources
+  func driverLocation() throws -> DriverBuild.Sources
   /// Builds the driver unless the cache has it.
   ///
   /// - Returns: Whether the cache had it.
   /// - Throws: `BUILD_FAILED` when the build fails.
   func buildDriver(from sources: DriverBuild.Sources, with xcode: Xcode) async throws -> Bool
+  /// - Throws: As `DriverProducts.builtWith()`.
+  func xcode(thatBuilt products: DriverProducts) throws -> DriverProducts.BuiltWith
   /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` isn't found or doesn't run.
   func claudeCode() async throws -> ClaudeCodeInstall
   /// Sends `claude` a real request with the authentication a run would use.
@@ -58,12 +61,13 @@ struct ClaudeCodeInstall: Sendable, Hashable {
 struct Doctor: Sendable {
   let probe: any DoctorProbe
 
-  /// The agent checks and the simulators start at once; the driver build waits for Xcode and its
-  /// sources. Without Xcode neither it nor the simulators are checked; the sources still are.
+  /// The agent checks and the simulators start at once; the driver check waits for Xcode and the
+  /// driver's location. Without Xcode neither it nor the simulators are checked; the location
+  /// still is.
   func report() async -> DoctorReport {
     async let agents = agentChecks()
     async let simulators = simulatorsCheck()
-    let sources = Result { try probe.driverSources() }
+    let sources = Result { try probe.driverLocation() }
     let xcode: Result<Xcode, any Error>
     do {
       xcode = .success(try await probe.xcode())
@@ -76,7 +80,7 @@ struct Doctor: Sendable {
         Item.simulators.skipped(needing: .xcode)
       }
     return DoctorReport(
-      checks: [xcodeCheck(xcode), simulatorsCheck, driverSourcesCheck(sources), await driver]
+      checks: [xcodeCheck(xcode), simulatorsCheck, driverLocationCheck(sources), await driver]
         + (await agents))
   }
 
@@ -108,15 +112,15 @@ struct Doctor: Sendable {
       summary: "\(simulators.count) available: " + runtimes.joined(separator: ", "))
   }
 
-  private func driverSourcesCheck(
+  private func driverLocationCheck(
     _ sources: Result<DriverBuild.Sources, any Error>
   ) -> DoctorReport.Check {
     switch sources {
     case .success(let sources):
       .init(
-        item: .driverSources, status: .passed,
-        summary: "\(sources.root.path): \(sources.origin.reason)")
-    case .failure(let error): Item.driverSources.failed(error)
+        item: .driverLocation, status: .passed,
+        summary: "\(sources.root.path): \(sources.reason)")
+    case .failure(let error): Item.driverLocation.failed(error)
     }
   }
 
@@ -125,8 +129,9 @@ struct Doctor: Sendable {
   ) async -> DoctorReport.Check {
     guard case .success(let xcode) = xcode else { return Item.driver.skipped(needing: .xcode) }
     guard case .success(let sources) = sources else {
-      return Item.driver.skipped(needing: .driverSources)
+      return Item.driver.skipped(needing: .driverLocation)
     }
+    if let products = sources.products { return builtDriverCheck(products, with: xcode) }
     let start = ContinuousClock.now
     let wasCached: Bool
     do {
@@ -139,6 +144,33 @@ struct Doctor: Sendable {
     return .init(
       item: .driver, status: .passed,
       summary: wasCached ? "Built for this Xcode (cached)" : "Built for this Xcode in \(elapsed)")
+  }
+
+  /// An install's driver is used as it is, so this diagnoses and never rebuilds (D55): the selected
+  /// Xcode may not be the one that built it.
+  private func builtDriverCheck(_ products: DriverProducts, with xcode: Xcode) -> DoctorReport.Check
+  {
+    let builtWith: DriverProducts.BuiltWith
+    do {
+      builtWith = try probe.xcode(thatBuilt: products)
+    } catch {
+      return Item.driver.failed(error)
+    }
+    let built = "Xcode \(builtWith.version) (\(builtWith.buildVersion))"
+    guard builtWith.buildVersion == xcode.buildVersion else {
+      return .init(
+        item: .driver, status: .warned,
+        summary: """
+          Built with \(built), but Xcode \(xcode.version) (\(xcode.buildVersion)) is selected
+          """,
+        hint: """
+          Runs use it anyway, and one that doesn't start fails with its log: whether the driver \
+          carries across Xcode versions isn't measured yet. To be sure, select \(built) with \
+          `sudo xcode-select -s`, update crampet, or set \(DriverBuild.sourcesVariable) to a \
+          Crampet checkout to build the driver with this Xcode
+          """)
+    }
+    return .init(item: .driver, status: .passed, summary: "Built with \(built), the selected one")
   }
 
   /// Claude Code, then the sign-in, which needs it.
@@ -184,13 +216,14 @@ extension DoctorReport.Check.Item {
   }
 }
 
-extension DriverBuild.Sources.Origin {
-  /// Why the sources are there, after their path.
+extension DriverBuild.Sources {
+  /// What's there and why, after its path.
   fileprivate var reason: String {
-    switch self {
+    let form = products == nil ? "sources" : "built driver"
+    return switch origin {
     case .environment: "set by \(DriverBuild.sourcesVariable)"
-    case .share: "installed next to crampet, in ../share/crampet/driver"
-    case .appResources: "in the app bundle, ../Resources/driver"
+    case .share: "\(form) installed next to crampet, in ../share/crampet/driver"
+    case .appResources: "\(form) in the app bundle, ../Resources/driver"
     case .checkout:
       """
       the checkout crampet was built in (no \(DriverBuild.sourcesVariable), none installed next \
@@ -216,13 +249,17 @@ struct HostProbe: DoctorProbe {
     try await SimctlLifecycle().available()
   }
 
-  func driverSources() throws -> DriverBuild.Sources {
+  func driverLocation() throws -> DriverBuild.Sources {
     try DriverBuild.locateSources(environment: environment)
   }
 
   func buildDriver(from sources: DriverBuild.Sources, with xcode: Xcode) async throws -> Bool {
     try await DriverBuild(sourceRoot: sources.root, cacheRoot: driverCache).build(xcode: xcode)
       .wasCached
+  }
+
+  func xcode(thatBuilt products: DriverProducts) throws -> DriverProducts.BuiltWith {
+    try products.builtWith()
   }
 
   func claudeCode() async throws -> ClaudeCodeInstall {

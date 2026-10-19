@@ -309,13 +309,15 @@ one the environment declares. It writes the file owner-only and gitignored. `lis
 `SECRET_<NAME>` env vars.
 
 `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
-where CrampetDriver's sources are and why there (`DriverBuild.locateSources()`, D55: `CRAMPET_DRIVER_SOURCES`, next
-to the executable, or the checkout; installs will ship built products instead, #138), building CrampetDriver (a cache hit after the first time, `DriverBuild`), the
+where CrampetDriver is and why there (`DriverBuild.locateSources()`, D55: `CRAMPET_DRIVER_SOURCES`, next to the
+executable, or the checkout), then the driver: from sources it's built (a cache hit after the first time,
+`DriverBuild`); an install's built driver is checked against the selected Xcode instead (`DriverProducts`), a
+mismatch being a warning (`!`) that doesn't change the exit code (D55, #138). Then the
 `claude` CLI and its version, and the agents' sign-in. The sign-in is the authentication a run would use (ADR-0012):
 `ANTHROPIC_API_KEY` if set, else the Claude login in Crampet's config directory, and it's checked with one real,
 minimal request (a one-word answer from Haiku), since `claude auth status` can report a login that has expired (S5).
 Each failed check has a hint: the command to sign in, how to select Xcode, the driver's build log. A check that
-depends on a failed one is skipped (no Xcode: no simulator or driver check; no sources: no driver build).
+depends on a failed one is skipped (no Xcode: no simulator or driver check; no driver found: no driver check).
 `DoctorReport` marks each check as needed by every run or only by agents (`author`, healing). `doctor` exits `2` when
 a check runs need fails; agent checks show their failure but don't change the exit code, since `run --heal off` needs
 no LLM (boundary 4). The `claude` version is reported, not checked against a minimum, until O3 pins one. Probing

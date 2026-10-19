@@ -41,8 +41,7 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
    `xcodebuild build-for-testing -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver
    -destination 'generic/platform=iOS Simulator'` from the sources [found below](#where-the-driver-is), into a
    cache under `~/Library/Application Support/Crampet/driver/` (D55). An install ships the products already built
-   and uses them as they are, with no build (D55 as amended 2026-10-19; **not implemented until #138**: today the
-   lookup recognises only sources).
+   (`DriverProducts`) and uses them as they are, with no build (D55 as amended 2026-10-19, #138).
    - Cache entry: `<crampet-version>/<xcode-build>/<hash>/`, where the version is `Crampet.version` (Primitives, the
      CLI's `--version` too) and the hash is SHA-256 over `drivers/ios`, `Sources/Driver` and `Package.swift` (ignoring
      `xcuserdata` and Markdown, 16 hex digits). The app and the CLI of one version share a build, two versions never
@@ -78,18 +77,16 @@ finds a folder, and the first candidate that has what it needs wins:
    unexpanded). A folder named here that doesn't hold the sources is `CONFIG_INVALID`: it never falls through to
    another candidate.
 2. Relative to the running executable, after resolving symlinks (`Bundle.main.executableURL`):
-   `../share/crampet/driver`, then `../Resources/driver`. These hold built products.
+   `../share/crampet/driver`, then `../Resources/driver`. These hold built products: an `.xctestrun` and the two
+   `Debug-iphonesimulator/` apps it runs (`DriverProducts`), used with no build. Sources there are still accepted
+   after products, so shipping sources too stays possible.
 3. The checkout `crampet` was compiled in (`#filePath`), which is what `swift run crampet` uses.
 4. Otherwise `BUILD_FAILED`, listing where it looked, with a hint to set `CRAMPET_DRIVER_SOURCES`.
 
-> **Not implemented yet (#138).** Until it lands, `locateSources()` accepts a candidate only if it holds sources, so
-> an install candidate holding products isn't found yet. The experiment, the lookup change, the `doctor` check and
-> the release step are all in that issue.
-
 A sources folder counts only if it has `Package.swift`, `drivers/ios/CrampetDriver.xcodeproj` and a `Sources/Driver`
 folder (the requirements are [below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
-with the Engine's environment (D44) and build into the same cache (`<store>/driver`); `DriverBuild.defaultSourceRoot()`
-is the root found with the process's. `crampet doctor` shows the folder and why it was picked ("Driver sources"). The
+with the Engine's environment (D44) and build into the same cache (`<store>/driver`). `crampet doctor` shows the
+folder, whether it holds sources or the built driver, and why it was picked ("Driver location"). The
 executable, the environment and the checkout are parameters, so the unit tests lay out each install in a temporary
 folder.
 
@@ -103,16 +100,40 @@ folder.
   `.xctestrun` and the `Debug-iphonesimulator/` bundles it references (the runner app and the UI-test bundle, ~8 MB),
   with their relative layout unchanged, since an `.xctestrun` names its products relative to itself. No
   `Package.swift`, `Sources/` or package clones.
-- Built by the release pipeline, with the Xcode the release supports. The products depend on that Xcode: the runner
-  app's `Info.plist` records `DTXcode` and `DTXcodeBuild`, and `doctor` compares them with the selected Xcode and
-  hints on a mismatch. It diagnoses; it doesn't rebuild. How far a build carries across Xcode versions isn't measured
-  yet: #138 runs the experiment first and records the result here. If products break across versions, the fallback is
-  to ship sources too, and that goes back to the owner.
-- Read-only: a signed app bundle must not change, so the driver is never written to in place: there is no
-  `Package.resolved` to rewrite and no build output. That `test-without-building` runs from a read-only folder is
-  checked with the signed bundle (#138, #59).
+- Built by the release pipeline, with the Xcode the release supports: `scripts/build-driver-products.sh [--xcode
+  <Xcode.app>] <output>` builds a copy of the sources (the checkout's `Package.resolved` is never rewritten) and
+  copies only the `.xctestrun` and the two apps into `<output>` (35 MB; the `.o` files and modules next to them are
+  build leftovers). About 7 min cold here (2026-10-19, with the ~550 MB package clone and a loaded Mac); the clones
+  are kept in `~/Library/Caches/crampet/driver-packages` for the next run. No signing identity needed.
+- The products depend on that Xcode. The UI-test bundle's `Info.plist`
+  (`CrampetDriverUITests-Runner.app/PlugIns/CrampetDriverUITests.xctest`) records `DTXcode` and `DTXcodeBuild`, and
+  `doctor` compares them with the selected Xcode. Not the runner app's: it keeps those of Apple's XCTRunner template
+  (`27A252a` in a `27A266a` build). On a mismatch `doctor` warns, with a hint, and exits 0; it never rebuilds, and runs
+  use the products anyway. How far they carry is [below](#built-products-across-xcode-versions).
+- Read-only by ownership or by volume, never by mode: a signed app bundle must not change, so the driver is never
+  written to in place, and there is no `Package.resolved` to rewrite and no build output. But keep the owner's write
+  bit (`u+w`, as the script leaves it): the simulator installs a copy of each app with its modes and then writes into
+  that copy, which fails with `copyfile … Permission denied` when the folders are `a-w`. Measured 2026-10-19: the
+  products start from a read-only disk image (14 s) and from a writable copy (28 s cold), and fail from an `a-w`
+  copy.
 - One Crampet version, one set of products: a package must not pair a `crampet` with another release's `driver/`. The
   protocol version check at connect (`/v1`) stays and catches any skew left.
+
+#### Built products across Xcode versions
+Not measured yet (#145): on 2026-10-19 only Xcode 27.0 (27A266a) was installed, and the owner chose to ship products
+and measure before a release. What one Xcode shows:
+- The runner app doesn't embed XCTest. The `.xctestrun`'s `DYLD_FRAMEWORK_PATH` and `DYLD_LIBRARY_PATH` point at
+  `__PLATFORMS__/iPhoneSimulator.platform/Developer/…`, so the runner and the UI-test bundle load `XCTest` and
+  `libXCTestSwiftSupport` from the Xcode that runs them. Swift comes from the simulator's OS, and only
+  `libswiftCompatibilitySpan` ships in the bundle. A product built with Xcode A therefore runs on Xcode B's XCTest:
+  whether that works is XCTest's ABI across versions.
+- An `.xctestrun` whose `FormatVersion` this Xcode doesn't know fails in 2 s ("Version "99" specified by key
+  "FormatVersion" is not a supported value"), which a run reports as `DRIVER_START_FAILED` with the log's tail.
+- `MinimumOSVersion` is 18.0 for the bundles (17.0 for the runner template), so a newer simulator runtime is no
+  concern; Crampet needs Xcode 27 anyway.
+
+If products break across versions, the fallback is to ship sources too (the lookup accepts them after products), and
+that goes back to the owner.
 
 #### A `CRAMPET_DRIVER_SOURCES` folder
 For driver development and CI, where the driver is built on first use into the cache. Not what users get.

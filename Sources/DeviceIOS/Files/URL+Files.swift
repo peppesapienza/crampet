@@ -41,4 +41,16 @@ extension URL {
   var entryNames: [String] {
     (try? FileManager.default.contentsOfDirectory(atPath: path(percentEncoded: false))) ?? []
   }
+
+  /// The first `.xctestrun` in this folder by name.
+  var xctestrunFile: URL? {
+    entryNames.filter { $0.hasSuffix(".xctestrun") }.sorted().first.map { appending(path: $0) }
+  }
+
+  /// This property list file's top-level dictionary; `nil` when it can't be read as one.
+  var propertyList: [String: Any]? {
+    (try? Data(contentsOf: self)).flatMap {
+      try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any]
+    }
+  }
 }

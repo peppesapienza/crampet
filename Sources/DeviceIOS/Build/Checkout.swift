@@ -155,8 +155,6 @@ extension URL {
   }
 
   fileprivate var bundleID: String? {
-    let plist = try? PropertyListSerialization.propertyList(
-      from: Data(contentsOf: appending(path: "Info.plist")), format: nil)
-    return (plist as? [String: Any])?["CFBundleIdentifier"] as? String
+    appending(path: "Info.plist").propertyList?["CFBundleIdentifier"] as? String
   }
 }

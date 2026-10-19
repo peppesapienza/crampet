@@ -16,11 +16,11 @@ struct DoctorTests {
     let report = await Doctor(probe: FakeProbe()).report()
     #expect(report.checks.map(\.item) == Item.allCases)
     #expect(report.checks.allSatisfy { $0.status == .passed && $0.hint == nil })
-    #expect(report.canRun && report.allPassed)
+    #expect(report.canRun && report.allPassed && !report.hasWarnings)
     #expect(report[.xcode].summary == "Xcode 27.0 (27A266a)")
     #expect(report[.simulators].summary == "3 available: iOS 26.4 (1), iOS 27.0 (2)")
     #expect(
-      report[.driverSources].summary == """
+      report[.driverLocation].summary == """
         /Users/me/crampet: the checkout crampet was built in (no CRAMPET_DRIVER_SOURCES, none \
         installed next to crampet)
         """)
@@ -39,7 +39,7 @@ struct DoctorTests {
     #expect(report[.simulators].status == .skipped)
     #expect(report[.driver].status == .skipped)
     #expect(report[.driver].summary == "Needs Xcode")
-    #expect(report[.driverSources].status == .passed, "needs no Xcode")
+    #expect(report[.driverLocation].status == .passed, "needs no Xcode")
     #expect(report[.agentSignIn].status == .passed)
     #expect(!report.canRun)
   }
@@ -96,19 +96,58 @@ struct DoctorTests {
         code: .buildFailed, message: "CrampetDriver's sources aren't in any of: /x",
         hint: "Set CRAMPET_DRIVER_SOURCES to a Crampet checkout"))
     let report = await Doctor(probe: probe).report()
-    #expect(report[.driverSources].status == .failed)
-    #expect(report[.driverSources].hint == "Set CRAMPET_DRIVER_SOURCES to a Crampet checkout")
+    #expect(report[.driverLocation].status == .failed)
+    #expect(report[.driverLocation].hint == "Set CRAMPET_DRIVER_SOURCES to a Crampet checkout")
     #expect(report[.driver].status == .skipped)
-    #expect(report[.driver].summary == "Needs Driver sources")
+    #expect(report[.driver].summary == "Needs Driver location")
     #expect(!report.canRun)
   }
 
-  @Test func driverSourcesFromTheEnvironmentSaySo() async throws {
+  @Test func aDriverLocationFromTheEnvironmentSaysSo() async throws {
     var probe = FakeProbe()
     probe.sources = .success(
       DriverBuild.Sources(root: URL(filePath: "/src/crampet"), origin: .environment))
     let report = await Doctor(probe: probe).report()
-    #expect(report[.driverSources].summary == "/src/crampet: set by CRAMPET_DRIVER_SOURCES")
+    #expect(report[.driverLocation].summary == "/src/crampet: set by CRAMPET_DRIVER_SOURCES")
+  }
+
+  @Test func anInstallsBuiltDriverSaysSo() async throws {
+    var probe = FakeProbe()
+    probe.sources = .success(.installed)
+    let report = await Doctor(probe: probe).report()
+    #expect(
+      report[.driverLocation].summary == """
+        /opt/homebrew/Cellar/crampet/0.1.0/share/crampet/driver: built driver installed next to \
+        crampet, in ../share/crampet/driver
+        """)
+    #expect(report[.driver].status == .passed)
+    #expect(report[.driver].summary == "Built with Xcode 27.0 (27A266a), the selected one")
+  }
+
+  /// It may still run, so doctor diagnoses (D55) without failing: runs aren't blocked.
+  @Test func aBuiltDriverFromAnotherXcodeWarns() async throws {
+    var probe = FakeProbe()
+    probe.sources = .success(.installed)
+    probe.builtWith = .success(.init(version: "27.1", buildVersion: "27B5035e"))
+    let report = await Doctor(probe: probe).report()
+    #expect(report[.driver].status == .warned)
+    #expect(
+      report[.driver].summary
+        == "Built with Xcode 27.1 (27B5035e), but Xcode 27.0 (27A266a) is selected")
+    #expect(report[.driver].hint?.contains("CRAMPET_DRIVER_SOURCES") == true)
+    #expect(report.canRun && report.allPassed && report.hasWarnings)
+  }
+
+  @Test func aBuiltDriverThatDoesntSayWhichXcodeFails() async throws {
+    var probe = FakeProbe()
+    probe.sources = .success(.installed)
+    probe.builtWith = .failure(
+      CrampetError(
+        code: .buildFailed, message: "Info.plist doesn't say", hint: "Reinstall crampet"))
+    let report = await Doctor(probe: probe).report()
+    #expect(report[.driver].status == .failed)
+    #expect(report[.driver].hint == "Reinstall crampet")
+    #expect(!report.canRun)
   }
 
   @Test func aFreshDriverBuildSaysHowLongItTook() async throws {
@@ -193,6 +232,8 @@ private struct FakeProbe: DoctorProbe {
   var sources: Result<DriverBuild.Sources, any Error> = .success(
     DriverBuild.Sources(root: URL(filePath: "/Users/me/crampet"), origin: .checkout))
   var driverWasCached: Result<Bool, any Error> = .success(true)
+  var builtWith: Result<DriverProducts.BuiltWith, any Error> = .success(
+    .init(version: "27.0", buildVersion: "27A266a"))
   var claudeCode: Result<ClaudeCodeInstall, any Error> = .success(
     ClaudeCodeInstall(executable: URL(filePath: "/usr/local/bin/claude"), version: "2.1.289"))
   var signIn: Result<ClaudeCodeCLI.LoginStatus?, any Error> = .success(nil)
@@ -205,10 +246,22 @@ private struct FakeProbe: DoctorProbe {
 
   func xcode() async throws -> Xcode { try xcode.get() }
   func simulators() async throws -> [DeviceInfo] { try simulators.get() }
-  func driverSources() throws -> DriverBuild.Sources { try sources.get() }
+  func driverLocation() throws -> DriverBuild.Sources { try sources.get() }
   func buildDriver(from sources: DriverBuild.Sources, with xcode: Xcode) async throws -> Bool {
     try driverWasCached.get()
   }
+  func xcode(thatBuilt products: DriverProducts) throws -> DriverProducts.BuiltWith {
+    try builtWith.get()
+  }
   func claudeCode() async throws -> ClaudeCodeInstall { try claudeCode.get() }
   func checkSignIn() async throws -> ClaudeCodeCLI.LoginStatus? { try signIn.get() }
+}
+
+extension DriverBuild.Sources {
+  fileprivate static let installed: Self = {
+    let root = URL(filePath: "/opt/homebrew/Cellar/crampet/0.1.0/share/crampet/driver")
+    return Self(
+      root: root, origin: .share,
+      products: DriverProducts(xctestrun: root.appending(path: "CrampetDriver.xctestrun")))
+  }()
 }

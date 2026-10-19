@@ -154,10 +154,7 @@ public struct DriverBuild: Sendable {
   }
 
   private static func xctestrun(in entry: URL) -> URL? {
-    let products = entry.appending(path: "Products", directoryHint: .isDirectory)
-    return products.entryNames.filter { $0.hasSuffix(".xctestrun") }.sorted().first.map {
-      products.appending(path: $0)
-    }
+    entry.appending(path: "Products", directoryHint: .isDirectory).xctestrunFile
   }
 }
 

@@ -2,12 +2,13 @@ import CrampetDevice
 import CrampetPrimitives
 import Foundation
 
-/// The `DriverLauncher` port on CrampetDriver: `DriverBuild` into `cacheRoot`, then `DriverProcess`
-/// on the device, talked to through `XCUITestUIDriver`.
+/// The `DriverLauncher` port on CrampetDriver: an install's built products, or `DriverBuild` from
+/// sources into `cacheRoot`, then `DriverProcess` on the device, talked to through
+/// `XCUITestUIDriver`.
 public struct XCUITestDriverLauncher: DriverLauncher {
   public let cacheRoot: URL
   /// Only `CRAMPET_DRIVER_SOURCES` of the environment it's given, which may hold secrets: a run
-  /// builds from the sources `doctor` reports.
+  /// uses the driver `doctor` reports.
   let sourcesOverride: [String: String]
 
   public init(
@@ -20,6 +21,7 @@ public struct XCUITestDriverLauncher: DriverLauncher {
 
   public func build() async throws -> URL {
     let sources = try DriverBuild.locateSources(environment: sourcesOverride)
+    if let products = sources.products { return products.xctestrun }
     return try await DriverBuild(sourceRoot: sources.root, cacheRoot: cacheRoot).build().xctestrun
   }
 

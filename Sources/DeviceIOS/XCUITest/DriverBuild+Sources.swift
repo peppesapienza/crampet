@@ -2,9 +2,9 @@ import CrampetPrimitives
 import Foundation
 
 extension DriverBuild {
-  /// A folder holding CrampetDriver's sources, laid out like the repo, and why it was picked
-  /// (D55; the layout is in docs/device-layer/ios.md, "Where the driver is"). Installs will ship
-  /// built products instead, which this lookup doesn't recognise yet (#138).
+  /// The folder CrampetDriver is in and why it was picked (D55; the layout is in
+  /// docs/device-layer/ios.md, "Where the driver is"): sources laid out like the repo, which
+  /// `DriverBuild` builds, or in an install the built `products`, used as they are (#138).
   public struct Sources: Sendable, Hashable {
     public enum Origin: Sendable, Hashable {
       /// `CRAMPET_DRIVER_SOURCES`.
@@ -19,26 +19,25 @@ extension DriverBuild {
 
     public let root: URL
     public let origin: Origin
+    /// What an install ships in `root`; `nil` for sources.
+    public let products: DriverProducts?
 
-    public init(root: URL, origin: Origin) {
+    public init(root: URL, origin: Origin, products: DriverProducts? = nil) {
       self.root = root
       self.origin = origin
+      self.products = products
     }
   }
 
   /// The environment variable that overrides where the driver's sources are.
   public static let sourcesVariable = "CRAMPET_DRIVER_SOURCES"
 
-  /// The root of the sources `locateSources()` finds, which `DriverBuild(sourceRoot:)` takes.
-  public static func defaultSourceRoot() throws -> URL {
-    try locateSources().root
-  }
-
-  /// The first of `Origin`'s candidates, in order, that has the sources (D55); a nil `executable`
-  /// skips the two next to it.
+  /// The first of `Origin`'s candidates, in order, that has the driver (D55); a nil `executable`
+  /// skips the two next to it. Those two take built products first, then sources (shipping sources
+  /// too stays possible, #138); the others take only sources.
   ///
   /// - Throws: `CONFIG_INVALID` when `CRAMPET_DRIVER_SOURCES` names a folder without them (it never
-  ///   falls through to another), `BUILD_FAILED` when no candidate has them.
+  ///   falls through to another), `BUILD_FAILED` when no candidate has the driver.
   public static func locateSources(
     executable: URL? = Bundle.main.executableURL,
     environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -63,22 +62,24 @@ extension DriverBuild {
     var candidates: [Sources] = []
     if let executable {
       let bin = executable.resolvingSymlinksInPath().deletingLastPathComponent()
-      candidates += [
-        Sources(root: bin.appending(path: "../share/crampet/driver").standardized, origin: .share),
-        Sources(
-          root: bin.appending(path: "../Resources/driver").standardized, origin: .appResources),
-      ]
+      for (path, origin) in [
+        ("share/crampet/driver", Sources.Origin.share), ("Resources/driver", .appResources),
+      ] {
+        let root = bin.appending(path: "../\(path)").standardized
+        candidates.append(Sources(root: root, origin: origin, products: DriverProducts(in: root)))
+      }
     }
     candidates.append(Sources(root: checkout, origin: .checkout))
-    if let found = candidates.first(where: \.root.hasDriverSources) { return found }
+    let found = candidates.first { $0.products != nil || $0.root.hasDriverSources }
+    if let found { return found }
 
     let looked = candidates.map { "  \($0.root.path)" }
     throw CrampetError(
       code: .buildFailed,
-      message: "CrampetDriver's sources aren't in any of:\n" + looked.joined(separator: "\n"),
+      message: "CrampetDriver isn't in any of:\n" + looked.joined(separator: "\n"),
       hint: """
         Set \(sourcesVariable) to a Crampet checkout, or reinstall crampet: its package ships \
-        them in share/crampet/driver (Homebrew) or Contents/Resources/driver (the app)
+        the built driver in share/crampet/driver (Homebrew) or Contents/Resources/driver (the app)
         """)
   }
 
