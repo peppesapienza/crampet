@@ -17,6 +17,7 @@ struct RunModelTests {
     await model.follow(session)
 
     #expect(model.state.phase == .error)
+    #expect(model.state.outcome == .error)
     #expect(model.state.error?.code == .timeout)
     #expect(model.state.lastSeq == 4)
     #expect(model.failure == nil)

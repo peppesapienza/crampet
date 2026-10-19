@@ -4,7 +4,7 @@ import Observation
 /// (docs/09-macos-app.md, Scenes).
 @MainActor @Observable
 public final class OpenCheckouts {
-  public private(set) var checkouts: Set<CheckoutReference> = []
+  private var checkouts: Set<CheckoutReference> = []
 
   public init() {}
 

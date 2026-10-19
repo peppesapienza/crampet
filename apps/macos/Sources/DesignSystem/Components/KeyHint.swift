@@ -29,7 +29,6 @@ public struct KeyHint: View {
           .padding(.horizontal, Radius.badge / 2)
           .padding(.bottom, Stroke.hairline)
       }
-      .accessibilityLabel(Text(keys))
   }
 }
 

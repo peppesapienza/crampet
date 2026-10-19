@@ -1,3 +1,4 @@
+import CrampetPersistence
 import CrampetPrimitives
 import Foundation
 import Observation
@@ -13,14 +14,15 @@ public final class RecordedSessionModel {
   @ObservationIgnored private let session = SessionID()
 
   /// - Parameter location: a session folder, or the `events.ndjson` in one.
-  public init(location: URL, pacing: SessionReplay.Pacing = .recorded(maxGap: .milliseconds(150))) {
+  public init(location: URL) {
     folder =
-      if location.lastPathComponent == "events.ndjson" {
+      if location.lastPathComponent == SessionFolder(url: location).events.lastPathComponent {
         location.deletingLastPathComponent()
       } else {
         location
       }
-    run = RunModel(sessions: SessionReplay(folder: folder, pacing: pacing))
+    run = RunModel(
+      sessions: SessionReplay(folder: folder, pacing: .recorded(maxGap: .milliseconds(150))))
   }
 
   public var name: String { folder.lastPathComponent }

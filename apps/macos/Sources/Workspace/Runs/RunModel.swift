@@ -33,7 +33,7 @@ public final class RunModel {
       }
     } catch is CancellationError {
     } catch {
-      failure = error as? CrampetError ?? CrampetError(code: .internal, message: "\(error)")
+      failure = CrampetError(wrapping: error)
     }
   }
 }

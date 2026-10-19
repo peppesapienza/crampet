@@ -39,7 +39,7 @@ public final class ProjectWindowModel {
     } catch is CancellationError {
       return
     } catch {
-      phase = .failed(CrampetError(opening: error))
+      phase = .failed(CrampetError(wrapping: error))
     }
   }
 

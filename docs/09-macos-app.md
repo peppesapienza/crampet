@@ -126,7 +126,9 @@ struct RunViewState: Equatable {
 - **Styles:** `.buttonStyle(.crampet(.primary | .secondary | .ghost | .destructive | .agent))`,
   `.textFieldStyle(.crampet)`, tabs, `KeyHint("⌘R")`, `StatusBadge("Executing", tone: .running)`, `StatusDot(tone)`,
   `SelectorGradeBadge(grade)`. DesignSystem can't see the domain, so badges take its own `StatusTone` and
-  `SelectorGrade`; Features maps session, run and step states to them (`RunViewState+Presentation`).
+  `SelectorGrade`; Features maps session, run and step states to them (`RunViewState+Presentation`), a run's
+  verdict through `RunViewState.outcome`, which is Engine's `RunOutcome`, so the app and `crampet run` agree.
+  `Panel` is the flat content panel (surface, hairline, `Radius.panel`).
 - **Domain components:** `SessionRow`, `StateStepper` (a session's state machine as a rail), `StepRow`, `CodeView`
   (read-only highlighted YAML in one `TextEditor`, so selection spans lines), `FlowDiffView` (`FlowDiff`),
   `DeviceFrame` (a frame or screenshot with the target element outlined), `ReplayTimeline`, `ToolCallRow`,

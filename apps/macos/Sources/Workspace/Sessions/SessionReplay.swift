@@ -14,11 +14,11 @@ public struct SessionReplay: SessionEvents {
     case immediate
     /// Each entry after the time that passed between it and the previous one when recorded,
     /// at most `maxGap`: times are to the second, and a build takes minutes.
-    case recorded(maxGap: Duration = .seconds(1))
+    case recorded(maxGap: Duration)
   }
 
   public let folder: URL
-  public let pacing: Pacing
+  private let pacing: Pacing
 
   /// - Parameter folder: a session folder, with an `events.ndjson` in it.
   public init(folder: URL, pacing: Pacing = .immediate) {
@@ -26,16 +26,19 @@ public struct SessionReplay: SessionEvents {
     self.pacing = pacing
   }
 
-  /// The log at `apps/macos/Fixtures/sessions/<name>/`, found from this checkout's sources.
-  public static func fixture(_ name: String, pacing: Pacing = .immediate) -> SessionReplay {
-    // Not a default argument: that would be the caller's file.
-    // …/apps/macos/Sources/Workspace/Sessions/SessionReplay.swift
-    let macos = URL(filePath: #filePath).deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    return SessionReplay(
-      folder: macos.appending(path: "Fixtures/sessions/\(name)", directoryHint: .isDirectory),
-      pacing: pacing)
-  }
+  #if DEBUG
+    /// The log at `apps/macos/Fixtures/sessions/<name>/`, found from this checkout's sources: for
+    /// previews and tests, so release builds carry no build machine's path.
+    public static func fixture(_ name: String, pacing: Pacing = .immediate) -> SessionReplay {
+      // Not a default argument: that would be the caller's file.
+      // …/apps/macos/Sources/Workspace/Sessions/SessionReplay.swift
+      let macos = URL(filePath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      return SessionReplay(
+        folder: macos.appending(path: "Fixtures/sessions/\(name)", directoryHint: .isDirectory),
+        pacing: pacing)
+    }
+  #endif
 
   /// The log's entries from number `seq`; the stream throws `STORAGE_FAILED` when it can't be
   /// read, as the engine's does.
@@ -46,7 +49,7 @@ public struct SessionReplay: SessionEvents {
     let entries: [SessionEntry]
     do {
       entries = try EventLog<SessionEvent>.entries(
-        at: folder.appending(path: "events.ndjson"), from: seq)
+        at: SessionFolder(url: folder).events, from: seq)
     } catch {
       continuation.finish(throwing: error)
       return stream

@@ -25,15 +25,15 @@ public final class OpenProjectModel {
     } catch is CancellationError {
       return nil
     } catch {
-      failure = CrampetError(opening: error)
+      failure = CrampetError(wrapping: error)
       return nil
     }
   }
 }
 
 extension CrampetError {
-  /// `openProject` throws `CrampetError`s; anything else is a bug worth showing as one.
-  init(opening error: any Error) {
+  /// Engine throws `CrampetError`s; anything else is a bug worth showing as one.
+  init(wrapping error: any Error) {
     self =
       error as? CrampetError
       ?? CrampetError(code: .internal, message: error.localizedDescription)
