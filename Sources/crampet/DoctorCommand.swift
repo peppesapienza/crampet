@@ -7,13 +7,14 @@ struct DoctorCommand: AsyncParsableCommand {
     commandName: "doctor",
     abstract: "Check Xcode, simulators, the driver build, Claude Code and the agents' sign-in.",
     discussion: """
-      Builds CrampetDriver if this Xcode hasn't built it yet, and sends Claude one minimal \
-      request. Exits 2 when something every run needs fails. Claude Code and the sign-in only \
-      matter to `crampet author` and healing, so their failures don't change the exit code.
+      Builds CrampetDriver from sources if this Xcode hasn't built it yet, or checks that the \
+      selected Xcode built an installed one, and sends Claude one minimal request. Exits 2 when \
+      something every run needs fails; warnings (!) don't change it. Claude Code and the sign-in \
+      only matter to `crampet author` and healing, so their failures don't change it either.
       """)
 
   func run() async throws {
-    print("Checking this Mac; the first run builds CrampetDriver…\n")
+    print("Checking this Mac; the first run from sources builds CrampetDriver…\n")
     let report = await Engine().doctor()
     let width = DoctorReport.Check.Item.allCases.map(\.title.count).max() ?? 0
     let indent = String(repeating: " ", count: width + 4)
@@ -34,7 +35,7 @@ struct DoctorCommand: AsyncParsableCommand {
       } else {
         "Not ready: fix the checks above."
       }
-    print(verdict)
+    print(report.hasWarnings ? verdict + " Check the warnings (!) above." : verdict)
     if !report.canRun { throw ExitCode(2) }
   }
 }
@@ -43,6 +44,7 @@ extension DoctorReport.Check.Status {
   fileprivate var symbol: String {
     switch self {
     case .passed: "✓"
+    case .warned: "!"
     case .failed: "✗"
     case .skipped: "-"
     }

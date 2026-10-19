@@ -5,7 +5,8 @@ import Testing
 @testable import CrampetDeviceIOS
 
 /// `locateSources` over a temporary folder laid out like each install (D55): a Homebrew prefix, an
-/// app bundle, a checkout and a folder named by `CRAMPET_DRIVER_SOURCES`.
+/// app bundle, a checkout and a folder named by `CRAMPET_DRIVER_SOURCES`, holding sources or, for
+/// the two installs, built products (#138).
 final class DriverSourcesTests {
   let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(
     path: "crampet-driver-sources-\(UUID())", directoryHint: .isDirectory)
@@ -116,6 +117,51 @@ final class DriverSourcesTests {
     }
   }
 
+  /// Built products win over sources in the same folder.
+  @Test(arguments: [false, true])
+  func anInstallHasBuiltProducts(inTheApp: Bool) throws {
+    let (binary, folder) = inTheApp ? (appBinary, appSources) : (brewBinary, brewSources)
+    for folder in [folder, checkout] { try makeSources(at: folder) }
+    try folder.makeDriverProducts()
+    try makeBinary(at: binary)
+    let found = try locate(executable: binary)
+    #expect(found.origin == (inTheApp ? .appResources : .share))
+    #expect(found.root.path == folder.path)
+    #expect(found.products?.xctestrun == folder.appending(path: "CrampetDriver.xctestrun"))
+  }
+
+  /// An install with only sources still works: shipping them too is #138's fallback.
+  @Test func installedSourcesHaveNoProducts() throws {
+    try makeSources(at: brewSources)
+    try makeBinary(at: brewBinary)
+    #expect(try locate(executable: brewBinary).products == nil)
+  }
+
+  /// An `.xctestrun` without the bundles it runs can't start a driver.
+  @Test func productsWithoutTheirBundlesAreSkipped() throws {
+    try makeSources(at: checkout)
+    try brewSources.makeDriverProducts()
+    try files.removeItem(at: brewSources.appending(path: DriverProducts.runner))
+    try makeBinary(at: brewBinary)
+    let found = try locate(executable: brewBinary)
+    #expect(found.origin == .checkout)
+    #expect(found.products == nil)
+  }
+
+  /// Built products are an install's: the override and the checkout always build from sources.
+  @Test func theEnvironmentVariableTakesOnlySources() throws {
+    try override.makeDriverProducts()
+    let error = #expect(throws: CrampetError.self) {
+      try self.locate(executable: nil, environment: ["CRAMPET_DRIVER_SOURCES": self.override.path])
+    }
+    #expect(error?.code == .configInvalid)
+  }
+
+  @Test func aCheckoutWithProductsOnlyIsntOne() throws {
+    try checkout.makeDriverProducts()
+    #expect(throws: CrampetError.self) { try self.locate(executable: nil) }
+  }
+
   @Test func shareComesBeforeResources() throws {
     let bin = root.appending(path: "both/bin/crampet")
     try makeBinary(at: bin)
@@ -168,8 +214,6 @@ final class DriverSourcesTests {
     let found = try DriverBuild.locateSources(environment: [:])
     #expect(found.origin == .checkout)
     #expect(found.root == DriverBuild.compiledCheckout)
-    if ProcessInfo.processInfo.environment["CRAMPET_DRIVER_SOURCES"] == nil {
-      #expect(try DriverBuild.defaultSourceRoot() == found.root)
-    }
+    #expect(found.products == nil)
   }
 }

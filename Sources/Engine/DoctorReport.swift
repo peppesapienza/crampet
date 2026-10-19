@@ -8,13 +8,15 @@ public struct DoctorReport: Sendable, Hashable {
     self.checks = checks
   }
 
-  /// Whether every check that runs need passed. `crampet doctor` exits 2 when not.
+  /// Whether every check that runs need passed or only warned. `crampet doctor` exits 2 when not.
   public var canRun: Bool {
-    checks.allSatisfy { $0.item.requirement != .runs || $0.status == .passed }
+    checks.allSatisfy { $0.item.requirement != .runs || $0.status.isUsable }
   }
 
-  /// Whether every check passed, those agents need (author, heal) included.
-  public var allPassed: Bool { checks.allSatisfy { $0.status == .passed } }
+  /// Whether every check passed or only warned, those agents need (author, heal) included.
+  public var allPassed: Bool { checks.allSatisfy(\.status.isUsable) }
+
+  public var hasWarnings: Bool { checks.contains { $0.status == .warned } }
 
   public struct Check: Sendable, Hashable {
     public enum Item: Sendable, Hashable, CaseIterable {
@@ -22,9 +24,10 @@ public struct DoctorReport: Sendable, Hashable {
       case xcode
       /// The iOS simulators that can boot.
       case simulators
-      /// Where CrampetDriver's sources are, and why there (D55).
-      case driverSources
-      /// Building CrampetDriver, or finding it in the cache.
+      /// Where CrampetDriver is, built or as sources, and why there (D55).
+      case driverLocation
+      /// Building CrampetDriver or finding it in the cache; for an install's built driver, whether
+      /// the selected Xcode built it.
       case driver
       /// The `claude` CLI and its version.
       case claudeCode
@@ -35,7 +38,7 @@ public struct DoctorReport: Sendable, Hashable {
         switch self {
         case .xcode: "Xcode"
         case .simulators: "Simulators"
-        case .driverSources: "Driver sources"
+        case .driverLocation: "Driver location"
         case .driver: "CrampetDriver"
         case .claudeCode: "Claude Code"
         case .agentSignIn: "Agent sign-in"
@@ -44,7 +47,7 @@ public struct DoctorReport: Sendable, Hashable {
 
       public var requirement: Requirement {
         switch self {
-        case .xcode, .simulators, .driverSources, .driver: .runs
+        case .xcode, .simulators, .driverLocation, .driver: .runs
         case .claudeCode, .agentSignIn: .agents
         }
       }
@@ -52,9 +55,14 @@ public struct DoctorReport: Sendable, Hashable {
 
     public enum Status: Sendable, Hashable {
       case passed
+      /// Usable, but worth a look; doesn't change the exit code. An install's driver built with
+      /// another Xcode: whether it runs isn't measured yet (#145).
+      case warned
       case failed
       /// Not checked, because a check it depends on failed.
       case skipped
+
+      var isUsable: Bool { self == .passed || self == .warned }
     }
 
     /// What can't work without the item.

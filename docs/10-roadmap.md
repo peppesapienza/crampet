@@ -87,8 +87,9 @@ Delivered so far:
 - `Engine` run sessions (2026-10-17; D51; #13): `startRun`, `events` and `cancel`, with an E2E test that runs the
   fixture's flows on a simulator.
 - Where an installed `crampet` finds the driver, and the driver cache keyed by Crampet's version
-  (2026-10-18; D55, closing O1; #14). Amended 2026-10-19: installs ship the built driver, not its sources. Finding
-  and shipping the products is #138, in M5 with the packaging (#58, #59).
+  (2026-10-18; D55, closing O1; #14). Amended 2026-10-19: installs ship the built driver, not its sources; the
+  lookup finds it, `doctor` checks its Xcode and `scripts/build-driver-products.sh` builds it (#138). Shipping it is
+  M5 with the packaging (#58, #59), after the cross-Xcode run (#145).
 
 Still to do: `crampet run` (#18) and the exit check (#21).
 

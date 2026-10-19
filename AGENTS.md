@@ -47,8 +47,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     the agents' sign-in (a real request); only failures runs need exit 2.
   - Where the driver is (#14, D55, closing O1): `DriverBuild.locateSources()` takes `CRAMPET_DRIVER_SOURCES`, then
     `../share/crampet/driver` or `../Resources/driver` next to the executable, then the checkout; builds from sources
-    are cached per `Crampet.version` (Primitives) and Xcode build. Amended 2026-10-19: installs will ship the built
-    products, not sources, and the lookup only recognises sources until #138 lands.
+    are cached per `Crampet.version` (Primitives) and Xcode build. Amended 2026-10-19 (#138): the install candidates
+    hold the built products (`DriverProducts`), used with no build, which `scripts/build-driver-products.sh` makes;
+    `doctor` warns when the selected Xcode didn't build them. Whether they run under another Xcode is #145.
   - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
     through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
   - `Device` has element fingerprints (`ElementFingerprint`, #4, D33); `Primitives` has the one secret redactor

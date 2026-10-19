@@ -207,6 +207,6 @@ log differently; the view state wraps it and adds what only the app needs:
 - The built iOS driver (the `.xctestrun` and its products) ships inside the app bundle
   (`Contents/Resources/driver/`), built by the release pipeline with the Xcode the release supports, so there is no
   build on first use (D55, amended 2026-10-19; #138). `doctor` compares the Xcode the products were built with against
-  the selected one. The app carries its own `crampet` (`Contents/Helpers/`) with an "Install command-line tool" item
+  the selected one and warns on a mismatch. The app carries its own `crampet` (`Contents/Helpers/`) with an "Install command-line tool" item
   that symlinks it; the cask can expose the same binary. The layout packages follow is in
   [05 Where the driver is](device-layer/ios.md#where-the-driver-is).
