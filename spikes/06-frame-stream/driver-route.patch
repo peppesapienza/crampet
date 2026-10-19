@@ -1,0 +1,159 @@
+diff --git a/drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift b/drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift
+index 64f8ca3..1b8022f 100644
+--- a/drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift
++++ b/drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift
+@@ -85,7 +85,10 @@ final class Driver {
+   private let startedAt = ContinuousClock.now
+   private var shutdown: CheckedContinuation<Void, Never>?
+ 
++  private let token: String?
++
+   init(token: String?) {
++    self.token = token
+     router = DriverRouter(token: token)
+     let snapshots = SnapshotReader()
+     let actions = ActionPerformer()
+@@ -148,8 +151,13 @@ final class Driver {
+ 
+   func serve(port: UInt16) async throws {
+     let router = router
++    let token = token
+     let server = HTTPServer(port: port) { request in
+-      await router.respond(to: request)
++      if request.path == FrameSpike.path {
++        // Spike only: unauthenticated, because DriverClient keeps the token to itself.
++        return await FrameSpike.respond(to: request, token: nil)
++      }
++      return await router.respond(to: request)
+     }
+     try await server.start()
+     await withCheckedContinuation { shutdown = $0 }
+diff --git a/drivers/ios/CrampetDriverUITests/FrameSpike.swift b/drivers/ios/CrampetDriverUITests/FrameSpike.swift
+new file mode 100644
+index 0000000..1f79b40
+--- /dev/null
++++ b/drivers/ios/CrampetDriverUITests/FrameSpike.swift
+@@ -0,0 +1,123 @@
++import CrampetHTTP
++import Foundation
++import ObjectiveC
++import UIKit
++import XCTest
++
++// Spike #134 only: a frame endpoint outside DriverRouter, so it answers binary JPEG and can capture
++// off the main actor. Not for main: findings in docs/spikes/06-frame-stream.md.
++//
++//   POST /v1/spike/frame   headers: x-scale (0…1 of the screen's pixels), x-quality (0…1),
++//                          x-mode: main | background | private
++//   → 200 image/jpeg, with x-capture-ms, x-encode-ms, x-width, x-height, x-thread
++enum FrameSpike {
++  static let path = "/v1/spike/frame"
++
++  static func respond(to request: HTTPRequest, token: String?) async -> HTTPResponse {
++    if let token, request.headers["authorization"] != "Bearer \(token)" {
++      return HTTPResponse(status: 401)
++    }
++    let scale = request.headers["x-scale"].flatMap(Double.init) ?? 0.5
++    let quality = request.headers["x-quality"].flatMap(Double.init) ?? 0.6
++    let mode = request.headers["x-mode"] ?? "main"
++
++    let clock = ContinuousClock()
++    let start = clock.now
++    let captured: (png: Data?, jpeg: Data?, thread: String)
++    switch mode {
++    case "background":
++      captured = await Task.detached { (backgroundPNG(), nil, threadName()) }
++        .value
++    case "private":
++      captured = await Task.detached {
++        (nil, privateJPEG(quality: quality), threadName())
++      }.value
++    default:
++      captured = await MainActor.run {
++        (XCUIScreen.main.screenshot().pngRepresentation, nil, "main")
++      }
++    }
++    let captureMs = (clock.now - start).ms
++
++    let encodeStart = clock.now
++    let encoded: (Data, CGSize)?
++    if let jpeg = captured.jpeg {
++      encoded = UIImage(data: jpeg).map { (jpeg, $0.size) }
++    } else {
++      encoded = captured.png.flatMap { encode($0, scale: scale, quality: quality) }
++    }
++    guard let (jpeg, size) = encoded else {
++      return HTTPResponse(status: 500, headers: ["x-error": "capture failed (\(mode))"])
++    }
++    return HTTPResponse(
++      status: 200,
++      headers: [
++        "Content-Type": "image/jpeg",
++        "x-capture-ms": String(captureMs),
++        "x-encode-ms": String((clock.now - encodeStart).ms),
++        "x-width": String(Int(size.width)),
++        "x-height": String(Int(size.height)),
++        "x-thread": captured.thread,
++      ],
++      body: jpeg)
++  }
++
++  /// Sync, so it can read `Thread.isMainThread` (unavailable in async contexts).
++  private static func threadName() -> String { Thread.isMainThread ? "main" : "bg" }
++
++  /// Decodes, scales and re-encodes off the main thread (UIGraphicsImageRenderer is thread-safe).
++  private static func encode(_ png: Data, scale: Double, quality: Double) -> (Data, CGSize)? {
++    guard let image = UIImage(data: png) else { return nil }
++    let pixels = CGSize(
++      width: image.size.width * image.scale * scale, height: image.size.height * image.scale * scale
++    )
++    let format = UIGraphicsImageRendererFormat()
++    format.scale = 1
++    format.opaque = true
++    let scaled = UIGraphicsImageRenderer(size: pixels, format: format).image { _ in
++      image.draw(in: CGRect(origin: .zero, size: pixels))
++    }
++    return scaled.jpegData(compressionQuality: quality).map { ($0, pixels) }
++  }
++
++  /// The public API called off the main thread through the Objective-C runtime, which the
++  /// `XCUI_SWIFT_MAIN_ACTOR` annotation forbids in Swift. Measures whether it works at all.
++  private static func backgroundPNG() -> Data? {
++    guard let screenClass = NSClassFromString("XCUIScreen") as? NSObject.Type,
++      let screen = screenClass.perform(NSSelectorFromString("mainScreen"))?
++        .takeUnretainedValue() as? NSObject,
++      let shot = screen.perform(NSSelectorFromString("screenshot"))?.takeUnretainedValue()
++        as? NSObject
++    else { return nil }
++    return shot.value(forKey: "PNGRepresentation") as? Data
++  }
++
++  /// WebDriverAgent's route, for comparison only (private API, so not an option for Crampet as it
++  /// stands: ADR-0002): testmanagerd encodes a JPEG at the requested quality itself.
++  private static func privateJPEG(quality: Double) -> Data? {
++    guard let screenClass = NSClassFromString("XCUIScreen") as? NSObject.Type,
++      let screen = screenClass.perform(NSSelectorFromString("mainScreen"))?
++        .takeUnretainedValue() as? NSObject
++    else { return nil }
++    let selector = NSSelectorFromString("screenshotDataForQuality:rect:error:")
++    guard screen.responds(to: selector),
++      let method = class_getInstanceMethod(type(of: screen), selector)
++    else { return nil }
++    typealias Function =
++      @convention(c) (
++        AnyObject, Selector, Int, CGRect, UnsafeMutablePointer<NSError?>?
++      ) -> Unmanaged<NSData>?
++    let function = unsafeBitCast(method_getImplementation(method), to: Function.self)
++    // Quality is XCTest's enum: 0 original (PNG), 1 medium (JPEG), 2 low (JPEG).
++    let level = quality >= 0.8 ? 0 : quality >= 0.5 ? 1 : 2
++    var error: NSError?
++    let data = function(screen, selector, level, .null, &error)?.takeUnretainedValue()
++    return data as Data?
++  }
++}
++
++extension Duration {
++  fileprivate var ms: Int {
++    Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000)
++  }
++}
