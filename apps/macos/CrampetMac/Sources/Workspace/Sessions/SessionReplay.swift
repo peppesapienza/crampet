@@ -26,11 +26,11 @@ public struct SessionReplay: SessionEvents {
   }
 
   #if DEBUG
-    /// The log at `apps/macos/Fixtures/sessions/<name>/`, found from this checkout's sources: for
+    /// The log at `apps/macos/CrampetMac/Fixtures/sessions/<name>/`, found from this checkout's sources: for
     /// previews and tests, so release builds carry no build machine's path.
     public static func fixture(_ name: String, pacing: Pacing = .immediate) -> SessionReplay {
       // Not a default argument: that would be the caller's file.
-      // …/apps/macos/Sources/Workspace/Sessions/SessionReplay.swift
+      // …/apps/macos/CrampetMac/Sources/Workspace/Sessions/SessionReplay.swift
       let macos = URL(filePath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
       return SessionReplay(
