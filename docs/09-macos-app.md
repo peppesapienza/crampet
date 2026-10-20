@@ -19,7 +19,7 @@
 | `SWIFT_VERSION` | ✅ 6.0 | — | Strict concurrency |
 | `ENABLE_HARDENED_RUNTIME` | ✅ YES | — | Notarisation |
 | `MACOSX_DEPLOYMENT_TARGET` | 27.0 | 27.0 (decision Q11) | |
-| Location | ✅ `apps/macos/` | — | Links `CrampetFeatures` from `CrampetMac` (local package reference `CrampetMac`) and `CrampetEngine` + `CrampetPrimitives` from the root package (`../..`) |
+| Location | ✅ `apps/macos/` | — | Links `CrampetFeatures` from `CrampetMac` (its folder, added to the project, so Xcode shows the package inside it) and `CrampetEngine` + `CrampetPrimitives` from the root package (`../..`) |
 
 ## Structure
 The app's UI lives in a local package in its own folder next to the Xcode project
