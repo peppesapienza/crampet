@@ -104,7 +104,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				742EAFA53067A900002225EA /* XCLocalSwiftPackageReference "../.." */,
-				742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "." */,
+				742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "CrampetMac" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 742EAF8E3067A810002225EA /* Products */;
@@ -341,9 +341,9 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../..;
 		};
-		742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "." */ = {
+		742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "CrampetMac" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = .;
+			relativePath = CrampetMac;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -358,7 +358,7 @@
 		};
 		742EAFA73067A900002225EA /* CrampetFeatures */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "." */;
+			package = 742EAFA83067A900002225EA /* XCLocalSwiftPackageReference "CrampetMac" */;
 			productName = CrampetFeatures;
 		};
 /* End XCSwiftPackageProductDependency section */

@@ -19,27 +19,30 @@
 | `SWIFT_VERSION` | ✅ 6.0 | — | Strict concurrency |
 | `ENABLE_HARDENED_RUNTIME` | ✅ YES | — | Notarisation |
 | `MACOSX_DEPLOYMENT_TARGET` | 27.0 | 27.0 (decision Q11) | |
-| Location | ✅ `apps/macos/` | — | Links `CrampetFeatures` from `CrampetMac` (local package reference `.`) and `CrampetEngine` + `CrampetPrimitives` from the root package (`../..`) |
+| Location | ✅ `apps/macos/` | — | Links `CrampetFeatures` from `CrampetMac` (local package reference `CrampetMac`) and `CrampetEngine` + `CrampetPrimitives` from the root package (`../..`) |
 
 ## Structure
-The app's UI lives in a local package next to the Xcode project ([ADR-0014](adr/0014-macos-ui-package.md), D59):
+The app's UI lives in a local package in its own folder next to the Xcode project
+([ADR-0014](adr/0014-macos-ui-package.md), D59). Its own folder, not the project's: Xcode lists no local package that
+shares the project's folder.
 
 ```
 apps/macos/
   Crampet.xcodeproj               app target: links CrampetFeatures and the root package
   Crampet/                        composition root only: CrampetApp.swift (Engine, scenes, commands), assets, entitlements
-  Package.swift                   package CrampetMac · macOS 27 · Swift 6
-  Sources/
-    DesignSystem/                 CrampetDesignSystem: Tokens/, Styles/, Components/, Gallery/ (SwiftUI only)
-    Workspace/                    CrampetWorkspace (no views): Window/ (the window model, Route, Appearance,
+  CrampetMac/
+    Package.swift                 package CrampetMac · macOS 27 · Swift 6
+    Sources/
+      DesignSystem/               CrampetDesignSystem: Tokens/, Styles/, Components/, Gallery/ (SwiftUI only)
+      Workspace/                  CrampetWorkspace (no views): Window/ (the window model, Route, Appearance,
                                   ProjectOpening), Sessions/ (SessionEvents, SessionReplay, RecordedSessionModel),
                                   Runs/ (RunViewState, RunModel); Engine's conformances sit next to their protocols
-    Features/                     CrampetFeatures: Window/ (the project window: sidebar, toolbar, inspector, commands)
+      Features/                   CrampetFeatures: Window/ (the project window: sidebar, toolbar, inspector, commands)
                                   Welcome/ Overview/ Flows/ Runs/ Heal/ Environments/ Settings/ Sessions/;
                                   Author/ and Palette/ come with their screens
-  Tests/
-    WorkspaceTests/               reducers over recorded events.ndjson (Swift Testing)
-  Fixtures/sessions/              recorded session folders for previews and tests (D61)
+    Tests/
+      WorkspaceTests/             reducers over recorded events.ndjson (Swift Testing)
+    Fixtures/sessions/            recorded session folders for previews and tests (D61)
 ```
 The root `Crampet.xcworkspace` opens this project with the root package, the driver and the sample app in one
 window (#154).
@@ -178,13 +181,13 @@ log differently; the view state wraps it and adds what only the app needs:
 
 ## Previews & tests
 - Previews and app tests run against **recorded event logs** (D61): replay services in Workspace stream session
-  folders from `apps/macos/Fixtures/sessions/` (copied from E2E runs) through `SessionEvents`, timed or all at
+  folders from `apps/macos/CrampetMac/Fixtures/sessions/` (copied from E2E runs) through `SessionEvents`, timed or all at
   once (`SessionReplay`, `.recorded(maxGap:)` or `.immediate`). Calls that return one answer (`flows`, `flow`,
   `doctor`, `checkouts`) get small fakes.
 - The fixtures: `fixture-flows` (the fixture app's six flows, all passed), `cancelled-run` and `boot-timeout` (a
   session that ends in `error` before its run starts). `fixture-flows` is copied from an E2E run of 2026-10-17;
   recording it again is #151.
-- `swift test --package-path apps/macos` runs the reducers. Authoring and heal logs are hand-written until those
+- `swift test --package-path apps/macos/CrampetMac` runs the reducers. Authoring and heal logs are hand-written until those
   sessions exist; record them again when `SessionEvent` changes (D46).
 - The design system's gallery previews every component in both themes.
 

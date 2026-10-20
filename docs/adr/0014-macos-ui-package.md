@@ -1,5 +1,6 @@
 # 0014 — A local package for the Mac app's UI
-Status: Accepted · Date: 2026-10-19
+Status: Accepted · Date: 2026-10-19 · Amended 2026-10-20: the package moved from `apps/macos/` into
+`apps/macos/CrampetMac/`, as Xcode lists no local package that shares the project's folder (#154)
 
 ## Context
 The Mac app is a thin SwiftUI front-end over the `Engine` actor (boundary 1). Its screens are projections of
@@ -13,7 +14,7 @@ The root package holds all behaviour and is partly Linux-built (boundary 10). Sw
 compiled by every `swift build`, CLI included, and would have to be kept out of the Linux scripts.
 
 ## Decision
-Add a second SwiftPM package, **`CrampetMac`**, at `apps/macos/Package.swift` (macOS 27, Swift 6, strict concurrency),
+Add a second SwiftPM package, **`CrampetMac`**, at `apps/macos/CrampetMac/Package.swift` (macOS 27, Swift 6, strict concurrency),
 which the Xcode project references locally, as it references the root package. Module names follow ADR-0010
 (`Crampet` + folder):
 
@@ -43,8 +44,8 @@ which the Xcode project references locally, as it references the root package. M
 
 ## Consequences
 - `09-macos-app.md`'s structure section describes this package. Once it exists (App-0, #39), AGENTS.md's
-  formatting and build commands include `apps/macos/Sources` and `apps/macos/Tests`.
-- CI builds the app through `xcodebuild` as before, and runs `swift test --package-path apps/macos` for the
+  formatting and build commands include `apps/macos/CrampetMac/Sources` and `apps/macos/CrampetMac/Tests`.
+- CI builds the app through `xcodebuild` as before, and runs `swift test --package-path apps/macos/CrampetMac` for the
   reducers.
 - The design system can be previewed and reviewed on its own (the gallery), before any screen exists.
 - `Engine` gains no protocols of its own: the seam is owned by the app (`Workspace`), as ports are owned by the
@@ -52,6 +53,6 @@ which the Xcode project references locally, as it references the root package. M
 
 ## Validation
 App-0 (#39): the package builds, the app links it, a reducer test over a recorded run log passes with
-`swift test --package-path apps/macos`, and a preview of the gallery renders. Signs this was wrong: features keep
+`swift test --package-path apps/macos/CrampetMac`, and a preview of the gallery renders. Signs this was wrong: features keep
 needing each other's internals, or previews stay slow because `Features` grows too large. That would be the time to
 split per feature.

@@ -15,7 +15,7 @@ let package = Package(
     .library(name: "CrampetFeatures", targets: ["CrampetFeatures"]),
   ],
   dependencies: [
-    .package(name: "Crampet", path: "../..")
+    .package(name: "Crampet", path: "../../..")
   ],
   targets: [
     .target(
