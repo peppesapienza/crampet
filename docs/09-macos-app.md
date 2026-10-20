@@ -41,6 +41,9 @@ apps/macos/
     WorkspaceTests/               reducers over recorded events.ndjson (Swift Testing)
   Fixtures/sessions/              recorded session folders for previews and tests (D61)
 ```
+The root `Crampet.xcworkspace` opens this project with the root package, the driver and the sample app in one
+window (#154).
+
 Features → Workspace and DesignSystem → the root package. DesignSystem never imports `Engine` or a domain module;
 only the composition root and Workspace's conformances name `Engine`.
 

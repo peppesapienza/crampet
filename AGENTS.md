@@ -109,6 +109,7 @@ Everything below exists as a skeleton, except `drivers/android/` and `spikes/`, 
 
 ```
 Package.swift                    root SwiftPM package `Crampet` (modules below + `crampet` CLI)
+Crampet.xcworkspace              opens everything in Xcode: the root package, the Mac app, the driver, the sample app
 Sources/                         one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
   # shared primitives
   Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost, geometry (Point/Size/Rect)
@@ -256,6 +257,11 @@ swift run crampet --help        # CLI
 
 # macOS app (links the root package)
 xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet -destination 'platform=macOS' build
+
+# everything in one Xcode window (each project above still builds on its own). Schemes: `Crampet` is the app and
+# `crampet` the CLI; `CrampetDriver` is listed twice, the root package's Driver module and the driver's project
+open Crampet.xcworkspace
+xcodebuild -workspace Crampet.xcworkspace -scheme Crampet -destination 'platform=macOS' build
 
 # iOS driver (UI-test bundle) and fixture app
 xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver -destination 'generic/platform=iOS Simulator' build-for-testing
