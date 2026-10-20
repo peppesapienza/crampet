@@ -17,7 +17,7 @@ struct ProjectDetail: View {
         } description: {
           Text(error.message)
         } actions: {
-          Button("Try Again") { Task { await model.open() } }
+          Button("Try Again") { model.retry() }
             .buttonStyle(.crampet(.secondary))
         }
       case .opened:

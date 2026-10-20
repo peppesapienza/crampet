@@ -54,6 +54,8 @@ public struct WelcomeView: View {
     panel.message = "Choose a folder with a .crampet/crampet.yaml, or one inside it."
     panel.prompt = "Open"
     guard panel.runModal() == .OK, let folder = panel.url else { return }
+    // A button's action is synchronous, and the window opens only once the project has read. The
+    // Welcome window stays open meanwhile (the button is disabled), so there's nothing to cancel.
     Task {
       if let checkout = await model.checkout(at: folder) {
         openWindow(value: checkout)

@@ -30,6 +30,8 @@ public struct StatusDot: View {
                 isPulsing = true
               }
             }
+            // So the pulse starts again when the tone comes back to one that pulses.
+            .onDisappear { isPulsing = false }
         }
       }
       .accessibilityHidden(true)

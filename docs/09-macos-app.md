@@ -52,7 +52,8 @@ only the composition root and Workspace's conformances name `Engine`.
   (`Engine.checkouts`, #132), then recent projects. Choosing one focuses or opens its window; ⌥ replaces the current
   window's checkout through the window's value binding. Window → Merge All Windows gives one tabbed window.
 - **`Window("Welcome")`**: recent projects, Open…, Init, a doctor summary. It opens when no project window is open.
-- **`Settings`**: appearance (Light / Dark / System, dark by default: D57), Claude sign-in or API key
+- **`Settings`**: appearance (Light / Dark / System, dark by default: D57, applied as `NSApp.appearance`, since
+  `.preferredColorScheme(nil)` doesn't put back a window it forced), Claude sign-in or API key
   ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)), the `claude` path, the default device, budgets.
 - **Commands:** Run ⌘R, Run again ⇧⌘R, New flow ⌘N, Command palette ⌘K, Inspector ⌥⌘I, Cancel session ⌘. ; the
   palette lists the same commands plus flows and checkouts. Later: a `MenuBarExtra` with live runs and proposals.
@@ -66,13 +67,15 @@ only the composition root and Workspace's conformances name `Engine`.
 
 ## State & the Engine seam
 Each session's model follows `engine.events(session)` from a view's `.task`, so leaving the screen cancels the
-subscription (the session goes on in Engine). It folds each entry into a value-type view state with a pure reducer:
+subscription (the session goes on in Engine). It folds each entry into a value-type view state with a pure reducer.
+A run's fold is Engine's `RunProgress`, which `crampet run` prints from too, so the app and the CLI can't tell one
+log differently; the view state wraps it and adds what only the app needs:
 
 ```swift
-struct RunViewState: Equatable {
-  var phase: SessionState = .queued
-  var flows: [FlowProgress] = []           // in run order, each with its steps
-  mutating func apply(_ entry: SessionEntry) { … }   // pure; tested over recorded logs
+@dynamicMemberLookup struct RunViewState: Equatable {
+  private(set) var progress = RunProgress()   // state, flows with their steps and evidence, log, outcome
+  var phase: SessionState { progress.state ?? .queued }
+  mutating func apply(_ entry: SessionEntry) { progress.apply(entry) }   // pure; tested over recorded logs
 }
 
 @MainActor @Observable final class RunModel {
@@ -90,7 +93,11 @@ struct RunViewState: Equatable {
   Welcome window opens again when the last closes.
 - Until Engine lists a checkout's sessions, Debug ▸ Open Session Log… (debug builds) opens any session folder in a
   Recorded Session window: `RecordedSessionModel` replays its `events.ndjson` through `SessionReplay` into
-  `RunViewState`, so the app reopens a session from its log.
+  `RunViewState`, so the app reopens a session from its log. `SessionReplay` reads it with
+  `Engine.recordedEvents(inSession:from:)`, so the app never imports Persistence.
+- Welcome opens again when the last project window closes: a window's close (`NSWindow.willCloseNotification`),
+  not its content's `onDisappear`, which also fires when a window tab is hidden. A project window asked for without
+  a checkout (the tab bar's +) opens Welcome and closes.
 - `@State var model = RunModel(…)` is safe on macOS 27: `@State` is a macro there and creates an `@Observable`
   model once per view lifetime.
 - Engine use cases the app needs that don't exist yet: listing past runs and sessions, `checkouts` (#132),

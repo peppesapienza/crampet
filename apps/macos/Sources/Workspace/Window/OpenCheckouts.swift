@@ -8,13 +8,14 @@ public final class OpenCheckouts {
 
   public init() {}
 
-  public var isEmpty: Bool { checkouts.isEmpty }
-
   public func opened(_ checkout: CheckoutReference) {
     checkouts.insert(checkout)
   }
 
-  public func closed(_ checkout: CheckoutReference) {
+  /// Returns whether it was the last project window, so Welcome opens again.
+  @discardableResult
+  public func closed(_ checkout: CheckoutReference) -> Bool {
     checkouts.remove(checkout)
+    return checkouts.isEmpty
   }
 }

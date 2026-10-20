@@ -32,15 +32,14 @@ public struct ProjectWindow: View {
     .navigationTitle(model.route.title)
     .navigationSubtitle(model.checkout.name)
     .focusedSceneValue(model)
-    .task { await model.open() }
+    .task(id: model.openAttempt) { await model.open() }
     .onAppear {
       restore()
       openCheckouts.opened(model.checkout)
       dismissWindow(id: WelcomeView.windowID)
     }
-    .onDisappear {
-      openCheckouts.closed(model.checkout)
-      if openCheckouts.isEmpty { openWindow(id: WelcomeView.windowID) }
+    .onWindowClose {
+      if openCheckouts.closed(model.checkout) { openWindow(id: WelcomeView.windowID) }
     }
     .onChange(of: model.route) { _, route in storedRoute = try? JSONEncoder().encode(route) }
     .onChange(of: model.isInspectorPresented) { _, isPresented in storedInspector = isPresented }

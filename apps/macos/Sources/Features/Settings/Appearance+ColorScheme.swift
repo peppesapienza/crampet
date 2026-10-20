@@ -1,12 +1,14 @@
+import AppKit
 import CrampetWorkspace
 import SwiftUI
 
 extension Appearance {
-  var colorScheme: ColorScheme? {
+  /// `nil` follows the system.
+  var nsAppearance: NSAppearance? {
     switch self {
     case .system: nil
-    case .light: .light
-    case .dark: .dark
+    case .light: NSAppearance(named: .aqua)
+    case .dark: NSAppearance(named: .darkAqua)
     }
   }
 
@@ -29,7 +31,11 @@ extension View {
 private struct AppearanceModifier: ViewModifier {
   @AppStorage(Appearance.storageKey) private var appearance = Appearance.standard
 
+  // The app's appearance, not `.preferredColorScheme`: that one doesn't put back a window it
+  // forced dark or light when it's set to `nil`, so System would leave open windows as they were.
   func body(content: Content) -> some View {
-    content.preferredColorScheme(appearance.colorScheme)
+    content.onChange(of: appearance, initial: true) { _, appearance in
+      NSApp.appearance = appearance.nsAppearance
+    }
   }
 }

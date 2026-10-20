@@ -17,6 +17,9 @@ public final class ProjectWindowModel {
   public private(set) var phase = Phase.opening
   public var route = Route.overview
   public var isInspectorPresented = true
+  /// The window opens the checkout in a task keyed by this, so a retry is cancelled with the
+  /// window like the first attempt.
+  public private(set) var openAttempt = 0
 
   private let projects: any ProjectOpening
 
@@ -41,6 +44,10 @@ public final class ProjectWindowModel {
     } catch {
       phase = .failed(CrampetError(wrapping: error))
     }
+  }
+
+  public func retry() {
+    openAttempt += 1
   }
 
   public func toggleInspector() {
