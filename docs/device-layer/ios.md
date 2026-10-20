@@ -79,7 +79,8 @@ finds a folder, and the first candidate that has what it needs wins:
 2. Relative to the running executable, after resolving symlinks (`Bundle.main.executableURL`):
    `../share/crampet/driver`, then `../Resources/driver`. These hold built products: an `.xctestrun` and the two
    `Debug-iphonesimulator/` apps it runs (`DriverProducts`), used with no build. Sources there are still accepted
-   after products, so shipping sources too stays possible.
+   after products, as the fallback, until #145 measures products across Xcode versions; then these take products
+   only (D55, 2026-10-20).
 3. The checkout `crampet` was compiled in (`#filePath`), which is what `swift run crampet` uses.
 4. Otherwise `BUILD_FAILED`, listing where it looked, with a hint to set `CRAMPET_DRIVER_SOURCES`.
 
@@ -133,10 +134,11 @@ and measure before a release. What one Xcode shows:
   concern; Crampet needs Xcode 27 anyway.
 
 If products break across versions, the fallback is to ship sources too (the lookup accepts them after products), and
-that goes back to the owner.
+that goes back to the owner. If they carry, the install candidates stop accepting sources (D55, 2026-10-20).
 
 #### A `CRAMPET_DRIVER_SOURCES` folder
-For driver development and CI, where the driver is built on first use into the cache. Not what users get.
+For driver development and CI, where the driver is built on first use into the cache. Only for those: users of the
+CLI and the app never build the driver (D55).
 - It is shaped like the repo, since `CrampetDriver.xcodeproj` references the package at `../..`: `drivers/ios/`
   (without `xcuserdata`) and a `Package.swift` at its root that declares the `CrampetDriver` and `CrampetHTTP`
   products. Those need `Sources/Driver`, `Sources/HTTP` and `Sources/Primitives`. SwiftPM wants every target a
