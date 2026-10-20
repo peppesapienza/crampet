@@ -91,7 +91,7 @@ log differently; the view state wraps it and adds what only the app needs:
   App-0 (#39) has `SessionEvents` (`events(_:from:)`) and `ProjectOpening` (`openProject`).
 - A window's value is a `CheckoutReference` (the checkout's folder); `OpenCheckouts` tracks the open ones so the
   Welcome window opens again when the last closes.
-- Until Engine lists a checkout's sessions, Debug ▸ Open Session Log… (debug builds) opens any session folder in a
+- Until Engine lists a checkout's sessions (#150), Debug ▸ Open Session Log… (debug builds) opens any session folder in a
   Recorded Session window: `RecordedSessionModel` replays its `events.ndjson` through `SessionReplay` into
   `RunViewState`, so the app reopens a session from its log. `SessionReplay` reads it with
   `Engine.recordedEvents(inSession:from:)`, so the app never imports Persistence.
@@ -100,7 +100,7 @@ log differently; the view state wraps it and adds what only the app needs:
   a checkout (the tab bar's +) opens Welcome and closes.
 - `@State var model = RunModel(…)` is safe on macOS 27: `@State` is a macro there and creates an `@Observable`
   model once per view lifetime.
-- Engine use cases the app needs that don't exist yet: listing past runs and sessions, `checkouts` (#132),
+- Engine use cases the app needs that don't exist yet: listing past runs and sessions (#150), `checkouts` (#132),
   `startAuthoring`, `reply`, `proposals` / `accept` / `reject`, and reading a session's evidence by path
   ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch)).
 
@@ -179,7 +179,8 @@ log differently; the view state wraps it and adds what only the app needs:
   once (`SessionReplay`, `.recorded(maxGap:)` or `.immediate`). Calls that return one answer (`flows`, `flow`,
   `doctor`, `checkouts`) get small fakes.
 - The fixtures: `fixture-flows` (the fixture app's six flows, all passed), `cancelled-run` and `boot-timeout` (a
-  session that ends in `error` before its run starts).
+  session that ends in `error` before its run starts). `fixture-flows` is copied from an E2E run of 2026-10-17;
+  recording it again is #151.
 - `swift test --package-path apps/macos` runs the reducers. Authoring and heal logs are hand-written until those
   sessions exist; record them again when `SessionEvent` changes (D46).
 - The design system's gallery previews every component in both themes.
