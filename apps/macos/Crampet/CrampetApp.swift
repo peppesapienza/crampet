@@ -27,6 +27,8 @@ struct CrampetApp: App {
         ProjectWindow(checkout: checkout, projects: engine)
           .environment(openCheckouts)
           .crampetAppearance()
+      } else {
+        NoCheckoutWindow()
       }
     }
     .defaultSize(width: 1200, height: 760)
