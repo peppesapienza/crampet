@@ -52,7 +52,7 @@ jobs:
         run: >
           swift format lint -r --strict
           Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests
-          apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+          apps/macos/CrampetApp drivers/ios fixtures/sample-ios-app
 
       - name: Build package
         run: swift build
@@ -65,7 +65,7 @@ jobs:
 
       - name: Build macOS app
         run: >
-          xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet
+          xcodebuild -project apps/macos/CrampetApp.xcodeproj -scheme CrampetApp
           -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
 
       - name: Build iOS driver

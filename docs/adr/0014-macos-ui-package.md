@@ -24,7 +24,7 @@ which the Xcode project references locally, as it references the root package. M
 | `Sources/Workspace` | `CrampetWorkspace` | Per-window `@Observable` models, `Route`, view states with pure `apply(_ entry:)` reducers, narrow service protocols per feature (`FlowCatalog`, `RunLauncher`, `SessionEvents`, …), `Engine`'s conformances to them, replay services and fakes for previews (D61). No views | Observation, `CrampetEngine`, the domain modules whose values it shows (read-only) |
 | `Sources/Features` | `CrampetFeatures` | The screens, one folder each (`Welcome`, `Overview`, `Flows`, `Runs`, `Author`, `Heal`, `Settings`, `Palette`) | DesignSystem, Workspace |
 
-- **The app target** (`apps/macos/Crampet/`) keeps only the composition root: it builds the `Engine`, declares the
+- **The app target** (`apps/macos/CrampetApp/`, product `Crampet.app`) keeps only the composition root: it builds the `Engine`, declares the
   scenes (`WindowGroup(for:)` per checkout, D60; `Welcome`; `Settings`) and the menu commands, and hands the live
   services to the models.
 - **Tests:** `Tests/WorkspaceTests` runs the reducers over recorded `events.ndjson` files in `Fixtures/sessions/`

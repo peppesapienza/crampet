@@ -28,8 +28,8 @@ shares the project's folder.
 
 ```
 apps/macos/
-  Crampet.xcodeproj               app target: links CrampetFeatures and the root package
-  Crampet/                        composition root only: CrampetApp.swift (Engine, scenes, commands), assets, entitlements
+  CrampetApp.xcodeproj            app target CrampetApp, product Crampet.app: links CrampetFeatures and the root package
+  CrampetApp/                     composition root only: CrampetApp.swift (Engine, scenes, commands), assets, entitlements
   CrampetMac/
     Package.swift                 package CrampetMac · macOS 27 · Swift 6
     Sources/

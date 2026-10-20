@@ -17,7 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "742EAF8C3067A810002225EA"
                BuildableName = "Crampet.app"
-               ReferencedContainer = "container:Crampet.xcodeproj">
+               ReferencedContainer = "container:CrampetApp.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -47,7 +47,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "742EAF8C3067A810002225EA"
             BuildableName = "Crampet.app"
-            ReferencedContainer = "container:Crampet.xcodeproj">
+            ReferencedContainer = "container:CrampetApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -63,7 +63,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "742EAF8C3067A810002225EA"
             BuildableName = "Crampet.app"
-            ReferencedContainer = "container:Crampet.xcodeproj">
+            ReferencedContainer = "container:CrampetApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

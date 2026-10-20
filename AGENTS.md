@@ -146,7 +146,7 @@ Tests/                           Tests/<Folder>Tests (target Crampet<Folder>Test
                                  fakes shared by test targets: Tests/<Folder>TestSupport (target Crampet<Folder>TestSupport)
 drivers/ios/                     CrampetDriver.xcodeproj — host app + UI-test bundle with HTTP server
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
-apps/macos/                      Crampet.xcodeproj + Crampet/ (the app's composition root) + CrampetMac/ (the UI
+apps/macos/                      CrampetApp.xcodeproj + CrampetApp/ (the composition root; builds Crampet.app) + CrampetMac/ (the UI
                                  package: DesignSystem, Workspace, Features, Tests/, Fixtures/sessions/; ADR-0014)
 spikes/                          throwaway M0 spike code (findings go to docs/spikes/)
 fixtures/sample-ios-app/         SwiftUI fixture app for spikes, contract tests and evals
@@ -260,12 +260,12 @@ swift test --package-path apps/macos/CrampetMac   # the Mac app's reducers over 
 swift run crampet --help        # CLI
 
 # macOS app (links the root package)
-xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet -destination 'platform=macOS' build
+xcodebuild -project apps/macos/CrampetApp.xcodeproj -scheme CrampetApp -destination 'platform=macOS' build
 
-# everything in one Xcode window (each project above still builds on its own). Schemes: `Crampet` is the app and
-# `crampet` the CLI; `CrampetDriver` is listed twice, the root package's Driver module and the driver's project
+# everything in one Xcode window (each project above still builds on its own). Schemes: `CrampetApp` is the app
+# (Crampet.app), `crampet` the CLI; `CrampetDriver` is listed twice, the root package's Driver module and the driver's project
 open Crampet.xcworkspace
-xcodebuild -workspace Crampet.xcworkspace -scheme Crampet -destination 'platform=macOS' build
+xcodebuild -workspace Crampet.xcworkspace -scheme CrampetApp -destination 'platform=macOS' build
 
 # iOS driver (UI-test bundle) and fixture app
 xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver -destination 'generic/platform=iOS Simulator' build-for-testing
@@ -275,8 +275,8 @@ xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleAp
 git config core.hooksPath .githooks
 
 # formatting
-swift format -i -r Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
-swift format lint -r --strict Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+swift format -i -r Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests apps/macos/CrampetApp drivers/ios fixtures/sample-ios-app
+swift format lint -r --strict Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests apps/macos/CrampetApp drivers/ios fixtures/sample-ios-app
 ```
 
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).

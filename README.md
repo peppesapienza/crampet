@@ -26,7 +26,7 @@ and turns it into a deterministic e2e test. When a test breaks, it works out why
 
 ```bash
 swift build && swift test
-xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet -destination 'platform=macOS' build
+xcodebuild -project apps/macos/CrampetApp.xcodeproj -scheme CrampetApp -destination 'platform=macOS' build
 ```
 
 Requires Xcode 27 on macOS 27.
