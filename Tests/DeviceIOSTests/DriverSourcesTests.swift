@@ -130,7 +130,7 @@ final class DriverSourcesTests {
     #expect(found.products?.xctestrun == folder.appending(path: "CrampetDriver.xctestrun"))
   }
 
-  /// An install with only sources still works: shipping them too is #138's fallback.
+  /// An install with only sources still works: the fallback until #145 (D55).
   @Test func installedSourcesHaveNoProducts() throws {
     try makeSources(at: brewSources)
     try makeBinary(at: brewBinary)

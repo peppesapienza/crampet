@@ -33,8 +33,8 @@ extension DriverBuild {
   public static let sourcesVariable = "CRAMPET_DRIVER_SOURCES"
 
   /// The first of `Origin`'s candidates, in order, that has the driver (D55); a nil `executable`
-  /// skips the two next to it. Those two take built products first, then sources (shipping sources
-  /// too stays possible, #138); the others take only sources.
+  /// skips the two next to it. Those two take built products first, then sources (the fallback
+  /// until #145, D55); the others take only sources.
   ///
   /// - Throws: `CONFIG_INVALID` when `CRAMPET_DRIVER_SOURCES` names a folder without them (it never
   ///   falls through to another), `BUILD_FAILED` when no candidate has the driver.
