@@ -17,7 +17,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Current state (update this section as it changes)
 
-- **Phase: M1 in progress (M0 done 2026-10-05; M2 started 2026-10-17).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
+- **Phase: M1 in progress (M0 done 2026-10-05; M2 started 2026-10-17; M3 started 2026-10-19, App-0 done 2026-10-20).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
   findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
   Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
   `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Authoring` (the session's state machine and
@@ -39,6 +39,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - Run sessions (#13, D51): `Engine.startRun(project, RunRequest)` builds the app and the driver, boots and pins the
     simulator, runs each flow with `Runner`, and logs, indexes and keeps the evidence of each; `events` replays the
     log then follows it, and `cancel` stops the driver. `EngineRunE2ETests` runs the fixture's flows through it.
+    `crampet run` (#18) runs a selection of flows (`--flow`, `--tag`) through it, prints each event and a summary,
+    and exits by the run's `RunOutcome` (0 passed, 1 failed, 2 error, 130 cancelled).
     `RunProgress` is the one fold of a run's events, which `crampet run` prints and the app shows;
     `Engine.recordedEvents(inSession:)` reads a session from its folder.
   - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver's sources and build, `claude` and
@@ -75,15 +77,15 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     light values, button and field styles, badges, a gallery), the Workspace seam (`SessionEvents`, `SessionReplay`,
     `RunViewState` and its reducer tests over recorded logs in `apps/macos/Fixtures/sessions/`) and the shell (one
     window per checkout, Welcome, Settings with the appearance, sidebar, inspector, commands). Debug ▸ Open Session
-    Log… reopens a session from its event log. The screens themselves are next (#40–#44).
+    Log… reopens a session from its event log. The screens are next (#40–#44); listing past sessions is #150.
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
     an in-app alert ("Delete card?").
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
 - Next step: the rest of milestone **M1**. Work is tracked as GitHub issues, not in the docs: pick from the
   [M1 milestone](https://github.com/peppesapienza/crampet/milestone/1) or the "Ready" column of the
   [project board](https://github.com/users/peppesapienza/projects/3) (`gh issue list --milestone "M1 — Core skeleton, deterministic runner, CLI"`).
-  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: `crampet run` (#18) and the exit
-  check (#21).
+  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: the fixture's ignored Continue tap
+  (#149), commit checks as required checks (#82) and the exit check (#21). M3's screens (#40–#44) can go alongside.
 - Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
   issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
   and ADRs.

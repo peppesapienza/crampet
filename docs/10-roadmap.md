@@ -23,8 +23,8 @@ one is completed.
 |---|---|---|
 | M0 Spikes | Retire the driver and agent risks | ✅ Done 2026-10-05 |
 | [M1](https://github.com/peppesapienza/crampet/milestone/1) Core & runner | Deterministic runs from the CLI | **In progress** |
-| [M2](https://github.com/peppesapienza/crampet/milestone/2) Authoring | Intents become golden flows | Planned |
-| [M3](https://github.com/peppesapienza/crampet/milestone/3) Mac app v1 | The engine behind a SwiftUI app | Planned |
+| [M2](https://github.com/peppesapienza/crampet/milestone/2) Authoring | Intents become golden flows | **In progress** (started 2026-10-17) |
+| [M3](https://github.com/peppesapienza/crampet/milestone/3) Mac app v1 | The engine behind a SwiftUI app | **In progress** (App-0 done 2026-10-20) |
 | [M4](https://github.com/peppesapienza/crampet/milestone/4) Healing | Precise, verified heal proposals | Planned |
 | [M5](https://github.com/peppesapienza/crampet/milestone/5) CI & distribution | Usable in CI and installable | Planned |
 | [M6](https://github.com/peppesapienza/crampet/milestone/6) Code-aware | Source changes from the agent | Planned |
@@ -108,6 +108,9 @@ Started 2026-10-17. Delivered so far:
 
 The SwiftUI app over the `Engine`: Projects, Overview, Author, Flows, Runs, Settings, with the live device mirror and
 session replay ([09-macos-app](09-macos-app.md), D56–D62).
+
+App-0 (#39, done 2026-10-20) laid the ground: the `CrampetMac` package, the design system, the shell, and the
+seam that replays session logs into view state. The screens follow (#40–#44).
 
 **Exit:** author and run a flow on a real (non-fixture) iOS project end-to-end from the app.
 
