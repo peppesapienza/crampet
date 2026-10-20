@@ -1,5 +1,4 @@
 import CrampetEngine
-import CrampetPersistence
 import CrampetPrimitives
 
 /// What the app needs from `Engine.events`: a session's event log, then its live events. The

@@ -175,6 +175,8 @@ public actor Engine {                                            // module Cramp
   public func cancel(_ session: SessionID) async                  // returns once the session has ended: driver stopped, `cancelled` logged
 
   public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51)
+  public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws -> [SessionEntry]  // a session on disk: past, another engine's, copied
+  // RunProgress: the fold of a run session's entries that `crampet run` prints and the app shows (apply(_:), flows, outcome)
   public func proposals(_ id: ProjectID) async throws -> [HealProposal]   // history: every checkout's, by identity
   public func accept(_ proposal: ProposalID, in: Project) async throws   // patches that checkout's flow file
   public func reject(_ proposal: ProposalID, reason: String?) async throws

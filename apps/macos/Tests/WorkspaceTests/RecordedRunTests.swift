@@ -1,5 +1,4 @@
 import CrampetEngine
-import CrampetPersistence
 import CrampetPrimitives
 import Foundation
 import Testing
@@ -64,8 +63,11 @@ struct RecordedRunTests {
     let setup = try #require(state.run?.setup)
     #expect(setup.deviceName == "Crampet run-sessions")
     #expect(setup.environment == "local")
-    #expect(state.artifacts.first == "driver.log")
-    #expect(state.artifacts.contains("auth.otp/001-s1.snapshot.json"))
+    // The driver's log is the session's; a flow's evidence is its own (D30).
+    #expect(state.artifacts == ["driver.log"])
+    let otp = try #require(state.flows.first { $0.id == "auth.otp" })
+    #expect(otp.artifacts.contains("auth.otp/001-s1.snapshot.json"))
+    #expect(otp.artifacts.allSatisfy { $0.hasPrefix("auth.otp/") })
     #expect(state.duration == .seconds(134))
   }
 

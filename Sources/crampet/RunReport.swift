@@ -6,36 +6,13 @@ import CrampetPersistence
 import CrampetPrimitives
 import Foundation
 
-/// What `crampet run` prints as a run session goes, and its exit code: a projection of the
-/// session's events (D51), so it says only what the log says.
+/// What `crampet run` prints as a run session goes, and its exit code: lines for each event over
+/// `RunProgress`, the fold the app shows too (D51), so it says only what the log says.
 struct RunReport: Sendable {
   let flows: [FlowID]
   let skipped: [FlowLibrary.Restriction]
   let folder: SessionFolder
-  private(set) var state: SessionState?
-  /// Why the session ended `error`.
-  private(set) var error: CrampetError?
-  private(set) var results: [SessionEvent.FlowRecord] = []
-  private var failures: [Failure] = []
-  private var started: Date?
-  /// From the first event to the terminal one.
-  private var duration: Duration?
-  /// The intents of the running flow's steps, for its results, which don't repeat them.
-  private var intents: [StepPath: String] = [:]
-  /// The running flow's evidence, as paths under `artifacts/`.
-  private var artifacts: [String] = []
-  /// The flow that's running and its step, if one has started: the one a cancel or an error
-  /// stops.
-  private var running: (flow: FlowID, step: StepPath?)?
-
-  /// A flow that didn't pass, as the summary shows it.
-  private struct Failure: Sendable {
-    let result: SessionEvent.FlowRecord
-    /// The intent of the step it stopped at.
-    let intent: String?
-    /// Its files under `artifacts/` (D30).
-    let artifacts: [String]
-  }
+  private(set) var progress = RunProgress()
 
   init(flows: [FlowID], skipped: [FlowLibrary.Restriction] = [], folder: SessionFolder) {
     self.flows = flows
@@ -67,15 +44,15 @@ struct RunReport: Sendable {
     "Running \(flows.count) flow\(flows.count == 1 ? "" : "s"): " + flows.map(\.rawValue).listed
   }
 
+  /// Why the session ended `error`.
+  var error: CrampetError? { progress.error }
+  var results: [SessionEvent.FlowRecord] { progress.results }
+
   /// Takes in the session's next entry and returns the lines that show it.
   mutating func record(_ entry: SessionEntry) -> [String] {
-    let started = started ?? entry.at
-    self.started = started
+    progress.apply(entry)
     switch entry.event {
-    case .stateChanged(let state, let error):
-      self.state = state
-      self.error = error
-      if state.isTerminal { duration = .seconds(entry.at.timeIntervalSince(started)) }
+    case .stateChanged(let state, _):
       return switch state {
       case .building: ["Building the app and the driver…"]
       case .preparingDevice: ["Preparing the simulator…"]
@@ -89,28 +66,12 @@ struct RunReport: Sendable {
         """
       ]
     case .runFlowStarted(let flow):
-      intents = [:]
-      artifacts = []
-      running = (flow, nil)
       return ["", flow.rawValue]
-    case .runStepStarted(let path, _, let intent):
-      intents[path] = intent
-      running?.step = path
+    case .runStepStarted, .artifactCreated:
       return []
     case .runStepResult(let step):
-      return step.lines(intent: intents[step.path])
-    case .artifactCreated(let path):
-      artifacts.append(path)
-      return []
+      return step.lines(intent: progress.flows.last?.intent(at: step.path))
     case .runFlowFinished(let result):
-      results.append(result)
-      running = nil
-      if result.status != .passed {
-        failures.append(
-          Failure(
-            result: result, intent: result.stoppedAt.flatMap { intents[$0] },
-            artifacts: artifacts))
-      }
       return result.lines
     case .log(let level, let message):
       // Info lines (the skipped flows, for now) are the summary's; the log keeps them all.
@@ -121,16 +82,16 @@ struct RunReport: Sendable {
   /// How the run ended: the counts, then each flow that didn't pass with its evidence, those
   /// skipped and those it didn't get to, and the session's folder.
   var summary: String {
-    let started = Set(results.map(\.flowID) + [running?.flow].compactMap(\.self))
+    let started = Set(progress.flows.map(\.id))
     let notRun = flows.filter { !started.contains($0) }
+    let running = progress.running
     let counts = [
-      (results.count { $0.status == .passed }, "passed"),
-      (results.count { $0.status == .failed }, "failed"),
-      (results.count { $0.status == .error }, "errored"), (running == nil ? 0 : 1, "stopped"),
+      (progress.count(.passed), "passed"), (progress.count(.failed), "failed"),
+      (progress.count(.error), "errored"), (running == nil ? 0 : 1, "stopped"),
       (skipped.count, "skipped"), (notRun.count, "not run"),
     ].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
     let ending =
-      switch state {
+      switch progress.state {
       case .completed: "Completed"
       case .cancelled: "Cancelled"
       case .error: "Stopped by an error"
@@ -138,28 +99,31 @@ struct RunReport: Sendable {
       }
     var lines = [
       "",
-      "\(ending)\(duration.map { " in \($0.shown)" } ?? ""): "
+      "\(ending)\(progress.duration.map { " in \($0.shown)" } ?? ""): "
         + (counts.isEmpty ? "nothing ran" : counts.joined(separator: ", ")),
     ]
-    for failure in failures {
+    for flow in progress.flows {
+      guard let result = flow.result, result.status != .passed else { continue }
       lines.append("")
-      lines += failure.result.summary(intent: failure.intent, evidence: evidence(of: failure))
+      lines += result.summary(
+        intent: result.stoppedAt.flatMap(flow.intent(at:)), evidence: evidence(of: flow))
     }
     if let running {
-      let step = running.step.map { " at \($0)" + (intents[$0].map { ": \($0)" } ?? "") } ?? ""
-      lines += ["", "- \(running.flow) stopped\(step), before it finished"]
+      let step =
+        running.steps.last.map { " at \($0.path): \($0.intent)" } ?? ""
+      lines += ["", "- \(running.id) stopped\(step), before it finished"]
     }
     if !skipped.isEmpty {
       lines += ["", "Skipped:"] + skipped.map { "  \($0.flow): \($0)" }
     }
-    if !notRun.isEmpty, state != .completed {
+    if !notRun.isEmpty, progress.state != .completed {
       lines += ["", "Not run:"] + notRun.map { "  \($0)" }
     }
     lines += ["", "Session: \(folder.url.path(percentEncoded: false))"]
     return lines.joined(separator: "\n")
   }
 
-  var outcome: RunOutcome { RunOutcome(state: state, results: results) }
+  var outcome: RunOutcome { progress.outcome }
 
   /// 130 when cancelled, as a shell reports an interrupt; 1 when a flow failed; 2 when the run
   /// or a flow couldn't go on; 0 when every flow it ran passed.
@@ -174,10 +138,9 @@ struct RunReport: Sendable {
 
   /// Full paths of the files a flow left where it stopped (the screen, the snapshot, the crash
   /// report), then of its folder when its steps left files of their own.
-  private func evidence(of failure: Failure) -> [String] {
-    let stopped = failure.artifacts.filter { EvidenceFile.Kind(path: $0) != .step }
-    let steps =
-      stopped.count < failure.artifacts.count ? [failure.result.flowID.evidenceFolder + "/"] : []
+  private func evidence(of flow: RunProgress.Flow) -> [String] {
+    let stopped = flow.artifacts.filter { EvidenceFile.Kind(path: $0) != .step }
+    let steps = stopped.count < flow.artifacts.count ? [flow.id.evidenceFolder + "/"] : []
     return (stopped + steps).map {
       folder.artifacts.appending(path: $0).path(percentEncoded: false)
     }

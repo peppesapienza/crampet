@@ -39,6 +39,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   - Run sessions (#13, D51): `Engine.startRun(project, RunRequest)` builds the app and the driver, boots and pins the
     simulator, runs each flow with `Runner`, and logs, indexes and keeps the evidence of each; `events` replays the
     log then follows it, and `cancel` stops the driver. `EngineRunE2ETests` runs the fixture's flows through it.
+    `RunProgress` is the one fold of a run's events, which `crampet run` prints and the app shows;
+    `Engine.recordedEvents(inSession:)` reads a session from its folder.
   - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver's sources and build, `claude` and
     the agents' sign-in (a real request); only failures runs need exit 2.
   - Where the driver is (#14, D55, closing O1): `DriverBuild.locateSources()` takes `CRAMPET_DRIVER_SOURCES`, then

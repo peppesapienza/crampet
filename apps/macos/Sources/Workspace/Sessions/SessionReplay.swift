@@ -1,5 +1,4 @@
 import CrampetEngine
-import CrampetPersistence
 import CrampetPrimitives
 import Foundation
 
@@ -48,8 +47,7 @@ public struct SessionReplay: SessionEvents {
     let (stream, continuation) = AsyncThrowingStream.makeStream(of: SessionEntry.self)
     let entries: [SessionEntry]
     do {
-      entries = try EventLog<SessionEvent>.entries(
-        at: SessionFolder(url: folder).events, from: seq)
+      entries = try Engine.recordedEvents(inSession: folder, from: seq)
     } catch {
       continuation.finish(throwing: error)
       return stream
