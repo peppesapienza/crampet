@@ -1,4 +1,3 @@
-import CrampetPersistence
 import CrampetPrimitives
 import Foundation
 import Observation
@@ -13,14 +12,10 @@ public final class RecordedSessionModel {
   // A replay serves its one folder for any id.
   @ObservationIgnored private let session = SessionID()
 
-  /// - Parameter location: a session folder, or the `events.ndjson` in one.
+  /// - Parameter location: a session folder, or a file in one (its `events.ndjson`).
   public init(location: URL) {
-    folder =
-      if location.lastPathComponent == SessionFolder(url: location).events.lastPathComponent {
-        location.deletingLastPathComponent()
-      } else {
-        location
-      }
+    let isFolder = (try? location.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? true
+    folder = isFolder ? location : location.deletingLastPathComponent()
     run = RunModel(
       sessions: SessionReplay(folder: folder, pacing: .recorded(maxGap: .milliseconds(150))))
   }

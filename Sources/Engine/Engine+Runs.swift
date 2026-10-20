@@ -104,6 +104,18 @@ extension Engine {
     return await running.events(from: seq)
   }
 
+  /// The entries of a session from its folder on disk, from number `seq`: a past session, one
+  /// another engine ran, or a copied log, which `events` can't serve. A running session's log may
+  /// still grow; follow that one with `events`.
+  ///
+  /// - Parameter folder: the session's folder, which holds its `events.ndjson`.
+  /// - Throws: `STORAGE_FAILED` when the log can't be read.
+  public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws
+    -> [SessionEntry]
+  {
+    try EventLog<SessionEvent>.entries(at: SessionFolder(url: folder).events, from: seq)
+  }
+
   /// Stops a session and returns once it has ended `cancelled`, its driver and every process it
   /// started stopped. Does nothing for a session that has ended or that this engine didn't start.
   public func cancel(_ session: SessionID) async {
