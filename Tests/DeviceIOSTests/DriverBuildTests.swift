@@ -21,6 +21,8 @@ final class DriverBuildTests {
       "drivers/ios/README.md": "# readme",
       "drivers/ios/CrampetDriver.xcodeproj/xcuserdata/me.xcuserdatad/state": "ui state",
       "Sources/Driver/API/DriverCommand.swift": "// api",
+      "Sources/HTTP/HTTPServer.swift": "// http",
+      "Sources/Primitives/CrampetError.swift": "// primitives",
     ] {
       try write(contents, to: path)
     }
@@ -50,6 +52,7 @@ final class DriverBuildTests {
     }
   }
 
+  /// Everything the driver compiles or pins counts (#157); other modules don't.
   @Test func sourceHashTracksDriverSourcesOnly() throws {
     let build = DriverBuild(sourceRoot: sources, cacheRoot: cache)
     let original = try build.sourceHash()
@@ -65,9 +68,22 @@ final class DriverBuildTests {
     let changed = try build.sourceHash()
     #expect(changed != original)
 
+    var previous = changed
+    for (path, contents) in [
+      "Sources/HTTP/HTTPServer.swift": "// http v2",
+      "Sources/Primitives/CrampetError.swift": "// primitives v2",
+      "drivers/ios/CrampetDriver.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved":
+        "{}",
+    ] {
+      try write(contents, to: path)
+      let next = try build.sourceHash()
+      #expect(next != previous, "\(path) counts")
+      previous = next
+    }
+
     try write("// driver v2", to: "drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift")
     let latest = try build.sourceHash()
-    #expect(latest != changed)
+    #expect(latest != previous)
     #expect(try build.cacheKey(xcode: xcode) == "\(Crampet.version)/27A266a/\(latest.prefix(16))")
   }
 
@@ -86,6 +102,7 @@ final class DriverBuildTests {
     #expect(arguments.contains(sources.appending(path: "drivers/ios/CrampetDriver.xcodeproj").path))
     #expect(arguments.contains("generic/platform=iOS Simulator"))
     #expect(arguments.contains(cache.appending(path: "\(Crampet.version)/SourcePackages").path))
+    #expect(arguments.contains("-onlyUsePackageVersionsFromResolvedFile"), "the hashed pins only")
 
     let entry = cache.appending(path: cold.cacheKey)
     #expect(entry.deletingLastPathComponent().entryNames == [entry.lastPathComponent], "no staging")

@@ -6,7 +6,8 @@ import Foundation
 ///
 /// The cache key is Crampet's version, the Xcode build version and a hash of the driver's sources
 /// (D55): the app and the CLI of one version share a build, two versions never do, and a new Xcode
-/// or any change to the driver or the `Driver` module triggers one rebuild. Layout:
+/// or any change to the driver, a module it compiles or its package pins triggers one rebuild.
+/// Layout:
 ///
 /// ```
 /// <cacheRoot>/<version>/<xcode-build>/<source-hash>/Products/*.xctestrun, Debug-iphonesimulator/…
@@ -32,9 +33,12 @@ public struct DriverBuild: Sendable {
   public let runner: any ProcessRunning
   public let timeout: Duration
 
-  /// What the build reads below `sourceRoot`: the folders its key hashes, the project inside them,
-  /// and the manifest declaring the `Driver` module. `locateSources()` checks for the same.
-  static let sourceFolders = ["drivers/ios", "Sources/Driver"]
+  /// What the build reads below `sourceRoot`: the folders its key hashes (the driver project with
+  /// its `Package.resolved`, and every module it compiles), the project inside them, and the
+  /// manifest declaring those modules. `locateSources()` checks for the same.
+  static let sourceFolders = [
+    "drivers/ios", "Sources/Driver", "Sources/HTTP", "Sources/Primitives",
+  ]
   static let project = "drivers/ios/CrampetDriver.xcodeproj"
   static let manifest = "Package.swift"
 
@@ -83,6 +87,10 @@ public struct DriverBuild: Sendable {
         "-destination", "generic/platform=iOS Simulator",
         "-derivedDataPath", derivedData.path,
         "-clonedSourcePackagesDirPath", sourcePackages.path,
+        // The pins the key hashed, not whatever the shared clones last resolved: without it a build
+        // could resolve newer packages, rewrite Package.resolved and cache them under the old key
+        // (#157).
+        "-onlyUsePackageVersionsFromResolvedFile",
         "-quiet",
       ],
       timeout: timeout,
@@ -124,8 +132,7 @@ public struct DriverBuild: Sendable {
   }
 
   /// SHA-256 over the relative path and contents of every file the driver build reads from this
-  /// repo: `drivers/ios`, `Sources/Driver` and `Package.swift` (which declares the `Driver`
-  /// module). Ignores `xcuserdata`, `.DS_Store` and Markdown.
+  /// repo: `sourceFolders` and `Package.swift`. Ignores `xcuserdata`, `.DS_Store` and Markdown.
   public func sourceHash() throws -> String {
     let files = FileManager.default
     var paths = [Self.manifest]

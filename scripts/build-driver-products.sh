@@ -6,10 +6,9 @@
 #   scripts/build-driver-products.sh [--xcode /Applications/Xcode.app] <output>
 #
 # Without --xcode it builds with the selected Xcode (xcode-select / DEVELOPER_DIR); the products
-# only claim to work with that Xcode, which `crampet doctor` checks. It builds a copy of the
-# sources, so the checkout's Package.resolved is never rewritten, and keeps the package clones
-# (~550 MB) in ~/Library/Caches/crampet/driver-packages for the next run. Needs no signing
-# identity.
+# only claim to work with that Xcode, which `crampet doctor` checks. It builds with the driver
+# project's pinned package versions only (#157), and keeps the package clones (~550 MB) in
+# ~/Library/Caches/crampet/driver-packages for the next run. Needs no signing identity.
 set -euo pipefail
 
 usage() {
@@ -46,18 +45,13 @@ trap 'rm -rf "$work"' EXIT
 
 xcodebuild -version | paste -sd ' ' -
 
-# The driver project references the package at ../.., so the copy keeps the repo's shape, with
-# every folder the manifest declares a target in.
-mkdir -p "$work/src"
-(cd "$repo" && rsync -a --relative --exclude xcuserdata --exclude .DS_Store \
-  Package.swift Package.resolved Sources Tests drivers/ios "$work/src/")
-
 xcodebuild build-for-testing \
-  -project "$work/src/drivers/ios/CrampetDriver.xcodeproj" \
+  -project "$repo/drivers/ios/CrampetDriver.xcodeproj" \
   -scheme CrampetDriver \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$work/DerivedData" \
   -clonedSourcePackagesDirPath "$HOME/Library/Caches/crampet/driver-packages" \
+  -onlyUsePackageVersionsFromResolvedFile \
   -quiet
 
 products="$work/DerivedData/Build/Products"
