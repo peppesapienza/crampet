@@ -48,12 +48,13 @@ extension DriverBuild {
       let expanded = (path as NSString).expandingTildeInPath
       let root = URL(filePath: expanded, directoryHint: .isDirectory).absoluteURL.standardized
       guard root.hasDriverSources else {
+        let needed =
+          [DriverBuild.manifest, DriverBuild.project] + DriverBuild.sourceFolders.dropFirst()
         throw CrampetError(
           code: .configInvalid,
           message: "\(sourcesVariable) is \(root.path), which doesn't hold CrampetDriver's sources",
           hint: """
-            Point it at a Crampet checkout, or any folder with Package.swift, \
-            drivers/ios/CrampetDriver.xcodeproj and Sources/Driver, or unset it
+            Point it at a Crampet checkout, or any folder with \(needed.listed), or unset it
             """)
       }
       return Sources(root: root, origin: .environment)

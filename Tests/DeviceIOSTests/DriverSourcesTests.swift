@@ -29,8 +29,10 @@ final class DriverSourcesTests {
     for path in ["Package.swift", "drivers/ios/CrampetDriver.xcodeproj/project.pbxproj"] {
       try folder.write("", to: path)
     }
-    try files.createDirectory(
-      at: folder.appending(path: "Sources/Driver"), withIntermediateDirectories: true)
+    for source in DriverBuild.sourceFolders where source.hasPrefix("Sources/") {
+      try files.createDirectory(
+        at: folder.appending(path: source), withIntermediateDirectories: true)
+    }
   }
 
   func makeBinary(at url: URL) throws {
@@ -77,6 +79,7 @@ final class DriverSourcesTests {
     }
     #expect(error?.code == .configInvalid)
     #expect(error?.message.contains("CRAMPET_DRIVER_SOURCES is \(override.path)") == true)
+    #expect(error?.hint?.contains("Sources/Driver, Sources/HTTP and Sources/Primitives") == true)
     #expect(error?.hint?.contains("unset it") == true)
   }
 

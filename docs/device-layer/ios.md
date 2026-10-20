@@ -43,11 +43,16 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
    cache under `~/Library/Application Support/Crampet/driver/` (D55). An install ships the products already built
    (`DriverProducts`) and uses them as they are, with no build (D55 as amended 2026-10-19, #138).
    - Cache entry: `<crampet-version>/<xcode-build>/<hash>/`, where the version is `Crampet.version` (Primitives, the
-     CLI's `--version` too) and the hash is SHA-256 over `drivers/ios`, `Sources/Driver` and `Package.swift` (ignoring
-     `xcuserdata` and Markdown, 16 hex digits). The app and the CLI of one version share a build, two versions never
-     do, and in a checkout, where the version stays put, the hash catches a driver change. A new Xcode or any driver
-     change means one rebuild; everything else is a cache hit (~0.1 s). Skew that slips through anyway is caught by
-     the protocol version check at connect (step 3).
+     CLI's `--version` too) and the hash is SHA-256 over everything the build reads from the repo: `drivers/ios` (with
+     the project's `Package.resolved`), the modules it compiles (`Sources/Driver`, `Sources/HTTP`,
+     `Sources/Primitives`) and `Package.swift`, ignoring `xcuserdata` and Markdown (16 hex digits). The app and the
+     CLI of one version share a build, two versions never do, and in a checkout, where the version stays put, the
+     hash catches a driver change. A new Xcode or any change to those means one rebuild; everything else is a cache
+     hit (~0.1 s). Skew that slips through anyway is caught by the protocol version check at connect (step 3).
+   - Packages come from the driver project's pins only (`-onlyUsePackageVersionsFromResolvedFile`), the ones the key
+     hashed. Without it a build resolved newer versions from the shared clones, rewrote `Package.resolved` and cached
+     them under the old key, which a checkout then reused: two fixture flows failed with it and passed with a fresh
+     build (#157, 2026-10-20).
    - Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself, ~8 MB), moved into
      place atomically. Package clones are shared by a version's keys in `<crampet-version>/SourcePackages/`, never
      across versions, which may pin other dependency versions and build at the same time.
@@ -84,8 +89,8 @@ finds a folder, and the first candidate that has what it needs wins:
 3. The checkout `crampet` was compiled in (`#filePath`), which is what `swift run crampet` uses.
 4. Otherwise `BUILD_FAILED`, listing where it looked, with a hint to set `CRAMPET_DRIVER_SOURCES`.
 
-A sources folder counts only if it has `Package.swift`, `drivers/ios/CrampetDriver.xcodeproj` and a `Sources/Driver`
-folder (the requirements are [below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
+A sources folder counts only if it has `Package.swift`, `drivers/ios/CrampetDriver.xcodeproj` and the `Sources/Driver`,
+`Sources/HTTP` and `Sources/Primitives` folders (the requirements are [below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
 with the Engine's environment (D44) and build into the same cache (`<store>/driver`). `crampet doctor` shows the
 folder, whether it holds sources or the built driver, and why it was picked ("Driver location"). The
 executable, the environment and the checkout are parameters, so the unit tests lay out each install in a temporary
@@ -102,8 +107,7 @@ folder.
   with their relative layout unchanged, since an `.xctestrun` names its products relative to itself. No
   `Package.swift`, `Sources/` or package clones.
 - Built by the release pipeline, with the Xcode the release supports: `scripts/build-driver-products.sh [--xcode
-  <Xcode.app>] <output>` builds a copy of the sources (the checkout's `Package.resolved` is never rewritten) and
-  copies only the `.xctestrun` and the two apps into `<output>` (35 MB; the `.o` files and modules next to them are
+  <Xcode.app>] <output>` builds from the pinned package versions, like `DriverBuild`, and copies only the `.xctestrun` and the two apps into `<output>` (35 MB; the `.o` files and modules next to them are
   build leftovers). About 7 min cold here (2026-10-19, with the ~550 MB package clone and a loaded Mac); the clones
   are kept in `~/Library/Caches/crampet/driver-packages` for the next run. No signing identity needed.
 - The products depend on that Xcode. The UI-test bundle's `Info.plist`
@@ -144,10 +148,11 @@ CLI and the app never build the driver (D55).
   products. Those need `Sources/Driver`, `Sources/HTTP` and `Sources/Primitives`. SwiftPM wants every target a
   manifest declares to have its folder, so the folder has either the repo's manifest with all the folders it names
   or a trimmed manifest declaring only those three. A checkout is the usual case.
-- The driver project's `project.xcworkspace/xcshareddata/swiftpm/Package.resolved` stays current with that manifest.
-  When it doesn't match, xcodebuild rewrites it, which fails in a read-only folder ("You don't have permission to
-  save the file Package.resolved", seen 2026-10-18 building from a read-only copy whose manifest had changed; the
-  same copy built in 45 s on the next try).
+- The driver project's `project.xcworkspace/xcshareddata/swiftpm/Package.resolved` pins every package the manifest
+  needs. Builds use only those pins and never rewrite the file (#157). A package with no pin is still resolved,
+  without being written down, so the cache key doesn't see it: after adding a dependency, update the pins with
+  `xcodebuild -resolvePackageDependencies -project drivers/ios/CrampetDriver.xcodeproj` and commit them (seen
+  2026-10-21). Its `originHash` differs per checkout path and doesn't need to match.
 
 ### The app under test
 `XcodeBuildStrategy` (`DeviceIOS/Build`, the `BuildStrategy` port of Projects) builds the project's iOS target. Unlike
