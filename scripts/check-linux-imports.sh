@@ -3,8 +3,8 @@
 # standard-library modules, Yams or SwiftNIO (hard boundary 10). An allow-list, so a guarded
 # `#if canImport(AppKit)` import is caught too: an Apple-only import belongs in an adapter.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-source scripts/linux-modules.sh
+source "$(dirname "$0")/linux-modules.sh"
+cd "$(dirname "$0")/../packages/core"
 
 allowed='^(Crampet[A-Za-z]*|Foundation|Synchronization|Yams|NIO[A-Za-z0-9]*)$'
 failed=0
@@ -14,7 +14,7 @@ for module in "${linux_modules[@]}"; do
     # `import Foo`, `@testable import Foo`, `import struct Foo.Bar`, `import Foo.Bar`
     name=$(sed -E 's/^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+((struct|class|enum|protocol|func|var|let|typealias)[[:space:]]+)?([A-Za-z0-9_]+).*/\4/' <<<"$text")
     if ! [[ $name =~ $allowed ]]; then
-      echo "error: $file:$line: '$name' is not allowed in Sources/$module (Linux-safe module)"
+      echo "error: $file:$line: '$name' is not allowed in packages/core/Sources/$module (Linux-safe module)"
       failed=1
     fi
   done < <(grep -rnE '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]' "Sources/$module" --include='*.swift' || true)

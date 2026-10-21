@@ -1,0 +1,153 @@
+import CrampetDevice
+import CrampetExecution
+import CrampetFlows
+import CrampetPersistence
+import CrampetPrimitives
+import CrampetProjects
+import CrampetSecrets
+import Foundation
+
+// Run sessions (docs/03-domain-model.md, Run session): `startRun` checks what it's asked for and
+// queues the session; the session builds, prepares the device and runs its flows on its own,
+// recording each step in its event log, which `events` streams. Deterministic: no LLM, so no API
+// key is needed (boundary 4).
+
+extension Engine {
+  /// Starts a run of the project's flows that `request` selects, and returns once it's queued.
+  /// What it asks for is checked first, so a run that can't start throws here and leaves no
+  /// session.
+  ///
+  /// - Throws: `INVALID_ARGS` for an unknown flow, tag or environment, a flow named by id that
+  ///   can't run in the environment, a `${vars.…}` without a value, or no flow to run;
+  ///   `CONFIG_INVALID` when `crampet.yaml` pins no device or an invalid one; `FLOW_INVALID` when
+  ///   the flows don't read as a set; `UNSUPPORTED` for a heal mode other than `off`;
+  ///   `STORAGE_FAILED` when the index or the session's log can't be written.
+  public func startRun(_ project: Project, _ request: RunRequest) async throws -> RunHandle {
+    guard request.heal == .off else {
+      throw CrampetError(
+        code: .unsupported, message: "Healing isn't available yet", hint: "Run with --heal off")
+    }
+    guard let target = project.config.targets.ios else {
+      throw CrampetError(
+        code: .configInvalid, message: "crampet.yaml has no iOS target to run",
+        hint: "Add one under targets.ios")
+    }
+    let device = try DeviceSpec(running: request, config: project.config.device)
+    let library = try await library(of: project)
+    let selection = try library.selecting(
+      ids: request.flows, tags: request.tags, environment: request.environment)
+    guard !selection.flows.isEmpty else {
+      throw CrampetError(
+        code: .invalidArguments,
+        message: selection.skipped.isEmpty
+          ? "The project has no flows" : "None of the selected flows can run in this environment")
+    }
+
+    let file = try request.environment.map { try self.file(of: $0, in: project) }
+    let values = try file.map { try ProjectVariables(file: $0, environment: environment).values() }
+    let provider = ProjectSecrets(file: file, environment: environment)
+    // Read once: what a step types is the value the log redacts (D43).
+    let secrets = try provider.values()
+    let run = RunID()
+    let variables = Variables(
+      values: (values ?? [:]).merging(request.variables) { $1 }, runID: run.description,
+      timestamp: Date.now.formatted(.runTimestamp), platform: .ios,
+      secret: { name in
+        if let value = secrets[name] { return value }
+        return try await provider.secret(name)
+      })
+    try variables.check(selection.flows, in: library)
+
+    // `runs.project_id` refers to the project's row: unlike opening, a run fails without it.
+    let index = try index()
+    try await SQLiteProjectRepository(store: index).record(
+      project.id, root: project.root, at: .now)
+
+    let id = SessionID()
+    let store =
+      request.artifactsDirectory.map(SessionStore.init(redirectedTo:))
+      ?? SessionStore(location: configuration.store)
+    let session = try RunSession(
+      id: id, folder: store.folder(for: id, of: project.id), secrets: secrets)
+    try await session.record(.stateChanged(state: .queued, error: nil))
+    for restriction in selection.skipped {
+      try await session.record(
+        .log(level: .info, message: "Skipped `\(restriction.flow)`: \(restriction)"))
+    }
+    sessions[id] = session
+    let pipeline = RunPipeline(
+      run: run, project: project, request: request, library: library, flows: selection.flows,
+      texts: Dictionary(
+        uniqueKeysWithValues: library.reachable(from: selection.flows).map { ($0.id, $0.yaml) }),
+      device: device, appID: target.bundleID, variables: variables,
+      redaction: SecretRedaction(secrets), engine: self,
+      runs: SQLiteRunRepository(store: index), session: session)
+    await session.start { await pipeline.execute() }
+    return RunHandle(
+      session: id, run: run, folder: SessionFiles(session.folder), flows: selection.flows.map(\.id),
+      skipped: selection.skipped)
+  }
+
+  /// The events of a session this engine started, from number `seq` (counting from 1): those it
+  /// has recorded, then each one as it's recorded, until the one that ends it. Ends throwing
+  /// `INVALID_ARGS` for a session this engine didn't start, and `STORAGE_FAILED` when its log
+  /// can't be read.
+  public func events(_ session: SessionID, from seq: Int = 1) async
+    -> AsyncThrowingStream<SessionEntry, any Error>
+  {
+    guard let running = sessions[session] else {
+      return AsyncThrowingStream {
+        throw CrampetError(
+          code: .invalidArguments, message: "This engine didn't start the session \(session)")
+      }
+    }
+    return await running.events(from: seq)
+  }
+
+  /// The entries of a session from its folder on disk, from number `seq`: a past session, one
+  /// another engine ran, or a copied log, which `events` can't serve. A running session's log may
+  /// still grow; follow that one with `events`.
+  ///
+  /// - Parameter folder: the session's folder, which holds its `events.ndjson`.
+  /// - Throws: `STORAGE_FAILED` when the log can't be read.
+  public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws
+    -> [SessionEntry]
+  {
+    try EventLog<SessionEvent>.entries(at: SessionFolder(url: folder).events, from: seq)
+  }
+
+  /// Stops a session and returns once it has ended `cancelled`, its driver and every process it
+  /// started stopped. Does nothing for a session that has ended or that this engine didn't start.
+  public func cancel(_ session: SessionID) async {
+    await sessions[session]?.cancel()
+  }
+}
+
+extension DeviceSpec {
+  /// The device a run uses: the request's simulator, or the model `crampet.yaml` pins, in the
+  /// request's locale, or the config's (D29).
+  ///
+  /// - Throws: `CONFIG_INVALID` when the config pins no model and the request names no simulator,
+  ///   or when its locale or runtime isn't one.
+  fileprivate init(running request: RunRequest, config: ProjectConfig.Device) throws {
+    let locale = try request.locale ?? DeviceLocale(config)
+    if let id = request.device {
+      self.init(id: id, locale: locale)
+    } else if let pinned = try DeviceSpec(iOS: config), let name = pinned.name {
+      self.init(name: name, osVersion: pinned.osVersion, locale: locale)
+    } else {
+      throw CrampetError(
+        code: .configInvalid, message: "crampet.yaml names no iOS simulator to run on",
+        hint: "Set device.ios.model, such as iPhone 17")
+    }
+  }
+}
+
+extension FormatStyle where Self == Date.ISO8601FormatStyle {
+  /// `${run.timestamp}`: `20261017T091200Z`, UTC, to the second, without separators so it fits in
+  /// an email address or a name.
+  fileprivate static var runTimestamp: Date.ISO8601FormatStyle {
+    .iso8601.year().month().day().dateSeparator(.omitted).time(includingFractionalSeconds: false)
+      .timeSeparator(.omitted)
+  }
+}

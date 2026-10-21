@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Runs the CLI from its sources, from anywhere in the checkout: scripts/crampet run --flow auth.sign-in
+set -euo pipefail
+exec swift run --package-path "$(dirname "$0")/../apps/cli" crampet "$@"

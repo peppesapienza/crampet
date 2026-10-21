@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds only the Linux-safe modules (hard boundary 10), one SwiftPM target each.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-source scripts/linux-modules.sh
+source "$(dirname "$0")/linux-modules.sh"
+cd "$(dirname "$0")/../packages/core"
 
 # The Swift 6.4 build system sometimes segfaults while probing the compiler (a crash in its
 # regex parser, not in our code), so a signal death is retried; real build errors are not.
