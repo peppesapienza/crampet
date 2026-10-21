@@ -70,14 +70,17 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     applied all-or-none and then read as strictly as a file (through the `YAML` module's `YAMLValue`); `FlowDiff`
     shows it as a unified diff of canonical texts.
   - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
-  - Root package: all modules, dependencies resolved.
+  - Repo layout (ADR-0015, #159, 2026-10-21): libraries in `packages/` (`core`, every module; `ui`, the Mac UI),
+    products in `apps/` (`macos`: `CrampetMac.xcodeproj` building Crampet.app; `cli`: the `crampet` package), each
+    building on its own; `Crampet.xcworkspace` opens them all. The CLI uses core's products only:
+    `RunHandle.folder` is Engine's `SessionFiles`, so nothing outside core imports Persistence.
   - `apps/macos`: linked to the package; sandbox off; Swift 6. Its design was agreed on 2026-10-19 (D56–D62,
     [ADR-0014](docs/adr/0014-macos-ui-package.md), [09-macos-app](docs/09-macos-app.md)): native chrome over flat
-    dark-first content, a local `CrampetMac` package for the UI, one window per checkout, screens that replay event
+    dark-first content, a local UI package (`CrampetUI`), one window per checkout, screens that replay event
     logs, a live device mirror streamed by the driver and session replay.
-  - App-0 (#39): the `CrampetMac` package (apps/macos/CrampetMac/Package.swift) holds the design system (tokens with dark and
+  - App-0 (#39): the UI package (`packages/ui`, `CrampetUI`) holds the design system (tokens with dark and
     light values, button and field styles, badges, a gallery), the Workspace seam (`SessionEvents`, `SessionReplay`,
-    `RunViewState` and its reducer tests over recorded logs in `apps/macos/CrampetMac/Fixtures/sessions/`) and the shell (one
+    `RunViewState` and its reducer tests over recorded logs in `packages/ui/Fixtures/sessions/`) and the shell (one
     window per checkout, Welcome, Settings with the appearance, sidebar, inspector, commands). Debug ▸ Open Session
     Log… reopens a session from its event log. The screens are next (#40–#44); listing past sessions is #150.
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
@@ -109,12 +112,13 @@ Details: [docs/02-architecture.md](docs/02-architecture.md).
 
 ## Target repo layout
 
-Everything below exists as a skeleton, except `drivers/android/` and `spikes/`, which are created when work starts.
+Everything below exists, except `drivers/android/` and `apps/ios/`, which are created when work starts. Paths in the
+docs written as `Sources/<Module>` or `Tests/<Module>Tests` are under `packages/core/`.
 
 ```
-Package.swift                    root SwiftPM package `Crampet` (modules below + `crampet` CLI)
-Crampet.xcworkspace              opens everything in Xcode: the root package, the Mac app, the driver, the sample app
-Sources/                         one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
+Crampet.xcworkspace              opens everything in Xcode: core, ui, the Mac app, the CLI, the driver, the sample app
+packages/core/                   SwiftPM package `Crampet` (ADR-0015): every module below; Package.swift, Sources/, Tests/
+  Sources/                       one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
   # shared primitives
   Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost, geometry (Point/Size/Rect)
   YAML/                        strict reading + canonical writing of Crampet's YAML files (ADR-0013); only Yams user
@@ -141,13 +145,15 @@ Sources/                         one folder per module; module name = `Crampet` 
   Secrets/                       env vars, then the gitignored .crampet/env/<name>.env: SecretProvider, ${vars} (D39, D40)
   # application layer
   Engine/                        use cases, sessions, orchestration, policies, budgets; `Engine` façade actor
-  crampet/                       CLI executable (swift-argument-parser)
-Tests/                           Tests/<Folder>Tests (target Crampet<Folder>Tests); E2E gated by CRAMPET_E2E=1
+  Tests/                         Tests/<Folder>Tests (target Crampet<Folder>Tests); E2E gated by CRAMPET_E2E=1
                                  fakes shared by test targets: Tests/<Folder>TestSupport (target Crampet<Folder>TestSupport)
+packages/ui/                     SwiftPM package `CrampetUI`: DesignSystem, Workspace, Features, Tests/, Fixtures/sessions/
+                                 (the Mac app's UI: ADR-0014)
+apps/macos/                      CrampetMac.xcodeproj (target and scheme CrampetMac, product Crampet.app) + CrampetMac/
+                                 (the composition root)
+apps/cli/                        SwiftPM package `CrampetCLI`: the `crampet` executable (swift-argument-parser) + its tests
 drivers/ios/                     CrampetDriver.xcodeproj — host app + UI-test bundle with HTTP server
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
-apps/macos/                      Crampet.xcodeproj + Crampet/ (the app's composition root) + CrampetMac/ (the UI
-                                 package: DesignSystem, Workspace, Features, Tests/, Fixtures/sessions/; ADR-0014)
 spikes/                          throwaway M0 spike code (findings go to docs/spikes/)
 fixtures/sample-ios-app/         SwiftUI fixture app for spikes, contract tests and evals
 docs/                            design docs + ADRs (docs/adr/)
@@ -155,7 +161,7 @@ docs/                            design docs + ADRs (docs/adr/)
 
 ## Hard boundaries (do not violate without a new ADR)
 
-1. **The app and CLI contain no business logic.** They call the `Engine` actor (module `CrampetEngine`). If it would be needed in CI, it goes in the root package.
+1. **The app and CLI contain no business logic.** They call the `Engine` actor (module `CrampetEngine`). If it would be needed in CI, it goes in `packages/core`.
 2. **Only `DeviceIOS` knows about simctl, xcodebuild-for-driver or the driver's HTTP API** on the host side (`Driver`
    holds the shared wire types and the server that runs inside the driver). Everything else uses the `Device` context: its ports (`DeviceLifecycle`, `UIDriver`), `DeviceSession` and the platform-neutral `ElementNode` model.
 3. **Only `Agents` spawns `claude` or talks to an LLM.** Authoring and Healing define the agent ports (`Planner`, `Explorer`, `SynthesisReviewer`; `Triager`, `Healer`); `Agents` implements them behind `AgentBackend`. `Engine` passes the `AgentTools` endpoint (URL + token) to `Agents`, which never imports `AgentTools`.
@@ -246,7 +252,7 @@ docs/                            design docs + ADRs (docs/adr/)
 - Events: every long-running session (authoring, run, heal) writes an append-only NDJSON event log. UI state is a projection of it.
 - Tests: Swift Testing (`@Test`) for unit tests. Driver and E2E tests run on a simulator against `fixtures/sample-ios-app` behind `CRAMPET_E2E=1`.
   One simulator runs one XCUITest session at a time: parallel E2E runs (two worktrees, two agents) each pass their
-  own simulator's UDID in `CRAMPET_E2E_DEVICE_ID` (default: an "iPhone 17"; `Tests/DeviceIOSTests/Support/E2E.swift`).
+  own simulator's UDID in `CRAMPET_E2E_DEVICE_ID` (default: an "iPhone 17"; `packages/core/Tests/DeviceIOSTests/Support/E2E.swift`).
   Nest every simulator suite in the serialized `E2E` suite (`extension E2E { @Suite struct … }`): Swift Testing runs
   suites in parallel otherwise.
 - When you change a boundary, an interface, or the flow format, update the matching doc in `docs/`. New architectural decisions get an ADR (template in `docs/adr/README.md`).
@@ -254,18 +260,20 @@ docs/                            design docs + ADRs (docs/adr/)
 ## Commands
 
 ```bash
-swift build                     # all modules + CLI
-swift test                      # unit tests (Swift Testing)
-swift test --package-path apps/macos/CrampetMac   # the Mac app's reducers over recorded logs
-swift run crampet --help        # CLI
+swift build --package-path packages/core          # every module
+swift test --package-path packages/core           # unit tests (Swift Testing)
+swift test --package-path packages/ui             # the Mac app's reducers over recorded logs
+swift test --package-path apps/cli                # the CLI's parsing, report and exit codes
+scripts/crampet --help                            # the CLI from its sources (swift run in apps/cli)
 
-# macOS app (links the root package)
-xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet -destination 'platform=macOS' build
+# macOS app (links packages/core and packages/ui; builds Crampet.app)
+xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac -destination 'platform=macOS' build
 
-# everything in one Xcode window (each project above still builds on its own). Schemes: `Crampet` is the app and
-# `crampet` the CLI; `CrampetDriver` is listed twice, the root package's Driver module and the driver's project
+# everything in one Xcode window, one DerivedData (each project above still builds on its own). Schemes:
+# `CrampetMac` is the app and `crampet` the CLI; `CrampetDriver` is listed twice, core's Driver module and the
+# driver's project
 open Crampet.xcworkspace
-xcodebuild -workspace Crampet.xcworkspace -scheme Crampet -destination 'platform=macOS' build
+xcodebuild -workspace Crampet.xcworkspace -scheme CrampetMac -destination 'platform=macOS' build
 
 # iOS driver (UI-test bundle) and fixture app
 xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver -destination 'generic/platform=iOS Simulator' build-for-testing
@@ -275,8 +283,8 @@ xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleAp
 git config core.hooksPath .githooks
 
 # formatting
-swift format -i -r Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
-swift format lint -r --strict Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+swift format -i -r packages/core/Package.swift packages/core/Sources packages/core/Tests packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app
+swift format lint -r --strict packages/core/Package.swift packages/core/Sources packages/core/Tests packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app
 ```
 
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).

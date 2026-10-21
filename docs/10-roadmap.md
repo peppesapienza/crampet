@@ -110,7 +110,7 @@ Started 2026-10-17. Delivered so far:
 The SwiftUI app over the `Engine`: Projects, Overview, Author, Flows, Runs, Settings, with the live device mirror and
 session replay ([09-macos-app](09-macos-app.md), D56–D62).
 
-App-0 (#39, done 2026-10-20) laid the ground: the `CrampetMac` package, the design system, the shell, and the
+App-0 (#39, done 2026-10-20) laid the ground: the UI package (now `packages/ui`, `CrampetUI`), the design system, the shell, and the
 seam that replays session logs into view state. The screens follow (#40–#44).
 
 **Exit:** author and run a flow on a real (non-fixture) iOS project end-to-end from the app.

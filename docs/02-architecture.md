@@ -43,7 +43,7 @@ flowchart LR
 ```
 
 **One brain, two front-ends, two helper processes.**
-- All behaviour lives in the root package's modules. The app and the CLI link them in-process, so there is no
+- All behaviour lives in the modules of `packages/core` (ADR-0015). The app and the CLI link them in-process, so there is no
   IPC or protocol codegen between them, and the CLI can do everything the app does.
 - **CrampetDriver** (on-device, XCUITest) provides only UI snapshots and primitive input.
 - **Claude Code** runs agent conversations and calls back into Crampet's MCP endpoint for every device action.
@@ -75,8 +75,8 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Adapter | `Persistence` | `CrampetPersistence` | `ProjectFolder` (a checkout's `.crampet`: finding it, `crampet.yaml`, creating it), `FlowFiles` (the `FlowRepository` on `.crampet/flows/**`), GRDB repositories implementing `RunRepository` / `ProjectRepository` / `ProposalRepository` over `IndexStore` (`crampet.sqlite`, a rebuildable index: §5.1, D37), flow snapshots (each distinct canonical text once; its id is the version, D23), session folders and evidence (`SessionStore`), NDJSON event logs (`EventLog`, §5.2). Single writer | Primitives, Flows, Device, Execution, Healing, Projects, GRDB |
 | Adapter | `Secrets` | `CrampetSecrets` | `EnvironmentFile` (an environment's gitignored `.crampet/env/<name>.env`, import), `EnvSecretProvider` (`SECRET_<NAME>`), `ProjectSecrets` (the two chained, implementing `Projects.SecretProvider`), `ProjectVariables` (`${vars.NAME}`: the env var `NAME`, then the file; D39, D40). Linux-buildable | Primitives, Projects |
 | Application | `Engine` | `CrampetEngine` | Use cases, sessions as explicit state machines, orchestration (build → device → run → heal, verification loops), event streams (`AsyncThrowingStream<SessionEntry, Error>`, D51), policies, budgets, composition helpers. Public façade: the `Engine` actor | everything above |
-| CLI | `crampet` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp · env` (`run`, `author`, `heal`, `export` and `mcp` aren't written yet) | Engine, ArgumentParser |
-| App | `apps/macos` | — | SwiftUI app over `Engine`: a composition root, and its UI in the local `CrampetMac` package (`CrampetDesignSystem`, `CrampetWorkspace`, `CrampetFeatures`: [ADR-0014](adr/0014-macos-ui-package.md)) | Engine, Primitives, the domain modules it shows |
+| CLI | `apps/cli` | `crampet` | `init · doctor · inspect · build · run · author · heal · export · mcp · env` (`run`, `author`, `heal`, `export` and `mcp` aren't written yet) | Engine, ArgumentParser |
+| App | `apps/macos` | — | SwiftUI app over `Engine`: a composition root (`CrampetMac.xcodeproj`), and its UI in the local `CrampetUI` package (`packages/ui`) (`CrampetDesignSystem`, `CrampetWorkspace`, `CrampetFeatures`: [ADR-0014](adr/0014-macos-ui-package.md)) | Engine, Primitives, the domain modules it shows |
 
 Products: a library per module except `Persistence` and `Secrets`, which only `Engine` links so far (`CrampetEngine`,
 `CrampetPrimitives`, `CrampetYAML`, `CrampetProcesses`, `CrampetHTTP`, `CrampetFlows`, `CrampetExecution`,

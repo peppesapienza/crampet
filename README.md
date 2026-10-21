@@ -15,8 +15,11 @@ and turns it into a deterministic e2e test. When a test breaks, it works out why
 
 | Path | What |
 |---|---|
-| `Package.swift`, `Sources/`, `Tests/` | Bounded-context modules (`Sources/Flows` → `CrampetFlows`, …) + `crampet` CLI (SwiftPM) |
-| `apps/macos/` | The Crampet macOS app (Xcode project, links the root package) |
+| `packages/core/` | Bounded-context modules (`Sources/Flows` → `CrampetFlows`, …), a SwiftPM package |
+| `packages/ui/` | The Mac app's UI: design system, view models, screens (SwiftPM) |
+| `apps/macos/` | The Crampet macOS app (`CrampetMac.xcodeproj`, builds `Crampet.app`) |
+| `apps/cli/` | The `crampet` CLI (SwiftPM) |
+| `Crampet.xcworkspace` | Everything above in one Xcode window |
 | `drivers/ios/` | CrampetDriver: XCUITest runner that controls the iOS Simulator |
 | `fixtures/sample-ios-app/` | SwiftUI fixture app for driver spikes, contract tests and evals |
 | `docs/` | Design docs and ADRs |
@@ -25,8 +28,9 @@ and turns it into a deterministic e2e test. When a test breaks, it works out why
 ## Build
 
 ```bash
-swift build && swift test
-xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet -destination 'platform=macOS' build
+swift test --package-path packages/core
+scripts/crampet --help
+xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac -destination 'platform=macOS' build
 ```
 
 Requires Xcode 27 on macOS 27.
