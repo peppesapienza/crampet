@@ -1,6 +1,7 @@
 # 0014 — A local package for the Mac app's UI
 Status: Accepted · Date: 2026-10-19 · Amended 2026-10-20: the package moved from `apps/macos/` into
-`apps/macos/CrampetMac/`, as Xcode lists no local package that shares the project's folder (#154)
+`apps/macos/CrampetMac/`, as Xcode lists no local package that shares the project's folder (#154) · Location and
+name amended by [0015](0015-packages-and-apps-layout.md): `packages/ui`, package `CrampetUI`
 
 ## Context
 The Mac app is a thin SwiftUI front-end over the `Engine` actor (boundary 1). Its screens are projections of

@@ -206,7 +206,7 @@ public struct RunRequest {               // `crampet run`'s options; each defaul
 public struct RunHandle {
   let session: SessionID
   let run: RunID                         // in the index only from `runStarted`
-  let folder: SessionFolder              // events.ndjson, artifacts/
+  let folder: SessionFiles               // events.ndjson, artifacts/ (Engine's own value: ADR-0015)
   let flows: [FlowID]                    // what it runs, in order
   let skipped: [FlowLibrary.Restriction] // picked, but can't run in the environment (D41)
 }

@@ -1,5 +1,5 @@
 # 0015 — Packages and apps: the repo's layout
-Status: Proposed · Date: 2026-10-21 · Amends the location and name of [ADR-0014](0014-macos-ui-package.md)'s package
+Status: Accepted · Date: 2026-10-21 · Amends the location and name of [ADR-0014](0014-macos-ui-package.md)'s package
 
 ## Context
 The repo root is the core SwiftPM package (`Package.swift`, `Sources/`, `Tests/`), and everything else lives
@@ -40,7 +40,7 @@ Crampet.xcworkspace     core, ui, the CrampetMac project, cli, CrampetDriver, Sa
   `.product(name: "CrampetEngine", package: "core")`.
 - **The CLI uses core's products** like any app: Engine's API plus the domain values it prints (`Execution`,
   `Flows`, `Projects`, `Device`, `Primitives`). Persistence stays internal to core: Engine's API stops exposing
-  its types, so `RunHandle.folder` becomes Engine's own session-folder value (log and artifacts).
+  its types, so `RunHandle.folder` is Engine's own `SessionFiles` (its log and artifacts).
 - **`ui` depends on core's products, not on protocols mirrored from it.** Its Workspace keeps the narrow protocols
   the app target injects `Engine` into (`SessionEvents`, `ProjectOpening`). Those are there for tests and the
   seam, not to cut the compile-time dependency, which would take mirror types of `SessionEvent` and `RunProgress`

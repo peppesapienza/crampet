@@ -31,7 +31,7 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
   parts live in the bundle (`Driver`, `SnapshotReader`, `ActionPerformer`, `ElementTypeNames`); the server and
   router come from the `Driver` module's `Server/` folder and are unit-tested on macOS without a simulator. Simulators share the host
   network stack, so the host connects to localhost directly.
-- It depends on the `Driver` module (`CrampetDriver`, from the root package) for request/response types and the server. This is the one
+- It depends on the `Driver` module (`CrampetDriver`, from `packages/core`) for request/response types and the server. This is the one
   benefit of all-Swift that removes a whole class of contract bugs: host and driver share `Codable` types.
 
 ### Build & launch
@@ -57,7 +57,7 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
      place atomically. Package clones are shared by a version's keys in `<crampet-version>/SourcePackages/`, never
      across versions, which may pin other dependency versions and build at the same time.
    - Cold build: 18–23 s measured (2026-09-30, Xcode 27.0), about 20 s warm and about 110 s cold with the package
-     clone (2026-10-19). The first build also clones the root package's dependencies (~550 MB, all of them, though
+     clone (2026-10-19). The first build also clones the core package's dependencies (~550 MB, all of them, though
      the driver only needs `Driver`). That is the dev path: installs ship the built products, so users never wait
      for it (O1, closed by D55). `crampet doctor` builds it the same way.
 2. Per device session, `DriverProcess` picks a free loopback port and a random token and runs
@@ -86,7 +86,7 @@ finds a folder, and the first candidate that has what it needs wins:
    `Debug-iphonesimulator/` apps it runs (`DriverProducts`), used with no build. Sources there are still accepted
    after products, as the fallback, until #145 measures products across Xcode versions; then these take products
    only (D55, 2026-10-20).
-3. The checkout `crampet` was compiled in (`#filePath`), which is what `swift run crampet` uses.
+3. The checkout `crampet` was compiled in (`#filePath`), which is what `scripts/crampet` (`swift run` in `apps/cli`) uses.
 4. Otherwise `BUILD_FAILED`, listing where it looked, with a hint to set `CRAMPET_DRIVER_SOURCES`.
 
 A sources folder counts only if it has `Package.swift`, `drivers/ios/CrampetDriver.xcodeproj` and the `Sources/Driver`,
