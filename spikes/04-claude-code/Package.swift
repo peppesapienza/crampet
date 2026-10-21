@@ -3,17 +3,14 @@
 import Foundation
 import PackageDescription
 
-// SwiftPM names a path dependency after its directory, which is "Crampet" in the main checkout but
-// differs in a git worktree.
-let crampet = URL(fileURLWithPath: #filePath)
-  .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-  .lastPathComponent
+// SwiftPM names a path dependency after its directory: packages/core (ADR-0015).
+let crampet = "core"
 
 let package = Package(
   name: "ClaudeCodeSpike",
   platforms: [.macOS("27.0")],
   dependencies: [
-    .package(path: "../..")
+    .package(path: "../../packages/core")
   ],
   targets: [
     .executableTarget(

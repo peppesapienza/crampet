@@ -2,10 +2,16 @@
 <Workspace
    version = "1.0">
    <FileRef
-      location = "group:">
+      location = "group:packages/core">
    </FileRef>
    <FileRef
-      location = "group:apps/macos/Crampet.xcodeproj">
+      location = "group:packages/ui">
+   </FileRef>
+   <FileRef
+      location = "group:apps/macos/CrampetMac.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:apps/cli">
    </FileRef>
    <FileRef
       location = "group:drivers/ios/CrampetDriver.xcodeproj">

@@ -24,7 +24,7 @@ concurrency:
 jobs:
   # The package, the macOS app, the iOS driver and the fixture app.
   # Boundary 10 (Linux-buildable modules) is checked locally, not here: see AGENTS.md › Commands.
-  # The package needs macOS 27 (Package.swift, apps/macos), hence the Xcode 27 runner image.
+  # The packages need macOS 27 (packages/, apps/), hence the Xcode 27 runner image.
   macos:
     runs-on: xcode-27
     timeout-minutes: 45
@@ -43,29 +43,33 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: |
-            .build
+            packages/core/.build
+            packages/ui/.build
+            apps/cli/.build
             ~/Library/Developer/Xcode/DerivedData
-          key: macos-xcode27-${{ hashFiles('Package.swift', 'Package.resolved', 'apps/**/Package.resolved', 'drivers/**/Package.resolved') }}
+          key: macos-xcode27-${{ hashFiles('**/Package.swift', '**/Package.resolved') }}
           restore-keys: macos-xcode27-
 
       - name: Format lint
         run: >
           swift format lint -r --strict
-          Package.swift Sources Tests apps/macos/CrampetMac/Package.swift apps/macos/CrampetMac/Sources apps/macos/CrampetMac/Tests
-          apps/macos/Crampet drivers/ios fixtures/sample-ios-app
+          packages/core/Package.swift packages/core/Sources packages/core/Tests
+          packages/ui/Package.swift packages/ui/Sources packages/ui/Tests
+          apps/cli/Package.swift apps/cli/Sources apps/cli/Tests
+          apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app
 
-      - name: Build package
-        run: swift build
+      - name: Core tests
+        run: swift test --package-path packages/core
 
-      - name: Unit tests
-        run: swift test
+      - name: UI tests
+        run: swift test --package-path packages/ui
 
-      - name: Mac app tests
-        run: swift test --package-path apps/macos/CrampetMac
+      - name: CLI tests
+        run: swift test --package-path apps/cli
 
       - name: Build macOS app
         run: >
-          xcodebuild -project apps/macos/Crampet.xcodeproj -scheme Crampet
+          xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac
           -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
 
       - name: Build iOS driver
@@ -83,6 +87,8 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: |
-            .build
+            packages/core/.build
+            packages/ui/.build
+            apps/cli/.build
             ~/Library/Developer/Xcode/DerivedData
           key: ${{ steps.cache.outputs.cache-primary-key }}
