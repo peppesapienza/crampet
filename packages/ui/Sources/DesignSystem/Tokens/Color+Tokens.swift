@@ -5,7 +5,7 @@ import SwiftUI
 // sites read like the system's own styles: `.background(.surface)`, `.foregroundStyle(.inkMuted)`.
 extension ShapeStyle where Self == Color {
   public static var canvas: Color { Color("canvas", bundle: .module) }
-  /// The inspector and side panels: the window's sidebar itself is system glass (D56).
+  /// The sidebar, the inspector and side panels: the system's chrome painted flat (D56).
   public static var sidebar: Color { Color("sidebar", bundle: .module) }
   public static var surface: Color { Color("surface", bundle: .module) }
   /// Selected rows, inputs, and hovered or pressed controls.

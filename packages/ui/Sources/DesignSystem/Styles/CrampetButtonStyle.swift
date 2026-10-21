@@ -14,18 +14,22 @@ public struct CrampetButtonStyle: ButtonStyle {
   }
 
   public let kind: Kind
+  /// A square button showing only the label's icon, as the toolbar's inspector toggle.
+  public let isIconOnly: Bool
 
-  public init(_ kind: Kind) {
+  public init(_ kind: Kind, iconOnly: Bool = false) {
     self.kind = kind
+    self.isIconOnly = iconOnly
   }
 
   public func makeBody(configuration: Configuration) -> some View {
-    Styled(kind: kind, configuration: configuration)
+    Styled(kind: kind, isIconOnly: isIconOnly, configuration: configuration)
   }
 
   // A view, not `makeBody` alone, so it can read the environment and track hover.
   private struct Styled: View {
     let kind: Kind
+    let isIconOnly: Bool
     let configuration: Configuration
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var isEnabled
@@ -35,10 +39,10 @@ public struct CrampetButtonStyle: ButtonStyle {
       let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
       configuration.label
         .font(font)
-        .labelStyle(Label())
+        .labelStyle(Label(isIconOnly: isIconOnly))
         .lineLimit(1)
-        .padding(.horizontal, padding)
-        .frame(minHeight: height)
+        .padding(.horizontal, isIconOnly ? 0 : padding)
+        .frame(minWidth: isIconOnly ? height : nil, minHeight: height)
         .foregroundStyle(foreground)
         .background(fill, in: shape)
         .overlay { shape.strokeBorder(border, lineWidth: Stroke.hairline) }
@@ -102,15 +106,24 @@ public struct CrampetButtonStyle: ButtonStyle {
 
   // The system's label spacing is wider than the prototype's 6 pt between icon and title.
   private struct Label: LabelStyle {
+    let isIconOnly: Bool
+
     func makeBody(configuration: Configuration) -> some View {
-      HStack(spacing: Space.xs + Space.xxs) {
-        configuration.icon
-        configuration.title
+      if isIconOnly {
+        // The system's style, which keeps the title as the accessibility label.
+        SwiftUI.Label(configuration).labelStyle(.iconOnly)
+      } else {
+        HStack(spacing: Space.xs + Space.xxs) {
+          configuration.icon
+          configuration.title
+        }
       }
     }
   }
 }
 
 extension ButtonStyle where Self == CrampetButtonStyle {
-  public static func crampet(_ kind: CrampetButtonStyle.Kind) -> Self { CrampetButtonStyle(kind) }
+  public static func crampet(_ kind: CrampetButtonStyle.Kind, iconOnly: Bool = false) -> Self {
+    CrampetButtonStyle(kind, iconOnly: iconOnly)
+  }
 }

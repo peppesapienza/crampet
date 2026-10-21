@@ -67,8 +67,9 @@ only the composition root and Workspace's conformances name `Engine`.
   detail has its own `NavigationStack` (Flows → flow → step). The `.inspector` holds context: the live device, a
   step's evidence, a session's cost. The selection is a `Route` on the window's model, restored with
   `@SceneStorage`.
-- **Toolbar** (unified, system-drawn: D56): breadcrumbs, the environment and device pickers, New flow, Run, the
-  inspector toggle. `visibilityPriority` decides what overflows first.
+- **Toolbar** (unified, the system's, flat over the columns: D56): breadcrumbs in place of the title, the
+  environment and device pickers, New flow, Run, the inspector toggle. `visibilityPriority` decides what overflows
+  first.
 
 ## State & the Engine seam
 Each session's model follows `engine.events(session)` from a view's `.task`, so leaving the screen cancels the
@@ -119,7 +120,7 @@ log differently; the view state wraps it and adds what only the app needs:
   | Token | Dark | Use |
   |---|---|---|
   | `canvas` | `#0B0B0D` | window content |
-  | `sidebar` | `#0F0F12` | inspector, side panels (the sidebar itself is system glass) |
+  | `sidebar` | `#0F0F12` | the sidebar, inspector, side panels |
   | `surface` | `#131317` | panels, tables |
   | `raised` | `#1A1A1F` | selected rows, inputs |
   | `hairline` / `hairlineStrong` | `#24242B` / `#33333C` | borders |

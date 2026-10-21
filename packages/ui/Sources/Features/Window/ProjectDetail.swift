@@ -27,6 +27,10 @@ struct ProjectDetail: View {
     // Native chrome, flat content (D56): the detail sits on the canvas.
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.canvas)
+    // The toolbar's edge, which a hidden toolbar background doesn't draw.
+    .overlay(alignment: .top) {
+      Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+    }
   }
 
   @ViewBuilder private var screen: some View {

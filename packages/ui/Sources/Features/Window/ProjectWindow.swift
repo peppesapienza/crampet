@@ -19,8 +19,11 @@ public struct ProjectWindow: View {
 
   public var body: some View {
     NavigationSplitView {
-      ProjectSidebar(route: $model.route)
-        .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
+      ProjectSidebar(checkout: model.checkout, route: $model.route)
+        // On the column it belongs to: on the split view it's ignored. Before the width, which
+        // it otherwise hides from the split view.
+        .toolbar(removing: .sidebarToggle)
+        .navigationSplitViewColumnWidth(min: 200, ideal: 248, max: 320)
     } detail: {
       ProjectDetail(model: model)
         .inspector(isPresented: $model.isInspectorPresented) {
@@ -28,7 +31,13 @@ public struct ProjectWindow: View {
             .inspectorColumnWidth(min: 240, ideal: 280, max: 400)
         }
         .toolbar { ProjectToolbar(model: model) }
+        // No bar of its own: each column's background runs up under it, so the traffic lights sit
+        // on the sidebar and the actions on the canvas (D56).
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
+    // The breadcrumbs show the title; it still names the window in the Window menu. View ▸ Hide
+    // Sidebar (⌃⌘S) replaces the sidebar's toggle.
+    .toolbar(removing: .title)
     .navigationTitle(model.route.title)
     .navigationSubtitle(model.checkout.name)
     .focusedSceneValue(model)
