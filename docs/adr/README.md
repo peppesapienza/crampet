@@ -18,7 +18,8 @@ one and set the old one's status to `Superseded by NNNN`.
 | [0011](0011-shared-processes-and-http-modules.md) | Shared `Processes` and `HTTP` modules; SwiftNIO for HTTP | Accepted |
 | [0012](0012-claude-login-in-crampets-config-dir.md) | Agents may use the user's own Claude login, made in Crampet's config directory | Accepted |
 | [0013](0013-shared-yaml-module.md) | A shared `YAML` module for Crampet's YAML files | Accepted |
-| [0014](0014-macos-ui-package.md) | A local package for the Mac app's UI | Accepted |
+| [0014](0014-macos-ui-package.md) | A local package for the Mac app's UI | Accepted; location amended by 0015 (proposed) |
+| [0015](0015-packages-and-apps-layout.md) | Packages and apps: the repo's layout | Proposed |
 
 "Accepted" = owner decision (see [../11-decisions.md](../11-decisions.md)). M0 spikes may still surface technical
 facts that require a superseding ADR. "Proposed" = technical default awaiting M0/M1 validation.
