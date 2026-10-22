@@ -89,6 +89,12 @@ public struct SQLiteRunRepository: RunRepository {
     }
   }
 
+  public func run(inSession session: SessionID) async throws -> Run? {
+    try await store.read("read the run of session \(session)") { db in
+      try RunRecord.filter(RunRecord.Columns.sessionID == session.description).fetchOne(db)?.run
+    }
+  }
+
   public func results(in run: RunID) async throws -> [RecordedResult] {
     try await store.read("read run \(run)'s results") { db in
       try ResultRecord.filter(ResultRecord.Columns.runID == run.description)

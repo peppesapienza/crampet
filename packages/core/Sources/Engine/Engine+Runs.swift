@@ -90,19 +90,15 @@ extension Engine {
       skipped: selection.skipped)
   }
 
-  /// The events of a session this engine started, from number `seq` (counting from 1): those it
-  /// has recorded, then each one as it's recorded, until the one that ends it. Ends throwing
-  /// `INVALID_ARGS` for a session this engine didn't start, and `STORAGE_FAILED` when its log
-  /// can't be read.
+  /// The events of a session, from number `seq` (counting from 1). One this engine started has
+  /// those it has recorded, then each one as it's recorded, until the one that ends it. Any other
+  /// is a past session of the index (`sessions(of:)`), served from its folder in the store.
+  /// Ends throwing `INVALID_ARGS` for a session that is neither, and `STORAGE_FAILED` when its
+  /// log can't be read.
   public func events(_ session: SessionID, from seq: Int = 1) async
     -> AsyncThrowingStream<SessionEntry, any Error>
   {
-    guard let running = sessions[session] else {
-      return AsyncThrowingStream {
-        throw CrampetError(
-          code: .invalidArguments, message: "This engine didn't start the session \(session)")
-      }
-    }
+    guard let running = sessions[session] else { return await pastEvents(session, from: seq) }
     return await running.events(from: seq)
   }
 

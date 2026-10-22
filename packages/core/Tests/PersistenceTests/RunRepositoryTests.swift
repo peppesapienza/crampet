@@ -40,6 +40,14 @@ struct RunRepositoryTests {
     #expect(try await runs.run(RunID()) == nil)
   }
 
+  @Test func findsTheRunOfASession() async throws {
+    let run = try await startRun()
+    _ = try await startRun(at: Self.start + 600)
+
+    #expect(try await runs.run(inSession: run.sessionID) == run)
+    #expect(try await runs.run(inSession: SessionID()) == nil)
+  }
+
   @Test func sameCanonicalTextIsTheSameVersion() async throws {
     let first = try await startRun()
     let second = try await startRun(at: Self.start + 600)

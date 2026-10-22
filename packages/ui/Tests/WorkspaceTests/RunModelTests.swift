@@ -10,7 +10,7 @@ struct RunModelTests {
   let session = SessionID()
 
   @Test func followsASessionToItsEnd() async {
-    let model = RunModel(sessions: SessionReplay.fixture("boot-timeout"))
+    let model = RunModel(sessions: SessionReplay.fixture("boot-timeout", as: session))
     #expect(model.state.phase == .queued)
 
     await model.follow(session)
@@ -23,21 +23,31 @@ struct RunModelTests {
   }
 
   @Test func followingAgainResumesAfterTheLastEntry() async {
-    let sessions = RecordingEvents(SessionReplay.fixture("boot-timeout"))
+    let other = SessionID()
+    let folder = SessionReplay.fixtureFolder("boot-timeout")
+    let sessions = RecordingEvents(SessionReplay(folders: [session: folder, other: folder]))
     let model = RunModel(sessions: sessions)
 
     await model.follow(session)
     await model.follow(session)
-    await model.follow(SessionID())
+    await model.follow(other)
 
     #expect(await sessions.requests.map(\.from) == [1, 5, 1])
     #expect(model.state.lastSeq == 4)
   }
 
   @Test func keepsWhyFollowingFailed() async {
-    let model = RunModel(sessions: SessionReplay(folder: URL(filePath: "/nonexistent/session")))
+    let model = RunModel(
+      sessions: SessionReplay(folder: URL(filePath: "/nonexistent/session"), as: session))
     await model.follow(session)
     #expect(model.failure?.code == .storageFailed)
+    #expect(model.state == RunViewState())
+  }
+
+  @Test func anUnknownSessionFailsFollowing() async {
+    let model = RunModel(sessions: SessionReplay.fixture("boot-timeout", as: session))
+    await model.follow(SessionID())
+    #expect(model.failure?.code == .invalidArguments)
     #expect(model.state == RunViewState())
   }
 }

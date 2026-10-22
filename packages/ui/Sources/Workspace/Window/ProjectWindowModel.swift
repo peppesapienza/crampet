@@ -2,6 +2,9 @@ import CrampetPrimitives
 import CrampetProjects
 import Observation
 
+/// What a project window needs from Engine: opening the checkout, its flows and its sessions.
+public typealias ProjectServices = ProjectOpening & FlowCatalog & SessionListing & SessionEvents
+
 /// One project window's state (D60): its checkout, the project once open, the selection and the
 /// inspector. Views bind to it and send it intents.
 @MainActor @Observable
@@ -24,14 +27,19 @@ public final class ProjectWindowModel {
   /// The Flows screen's model, made when the checkout opens and kept while the window lives, so a
   /// flow's unsaved edits survive a visit to another place.
   public private(set) var flows: FlowsModel?
+  public let sessions: SessionListModel
+  /// Serves the events of the sessions the sidebar lists.
+  public let sessionEvents: any SessionEvents
 
   private let projects: any ProjectOpening
   private let catalog: any FlowCatalog
 
-  public init(checkout: CheckoutReference, services: some ProjectOpening & FlowCatalog) {
+  public init(checkout: CheckoutReference, services: some ProjectServices) {
     self.checkout = checkout
     projects = services
     catalog = services
+    sessions = SessionListModel(listing: services)
+    sessionEvents = services
   }
 
   public var project: Project? {
@@ -49,6 +57,7 @@ public final class ProjectWindowModel {
       let flows = FlowsModel(project: project, catalog: catalog)
       self.flows = flows
       phase = .opened(project)
+      await sessions.open(project)
       // For the sidebar's count; the Flows screen reads them again when it shows.
       await flows.load()
     } catch is CancellationError {
