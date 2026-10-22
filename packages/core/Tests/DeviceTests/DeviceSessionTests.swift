@@ -107,6 +107,40 @@ struct DeviceSessionTests {
     #expect(!report.changed)
   }
 
+  @Test func aLayoutThatOnlyMovesIsNoChange() async throws {
+    // The keyboard comes back from below the screen and lifts the form, but the app ignored the
+    // tap (#149).
+    let driver = ScriptedDriver(screens: [Self.form(lifted: false), Self.form(lifted: true)])
+    let session = DeviceSession(driver, settleTimeout: .milliseconds(100))
+    let screen = try await session.observe()
+    let report = try await session.tap(screen.root.children[1].ref)
+    #expect(!report.changed)
+    #expect(report.snapshot.root.children[1].frame.y == 253)
+  }
+
+  @Test func aMovedLayoutThatShowsMoreIsAChange() async throws {
+    let answered =
+      Self.form(lifted: true) + [Element(.staticText, "StaticText", label: "Signing in")]
+    let driver = ScriptedDriver(screens: [Self.form(lifted: false), answered])
+    let session = DeviceSession(driver, settleTimeout: .seconds(2))
+    let screen = try await session.observe()
+    let report = try await session.tap(screen.root.children[1].ref)
+    #expect(report.changed)
+  }
+
+  /// The sign-in form, centred on the screen above a keyboard minimized below it, or lifted by the
+  /// keyboard back on screen.
+  private static func form(lifted: Bool) -> [Element] {
+    let top: Double = lifted ? 253 : 400
+    let fields = Self.signIn.enumerated().map { index, element in
+      var element = element
+      element.frame = Rect(x: 0, y: top - 40 + Double(index) * 40, width: 100, height: 40)
+      return element
+    }
+    let keyboard = Rect(x: 0, y: lifted ? 574 : 830, width: 400, height: 226)
+    return fields + [Element(.keyboard, "Keyboard", frame: keyboard)]
+  }
+
   @Test func systemSurfacesAreRefused() async throws {
     let driver = ScriptedDriver(
       screens: [Self.welcome], system: [Element(.alert, "Alert", label: "Allow notifications?")])

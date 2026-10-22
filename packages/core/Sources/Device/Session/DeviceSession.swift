@@ -7,7 +7,8 @@ import Foundation
 /// - Refs belong to the session (`SessionRefs`) and are never reused, so a stale ref is rejected
 ///   rather than mistaken for another element.
 /// - Actions go by identity (an `ElementQuery` the driver re-finds), never by coordinates from a
-///   snapshot, then wait for the screen to settle and report whether it changed.
+///   snapshot, then wait for the screen to settle and report whether it changed: for input, in
+///   what it shows, as a layout that only moves isn't the app answering (#149).
 /// - Calls run one at a time, in arrival order, so overlapping requests (a concurrent MCP batch, a
 ///   UI preview) can't interleave snapshots and refs. A queued action resolves its ref against the
 ///   screen at its turn; cancelling a waiting call removes it from the queue.
@@ -15,7 +16,10 @@ public actor DeviceSession {
   /// What an action did, and the screen after it.
   public struct ActionReport: Sendable {
     public let outcome: ActionOutcome?
-    /// Whether the settled screen differs from the one the action started from.
+    /// Whether the settled screen differs from the one the action started from. For input (taps,
+    /// typing), in what it shows, frames and the keyboard's keys aside: a keyboard coming back moves
+    /// the layout under a tap the app ignored (#149). For scrolls, alerts and the keyboard, in
+    /// anything.
     public let changed: Bool
     /// The settled screen; also the session's latest snapshot.
     public let snapshot: Snapshot
@@ -95,7 +99,7 @@ public actor DeviceSession {
       let before = try await self.current()
       let outcome = try await self.driver.act(
         .tap, on: .point(point), in: self.appID, timeout: self.actionTimeout)
-      return try await self.settle(after: before, outcome: outcome)
+      return try await self.settle(after: before, outcome: outcome, ignoringLayout: true)
     }
   }
 
@@ -238,22 +242,22 @@ public actor DeviceSession {
     }
     let outcome = try await driver.act(
       action, on: .element(query, expectedFrame: node.frame), in: appID, timeout: actionTimeout)
-    return try await settle(after: before, outcome: outcome)
+    return try await settle(after: before, outcome: outcome, ignoringLayout: true)
   }
 
-  /// Polls until the screen differs from `before` and two snapshots in a row agree, or until
-  /// `settleTimeout`; the last snapshot becomes `latest`.
-  private func settle(after before: Snapshot, outcome: ActionOutcome?) async throws
-    -> ActionReport
-  {
+  /// Polls until the screen differs from `before` (in what it shows alone, `ignoringLayout`) and
+  /// two snapshots in a row agree, or until `settleTimeout`; the last snapshot becomes `latest`.
+  private func settle(
+    after before: Snapshot, outcome: ActionOutcome?, ignoringLayout: Bool = false
+  ) async throws -> ActionReport {
     let clock = ContinuousClock()
     let deadline = clock.now + settleTimeout
     var previous: Snapshot?
     while true {
       // Each poll is numbered against the screen the agent saw; only the one returned is kept.
       let (snapshot, memory) = try await takeSnapshot()
-      let changed = !snapshot.sameContent(as: before)
-      let settled = previous.map(snapshot.sameContent(as:)) ?? false
+      let changed = !snapshot.sameContent(as: before, ignoringLayout: ignoringLayout)
+      let settled = previous.map { snapshot.sameContent(as: $0) } ?? false
       if (changed && settled) || clock.now >= deadline {
         try commit(snapshot, memory)
         return ActionReport(outcome: outcome, changed: changed, snapshot: snapshot)
