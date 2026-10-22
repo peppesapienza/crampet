@@ -131,7 +131,7 @@ public struct ClaudeCodeCLI: Sendable {
 
   // MARK: - Helpers
 
-  private func createConfigDirectory() throws {
+  func createConfigDirectory() throws {
     guard let configDirectory = configuration.configDirectory else { return }
     try FileManager.default.ensureDirectory(at: configDirectory)
   }

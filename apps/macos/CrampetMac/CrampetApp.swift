@@ -55,7 +55,7 @@ struct CrampetApp: App {
     #endif
 
     Settings {
-      SettingsView()
+      SettingsView(agents: engine)
         .crampetAppearance()
     }
   }

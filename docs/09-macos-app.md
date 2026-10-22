@@ -59,7 +59,10 @@ only the composition root and Workspace's conformances name `Engine`.
 - **`Window("Welcome")`**: recent projects, Open…, Init, a doctor summary. It opens when no project window is open.
 - **`Settings`**: appearance (Light / Dark / System, dark by default: D57, applied as `NSApp.appearance`, since
   `.preferredColorScheme(nil)` doesn't put back a window it forced), Claude sign-in or API key
-  ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)), the `claude` path, the default device, budgets.
+  ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md): Sign in with Claude runs Anthropic's own browser flow
+  and an API key goes to the Keychain, which beats the account; a test request shows which one works), the `claude`
+  path, the default device, budgets. `AgentSignInModel` (Workspace) drives the sign-in section through `AgentAccess`, which
+  `Engine` conforms to.
 - **Commands:** Run ⌘R, Run again ⇧⌘R, New flow ⌘N, Command palette ⌘K, Inspector ⌥⌘I, Cancel session ⌘. ; the
   palette lists the same commands plus flows and checkouts. Later: a `MenuBarExtra` with live runs and proposals.
 - **In a window:** a two-column `NavigationSplitView`. The sidebar lists the project's places (Overview, Flows, Runs,

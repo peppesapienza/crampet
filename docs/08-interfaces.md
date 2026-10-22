@@ -162,6 +162,14 @@ Foundation; the DeviceIOS adapter maps one to the other.
 public actor Engine {                                            // module CrampetEngine
   public init(configuration: EngineConfiguration = EngineConfiguration())  // store folder + process env (D44); index opens on first use
   public nonisolated func doctor() async -> DoctorReport           // checks this Mac, not a project; see §4 `doctor`
+  // How agents authenticate (ADR-0012; 06 Auth): the Settings screen's use cases. No value holds the key or the token.
+  public nonisolated func agentSignIn() async -> AgentSignIn       // claude's path and version, the key in use, `claude auth status`; no model request
+  public nonisolated func saveAPIKey(_ key: String) throws         // the Keychain; the environment's ANTHROPIC_API_KEY still comes first
+  public nonisolated func removeAPIKey() throws
+  public nonisolated func setClaudePath(_ path: URL?) throws       // settings.json in the store; nil finds `claude` on PATH again
+  public nonisolated func signInWithClaude() async throws -> AgentSignIn   // `claude auth login`: opens the browser, returns when done; cancel by cancelling the task
+  public nonisolated func signOutOfClaude() async throws -> AgentSignIn
+  public nonisolated func testAgentSignIn() async throws           // one real request with what a run would use
 
   // Projects (D45): opening is cheap (reads crampet.yaml, records the root in the index); inspecting runs xcodebuild.
   // A Project is one checkout (root + config as opened); every clone and worktree has the same id (D36).
@@ -321,7 +329,8 @@ executable, or the checkout), then the driver: from sources it's built (a cache 
 `DriverBuild`); an install's built driver is checked against the selected Xcode instead (`DriverProducts`), a
 mismatch being a warning (`!`) that doesn't change the exit code (D55, #138). Then the
 `claude` CLI and its version, and the agents' sign-in. The sign-in is the authentication a run would use (ADR-0012):
-`ANTHROPIC_API_KEY` if set, else the Claude login in Crampet's config directory, and it's checked with one real,
+`ANTHROPIC_API_KEY` if set, else the API key the app saved in the Keychain, else the Claude login in Crampet's config
+directory, and it's checked with one real,
 minimal request (a one-word answer from Haiku), since `claude auth status` can report a login that has expired (S5).
 Each failed check has a hint: the command to sign in, how to select Xcode, the driver's build log. A check that
 depends on a failed one is skipped (no Xcode: no simulator or driver check; no driver found: no driver check).

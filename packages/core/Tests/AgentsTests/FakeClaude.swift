@@ -9,6 +9,7 @@ import Synchronization
 final class FakeClaude: ProcessRunning {
   private struct State {
     var command: ProcessCommand?
+    var commands: [ProcessCommand] = []
     var signals: [Int32] = []
   }
 
@@ -20,12 +21,13 @@ final class FakeClaude: ProcessRunning {
   private let ignoresInterrupt: Bool
   private let status: String?
   private let version: String?
+  private let signInExitCode: Int32
   private let state = Mutex(State())
 
   init(
     lines: [String], exitCode: Int32 = 0, failsToStart: Bool = false,
     untilInterrupted: Bool = false, afterInterrupt: [String] = [], ignoresInterrupt: Bool = false,
-    status: String? = nil, version: String? = nil
+    status: String? = nil, version: String? = nil, signInExitCode: Int32 = 0
   ) {
     self.lines = lines
     self.exitCode = exitCode
@@ -35,15 +37,26 @@ final class FakeClaude: ProcessRunning {
     self.ignoresInterrupt = ignoresInterrupt
     self.status = status
     self.version = version
+    self.signInExitCode = signInExitCode
   }
 
   var command: ProcessCommand? { state.withLock { $0.command } }
+  /// Every command `run` was given, in order.
+  var commands: [ProcessCommand] { state.withLock { $0.commands } }
   var signals: [Int32] { state.withLock { $0.signals } }
 
   func run(_ command: ProcessCommand, timeout: Duration?, check: Bool) async throws
     -> ProcessOutput
   {
-    state.withLock { $0.command = command }
+    state.withLock {
+      $0.command = command
+      $0.commands.append(command)
+    }
+    if command.arguments.first == "auth", command.arguments.dropFirst().first != "status" {
+      return ProcessOutput(
+        command: command, exitCode: signInExitCode, stdout: Data(),
+        stderr: Data((signInExitCode == 0 ? "" : "login failed").utf8))
+    }
     if command.arguments == ["--version"], let version {
       return ProcessOutput(
         command: command, exitCode: 0, stdout: Data(version.utf8), stderr: Data())

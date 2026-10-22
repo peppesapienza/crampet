@@ -83,7 +83,7 @@ extension ClaudeCodeCLI.Configuration.Authentication {
   fileprivate func failureHint(loginCommand: String) -> String {
     switch self {
     case .apiKey:
-      "Check ANTHROPIC_API_KEY: it may be wrong or revoked, or its account out of credit"
+      "Check the API key: it may be wrong or revoked, or its account out of credit"
     case .cloudProvider: "Check the Bedrock or Vertex settings and credentials"
     case .claudeLogin: "Sign in again with `\(loginCommand)`"
     }

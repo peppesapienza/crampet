@@ -11,11 +11,12 @@ extension Engine.Adapters {
   /// what they were asked for.
   static func fake(
     simulators: [DeviceInfo] = [], apps: [String: [XcodeApp]] = [:],
-    builds: FakeBuildStrategy = FakeBuildStrategy()
+    builds: FakeBuildStrategy = FakeBuildStrategy(),
+    apiKeys: MemoryAPIKeyStore = MemoryAPIKeyStore()
   ) -> Self {
     Self(
       builds: builds, devices: FakeSimulators(devices: simulators), xcode: FakeXcode(apps: apps),
-      drivers: NoDrivers())
+      drivers: NoDrivers(), apiKeys: apiKeys)
   }
 }
 
