@@ -56,6 +56,19 @@ public enum ProjectKind: String, Sendable, Hashable, CaseIterable {
 
   public var isSupported: Bool { self == .iosNative }
 
+  /// What `crampet inspect` and the app call the kind.
+  public var title: String {
+    switch self {
+    case .iosNative: "Native iOS app"
+    case .reactNative: "React Native app"
+    case .expo: "Expo app"
+    case .flutter: "Flutter app"
+    case .androidNative: "Native Android app"
+    case .web: "Web app"
+    case .unknown: "Unknown"
+    }
+  }
+
   var unsupportedMessage: String {
     switch self {
     case .iosNative: "This is a native iOS project"

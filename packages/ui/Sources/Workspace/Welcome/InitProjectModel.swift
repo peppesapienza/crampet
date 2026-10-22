@@ -62,12 +62,11 @@ public final class InitProjectModel: Identifiable {
   ///
   /// - Returns: The new project's checkout, or `nil` with `failure` set.
   public func create() async -> CheckoutReference? {
-    guard canCreate, case .ios(let ios)? = selectedTarget else { return nil }
+    guard canCreate, let target = selectedTarget else { return nil }
     phase = .creating
     defer { phase = .ready }
     do {
-      let project = try await projects.initProject(
-        at: folder, scheme: ios.scheme, bundleID: ios.bundleID, device: nil)
+      let project = try await projects.initProject(at: folder, target: target, device: nil)
       return CheckoutReference(project)
     } catch is CancellationError {
       return nil

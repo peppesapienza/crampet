@@ -7,7 +7,6 @@ public protocol ProjectInitializing: Sendable {
   /// - Throws: A `CrampetError`, e.g. when `root` isn't a folder or `xcodebuild` doesn't answer.
   func inspect(at root: URL) async throws -> ProjectDescriptor
 
-  /// - Throws: A `CrampetError`, e.g. when `root` is already a project or no scheme matches.
-  func initProject(at root: URL, scheme: String?, bundleID: String?, device model: String?)
-    async throws -> Project
+  /// - Throws: A `CrampetError`, e.g. when `root` is already a project or no simulator is available.
+  func initProject(at root: URL, target: AppTarget, device model: String?) async throws -> Project
 }

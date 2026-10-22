@@ -53,23 +53,32 @@ extension Engine {
     return project
   }
 
-  /// `crampet init`: inspects `root`, then makes it a project, as `initProject(at:config:)` does,
-  /// with a new id, the app `scheme` and `bundleID` choose (`ProjectDescriptor.target`), and the
-  /// device pinned with its runtime (D49): the `model` simulator, by default the newest iPhone.
-  /// A folder that's already a project is refused before `xcodebuild` is asked anything.
+  /// `crampet init`: inspects `root`, then makes it a project, as `initProject(at:target:device:)`
+  /// does, with the app `scheme` and `bundleID` choose (`ProjectDescriptor.target`). A folder
+  /// that's already a project is refused before `xcodebuild` is asked anything.
   ///
-  /// - Throws: As `inspect(at:)` and `ProjectDescriptor.target(scheme:bundleID:)`;
-  ///   `DEVICE_NOT_FOUND` when no available simulator is a `model` (or an iPhone); as
-  ///   `initProject(at:config:)`.
+  /// - Throws: As `inspect(at:)` and `ProjectDescriptor.target(scheme:bundleID:)`; as
+  ///   `initProject(at:target:device:)`.
   @concurrent
   public nonisolated func initProject(
     at root: URL, scheme: String? = nil, bundleID: String? = nil, device model: String? = nil
   ) async throws -> Project {
     try ProjectFolder(root: root).checkCanCreate()
-    async let descriptor = inspect(at: root)
-    async let simulators = adapters.devices.list()
-    let target = try await descriptor.target(scheme: scheme, bundleID: bundleID)
-    let available = try await simulators
+    let target = try await inspect(at: root).target(scheme: scheme, bundleID: bundleID)
+    return try await initProject(at: root, target: target, device: model)
+  }
+
+  /// Makes `root` a project that tests `target` (one of `inspect(at:)`'s), with a new id and the
+  /// device pinned with its runtime (D49): the `model` simulator, by default the newest iPhone.
+  ///
+  /// - Throws: `DEVICE_NOT_FOUND` when no available simulator is a `model` (or an iPhone); as
+  ///   `initProject(at:config:)`.
+  @concurrent
+  public nonisolated func initProject(
+    at root: URL, target: AppTarget, device model: String? = nil
+  ) async throws -> Project {
+    try ProjectFolder(root: root).checkCanCreate()
+    let available = try await adapters.devices.list()
     guard let device = available.newest(model: model) else {
       throw CrampetError(
         code: .deviceNotFound,
