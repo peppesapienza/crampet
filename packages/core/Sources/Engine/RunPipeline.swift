@@ -50,7 +50,7 @@ struct RunPipeline: Sendable {
     // period, and the end is still logged and indexed.
     let (started, recorded) = (driver, isRecorded)
     await Task {
-      await session.setDevice(nil)
+      await session.deviceStopped()
       await started?.stop()
       await finish(state, failure, recorded: recorded)
     }.value
@@ -74,7 +74,7 @@ struct RunPipeline: Sendable {
     let log = session.folder.artifacts.appending(path: "driver.log")
     let driver = try await drivers.start(driverBuild, on: id, log: log, redacting: redaction)
     started = driver
-    await session.setDevice(driver.ui)
+    await session.deviceUp(driver.ui)
     try await record(.artifactCreated(path: "driver.log"))
 
     let setup = Run.Setup(

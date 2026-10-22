@@ -180,7 +180,7 @@ public actor Engine {                                            // module Cramp
   public func startRun(_ project: Project, _ request: RunRequest) async throws -> RunHandle  // D51; returns once queued
   public func reply(_ session: SessionID, _ message: UserMessage) async throws   // plan edits, answers, review feedback, approvals
   public func cancel(_ session: SessionID) async                  // returns once the session has ended: driver stopped, `cancelled` logged
-  public func screenFrames(of session: SessionID, rate: Double = 8, scale: Double = 0.5) throws -> SessionScreenFrames  // the live mirror (D62): AsyncSequence of DeviceFrame
+  public func screenFrames(of session: SessionID, rate: Double = 8, scale: Double = 0.5) throws -> ScreenFrames  // the live mirror (D62): AsyncSequence of DeviceFrame
 
   public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51)
   public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws -> [SessionEntry]  // a session on disk: past, another engine's, copied
