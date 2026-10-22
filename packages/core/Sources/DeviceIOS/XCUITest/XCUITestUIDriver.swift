@@ -13,6 +13,9 @@ public struct XCUITestUIDriver: UIDriver {
   /// the coordinate fallback, a prompt settling) before the HTTP request gives up.
   private static let transportMargin = Duration.seconds(30)
 
+  /// A capture takes ~100 ms; one that takes this long is lost, and the next request replaces it.
+  private static let frameTimeout = Duration.seconds(5)
+
   public init(client: DriverClient) {
     self.client = client
   }
@@ -82,6 +85,11 @@ public struct XCUITestUIDriver: UIDriver {
 
   public func hideKeyboard(in appID: String) async throws {
     _ = try await client.send(.hideKeyboard, AppPayload(appId: appID))
+  }
+
+  public func screenFrame(scale: Double) async throws -> DeviceFrame {
+    DeviceFrame(
+      try await client.send(.screenFrame, FramePayload(scale: scale), timeout: Self.frameTimeout))
   }
 
   private func sendAlert(_ action: AlertPayload.Action, in appID: String, timeout: Duration)
@@ -167,6 +175,14 @@ extension AppState {
 extension DeviceAlert {
   fileprivate init(_ alert: AlertResult.Alert) {
     self.init(title: alert.title, message: alert.message, buttons: alert.buttons)
+  }
+}
+
+extension DeviceFrame {
+  fileprivate init(_ frame: ScreenFrame) {
+    self.init(
+      jpeg: frame.jpeg, size: Size(width: Double(frame.width), height: Double(frame.height)),
+      capturedAt: frame.capturedAt)
   }
 }
 

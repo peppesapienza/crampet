@@ -49,4 +49,14 @@ public protocol UIDriver: Sendable {
   /// Dismisses the keyboard with a button that only does that; `UNSUPPORTED` when there's none.
   /// Does nothing when no keyboard shows; `KEYBOARD_NOT_READY` when it stays minimized (D53).
   func hideKeyboard(in appID: String) async throws
+
+  /// One picture of the screen, `scale` of its pixels (in (0, 1]). Only for `ScreenFrames`, which
+  /// polls it; a driver that can't mirror the screen throws `UNSUPPORTED`.
+  func screenFrame(scale: Double) async throws -> DeviceFrame
+}
+
+extension UIDriver {
+  public func screenFrame(scale: Double) async throws -> DeviceFrame {
+    throw CrampetError(code: .unsupported, message: "This driver can't mirror the screen")
+  }
 }

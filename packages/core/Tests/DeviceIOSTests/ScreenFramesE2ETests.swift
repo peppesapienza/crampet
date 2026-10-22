@@ -69,6 +69,34 @@ extension E2E {
       #expect(stream.sizes.count == 1 && size.width < size.height, "one portrait size")
     }
 
+    /// `ScreenFrames` over the real driver: two requests in flight, JPEGs in capture order, near the
+    /// ~10 fps the capture allows.
+    @Test(.timeLimit(.minutes(10)))
+    func screenFramesArriveInOrderAtTheRequestedRate() async throws {
+      try await E2E.withFixture(arguments: Self.signedIn) { client, _ in
+        let frames = try ScreenFrames(of: XCUITestUIDriver(client: client), rate: 10, scale: 0.5)
+        let clock = ContinuousClock()
+        var received: [DeviceFrame] = []
+        var start: ContinuousClock.Instant?
+        for try await frame in frames {
+          start = start ?? clock.now
+          received.append(frame)
+          if received.count == 30 { break }
+        }
+        let seconds = try #require(start.map { (clock.now - $0) / .seconds(1) })
+        let fps = Double(received.count - 1) / seconds
+        print("▸ \(received.count) frames, \(String(format: "%.1f", fps)) fps")
+
+        #expect(received.count == 30)
+        #expect(fps >= 5 && fps <= 10.5, "\(fps) fps at a requested 10")
+        #expect(received.allSatisfy { $0.jpeg.starts(with: [0xFF, 0xD8]) })
+        #expect(Set(received.map(\.size)).count == 1)
+        let size = try #require(received.first?.size)
+        #expect(size.width < size.height)
+        #expect(zip(received, received.dropFirst()).allSatisfy { $0.capturedAt < $1.capturedAt })
+      }
+    }
+
     /// The fallback captures on the main actor: never more than 2 fps, and never while a command
     /// runs, but still between back-to-back commands.
     @Test(.timeLimit(.minutes(30)))

@@ -83,6 +83,31 @@ extension E2E {
       #expect(try await Self.childProcesses().isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(30)))
+    func theDeviceStreamsFramesWhileTheRunRuns() async throws {
+      let engine = Self.engine()
+      let project = try await engine.openProject(at: E2E.fixture)
+      let handle = try await engine.startRun(project, Self.request)
+
+      // Iterating waits for the simulator and the driver, which take a build to come up.
+      var frames: [DeviceFrame] = []
+      for try await frame in try await engine.screenFrames(of: handle.session, rate: 8) {
+        frames.append(frame)
+        if frames.count == 10 { break }
+      }
+      #expect(frames.count == 10)
+      #expect(frames.allSatisfy { $0.jpeg.starts(with: [0xFF, 0xD8]) })
+      #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.capturedAt < $1.capturedAt })
+
+      // The stream ends, without an error, once the run does.
+      let following = Task {
+        try await engine.screenFrames(of: handle.session).reduce(0) { n, _ in n + 1 }
+      }
+      await engine.cancel(handle.session)
+      _ = try await following.value
+      #expect(try await Self.childProcesses().isEmpty)
+    }
+
     /// This process's descendants other than `ps`, which lists them, as `<pid> <command>`.
     static func childProcesses() async throws -> [String] {
       let output = try await ProcessRunner().run(

@@ -3,6 +3,7 @@ import CrampetDriver
 import CrampetHTTP
 import CrampetPrimitives
 import Foundation
+import Synchronization
 import Testing
 
 @testable import CrampetDeviceIOS
@@ -272,6 +273,42 @@ struct XCUITestUIDriverTests {
       }
       #expect(error?.code == .targetNotFound)
       #expect(error?.hint == "Buttons: Don’t Allow, Allow")
+    }
+  }
+
+  // MARK: screenFrame
+
+  @Test func aFrameIsFetchedAtTheScaleAsked() async throws {
+    let capturedAt = Date(timeIntervalSince1970: 1_792_000_000.5)
+    let scales = Mutex<[Double]>([])
+    try await withDriver { router in
+      router.handle(.screenFrame) { payload in
+        scales.withLock { $0.append(payload.scale) }
+        return ScreenFrame(
+          jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9]), width: 196, height: 426, capture: payload.capture,
+          capturedAt: capturedAt, captureMs: 104)
+      }
+    } run: { driver in
+      let frame = try await driver.screenFrame(scale: 0.25)
+      #expect(
+        frame
+          == DeviceFrame(
+            jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9]), size: Size(width: 196, height: 426),
+            capturedAt: capturedAt))
+    }
+    #expect(scales.withLock(\.self) == [0.25])
+  }
+
+  @Test func aFrameThatFailsKeepsItsCode() async throws {
+    try await withDriver { router in
+      router.handle(.screenFrame) { _ throws(DriverError) in
+        throw DriverError(code: .unsupported, message: "No screenshot")
+      }
+    } run: { driver in
+      let error = await #expect(throws: CrampetError.self) {
+        try await driver.screenFrame(scale: 0.5)
+      }
+      #expect(error?.code == .unsupported)
     }
   }
 
