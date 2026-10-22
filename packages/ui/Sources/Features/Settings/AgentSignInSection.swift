@@ -29,6 +29,7 @@ struct AgentSignInSection: View {
       Section("Claude Code") { claudeCode }
     }
     .task { await model.refresh() }
+    .onDisappear { model.discardDraft() }
     .alert(
       "Can't Change This Setting", isPresented: isShowingFailure, presenting: model.failure
     ) { _ in
@@ -64,6 +65,9 @@ struct AgentSignInSection: View {
           case .signedIn(let method):
             Text(method.map { "Signed in (\($0))" } ?? "Signed in")
               .foregroundStyle(.inkMuted)
+            // A login that has expired still reads as signed in (ADR-0012), so it can be redone.
+            Button("Sign In Again…") { run { await model.signInWithClaude() } }
+              .buttonStyle(.crampet(.secondary))
             Button("Sign Out") { run { await model.signOutOfClaude() } }
               .buttonStyle(.crampet(.secondary))
           case .signedOut:
@@ -100,6 +104,12 @@ struct AgentSignInSection: View {
               .controlSize(.small)
               .disabled(!model.canSaveAPIKey)
           }
+        }
+        if let problem = model.state?.keychainProblem {
+          Text(problem.message)
+            .font(.caption)
+            .foregroundStyle(.fail)
+            .multilineTextAlignment(.trailing)
         }
         if model.state?.apiKey == .environment {
           Text("ANTHROPIC_API_KEY is set in the environment and is used first.")

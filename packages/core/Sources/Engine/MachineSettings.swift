@@ -34,8 +34,27 @@ struct MachineSettings: Codable, Sendable, Hashable {
     }
   }
 
+  /// Reads the file, applies `change` and writes it back while holding a lock on a file beside it,
+  /// so the app and the CLI changing different settings at once don't undo each other.
+  ///
+  /// - Throws: `STORAGE_FAILED` when the file can't be read, locked or written.
+  static func update(at file: URL, _ change: (inout Self) -> Void) throws {
+    try FileManager.default.createDirectory(
+      at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let lock = open(file.appendingPathExtension("lock").path, O_CREAT | O_RDWR, 0o600)
+    guard lock >= 0, flock(lock, LOCK_EX) == 0 else {
+      if lock >= 0 { close(lock) }
+      throw CrampetError(
+        code: .storageFailed, message: "Can't lock \(file.path(percentEncoded: false))")
+    }
+    defer { close(lock) }  // also releases the lock
+    var settings = try Self(at: file)
+    change(&settings)
+    try settings.write(to: file)
+  }
+
   /// - Throws: `STORAGE_FAILED` when the file can't be written.
-  func write(to file: URL) throws {
+  private func write(to file: URL) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     do {

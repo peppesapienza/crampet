@@ -3,7 +3,7 @@ import Foundation
 
 /// How agents authenticate, as Settings drives it. `Engine` conforms; previews and tests pass fakes.
 public protocol AgentAccess: Sendable {
-  func agentSignIn() async -> AgentSignIn
+  func agentSignIn(reusing previous: AgentSignIn?) async -> AgentSignIn
   func saveAPIKey(_ key: String) async throws
   func removeAPIKey() async throws
   func setClaudePath(_ path: URL?) async throws
