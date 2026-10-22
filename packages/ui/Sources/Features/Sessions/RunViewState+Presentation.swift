@@ -35,22 +35,9 @@ extension RunViewState {
 }
 
 extension RunViewState.FlowProgress {
-  var statusTitle: LocalizedStringKey {
-    switch result?.status {
-    case nil: "Running"
-    case .passed: "Passed"
-    case .failed: "Failed"
-    case .error: "Error"
-    }
-  }
+  var statusTitle: LocalizedStringKey { result?.status.title ?? "Running" }
 
-  var tone: StatusTone {
-    switch result?.status {
-    case nil: .running
-    case .passed: .pass
-    case .failed, .error: .fail
-    }
-  }
+  var tone: StatusTone { result?.status.tone ?? .running }
 }
 
 extension RunViewState.StepProgress {

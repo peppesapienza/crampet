@@ -58,12 +58,23 @@ extension Step {
       }
     }
 
+    /// The element a step acts on, with the selectors to fall back to, for the steps that act on
+    /// one.
+    public var target: Target? {
+      switch self {
+      case .tapOn(let target): target
+      case .inputText(let input): input.target
+      case .scrollUntilVisible(let scroll): scroll.target
+      case .waitFor, .assertVisible, .assertNotVisible, .assertText, .launchApp, .hideKeyboard,
+        .handleAlert, .runFlow:
+        nil
+      }
+    }
+
     /// The main selector of a step that finds an element.
     public var selector: ElementSelector? {
       switch self {
-      case .tapOn(let target): target.selector
-      case .inputText(let input): input.target?.selector
-      case .scrollUntilVisible(let scroll): scroll.target.selector
+      case .tapOn, .inputText, .scrollUntilVisible: target?.selector
       case .waitFor(let wait): wait.selector
       case .assertVisible(let selector), .assertNotVisible(let selector): selector
       case .assertText(let assertion): assertion.selector

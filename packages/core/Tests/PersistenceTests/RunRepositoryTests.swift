@@ -210,6 +210,31 @@ struct RunRepositoryTests {
     #expect(try await runs.runs(in: Self.project, limit: 1).map(\.id) == [new.id])
   }
 
+  @Test func latestResultsAreTheNewestOfEachFlowInTheProject() async throws {
+    let other: ProjectID = "other"
+    try await SQLiteProjectRepository(store: store).record(
+      other, root: URL(filePath: "/work/other"), at: Self.start)
+    let old = try await startRun()
+    let new = try await startRun(at: Self.start + 600)
+    let elsewhere = try await startRun(in: other, at: Self.start + 900)
+    let flows: [FlowID: String] = ["auth.login": Self.login, "pay.card": Self.pay]
+    try await runs.append(passed("auth.login"), flows: flows, finishedAt: Self.start, to: old.id)
+    try await runs.append(passed("pay.card"), flows: flows, finishedAt: Self.start, to: old.id)
+    try await runs.append(
+      failed("auth.login"), flows: flows, finishedAt: Self.start + 600, to: new.id)
+    try await runs.append(
+      passed("pay.card"), flows: flows, finishedAt: Self.start + 900, to: elsewhere.id)
+
+    let latest = try await runs.latestResults(in: Self.project)
+
+    #expect(latest.keys.sorted() == ["auth.login", "pay.card"])
+    #expect(latest["auth.login"]?.runID == new.id)
+    #expect(latest["auth.login"]?.status == .failed)
+    #expect(latest["pay.card"]?.runID == old.id)
+    #expect(latest["auth.login"]?.steps.count == 1)
+    #expect(try await runs.latestResults(in: "empty").isEmpty)
+  }
+
   @Test func aFinishedRunCantChange() async throws {
     let run = try await startRun()
     await expectCode(.invalidArguments) {

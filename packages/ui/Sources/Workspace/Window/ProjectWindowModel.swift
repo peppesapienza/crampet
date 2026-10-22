@@ -21,11 +21,17 @@ public final class ProjectWindowModel {
   /// window like the first attempt.
   public private(set) var openAttempt = 0
 
-  private let projects: any ProjectOpening
+  /// The Flows screen's model, made when the checkout opens and kept while the window lives, so a
+  /// flow's unsaved edits survive a visit to another place.
+  public private(set) var flows: FlowsModel?
 
-  public init(checkout: CheckoutReference, projects: some ProjectOpening) {
+  private let projects: any ProjectOpening
+  private let catalog: any FlowCatalog
+
+  public init(checkout: CheckoutReference, services: some ProjectOpening & FlowCatalog) {
     self.checkout = checkout
-    self.projects = projects
+    projects = services
+    catalog = services
   }
 
   public var project: Project? {
@@ -37,8 +43,11 @@ public final class ProjectWindowModel {
   /// `crampet.yaml` as it is now.
   public func open() async {
     phase = .opening
+    flows = nil
     do {
-      phase = .opened(try await projects.openProject(at: checkout.folder))
+      let project = try await projects.openProject(at: checkout.folder)
+      flows = FlowsModel(project: project, catalog: catalog)
+      phase = .opened(project)
     } catch is CancellationError {
       return
     } catch {

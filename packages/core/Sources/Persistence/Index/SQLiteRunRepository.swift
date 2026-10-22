@@ -120,6 +120,26 @@ public struct SQLiteRunRepository: RunRepository {
     }
   }
 
+  public func latestResults(in project: ProjectID) async throws -> [FlowID: RecordedResult] {
+    try await store.read("read \(project)'s latest results") { db in
+      // The order is `history`'s: newest first, the later insert breaking a tie.
+      let ids = try Int64.fetchAll(
+        db,
+        sql: """
+          SELECT id FROM (
+            SELECT result.id, ROW_NUMBER() OVER (
+              PARTITION BY result.flow_id ORDER BY result.finished_at DESC, result.id DESC
+            ) AS rank
+            FROM run_results AS result JOIN runs ON runs.id = result.run_id
+            WHERE runs.project_id = ?
+          ) WHERE rank = 1
+          """,
+        arguments: [project.rawValue])
+      let latest = try ResultRecord.filter(keys: ids).recorded(db)
+      return Dictionary(uniqueKeysWithValues: latest.map { ($0.flowID, $0) })
+    }
+  }
+
   public func flowText(_ snapshot: FlowSnapshotID) async throws -> String? {
     try await store.read("read flow snapshot \(snapshot)") { db in
       try FlowSnapshotRecord.fetchOne(db, key: snapshot.rawValue)?.text

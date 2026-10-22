@@ -109,6 +109,10 @@ log differently; the view state wraps it and adds what only the app needs:
   a checkout (the tab bar's +) opens Welcome and closes.
 - `@State var model = RunModel(…)` is safe on macOS 27: `@State` is a macro there and creates an `@Observable`
   model once per view lifetime.
+- The Flows screen (#42): `FlowCatalog` (Engine's `allFlows`, `lastResults`, `checkFlow`, `saveFlow`) feeds
+  `FlowsModel` (rows with tags, worst selector grade and last result; filters) and one `FlowEditor` per opened flow,
+  which checks the YAML as it's typed and saves it in canonical form (no comments kept, O4). A flow's id can't be
+  edited there. The window model keeps the `FlowsModel`, so drafts survive a visit to another place.
 - Engine use cases the app needs that don't exist yet: listing past runs and sessions (#150), `checkouts` (#132),
   `startAuthoring`, `reply`, `proposals` / `accept` / `reject`, and reading a session's evidence by path
   ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch)).
