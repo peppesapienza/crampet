@@ -69,23 +69,20 @@ struct InitProjectModelTests {
 
     #expect(model.descriptor == .sample)
     #expect(model.canCreate)
-    #expect(model.selectedTarget == 0)
+    #expect(model.selectedTarget == ProjectDescriptor.sample.targets.first)
   }
 
   @Test func createsTheSelectedApp() async {
     let projects = RecordingInit()
     let model = InitProjectModel(folder: folder, projects: projects)
     await model.inspect()
-    model.selectedTarget = 1
+    model.selectedTarget = ProjectDescriptor.sample.targets[1]
 
-    await model.create()
+    let checkout = await model.create()
 
     #expect(await projects.requests == ["Two"])
-    guard case .created(let checkout) = model.phase else {
-      Issue.record("Expected .created, got \(model.phase)")
-      return
-    }
     #expect(checkout == CheckoutReference(.sample))
+    #expect(model.phase == .ready)
   }
 
   @Test func anUnsupportedFolderCantBeSetUp() async {
@@ -106,11 +103,8 @@ struct InitProjectModelTests {
 
     await model.inspect()
 
-    guard case .failed(let failure, nil) = model.phase else {
-      Issue.record("Expected .failed, got \(model.phase)")
-      return
-    }
-    #expect(failure == error)
+    #expect(model.failure == error)
+    #expect(model.descriptor == nil)
     #expect(!model.canCreate)
   }
 
@@ -119,13 +113,10 @@ struct InitProjectModelTests {
     let model = InitProjectModel(folder: folder, projects: FakeServices(created: .failure(error)))
     await model.inspect()
 
-    await model.create()
+    let checkout = await model.create()
 
-    guard case .failed(let failure, .some) = model.phase else {
-      Issue.record("Expected .failed with a descriptor, got \(model.phase)")
-      return
-    }
-    #expect(failure == error)
+    #expect(checkout == nil)
+    #expect(model.failure == error)
     #expect(model.descriptor == .sample)
     #expect(model.canCreate)
   }
@@ -134,8 +125,7 @@ struct InitProjectModelTests {
     let projects = RecordingInit()
     let model = InitProjectModel(folder: folder, projects: projects)
 
-    await model.create()
-
+    #expect(await model.create() == nil)
     #expect(await projects.requests.isEmpty)
   }
 }

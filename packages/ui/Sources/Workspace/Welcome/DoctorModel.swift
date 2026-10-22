@@ -5,13 +5,8 @@ import Observation
 /// request, so it takes seconds and the panel shows it running.
 @MainActor @Observable
 public final class DoctorModel {
-  public enum Phase: Sendable, Equatable {
-    case idle
-    case checking
-    case checked(DoctorReport)
-  }
-
-  public private(set) var phase = Phase.idle
+  public private(set) var report: DoctorReport?
+  public private(set) var isChecking = false
 
   private let doctor: any Doctoring
 
@@ -19,26 +14,19 @@ public final class DoctorModel {
     self.doctor = doctor
   }
 
-  public var report: DoctorReport? {
-    guard case .checked(let report) = phase else { return nil }
-    return report
-  }
-
-  /// Checks once, until `recheck()`: the window runs it from a task that starts again each time
-  /// it appears.
+  /// Checks unless a report is there or a check is running: the window runs it from a task that
+  /// starts again each time it appears.
   public func checkIfNeeded() async {
-    guard case .idle = phase else { return }
+    guard report == nil, !isChecking else { return }
     await recheck()
   }
 
   public func recheck() async {
-    phase = .checking
+    isChecking = true
+    defer { isChecking = false }
     let report = await doctor.doctor()
     // A cancelled check (the window closed) says nothing about this Mac.
-    guard !Task.isCancelled else {
-      phase = .idle
-      return
-    }
-    phase = .checked(report)
+    guard !Task.isCancelled else { return }
+    self.report = report
   }
 }

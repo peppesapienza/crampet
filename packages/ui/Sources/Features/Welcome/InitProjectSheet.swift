@@ -4,8 +4,6 @@ import CrampetProjects
 import CrampetWorkspace
 import SwiftUI
 
-extension InitProjectModel: Identifiable {}
-
 /// The init wizard: what Crampet found in the folder, the app to test, then `.crampet/` written.
 struct InitProjectSheet: View {
   let model: InitProjectModel
@@ -14,7 +12,6 @@ struct InitProjectSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    @Bindable var model = model
     VStack(alignment: .leading, spacing: Space.lg) {
       VStack(alignment: .leading, spacing: Space.xxs) {
         Text("Set Up \(model.name)").font(.title2.weight(.semibold)).foregroundStyle(.ink)
@@ -44,47 +41,42 @@ struct InitProjectSheet: View {
   }
 
   @ViewBuilder private var content: some View {
-    switch model.phase {
-    case .inspecting:
+    if let descriptor = model.descriptor {
+      detection(descriptor)
+    } else if let failure = model.failure {
+      VStack(alignment: .leading, spacing: Space.md) {
+        failureLabel(failure)
+        Button("Try Again") { Task { await model.inspect() } }
+          .buttonStyle(.crampet(.secondary))
+      }
+    } else {
       HStack(spacing: Space.md) {
         ProgressView().controlSize(.small)
         Text("Looking at the project. Xcode lists its schemes, which takes a few seconds.")
           .foregroundStyle(.inkMuted)
       }
-    case .inspected(let descriptor), .creating(let descriptor):
-      detection(descriptor, error: nil)
-    case .failed(let error, let descriptor?):
-      detection(descriptor, error: error)
-    case .failed(let error, nil):
-      VStack(alignment: .leading, spacing: Space.md) {
-        failure(error)
-        Button("Try Again") { Task { await model.inspect() } }
-          .buttonStyle(.crampet(.secondary))
-      }
-    case .created:
-      ProgressView().controlSize(.small)
     }
   }
 
-  private func detection(_ descriptor: ProjectDescriptor, error: CrampetError?) -> some View {
+  private func detection(_ descriptor: ProjectDescriptor) -> some View {
     VStack(alignment: .leading, spacing: Space.lg) {
       HStack(spacing: Space.sm) {
         Text("Found").foregroundStyle(.inkMuted)
-        StatusBadge(descriptor.kind.title, tone: descriptor.supported ? .pass : .fail)
+        StatusBadge(descriptor.kind.title, tone: model.unsupported == nil ? .pass : .fail)
       }
       evidence(descriptor)
       if let unsupported = model.unsupported {
-        failure(unsupported)
+        failureLabel(unsupported)
       } else {
         targets(descriptor)
       }
-      if let error { failure(error) }
+      if let failure = model.failure { failureLabel(failure) }
     }
   }
 
   private func evidence(_ descriptor: ProjectDescriptor) -> some View {
     VStack(alignment: .leading, spacing: Space.xs) {
-      ForEach(Array(descriptor.evidence.enumerated()), id: \.offset) { _, line in
+      ForEach(descriptor.evidence, id: \.self) { line in
         Text(line)
           .font(.caption.monospaced())
           .foregroundStyle(.inkMuted)
@@ -105,13 +97,13 @@ struct InitProjectSheet: View {
         .font(.headline)
         .foregroundStyle(.ink)
       Picker("App", selection: $model.selectedTarget) {
-        ForEach(Array(descriptor.targets.enumerated()), id: \.offset) { index, target in
-          Text(target.title).tag(index)
+        ForEach(descriptor.targets, id: \.self) { target in
+          Text(target.title).tag(Optional(target))
         }
       }
       .labelsHidden()
       .pickerStyle(.radioGroup)
-      .disabled(isCreating)
+      .disabled(model.phase == .creating)
       Text(
         """
         Writes .crampet/ with a new project id, the app and the newest iPhone simulator pinned. \
@@ -123,7 +115,7 @@ struct InitProjectSheet: View {
     }
   }
 
-  private func failure(_ error: CrampetError) -> some View {
+  private func failureLabel(_ error: CrampetError) -> some View {
     VStack(alignment: .leading, spacing: Space.xs) {
       Label(error.message, systemImage: "exclamationmark.triangle")
         .foregroundStyle(.fail)
@@ -134,14 +126,9 @@ struct InitProjectSheet: View {
     .textSelection(.enabled)
   }
 
-  private var isCreating: Bool {
-    if case .creating = model.phase { true } else { false }
-  }
-
   private func create() {
     Task {
-      await model.create()
-      if case .created(let checkout) = model.phase { finished(checkout) }
+      if let checkout = await model.create() { finished(checkout) }
     }
   }
 }

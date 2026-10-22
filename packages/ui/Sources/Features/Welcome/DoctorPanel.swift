@@ -8,60 +8,46 @@ struct DoctorPanel: View {
   let doctor: DoctorModel
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Space.md) {
-      HStack {
-        Text("This Mac").font(.headline).foregroundStyle(.ink)
-        verdict
-        Spacer()
-        Button("Check Again", systemImage: "arrow.clockwise") {
-          Task { await doctor.recheck() }
+    Panel {
+      VStack(alignment: .leading, spacing: Space.md) {
+        HStack {
+          Text("This Mac").font(.headline).foregroundStyle(.ink)
+          verdict
+          Spacer()
+          Button("Check Again", systemImage: "arrow.clockwise") {
+            Task { await doctor.recheck() }
+          }
+          .buttonStyle(.crampet(.ghost))
+          .controlSize(.small)
+          .disabled(doctor.isChecking)
         }
-        .buttonStyle(.crampet(.ghost))
-        .controlSize(.small)
-        .disabled(isChecking)
-      }
-      switch doctor.phase {
-      case .idle, .checking:
-        VStack(spacing: Space.md) {
-          ProgressView()
-          Text(
-            """
-            Checking Xcode, simulators, the driver and Claude Code. The first check builds the \
-            driver, which takes a moment.
-            """
-          )
-          .font(.caption)
-          .foregroundStyle(.inkMuted)
-          .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-      case .checked(let report):
-        ScrollView {
-          VStack(spacing: 0) {
-            ForEach(report.checks, id: \.item) { check in
-              DoctorRow(check: check)
+        if let report = doctor.report {
+          ScrollView {
+            VStack(spacing: 0) {
+              ForEach(report.checks, id: \.item) { check in
+                DoctorRow(check: check)
+              }
             }
           }
+        } else {
+          VStack(spacing: Space.md) {
+            ProgressView()
+            Text(
+              """
+              Checking Xcode, simulators, the driver and Claude Code. The first check builds the \
+              driver, which takes a moment.
+              """
+            )
+            .font(.caption)
+            .foregroundStyle(.inkMuted)
+            .multilineTextAlignment(.center)
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
       }
+      .frame(maxHeight: .infinity, alignment: .topLeading)
     }
-    .padding(Space.lg)
-    .frame(width: 400, alignment: .topLeading)
-    .frame(maxHeight: .infinity, alignment: .topLeading)
-    .background(
-      .surface, in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-    )
-    .overlay {
-      RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-        .strokeBorder(.hairline, lineWidth: Stroke.hairline)
-    }
-  }
-
-  private var isChecking: Bool {
-    switch doctor.phase {
-    case .idle, .checking: true
-    case .checked: false
-    }
+    .frame(width: 400)
   }
 
   @ViewBuilder private var verdict: some View {
