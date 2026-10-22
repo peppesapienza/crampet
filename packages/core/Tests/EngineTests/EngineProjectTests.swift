@@ -107,6 +107,35 @@ struct EngineProjectTests {
     #expect(known.first?.root.path() == project.root.path())
   }
 
+  @Test func recentProjectsAreTheOpenedOnesThatAreStillThere() async throws {
+    let engine = try TestProjects.engine()
+    var roots: [URL] = []
+    let ids = (0..<3).map { _ in UUID().uuidString }
+    for id in ids {
+      let root = try TestProjects.folder()
+      let config = try ProjectConfig(
+        id: ProjectID(rawValue: id),
+        targets: .init(
+          ios: .init(container: .project("App.xcodeproj"), scheme: "App", bundleID: "com.example")))
+      _ = try await engine.initProject(at: root, config: config)
+      roots.append(root)
+    }
+    try FileManager.default.removeItem(at: roots[0].appending(path: ".crampet"))
+    // Opening again moves a project up.
+    _ = try await engine.openProject(at: roots[1])
+
+    let recent = await engine.recentProjects()
+
+    #expect(recent.map(\.id.rawValue) == [ids[1], ids[2]])
+    #expect(recent.first?.root.path() == roots[1].resolvingSymlinksInPath().path())
+  }
+
+  @Test func noProjectHasBeenOpenedYet() async throws {
+    let engine = try TestProjects.engine()
+
+    #expect(await engine.recentProjects().isEmpty)
+  }
+
   @Test func checkoutsOfOneProjectStaySeparate() async throws {
     // Every clone and worktree has the same project.id (D36); each is its own `Project` (D45).
     let main = try TestProjects.project(flows: ["auth/sign-in.flow.yaml": Self.signIn])

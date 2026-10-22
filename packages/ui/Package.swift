@@ -47,6 +47,7 @@ let package = Package(
         .product(name: "CrampetExecution", package: "core"),
         .product(name: "CrampetFlows", package: "core"),
         .product(name: "CrampetPrimitives", package: "core"),
+        .product(name: "CrampetProjects", package: "core"),
       ],
       path: "Tests/WorkspaceTests"
     ),
