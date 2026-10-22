@@ -63,6 +63,10 @@ public struct Flow: Hashable, Sendable {
 
   public subscript(step id: Step.ID) -> Step? { steps.first { $0.id == id } }
 
+  /// The weakest grade among its steps' selectors (selector debt, docs/04-flow-format.md); `nil`
+  /// when no step finds an element.
+  public var weakestSelectorGrade: ElementSelector.Grade? { steps.compactMap(\.grade).max() }
+
   /// Its `runFlow` steps' calls, in step order.
   public var calls: [Step.RunFlow] {
     steps.compactMap { if case .runFlow(let call) = $0.action { call } else { nil } }

@@ -36,7 +36,8 @@ struct ProjectDetail: View {
   @ViewBuilder private var screen: some View {
     switch model.route {
     case .overview: OverviewView(checkout: model.checkout)
-    case .flows: FlowsView()
+    case .flows:
+      if let flows = model.flows { FlowsView(model: flows) }
     case .runs: RunsView()
     case .healInbox: HealInboxView()
     case .environments: EnvironmentsView()

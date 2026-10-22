@@ -33,6 +33,35 @@ struct ElementSelectorGradeTests {
     }
     #expect(ElementSelector.Grade.a < .b && ElementSelector.Grade.d < .f)
   }
+
+  @Test func aFlowsWeakestGradeIsItsWorstSteps() throws {
+    func flow(_ selectors: [ElementSelector]) throws -> Flow {
+      try Flow(
+        id: "a.b", name: "Name", intent: "Intent",
+        steps: selectors.enumerated().map { index, selector in
+          try Step(
+            id: Step.ID(rawValue: "s\(index)"), intent: "Tap",
+            action: .tapOn(Step.Target(selector)))
+        } + [Step(id: "end", intent: "Hide", action: .hideKeyboard)])
+    }
+    let byID = try ElementSelector(identifier: Self.text("go"))
+    let byLabel = try ElementSelector(label: Self.text("Go"))
+
+    #expect(try flow([byID, byLabel]).weakestSelectorGrade == .c)
+    #expect(try flow([byID]).weakestSelectorGrade == .a)
+    #expect(try flow([]).weakestSelectorGrade == nil)
+  }
+
+  @Test func onlyActionsOnAnElementHaveATarget() throws {
+    let selector = try ElementSelector(identifier: Self.text("go"))
+    let target = Step.Target(selector, fallbacks: [try ElementSelector(label: Self.text("Go"))])
+
+    #expect(Step.Action.tapOn(target).target == target)
+    #expect(Step.Action.tapOn(target).selector == selector)
+    #expect(Step.Action.assertVisible(selector).target == nil)
+    #expect(Step.Action.assertVisible(selector).selector == selector)
+    #expect(Step.Action.hideKeyboard.selector == nil)
+  }
 }
 
 struct TemplateTests {

@@ -34,5 +34,8 @@ public protocol RunRepository: Sendable {
   func history(of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int)
     async throws -> [RecordedResult]
 
+  /// The newest result of each flow that has one in a project.
+  func latestResults(in project: ProjectID) async throws -> [FlowID: RecordedResult]
+
   func flowText(_ snapshot: FlowSnapshotID) async throws -> String?
 }

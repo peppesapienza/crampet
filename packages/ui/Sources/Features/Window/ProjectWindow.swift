@@ -13,8 +13,8 @@ public struct ProjectWindow: View {
   @Environment(\.openWindow) private var openWindow
   @Environment(\.dismissWindow) private var dismissWindow
 
-  public init(checkout: CheckoutReference, projects: some ProjectOpening) {
-    _model = State(initialValue: ProjectWindowModel(checkout: checkout, projects: projects))
+  public init(checkout: CheckoutReference, projects: some ProjectOpening & FlowCatalog) {
+    _model = State(initialValue: ProjectWindowModel(checkout: checkout, services: projects))
   }
 
   public var body: some View {
