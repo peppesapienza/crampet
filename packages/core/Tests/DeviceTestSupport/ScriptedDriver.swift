@@ -5,23 +5,25 @@ import Synchronization
 
 /// Shows `screens[0]` until the first action, then each next screen in turn; records actions.
 package final class ScriptedDriver: ScreenOnlyDriver {
-  /// An element of a scripted screen; `Snapshot(stacking:)` places it.
+  /// An element of a scripted screen; `Snapshot(stacking:)` places it unless it has a `frame`.
   package struct Element: Sendable {
     package let role: Role
     package let nativeType: String
     package var identifier: String?
     package var label: String?
     package var placeholder: String?
+    package var frame: Rect?
 
     package init(
       _ role: Role, _ nativeType: String, identifier: String? = nil, label: String? = nil,
-      placeholder: String? = nil
+      placeholder: String? = nil, frame: Rect? = nil
     ) {
       self.role = role
       self.nativeType = nativeType
       self.identifier = identifier
       self.label = label
       self.placeholder = placeholder
+      self.frame = frame
     }
   }
 
@@ -68,8 +70,8 @@ package final class ScriptedDriver: ScreenOnlyDriver {
 }
 
 extension Snapshot {
-  /// App `"app"` on a 400×800 screen with `elements` stacked 40 points apart, refs numbered in
-  /// pre-order from e1 (the application).
+  /// App `"app"` on a 400×800 screen with `elements` stacked 40 points apart (unless they have a
+  /// frame), refs numbered in pre-order from e1 (the application).
   package init(
     stacking elements: [ScriptedDriver.Element], system: [ScriptedDriver.Element] = [],
     generation: Int = 1
@@ -85,7 +87,7 @@ extension Snapshot {
         identifier: element.identifier, label: element.label,
         text: element.role == .staticText ? element.label : nil,
         placeholder: element.placeholder,
-        frame: Rect(x: 0, y: Double(index) * 40, width: 100, height: 40))
+        frame: element.frame ?? Rect(x: 0, y: Double(index) * 40, width: 100, height: 40))
     }
     let children = elements.enumerated().map { node($1, at: $0) }
     self.init(

@@ -168,6 +168,11 @@ So every element action goes through these steps:
    and two snapshots in a row agree (or ~3 s pass), and reports `changed` with the settled screen. The agent's tools
    return that screen (D9). For flows (M1): if nothing changed, record a `noEffect` warning, visible in results and an
    input to triage.
+   - For input (taps, typing) a change is in what the screen shows: elements and their attributes, and whether a
+     keyboard shows. Frames and the keyboard's keys don't count, so a layout that only moves isn't an effect. A
+     keyboard coming back from minimized lifts the whole form, and a tap the app ignored meanwhile passed with no
+     warning (#149).
+   - For scrolls, alerts and `hideKeyboard`, anything counts: a scroll only moves things.
 
 Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()` → `UiObject2.click()`.
 

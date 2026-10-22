@@ -50,10 +50,15 @@ extension Snapshot {
   }
 
   /// Whether `other` shows the same thing: the same elements and attributes, refs and generation
-  /// aside.
-  public func sameContent(as other: Snapshot) -> Bool {
-    root.sameContent(as: other.root) && system.count == other.system.count
-      && zip(system, other.system).allSatisfy { $0.sameContent(as: $1) }
+  /// aside. `ignoringLayout` also sets aside frames and the keyboard's keys, so only whether a
+  /// keyboard shows counts: what the app shows, not where. A keyboard coming back from minimized
+  /// moves the whole layout without the app doing anything (#149).
+  public func sameContent(as other: Snapshot, ignoringLayout: Bool = false) -> Bool {
+    root.sameContent(as: other.root, ignoringLayout: ignoringLayout)
+      && system.count == other.system.count
+      && zip(system, other.system).allSatisfy {
+        $0.sameContent(as: $1, ignoringLayout: ignoringLayout)
+      }
   }
 }
 
@@ -94,11 +99,14 @@ extension ElementNode {
     return nil
   }
 
-  func sameContent(as other: ElementNode) -> Bool {
-    role == other.role && nativeType == other.nativeType && identifier == other.identifier
+  func sameContent(as other: ElementNode, ignoringLayout: Bool = false) -> Bool {
+    if ignoringLayout, role == .keyboard { return other.role == .keyboard }
+    return role == other.role && nativeType == other.nativeType && identifier == other.identifier
       && label == other.label && text == other.text && value == other.value
-      && placeholder == other.placeholder && frame == other.frame && traits == other.traits
-      && children.count == other.children.count
-      && zip(children, other.children).allSatisfy { $0.sameContent(as: $1) }
+      && placeholder == other.placeholder && (ignoringLayout || frame == other.frame)
+      && traits == other.traits && children.count == other.children.count
+      && zip(children, other.children).allSatisfy {
+        $0.sameContent(as: $1, ignoringLayout: ignoringLayout)
+      }
   }
 }

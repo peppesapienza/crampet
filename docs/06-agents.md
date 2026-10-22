@@ -39,7 +39,8 @@ the resolved `ElementFingerprint` (M2).
 **Built so far (S5):** `observe`, `tap`, `fill`, `hide_keyboard` and `finish`. The rest of the table comes in M2.
 **Actions return the screen** (D9): `tap`, `fill` and `hide_keyboard` wait until the screen settles (it changed and two
 snapshots agree, or ~3 s pass), then return "The screen changed:" or "Nothing visible changed." with the new agent view
-and its refs. So the agent doesn't need an `observe` after each action.
+and its refs. So the agent doesn't need an `observe` after each action. For `tap` and `fill`, a layout that only moves
+isn't a change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element), step 5).
 
 | Tool | Purpose |
 |---|---|
