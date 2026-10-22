@@ -40,6 +40,7 @@ protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (Crampet
   func handleAlert(_ action: DeviceAlert.Action, in appID: String, timeout: Duration) async throws -> DeviceAlert
   func pressButton(_ button: DeviceButton) async throws    // home · back (Android; UNSUPPORTED on iOS)
   func hideKeyboard(in appID: String) async throws
+  func screenFrame(scale: Double) async throws -> DeviceFrame   // one JPEG of the screen, for ScreenFrames (§1.3); default: UNSUPPORTED
 }
 // XCUITestUIDriver: every method verified on a simulator by UIDriverE2ETests (CRAMPET_E2E=1), 2026-10-05.
 // Not on the port: screenshots (DeviceLifecycle's), and animations: the app under test turns them off with a
@@ -78,6 +79,12 @@ actor DeviceSession {                                     // init(appID:driver: 
   func fingerprint(of ref: ElementRef) throws -> ElementFingerprint   // latest screen, system surfaces too (§1.2)
   // later: observe(scope:)
 }
+
+/// The live mirror's source (D62, §1.3): an AsyncSequence over any UIDriver, polling `screenFrame`.
+struct ScreenFrames: AsyncSequence, Sendable {             // Element == DeviceFrame
+  init(of driver: some UIDriver, rate: Double = 8, scale: Double = 0.5) throws   // INVALID_ARGS out of range
+}
+struct DeviceFrame: Sendable, Hashable { let jpeg: Data; let size: Size; let capturedAt: Date }   // size in pixels
 
 /// Execution context (not Device): selectors are a Flows concept.
 struct SelectorMatcher {
@@ -216,3 +223,31 @@ What's in it and why (D33):
   without loading a snapshot per action, and a fingerprint costs a few hundred bytes next to tens of KB per snapshot.
 - Strings are the snapshot's. Fingerprint a snapshot from `redactingSecrets` when a secret may have been typed
   (boundary 7). The session doesn't know the secrets, so `AgentTools` redacts.
+
+### 1.3 Screen frames
+
+`ScreenFrames` gives the app's live mirror (D62) a device's screen without the app knowing the driver (boundary 2).
+It is an `AsyncSequence` of `DeviceFrame`s (JPEG, pixel size, capture time) in `Device`, over any `UIDriver`, so the
+rate logic is written once and an Android driver only has to implement `screenFrame(scale:)`. A driver that can't
+answers `UNSUPPORTED`, which is the protocol extension's default, so fakes needn't implement it.
+
+- **Pull to start, drop to stop.** Iterating starts the polling; leaving the loop, cancelling the consuming task or
+  dropping the iterator stops it, and nothing is captured before or after. Each iteration is its own stream.
+- **Rate and scale.** `rate` is the most frames a second and `scale` is of the screen's pixels, in (0, 1]; anything
+  else is `INVALID_ARGS`, not a stream of frames the driver refuses. A capture takes ~100 ms whatever the scale (spike
+  \#134), so ~10 fps is the ceiling.
+- **Two requests in flight.** Two pollers each start a request every two periods, staggered by one, so together they
+  start `rate` a second and a capture longer than that sets the pace. Two in flight give ~9.5 fps against ~7.5 with
+  one, because the second hides the round trip. The pollers don't go through `DeviceSession`'s turns: a frame never
+  waits for a snapshot, and the driver captures off the main thread, so it never delays one either.
+- **Newest wins.** The stream buffers one frame, so a slow consumer sees the latest rather than a queue, and a frame
+  captured before one already handed out (the slower of the two requests) is dropped: frames arrive in capture order.
+- **A failed frame is skipped** (a timeout, an XCTest exception, a mismatched answer); the poller asks again at its
+  next turn. The stream ends only when the consumer stops or the driver is gone: `DRIVER_UNAVAILABLE` five requests in
+  a row ends it, throwing that error, while one refused connection under load is skipped like any other failure.
+
+`XCUITestUIDriver.screenFrame(scale:)` is `POST /v1/screen/frame` with the default quality and an `offMain` capture,
+timing out after 5 s. A run session's frames come through `Engine.screenFrames(of:)`
+([08 §3](../08-interfaces.md#3-engine-public-api-swift-sketch)). Tests: `ScreenFramesTests` (rate, two in flight,
+skipping, order, cancellation, a gone driver) over a fake `UIDriver`, and `ScreenFramesE2ETests` and
+`EngineRunE2ETests` on a simulator.

@@ -192,6 +192,7 @@ public actor Engine {                                            // module Cramp
   public func startRun(_ project: Project, _ request: RunRequest) async throws -> RunHandle  // D51; returns once queued
   public func reply(_ session: SessionID, _ message: UserMessage) async throws   // plan edits, answers, review feedback, approvals
   public func cancel(_ session: SessionID) async                  // returns once the session has ended: driver stopped, `cancelled` logged
+  public func screenFrames(of session: SessionID, rate: Double = 8, scale: Double = 0.5) throws -> SessionScreenFrames  // the live mirror (D62): AsyncSequence of DeviceFrame
 
   public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51)
   public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws -> [SessionEntry]  // a session on disk: past, another engine's, copied
@@ -295,6 +296,16 @@ session has, its index rows written, so a caller can read the results as soon as
 this engine started; another session's id ends the stream with `INVALID_ARGS` (a past run is found through the
 index, once something needs it). `cancel` stops the work and returns when the session has ended `cancelled`: the
 flow that was running has no result, those before it keep theirs.
+
+**Device frames (D62).** `screenFrames(of:rate:scale:)` is how the app follows a session's device: an
+`AsyncSequence` of `DeviceFrame`s (JPEG, pixel size, capture time), the session's `ScreenFrames`
+([05 §1.3](device-layer/interfaces.md#13-screen-frames)) behind a lookup. It throws `INVALID_ARGS` for a session this
+engine didn't start and for a `rate` or `scale` out of range. It runs only while it is iterated: nothing is captured
+before, and leaving the loop or cancelling its task stops it. Iterating before the driver is up (`building`,
+`preparingDevice`) waits for it; the sequence ends, without an error, once the session has ended and its driver
+stopped, or at once for a session that ended without a device. A frame that fails is skipped, and a driver that
+vanishes while the session is still using it ends the sequence with `DRIVER_UNAVAILABLE`. Frames bypass the event log:
+they are not events, and they are not recorded (the session's video is #135).
 
 The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the
 `runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of

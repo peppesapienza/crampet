@@ -1,3 +1,4 @@
+import CrampetDevice
 import CrampetPersistence
 import CrampetPrimitives
 import Foundation
@@ -14,6 +15,8 @@ actor RunSession {
   /// `nil` once the session has ended.
   private var followers: [UUID: Follower]? = [:]
   private var task: Task<Void, Never>?
+  /// The session's device while its driver runs, for `Engine.screenFrames`.
+  private(set) var device: (any UIDriver)?
 
   private struct Follower {
     let continuation: AsyncThrowingStream<SessionEntry, any Error>.Continuation
@@ -82,6 +85,22 @@ actor RunSession {
 
   private func unfollow(_ id: UUID) {
     followers?[id] = nil
+  }
+
+  /// Sets the device the session mirrors: its driver once started, `nil` before it stops.
+  func setDevice(_ device: (any UIDriver)?) {
+    self.device = device
+  }
+
+  /// The session's device once its driver is up, waiting for it; `nil` if the session ends first.
+  func waitForDevice() async throws -> (any UIDriver)? {
+    // The pipeline reports progress only through the log; one poll loop here is cheaper than a
+    // list of waiters for the one caller that needs the device before it exists.
+    while followers != nil {
+      if let device { return device }
+      try await Task.sleep(for: .milliseconds(200))
+    }
+    return nil
   }
 
   /// Runs `pipeline` as the session's work, which `cancel` stops.
