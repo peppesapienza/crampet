@@ -258,8 +258,10 @@ instead of running twice (idempotency).
   be up, and a minimized one never shows (#88). `replace: true` clears first (⌘A + delete, then per-character
   deletes, verifying the field is empty); see [08-interfaces](../08-interfaces.md) for the error codes.
 - XCUITest types like a hardware keyboard, so iOS may minimize the software keyboard after typing: it parks below the
-  screen and its accessory bar drops to the bottom, then it comes back (within 0.5 s, measured). `hideKeyboard` waits
-  for it, and fails with `KEYBOARD_NOT_READY` if it stays minimized (D53).
+  screen and its accessory bar drops to the bottom, then it comes back (within 0.5 s, measured; 0.8–1.2 s on a busy
+  Mac). `hideKeyboard` waits for it, and fails with `KEYBOARD_NOT_READY` if it stays minimized (D53). `typeText` and
+  `clear` wait up to 3 s for it before they return, and leave one that stays minimized as it is: its return moves the
+  layout, and a tap landing then lost its target before it lifted, so the app ignored it (#149).
 - Before an element action, a target whose centre is under a navigation bar, tab bar or toolbar at the screen's edge
   (one under a third of the screen high: SwiftUI also hosts toolbars in full-screen elements), or off screen, is dragged
   clear in its scroll view (D63). The occlusion check takes a target's content from the tree, not its frame, and counts

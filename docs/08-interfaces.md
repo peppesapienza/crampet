@@ -110,7 +110,9 @@ Device context.
     second, then type into it (`element.typeText`), never into whatever field has focus: `NOT_FOCUSED` when it
     doesn't take focus within `timeoutMs` (at least 1 s). `replace` (and `clear`) select all (⌘A) and delete,
     delete any remaining characters one by one, and check the field is empty: `NOT_FOCUSED` when it lost focus,
-    `INTERNAL` when it has focus but text is left. They need an element target (a point answers `INVALID_ARGS`).
+    `INTERNAL` when it has focus but text is left. Then they wait (up to 3 s) for the keyboard to settle on screen,
+    as iOS minimizes it after XCUITest's typing and its return moves the layout (D53, #149). They need an element
+    target (a point answers `INVALID_ARGS`).
   - `scrollIntoView` swipes the innermost hittable collection/table/scroll view that already contains the target
     (it exists offscreen), else the largest hittable one (vertical preferred): down first, then back up once the
     visible content stops changing, until the query resolves to one hittable element; `TARGET_NOT_FOUND` otherwise.

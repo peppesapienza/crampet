@@ -177,9 +177,11 @@ struct ActionPerformer {
       if replace { try clear(target) }
       // Into the element: XCTest refuses unless it (or a descendant) has keyboard focus.
       try catching { element.typeText(text) }
+      await waitForKeyboard(in: app)
     case .clear:
       try await focus(target, in: app, deadline: deadline)
       try clear(target)
+      await waitForKeyboard(in: app)
     case .scrollIntoView:
       break  // Handled before resolution.
     }
@@ -226,6 +228,15 @@ struct ActionPerformer {
         try? await Task.sleep(for: .milliseconds(50))
       }
     }
+  }
+
+  /// Waits up to 3 s for the keyboard to settle on screen after typing. XCUITest types like a
+  /// hardware keyboard, so iOS minimizes the software keyboard below the screen, then brings it back
+  /// 0.8–1.2 s later, moving the layout: the next tap's target could move from under the touch
+  /// before it lifted, and the app ignored the tap (3 in 15 sign-ins, #149). One that stays
+  /// minimized (a hardware keyboard) is left as it is: the typing worked.
+  private func waitForKeyboard(in app: XCUIApplication) async {
+    _ = await app.settledKeyboard(within: .seconds(3))
   }
 
   /// Empties the focused field and checks it's empty. The tap that focused it may have put the
