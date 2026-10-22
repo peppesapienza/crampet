@@ -83,6 +83,8 @@ actor DeviceSession {                                     // init(appID:driver: 
 /// The live mirror's source (D62, §1.3): an AsyncSequence over any UIDriver, polling `screenFrame`.
 struct ScreenFrames: AsyncSequence, Sendable {             // Element == DeviceFrame
   init(of driver: some UIDriver, rate: Double = 8, scale: Double = 0.5) throws   // INVALID_ARGS out of range
+  init(rate: Double = 8, scale: Double = 0.5, device: @Sendable () async throws -> (any UIDriver)?) throws
+                                                           // a driver that isn't up yet; nil ends the stream (see §1.3)
 }
 struct DeviceFrame: Sendable, Hashable { let jpeg: Data; let size: Size; let capturedAt: Date }   // size in pixels
 
@@ -242,6 +244,10 @@ answers `UNSUPPORTED`, which is the protocol extension's default, so fakes needn
   waits for a snapshot, and the driver captures off the main thread, so it never delays one either.
 - **Newest wins.** The stream buffers one frame, so a slow consumer sees the latest rather than a queue, and a frame
   captured before one already handed out (the slower of the two requests) is dropped: frames arrive in capture order.
+- **A device that comes later.** `init(device:)` takes a closure that is awaited when iteration starts; `nil` ends the
+  stream. It is asked again when the driver turns out to be gone, and `nil` then means the driver went away on purpose,
+  so the stream ends without an error: that is how `Engine.screenFrames` follows a run session, whose driver may not
+  be up yet and stops with the session.
 - **A failed frame is skipped** (a timeout, an XCTest exception, a mismatched answer); the poller asks again at its
   next turn. The stream ends only when the consumer stops or the driver is gone: `DRIVER_UNAVAILABLE` five requests in
   a row ends it, throwing that error, while one refused connection under load is skipped like any other failure.

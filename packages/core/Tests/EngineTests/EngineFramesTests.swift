@@ -10,24 +10,20 @@ import Testing
 /// `Engine.screenFrames`: a running session's device as frames, on a fake platform whose driver
 /// hangs on a snapshot, so the run lasts until the test cancels it.
 struct EngineFramesTests {
+  static let request = RunRequest(flows: ["b.next"], device: FakeLifecycle.id)
+
   @Test(.timeLimit(.minutes(1)))
   func framesFollowTheRunAndEndWithIt() async throws {
     let driver = MirroringDriver()
     let (engine, _, project) = try await EngineRunTests.setUp(ui: driver)
-    let handle = try await engine.startRun(
-      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    let handle = try await engine.startRun(project, Self.request)
 
     let frames = try await engine.screenFrames(of: handle.session, rate: 50, scale: 0.25)
-    var received: [DeviceFrame] = []
-    for try await frame in frames {
-      received.append(frame)
-      if received.count == 3 { break }
-    }
-    #expect(received.count == 3)
+    #expect(try await frames.take(3).count == 3)
     #expect(driver.scales.allSatisfy { $0 == 0.25 })
 
     // The session ends: its driver stops, which the fake shows by refusing connections.
-    let following = Task { try await frames.reduce(0) { count, _ in count + 1 } }
+    let following = Task { try await frames.take(.max) }
     await engine.cancel(handle.session)
     driver.stop()
     _ = try await following.value
@@ -37,8 +33,7 @@ struct EngineFramesTests {
   func nothingIsCapturedUntilTheFramesAreIterated() async throws {
     let driver = MirroringDriver()
     let (engine, _, project) = try await EngineRunTests.setUp(ui: driver)
-    let handle = try await engine.startRun(
-      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    let handle = try await engine.startRun(project, Self.request)
 
     let frames = try await engine.screenFrames(of: handle.session, rate: 50)
     for try await entry in await engine.events(handle.session) {
@@ -56,8 +51,7 @@ struct EngineFramesTests {
   func framesWaitForTheDeviceToComeUp() async throws {
     let driver = MirroringDriver()
     let (engine, platform, project) = try await EngineRunTests.setUp(ui: driver, gated: true)
-    let handle = try await engine.startRun(
-      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    let handle = try await engine.startRun(project, Self.request)
 
     let first = Task<DeviceFrame?, any Error> {
       for try await frame in try await engine.screenFrames(of: handle.session, rate: 50) {
@@ -98,8 +92,7 @@ struct EngineFramesTests {
   @Test(arguments: [(0.0, 0.5), (8, 0), (8, 2)])
   func framesRefuseARateOrScaleOutOfRange(rate: Double, scale: Double) async throws {
     let (engine, _, project) = try await EngineRunTests.setUp()
-    let handle = try await engine.startRun(
-      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    let handle = try await engine.startRun(project, Self.request)
     _ = try await EngineRunTests.collect(engine.events(handle.session))
 
     let error = await #expect(throws: CrampetError.self) {

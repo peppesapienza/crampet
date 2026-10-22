@@ -15,8 +15,14 @@ actor RunSession {
   /// `nil` once the session has ended.
   private var followers: [UUID: Follower]? = [:]
   private var task: Task<Void, Never>?
-  /// The session's device while its driver runs, for `Engine.screenFrames`.
-  private(set) var device: (any UIDriver)?
+  private var device = DeviceState.pending
+
+  /// Where the session's driver is, for `Engine.screenFrames`.
+  private enum DeviceState {
+    case pending
+    case up(any UIDriver)
+    case stopped
+  }
 
   private struct Follower {
     let continuation: AsyncThrowingStream<SessionEntry, any Error>.Continuation
@@ -87,19 +93,23 @@ actor RunSession {
     followers?[id] = nil
   }
 
-  /// Sets the device the session mirrors: its driver once started, `nil` before it stops.
-  func setDevice(_ device: (any UIDriver)?) {
-    self.device = device
+  func deviceUp(_ driver: any UIDriver) {
+    device = .up(driver)
   }
 
-  /// The session's device once its driver is up, waiting for it; `nil` if the session ends first.
+  func deviceStopped() {
+    device = .stopped
+  }
+
+  /// The session's driver once it is up, waiting for it; `nil` if it stopped or the session ended
+  /// without it.
   func waitForDevice() async throws -> (any UIDriver)? {
     // The pipeline reports progress only through the log; one poll loop here is cheaper than a
     // list of waiters for the one caller that needs the device before it exists.
-    while followers != nil {
-      if let device { return device }
+    while case .pending = device, followers != nil {
       try await Task.sleep(for: .milliseconds(200))
     }
+    if case .up(let driver) = device { return driver }
     return nil
   }
 

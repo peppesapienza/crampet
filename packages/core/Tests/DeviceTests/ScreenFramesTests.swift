@@ -68,12 +68,8 @@ struct ScreenFramesTests {
     let frames = try ScreenFrames(of: driver, rate: 100)
 
     _ = try await frames.take(3)
-    try await Task.sleep(for: .milliseconds(100))
-    let settled = driver.starts.count
-    try await Task.sleep(for: .milliseconds(150))
 
-    #expect(driver.starts.count == settled)
-    #expect(driver.inFlight == 0)
+    try await expectPollingStopped(driver)
   }
 
   @Test func endsWhenTheConsumingTaskIsCancelled() async throws {
@@ -88,11 +84,7 @@ struct ScreenFramesTests {
     consumer.cancel()
     try await consumer.value  // ends without throwing
 
-    try await Task.sleep(for: .milliseconds(100))
-    let settled = driver.starts.count
-    try await Task.sleep(for: .milliseconds(150))
-    #expect(driver.starts.count == settled)
-    #expect(driver.inFlight == 0)
+    try await expectPollingStopped(driver)
   }
 
   @Test func endsWhenTheDriverIsGone() async throws {
@@ -119,6 +111,46 @@ struct ScreenFramesTests {
     #expect(try await frames.take(4).count == 4)
   }
 
+  @Test func endsAtOnceWhenThereIsNoDevice() async throws {
+    let frames = try ScreenFrames { nil }
+
+    #expect(try await frames.take(1).isEmpty)
+  }
+
+  @Test func waitsForTheDeviceToCome() async throws {
+    let driver = FrameDriver(capture: .zero)
+    let arrived = Mutex(false)
+    let frames = try ScreenFrames(rate: 100) {
+      while !arrived.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
+      return driver
+    }
+
+    let taking = Task { try await frames.take(2) }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(driver.starts.isEmpty)
+    arrived.withLock { $0 = true }
+
+    #expect(try await taking.value.count == 2)
+  }
+
+  @Test func aDriverGoneOnPurposeEndsTheStreamWithoutAnError() async throws {
+    let gone = CrampetError(code: .driverUnavailable, message: "Can't reach the driver")
+    let driver = FrameDriver(capture: .milliseconds(2)) { $0 >= 3 ? gone : nil }
+    // The device is asked for again once the driver is gone, and says it has stopped.
+    let asked = Mutex(0)
+    let frames = try ScreenFrames(rate: 50) {
+      asked.withLock { asked in
+        asked += 1
+        return asked == 1 ? driver : nil
+      }
+    }
+
+    var received = 0
+    for try await _ in frames { received += 1 }
+
+    #expect(received == 3)
+  }
+
   @Test(arguments: [(0.0, 0.5), (-1, 0.5), (.infinity, 0.5), (8, 0), (8, 1.5)])
   func refusesARateOrScaleOutOfRange(rate: Double, scale: Double) {
     let error = #expect(throws: CrampetError.self) {
@@ -136,16 +168,13 @@ struct ScreenFramesTests {
   }
 }
 
-extension ScreenFrames {
-  /// The first `count` frames; breaking out of the loop ends the stream.
-  fileprivate func take(_ count: Int) async throws -> [DeviceFrame] {
-    var taken: [DeviceFrame] = []
-    for try await frame in self {
-      taken.append(frame)
-      if taken.count == count { break }
-    }
-    return taken
-  }
+/// Polling has stopped: no request starts later, and none is still running.
+private func expectPollingStopped(_ driver: FrameDriver) async throws {
+  try await Task.sleep(for: .milliseconds(100))
+  let settled = driver.starts.count
+  try await Task.sleep(for: .milliseconds(150))
+  #expect(driver.starts.count == settled)
+  #expect(driver.inFlight == 0)
 }
 
 /// Frame `n` (counting requests from 0) is captured `n` seconds after 1000, and holds `n` in its
@@ -162,6 +191,7 @@ private final class FrameDriver: ScreenOnlyDriver {
   private let delay: @Sendable (Int) -> Duration
   private let failure: @Sendable (Int) -> CrampetError?
 
+  /// Every capture takes `capture`, or `delay(call)` when given; `failing` fails requests.
   init(
     capture: Duration, failing failure: @escaping @Sendable (Int) -> CrampetError? = { _ in nil },
     delay: (@Sendable (Int) -> Duration)? = nil
