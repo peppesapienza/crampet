@@ -15,9 +15,7 @@ private struct FakeServices: ProjectInitializing, RecentProjectListing, Doctorin
 
   func inspect(at root: URL) async throws -> ProjectDescriptor { try descriptor.get() }
 
-  func initProject(at root: URL, scheme: String?, bundleID: String?, device model: String?)
-    async throws -> Project
-  {
+  func initProject(at root: URL, target: AppTarget, device model: String?) async throws -> Project {
     try created.get()
   }
 
@@ -45,14 +43,12 @@ extension Project {
 
 /// A fake that records what `initProject` was asked.
 private actor RecordingInit: ProjectInitializing {
-  private(set) var requests: [String?] = []
+  private(set) var requests: [AppTarget] = []
 
   func inspect(at root: URL) async throws -> ProjectDescriptor { .sample }
 
-  func initProject(at root: URL, scheme: String?, bundleID: String?, device model: String?)
-    async throws -> Project
-  {
-    requests.append(scheme)
+  func initProject(at root: URL, target: AppTarget, device model: String?) async throws -> Project {
+    requests.append(target)
     return .sample
   }
 }
@@ -80,7 +76,7 @@ struct InitProjectModelTests {
 
     let checkout = await model.create()
 
-    #expect(await projects.requests == ["Two"])
+    #expect(await projects.requests == [ProjectDescriptor.sample.targets[1]])
     #expect(checkout == CheckoutReference(.sample))
     #expect(model.phase == .ready)
   }

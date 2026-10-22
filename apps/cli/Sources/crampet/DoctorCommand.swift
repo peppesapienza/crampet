@@ -28,15 +28,13 @@ struct DoctorCommand: AsyncParsableCommand {
     }
     print()
     let verdict =
-      if report.allPassed {
-        "Ready: runs and agents."
-      } else if report.canRun {
-        "Ready for runs; agents (author, healing) need the fixes above."
-      } else {
-        "Not ready: fix the checks above."
+      switch report.verdict {
+      case .ready: "Ready: runs and agents."
+      case .readyForRuns: "Ready for runs; agents (author, healing) need the fixes above."
+      case .notReady: "Not ready: fix the checks above."
       }
     print(report.hasWarnings ? verdict + " Check the warnings (!) above." : verdict)
-    if !report.canRun { throw ExitCode(2) }
+    if report.verdict == .notReady { throw ExitCode(2) }
   }
 }
 

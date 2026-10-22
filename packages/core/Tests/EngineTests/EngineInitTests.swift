@@ -73,6 +73,16 @@ struct EngineInitTests {
     #expect(project.config.targets.ios?.configuration == "Staging")
   }
 
+  @Test func aChosenTargetIsWrittenWithoutInspectingAgain() async throws {
+    // No Xcode project: inspecting would fail with PROJECT_UNSUPPORTED.
+    let root = try TestProjects.folder()
+
+    let project = try await Self.engine().initProject(at: root, target: Self.target)
+
+    #expect(project.config.targets.ios.map(AppTarget.ios) == Self.target)
+    #expect(project.config.device.ios == .init(model: "iPhone Air", runtime: "27.1"))
+  }
+
   @Test func anExistingProjectIsRefusedBeforeInspecting() async throws {
     // No Xcode project: inspecting would fail with PROJECT_UNSUPPORTED instead.
     let root = try TestProjects.project()

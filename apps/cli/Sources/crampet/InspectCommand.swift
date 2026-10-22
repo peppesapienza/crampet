@@ -38,17 +38,3 @@ extension ProjectDescriptor {
     return lines.joined(separator: "\n")
   }
 }
-
-extension ProjectKind {
-  fileprivate var title: String {
-    switch self {
-    case .iosNative: "native iOS app"
-    case .reactNative: "React Native app"
-    case .expo: "Expo app"
-    case .flutter: "Flutter app"
-    case .androidNative: "native Android app"
-    case .web: "web app"
-    case .unknown: "unknown"
-    }
-  }
-}

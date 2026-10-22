@@ -52,12 +52,11 @@ struct DoctorPanel: View {
 
   @ViewBuilder private var verdict: some View {
     if let report = doctor.report {
-      if !report.canRun {
-        StatusBadge("Can't run flows", tone: .fail)
-      } else if !report.allPassed || report.hasWarnings {
-        StatusBadge("Needs a look", tone: .attention)
-      } else {
-        StatusBadge("Ready", tone: .pass)
+      switch report.verdict {
+      case .notReady: StatusBadge("Can't run flows", tone: .fail)
+      case .readyForRuns: StatusBadge("Agents need fixes", tone: .attention)
+      case .ready where report.hasWarnings: StatusBadge("Needs a look", tone: .attention)
+      case .ready: StatusBadge("Ready", tone: .pass)
       }
     }
   }

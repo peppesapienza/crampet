@@ -18,6 +18,18 @@ public struct DoctorReport: Sendable, Hashable {
 
   public var hasWarnings: Bool { checks.contains { $0.status == .warned } }
 
+  /// What the checks add up to, for the front-ends to word.
+  public enum Verdict: Sendable, Hashable {
+    /// Runs and agents work (warnings aside).
+    case ready
+    /// Runs work; the agents (author, healing) need the fixes.
+    case readyForRuns
+    /// Something every run needs failed.
+    case notReady
+  }
+
+  public var verdict: Verdict { allPassed ? .ready : canRun ? .readyForRuns : .notReady }
+
   public struct Check: Sendable, Hashable {
     public enum Item: Sendable, Hashable, CaseIterable {
       /// The selected Xcode, and whether it's new enough.

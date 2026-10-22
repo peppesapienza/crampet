@@ -140,17 +140,3 @@ extension AppTarget {
     }
   }
 }
-
-extension ProjectKind {
-  fileprivate var title: String {
-    switch self {
-    case .iosNative: "Native iOS app"
-    case .reactNative: "React Native app"
-    case .expo: "Expo app"
-    case .flutter: "Flutter app"
-    case .androidNative: "Android app"
-    case .web: "Web app"
-    case .unknown: "No Xcode project"
-    }
-  }
-}

@@ -167,7 +167,8 @@ public actor Engine {                                            // module Cramp
   // A Project is one checkout (root + config as opened); every clone and worktree has the same id (D36).
   public func openProject(at folder: URL) async throws -> Project   // nearest folder holding .crampet, as git finds a repo
   public func initProject(at root: URL, config: ProjectConfig) async throws -> Project  // writes .crampet/crampet.yaml, flows/, .gitignore; config.id is the new UUID (D36)
-  public func initProject(at root: URL, scheme: String?, bundleID: String?, device: String?) async throws -> Project  // `crampet init`: inspects, then a new id, the chosen app, the device pinned (D49)
+  public func initProject(at root: URL, scheme: String?, bundleID: String?, device: String?) async throws -> Project  // `crampet init`: inspects, picks the app, then as below
+  public func initProject(at root: URL, target: AppTarget, device: String?) async throws -> Project  // a new id, the chosen app (one of inspect's), the device pinned (D49); the app's wizard
   public func recentProjects() async -> [KnownProject]   // the app's recent projects: opened ones whose folder still holds .crampet, newest first
   public func inspect(at root: URL) async throws -> ProjectDescriptor
   public func build(_ project: Project, platform: Platform, force: Bool) async throws -> Build  // the config's target, Xcode's incremental build (D47); runs build through it

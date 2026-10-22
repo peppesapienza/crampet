@@ -29,6 +29,17 @@ struct DoctorTests {
     #expect(report[.agentSignIn].summary == "ANTHROPIC_API_KEY works")
   }
 
+  @Test func theVerdictSeparatesRunsFromAgents() async throws {
+    var probe = FakeProbe()
+    #expect(await Doctor(probe: probe).report().verdict == .ready)
+
+    probe.claudeCode = .failure(CrampetError(code: .agentBackendUnavailable, message: "No claude"))
+    #expect(await Doctor(probe: probe).report().verdict == .readyForRuns)
+
+    probe.xcode = .failure(CrampetError(code: .toolchainMissing, message: "No Xcode"))
+    #expect(await Doctor(probe: probe).report().verdict == .notReady)
+  }
+
   @Test func noXcodeSkipsWhatNeedsIt() async throws {
     var probe = FakeProbe()
     probe.xcode = .failure(
