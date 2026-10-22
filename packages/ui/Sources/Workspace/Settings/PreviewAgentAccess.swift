@@ -14,10 +14,10 @@ public struct PreviewAgentAccess: AgentAccess {
       hasStoredKey: false, apiKey: nil, login: .signedIn(method: "claude.ai"))
   }
 
-  public func saveAPIKey(_ key: String) throws {}
-  public func removeAPIKey() throws {}
-  public func setClaudePath(_ path: URL?) throws {}
-  public func signInWithClaude() async throws -> AgentSignIn { await agentSignIn() }
-  public func signOutOfClaude() async throws -> AgentSignIn { await agentSignIn() }
+  public func saveAPIKey(_ key: String) async throws {}
+  public func removeAPIKey() async throws {}
+  public func setClaudePath(_ path: URL?) async throws {}
+  public func signInWithClaude() async throws {}
+  public func signOutOfClaude() async throws {}
   public func testAgentSignIn() async throws {}
 }

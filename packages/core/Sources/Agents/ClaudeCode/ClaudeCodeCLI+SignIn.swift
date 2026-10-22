@@ -13,25 +13,12 @@ extension ClaudeCodeCLI {
   /// - Throws: `TIMEOUT` when the browser sign-in isn't finished after `timeout`;
   ///   `AGENT_BACKEND_UNAVAILABLE` when `claude` can't run or the sign-in fails.
   public func signIn(timeout: Duration = .seconds(600)) async throws -> LoginStatus {
-    try createConfigDirectory()
-    let output: ProcessOutput
     do {
-      output = try await runner.run(
-        command(["auth", "login"]), timeout: timeout, check: false)
+      try await runAuth("login", timeout: timeout, failureHint: signInHint)
     } catch let error as CrampetError where error.code == .timeout {
       throw CrampetError(
         code: .timeout, message: "The sign-in wasn't finished in the browser within \(timeout)",
-        hint: "Try again, or sign in with `\(configuration.loginCommand)` in a terminal")
-    } catch {
-      throw try unavailable(
-        error, "Can't run `claude auth login`", hint: "Install Claude Code, or check it runs")
-    }
-    guard output.succeeded else {
-      throw CrampetError(
-        code: .agentBackendUnavailable,
-        message:
-          "`claude auth login` failed: \((output.stderr.isEmpty ? output.stdout : output.stderr).tailText())",
-        hint: "Try again, or sign in with `\(configuration.loginCommand)` in a terminal")
+        hint: signInHint)
     }
     return try await loginStatus()
   }
@@ -40,29 +27,30 @@ extension ClaudeCodeCLI {
   ///
   /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `claude` can't run or the sign-out fails.
   public func signOut() async throws {
+    try await runAuth("logout", timeout: .seconds(30), failureHint: nil)
+  }
+
+  private var signInHint: String {
+    "Try again, or sign in with `\(configuration.loginCommand)` in a terminal"
+  }
+
+  private func runAuth(_ subcommand: String, timeout: Duration, failureHint: String?) async throws {
     try createConfigDirectory()
     let output: ProcessOutput
     do {
       output = try await runner.run(
-        command(["auth", "logout"]), timeout: .seconds(30), check: false)
+        command(["auth", subcommand]), timeout: timeout, check: false)
+    } catch let error as CrampetError where error.code == .timeout {
+      throw error
     } catch {
       throw try unavailable(
-        error, "Can't run `claude auth logout`", hint: "Install Claude Code, or check it runs")
+        error, "Can't run `claude auth \(subcommand)`",
+        hint: "Install Claude Code, or check it runs")
     }
     guard output.succeeded else {
       throw CrampetError(
-        code: .agentBackendUnavailable,
-        message:
-          "`claude auth logout` failed: \((output.stderr.isEmpty ? output.stdout : output.stderr).tailText())"
-      )
+        code: .agentBackendUnavailable, message: output.failure.message,
+        hint: failureHint)
     }
-  }
-}
-
-extension Data {
-  /// The last `maxLength` bytes as trimmed UTF-8 text, for error messages.
-  fileprivate func tailText(maxLength: Int = 1000) -> String {
-    String(decoding: suffix(maxLength), as: UTF8.self)
-      .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }
