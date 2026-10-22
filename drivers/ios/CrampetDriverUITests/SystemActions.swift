@@ -156,10 +156,20 @@ struct SystemActions {
     XCTestIssues.discardPending()
     let app = try XCUIApplication.foreground(payload.appId)
     let keyboard = app.keyboards.firstMatch
-    guard keyboard.exists, let keyboardFrame = try await settledFrame(of: keyboard, in: app) else {
+    guard let settled = await app.settledKeyboard(within: .seconds(5)) else {
       try XCTestIssues.throwPending()
       return
     }
+    guard settled.onScreen else {
+      throw DriverError(
+        code: .keyboardNotReady,
+        message: "The keyboard stayed minimized at \(Rect(settled.frame)) for 5 s",
+        hint: """
+          A hardware keyboard may be connected: turn off I/O > Keyboard > Connect Hardware \
+          Keyboard in Simulator
+          """)
+    }
+    let keyboardFrame = settled.frame
 
     let accessoryBars = app.toolbars.allElementsBoundByIndex.filter {
       $0.exists && $0.frame.isAccessoryBar(of: keyboardFrame)
@@ -176,33 +186,6 @@ struct SystemActions {
     throw DriverError(
       code: .unsupported, message: "This keyboard has no button that only dismisses it",
       hint: "Tap outside the field, or use the app's own Done button")
-  }
-
-  /// The keyboard's frame once it's entirely on screen and has stopped moving (it slides in for
-  /// about a second on iOS 27); `nil` when it goes. `KEYBOARD_NOT_READY` when it isn't on screen
-  /// after 5 s: minimized, as with a hardware keyboard.
-  private func settledFrame(of keyboard: XCUIElement, in app: XCUIApplication)
-    async throws(DriverError) -> CGRect?
-  {
-    let (screen, deadline) = (app.frame, clock.now + .seconds(5))
-    var previous: CGRect?
-    while keyboard.exists {
-      let frame = keyboard.frame
-      let onScreen = screen.contains(frame)
-      if onScreen, frame == previous || clock.now >= deadline { return frame }
-      if clock.now >= deadline {
-        throw DriverError(
-          code: .keyboardNotReady,
-          message: "The keyboard stayed minimized at \(Rect(frame)) for 5 s",
-          hint: """
-            A hardware keyboard may be connected: turn off I/O > Keyboard > Connect Hardware \
-            Keyboard in Simulator
-            """)
-      }
-      previous = frame
-      try? await Task.sleep(for: .milliseconds(100))
-    }
-    return nil
   }
 
   func screenshot() -> ScreenshotResult {
@@ -252,6 +235,28 @@ extension XCUIElement {
   fileprivate func promptButtonFrame(_ label: String) -> CGRect? {
     guard let snapshot = try? snapshot() else { return nil }
     return snapshot.descendants(ofType: .button).first { $0.label == label }?.frame
+  }
+}
+
+@MainActor
+extension XCUIApplication {
+  /// The keyboard's frame once it's entirely on screen and has stopped moving (it slides in for
+  /// about a second on iOS 27), or where it is after `timeout`: below the screen when minimized, as
+  /// after XCUITest's typing or with a hardware keyboard (D53). `nil` when there's none, or it goes.
+  func settledKeyboard(within timeout: Duration) async -> (frame: CGRect, onScreen: Bool)? {
+    let clock = ContinuousClock()
+    let keyboard = keyboards.firstMatch
+    let (screen, deadline) = (frame, clock.now + timeout)
+    var previous: CGRect?
+    while keyboard.exists {
+      let frame = keyboard.frame
+      let onScreen = screen.contains(frame)
+      if onScreen, frame == previous || clock.now >= deadline { return (frame, true) }
+      if clock.now >= deadline { return (frame, false) }
+      previous = frame
+      try? await Task.sleep(for: .milliseconds(100))
+    }
+    return nil
   }
 }
 

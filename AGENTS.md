@@ -92,8 +92,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - Next step: the rest of milestone **M1**. Work is tracked as GitHub issues, not in the docs: pick from the
   [M1 milestone](https://github.com/peppesapienza/crampet/milestone/1) or the "Ready" column of the
   [project board](https://github.com/users/peppesapienza/projects/3) (`gh issue list --milestone "M1 — Core skeleton, deterministic runner, CLI"`).
-  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: the fixture's ignored Continue tap
-  (#149), commit checks as required checks (#82) and the exit check (#21). M3's screens (#40–#44) can go alongside.
+  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: commit checks as required checks
+  (#82) and the exit check (#21). M3's screens (#40–#44) can go alongside.
 - Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
   issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
   and ADRs.
