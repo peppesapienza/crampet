@@ -11,14 +11,15 @@ struct ClaudeSetup: Sendable {
 
   /// How a run starts `claude`: the settings' path or the one found, with the environment's API key,
   /// else the Keychain's, else the Claude login. The Keychain is read only when the environment has
-  /// no key, so a CI run never asks for it.
+  /// no key, so a CI run never asks for it. A Keychain that can't be read counts as having no key
+  /// (a denied prompt shouldn't stop a Claude login from working); Settings says why.
   func configuration() throws -> ClaudeCodeCLI.Configuration {
     let hasEnvironmentKey =
       ClaudeCodeCLI.Configuration.Authentication(environment: environment)
       != .claudeLogin
     return try ClaudeCodeCLI.Configuration(
       environment: environment, executable: try claudePath(),
-      storedKey: hasEnvironmentKey ? nil : try apiKeys.key())
+      storedKey: hasEnvironmentKey ? nil : (try? apiKeys.key()) ?? nil)
   }
 
   func cli() throws -> ClaudeCodeCLI {
@@ -39,10 +40,21 @@ struct ClaudeSetup: Sendable {
       environment: environment)
   }
 
-  func state() async -> AgentSignIn {
+  func state(reusing previous: AgentSignIn? = nil) async -> AgentSignIn {
     typealias Authentication = ClaudeCodeCLI.Configuration.Authentication
     let path = Result { try claudePath() }
-    let stored = ((try? apiKeys.key()) ?? nil)
+    let claudePath = (try? path.get()) ?? nil
+
+    let stored: String?
+    var keychainProblem: CrampetError?
+    do {
+      stored = try apiKeys.key()
+    } catch {
+      stored = nil
+      keychainProblem =
+        error as? CrampetError
+        ?? CrampetError(code: .storageFailed, message: "\(error)")
+    }
     let apiKey: AgentSignIn.APIKeySource? =
       if Authentication(environment: environment) != .claudeLogin {
         .environment
@@ -52,24 +64,42 @@ struct ClaudeSetup: Sendable {
         nil
       }
 
-    let claude: Result<AgentSignIn.Claude, CrampetError>
-    var login = AgentSignIn.Login.unknown
+    var claude: Result<AgentSignIn.Claude, CrampetError>
+    var login: AgentSignIn.Login
+    if let previous, previous.claudePath == claudePath, case .success = path {
+      (claude, login) = (previous.claude, previous.login)
+    } else {
+      (claude, login) = await probe(path: path)
+    }
+    return AgentSignIn(
+      claudePath: claudePath, claude: claude, hasStoredKey: stored?.isEmpty == false,
+      apiKey: apiKey, login: login, keychainProblem: keychainProblem)
+  }
+
+  /// Runs `claude --version` and `claude auth status` together.
+  private func probe(
+    path: Result<URL?, any Error>
+  ) async -> (Result<AgentSignIn.Claude, CrampetError>, AgentSignIn.Login) {
     do {
       let cli = try loginCLI(path: path.get())
       async let version = try? cli.version()
       async let status = try? cli.loginStatus()
-      claude = .success(.init(executable: cli.configuration.executable, version: await version))
-      if let status = await status {
-        login = status.isLoggedIn ? .signedIn(method: status.method?.rawValue) : .signedOut
-      }
+      let claude = AgentSignIn.Claude(
+        executable: cli.configuration.executable, version: await version)
+      let login: AgentSignIn.Login =
+        if let status = await status {
+          status.isLoggedIn ? .signedIn(method: status.method?.rawValue) : .signedOut
+        } else {
+          .unknown
+        }
+      return (.success(claude), login)
     } catch {
-      claude = .failure(
-        error as? CrampetError
-          ?? CrampetError(code: .agentBackendUnavailable, message: "\(error)"))
+      return (
+        .failure(
+          error as? CrampetError
+            ?? CrampetError(code: .agentBackendUnavailable, message: "\(error)")), .unknown
+      )
     }
-    return AgentSignIn(
-      claudePath: (try? path.get()) ?? nil, claude: claude, hasStoredKey: stored?.isEmpty == false,
-      apiKey: apiKey, login: login)
   }
 
   /// The `claude` the settings name.

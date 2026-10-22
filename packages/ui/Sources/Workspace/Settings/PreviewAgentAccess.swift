@@ -6,7 +6,7 @@ import Foundation
 public struct PreviewAgentAccess: AgentAccess {
   public init() {}
 
-  public func agentSignIn() async -> AgentSignIn {
+  public func agentSignIn(reusing previous: AgentSignIn?) async -> AgentSignIn {
     AgentSignIn(
       claudePath: nil,
       claude: .success(

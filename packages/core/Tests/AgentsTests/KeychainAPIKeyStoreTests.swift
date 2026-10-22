@@ -3,7 +3,9 @@ import Testing
 
 @testable import CrampetAgents
 
-/// The real Keychain, under a service of its own that each test removes.
+/// The real Keychain, under a service of its own that each test removes. Off on CI, whose runners
+/// may have no unlocked login Keychain (a write then fails or waits for a prompt).
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["CI"] == nil, "Needs the login Keychain"))
 struct KeychainAPIKeyStoreTests {
   let store = KeychainAPIKeyStore(service: "dev.crampet.tests.\(UUID().uuidString)")
 

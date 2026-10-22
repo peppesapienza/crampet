@@ -67,6 +67,34 @@ struct AgentSignInModelTests {
     #expect(model.failure == nil)
   }
 
+  @Test func changingTheKeyOrPathLeavesClaudeAlone() async {
+    let access = FakeAgentAccess(.signedInWithClaude)
+    let model = AgentSignInModel(access: access)
+    await model.refresh()
+    model.apiKeyDraft = "sk-ant-test"
+
+    await model.saveAPIKey()
+    await model.removeAPIKey()
+    await model.setClaudePath(nil)
+    await model.signOutOfClaude()
+    await model.signInWithClaude()
+
+    #expect(access.reused == [false, true, true, true, false, false])
+  }
+
+  @Test func theDraftIsForgottenAndNeverPrinted() {
+    let model = AgentSignInModel(access: FakeAgentAccess(.signedOut))
+    model.apiKeyDraft = "sk-ant-secret"
+
+    var dumped = ""
+    dump(model, to: &dumped)
+    #expect(!dumped.contains("sk-ant-secret"))
+    #expect(!"\(model)".contains("sk-ant-secret") && !String(reflecting: model).contains("sk-ant"))
+
+    model.discardDraft()
+    #expect(model.apiKeyDraft.isEmpty)
+  }
+
   @Test func aSignInThatFailsIsReported() async {
     let access = FakeAgentAccess(.signedOut)
     access.signInFailure = CrampetError(code: .timeout, message: "Not finished")
@@ -91,6 +119,8 @@ struct AgentSignInModelTests {
 
     #expect(!model.isSigningIn)
     #expect(model.failure == nil)
+    #expect(access.reused == [false], "read again, outside the cancelled sign-in")
+    #expect(model.state?.login == .signedOut)
   }
 
   @Test func aTestRequestPassesOrSaysWhatToDo() async {
@@ -125,6 +155,7 @@ final class FakeAgentAccess: AgentAccess {
     var signInFailure: CrampetError?
     var signInWaits = false
     var testFailure: CrampetError?
+    var reused: [Bool] = []
   }
 
   private let state: Mutex<State>
@@ -151,9 +182,13 @@ final class FakeAgentAccess: AgentAccess {
     set { state.withLock { $0.testFailure = newValue } }
   }
 
-  func agentSignIn() async -> AgentSignIn {
+  /// What each `agentSignIn(reusing:)` was given: whether an earlier answer.
+  var reused: [Bool] { state.withLock(\.reused) }
+
+  func agentSignIn(reusing previous: AgentSignIn?) async -> AgentSignIn {
     state.withLock { state in
-      AgentSignIn(
+      state.reused.append(previous != nil)
+      return AgentSignIn(
         claudePath: nil,
         claude: .success(
           .init(executable: URL(filePath: "/usr/local/bin/claude"), version: "2.1.289")),

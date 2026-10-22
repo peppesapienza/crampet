@@ -132,6 +132,58 @@ struct EngineAgentsTests {
     #expect(await engine.agentSignIn().login == .signedOut)
   }
 
+  @Test func anEarlierAnswerIsReusedWhileClaudeIsTheSame() async throws {
+    let script = try Self.fakeClaude()
+    let (engine, _) = try await engine(claude: script)
+    let first = await engine.agentSignIn()
+    // The program is gone, so only a reused answer can still know its version.
+    try FileManager.default.removeItem(at: script)
+
+    try await engine.saveAPIKey("sk-ant-test")
+    let second = await engine.agentSignIn(reusing: first)
+    #expect(try second.claude.get().version == "2.1.289")
+    #expect(second.login == first.login)
+    #expect(second.credential == .apiKey(.keychain))
+
+    let fresh = await engine.agentSignIn()
+    guard case .failure = fresh.claude else {
+      Issue.record("asked claude again without reusing")
+      return
+    }
+  }
+
+  @Test func anotherClaudePathIsNotReused() async throws {
+    let (engine, _) = try await engine(claude: try Self.fakeClaude())
+    let first = await engine.agentSignIn()
+    try await engine.setClaudePath(try Self.fakeClaude(signedIn: false))
+    let second = await engine.agentSignIn(reusing: first)
+    #expect(second.login == .signedOut)
+  }
+
+  @Test func aKeychainThatCantBeReadIsReportedAndDoesntStopTheLogin() async throws {
+    let keys = FailingAPIKeyStore()
+    let engine = Engine(
+      configuration: EngineConfiguration(
+        store: try TestProjects.folder().appending(path: "store"),
+        environment: ["PATH": "/bin:/usr/bin"]),
+      adapters: .fake(apiKeys: keys))
+    try await engine.setClaudePath(try Self.fakeClaude())
+
+    let state = await engine.agentSignIn()
+    #expect(state.keychainProblem?.code == .storageFailed)
+    #expect(!state.hasStoredKey)
+    #expect(state.credential == .claudeLogin)
+    #expect(try engine.claudeSetup.configuration().authentication == .claudeLogin)
+  }
+
+  @Test func theKeychainIsntReadWhenTheEnvironmentHasAKey() async throws {
+    let (engine, keys) = try await engine(
+      claude: try Self.fakeClaude(), environment: ["ANTHROPIC_API_KEY": "sk-ant-env"],
+      key: "sk-ant-kc")
+    #expect(try engine.claudeSetup.configuration().authentication == .apiKey("sk-ant-env"))
+    #expect(keys.reads == 0)
+  }
+
   @Test func clearingTheClaudePathNeedsNoClaude() async throws {
     let (engine, _) = try await engine(environment: ["HOME": "/nonexistent"])
     try await engine.setClaudePath(nil)

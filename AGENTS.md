@@ -86,6 +86,11 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
     `RunViewState` and its reducer tests over recorded logs in `packages/ui/Fixtures/sessions/`) and the shell (one
     window per checkout, Welcome, Settings with the appearance, sidebar, inspector, commands). Debug ▸ Open Session
     Log… reopens a session from its event log. The screens are next (#40–#44); listing past sessions is #150.
+  - Settings (#44): agents authenticate with `ANTHROPIC_API_KEY`, else an API key in the Keychain
+    (`KeychainAPIKeyStore`, saved from the app's Settings), else the Claude login in Crampet's config directory
+    (ADR-0012). `Engine.agentSignIn`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `signInWithClaude`,
+    `signOutOfClaude` and `testAgentSignIn` are what the screen calls; the `claude` path lives in `settings.json` in
+    the store (`MachineSettings`). The default device and budgets are not there yet (D38 puts budgets in `crampet.yaml`).
   - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
     an in-app alert ("Delete card?").
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.

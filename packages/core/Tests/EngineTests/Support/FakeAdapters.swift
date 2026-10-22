@@ -1,3 +1,4 @@
+import CrampetAgents
 import CrampetDevice
 import CrampetPrimitives
 import CrampetProjects
@@ -12,7 +13,7 @@ extension Engine.Adapters {
   static func fake(
     simulators: [DeviceInfo] = [], apps: [String: [XcodeApp]] = [:],
     builds: FakeBuildStrategy = FakeBuildStrategy(),
-    apiKeys: MemoryAPIKeyStore = MemoryAPIKeyStore()
+    apiKeys: some APIKeyStore = MemoryAPIKeyStore()
   ) -> Self {
     Self(
       builds: builds, devices: FakeSimulators(devices: simulators), xcode: FakeXcode(apps: apps),

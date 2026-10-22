@@ -39,23 +39,30 @@ public final class AgentSignInModel {
     state.map { $0.credential != .missing } ?? false
   }
 
-  public func refresh() async {
-    state = await access.agentSignIn()
+  /// Reads where things stand. A change that can't affect `claude` or its login (the key, say)
+  /// passes `reusingClaude`, so no process runs for it.
+  public func refresh(reusingClaude: Bool = false) async {
+    state = await access.agentSignIn(reusing: reusingClaude ? state : nil)
+  }
+
+  /// Forgets the typed key, as Settings closes.
+  public func discardDraft() {
+    apiKeyDraft = ""
   }
 
   public func saveAPIKey() async {
-    await perform {
+    await perform(reusingClaude: true) {
       try await access.saveAPIKey(apiKeyDraft)
       apiKeyDraft = ""
     }
   }
 
   public func removeAPIKey() async {
-    await perform { try await access.removeAPIKey() }
+    await perform(reusingClaude: true) { try await access.removeAPIKey() }
   }
 
   public func setClaudePath(_ path: URL?) async {
-    await perform { try await access.setClaudePath(path) }
+    await perform(reusingClaude: true) { try await access.setClaudePath(path) }
   }
 
   public func signOutOfClaude() async {
@@ -67,11 +74,14 @@ public final class AgentSignInModel {
     guard !isSigningIn else { return }
     isSigningIn = true
     defer { isSigningIn = false }
-    // A task of its own so `cancelSignIn()` can stop it: the caller is a button's action.
-    let task = Task { await perform { try await access.signInWithClaude() } }
+    // A task of its own so `cancelSignIn()` can stop it: the caller is a button's action. Only the
+    // sign-in is in it: reading the state again in a cancelled task would fail to run `claude`.
+    let task = Task { await attempt { try await access.signInWithClaude() } }
     signIn = task
     await task.value
     signIn = nil
+    testOutcome = nil
+    await refresh()
   }
 
   public func cancelSignIn() {
@@ -94,14 +104,27 @@ public final class AgentSignInModel {
   }
 
   /// Runs a change to the settings, then reads them again; what was tested no longer applies.
-  private func perform(_ change: () async throws -> Void) async {
+  private func perform(reusingClaude: Bool = false, _ change: () async throws -> Void) async {
+    await attempt(change)
+    testOutcome = nil
+    await refresh(reusingClaude: reusingClaude)
+  }
+
+  private func attempt(_ change: () async throws -> Void) async {
     do {
       try await change()
     } catch is CancellationError {
     } catch {
       failure = CrampetError(wrapping: error)
     }
-    testOutcome = nil
-    await refresh()
   }
+}
+
+// The draft is a secret (AGENTS.md): printing or dumping the model shows neither it nor the state.
+extension AgentSignInModel: CustomStringConvertible, CustomDebugStringConvertible,
+  CustomReflectable
+{
+  public nonisolated var description: String { "AgentSignInModel" }
+  public nonisolated var debugDescription: String { description }
+  public nonisolated var customMirror: Mirror { Mirror(self, children: [:]) }
 }

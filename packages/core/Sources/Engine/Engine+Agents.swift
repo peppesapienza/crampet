@@ -8,11 +8,14 @@ import Foundation
 
 extension Engine {
   /// Where the `claude` CLI is and how it would authenticate, as `doctor` and a run would find it.
-  /// Reads the Keychain and runs `claude` for its version and `auth status`, so it costs no model
-  /// request.
+  /// Reads the settings and the Keychain and runs `claude --version` and `claude auth status` (two
+  /// child processes, together), so it costs no model request.
+  ///
+  /// - Parameter previous: An earlier answer. When `claude` is still the same program, its version
+  ///   and login are taken from it and no process runs: right after the key changed, say.
   @concurrent
-  public nonisolated func agentSignIn() async -> AgentSignIn {
-    await claudeSetup.state()
+  public nonisolated func agentSignIn(reusing previous: AgentSignIn? = nil) async -> AgentSignIn {
+    await claudeSetup.state(reusing: previous)
   }
 
   /// Keeps `key` in the Keychain for agents to authenticate with, unless `ANTHROPIC_API_KEY` is
@@ -45,9 +48,7 @@ extension Engine {
   @concurrent
   public nonisolated func setClaudePath(_ path: URL?) async throws {
     if let path { _ = try ClaudeCodeCLI.Configuration(environment: environment, executable: path) }
-    var settings = try MachineSettings(at: configuration.settings)
-    settings.claudePath = path?.path
-    try settings.write(to: configuration.settings)
+    try MachineSettings.update(at: configuration.settings) { $0.claudePath = path?.path }
   }
 
   /// Signs in to Claude Code with the user's Claude account, in Crampet's config directory: Claude

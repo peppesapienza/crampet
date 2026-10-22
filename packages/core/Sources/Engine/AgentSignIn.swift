@@ -45,16 +45,20 @@ public struct AgentSignIn: Sendable, Hashable {
   /// The key a run would use.
   public let apiKey: APIKeySource?
   public let login: Login
+  /// Why the Keychain couldn't be read (locked, or access denied), if it couldn't: a key may be
+  /// saved that this doesn't see.
+  public let keychainProblem: CrampetError?
 
   public init(
     claudePath: URL?, claude: Result<Claude, CrampetError>, hasStoredKey: Bool,
-    apiKey: APIKeySource?, login: Login
+    apiKey: APIKeySource?, login: Login, keychainProblem: CrampetError? = nil
   ) {
     self.claudePath = claudePath
     self.claude = claude
     self.hasStoredKey = hasStoredKey
     self.apiKey = apiKey
     self.login = login
+    self.keychainProblem = keychainProblem
   }
 
   public var credential: Credential {
