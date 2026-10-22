@@ -33,19 +33,19 @@ struct EngineAgentsTests {
 
   func engine(
     claude: URL? = nil, environment: [String: String] = [:], key: String? = nil
-  ) throws -> (Engine, MemoryAPIKeyStore) {
+  ) async throws -> (Engine, MemoryAPIKeyStore) {
     let keys = MemoryAPIKeyStore(key)
     let engine = Engine(
       configuration: EngineConfiguration(
         store: try TestProjects.folder().appending(path: "store"),
         environment: ["PATH": "/bin:/usr/bin"].merging(environment) { $1 }),
       adapters: .fake(apiKeys: keys))
-    if let claude { try engine.setClaudePath(claude) }
+    if let claude { try await engine.setClaudePath(claude) }
     return (engine, keys)
   }
 
   @Test func aLoginAloneIsWhatAgentsUse() async throws {
-    let (engine, _) = try engine(claude: try Self.fakeClaude())
+    let (engine, _) = try await engine(claude: try Self.fakeClaude())
     let state = await engine.agentSignIn()
     #expect(state.login == .signedIn(method: "claude.ai"))
     #expect(state.apiKey == nil && !state.hasStoredKey)
@@ -56,22 +56,22 @@ struct EngineAgentsTests {
   }
 
   @Test func theKeychainsKeyComesBeforeTheLogin() async throws {
-    let (engine, keys) = try engine(claude: try Self.fakeClaude())
-    try engine.saveAPIKey("  sk-ant-test\n")
+    let (engine, keys) = try await engine(claude: try Self.fakeClaude())
+    try await engine.saveAPIKey("  sk-ant-test\n")
     #expect(try keys.key() == "sk-ant-test")
     var state = await engine.agentSignIn()
     #expect(state.credential == .apiKey(.keychain))
     #expect(state.hasStoredKey)
     #expect(state.login == .signedIn(method: "claude.ai"), "kept, to go back to")
 
-    try engine.removeAPIKey()
+    try await engine.removeAPIKey()
     state = await engine.agentSignIn()
     #expect(state.credential == .claudeLogin)
     #expect(!state.hasStoredKey)
   }
 
   @Test func theEnvironmentsKeyComesBeforeTheKeychains() async throws {
-    let (engine, _) = try engine(
+    let (engine, _) = try await engine(
       claude: try Self.fakeClaude(signedIn: false),
       environment: ["ANTHROPIC_API_KEY": "sk-ant-env"], key: "sk-ant-kc")
     let state = await engine.agentSignIn()
@@ -81,38 +81,38 @@ struct EngineAgentsTests {
   }
 
   @Test func neitherAKeyNorALoginMeansNoCredential() async throws {
-    let (engine, _) = try engine(claude: try Self.fakeClaude(signedIn: false))
-    #expect(await engine.agentSignIn().credential == .none)
+    let (engine, _) = try await engine(claude: try Self.fakeClaude(signedIn: false))
+    #expect(await engine.agentSignIn().credential == .missing)
   }
 
-  @Test func anEmptyKeyIsRefused() throws {
-    let (engine, keys) = try engine()
-    let error = #expect(throws: CrampetError.self) { try engine.saveAPIKey(" \n") }
+  @Test func anEmptyKeyIsRefused() async throws {
+    let (engine, keys) = try await engine()
+    let error = await #expect(throws: CrampetError.self) { try await engine.saveAPIKey(" \n") }
     #expect(error?.code == .invalidArguments)
     #expect(try keys.key() == nil)
   }
 
   @Test func aClaudePathIsKeptUntilCleared() async throws {
-    let (engine, _) = try engine()
+    let (engine, _) = try await engine()
     let script = try Self.fakeClaude()
-    try engine.setClaudePath(script)
+    try await engine.setClaudePath(script)
     #expect(await engine.agentSignIn().claudePath == script)
-    try engine.setClaudePath(nil)
+    try await engine.setClaudePath(nil)
     #expect(await engine.agentSignIn().claudePath == nil)
   }
 
-  @Test func aClaudePathThatIsntAProgramIsRefused() throws {
-    let (engine, _) = try engine()
-    let error = #expect(throws: CrampetError.self) {
-      try engine.setClaudePath(URL(filePath: "/nowhere/claude"))
+  @Test func aClaudePathThatIsntAProgramIsRefused() async throws {
+    let (engine, _) = try await engine()
+    let error = await #expect(throws: CrampetError.self) {
+      try await engine.setClaudePath(URL(filePath: "/nowhere/claude"))
     }
-    #expect(error?.code == .invalidArguments)
+    #expect(error?.code == .agentBackendUnavailable)
     #expect(error?.message == "/nowhere/claude isn't a program")
   }
 
   @Test func aClaudePathThatWentAwayIsReported() async throws {
     let script = try Self.fakeClaude()
-    let (engine, _) = try engine(claude: script)
+    let (engine, _) = try await engine(claude: script)
     try FileManager.default.removeItem(at: script)
     let state = await engine.agentSignIn()
     guard case .failure(let error) = state.claude else {
@@ -125,13 +125,20 @@ struct EngineAgentsTests {
   }
 
   @Test func signingInAndOutChangesTheLogin() async throws {
-    let (engine, _) = try engine(claude: try Self.fakeClaude(signedIn: false))
-    #expect(try await engine.signInWithClaude().login == .signedIn(method: "claude.ai"))
-    #expect(try await engine.signOutOfClaude().login == .signedOut)
+    let (engine, _) = try await engine(claude: try Self.fakeClaude(signedIn: false))
+    try await engine.signInWithClaude()
+    #expect(await engine.agentSignIn().login == .signedIn(method: "claude.ai"))
+    try await engine.signOutOfClaude()
+    #expect(await engine.agentSignIn().login == .signedOut)
+  }
+
+  @Test func clearingTheClaudePathNeedsNoClaude() async throws {
+    let (engine, _) = try await engine(environment: ["HOME": "/nonexistent"])
+    try await engine.setClaudePath(nil)
   }
 
   @Test func settingsThatCantBeReadAreReported() async throws {
-    let (engine, _) = try engine()
+    let (engine, _) = try await engine()
     let file = engine.configuration.store.appending(path: "settings.json")
     try FileManager.default.createDirectory(
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

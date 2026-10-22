@@ -58,7 +58,7 @@ struct AgentSignInModelTests {
   @Test func signingInShowsTheNewLogin() async {
     let model = AgentSignInModel(access: FakeAgentAccess(.signedOut))
     await model.refresh()
-    #expect(model.state?.credential == AgentSignIn.Credential.none)
+    #expect(model.state?.credential == .missing)
 
     await model.signInWithClaude()
 
@@ -91,7 +91,6 @@ struct AgentSignInModelTests {
 
     #expect(!model.isSigningIn)
     #expect(model.failure == nil)
-    #expect(model.state == nil)
   }
 
   @Test func aTestRequestPassesOrSaysWhatToDo() async {
@@ -163,7 +162,7 @@ final class FakeAgentAccess: AgentAccess {
     }
   }
 
-  func saveAPIKey(_ key: String) throws {
+  func saveAPIKey(_ key: String) async throws {
     try state.withLock { state in
       if let failure = state.saveFailure { throw failure }
       state.saved.append(key)
@@ -171,19 +170,17 @@ final class FakeAgentAccess: AgentAccess {
     }
   }
 
-  func removeAPIKey() throws { state.withLock { $0.key = nil } }
-  func setClaudePath(_ path: URL?) throws {}
+  func removeAPIKey() async throws { state.withLock { $0.key = nil } }
+  func setClaudePath(_ path: URL?) async throws {}
 
-  func signInWithClaude() async throws -> AgentSignIn {
+  func signInWithClaude() async throws {
     if let failure = signInFailure { throw failure }
     if signInWaits { try await Task.sleep(for: .seconds(60)) }
     state.withLock { $0.login = .signedInWithClaude }
-    return await agentSignIn()
   }
 
-  func signOutOfClaude() async throws -> AgentSignIn {
+  func signOutOfClaude() async throws {
     state.withLock { $0.login = .signedOut }
-    return await agentSignIn()
   }
 
   func testAgentSignIn() async throws {

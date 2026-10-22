@@ -35,7 +35,7 @@ struct ClaudeCodeSignInTests {
     let cli = cli(claude)
     let error = await #expect(throws: CrampetError.self) { try await cli.signIn() }
     #expect(error?.code == .agentBackendUnavailable)
-    #expect(error?.message == "`claude auth login` failed: login failed")
+    #expect(error?.message == "`claude auth login` exited with status 1: login failed")
     #expect(error?.hint?.contains(cli.configuration.loginCommand) == true)
     #expect(claude.commands.count == 1, "no status after a failed sign-in")
   }
@@ -50,6 +50,6 @@ struct ClaudeCodeSignInTests {
     let claude = FakeClaude(lines: [], signInExitCode: 1)
     let cli = cli(claude)
     let error = await #expect(throws: CrampetError.self) { try await cli.signOut() }
-    #expect(error?.message == "`claude auth logout` failed: login failed")
+    #expect(error?.message == "`claude auth logout` exited with status 1: login failed")
   }
 }

@@ -166,11 +166,11 @@ public actor Engine {                                            // module Cramp
   public nonisolated func doctor() async -> DoctorReport           // checks this Mac, not a project; see §4 `doctor`
   // How agents authenticate (ADR-0012; 06 Auth): the Settings screen's use cases. No value holds the key or the token.
   public nonisolated func agentSignIn() async -> AgentSignIn       // claude's path and version, the key in use, `claude auth status`; no model request
-  public nonisolated func saveAPIKey(_ key: String) throws         // the Keychain; the environment's ANTHROPIC_API_KEY still comes first
-  public nonisolated func removeAPIKey() throws
-  public nonisolated func setClaudePath(_ path: URL?) throws       // settings.json in the store; nil finds `claude` on PATH again
-  public nonisolated func signInWithClaude() async throws -> AgentSignIn   // `claude auth login`: opens the browser, returns when done; cancel by cancelling the task
-  public nonisolated func signOutOfClaude() async throws -> AgentSignIn
+  public nonisolated func saveAPIKey(_ key: String) async throws   // the Keychain; the environment's ANTHROPIC_API_KEY still comes first
+  public nonisolated func removeAPIKey() async throws
+  public nonisolated func setClaudePath(_ path: URL?) async throws // settings.json in the store; nil finds `claude` on PATH again
+  public nonisolated func signInWithClaude() async throws         // `claude auth login`: opens the browser, returns when done; cancel by cancelling the task
+  public nonisolated func signOutOfClaude() async throws
   public nonisolated func testAgentSignIn() async throws           // one real request with what a run would use
 
   // Projects (D45): opening is cheap (reads crampet.yaml, records the root in the index); inspecting runs xcodebuild.

@@ -36,7 +36,7 @@ public final class AgentSignInModel {
 
   /// Whether there's something for a test request to authenticate with.
   public var canTest: Bool {
-    state.map { $0.credential != .none } ?? false
+    state.map { $0.credential != .missing } ?? false
   }
 
   public func refresh() async {
@@ -45,17 +45,21 @@ public final class AgentSignInModel {
 
   public func saveAPIKey() async {
     await perform {
-      try access.saveAPIKey(apiKeyDraft)
+      try await access.saveAPIKey(apiKeyDraft)
       apiKeyDraft = ""
     }
   }
 
   public func removeAPIKey() async {
-    await perform { try access.removeAPIKey() }
+    await perform { try await access.removeAPIKey() }
   }
 
   public func setClaudePath(_ path: URL?) async {
-    await perform { try access.setClaudePath(path) }
+    await perform { try await access.setClaudePath(path) }
+  }
+
+  public func signOutOfClaude() async {
+    await perform { try await access.signOutOfClaude() }
   }
 
   /// Opens Claude Code's browser sign-in and waits for it; `cancelSignIn()` stops waiting.
@@ -64,16 +68,7 @@ public final class AgentSignInModel {
     isSigningIn = true
     defer { isSigningIn = false }
     // A task of its own so `cancelSignIn()` can stop it: the caller is a button's action.
-    let task = Task { [access] in
-      do {
-        state = try await access.signInWithClaude()
-        testOutcome = nil
-      } catch is CancellationError {
-      } catch {
-        failure = CrampetError(wrapping: error)
-        await refresh()
-      }
-    }
+    let task = Task { await perform { try await access.signInWithClaude() } }
     signIn = task
     await task.value
     signIn = nil
@@ -81,15 +76,6 @@ public final class AgentSignInModel {
 
   public func cancelSignIn() {
     signIn?.cancel()
-  }
-
-  public func signOutOfClaude() async {
-    do {
-      state = try await access.signOutOfClaude()
-      testOutcome = nil
-    } catch {
-      failure = CrampetError(wrapping: error)
-    }
   }
 
   /// Sends one real request with what agents would use.
@@ -108,9 +94,10 @@ public final class AgentSignInModel {
   }
 
   /// Runs a change to the settings, then reads them again; what was tested no longer applies.
-  private func perform(_ change: () throws -> Void) async {
+  private func perform(_ change: () async throws -> Void) async {
     do {
-      try change()
+      try await change()
+    } catch is CancellationError {
     } catch {
       failure = CrampetError(wrapping: error)
     }

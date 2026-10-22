@@ -45,7 +45,7 @@ struct AgentSignInSection: View {
     case .apiKey(.keychain): StatusBadge("API key (Keychain)", tone: .pass)
     case .apiKey(.environment): StatusBadge("API key (ANTHROPIC_API_KEY)", tone: .pass)
     case .claudeLogin: StatusBadge("Claude account", tone: .pass)
-    case .some(.none): StatusBadge("Not signed in", tone: .attention)
+    case .some(.missing): StatusBadge("Not signed in", tone: .attention)
     case nil: ProgressView().controlSize(.small)
     }
   }
@@ -64,10 +64,10 @@ struct AgentSignInSection: View {
           case .signedIn(let method):
             Text(method.map { "Signed in (\($0))" } ?? "Signed in")
               .foregroundStyle(.inkMuted)
-            Button("Sign Out") { Task { await model.signOutOfClaude() } }
+            Button("Sign Out") { run { await model.signOutOfClaude() } }
               .buttonStyle(.crampet(.secondary))
           case .signedOut:
-            Button("Sign in with Claude…") { Task { await model.signInWithClaude() } }
+            Button("Sign in with Claude…") { run { await model.signInWithClaude() } }
               .buttonStyle(.crampet(.secondary))
           case .unknown, nil:
             Text("Needs Claude Code")
@@ -86,7 +86,7 @@ struct AgentSignInSection: View {
           HStack(spacing: Space.sm) {
             Text("Saved in the Keychain")
               .foregroundStyle(.inkMuted)
-            Button("Remove") { Task { await model.removeAPIKey() } }
+            Button("Remove") { run { await model.removeAPIKey() } }
               .buttonStyle(.crampet(.secondary))
               .controlSize(.small)
           }
@@ -94,8 +94,8 @@ struct AgentSignInSection: View {
           HStack(spacing: Space.sm) {
             SecureField("sk-ant-…", text: $model.apiKeyDraft)
               .textFieldStyle(.crampet)
-              .onSubmit { Task { await model.saveAPIKey() } }
-            Button("Save") { Task { await model.saveAPIKey() } }
+              .onSubmit { run { await model.saveAPIKey() } }
+            Button("Save") { run { await model.saveAPIKey() } }
               .buttonStyle(.crampet(.secondary))
               .controlSize(.small)
               .disabled(!model.canSaveAPIKey)
@@ -115,7 +115,7 @@ struct AgentSignInSection: View {
       VStack(alignment: .trailing, spacing: Space.xs) {
         HStack(spacing: Space.sm) {
           if model.isTesting { ProgressView().controlSize(.small) }
-          Button("Send a Test Request") { Task { await model.test() } }
+          Button("Send a Test Request") { run { await model.test() } }
             .buttonStyle(.crampet(.secondary))
             .controlSize(.small)
             .disabled(model.isTesting || !model.canTest)
@@ -177,7 +177,7 @@ struct AgentSignInSection: View {
           Button("Choose…", action: chooseClaude)
             .buttonStyle(.crampet(.secondary))
           if state.claudePath != nil {
-            Button("Use PATH") { Task { await model.setClaudePath(nil) } }
+            Button("Use PATH") { run { await model.setClaudePath(nil) } }
               .buttonStyle(.crampet(.ghost))
           }
         }
@@ -194,7 +194,13 @@ struct AgentSignInSection: View {
     panel.message = "Choose the claude executable, usually ~/.local/bin/claude."
     panel.prompt = "Choose"
     guard panel.runModal() == .OK, let path = panel.url else { return }
-    Task { await model.setClaudePath(path) }
+    run { await model.setClaudePath(path) }
+  }
+
+  // A button's action is synchronous, and the model's actions are async. The model owns the work,
+  // so nothing here needs to outlive the view or be cancelled with it.
+  private func run(_ action: @escaping () async -> Void) {
+    Task { await action() }
   }
 
   private var isShowingFailure: Binding<Bool> {
