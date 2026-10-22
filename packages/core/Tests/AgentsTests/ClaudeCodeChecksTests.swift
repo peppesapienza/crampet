@@ -95,7 +95,7 @@ final class ClaudeCodeChecksTests {
     let error = await #expect(throws: CrampetError.self) {
       try await self.cli(claude, authentication: .apiKey("sk-bad")).checkAuthentication()
     }
-    #expect(error?.hint?.hasPrefix("Check ANTHROPIC_API_KEY") == true)
+    #expect(error?.hint?.hasPrefix("Check the API key") == true)
   }
 
   @Test func aRequestThatHangsTimesOutAndIsInterrupted() async throws {

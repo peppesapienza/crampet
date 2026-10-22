@@ -1,12 +1,15 @@
 import CrampetWorkspace
 import SwiftUI
 
-/// The `Settings` scene. Claude sign-in, the `claude` path, the default device and budgets join
-/// the appearance later (docs/09-macos-app.md, Scenes).
+/// The `Settings` scene: the appearance, how agents authenticate and where `claude` is. The
+/// default device and budgets join them (docs/09-macos-app.md, Scenes).
 public struct SettingsView: View {
   @AppStorage(Appearance.storageKey) private var appearance = Appearance.standard
+  @State private var agents: AgentSignInModel
 
-  public init() {}
+  public init(agents: some AgentAccess) {
+    _agents = State(initialValue: AgentSignInModel(access: agents))
+  }
 
   public var body: some View {
     Form {
@@ -16,13 +19,15 @@ public struct SettingsView: View {
         }
       }
       .pickerStyle(.segmented)
+
+      AgentSignInSection(model: agents)
     }
     .formStyle(.grouped)
-    .frame(width: 460)
+    .frame(width: 560)
     .fixedSize(horizontal: false, vertical: true)
   }
 }
 
 #Preview {
-  SettingsView()
+  SettingsView(agents: PreviewAgentAccess())
 }

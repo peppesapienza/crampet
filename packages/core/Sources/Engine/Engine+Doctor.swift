@@ -20,7 +20,7 @@ extension Engine {
 
   /// The real tools, with the environment and the driver cache runs use (`Adapters.live`).
   nonisolated var hostProbe: HostProbe {
-    HostProbe(environment: environment, driverCache: configuration.driverCache)
+    HostProbe(environment: environment, driverCache: configuration.driverCache, claude: claudeSetup)
   }
 }
 
@@ -197,7 +197,7 @@ struct Doctor: Sendable {
         directory works
         """
       } else {
-        "ANTHROPIC_API_KEY works"
+        "The Anthropic API key works"
       }
     return [installed, .init(item: .agentSignIn, status: .passed, summary: summary)]
   }
@@ -235,11 +235,12 @@ extension DriverBuild.Sources {
 
 /// The real tools, through their adapters.
 struct HostProbe: DoctorProbe {
-  /// The process environment: where `claude` is (`PATH`), the API key and
-  /// `CRAMPET_DRIVER_SOURCES`.
+  /// The process environment: `PATH`, the API key and `CRAMPET_DRIVER_SOURCES`.
   let environment: [String: String]
   /// The cache runs build into, so a build here is one they find.
   let driverCache: URL
+  /// Where `claude` is and how it authenticates: the settings' path and the Keychain's key count.
+  let claude: ClaudeSetup
 
   func xcode() async throws -> Xcode {
     try await Xcode.current()
@@ -263,16 +264,12 @@ struct HostProbe: DoctorProbe {
   }
 
   func claudeCode() async throws -> ClaudeCodeInstall {
-    let configuration = try ClaudeCodeCLI.Configuration(environment: environment)
-    let version = try await ClaudeCodeCLI(configuration: configuration, environment: environment)
-      .version()
-    return ClaudeCodeInstall(executable: configuration.executable, version: version)
+    let cli = try claude.cli()
+    return ClaudeCodeInstall(
+      executable: cli.configuration.executable, version: try await cli.version())
   }
 
   func checkSignIn() async throws -> ClaudeCodeCLI.LoginStatus? {
-    try await ClaudeCodeCLI(
-      configuration: ClaudeCodeCLI.Configuration(environment: environment),
-      environment: environment
-    ).checkAuthentication()
+    try await claude.cli().checkAuthentication()
   }
 }

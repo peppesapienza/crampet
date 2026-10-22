@@ -127,8 +127,14 @@ claude --bare -p "<role input rendered from template>" \
   `CLAUDE_CONFIG_DIR=<Crampet's dir> claude auth login` (Anthropic's flow; Claude Code keeps the token in its own
   Keychain entry, and Crampet never sees it). `--bare` never reads OAuth, so those turns drop it and rely on Crampet's
   `CLAUDE_CONFIG_DIR`, `--strict-mcp-config` and `--tools ""` for isolation. `ClaudeCodeCLI.loginStatus()` reads
-  `claude auth status`. A run uses `.apiKey` when `ANTHROPIC_API_KEY` is set, else `.claudeLogin`
-(`ClaudeCodeCLI.Configuration(environment:)`, which also finds `claude`). `ClaudeCodeCLI.checkAuthentication()` sends one real, minimal request with it, for
+  `claude auth status`. A run uses `.apiKey` when `ANTHROPIC_API_KEY` is set, else when the Keychain holds a key (saved
+from the app's Settings: `KeychainAPIKeyStore`, a generic password, `dev.crampet.anthropic-api-key`), else `.claudeLogin`
+(`ClaudeCodeCLI.Configuration(environment:executable:storedKey:)`, which also finds `claude`, or uses the path in
+`settings.json` that Settings sets). The app signs in by running `claude auth login` for Crampet's directory
+(`ClaudeCodeCLI.signIn()`, which opens the browser and waits) and out with `claude auth logout`; `Engine` exposes these
+with the key and path as `agentSignIn`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `signInWithClaude`,
+`signOutOfClaude` and `testAgentSignIn`, and none of its values holds the key. The `crampet` CLI reads the Keychain
+through the same `Engine`, so macOS asks before it first does (the app made the item). `ClaudeCodeCLI.checkAuthentication()` sends one real, minimal request with it, for
 `doctor` ([08 §4](08-interfaces.md#4-cli-crampet)), and says what to do when it fails: sign in again, or check the
 key. Crampet never offers its own Claude sign-in or stores Claude tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.

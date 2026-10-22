@@ -26,7 +26,7 @@ struct DoctorTests {
         """)
     #expect(report[.driver].summary == "Built for this Xcode (cached)")
     #expect(report[.claudeCode].summary == "2.1.289 at /usr/local/bin/claude")
-    #expect(report[.agentSignIn].summary == "ANTHROPIC_API_KEY works")
+    #expect(report[.agentSignIn].summary == "The Anthropic API key works")
   }
 
   @Test func theVerdictSeparatesRunsFromAgents() async throws {

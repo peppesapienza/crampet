@@ -28,6 +28,8 @@ public struct EngineConfiguration: Sendable {
   }
 
   var index: URL { store.appending(path: "crampet.sqlite") }
+  /// This machine's `MachineSettings`.
+  var settings: URL { store.appending(path: "settings.json") }
   /// The CrampetDriver build cache that runs and `doctor` share (D55).
   var driverCache: URL { store.appending(path: "driver", directoryHint: .isDirectory) }
 }

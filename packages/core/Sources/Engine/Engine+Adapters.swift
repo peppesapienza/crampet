@@ -1,3 +1,4 @@
+import CrampetAgents
 import CrampetDevice
 import CrampetDeviceIOS
 import CrampetProjects
@@ -12,15 +13,17 @@ extension Engine {
     let devices: any DeviceLifecycle
     let xcode: any XcodeProjectReader
     let drivers: any DriverLauncher
+    let apiKeys: any APIKeyStore
 
     init(
       builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader,
-      drivers: some DriverLauncher
+      drivers: some DriverLauncher, apiKeys: some APIKeyStore
     ) {
       self.builds = builds
       self.devices = devices
       self.xcode = xcode
       self.drivers = drivers
+      self.apiKeys = apiKeys
     }
 
     /// The iOS adapters, building into the configuration's store so a test's store keeps its
@@ -31,7 +34,8 @@ extension Engine {
           buildsRoot: configuration.store.appending(path: "builds", directoryHint: .isDirectory)),
         devices: SimctlLifecycle(), xcode: XcodebuildProjectReader(),
         drivers: XCUITestDriverLauncher(
-          cacheRoot: configuration.driverCache, environment: configuration.environment))
+          cacheRoot: configuration.driverCache, environment: configuration.environment),
+        apiKeys: KeychainAPIKeyStore())
     }
   }
 }
