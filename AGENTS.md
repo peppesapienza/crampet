@@ -25,7 +25,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   D51). `Authoring` has the session's state machine and plan; the agent roles that drive it are M2's issues.
 - **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs), the shell
   and Settings, where agents sign in (an API key in the Keychain or the Claude login, ADR-0012; #44). The other
-  screens are #40–#43. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142).
+  screens are #40–#43. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142), and
+  `Engine.sessions(of:)` lists a project's sessions, which `events` follows past or live (#150).
 - **Fixture:** `fixtures/sample-ios-app` with hand-written flows in `.crampet/flows/` that use every M1 action;
   `FixtureFlowsE2ETests` and `EngineRunE2ETests` run them on a simulator.
 - **CI:** `ci.yml` and `commits.yml` run by hand only (the macOS runner's credits ran out), so run the checks under

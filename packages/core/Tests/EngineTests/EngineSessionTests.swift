@@ -1,0 +1,79 @@
+import CrampetDevice
+import CrampetDeviceTestSupport
+import CrampetPrimitives
+import Foundation
+import Testing
+
+@testable import CrampetEngine
+
+/// Past sessions: the project's list from the index, and following one by id from its folder,
+/// as an engine that didn't run it (a relaunched app) does.
+struct EngineSessionTests {
+  @Test func listsTheProjectsSessionsNewestFirst() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let first = try await engine.startRun(
+      project, RunRequest(flows: ["a.home"], device: FakeLifecycle.id))
+    _ = try await EngineRunTests.collect(engine.events(first.session))
+    let second = try await engine.startRun(
+      project, RunRequest(flows: ["c.missing"], device: FakeLifecycle.id))
+    let logged = try await EngineRunTests.collect(engine.events(second.session))
+
+    let sessions = try await engine.sessions(of: project)
+
+    #expect(sessions.map(\.id) == [second.session, first.session])
+    #expect(sessions.map(\.run) == [second.run, first.run])
+    #expect(sessions.allSatisfy { $0.kind == .run && $0.state == .completed })
+    let started = logged.first { entry in
+      if case .runStarted = entry.event { true } else { false }
+    }
+    #expect(sessions[0].startedAt == started?.at)
+    #expect(sessions[0].endedAt == logged.last?.at)
+    #expect(try await engine.sessions(of: project, limit: 1).map(\.id) == [second.session])
+  }
+
+  @Test func aProjectWithoutRunsHasNoSessions() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+
+    #expect(try await engine.sessions(of: project).isEmpty)
+  }
+
+  @Test func aPastSessionIsFollowedFromItsFolderByAnotherEngine() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    let all = try await EngineRunTests.collect(engine.events(handle.session))
+    let relaunched = try TestProjects.engine(store: engine.configuration.store)
+
+    let replayed = try await EngineRunTests.collect(relaunched.events(handle.session))
+    let rest = try await EngineRunTests.collect(relaunched.events(handle.session, from: 4))
+
+    #expect(replayed == all)
+    #expect(rest == Array(all.dropFirst(3)))
+    #expect(try await relaunched.sessions(of: project).map(\.id) == [handle.session])
+  }
+
+  @Test func aSessionTheIndexDoesntKnowHasNoEvents() async throws {
+    let engine = try TestProjects.engine()
+
+    let error = await #expect(throws: CrampetError.self) {
+      try await EngineRunTests.collect(engine.events(SessionID()))
+    }
+
+    #expect(error?.code == .invalidArguments)
+  }
+
+  @Test func aSessionWhoseFolderIsGoneFailsToBeRead() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    _ = try await EngineRunTests.collect(engine.events(handle.session))
+    let relaunched = try TestProjects.engine(store: engine.configuration.store)
+    try FileManager.default.removeItem(at: handle.folder.url)
+
+    let error = await #expect(throws: CrampetError.self) {
+      try await EngineRunTests.collect(relaunched.events(handle.session))
+    }
+
+    #expect(error?.code == .storageFailed)
+  }
+}

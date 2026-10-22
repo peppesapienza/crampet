@@ -193,7 +193,8 @@ public actor Engine {                                            // module Cramp
   public func cancel(_ session: SessionID) async                  // returns once the session has ended: driver stopped, `cancelled` logged
   public func screenFrames(of session: SessionID, rate: Double = 8, scale: Double = 0.5) throws -> ScreenFrames  // the live mirror (D62): AsyncSequence of DeviceFrame
 
-  public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51)
+  public func sessions(of: Project, limit: Int = 100) async throws -> [SessionSummary]  // newest first, from the index; running or ended (#150)
+  public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51); a past session from its folder in the store
   public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws -> [SessionEntry]  // a session on disk: past, another engine's, copied
   // RunProgress: the fold of a run session's entries that `crampet run` prints and the app shows (apply(_:), flows, outcome)
   public func proposals(_ id: ProjectID) async throws -> [HealProposal]   // history: every checkout's, by identity
@@ -228,6 +229,15 @@ public struct RunHandle {
   let folder: SessionFiles               // events.ndjson, artifacts/ (Engine's own value: ADR-0015)
   let flows: [FlowID]                    // what it runs, in order
   let skipped: [FlowLibrary.Restriction] // picked, but can't run in the environment (D41)
+}
+
+public struct SessionSummary {           // what the index knows of a session, without reading its log
+  let id: SessionID
+  let kind: Kind                         // .run for now
+  let state: SessionState                // an indexed run that is still running is `executing`
+  let startedAt: Date                    // `runStarted`'s time
+  let endedAt: Date?                     // nil while it runs
+  let run: RunID?
 }
 
 public typealias SessionEntry = EventLog<SessionEvent>.Entry   // seq, at, event (D42)
@@ -291,9 +301,12 @@ returns while the session goes on by itself:
    shutdown request and grace period (`RunningProcess.stopEscalating`).
 
 `events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
-session has, its index rows written, so a caller can read the results as soon as it ends. It covers the sessions
-this engine started; another session's id ends the stream with `INVALID_ARGS` (a past run is found through the
-index, once something needs it). `cancel` stops the work and returns when the session has ended `cancelled`: the
+session has, its index rows written, so a caller can read the results as soon as it ends. A session this engine
+started is followed live. Any other is a past session: the index finds its run, and the stream serves the log from
+the session's folder in the store, then ends. A session in neither ends the stream with `INVALID_ARGS`, and so does
+the app's `SessionReplay` for an id it has no folder for. A run is indexed from `runStarted`, so `sessions(of:)`
+lists neither a session that failed before its device was ready nor one run with `--artifacts-dir` (a folder
+outside the store; `recordedEvents(inSession:)` reads that). `cancel` stops the work and returns when the session has ended `cancelled`: the
 flow that was running has no result, those before it keep theirs.
 
 **Device frames (D62).** `screenFrames(of:rate:scale:)` is how the app follows a session's device: an

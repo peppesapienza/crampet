@@ -106,6 +106,7 @@ struct RunRecord: IndexRecord {
 
   enum Columns {
     static let projectID = Column("project_id")
+    static let sessionID = Column("session_id")
     static let startedAt = Column("started_at")
   }
 

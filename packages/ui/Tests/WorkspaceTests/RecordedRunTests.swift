@@ -13,7 +13,7 @@ struct RecordedRunTests {
 
   func state(of name: String) async throws -> RunViewState {
     var state = RunViewState()
-    for try await entry in await SessionReplay.fixture(name).events(session) {
+    for try await entry in await SessionReplay.fixture(name, as: session).events(session) {
       state.apply(entry)
     }
     return state
@@ -87,7 +87,7 @@ struct RecordedRunTests {
     let whole = try await state(of: "fixture-flows")
 
     var pieces = RunViewState()
-    let replay = SessionReplay.fixture("fixture-flows")
+    let replay = SessionReplay.fixture("fixture-flows", as: session)
     for try await entry in await replay.events(session, from: 1) where entry.seq <= 100 {
       pieces.apply(entry)
     }
@@ -99,7 +99,7 @@ struct RecordedRunTests {
   }
 
   @Test @MainActor func theModelFollowsTheRunToItsEnd() async throws {
-    let model = RunModel(sessions: SessionReplay.fixture("fixture-flows"))
+    let model = RunModel(sessions: SessionReplay.fixture("fixture-flows", as: session))
 
     await model.follow(session)
 

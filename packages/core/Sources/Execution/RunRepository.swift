@@ -23,6 +23,9 @@ public protocol RunRepository: Sendable {
 
   func run(_ id: RunID) async throws -> Run?
 
+  /// The run a session ran, if it got as far as recording one.
+  func run(inSession session: SessionID) async throws -> Run?
+
   /// A run's results, in the order its flows ran.
   func results(in run: RunID) async throws -> [RecordedResult]
 

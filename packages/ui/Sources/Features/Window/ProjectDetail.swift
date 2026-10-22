@@ -41,8 +41,10 @@ struct ProjectDetail: View {
     case .runs: RunsView()
     case .healInbox: HealInboxView()
     case .environments: EnvironmentsView()
-    case .session:
-      PlaceholderScreen(route: model.route, message: "A session's events show here.")
+    case .session(let id):
+      SessionDetail(id: id, events: model.sessionEvents)
+        // Another session starts from an empty state.
+        .id(id)
     }
   }
 }

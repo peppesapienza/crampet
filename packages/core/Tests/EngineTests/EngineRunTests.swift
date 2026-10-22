@@ -201,16 +201,6 @@ struct EngineRunTests {
     #expect(first.last?.event == .stateChanged(state: .completed, error: nil))
   }
 
-  @Test func aSessionThisEngineDidntStartHasNoEvents() async throws {
-    let engine = try TestProjects.engine()
-
-    let error = await #expect(throws: CrampetError.self) {
-      try await Self.collect(engine.events(SessionID()))
-    }
-
-    #expect(error?.code == .invalidArguments)
-  }
-
   // MARK: Cancelling
 
   @Test(.timeLimit(.minutes(1)))

@@ -47,12 +47,17 @@ struct ProjectSidebar: View {
               .padding(.trailing, Space.sm)
               .disabled(true)
           }
-          // Session rows (`SessionRow`, tagged `Route.session(id)`) replace this once Engine lists
-          // a checkout's sessions.
-          Text("No sessions")
-            .font(.callout)
-            .foregroundStyle(.inkSubtle)
-            .padding(.horizontal, Space.sm)
+          if model.sessions.sessions.isEmpty {
+            Text("No sessions")
+              .font(.callout)
+              .foregroundStyle(.inkSubtle)
+              .padding(.horizontal, Space.sm)
+          }
+          ForEach(model.sessions.sessions) { session in
+            let place = Route.session(session.id)
+            Button(session.title, systemImage: session.systemImage) { model.route = place }
+              .buttonStyle(SidebarRowStyle(isSelected: model.route == place))
+          }
         }
         .padding(.horizontal, Space.sm + Space.xxs)
         .padding(.bottom, Space.sm)
@@ -76,6 +81,8 @@ struct ProjectSidebar: View {
       }
     }
     .background(.sidebar)
+    // On opening and whenever the selection moves: runs also start from the CLI.
+    .task(id: model.route) { await model.sessions.refresh() }
   }
 
   /// A place's count, as the prototype shows it: the flows, the environments; none while unknown

@@ -100,10 +100,14 @@ log differently; the view state wraps it and adds what only the app needs:
   App-0 (#39) has `SessionEvents` (`events(_:from:)`) and `ProjectOpening` (`openProject`).
 - A window's value is a `CheckoutReference` (the checkout's folder); `OpenCheckouts` tracks the open ones so the
   Welcome window opens again when the last closes.
-- Until Engine lists a checkout's sessions (#150), Debug ▸ Open Session Log… (debug builds) opens any session folder in a
-  Recorded Session window: `RecordedSessionModel` replays its `events.ndjson` through `SessionReplay` into
-  `RunViewState`, so the app reopens a session from its log. `SessionReplay` reads it with
-  `Engine.recordedEvents(inSession:from:)`, so the app never imports Persistence.
+- The sidebar's Sessions section is `SessionListModel` over `Engine.sessions(of:limit:)` (`SessionListing`), read when
+  the project opens and whenever the selection moves, as runs also start from the CLI. A session row is a
+  `Route.session(id)`; its screen follows `engine.events(id)` into a `RunModel`, which serves past and live sessions
+  alike. `SessionReplay` is keyed by session id, as Engine is, and fails an unknown one with `INVALID_ARGS`.
+- Debug ▸ Open Session Log… (debug builds) still opens any session folder in a Recorded Session window, for a log
+  Engine doesn't list (a copied one, or one run with `--artifacts-dir`): `RecordedSessionModel` replays its
+  `events.ndjson` through `SessionReplay` into `RunViewState`, via `Engine.recordedEvents(inSession:from:)`, so the
+  app never imports Persistence.
 - Welcome opens again when the last project window closes: a window's close (`NSWindow.willCloseNotification`),
   not its content's `onDisappear`, which also fires when a window tab is hidden. A project window asked for without
   a checkout (the tab bar's +) opens Welcome and closes.
@@ -113,7 +117,7 @@ log differently; the view state wraps it and adds what only the app needs:
   `FlowsModel` (rows with tags, worst selector grade and last result; filters) and one `FlowEditor` per opened flow,
   which checks the YAML as it's typed and saves it in canonical form (no comments kept, O4). A flow's id can't be
   edited there. The window model keeps the `FlowsModel`, so drafts survive a visit to another place.
-- Engine use cases the app needs that don't exist yet: listing past runs and sessions (#150), `checkouts` (#132),
+- Engine use cases the app needs that don't exist yet: listing a project's past runs (#43), `checkouts` (#132),
   `startAuthoring`, `reply`, `proposals` / `accept` / `reject`, and reading a session's evidence by path
   ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch)).
 
