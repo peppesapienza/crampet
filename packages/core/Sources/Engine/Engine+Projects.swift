@@ -26,14 +26,15 @@ extension Engine {
     return project
   }
 
-  /// The projects this machine has opened, the most recent first, at the folder each was last
-  /// opened in; those whose folder no longer holds `.crampet` are left out. Best effort like
-  /// recording is: an index that can't be read is no recent projects.
+  /// The projects this machine has opened, the most recent 20 first, at the folder each was last
+  /// opened in; those whose folder no longer holds `.crampet` are left out. Folders are checked
+  /// only until there are 20, as one on an unmounted volume can take seconds to answer. Best
+  /// effort like recording is: an index that can't be read is no recent projects.
   public func recentProjects() async -> [KnownProject] {
     guard let known = try? await SQLiteProjectRepository(store: index()).projects() else {
       return []
     }
-    return known.filter { (try? ProjectFolder(root: $0.root).checkExists()) != nil }
+    return Array(known.lazy.filter(\.holdsCrampet).prefix(20))
   }
 
   /// Makes `root` a project with `config`, whose id is the new project's (D36), and opens it:
@@ -127,4 +128,13 @@ extension Engine {
 
 extension Project {
   var folder: ProjectFolder { ProjectFolder(root: root) }
+}
+
+extension KnownProject {
+  fileprivate var holdsCrampet: Bool {
+    var isFolder: ObjCBool = false
+    let path = ProjectFolder(root: root).directory.path(percentEncoded: false)
+    return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder)
+      && isFolder.boolValue
+  }
 }

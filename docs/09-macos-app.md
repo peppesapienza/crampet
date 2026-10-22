@@ -151,9 +151,8 @@ log differently; the view state wraps it and adds what only the app needs:
 1. **Welcome and projects** (#40). The Welcome window is this screen: `Engine.recentProjects()` (the index's projects whose
    folder still holds `.crampet`), Open…, Set Up Project… (a sheet: `inspect` shows the detection, the user picks the app,
    `initProject` writes `.crampet/` and opens the window) and the doctor panel (`doctor()`, run when Welcome opens,
-   with each failure's hint). Recent projects, "Open project…", detection result (kind, evidence, schemes, bundle id),
-   and an init wizard that writes `crampet.yaml`. Doctor with fix hints (install Claude Code, sign in to Claude or
-   set an API key, Xcode version).
+   with each failure's hint: install Claude Code, sign in to Claude or set an API key, the Xcode version). The detection
+   shows the kind, the evidence, and the schemes with their bundle ids.
 2. **Overview.** The project's flows, recent pass rate, selector debt and pending proposals; what needs attention
    (an agent's question, a proposal, weak selectors); recent runs.
 3. **Author.** A thread, as in Conductor:

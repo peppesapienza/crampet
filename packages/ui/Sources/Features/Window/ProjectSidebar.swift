@@ -143,7 +143,7 @@ private struct SidebarRowStyle: ButtonStyle {
 
 extension URL {
   /// `~/Developer/…` rather than `/Users/name/Developer/…`.
-  fileprivate var abbreviatingWithTildeInPath: String {
+  var abbreviatingWithTildeInPath: String {
     (path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
   }
 }

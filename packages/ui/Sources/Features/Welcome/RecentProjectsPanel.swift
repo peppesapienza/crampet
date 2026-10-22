@@ -44,7 +44,7 @@ private struct RecentProjectRow: View {
         Image(systemName: "shippingbox").foregroundStyle(.inkMuted)
         VStack(alignment: .leading, spacing: Space.xxs) {
           Text(project.name).foregroundStyle(.ink)
-          Text(project.root.abbreviatedPath)
+          Text(project.root.abbreviatingWithTildeInPath)
             .font(.caption)
             .foregroundStyle(.inkSubtle)
             .lineLimit(1)
@@ -63,12 +63,5 @@ private struct RecentProjectRow: View {
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
-  }
-}
-
-extension URL {
-  /// The path with the home folder as `~`.
-  fileprivate var abbreviatedPath: String {
-    (path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
   }
 }
