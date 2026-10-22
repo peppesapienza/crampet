@@ -148,7 +148,10 @@ log differently; the view state wraps it and adds what only the app needs:
   `QuestionCard`, `Composer`, `CommandPalette`.
 
 ## Screens (v1)
-1. **Welcome and projects.** Recent projects, "Open project…", detection result (kind, evidence, schemes, bundle id),
+1. **Welcome and projects** (#40). The Welcome window is this screen: `Engine.recentProjects()` (the index's projects whose
+   folder still holds `.crampet`), Open…, Set Up Project… (a sheet: `inspect` shows the detection, the user picks the app,
+   `initProject` writes `.crampet/` and opens the window) and the doctor panel (`doctor()`, run when Welcome opens,
+   with each failure's hint). Recent projects, "Open project…", detection result (kind, evidence, schemes, bundle id),
    and an init wizard that writes `crampet.yaml`. Doctor with fix hints (install Claude Code, sign in to Claude or
    set an API key, Xcode version).
 2. **Overview.** The project's flows, recent pass rate, selector debt and pending proposals; what needs attention
