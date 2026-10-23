@@ -225,8 +225,8 @@ struct ElementNode {                // produced by the platform adapter's normal
   let nativeType: String            // the driver's raw type ("toolbarButton", "android.widget.Button"); opaque to
                                     // the domain, only echoed into ElementQuery so the driver re-finds the exact type
   let identifier: String?           // iOS accessibilityIdentifier | Android resource-id / Compose testTag
-  let label: String?                // iOS accessibilityLabel     | Android content-desc
-  let text: String?                 // visible text (iOS title/label fallback | Android text)
+  let label: String?                // accessible name (D64): iOS label | Android content-desc, else text
+  let text: String?                 // what static text shows (D64): iOS title/label | Android text
   let value: String?
   let placeholder: String?
   let frame: Rect                   // Primitives geometry: points, screen coordinates
