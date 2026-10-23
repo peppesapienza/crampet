@@ -133,7 +133,10 @@ from the app's Settings: `KeychainAPIKeyStore`, a generic password, `dev.crampet
 (`ClaudeCodeCLI.signIn()`, which opens the browser and waits) and out with `claude auth logout`; `Engine` exposes these
 with the key and path as `agentSignIn`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `signInWithClaude`,
 `signOutOfClaude` and `testAgentSignIn`, and none of its values holds the key. The `crampet` CLI reads the Keychain
-through the same `Engine`, so macOS asks before it first does (the app made the item). `ClaudeCodeCLI.checkAuthentication()` sends one real, minimal request with it, for
+through the same `Engine`, so macOS asks before it first does (the app made the item).
+This sign-in is Claude-specific on purpose (2026-10-23): `AgentBackend` doesn't exist yet and ADR-0007 has one
+backend, so the Engine API, Settings and `settings.json` name Claude Code. A second backend (Codex, say) brings its own
+login, config directory and key, and the names are generalised then, with an ADR. `ClaudeCodeCLI.checkAuthentication()` sends one real, minimal request with it, for
 `doctor` ([08 §4](08-interfaces.md#4-cli-crampet)), and says what to do when it fails: sign in again, or check the
 key. Crampet never offers its own Claude sign-in or stores Claude tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
