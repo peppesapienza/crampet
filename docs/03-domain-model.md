@@ -215,9 +215,9 @@ flow's header without its steps: id, name, intent, tags, environments, file path
 ## Device (platform-neutral)
 
 ```swift
-struct DeviceCapabilities: OptionSet { // what this platform/backend supports
-  static let video, permissions, biometrics, push, deepLinks, systemAlerts, hardwareBack, clearStateInPlace
-}
+// Not built (D19): DeviceCapabilities, an OptionSet of what a platform supports (hardwareBack,
+// clearStateInPlace, biometrics, push…), arrives with Android. Until then a port throws UNSUPPORTED
+// for what its platform can't do (`pressButton(.back)` on iOS).
 
 struct ElementNode {                // produced by the platform adapter's normalisation (DeviceIOS/Normalization)
   let ref: ElementRef               // "e12", valid only for snapshot generation `generation`

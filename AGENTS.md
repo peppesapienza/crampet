@@ -15,94 +15,30 @@ Phase 2: the agent also reads the app's codebase and proposes source changes (e.
 
 Full vision: [docs/01-vision.md](docs/01-vision.md).
 
-## Current state (update this section as it changes)
+## Current state (keep this short: history is in git, the issues and docs/decisions/)
 
-- **Phase: M1 in progress (M0 done 2026-10-05; M2 started 2026-10-17; M3 started 2026-10-19, App-0 done 2026-10-20).** Spikes S0–S5 are complete ([docs/10-roadmap.md](docs/10-roadmap.md),
-  findings in [docs/spikes/](docs/spikes/)); ADR-0002 (own driver) and ADR-0007 (Claude Code) are a go.
-  Everything builds. Real code: `Primitives`, `Processes`, `HTTP`, `Driver`, `Device`, `DeviceIOS`, `AgentTools`,
-  `Agents`, `YAML`, `Flows`, `Execution` (`SelectorMatcher`, `Runner`), `Authoring` (the session's state machine and
-  plan), `Persistence` (`ProjectFolder`, `FlowFiles`, the
-  `crampet.sqlite` index, session folders with run evidence and the NDJSON event log), `Projects` (`ProjectConfig`,
-  environments, `ProjectInspector`) and `Secrets` (env vars and the gitignored `.crampet/env/<name>.env`); `Engine`
-  has the project, environment, build and run-session use cases and `doctor` so far, and `Healing` is still an empty
-  shell.
-  - M1 started 2026-10-05: `Flows` reads flow files strictly and writes them canonically (the M1 core of the format,
-    D13–D17); `Role`, `Permission`, `Platform` and `FlowID` are in `Primitives` (D18). The fixture's hand-written
-    flows (`fixtures/sample-ios-app/.crampet/flows/`, #20) use every M1 action, starting with spike S5's journey
-    (`auth/sign-in-open-settings.flow.yaml`); `FixtureFlowsE2ETests` runs each once on a simulator.
-  - `Projects` reads and writes `crampet.yaml` (`ProjectConfig`, #5) through the shared `YAML` module (ADR-0013);
-    `Engine` maps it to the runner's inputs. The fixture has one: `fixtures/sample-ios-app/.crampet/crampet.yaml`.
-  - `Engine` is built from an `EngineConfiguration` (store folder, process env; D44). It has the project use cases
-    (`openProject`, `initProject`, `inspect`, `flows`, `flow`), which take the opened `Project`, one checkout (D45),
-    and an environment's variables and secrets; the CLI has `crampet env import|list` (#79, #6, #12). `SessionEvent`
-    is what a session's `events.ndjson` holds (D46).
-  - Run sessions (#13, D51): `Engine.startRun(project, RunRequest)` builds the app and the driver, boots and pins the
-    simulator, runs each flow with `Runner`, and logs, indexes and keeps the evidence of each; `events` replays the
-    log then follows it, and `cancel` stops the driver. `EngineRunE2ETests` runs the fixture's flows through it.
-    `crampet run` (#18) runs a selection of flows (`--flow`, `--tag`) through it, prints each event and a summary,
-    and exits by the run's `RunOutcome` (0 passed, 1 failed, 2 error, 130 cancelled).
-    `RunProgress` is the one fold of a run's events, which `crampet run` prints and the app shows;
-    `Engine.recordedEvents(inSession:)` reads a session from its folder.
-  - `crampet doctor` (#15): `Engine.doctor()` checks Xcode, simulators, the driver's sources and build, `claude` and
-    the agents' sign-in (a real request); only failures runs need exit 2.
-  - Where the driver is (#14, D55, closing O1): `DriverBuild.locateSources()` takes `CRAMPET_DRIVER_SOURCES`, then
-    `../share/crampet/driver` or `../Resources/driver` next to the executable, then the checkout; builds from sources
-    are cached per `Crampet.version` (Primitives), Xcode build and a hash of everything the build reads, and use only
-    the driver project's package pins (#157). Amended 2026-10-19 (#138): the install candidates
-    hold the built products (`DriverProducts`), used with no build, which `scripts/build-driver-products.sh` makes;
-    `doctor` warns when the selected Xcode didn't build them. Whether they run under another Xcode is #145.
-  - Frames for the app's mirror (#141, D62): CrampetDriver serves `POST /v1/screen/frame`, one JPEG captured off the
-    main thread, the first `DriverRawCommand` (a raw body, not JSON); `capture: mainActor` is the fallback. The
-    host's `ScreenFrames` (#142) is an `AsyncSequence` in `Device` over any `UIDriver`, with two requests in flight;
-    the app follows a session's device with `Engine.screenFrames(of:)`.
-  - `ProjectInspector` (#7) tells a project's kind from its files and, for a native iOS app, its schemes and bundle ids
-    through the `XcodeProjectReader` port (`XcodebuildProjectReader` in `DeviceIOS`); other stacks are `unsupported`.
-  - `Device` has element fingerprints (`ElementFingerprint`, #4, D33); `Primitives` has the one secret redactor
-    (`SecretRedaction`, #96, boundary 7).
-  - Repo hygiene: CI (`ci.yml`, run by hand for now: the macOS runner credits ran out) and commit checks
-    (`commits.yml`, the `commit-msg` hook) are in place (#1, #81, #82); making them required checks on `main` is the
-    owner's repo setting (rest of #82).
-  - The `BuildStrategy` port (#8) builds a target: `XcodeBuildStrategy` in `DeviceIOS` runs Xcode's incremental build
-    in a DerivedData kept per checkout, with no cache of its own; a build's fingerprint is a hash of the app (D47).
-    `Engine.build(_:platform:force:)` and `crampet build` expose it (#17).
-  - `crampet inspect` prints a folder's `ProjectDescriptor`; `crampet init` writes `.crampet/` with a new id, the
-    inspected app and the pinned device, model and runtime (#16, D49). Engine reaches its adapters through
-    `Engine.Adapters` (internal: tests pass fakes).
-  - M2 started 2026-10-17: `Authoring` has the session's state machine (`AuthoringSession`, D50), the `Plan` and
-    its review (D52), and the `Planner` and `Explorer` ports (#31).
-  - `Flows` has `FlowPatch` (#22), an RFC 6902 JSON Patch over the flow file's data with steps addressed by id,
-    applied all-or-none and then read as strictly as a file (through the `YAML` module's `YAMLValue`); `FlowDiff`
-    shows it as a unified diff of canonical texts.
-  - Modules restructured into DDD bounded contexts on 2026-09-27 ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)).
-  - Repo layout (ADR-0015, #159, 2026-10-21): libraries in `packages/` (`core`, every module; `ui`, the Mac UI),
-    products in `apps/` (`macos`: `CrampetMac.xcodeproj` building Crampet.app; `cli`: the `crampet` package), each
-    building on its own; `Crampet.xcworkspace` opens them all. The CLI uses core's products only:
-    `RunHandle.folder` is Engine's `SessionFiles`, so nothing outside core imports Persistence.
-  - `apps/macos`: linked to the package; sandbox off; Swift 6. Its design was agreed on 2026-10-19 (D56–D62,
-    [ADR-0014](docs/adr/0014-macos-ui-package.md), [09-macos-app](docs/09-macos-app.md)): native chrome over flat
-    dark-first content, a local UI package (`CrampetUI`), one window per checkout, screens that replay event
-    logs, a live device mirror streamed by the driver and session replay.
-  - App-0 (#39): the UI package (`packages/ui`, `CrampetUI`) holds the design system (tokens with dark and
-    light values, button and field styles, badges, a gallery), the Workspace seam (`SessionEvents`, `SessionReplay`,
-    `RunViewState` and its reducer tests over recorded logs in `packages/ui/Fixtures/sessions/`) and the shell (one
-    window per checkout, Welcome, Settings with the appearance, sidebar, inspector, commands). Debug ▸ Open Session
-    Log… reopens a session from its event log. The screens are next (#40–#44); listing past sessions is #150.
-  - Settings (#44): agents authenticate with `ANTHROPIC_API_KEY`, else an API key in the Keychain
-    (`KeychainAPIKeyStore`, saved from the app's Settings), else the Claude login in Crampet's config directory
-    (ADR-0012). `Engine.agentSignIn`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `signInWithClaude`,
-    `signOutOfClaude` and `testAgentSignIn` are what the screen calls; the `claude` path lives in `settings.json` in
-    the store (`MachineSettings`). The default device and budgets are not there yet (D38 puts budgets in `crampet.yaml`).
-  - `drivers/ios`: the working CrampetDriver (UI-test bundle). `fixtures/sample-ios-app`: complete for M0, including
-    an in-app alert ("Delete card?").
+- **Phase:** M1 in progress (M0 done 2026-10-05); M2 started 2026-10-17, M3 2026-10-19 (App-0 done 2026-10-20).
+  Milestones and exit criteria: [docs/10-roadmap.md](docs/10-roadmap.md).
+- **Built:** every module but `Healing` (an empty shell until M4). `crampet` has `init`, `inspect`, `build`, `run`,
+  `env` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds the app and
+  CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event (`events.ndjson`, D46,
+  D51). `Authoring` has the session's state machine and plan; the agent roles that drive it are M2's issues.
+- **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs), the shell
+  and Settings, where agents sign in (an API key in the Keychain or the Claude login, ADR-0012; #44). The other
+  screens are #40–#43. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142).
+- **Fixture:** `fixtures/sample-ios-app` with hand-written flows in `.crampet/flows/` that use every M1 action;
+  `FixtureFlowsE2ETests` and `EngineRunE2ETests` run them on a simulator.
+- **CI:** `ci.yml` and `commits.yml` run by hand only (the macOS runner's credits ran out), so run the checks under
+  Commands yourself before pushing. E2E and the Linux checks are never run in CI.
+- **Android:** not started (M7, #67); the seams and what's still iOS-only are in
+  [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- Next step: the rest of milestone **M1**. Work is tracked as GitHub issues, not in the docs: pick from the
-  [M1 milestone](https://github.com/peppesapienza/crampet/milestone/1) or the "Ready" column of the
-  [project board](https://github.com/users/peppesapienza/projects/3) (`gh issue list --milestone "M1 — Core skeleton, deterministic runner, CLI"`).
-  Exit: hand-written fixture flows run green 20/20 from the CLI. Open for M1: commit checks as required checks
-  (#82) and the exit check (#21). M3's screens (#40–#44) can go alongside.
-- Tracking: reference the issue in commits and PRs (`Closes #N`) and move it across the board. New work gets an
-  issue (with a milestone and `area:` label), not a checklist item in `docs/`. Design changes still go in the docs
-  and ADRs.
+- **Next:** the rest of [M1](https://github.com/peppesapienza/crampet/milestone/1) (exit check #21, required
+  commit checks #82); M3's screens can go alongside. Pick from the milestone or the "Ready" column of the
+  [project board](https://github.com/users/peppesapienza/projects/3).
+- **Tracking:** work is GitHub issues, not checklists in `docs/`. Reference the issue in commits and PRs
+  (`Closes #N`) and move it across the board; new work gets an issue with a milestone and an `area:` label. Design
+  changes still go in the docs and ADRs.
 
 ## Architecture in one paragraph
 
@@ -184,7 +120,7 @@ docs/                            design docs + ADRs (docs/adr/)
    - Actions send an exact-match `ElementQuery` with at least one identity key (identifier, label or text); type and index only narrow. Never send coordinates from an earlier snapshot.
    - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
    - See [05-device-layer §1.1](docs/device-layer/interfaces.md#11-how-an-action-reaches-an-element).
-10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `YAML`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, or `Engine` core types). Platform code lives in adapters. `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
+10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `YAML`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`). Platform code lives in adapters. Engine doesn't build on Linux yet: it imports `DeviceIOS` (#170). `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
 11. **Dependency rule: `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.**
     - Domain contexts never import adapters or third-party SDKs. The one exception is the `YAML` module (Yams), imported by `Flows` and `Projects` because the flow file and `crampet.yaml` are those contexts' published languages ([ADR-0013](docs/adr/0013-shared-yaml-module.md)).
     - Ports (repositories, `BuildStrategy`, `SecretProvider`, device and agent ports) are owned by the context that needs them. Adapters implement them; `Engine` wires them together.
