@@ -23,15 +23,15 @@ a future Android driver implements the same JSON, checked by contract tests. The
 - **Capabilities:** a driver needn't implement every command. `DriverRouter` routes only the commands registered
   with `handle`, and `GET /v1/health` lists them in `supportedCommands` (paths, sorted). Hosts learn what a
   driver can do from that list, not by probing.
-- **Request envelope (every POST):** `{ "commandId": UUID, "payload": { … } }`. `commandId` makes retries
-  idempotent: re-sending an id that is still executing attaches to it instead of running it twice.
+- **Request envelope (every POST):** `{ "payload": { … } }`. The host never retries a command: one whose outcome
+  is unknown (a timeout, a dropped connection) may have run, so the caller looks at the screen again (#167).
 - **Response envelope:** `{ "ok": true, "data": { … } }` or `{ "ok": false, "error": { "code", "message", "hint"? } }`
   (`DriverResponse<Result>`, whose `get()` returns the data or throws `DriverError`).
 - **Raw answers:** a `DriverRawCommand` (today only `.screenFrame`) answers its bytes as the body, with their own
   `Content-Type` and metadata in `X-Crampet-*` headers, not JSON and base64. Its request is the usual envelope, and a
   failure answers the usual error envelope (`application/json`), so a host tells them apart by `Content-Type`. Auth
   and routing are the same, but a raw command is served off the driver's main actor, so it never waits for a
-  command, and has no `commandId` dedup: it only reads, so a retry reads again.
+  command.
 
 ### Commands
 Each endpoint is a type conforming to `DriverCommand<Payload, Result>` (or `DriverRawCommand<Payload, Result>`, whose
@@ -87,8 +87,7 @@ Device context.
 
 **`/v1/act` body:**
 ```json
-{ "commandId": "…",
-  "payload": {
+{ "payload": {
     "appId": "dev.crampet.fixtures.sampleapp",
     "target": { "element": { "query": { "elementType": "button", "identifier": "suc.generate" },
                              "expectedFrame": { "x": 24, "y": 612, "width": 342, "height": 50 } } },

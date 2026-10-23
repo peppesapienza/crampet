@@ -224,9 +224,7 @@ Sources/DeviceIOS/
 ```
 
 ### API
-The platform-neutral HTTP API is specified in [08-interfaces](../08-interfaces.md#1-driver-http-api-v1). Every
-command carries a `commandId`, so a retried request whose first attempt is still executing attaches to that attempt
-instead of running twice (idempotency).
+The platform-neutral HTTP API is specified in [08-interfaces](../08-interfaces.md#1-driver-http-api-v1).
 
 ### Snapshot
 - `XCUIApplication(bundleIdentifier:).snapshot()` returns an `XCUIElementSnapshot` tree, flattened to

@@ -46,15 +46,9 @@ struct WireFormatTests {
     #expect(try roundTrip(action) == action)
   }
 
-  @Test func requestEnvelopeCarriesCommandId() throws {
-    let id = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
-    let request = DriverRequest(
-      commandId: id, payload: AppPayload(appId: "dev.crampet.fixtures.sampleapp"))
-    #expect(
-      try wireJSON(request)
-        == #"{"commandId":"00000000-0000-0000-0000-000000000001","#
-        + #""payload":{"appId":"dev.crampet.fixtures.sampleapp"}}"#
-    )
+  @Test func requestEnvelopeCarriesThePayload() throws {
+    let request = DriverRequest(payload: AppPayload(appId: "dev.crampet.fixtures.sampleapp"))
+    #expect(try wireJSON(request) == #"{"payload":{"appId":"dev.crampet.fixtures.sampleapp"}}"#)
     #expect(try roundTrip(request) == request)
   }
 
