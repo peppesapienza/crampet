@@ -429,7 +429,7 @@ Screen text from the app under test is untrusted: server-driven content can carr
 ## 7. Extensibility seams (Android, React Native, web)
 
 - `ProjectInspector` returns a `ProjectDescriptor` with a `kind` and per-platform `AppTarget`s. Unsupported kinds are reported, not treated as errors. It reads the file tree itself; what only the platform's tools know (an Xcode container's schemes and apps) comes through a port (`XcodeProjectReader`, in `DeviceIOS`), so an Android inspector adds a port and an adapter, not a dependency of `Projects`.
-- `BuildStrategy` (a `Projects` port) is chosen per target (`XcodeBuildStrategy` adapter now; `GradleStrategy`, `ExpoStrategy` later).
+- `BuildStrategy` (a `Projects` port) is chosen per target (`XcodeBuildStrategy` adapter now; `GradleStrategy`, `ExpoStrategy` later). `Engine.Adapters` keeps each platform's build strategy, lifecycle and driver launcher, and a run takes its platform from the project's target (#166).
 - `DevicePort` (the `Device` context's `DeviceLifecycle` + `UIDriver` ports) is platform-neutral, with `DeviceCapabilities` flags. `ElementNode` normalises iOS and Android attributes. A future `DeviceAndroid` adapter sits next to `DeviceIOS`.
 - The driver HTTP API is platform-neutral, so a future Kotlin driver implements the same `/v1` endpoints and the host client is reused.
 - The Flow IR has per-platform selector overrides and `when: { platform }`. A flow's intents can be re-synthesised per platform ("author once, synthesise per platform").

@@ -239,7 +239,7 @@ struct DoctorTests {
       store: URL(filePath: "/tmp/crampet-store"),
       environment: ["CRAMPET_DRIVER_SOURCES": "/src/crampet", "SECRET_PASSWORD": "hunter2"])
     let launcher = try #require(
-      Engine.Adapters.live(configuration).drivers as? XCUITestDriverLauncher)
+      Engine.Adapters.live(configuration).platforms[.ios]?.drivers as? XCUITestDriverLauncher)
     #expect(launcher.cacheRoot == configuration.driverCache)
     #expect(launcher.sourcesOverride == ["CRAMPET_DRIVER_SOURCES": "/src/crampet"])
     let probe = Engine(configuration: configuration).hostProbe

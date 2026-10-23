@@ -20,18 +20,20 @@ extension Engine {
   /// - Throws: `INVALID_ARGS` for an unknown flow, tag or environment, a flow named by id that
   ///   can't run in the environment, a `${vars.…}` without a value, or no flow to run;
   ///   `CONFIG_INVALID` when `crampet.yaml` pins no device or an invalid one; `FLOW_INVALID` when
-  ///   the flows don't read as a set; `UNSUPPORTED` for a heal mode other than `off`;
+  ///   the flows don't read as a set; `UNSUPPORTED` for a heal mode other than `off` or a platform
+  ///   Crampet can't run yet;
   ///   `STORAGE_FAILED` when the index or the session's log can't be written.
   public func startRun(_ project: Project, _ request: RunRequest) async throws -> RunHandle {
     guard request.heal == .off else {
       throw CrampetError(
         code: .unsupported, message: "Healing isn't available yet", hint: "Run with --heal off")
     }
-    guard let target = project.config.targets.ios else {
-      throw CrampetError(
-        code: .configInvalid, message: "crampet.yaml has no iOS target to run",
-        hint: "Add one under targets.ios")
+    // One target per project until Android (ADR-0008): `crampet.yaml` always has one.
+    guard let platform = project.config.targets.platforms.first else {
+      throw CrampetError(code: .configInvalid, message: "crampet.yaml has no target to run")
     }
+    let target = try project.config.targets.target(for: platform)
+    let adapters = try self.adapters.on(platform)
     let device = try DeviceSpec(running: request, config: project.config.device)
     let library = try await library(of: project)
     let selection = try library.selecting(
@@ -51,7 +53,7 @@ extension Engine {
     let run = RunID()
     let variables = Variables(
       values: (values ?? [:]).merging(request.variables) { $1 }, runID: run.description,
-      timestamp: Date.now.formatted(.runTimestamp), platform: .ios,
+      timestamp: Date.now.formatted(.runTimestamp), platform: platform,
       secret: { name in
         if let value = secrets[name] { return value }
         return try await provider.secret(name)
@@ -79,8 +81,8 @@ extension Engine {
       run: run, project: project, request: request, library: library, flows: selection.flows,
       texts: Dictionary(
         uniqueKeysWithValues: library.reachable(from: selection.flows).map { ($0.id, $0.yaml) }),
-      device: device, appID: target.bundleID, variables: variables,
-      redaction: SecretRedaction(secrets), engine: self,
+      device: device, appID: target.appID, variables: variables,
+      redaction: SecretRedaction(secrets), platform: platform, adapters: adapters, engine: self,
       runs: SQLiteRunRepository(store: index), session: session)
     await session.start { await pipeline.execute() }
     return RunHandle(

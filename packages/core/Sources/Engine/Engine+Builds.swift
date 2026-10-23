@@ -14,6 +14,7 @@ extension Engine {
   {
     try project.folder.checkExists()
     let target = try project.config.targets.target(for: platform)
-    return try await adapters.builds.build(target, of: project.id, at: project.root, force: force)
+    return try await adapters.on(platform).builds.build(
+      target, of: project.id, at: project.root, force: force)
   }
 }

@@ -26,6 +26,8 @@ struct RunPipeline: Sendable {
   let variables: Variables
   /// The run's secrets, which the driver's log hides as the session's events do (D43).
   let redaction: SecretRedaction
+  let platform: Platform
+  let adapters: Engine.PlatformAdapters
   let engine: Engine
   let runs: any RunRepository
   let session: RunSession
@@ -59,12 +61,12 @@ struct RunPipeline: Sendable {
   private func prepareAndRun(driver started: inout (any LaunchedDriver)?, isRecorded: inout Bool)
     async throws
   {
-    let (lifecycle, drivers) = (engine.adapters.devices, engine.adapters.drivers)
+    let (lifecycle, drivers) = (adapters.devices, adapters.drivers)
     try await record(.stateChanged(state: .building, error: nil))
     // Booting needs neither build, and a cold boot takes as long as a build.
     async let booted = lifecycle.boot(device)
     async let builtDriver = drivers.build()
-    let build = try await engine.build(project, platform: .ios, force: false)
+    let build = try await engine.build(project, platform: platform, force: false)
     let driverBuild = try await builtDriver
 
     try await record(.stateChanged(state: .preparingDevice, error: nil))
@@ -78,7 +80,7 @@ struct RunPipeline: Sendable {
     try await record(.artifactCreated(path: "driver.log"))
 
     let setup = Run.Setup(
-      platform: .ios, deviceName: info.name, osName: info.osName, osVersion: info.osVersion,
+      platform: platform, deviceName: info.name, osName: info.osName, osVersion: info.osVersion,
       locale: device.locale, build: build.fingerprint, revision: nil, trigger: request.trigger,
       environment: request.environment, healMode: request.heal)
     let started = try await record(

@@ -78,7 +78,7 @@ extension Engine {
     at root: URL, target: AppTarget, device model: String? = nil
   ) async throws -> Project {
     try ProjectFolder(root: root).checkCanCreate()
-    let available = try await adapters.devices.list()
+    let available = try await adapters.on(target.platform).devices.list()
     guard let device = available.newest(model: model) else {
       throw CrampetError(
         code: .deviceNotFound,
