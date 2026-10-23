@@ -26,3 +26,7 @@ neutrality later would touch the runner, synthesis, healing and the flow format.
 
 ## Validation
 M1 code review: no iOS-specific types outside the adapters (`DeviceIOS`, the Xcode build strategy); the neutral modules are checked for Linux with `scripts/check-linux-imports.sh` and `scripts/build-linux-modules.sh` (run locally; a Linux CI job was left out to save runner cost).
+
+Review 2026-10-23: Engine keeps adapters per platform (#166) and element text means the same on every platform
+(D64). Two iOS-only seams remain, both M7: `XcodeProjectReader` is a port of Projects, and Engine imports `DeviceIOS`,
+so it doesn't build on Linux (#170).
