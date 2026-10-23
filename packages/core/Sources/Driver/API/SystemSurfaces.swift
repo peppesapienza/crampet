@@ -1,3 +1,4 @@
+import CrampetPrimitives
 import Foundation
 
 public struct HealthInfo: Codable, Sendable, Hashable {
@@ -27,13 +28,6 @@ public struct HealthInfo: Codable, Sendable, Hashable {
     self.deviceName = deviceName
     self.uptimeMs = uptimeMs
     self.supportedCommands = supportedCommands
-  }
-}
-
-extension HealthInfo {
-  public enum Platform: String, Codable, Sendable {
-    case ios
-    case android
   }
 }
 

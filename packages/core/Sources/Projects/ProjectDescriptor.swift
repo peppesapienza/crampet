@@ -92,6 +92,13 @@ public enum AppTarget: Sendable, Hashable {
     case .ios: .ios
     }
   }
+
+  /// What the app installs and launches as: the bundle id on iOS.
+  public var appID: String {
+    switch self {
+    case .ios(let ios): ios.bundleID
+    }
+  }
 }
 
 extension AppTarget: CustomStringConvertible {

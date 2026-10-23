@@ -1,6 +1,7 @@
 import CrampetAgents
 import CrampetDevice
 import CrampetDeviceIOS
+import CrampetPrimitives
 import CrampetProjects
 import Foundation
 
@@ -9,21 +10,29 @@ extension Engine {
   /// ones from `Engine(configuration:)`; tests pass fakes to `init(configuration:adapters:)`, which
   /// stays internal so composing adapters remains Engine's job (D44).
   struct Adapters: Sendable {
-    let builds: any BuildStrategy
-    let devices: any DeviceLifecycle
+    /// What builds, boots and drives apps, per platform (ADR-0008); v1 has iOS's.
+    let platforms: [Platform: PlatformAdapters]
     let xcode: any XcodeProjectReader
-    let drivers: any DriverLauncher
     let apiKeys: any APIKeyStore
 
+    /// iOS's adapters, the only platform v1 runs.
     init(
       builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader,
       drivers: some DriverLauncher, apiKeys: some APIKeyStore
     ) {
-      self.builds = builds
-      self.devices = devices
+      platforms = [.ios: PlatformAdapters(builds: builds, devices: devices, drivers: drivers)]
       self.xcode = xcode
-      self.drivers = drivers
       self.apiKeys = apiKeys
+    }
+
+    /// - Throws: `UNSUPPORTED` for a platform Crampet can't run apps on yet.
+    func on(_ platform: Platform) throws -> PlatformAdapters {
+      guard let adapters = platforms[platform] else {
+        throw CrampetError(
+          code: .unsupported, message: "Crampet can't run \(platform.rawValue) apps yet",
+          hint: "It runs \(platforms.keys.map(\.rawValue).sorted().joined(separator: ", "))")
+      }
+      return adapters
     }
 
     /// The iOS adapters, building into the configuration's store so a test's store keeps its
@@ -36,6 +45,19 @@ extension Engine {
         drivers: XCUITestDriverLauncher(
           cacheRoot: configuration.driverCache, environment: configuration.environment),
         apiKeys: KeychainAPIKeyStore())
+    }
+  }
+
+  /// One platform's adapters: its build tool, its devices and its UI driver.
+  struct PlatformAdapters: Sendable {
+    let builds: any BuildStrategy
+    let devices: any DeviceLifecycle
+    let drivers: any DriverLauncher
+
+    init(builds: some BuildStrategy, devices: some DeviceLifecycle, drivers: some DriverLauncher) {
+      self.builds = builds
+      self.devices = devices
+      self.drivers = drivers
     }
   }
 }
