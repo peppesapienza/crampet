@@ -34,37 +34,31 @@ public struct DriverClient: Sendable {
     self.init(baseURL: URL(string: "http://127.0.0.1:\(port)")!, token: token, timeout: timeout)
   }
 
-  /// Sends one command with a fresh `commandId`. To retry a call whose outcome is unknown (a timeout
-  /// or dropped connection), pass the first attempt's id: if it is still executing, the driver
-  /// attaches to it instead of running it twice. The client never retries on its own.
+  /// Sends one command. It never retries: a command whose outcome is unknown (a timeout or a
+  /// dropped connection) may have run.
   public func send<C: DriverCommand>(
     _ command: C,
     _ payload: C.Payload,
-    commandId: UUID = UUID(),
     timeout: Duration? = nil
   ) async throws -> C.Result {
-    let (data, response) = try await exchange(
-      C.self, payload, commandId: commandId, timeout: timeout)
+    let (data, response) = try await exchange(C.self, payload, timeout: timeout)
     return try Self.unwrap(C.self, C.Result.self, data, response)
   }
 
   public func send<C: DriverCommand>(
     _ command: C,
-    commandId: UUID = UUID(),
     timeout: Duration? = nil
   ) async throws -> C.Result where C.Payload == EmptyPayload {
-    try await send(command, EmptyPayload(), commandId: commandId, timeout: timeout)
+    try await send(command, EmptyPayload(), timeout: timeout)
   }
 
   /// Sends a command that answers raw bytes, e.g. `send(.screenFrame, FramePayload(scale: 0.5))`.
   public func send<C: DriverRawCommand>(
     _ command: C,
     _ payload: C.Payload,
-    commandId: UUID = UUID(),
     timeout: Duration? = nil
   ) async throws -> C.Result {
-    let (data, response) = try await exchange(
-      C.self, payload, commandId: commandId, timeout: timeout)
+    let (data, response) = try await exchange(C.self, payload, timeout: timeout)
     let contentType = response.value(forHTTPHeaderField: "Content-Type") ?? ""
     guard response.statusCode == 200, contentType.hasPrefix(C.Result.contentType) else {
       // A failure answers the envelope, with no data.
@@ -81,7 +75,7 @@ public struct DriverClient: Sendable {
   }
 
   private func exchange<C: DriverEndpoint>(
-    _: C.Type, _ payload: C.Payload, commandId: UUID, timeout: Duration?
+    _: C.Type, _ payload: C.Payload, timeout: Duration?
   ) async throws -> (Data, HTTPURLResponse) {
     var request = URLRequest(url: baseURL.appending(path: C.path))
     request.httpMethod = C.method.rawValue
@@ -91,8 +85,7 @@ public struct DriverClient: Sendable {
     }
     if C.method == .post {
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-      request.httpBody = try JSONEncoder.driver.encode(
-        DriverRequest(commandId: commandId, payload: payload))
+      request.httpBody = try JSONEncoder.driver.encode(DriverRequest(payload: payload))
     }
 
     do {

@@ -36,13 +36,11 @@ public protocol DriverRawBody: Sendable {
   init(body: Data, header: (String) -> String?) throws(DriverError)
 }
 
-/// Re-sending a `commandId` that is still executing attaches to it instead of running it twice.
+/// The body of every request: `{ "payload": … }`.
 public struct DriverRequest<Payload: Codable & Sendable>: Codable, Sendable {
-  public let commandId: UUID
   public let payload: Payload
 
-  public init(commandId: UUID = UUID(), payload: Payload) {
-    self.commandId = commandId
+  public init(payload: Payload) {
     self.payload = payload
   }
 }

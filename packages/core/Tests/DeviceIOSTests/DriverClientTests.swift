@@ -83,27 +83,6 @@ struct DriverClientTests {
     }
   }
 
-  @Test func retryWithTheSameCommandIdAttachesToTheRunningAttempt() async throws {
-    var calls = 0
-    try await withDriverRouter(token: Self.token) { router in
-      router.handle(.act) { _ in
-        calls += 1
-        try? await Task.sleep(for: .milliseconds(200))
-        return Self.tapped
-      }
-    } run: { port in
-      let client = DriverClient(port: port, token: Self.token)
-      let id = UUID()
-      async let first = client.send(.act, Self.tap, commandId: id)
-      async let retry = client.send(.act, Self.tap, commandId: id)
-      #expect(try await [first, retry] == [Self.tapped, Self.tapped])
-      #expect(calls == 1)
-
-      _ = try await client.send(.act, Self.tap)
-      #expect(calls == 2, "a fresh call gets a fresh commandId")
-    }
-  }
-
   @Test func slowDriverIsTimeout() async throws {
     try await withDriverRouter(token: Self.token) { router in
       router.handle(.health) { _ in
@@ -197,5 +176,4 @@ struct DriverClientTests {
     supportedCommands: ["/v1/health"])
   static let tap = ActPayload(
     appId: "app", target: .element(query: .identifier("id"), expectedFrame: nil), action: .tap)
-  static let tapped = ActResult(method: .element, resolvedFrame: nil, matches: 1, durationMs: 1)
 }

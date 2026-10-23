@@ -44,7 +44,7 @@ struct DriverRouterTests {
     }
 
     let body =
-      #"{"commandId":"00000000-0000-0000-0000-000000000001","payload":{"action":{"tap":{}},"#
+      #"{"payload":{"action":{"tap":{}},"#
       + #""allowCoordinateFallback":true,"appId":"app","maxFrameDrift":24,"#
       + #""target":{"element":{"query":{"index":0}}},"timeoutMs":3000}}"#
     let response = await router.respond(to: request("POST", "/v1/act", body: Data(body.utf8)))
@@ -106,28 +106,6 @@ struct DriverRouterTests {
     #expect(error.error?.message == "nothing there")
   }
 
-  @Test func concurrentRequestsWithTheSameCommandIdRunTheHandlerOnce() async throws {
-    let router = DriverRouter(token: token)
-    var calls = 0
-    router.handle(.act) { _ in
-      calls += 1
-      try? await Task.sleep(for: .milliseconds(50))
-      return Self.tapped
-    }
-
-    let request = try act(appId: "app", commandId: UUID())
-    async let first = router.respond(to: request)
-    async let second = router.respond(to: request)
-    let responses = await [first, second]
-
-    #expect(calls == 1)
-    #expect(responses.map(\.body) == [responses[0].body, responses[0].body])
-    #expect(try responses[1].envelope(ActResult.self).ok)
-
-    _ = await router.respond(to: request)
-    #expect(calls == 2, "the journal only dedups in-flight commands")
-  }
-
   @Test func rawCommandAnswersItsBytesWithHeaders() async throws {
     let router = DriverRouter(token: token)
     router.handle(.screenFrame) { payload in
@@ -161,8 +139,7 @@ struct DriverRouterTests {
     #expect(try failure.errorCode == .unsupported)
 
     let wire =
-      #"{"commandId":"00000000-0000-0000-0000-000000000001","payload":"#
-      + #"{"capture":"offMain","quality":0.6,"scale":2}}"#
+      #"{"payload":{"capture":"offMain","quality":0.6,"scale":2}}"#
     let invalid = await router.respond(
       to: request("POST", "/v1/screen/frame", body: Data(wire.utf8)))
     #expect(invalid.status == 400)
@@ -242,12 +219,11 @@ struct DriverRouterTests {
       method: method, path: path, headers: ["authorization": "Bearer \(token)"], body: body)
   }
 
-  func act(appId: String, commandId: UUID = UUID()) throws -> HTTPRequest {
+  func act(appId: String) throws -> HTTPRequest {
     let payload = ActPayload(
       appId: appId, target: .element(query: .identifier("id"), expectedFrame: nil),
       action: .tap)
-    let body = try JSONEncoder.driver.encode(
-      DriverRequest(commandId: commandId, payload: payload))
+    let body = try JSONEncoder.driver.encode(DriverRequest(payload: payload))
     return request("POST", "/v1/act", body: body)
   }
 }

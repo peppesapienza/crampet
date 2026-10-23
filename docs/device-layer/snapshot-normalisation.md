@@ -74,7 +74,7 @@ sequenceDiagram
     DC->>HS: HTTP request (127.0.0.1)
     HS->>HS: NIO decodes the request,<br/>HTTPRequest.init(NIOHTTPServerRequestFull)
     HS->>R: respond(to: request)
-    R->>R: authorize, handler(for:), deduplicate by commandId
+    R->>R: authorize, handler(for:)
     R->>R: run(_:with:) decodes SnapshotPayload
     R->>SR: handle(.snapshot) closure, snapshot(payload)
     SR->>X: XCUIApplication.foreground(appId).snapshot()

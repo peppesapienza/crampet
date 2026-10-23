@@ -2,9 +2,9 @@ import CrampetHTTP
 import Foundation
 import Synchronization
 
-/// Maps HTTP requests to typed command handlers: auth, routing, `commandId` dedup, and the JSON
-/// envelope (or a raw body, for a `DriverRawCommand`). Command outcomes (including `DriverError`s)
-/// are HTTP 200; only transport problems (auth, unregistered command, malformed body) use 4xx.
+/// Maps HTTP requests to typed command handlers: auth, routing, and the JSON envelope (or a raw
+/// body, for a `DriverRawCommand`). Command outcomes (including `DriverError`s) are HTTP 200; only
+/// transport problems (auth, unregistered command, malformed body) use 4xx.
 ///
 /// `@MainActor` on purpose, an exception to "library code is never MainActor": handlers drive
 /// XCTest, which is main-thread only. Raw commands are the exception: they're served off the main
@@ -18,7 +18,6 @@ public final class DriverRouter {
   private let token: String?
   private var handlers: [Route: Handler] = [:]
   private nonisolated let rawHandlers = Mutex<[Route: RawHandler]>([:])
-  private var inFlight: [UUID: Task<Result<HTTPResponse, DriverError>, Never>] = [:]
   private var runningCommands = 0
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -52,7 +51,7 @@ public final class DriverRouter {
   }
 
   /// Registers (or replaces) the handler for a command that answers raw bytes. It runs off the main
-  /// actor, without `commandId` dedup: a raw command only reads, so a retry just reads again.
+  /// actor.
   public func handle<C: DriverRawCommand>(
     _ command: C,
     _ body: @escaping @Sendable (C.Payload) async throws(DriverError) -> C.Result
@@ -102,7 +101,7 @@ public final class DriverRouter {
     }
     runningCommands += 1
     defer { finishCommand() }
-    return try await deduplicating(request.commandId) { await handler(request) }.get()
+    return try await handler(request).get()
   }
 
   private nonisolated func authorize(_ request: HTTPRequest) throws(DriverError) {
@@ -117,21 +116,6 @@ public final class DriverRouter {
     let waiters = idleWaiters
     idleWaiters = []
     for waiter in waiters { waiter.resume() }
-  }
-
-  /// A retry whose first attempt is still running attaches to it instead of running twice.
-  private func deduplicating(
-    _ commandId: UUID?,
-    _ work: @escaping @MainActor () async -> Result<HTTPResponse, DriverError>
-  ) async -> Result<HTTPResponse, DriverError> {
-    guard let commandId else { return await work() }
-    if let running = inFlight[commandId] { return await running.value }
-
-    // A task of its own, so a retry can await the same run.
-    let task = Task(operation: work)
-    inFlight[commandId] = task
-    defer { inFlight[commandId] = nil }
-    return await task.value
   }
 }
 
@@ -150,12 +134,6 @@ private struct Route: Hashable {
 }
 
 extension HTTPRequest {
-  /// The envelope's `commandId`, if the body has one.
-  fileprivate var commandId: UUID? {
-    struct Envelope: Decodable { let commandId: UUID }
-    return try? JSONDecoder.driver.decode(Envelope.self, from: body).commandId
-  }
-
   fileprivate func payload<P: Codable & Sendable>(as _: P.Type) throws(DriverError) -> P {
     // Commands without a payload may omit the body entirely (e.g. `GET /v1/health`).
     if body.isEmpty, let empty = EmptyPayload() as? P { return empty }
