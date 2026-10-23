@@ -16,12 +16,16 @@ scroll view and at least half its length.
 | `role` | `elementType` → Role table | `className` (+ Compose semantics role) → Role table |
 | `nativeType` | `elementType` as-is (echoed into queries) | `className` as-is |
 | `identifier` | `identifier` (accessibilityIdentifier) | `resource-id` (Compose `testTag` with `testTagsAsResourceId = true`) |
-| `label` | `label` | `content-desc` |
-| `text` | `title` / `label` fallback for static text | `text` |
-| `value` | `value` | `text` for editable fields, `checked` state for toggles |
+| `label` (accessible name) | `label` | `content-desc`, else `text` unless editable |
+| `text` (what static text shows) | `title`, else `label` for static text | `text` for static text |
+| `value` (editable content or state) | `value` | `text` for editable fields, `checked` state for toggles |
 | `placeholder` | `placeholderValue` | `hint` |
 | `frame` | `frame` (points) | `bounds` (px → dp using density) |
 | `traits` | enabled, selected, keyboard focus (`hasKeyboardFocus`), (hittable computed host-side) | enabled, selected, focused, clickable, scrollable, checked |
+
+The text fields mean the same on every platform (D64), because `SelectorMatcher` compares them key by key: a flow's
+`label: "Sign in"` must find an iOS button and an Android `Button` whose only name is its `text`. So a button has a
+`label` and usually no `text`; static text has both, equal unless iOS reports a `title`.
 
 **Role vocabulary** (2026-10-03): roles are the shared language of the agent view, flow selectors and the app, the
 same on every platform. A native type gets its own role only when it *behaves* differently, and position comes from
