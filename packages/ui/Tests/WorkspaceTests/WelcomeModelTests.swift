@@ -20,7 +20,10 @@ private struct FakeServices: ProjectInitializing, RecentProjectListing, Doctorin
   }
 
   func recentProjects() async -> [KnownProject] { recent }
-  func doctor() async -> DoctorReport { report }
+  func doctor(onCheck: @escaping @Sendable (DoctorReport.Check) -> Void) async -> DoctorReport {
+    report.checks.forEach(onCheck)
+    return report
+  }
 }
 
 extension ProjectConfig.IOSTarget {
@@ -150,5 +153,36 @@ struct WelcomeModelTests {
 
     #expect(model.report == failing)
     #expect(model.report?.canRun == false)
+  }
+
+  @Test func theDoctorShowsEachCheckAsItFinishes() async {
+    let xcode = DoctorReport.Check(item: .xcode, status: .passed, summary: "Xcode 27.0")
+    let (gate, release) = AsyncStream.makeStream(of: Void.self)
+    let model = DoctorModel(doctor: GatedDoctor(first: xcode, gate: gate))
+
+    let checking = Task { await model.recheck() }
+    while model.finished.isEmpty { await Task.yield() }
+
+    #expect(model.isChecking)
+    #expect(model.report == nil)
+    #expect(model.finished == [.xcode: xcode])
+
+    release.yield()
+    await checking.value
+
+    #expect(!model.isChecking)
+    #expect(model.report == DoctorReport(checks: [xcode]))
+  }
+}
+
+/// Reports one check, then waits to be let go before the rest.
+private struct GatedDoctor: Doctoring {
+  let first: DoctorReport.Check
+  let gate: AsyncStream<Void>
+
+  func doctor(onCheck: @escaping @Sendable (DoctorReport.Check) -> Void) async -> DoctorReport {
+    onCheck(first)
+    for await _ in gate { break }
+    return DoctorReport(checks: [first])
   }
 }

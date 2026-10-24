@@ -57,6 +57,18 @@ public struct DoctorReport: Sendable, Hashable {
         }
       }
 
+      /// What the check looks at, for a front-end to show while it runs.
+      public var purpose: String {
+        switch self {
+        case .xcode: "The selected Xcode, and whether it's new enough"
+        case .simulators: "The iOS simulators that can boot"
+        case .driverLocation: "Where CrampetDriver, which drives the app, is"
+        case .driver: "CrampetDriver built for this Xcode, which the first time takes a moment"
+        case .claudeCode: "The `claude` command the agents run"
+        case .agentSignIn: "That Claude answers a request with your login or API key"
+        }
+      }
+
       public var requirement: Requirement {
         switch self {
         case .xcode, .simulators, .driverLocation, .driver: .runs

@@ -14,6 +14,12 @@ struct DoctorPanel: View {
           Text("This Mac").font(.headline).foregroundStyle(.ink)
           verdict
           Spacer()
+          if doctor.isChecking {
+            Text("\(doctor.finished.count) of \(DoctorModel.Item.allCases.count)")
+              .font(.caption)
+              .foregroundStyle(.inkMuted)
+              .monospacedDigit()
+          }
           Button("Check Again", systemImage: "arrow.clockwise") {
             Task { await doctor.recheck() }
           }
@@ -21,28 +27,16 @@ struct DoctorPanel: View {
           .controlSize(.small)
           .disabled(doctor.isChecking)
         }
-        if let report = doctor.report {
-          ScrollView {
-            VStack(spacing: 0) {
-              ForEach(report.checks, id: \.item) { check in
+        ScrollView {
+          VStack(spacing: 0) {
+            ForEach(DoctorModel.Item.allCases, id: \.self) { item in
+              if let check = doctor.finished[item] {
                 DoctorRow(check: check)
+              } else {
+                PendingDoctorRow(item: item)
               }
             }
           }
-        } else {
-          VStack(spacing: Space.md) {
-            ProgressView()
-            Text(
-              """
-              Checking Xcode, simulators, the driver and Claude Code. The first check builds the \
-              driver, which takes a moment.
-              """
-            )
-            .font(.caption)
-            .foregroundStyle(.inkMuted)
-            .multilineTextAlignment(.center)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
       }
       .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -59,6 +53,26 @@ struct DoctorPanel: View {
       case .ready: StatusBadge("Ready", tone: .pass)
       }
     }
+  }
+}
+
+/// A check that hasn't answered yet, with what it looks at.
+private struct PendingDoctorRow: View {
+  let item: DoctorModel.Item
+
+  var body: some View {
+    HStack(alignment: .top, spacing: Space.md) {
+      ProgressView()
+        .controlSize(.mini)
+        .frame(width: Space.lg)
+      VStack(alignment: .leading, spacing: Space.xs) {
+        Text(item.title).foregroundStyle(.ink)
+        Text(item.purpose).font(.callout).foregroundStyle(.inkMuted)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(.vertical, Space.sm)
+    .accessibilityElement(children: .combine)
   }
 }
 
