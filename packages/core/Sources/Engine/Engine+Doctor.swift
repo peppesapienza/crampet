@@ -13,9 +13,14 @@ extension Engine {
   /// agents' sign-in. Builds the driver from sources if the cache doesn't have it yet (about 20 s),
   /// checks an install's built driver against the selected Xcode, and sends Claude one minimal
   /// request.
+  ///
+  /// - Parameter onCheck: Called with each check as it finishes, from any thread, so a front-end
+  ///   can show progress; the returned report has them all, in order.
   @concurrent
-  public nonisolated func doctor() async -> DoctorReport {
-    await Doctor(probe: hostProbe).report()
+  public nonisolated func doctor(
+    onCheck: @escaping @Sendable (DoctorReport.Check) -> Void = { _ in }
+  ) async -> DoctorReport {
+    await Doctor(probe: hostProbe).report(onCheck: onCheck)
   }
 
   /// The real tools, with the environment and the driver cache runs use (`Adapters.live`).
@@ -63,9 +68,11 @@ struct Doctor: Sendable {
 
   /// The agent checks and the simulators start at once; the driver check waits for Xcode and the
   /// driver's location. Without Xcode neither it nor the simulators are checked; the location
-  /// still is.
-  func report() async -> DoctorReport {
-    async let agents = agentChecks()
+  /// still is. `onCheck` gets each check as it finishes.
+  func report(onCheck: @escaping @Sendable (DoctorReport.Check) -> Void = { _ in }) async
+    -> DoctorReport
+  {
+    async let agents = agentChecks(onCheck: onCheck)
     async let simulators = simulatorsCheck()
     let sources = Result { try probe.driverLocation() }
     let xcode: Result<Xcode, any Error>
@@ -74,13 +81,18 @@ struct Doctor: Sendable {
     } catch {
       xcode = .failure(error)
     }
-    async let driver = driverCheck(from: sources, with: xcode)
+    async let driver = driverCheck(from: sources, with: xcode, onCheck: onCheck)
+    let xcodeCheck = xcodeCheck(xcode)
+    onCheck(xcodeCheck)
+    let driverLocationCheck = driverLocationCheck(sources)
+    onCheck(driverLocationCheck)
     let simulatorsCheck =
       if case .success = xcode { await simulators } else {
         Item.simulators.skipped(needing: .xcode)
       }
+    onCheck(simulatorsCheck)
     return DoctorReport(
-      checks: [xcodeCheck(xcode), simulatorsCheck, driverLocationCheck(sources), await driver]
+      checks: [xcodeCheck, simulatorsCheck, driverLocationCheck, await driver]
         + (await agents))
   }
 
@@ -122,6 +134,15 @@ struct Doctor: Sendable {
         summary: "\(sources.root.path): \(sources.reason)")
     case .failure(let error): Item.driverLocation.failed(error)
     }
+  }
+
+  private func driverCheck(
+    from sources: Result<DriverBuild.Sources, any Error>, with xcode: Result<Xcode, any Error>,
+    onCheck: @Sendable (DoctorReport.Check) -> Void
+  ) async -> DoctorReport.Check {
+    let check = await driverCheck(from: sources, with: xcode)
+    onCheck(check)
+    return check
   }
 
   private func driverCheck(
@@ -174,21 +195,28 @@ struct Doctor: Sendable {
   }
 
   /// Claude Code, then the sign-in, which needs it.
-  private func agentChecks() async -> [DoctorReport.Check] {
+  private func agentChecks(
+    onCheck: @Sendable (DoctorReport.Check) -> Void
+  ) async -> [DoctorReport.Check] {
     let claude: ClaudeCodeInstall
     do {
       claude = try await probe.claudeCode()
     } catch {
-      return [Item.claudeCode.failed(error), Item.agentSignIn.skipped(needing: .claudeCode)]
+      let checks = [Item.claudeCode.failed(error), Item.agentSignIn.skipped(needing: .claudeCode)]
+      checks.forEach(onCheck)
+      return checks
     }
     let installed = DoctorReport.Check(
       item: .claudeCode, status: .passed,
       summary: "\(claude.version) at \(claude.executable.path(percentEncoded: false))")
+    onCheck(installed)
     let login: ClaudeCodeCLI.LoginStatus?
     do {
       login = try await probe.checkSignIn()
     } catch {
-      return [installed, Item.agentSignIn.failed(error)]
+      let failed = Item.agentSignIn.failed(error)
+      onCheck(failed)
+      return [installed, failed]
     }
     let summary =
       if let login {
@@ -199,7 +227,9 @@ struct Doctor: Sendable {
       } else {
         "The Anthropic API key works"
       }
-    return [installed, .init(item: .agentSignIn, status: .passed, summary: summary)]
+    let signedIn = DoctorReport.Check(item: .agentSignIn, status: .passed, summary: summary)
+    onCheck(signedIn)
+    return [installed, signedIn]
   }
 }
 

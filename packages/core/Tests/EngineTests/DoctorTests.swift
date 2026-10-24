@@ -3,6 +3,7 @@ import CrampetDevice
 import CrampetDeviceIOS
 import CrampetPrimitives
 import Foundation
+import Synchronization
 import Testing
 
 @testable import CrampetDeviceIOS
@@ -27,6 +28,32 @@ struct DoctorTests {
     #expect(report[.driver].summary == "Built for this Xcode (cached)")
     #expect(report[.claudeCode].summary == "2.1.289 at /usr/local/bin/claude")
     #expect(report[.agentSignIn].summary == "The Anthropic API key works")
+  }
+
+  @Test func eachCheckIsReportedOnceAsItFinishes() async throws {
+    let seen = Mutex<[DoctorReport.Check]>([])
+
+    let report = await Doctor(probe: FakeProbe()).report { check in
+      seen.withLock { $0.append(check) }
+    }
+
+    let checks = seen.withLock { $0 }
+    #expect(Set(checks.map(\.item)) == Set(Item.allCases))
+    #expect(checks.count == Item.allCases.count)
+    #expect(Set(checks) == Set(report.checks))
+  }
+
+  @Test func skippedChecksAreReportedToo() async throws {
+    var probe = FakeProbe()
+    probe.xcode = .failure(CrampetError(code: .toolchainMissing, message: "No Xcode"))
+    let seen = Mutex<[DoctorReport.Check]>([])
+
+    _ = await Doctor(probe: probe).report { check in seen.withLock { $0.append(check) } }
+
+    let checks = seen.withLock { $0 }
+    #expect(checks.count == Item.allCases.count)
+    #expect(checks.first { $0.item == .simulators }?.status == .skipped)
+    #expect(checks.first { $0.item == .driver }?.status == .skipped)
   }
 
   @Test func theVerdictSeparatesRunsFromAgents() async throws {
