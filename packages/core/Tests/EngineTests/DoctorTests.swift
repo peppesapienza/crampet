@@ -38,6 +38,15 @@ struct DoctorTests {
     #expect(DoctorReport(unordered: checks) == expected)
   }
 
+  @Test func aRunCollectsItsChecksInOrder() async throws {
+    let run = DoctorRun(checks: Doctor(probe: FakeProbe()).checks())
+
+    let report = await run.report()
+
+    #expect(report.checks.map(\.item) == Item.allCases)
+    #expect(report == (await Doctor(probe: FakeProbe()).report()))
+  }
+
   @Test func skippedChecksAreStreamedToo() async throws {
     var probe = FakeProbe()
     probe.xcode = .failure(CrampetError(code: .toolchainMissing, message: "No Xcode"))

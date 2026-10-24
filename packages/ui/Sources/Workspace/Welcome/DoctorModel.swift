@@ -13,10 +13,10 @@ public final class DoctorModel {
   /// The checks that have finished, by item, in a run or after it.
   public private(set) var finished: [Item: DoctorReport.Check] = [:]
 
-  private let doctor: any Doctoring
+  private let host: any Doctoring
 
   public init(doctor: some Doctoring) {
-    self.doctor = doctor
+    host = doctor
   }
 
   /// Checks unless a report is there or a check is running: the window runs it from a task that
@@ -31,7 +31,7 @@ public final class DoctorModel {
     defer { isChecking = false }
     report = nil
     finished = [:]
-    for await check in doctor.checks() {
+    for await check in host.doctor().checks() {
       finished[check.item] = check
     }
     // A cancelled check (the window closed) says nothing about this Mac.

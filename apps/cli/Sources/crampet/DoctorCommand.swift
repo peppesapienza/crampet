@@ -15,7 +15,7 @@ struct DoctorCommand: AsyncParsableCommand {
 
   func run() async throws {
     print("Checking this Mac; the first run from sources builds CrampetDriver…\n")
-    let report = await Engine().doctor()
+    let report = await Engine().doctor().report()
     let width = DoctorReport.Check.Item.allCases.map(\.title.count).max() ?? 0
     let indent = String(repeating: " ", count: width + 4)
     for check in report.checks {

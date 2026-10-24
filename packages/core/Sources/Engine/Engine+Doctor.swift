@@ -13,15 +13,11 @@ extension Engine {
   /// agents' sign-in. Builds the driver from sources if the cache doesn't have it yet (about 20 s),
   /// checks an install's built driver against the selected Xcode, and sends Claude one minimal
   /// request.
-  @concurrent
-  public nonisolated func doctor() async -> DoctorReport {
-    await Doctor(probe: hostProbe).report()
-  }
-
-  /// The checks of `doctor()`, each as it finishes, so a front-end can show progress. The stream
-  /// ends when all of them are in, and stops the checks when its consumer stops.
-  public nonisolated func doctorChecks() -> AsyncStream<DoctorReport.Check> {
-    Doctor(probe: hostProbe).checks()
+  ///
+  /// The checks start at once: follow them as they finish with `checks()`, or wait for all of
+  /// them with `report()`.
+  public nonisolated func doctor() -> DoctorRun {
+    DoctorRun(checks: Doctor(probe: hostProbe).checks())
   }
 
   /// The real tools, with the environment and the driver cache runs use (`Adapters.live`).

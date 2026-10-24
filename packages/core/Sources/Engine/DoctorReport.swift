@@ -119,3 +119,23 @@ public struct DoctorReport: Sendable, Hashable {
     }
   }
 }
+
+/// A `doctor` in progress: its checks as they finish, or the whole report. Use one of the two, as
+/// each reads the checks.
+public struct DoctorRun: Sendable {
+  private let stream: AsyncStream<DoctorReport.Check>
+
+  public init(checks: AsyncStream<DoctorReport.Check>) {
+    stream = checks
+  }
+
+  /// Each check as it finishes; the stream ends with the last. Stopping early stops the checks.
+  public func checks() -> AsyncStream<DoctorReport.Check> { stream }
+
+  /// Waits for every check.
+  public func report() async -> DoctorReport {
+    var checks: [DoctorReport.Check] = []
+    for await check in stream { checks.append(check) }
+    return DoctorReport(unordered: checks)
+  }
+}

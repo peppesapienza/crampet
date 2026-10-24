@@ -20,11 +20,12 @@ private struct FakeServices: ProjectInitializing, RecentProjectListing, Doctorin
   }
 
   func recentProjects() async -> [KnownProject] { recent }
-  func checks() -> AsyncStream<DoctorReport.Check> {
+
+  func doctor() -> DoctorRun {
     let (stream, checks) = AsyncStream.makeStream(of: DoctorReport.Check.self)
     for check in report.checks { checks.yield(check) }
     checks.finish()
-    return stream
+    return DoctorRun(checks: stream)
   }
 }
 
@@ -182,5 +183,5 @@ struct WelcomeModelTests {
 private struct StreamedDoctor: Doctoring {
   let stream: AsyncStream<DoctorReport.Check>
 
-  func checks() -> AsyncStream<DoctorReport.Check> { stream }
+  func doctor() -> DoctorRun { DoctorRun(checks: stream) }
 }
