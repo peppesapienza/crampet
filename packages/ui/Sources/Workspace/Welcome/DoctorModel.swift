@@ -31,7 +31,7 @@ public final class DoctorModel {
     defer { isChecking = false }
     report = nil
     finished = [:]
-    for await check in doctor.doctorChecks() {
+    for await check in doctor.checks() {
       finished[check.item] = check
     }
     // A cancelled check (the window closed) says nothing about this Mac.
