@@ -8,6 +8,12 @@ public struct DoctorReport: Sendable, Hashable {
     self.checks = checks
   }
 
+  /// The report of checks that came in as they finished, put in the order they're shown.
+  public init(unordered checks: some Sequence<Check>) {
+    let order = Check.Item.allCases
+    self.checks = checks.sorted { order.firstIndex(of: $0.item)! < order.firstIndex(of: $1.item)! }
+  }
+
   /// Whether every check that runs need passed or only warned. `crampet doctor` exits 2 when not.
   public var canRun: Bool {
     checks.allSatisfy { $0.item.requirement != .runs || $0.status.isUsable }
