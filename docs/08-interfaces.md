@@ -163,7 +163,8 @@ Foundation; the DeviceIOS adapter maps one to the other.
 ```swift
 public actor Engine {                                            // module CrampetEngine
   public init(configuration: EngineConfiguration = EngineConfiguration())  // store folder + process env (D44); index opens on first use
-  public nonisolated func doctor(onCheck: (Check) -> Void) async -> DoctorReport  // checks this Mac, not a project; onCheck gets each check as it finishes (the app's progress); see §4 `doctor`
+  public nonisolated func doctor() async -> DoctorReport           // checks this Mac, not a project; see §4 `doctor`
+  public nonisolated func doctorChecks() -> AsyncStream<DoctorReport.Check>  // the same checks, each as it finishes (the app's progress)
   // How agents authenticate (ADR-0012; 06 Auth): the Settings screen's use cases. No value holds the key or the token.
   public nonisolated func agentSignIn(reusing previous: AgentSignIn? = nil) async -> AgentSignIn   // claude's path and version, the key in use, `claude auth status` (two processes, together; none when `previous` has the same claude); no model request
   public nonisolated func saveAPIKey(_ key: String) async throws   // the Keychain; the environment's ANTHROPIC_API_KEY still comes first

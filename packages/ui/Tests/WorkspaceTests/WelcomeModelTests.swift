@@ -20,9 +20,11 @@ private struct FakeServices: ProjectInitializing, RecentProjectListing, Doctorin
   }
 
   func recentProjects() async -> [KnownProject] { recent }
-  func doctor(onCheck: @escaping @Sendable (DoctorReport.Check) -> Void) async -> DoctorReport {
-    report.checks.forEach(onCheck)
-    return report
+  func doctorChecks() -> AsyncStream<DoctorReport.Check> {
+    let (stream, checks) = AsyncStream.makeStream(of: DoctorReport.Check.self)
+    for check in report.checks { checks.yield(check) }
+    checks.finish()
+    return stream
   }
 }
 
@@ -157,17 +159,18 @@ struct WelcomeModelTests {
 
   @Test func theDoctorShowsEachCheckAsItFinishes() async {
     let xcode = DoctorReport.Check(item: .xcode, status: .passed, summary: "Xcode 27.0")
-    let (gate, release) = AsyncStream.makeStream(of: Void.self)
-    let model = DoctorModel(doctor: GatedDoctor(first: xcode, gate: gate))
+    let (stream, checks) = AsyncStream.makeStream(of: DoctorReport.Check.self)
+    let model = DoctorModel(doctor: StreamedDoctor(stream: stream))
 
     let checking = Task { await model.recheck() }
+    checks.yield(xcode)
     while model.finished.isEmpty { await Task.yield() }
 
     #expect(model.isChecking)
     #expect(model.report == nil)
     #expect(model.finished == [.xcode: xcode])
 
-    release.yield()
+    checks.finish()
     await checking.value
 
     #expect(!model.isChecking)
@@ -175,14 +178,9 @@ struct WelcomeModelTests {
   }
 }
 
-/// Reports one check, then waits to be let go before the rest.
-private struct GatedDoctor: Doctoring {
-  let first: DoctorReport.Check
-  let gate: AsyncStream<Void>
+/// Streams the checks a test yields.
+private struct StreamedDoctor: Doctoring {
+  let stream: AsyncStream<DoctorReport.Check>
 
-  func doctor(onCheck: @escaping @Sendable (DoctorReport.Check) -> Void) async -> DoctorReport {
-    onCheck(first)
-    for await _ in gate { break }
-    return DoctorReport(checks: [first])
-  }
+  func doctorChecks() -> AsyncStream<DoctorReport.Check> { stream }
 }

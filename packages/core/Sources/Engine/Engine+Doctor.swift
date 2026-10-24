@@ -13,14 +13,15 @@ extension Engine {
   /// agents' sign-in. Builds the driver from sources if the cache doesn't have it yet (about 20 s),
   /// checks an install's built driver against the selected Xcode, and sends Claude one minimal
   /// request.
-  ///
-  /// - Parameter onCheck: Called with each check as it finishes, from any thread, so a front-end
-  ///   can show progress; the returned report has them all, in order.
   @concurrent
-  public nonisolated func doctor(
-    onCheck: @escaping @Sendable (DoctorReport.Check) -> Void = { _ in }
-  ) async -> DoctorReport {
-    await Doctor(probe: hostProbe).report(onCheck: onCheck)
+  public nonisolated func doctor() async -> DoctorReport {
+    await Doctor(probe: hostProbe).report()
+  }
+
+  /// The checks of `doctor()`, each as it finishes, so a front-end can show progress. The stream
+  /// ends when all of them are in, and stops the checks when its consumer stops.
+  public nonisolated func doctorChecks() -> AsyncStream<DoctorReport.Check> {
+    Doctor(probe: hostProbe).checks()
   }
 
   /// The real tools, with the environment and the driver cache runs use (`Adapters.live`).
@@ -65,6 +66,19 @@ struct ClaudeCodeInstall: Sendable, Hashable {
 /// Runs the checks and turns what the probe found into a report.
 struct Doctor: Sendable {
   let probe: any DoctorProbe
+
+  /// `report(onCheck:)` as a stream of its checks.
+  func checks() -> AsyncStream<DoctorReport.Check> {
+    AsyncStream { continuation in
+      // The checks outlive this call: they run until the stream's consumer is done with it, which
+      // `onTermination` turns into a cancellation.
+      let run = Task {
+        _ = await report { continuation.yield($0) }
+        continuation.finish()
+      }
+      continuation.onTermination = { _ in run.cancel() }
+    }
+  }
 
   /// The agent checks and the simulators start at once; the driver check waits for Xcode and the
   /// driver's location. Without Xcode neither it nor the simulators are checked; the location
