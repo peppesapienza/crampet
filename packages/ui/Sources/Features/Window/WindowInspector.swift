@@ -11,13 +11,12 @@ struct WindowInspector: View {
     Form {
       Section("Checkout") {
         LabeledContent("Folder") {
-          Text(model.checkout.folder.path(percentEncoded: false))
-            .lineLimit(1)
-            .truncationMode(.head)
-            .help(model.checkout.folder.path(percentEncoded: false))
+          CopyableValue(
+            model.checkout.folder.path(percentEncoded: false),
+            shown: model.checkout.folder.abbreviatingWithTildeInPath, truncation: .head)
         }
         if let project = model.project {
-          LabeledContent("Project ID", value: project.id.description)
+          LabeledContent("Project ID") { CopyableValue(project.id.description) }
         }
       }
       if model.route == .flows, let flows = model.flows, case .loaded = flows.phase {
