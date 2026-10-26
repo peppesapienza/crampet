@@ -46,8 +46,11 @@ public final class ProjectWindowModel {
     flows = nil
     do {
       let project = try await projects.openProject(at: checkout.folder)
-      flows = FlowsModel(project: project, catalog: catalog)
+      let flows = FlowsModel(project: project, catalog: catalog)
+      self.flows = flows
       phase = .opened(project)
+      // For the sidebar's count; the Flows screen reads them again when it shows.
+      await flows.load()
     } catch is CancellationError {
       return
     } catch {

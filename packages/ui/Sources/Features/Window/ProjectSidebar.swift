@@ -1,4 +1,5 @@
 import CrampetDesignSystem
+import CrampetProjects
 import CrampetWorkspace
 import SwiftUI
 
@@ -6,43 +7,105 @@ import SwiftUI
 /// (as Conductor lists workspaces). Flat rows on the `sidebar` token rather than the system's glass
 /// list, so the sidebar reads as the content does (D56).
 struct ProjectSidebar: View {
-  let checkout: CheckoutReference
-  @Binding var route: Route
+  @Bindable var model: ProjectWindowModel
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: Stroke.hairline) {
-        CheckoutHeader(checkout: checkout)
-          .padding(.bottom, Space.sm)
-        ForEach(Route.places, id: \.self) { place in
-          Button(place.title, systemImage: place.systemImage) { route = place }
-            .buttonStyle(SidebarRowStyle(isSelected: route == place))
+    VStack(spacing: 0) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: Stroke.hairline) {
+          CheckoutHeader(checkout: model.checkout)
+            .padding(.bottom, Space.sm)
+          ForEach(Route.places, id: \.self) { place in
+            Button {
+              model.route = place
+            } label: {
+              HStack(spacing: Space.sm) {
+                Label(place.title, systemImage: place.systemImage)
+                Spacer(minLength: Space.sm)
+                if let count = count(of: place) {
+                  Text("\(count)")
+                    .font(.caption)
+                    .foregroundStyle(.inkSubtle)
+                    .monospacedDigit()
+                }
+              }
+            }
+            .buttonStyle(SidebarRowStyle(isSelected: model.route == place))
+          }
+          SidebarSectionLabel("Sessions")
+          // Session rows (`SessionRow`, tagged `Route.session(id)`) replace this once Engine lists
+          // a checkout's sessions.
+          Text("No sessions")
+            .font(.callout)
+            .foregroundStyle(.inkSubtle)
+            .padding(.horizontal, Space.sm)
         }
-        SidebarSectionLabel("Sessions")
-        // Session rows (`SessionRow`, tagged `Route.session(id)`) replace this once Engine lists
-        // a checkout's sessions.
-        Text("No sessions")
-          .font(.callout)
-          .foregroundStyle(.inkSubtle)
-          .padding(.horizontal, Space.sm)
+        .padding(.horizontal, Space.sm + Space.xxs)
+        .padding(.bottom, Space.sm)
       }
-      .padding(.horizontal, Space.sm + Space.xxs)
-      .padding(.bottom, Space.sm)
+      .scrollEdgeEffectHidden()
+      // Rows are buttons, so arrow keys move the selection here, as they would in a `List`.
+      .focusable()
+      .focusEffectDisabled()
+      .onMoveCommand { direction in
+        guard let index = Route.places.firstIndex(of: model.route) else { return }
+        let next =
+          switch direction {
+          case .up: index - 1
+          case .down: index + 1
+          default: index
+          }
+        if Route.places.indices.contains(next) { model.route = Route.places[next] }
+      }
+      if let project = model.project {
+        SidebarFooter(device: project.config.device.ios)
+      }
     }
-    .scrollEdgeEffectHidden()
     .background(.sidebar)
-    // Rows are buttons, so arrow keys move the selection here, as they would in a `List`.
-    .focusable()
-    .focusEffectDisabled()
-    .onMoveCommand { direction in
-      guard let index = Route.places.firstIndex(of: route) else { return }
-      let next =
-        switch direction {
-        case .up: index - 1
-        case .down: index + 1
-        default: index
+  }
+
+  /// A place's count, as the prototype shows it: the flows, the environments; none while unknown
+  /// or zero.
+  private func count(of place: Route) -> Int? {
+    let count: Int? =
+      switch place {
+      case .flows: model.flows.flatMap { if case .loaded = $0.phase { $0.rows.count } else { nil } }
+      case .environments: model.project?.config.environments.count
+      default: nil
+      }
+    return count == 0 ? nil : count
+  }
+}
+
+/// The device runs use, and Settings. The doctor's verdict ("Ready to run") joins it once the
+/// window can ask for it.
+private struct SidebarFooter: View {
+  let device: ProjectConfig.IOSDevice?
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+      HStack(spacing: Space.sm + Space.xxs) {
+        Image(systemName: "iphone")
+          .foregroundStyle(.inkMuted)
+          .frame(width: Space.lg)
+        VStack(alignment: .leading, spacing: Stroke.hairline) {
+          Text(device?.model ?? "No device").foregroundStyle(.inkMuted)
+          Text(device?.runtime.map { "iOS \($0)" } ?? "Newest iOS")
+            .font(.caption)
+            .foregroundStyle(.inkSubtle)
         }
-      if Route.places.indices.contains(next) { route = Route.places[next] }
+        .font(.callout)
+        .lineLimit(1)
+        Spacer(minLength: Space.sm)
+        SettingsLink {
+          Label("Settings", systemImage: "gearshape")
+        }
+        .buttonStyle(.crampet(.ghost, iconOnly: true))
+        .help("Settings (⌘,)")
+      }
+      .padding(.horizontal, Space.md)
+      .padding(.vertical, Space.sm + Space.xxs)
     }
   }
 }
