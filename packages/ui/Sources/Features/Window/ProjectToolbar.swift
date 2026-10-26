@@ -7,6 +7,13 @@ import SwiftUI
 struct ProjectToolbar: ToolbarContent {
   let model: ProjectWindowModel
 
+  private var openedFlow: FlowRow? {
+    guard model.route == .flows, let flows = model.flows, let id = flows.openedFlow else {
+      return nil
+    }
+    return flows.row(id)
+  }
+
   var body: some ToolbarContent {
     ToolbarItem(placement: .navigation) {
       HStack(spacing: Space.sm) {
@@ -15,9 +22,23 @@ struct ProjectToolbar: ToolbarContent {
         Image(systemName: "chevron.right")
           .imageScale(.small)
           .foregroundStyle(.inkSubtle)
-        Text(model.route.title)
-          .fontWeight(.semibold)
-          .foregroundStyle(.ink)
+        if let flow = openedFlow {
+          // The way back from a flow, as the page has no back button.
+          Button(model.route.title) { model.flows?.openedFlow = nil }
+            .buttonStyle(.plain)
+            .foregroundStyle(.inkSubtle)
+            .help("Back to the flows (Esc)")
+          Image(systemName: "chevron.right")
+            .imageScale(.small)
+            .foregroundStyle(.inkSubtle)
+          Text(flow.flow.name)
+            .fontWeight(.semibold)
+            .foregroundStyle(.ink)
+        } else {
+          Text(model.route.title)
+            .fontWeight(.semibold)
+            .foregroundStyle(.ink)
+        }
       }
       .font(.body)
       .lineLimit(1)

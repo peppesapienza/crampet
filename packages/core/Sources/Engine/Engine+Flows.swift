@@ -3,6 +3,7 @@ import CrampetFlows
 import CrampetPersistence
 import CrampetPrimitives
 import CrampetProjects
+import Foundation
 
 // Browsing and editing a project's flows, for the app's Flows screen (#42). Like the use cases in
 // `Engine+Projects`, they read the flow files afresh: the files are the source of truth.
@@ -14,6 +15,12 @@ extension Engine {
   @concurrent
   public nonisolated func allFlows(_ project: Project) async throws -> [Flow] {
     try await library(of: project).flows
+  }
+
+  /// The folder the project's flow files are in, `.crampet/flows`, for the app to reveal. It may
+  /// not exist yet: saving the first flow creates it.
+  public nonisolated func flowsFolder(of project: Project) -> URL {
+    project.folder.flows.directory
   }
 
   /// Reads a flow file's text, as an editor holds it, and checks that it would hold with the

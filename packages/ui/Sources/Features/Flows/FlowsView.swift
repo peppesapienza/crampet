@@ -27,14 +27,16 @@ struct FlowsView: View {
             .buttonStyle(.crampet(.secondary))
         }
       case .loaded:
-        FlowTable(model: model)
+        // In place rather than pushed: a pushed page gets the system's glass back button and its
+        // own background, and loses the breadcrumbs (D56). The breadcrumbs lead back.
+        if let id = model.openedFlow, let row = model.row(id), let editor = model.editor(for: id) {
+          FlowDetailView(row: row, editor: editor)
+            .onExitCommand { model.openedFlow = nil }
+        } else {
+          FlowTable(model: model)
+        }
       }
     }
     .task { await model.load() }
-    .navigationDestination(item: $model.openedFlow) { id in
-      if let row = model.row(id), let editor = model.editor(for: id) {
-        FlowDetailView(row: row, editor: editor)
-      }
-    }
   }
 }

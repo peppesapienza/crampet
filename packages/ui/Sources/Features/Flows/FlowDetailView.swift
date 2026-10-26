@@ -13,8 +13,18 @@ struct FlowDetailView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.lg) {
-      FlowHeader(row: row, isEdited: editor.isDirty)
-      TabPicker(selection: $tab, tabs: [(.steps, "Steps"), (.yaml, "YAML")])
+      FlowHeader(row: row)
+      HStack(spacing: Space.sm) {
+        TabPicker(selection: $tab, tabs: [(.steps, "Steps"), (.yaml, "YAML")])
+        Spacer(minLength: Space.md)
+        if editor.isDirty { StatusBadge("Edited", tone: .attention) }
+        ForEach(row.flow.environments, id: \.self) { environment in
+          Label(environment, systemImage: "server.rack")
+            .font(.caption)
+            .foregroundStyle(.inkMuted)
+        }
+        ForEach(row.flow.tags, id: \.self) { TagChip($0) }
+      }
       switch tab {
       case .steps:
         ScrollView { StepList(steps: row.steps) }
@@ -24,38 +34,30 @@ struct FlowDetailView: View {
     }
     .padding(Space.xl)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .navigationTitle(row.flow.name)
   }
 }
 
+/// The flow's name, id and intent, and what can be done with it.
 private struct FlowHeader: View {
   let row: FlowRow
-  let isEdited: Bool
 
   var body: some View {
     HStack(alignment: .top, spacing: Space.lg) {
       VStack(alignment: .leading, spacing: Space.xxs) {
         Text(row.flow.name).font(.title2.weight(.semibold))
-        (Text(row.id.rawValue).font(.code) + Text("  ·  \(row.flow.intent)"))
+        Text("\(Text(row.id.rawValue).font(.code))  ·  \(row.flow.intent)")
           .font(.callout)
           .foregroundStyle(.inkSubtle)
-        if !row.flow.tags.isEmpty || !row.flow.environments.isEmpty {
-          HStack(spacing: Space.xs) {
-            ForEach(row.flow.tags, id: \.self) { TagChip($0) }
-            ForEach(row.flow.environments, id: \.self) { environment in
-              Label(environment, systemImage: "server.rack")
-                .font(.caption)
-                .foregroundStyle(.inkMuted)
-                .padding(.leading, Space.xs)
-            }
-          }
-          .padding(.top, Space.xs)
-        }
       }
       Spacer(minLength: Space.md)
+      // Disabled until the Maestro exporter and run sessions reach the app (#43).
       HStack(spacing: Space.sm) {
-        if isEdited { StatusBadge("Edited", tone: .attention) }
-        LastResultCell(result: row.lastResult)
+        Button("Export to Maestro") {}
+          .buttonStyle(.crampet(.secondary))
+          .disabled(true)
+        Button("Run Flow", systemImage: "play.fill") {}
+          .buttonStyle(.crampet(.primary))
+          .disabled(true)
       }
     }
   }

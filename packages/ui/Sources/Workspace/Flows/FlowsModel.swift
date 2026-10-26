@@ -1,6 +1,7 @@
 import CrampetFlows
 import CrampetPrimitives
 import CrampetProjects
+import Foundation
 import Observation
 
 /// The Flows screen's state: the checkout's flows with their last results, the table's filters and
@@ -30,6 +31,9 @@ public final class FlowsModel {
     self.project = project
     self.catalog = catalog
   }
+
+  /// Where the flow files are, to reveal in Finder.
+  public var folder: URL { catalog.flowsFolder(of: project) }
 
   /// Every tag some flow has, sorted.
   public var tags: [String] { Set(rows.flatMap(\.flow.tags)).sorted() }

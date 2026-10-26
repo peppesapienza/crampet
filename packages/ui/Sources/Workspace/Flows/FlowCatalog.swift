@@ -2,11 +2,15 @@ import CrampetExecution
 import CrampetFlows
 import CrampetPrimitives
 import CrampetProjects
+import Foundation
 
 /// A checkout's flows, to browse and edit. `Engine` conforms; previews and tests pass fakes.
 public protocol FlowCatalog: Sendable {
   /// - Throws: A `CrampetError`: `FLOW_INVALID` when the flows don't read as a set.
   func allFlows(_ project: Project) async throws -> [Flow]
+
+  /// Where the flow files are, `.crampet/flows`; it may not exist yet.
+  func flowsFolder(of project: Project) -> URL
 
   func lastResults(of project: Project) async throws -> [FlowID: RecordedResult]
 
