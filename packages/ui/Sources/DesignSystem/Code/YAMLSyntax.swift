@@ -31,6 +31,10 @@ public enum YAMLSyntax {
     var tokens: [Token] = []
     var index = line.startIndex
     var wordStart: String.Index?
+    /// Inside `[…]` or `{…}`, where plain values stay uncoloured, as the prototype draws them.
+    var inFlow = false
+    /// Where a block mapping's value starts, after a key's `: `.
+    var blockValue: String.Index?
     func endWord(at end: String.Index) {
       guard let start = wordStart else { return }
       wordStart = nil
@@ -39,13 +43,30 @@ public enum YAMLSyntax {
         line.index(after: end) == line.endIndex || line[line.index(after: end)] == " "
       {
         tokens.append(Token(kind: .key, range: start..<end))
+        if !inFlow, line.index(after: end) < line.endIndex {
+          blockValue = line.index(end, offsetBy: 2)
+        }
       } else if word.isPlainValue {
         tokens.append(Token(kind: .value, range: start..<end))
       }
     }
     while index < line.endIndex {
+      if let start = blockValue {
+        blockValue = nil
+        if let value = line.plainScalar(from: start) {
+          tokens.append(Token(kind: line[value].isPlainValue ? .value : .string, range: value))
+          if let comment = line[value.upperBound...].range(of: "#") {
+            tokens.append(Token(kind: .comment, range: comment.lowerBound..<line.endIndex))
+          }
+          return tokens
+        }
+      }
       let character = line[index]
-      if character == "\"" || character == "'" {
+      if character == "[" || character == "{" { inFlow = true }
+      // A quote opens a string only where a value starts: the one in `user's` doesn't.
+      if (character == "\"" || character == "'") && wordStart == nil
+        && (index == line.startIndex || " [{,:".contains(line[line.index(before: index)]))
+      {
         endWord(at: index)
         let end = line.closingQuote(character, after: index)
         tokens.append(Token(kind: .string, range: index..<end))
@@ -120,6 +141,20 @@ extension Substring {
       index = next
     }
     return endIndex
+  }
+
+  /// The plain value that fills the rest of the line from `start`, without a trailing comment or
+  /// spaces; `nil` when the value is quoted, a flow collection, an anchor, alias or block scalar.
+  fileprivate func plainScalar(from start: Index) -> Range<Index>? {
+    let rest = self[start...]
+    guard let first = rest.first(where: { $0 != " " }), !"\"'[{&*|>#".contains(first) else {
+      return nil
+    }
+    let valueStart = rest.firstIndex(of: first)!
+    let end = rest.range(of: " #")?.lowerBound ?? endIndex
+    let value = self[valueStart..<end]
+    let trimmedEnd = value.lastIndex(where: { $0 != " " }).map { self.index(after: $0) } ?? end
+    return valueStart..<trimmedEnd
   }
 
   fileprivate var isPlainValue: Bool {
