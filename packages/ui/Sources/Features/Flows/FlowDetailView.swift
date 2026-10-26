@@ -5,32 +5,24 @@ import SwiftUI
 
 /// A flow in full: its header, then its steps or its YAML, which is also where it's edited.
 struct FlowDetailView: View {
-  enum Tab: String, CaseIterable {
-    case steps = "Steps"
-    case yaml = "YAML"
-  }
+  enum Tab { case steps, yaml }
 
   let row: FlowRow
   let editor: FlowEditor
   @State private var tab = Tab.steps
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Space.md) {
+    VStack(alignment: .leading, spacing: Space.lg) {
       FlowHeader(row: row, isEdited: editor.isDirty)
-      Picker("View", selection: $tab) {
-        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .fixedSize()
+      TabPicker(selection: $tab, tabs: [(.steps, "Steps"), (.yaml, "YAML")])
       switch tab {
       case .steps:
-        StepList(steps: row.steps)
+        ScrollView { StepList(steps: row.steps) }
       case .yaml:
         FlowYAMLEditor(editor: editor)
       }
     }
-    .padding(Space.lg)
+    .padding(Space.xl)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .navigationTitle(row.flow.name)
   }
@@ -41,25 +33,29 @@ private struct FlowHeader: View {
   let isEdited: Bool
 
   var body: some View {
-    Panel {
-      VStack(alignment: .leading, spacing: Space.sm) {
-        HStack(alignment: .firstTextBaseline, spacing: Space.md) {
-          Text(row.flow.name).font(.title2.weight(.semibold))
-          Text(row.id.rawValue).font(.code).foregroundStyle(.inkSubtle)
-          Spacer()
-          if isEdited { StatusBadge("Edited", tone: .attention) }
-          LastResultCell(result: row.lastResult)
-        }
-        Text(row.flow.intent).foregroundStyle(.inkMuted)
-        HStack(spacing: Space.xs) {
-          ForEach(row.flow.tags, id: \.self) { TagChip($0) }
-          ForEach(row.flow.environments, id: \.self) { environment in
-            Label(environment, systemImage: "server.rack")
-              .font(.caption)
-              .foregroundStyle(.inkMuted)
-              .padding(.leading, Space.xs)
+    HStack(alignment: .top, spacing: Space.lg) {
+      VStack(alignment: .leading, spacing: Space.xxs) {
+        Text(row.flow.name).font(.title2.weight(.semibold))
+        (Text(row.id.rawValue).font(.code) + Text("  ·  \(row.flow.intent)"))
+          .font(.callout)
+          .foregroundStyle(.inkSubtle)
+        if !row.flow.tags.isEmpty || !row.flow.environments.isEmpty {
+          HStack(spacing: Space.xs) {
+            ForEach(row.flow.tags, id: \.self) { TagChip($0) }
+            ForEach(row.flow.environments, id: \.self) { environment in
+              Label(environment, systemImage: "server.rack")
+                .font(.caption)
+                .foregroundStyle(.inkMuted)
+                .padding(.leading, Space.xs)
+            }
           }
+          .padding(.top, Space.xs)
         }
+      }
+      Spacer(minLength: Space.md)
+      HStack(spacing: Space.sm) {
+        if isEdited { StatusBadge("Edited", tone: .attention) }
+        LastResultCell(result: row.lastResult)
       }
     }
   }
@@ -69,18 +65,17 @@ private struct StepList: View {
   let steps: [StepRow]
 
   var body: some View {
-    ScrollView {
-      Panel {
-        VStack(alignment: .leading, spacing: Space.md) {
-          ForEach(steps) { step in
-            StepRowView(step: step)
-            if step.id != steps.last?.id {
-              Rectangle().fill(.hairline).frame(height: Stroke.hairline)
-            }
-          }
+    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
+    VStack(spacing: 0) {
+      ForEach(steps) { step in
+        if step.id != steps.first?.id {
+          Rectangle().fill(.hairline).frame(height: Stroke.hairline)
         }
+        StepRowView(step: step)
       }
     }
+    .background(.surface, in: shape)
+    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
   }
 }
 
@@ -92,38 +87,60 @@ private struct StepRowView: View {
       Text(step.id.rawValue)
         .font(.code)
         .foregroundStyle(.inkSubtle)
-        .frame(width: 36, alignment: .leading)
+        .frame(width: 34, alignment: .leading)
       VStack(alignment: .leading, spacing: Space.xs) {
+        Text(step.intent).foregroundStyle(.ink)
         HStack(spacing: Space.sm) {
-          Text(step.intent)
-          if step.isLocked {
-            Image(systemName: "lock.fill")
-              .imageScale(.small)
-              .foregroundStyle(.inkMuted)
-              .help("Locked: a heal can't change this step")
-              .accessibilityLabel("Locked")
-          }
-          if step.isOptional { TagChip("optional") }
+          Text(step.action).font(.code).foregroundStyle(.glacier)
+          if let selector = step.selector { CodeChip(selector) }
+          if let detail = step.detail { CodeChip(detail, isValue: true) }
         }
-        Group {
-          Text(step.action).foregroundStyle(.glacier)
-            + Text(step.selector.map { "  \($0)" } ?? "").foregroundStyle(.inkMuted)
-          if let detail = step.detail {
-            Text(detail).foregroundStyle(.inkMuted)
-          }
-          ForEach(step.fallbacks, id: \.self) { fallback in
-            Text("fallback  \(fallback)").foregroundStyle(.inkSubtle)
+        ForEach(step.fallbacks, id: \.self) { fallback in
+          HStack(spacing: Space.sm) {
+            Text("fallback").font(.code).foregroundStyle(.inkSubtle)
+            CodeChip(fallback)
           }
         }
-        .font(.code)
-        .textSelection(.enabled)
         if let note = step.note {
           Text(note).font(.caption).foregroundStyle(.inkSubtle)
         }
       }
+      .textSelection(.enabled)
       Spacer(minLength: Space.md)
-      if let grade = step.grade { SelectorGradeBadge(grade.badge) }
+      HStack(spacing: Space.sm) {
+        if step.isOptional { StatusBadge("optional", tone: .neutral) }
+        if step.isLocked {
+          StatusBadge("locked", systemImage: "lock.fill", tone: .neutral)
+            .help("Locked: a heal can't change this step")
+        }
+        if let grade = step.grade { SelectorGradeBadge(grade.badge) }
+      }
     }
+    .padding(.horizontal, Space.md)
+    .padding(.vertical, Space.md)
+  }
+}
+
+/// A selector or a value as a flow file writes it, in a quiet code pill.
+private struct CodeChip: View {
+  let text: String
+  let isValue: Bool
+
+  init(_ text: String, isValue: Bool = false) {
+    self.text = text
+    self.isValue = isValue
+  }
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: Radius.badge, style: .continuous)
+    Text(text)
+      .font(.code)
+      .foregroundStyle(isValue ? .glacier : .inkMuted)
+      .lineLimit(1)
+      .truncationMode(.middle)
+      .padding(.horizontal, Space.xs + Space.xxs)
+      .background(.canvas, in: shape)
+      .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
   }
 }
 

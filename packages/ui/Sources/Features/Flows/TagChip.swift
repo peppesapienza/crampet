@@ -15,8 +15,8 @@ struct TagChip: View {
     Text(tag)
       .font(.caption)
       .foregroundStyle(isSelected ? .canvas : .inkMuted)
-      .padding(.horizontal, Space.sm)
-      .frame(height: 20)
+      .padding(.horizontal, Space.xs + Space.xxs)
+      .padding(.vertical, Space.xxs / 2)
       .background(
         isSelected ? .glacier : .raised,
         in: RoundedRectangle(cornerRadius: Radius.badge, style: .continuous))

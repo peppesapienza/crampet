@@ -41,6 +41,11 @@ public final class FlowsModel {
     }
   }
 
+  /// How many flows have `grade` as their weakest selector's, for the selector-debt summary.
+  public func flowCount(weakestGrade grade: ElementSelector.Grade) -> Int {
+    rows.count { $0.worstGrade == grade }
+  }
+
   public func row(_ id: FlowID) -> FlowRow? { rows.first { $0.id == id } }
 
   /// Reads the flows and their last results afresh. The results are a nicety: without the run

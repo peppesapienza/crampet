@@ -21,6 +21,8 @@ struct FlowsModelTests {
     // `{ id }` is A, a role and label B, and a label alone C.
     #expect(signIn.worstGrade == .c)
     #expect(model.row("account.settings")?.worstGrade == nil)
+    #expect(model.flowCount(weakestGrade: .c) == 1)
+    #expect(model.flowCount(weakestGrade: .a) == 0)
     #expect(signIn.lastResult == nil)
   }
 
