@@ -165,8 +165,12 @@ private struct CommandSearchField: View {
       HStack(spacing: Space.sm) {
         Image(systemName: "magnifyingglass").imageScale(.small)
         Text("Search or run a command")
+          .lineLimit(1)
+          .truncationMode(.tail)
+          .layoutPriority(1)
         Spacer(minLength: Space.sm)
         KeyHint(KeyboardShortcut("k"))
+          .fixedSize()
       }
       .font(.callout)
       .foregroundStyle(.inkSubtle)
