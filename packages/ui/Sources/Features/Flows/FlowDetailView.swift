@@ -149,18 +149,33 @@ private struct CodeChip: View {
 /// The flow file's text. Saving writes the canonical form, so comments aren't kept (O4).
 private struct FlowYAMLEditor: View {
   @Bindable var editor: FlowEditor
+  /// The text with its YAML coloured. The editor's text is the source; this follows it, and edits
+  /// here go back to it with the colours redone in place, which keeps the selection.
+  @State private var highlighted = AttributedString()
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.sm) {
       let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-      TextEditor(text: $editor.text)
+      TextEditor(text: $highlighted)
         .font(.code)
+        .foregroundStyle(.inkMuted)
         .autocorrectionDisabled()
         .scrollContentBackground(.hidden)
         .disabled(editor.isSaving)
         .padding(Space.sm)
         .background(.surface, in: shape)
         .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+        .onChange(of: editor.text, initial: true) { _, text in
+          if String(highlighted.characters) != text {
+            highlighted = YAMLSyntax.highlighted(text)
+          }
+        }
+        .onChange(of: highlighted) { _, edited in
+          let text = String(edited.characters)
+          guard text != editor.text else { return }
+          editor.text = text
+          YAMLSyntax.highlight(&highlighted)
+        }
         .task(id: editor.text) { await editor.checkAfterEditing() }
       HStack(spacing: Space.sm) {
         if let problem = editor.problem {

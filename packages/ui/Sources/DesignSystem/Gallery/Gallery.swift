@@ -52,6 +52,7 @@ public struct Gallery: View {
       ("hairline", .hairline), ("hairlineStrong", .hairlineStrong), ("ink", .ink),
       ("inkMuted", .inkMuted), ("inkSubtle", .inkSubtle), ("glacier", .glacier), ("pass", .pass),
       ("fail", .fail), ("running", .running), ("attention", .attention),
+      ("syntaxKey", .syntaxKey), ("syntaxString", .syntaxString), ("syntaxValue", .syntaxValue),
     ]
     private static let swatchHeight: CGFloat = 44
     private static let columnWidth: CGFloat = 132
