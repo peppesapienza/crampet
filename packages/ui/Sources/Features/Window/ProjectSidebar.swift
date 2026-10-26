@@ -14,6 +14,7 @@ struct ProjectSidebar: View {
       ScrollView {
         VStack(alignment: .leading, spacing: Stroke.hairline) {
           CheckoutHeader(checkout: model.checkout)
+          CommandSearchField()
             .padding(.bottom, Space.sm)
           ForEach(Route.places, id: \.self) { place in
             Button {
@@ -32,7 +33,20 @@ struct ProjectSidebar: View {
             }
             .buttonStyle(SidebarRowStyle(isSelected: model.route == place))
           }
-          SidebarSectionLabel("Sessions")
+          HStack {
+            SidebarSectionLabel("Sessions")
+            Spacer()
+            // Disabled until the app can start authoring and run sessions (#41, #43).
+            Button("New Session", systemImage: "plus") {}
+              .labelStyle(.iconOnly)
+              .buttonStyle(.plain)
+              .imageScale(.small)
+              .foregroundStyle(.inkSubtle)
+              .padding(.top, Space.md + Space.xxs)
+              .padding(.bottom, Space.xs + Space.xxs)
+              .padding(.trailing, Space.sm)
+              .disabled(true)
+          }
           // Session rows (`SessionRow`, tagged `Route.session(id)`) replace this once Engine lists
           // a checkout's sessions.
           Text("No sessions")
@@ -136,6 +150,34 @@ private struct CheckoutHeader: View {
     }
     .padding(Space.sm)
     .help(checkout.folder.path(percentEncoded: false))
+  }
+}
+
+/// The command palette's way in, as a search field. Disabled until the palette exists.
+private struct CommandSearchField: View {
+  /// As tall as a sidebar row, as the prototype draws it.
+  private static let height: CGFloat = 30
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+    Button {
+    } label: {
+      HStack(spacing: Space.sm) {
+        Image(systemName: "magnifyingglass").imageScale(.small)
+        Text("Search or run a command")
+        Spacer(minLength: Space.sm)
+        KeyHint(KeyboardShortcut("k"))
+      }
+      .font(.callout)
+      .foregroundStyle(.inkSubtle)
+      .padding(.horizontal, Space.sm)
+      .frame(maxWidth: .infinity, minHeight: Self.height)
+      .background(.canvas, in: shape)
+      .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+    }
+    .buttonStyle(.plain)
+    .disabled(true)
+    .help("The command palette is coming")
   }
 }
 
