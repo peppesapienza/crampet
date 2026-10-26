@@ -227,6 +227,10 @@ actor FakeCatalog: FlowCatalog {
     return try texts.values.map { try Flow(yaml: $0) }.sorted { $0.id < $1.id }
   }
 
+  nonisolated func flowsFolder(of project: Project) -> URL {
+    project.root.appending(path: ".crampet/flows")
+  }
+
   func lastResults(of project: Project) throws -> [FlowID: RecordedResult] {
     if resultsFail { throw CrampetError(code: .storageFailed, message: "No index") }
     return results

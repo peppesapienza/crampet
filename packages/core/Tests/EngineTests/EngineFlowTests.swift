@@ -25,6 +25,9 @@ struct EngineFlowTests {
     #expect(flows.map(\.id) == ["account.settings", "auth.sign-in"])
     #expect(flows.map(\.steps.count) == [1, 1])
     #expect(flows[1].tags == ["auth", "smoke"])
+    #expect(
+      engine.flowsFolder(of: project).path(percentEncoded: false)
+        == project.root.appending(path: ".crampet/flows/").path(percentEncoded: false))
   }
 
   @Test func savingWritesTheCanonicalTextToTheFlowsFile() async throws {

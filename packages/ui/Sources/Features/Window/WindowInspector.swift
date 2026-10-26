@@ -21,7 +21,11 @@ struct WindowInspector: View {
         }
       }
       if model.route == .flows, let flows = model.flows, case .loaded = flows.phase {
-        FlowGradesSection(model: flows)
+        if let id = flows.openedFlow, let row = flows.row(id) {
+          FlowInspectorSections(row: row)
+        } else {
+          FlowGradesSection(model: flows)
+        }
       }
     }
     .formStyle(.grouped)

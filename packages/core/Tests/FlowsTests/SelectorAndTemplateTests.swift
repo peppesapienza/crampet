@@ -114,3 +114,38 @@ struct TemplateTests {
     #expect(try Template("${secrets.X}").containsSecret)
   }
 }
+
+struct FlowVariableNamesTests {
+  @Test func aFlowNamesTheVariablesItsOwnStepsUse() throws {
+    let flow = try Flow(
+      yaml: """
+        crampet: 0
+        id: auth.sign-in
+        name: Sign in
+        intent: Sign in
+        preconditions:
+          launchApp:
+            arguments: ["-host", "${vars.API_HOST}"]
+        steps:
+          - id: s1
+            intent: Email
+            inputText:
+              selector: { id: "email" }
+              text: "${vars.EMAIL}"
+          - id: s2
+            intent: Password
+            inputText:
+              selector: { id: "password" }
+              text: "${secrets.PASSWORD}"
+          - id: s3
+            intent: Email again
+            inputText:
+              selector: { id: "email" }
+              text: "${vars.EMAIL} at ${run.id}"
+
+        """)
+
+    #expect(flow.valueNames == ["API_HOST", "EMAIL"])
+    #expect(flow.secretNames == ["PASSWORD"])
+  }
+}

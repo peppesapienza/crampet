@@ -49,3 +49,24 @@ extension ElementSelector.TextMatch {
     }
   }
 }
+
+extension Flow {
+  /// The `${vars.…}` names its own preconditions and steps use, sorted, each once; not those of
+  /// the flows it calls, which get them through `runFlow`'s values or their own environment.
+  public var valueNames: [String] {
+    variableNames { if case .value(let name) = $0 { name } else { nil } }
+  }
+
+  /// The `${secrets.…}` names its own preconditions and steps use, as `valueNames`.
+  public var secretNames: [String] {
+    variableNames { if case .secret(let name) = $0 { name } else { nil } }
+  }
+
+  private func variableNames(_ name: (Template.Variable) -> String?) -> [String] {
+    let templates = preconditions.templates + steps.flatMap(\.action.templates)
+    let names = templates.flatMap(\.parts).compactMap { part in
+      if case .variable(let variable) = part { name(variable) } else { nil }
+    }
+    return Set(names).sorted()
+  }
+}

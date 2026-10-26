@@ -1,3 +1,4 @@
+import AppKit
 import CrampetDesignSystem
 import CrampetExecution
 import CrampetFlows
@@ -41,11 +42,18 @@ struct FlowTable: View {
   }
 
   private var header: some View {
-    VStack(alignment: .leading, spacing: Space.xxs) {
-      Text("Flows").font(.title2.weight(.semibold))
-      Text(".crampet/flows · read fresh from disk on every visit")
-        .font(.callout)
-        .foregroundStyle(.inkSubtle)
+    HStack(alignment: .top, spacing: Space.lg) {
+      VStack(alignment: .leading, spacing: Space.xxs) {
+        Text("Flows").font(.title2.weight(.semibold))
+        Text(".crampet/flows · read fresh from disk on every visit")
+          .font(.callout)
+          .foregroundStyle(.inkSubtle)
+      }
+      Spacer(minLength: Space.md)
+      Button("Reveal in Finder", systemImage: "folder") {
+        NSWorkspace.shared.activateFileViewerSelecting([model.folder])
+      }
+      .buttonStyle(.crampet(.secondary))
     }
   }
 
@@ -239,5 +247,43 @@ struct FlowGradesSection: View {
         }
       }
     }
+  }
+}
+
+/// The inspector beside a flow: how it last ran and what it needs to run.
+struct FlowInspectorSections: View {
+  let row: FlowRow
+
+  var body: some View {
+    Section("Last Run") {
+      if let result = row.lastResult {
+        LabeledContent("Result") {
+          StatusBadge(result.status.title, tone: result.status.tone)
+        }
+        LabeledContent("Finished") {
+          Text(result.finishedAt, format: .relative(presentation: .named, unitsStyle: .abbreviated))
+        }
+        LabeledContent("Duration") { Text(result.duration.brief).monospacedDigit() }
+        if let stoppedAt = result.stoppedAt {
+          LabeledContent("Stopped At") { Text(stoppedAt.description).font(.code) }
+        }
+      } else {
+        Text("Never run").foregroundStyle(.inkSubtle)
+      }
+    }
+    Section("Needs") {
+      LabeledContent("Variables") { names(row.flow.valueNames) }
+      LabeledContent("Secrets") { names(row.flow.secretNames) }
+      LabeledContent("Environments") {
+        Text(row.flow.environments.isEmpty ? "any" : row.flow.environments.formatted())
+      }
+    }
+  }
+
+  private func names(_ names: [String]) -> some View {
+    Text(names.isEmpty ? "none" : names.joined(separator: "\n"))
+      .font(names.isEmpty ? .body : .code)
+      .multilineTextAlignment(.trailing)
+      .textSelection(.enabled)
   }
 }
