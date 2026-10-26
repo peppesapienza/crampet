@@ -5,21 +5,25 @@ import CrampetProjects
 import Foundation
 
 // Past sessions: the index lists a project's, and a session's folder in the store holds its log.
-// A run session is indexed once its device is ready (`runStarted`), so one that failed before
-// that, or ran with `--artifacts-dir`, isn't listed and can't be followed by id.
+// A run session is indexed once its device is ready (`runStarted`), so one that failed before that
+// isn't listed. A run with `--artifacts-dir` is indexed but its log is outside the store, so it
+// isn't listed either: `recordedEvents(inSession:)` reads that folder.
 
 extension Engine {
-  /// The project's sessions, newest first: those of every checkout of it, running or ended.
+  /// The project's sessions whose logs are in the store, newest first: those of every checkout of
+  /// it, running or ended.
   ///
-  /// - Parameter limit: How many to list, the newest.
+  /// - Parameter limit: How many runs to look at, the newest.
   /// - Throws: `STORAGE_FAILED` when the index can't be read.
   public func sessions(of project: Project, limit: Int = 100) async throws -> [SessionSummary] {
-    try await SQLiteRunRepository(store: index()).runs(in: project.id, limit: limit).map(
-      SessionSummary.init)
+    let runs = try await SQLiteRunRepository(store: index()).runs(in: project.id, limit: limit)
+    let store = SessionStore(location: configuration.store)
+    return await Self.logged(runs, in: store).map(SessionSummary.init)
   }
 
-  /// A past session's entries from number `seq`, read from its folder in the store: a stream that
-  /// ends after the last one, or throws `INVALID_ARGS` for a session the index doesn't know.
+  /// A past session's entries from number `seq`, read from its folder in the store. The stream
+  /// follows the log while its session is still running, as when `crampet run` started it, and
+  /// ends after the terminal entry, or throws `INVALID_ARGS` for a session the index doesn't know.
   func pastEvents(_ session: SessionID, from seq: Int) async
     -> AsyncThrowingStream<SessionEntry, any Error>
   {
@@ -29,19 +33,64 @@ extension Engine {
       }
       let folder = SessionStore(location: configuration.store).folder(
         for: session, of: run.projectID)
-      let entries = try await Self.read(folder, from: seq)
-      return AsyncThrowingStream { continuation in
-        for entry in entries { continuation.yield(entry) }
-        continuation.finish()
+      let (stream, continuation) = AsyncThrowingStream.makeStream(of: SessionEntry.self)
+      // The caller reads the stream after this returns, and cancelling it stops the polling.
+      let task = Task {
+        do {
+          var next = seq
+          var tail = Tail.unknown
+          while true {
+            let read = try await Self.read(folder, from: next, tail: tail)
+            for entry in read.entries { continuation.yield(entry) }
+            if read.isOver { break }
+            next = read.entries.last.map { $0.seq + 1 } ?? next
+            tail = .known
+            try await Task.sleep(for: .milliseconds(500))
+          }
+          continuation.finish()
+        } catch is CancellationError {
+          continuation.finish()
+        } catch {
+          continuation.finish(throwing: error)
+        }
       }
+      continuation.onTermination = { _ in task.cancel() }
+      return stream
     } catch {
       return AsyncThrowingStream { throw error }
     }
   }
 
+  private enum Tail {
+    /// Nothing has been read yet, so an empty read doesn't say whether the log is over.
+    case unknown
+    case known
+  }
+
   @concurrent
-  private static func read(_ folder: SessionFolder, from seq: Int) async throws -> [SessionEntry] {
-    try recordedEvents(inSession: folder.url, from: seq)
+  private static func read(_ folder: SessionFolder, from seq: Int, tail: Tail) async throws
+    -> (entries: [SessionEntry], isOver: Bool)
+  {
+    let entries = try recordedEvents(inSession: folder.url, from: seq)
+    // Without entries past `seq`, the log's last one is the only thing that says it's over.
+    let last =
+      if let last = entries.last {
+        last
+      } else if tail == .unknown {
+        try recordedEvents(inSession: folder.url).last
+      } else {
+        nil as SessionEntry?
+      }
+    guard let last, case .stateChanged(let state, _) = last.event else { return (entries, false) }
+    return (entries, state.isTerminal)
+  }
+
+  @concurrent
+  private static func logged(_ runs: [Run], in store: SessionStore) async -> [Run] {
+    runs.filter { run in
+      let log = store.folder(for: run.sessionID, of: run.projectID).events
+      return FileManager.default.fileExists(atPath: log.path(percentEncoded: false))
+    }
   }
 }
 
