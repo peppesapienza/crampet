@@ -40,6 +40,11 @@ let package = Package(
       path: "Sources/Features"
     ),
     .testTarget(
+      name: "CrampetDesignSystemTests",
+      dependencies: ["CrampetDesignSystem"],
+      path: "Tests/DesignSystemTests"
+    ),
+    .testTarget(
       name: "CrampetWorkspaceTests",
       dependencies: [
         "CrampetWorkspace",

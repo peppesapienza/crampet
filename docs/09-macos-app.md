@@ -134,6 +134,7 @@ log differently; the view state wraps it and adds what only the app needs:
   | `ink` / `inkMuted` / `inkSubtle` | `#EDEDF1` / `#A0A0AB` / `#6C6C78` | text: primary, secondary, labels |
   | `glacier` | `#5FD4C6` | accent |
   | `pass` / `fail` / `running` / `attention` | `#4CC87F` / `#F26D6D` / `#6EA8FF` / `#F2B84B` | passed, failed or destructive, executing, needs input |
+  | `syntaxKey` / `syntaxString` / `syntaxValue` | `#8FB8FF` / `#B8E0A0` / `#E8B6FF` | YAML keys, quoted strings, plain values (`YAMLSyntax`; comments use `inkSubtle`) |
 
   Each has a designed light value in the asset catalog (`Sources/DesignSystem/Resources/Colors.xcassets`), checked in
   both themes in the gallery.

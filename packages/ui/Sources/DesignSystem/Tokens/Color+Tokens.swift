@@ -24,6 +24,11 @@ extension ShapeStyle where Self == Color {
   public static var running: Color { Color("running", bundle: .module) }
   /// Needs input: an agent's question, a proposal waiting for review.
   public static var attention: Color { Color("attention", bundle: .module) }
+  /// YAML in the editor and code views, as the prototype colours it: keys, quoted strings, and
+  /// plain values (numbers, booleans, null).
+  public static var syntaxKey: Color { Color("syntaxKey", bundle: .module) }
+  public static var syntaxString: Color { Color("syntaxString", bundle: .module) }
+  public static var syntaxValue: Color { Color("syntaxValue", bundle: .module) }
 }
 
 extension Color {
