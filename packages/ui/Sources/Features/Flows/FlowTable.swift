@@ -6,33 +6,54 @@ import CrampetWorkspace
 import SwiftUI
 
 /// The flows, one per row: tags, steps, the worst selector grade, the last result and its time.
+/// Rows in a panel as tall as they are, not a `Table`, whose stripes, filler rows and bold
+/// headers fight the flat content (D56).
 struct FlowTable: View {
   @Bindable var model: FlowsModel
-  @State private var selection: FlowID?
+  @State private var width: CGFloat = 0
 
   var body: some View {
     let visible = model.visibleRows
-    VStack(alignment: .leading, spacing: Space.md) {
-      filters(shown: visible.count)
-      if model.rows.isEmpty {
-        ContentUnavailableView(
-          "No Flows Yet", systemImage: "list.bullet.rectangle",
-          description: Text(
-            "Describe a journey in New Flow, or add a .flow.yaml to .crampet/flows."))
-      } else if visible.isEmpty {
-        ContentUnavailableView.search(text: model.searchText)
-      } else {
-        table(visible)
+    ScrollView {
+      VStack(alignment: .leading, spacing: Space.lg) {
+        header
+        if model.rows.isEmpty {
+          ContentUnavailableView(
+            "No Flows Yet", systemImage: "list.bullet.rectangle",
+            description: Text(
+              "Describe a journey in New Flow, or add a .flow.yaml to .crampet/flows."))
+        } else {
+          filters(shown: visible.count)
+          if visible.isEmpty {
+            ContentUnavailableView.search(text: model.searchText)
+          } else {
+            table(visible, columns: FlowColumns(width: width))
+          }
+        }
+      }
+      .padding(Space.xl)
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        width = $0
       }
     }
-    .padding(Space.lg)
+  }
+
+  private var header: some View {
+    VStack(alignment: .leading, spacing: Space.xxs) {
+      Text("Flows").font(.title2.weight(.semibold))
+      Text(".crampet/flows · read fresh from disk on every visit")
+        .font(.callout)
+        .foregroundStyle(.inkSubtle)
+    }
   }
 
   private func filters(shown: Int) -> some View {
     HStack(spacing: Space.sm) {
       TextField("Search flows", text: $model.searchText)
         .textFieldStyle(.crampet)
-        .frame(maxWidth: 260)
+        .frame(maxWidth: 240)
       ForEach(model.tags, id: \.self) { tag in
         Button {
           model.selectedTag = model.selectedTag == tag ? nil : tag
@@ -42,64 +63,143 @@ struct FlowTable: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(model.selectedTag == tag ? .isSelected : [])
       }
-      Spacer()
+      Spacer(minLength: Space.sm)
       Text("\(shown) of \(model.rows.count)")
         .font(.caption)
         .foregroundStyle(.inkSubtle)
+        .monospacedDigit()
     }
   }
 
-  private func table(_ rows: [FlowRow]) -> some View {
+  private func table(_ rows: [FlowRow], columns: FlowColumns) -> some View {
     let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-    return Table(rows, selection: $selection) {
-      TableColumn("Flow") { row in
-        VStack(alignment: .leading, spacing: Space.xxs) {
-          Text(row.flow.name)
-            .foregroundStyle(.ink)
-          Text(row.id.rawValue)
-            .font(.code)
-            .foregroundStyle(.inkSubtle)
+    return VStack(spacing: 0) {
+      FlowHeaderRow(columns: columns)
+      ForEach(rows) { row in
+        Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+        Button {
+          model.openedFlow = row.id
+        } label: {
+          FlowRowView(row: row, columns: columns)
         }
+        .buttonStyle(FlowRowButtonStyle())
+        .accessibilityHint("Opens the flow")
       }
-      .width(min: 200, ideal: 280)
-      TableColumn("Tags") { row in
+    }
+    .background(.surface, in: shape)
+    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+    .clipShape(shape)
+  }
+}
+
+/// Which columns fit: Duration goes first in a narrow window, then Steps, then Tags; the flow,
+/// its grade and its last result always show.
+struct FlowColumns {
+  static let tags: CGFloat = 150
+  static let steps: CGFloat = 44
+  static let selectors: CGFloat = 64
+  static let lastRun: CGFloat = 168
+  static let duration: CGFloat = 64
+
+  let showsTags: Bool
+  let showsSteps: Bool
+  let showsDuration: Bool
+
+  init(width: CGFloat) {
+    showsDuration = width >= 820 || width == 0
+    showsSteps = width >= 700 || width == 0
+    showsTags = width >= 600 || width == 0
+  }
+}
+
+private struct FlowHeaderRow: View {
+  let columns: FlowColumns
+
+  var body: some View {
+    HStack(spacing: Space.md) {
+      Text("Flow").frame(maxWidth: .infinity, alignment: .leading)
+      if columns.showsTags {
+        Text("Tags").frame(width: FlowColumns.tags, alignment: .leading)
+      }
+      if columns.showsSteps {
+        Text("Steps").frame(width: FlowColumns.steps, alignment: .trailing)
+      }
+      Text("Selectors").frame(width: FlowColumns.selectors, alignment: .leading)
+      Text("Last Run").frame(width: FlowColumns.lastRun, alignment: .leading)
+      if columns.showsDuration {
+        Text("Duration").frame(width: FlowColumns.duration, alignment: .trailing)
+      }
+    }
+    .font(.caption.weight(.medium))
+    .foregroundStyle(.inkSubtle)
+    .lineLimit(1)
+    .padding(.horizontal, Space.md)
+    .padding(.vertical, Space.sm)
+  }
+}
+
+private struct FlowRowView: View {
+  let row: FlowRow
+  let columns: FlowColumns
+
+  var body: some View {
+    HStack(spacing: Space.md) {
+      VStack(alignment: .leading, spacing: Space.xxs) {
+        Text(row.flow.name).fontWeight(.medium).foregroundStyle(.ink)
+        Text(row.id.rawValue).font(.code).foregroundStyle(.inkSubtle)
+      }
+      .lineLimit(1)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if columns.showsTags {
         HStack(spacing: Space.xs) {
           ForEach(row.flow.tags, id: \.self) { TagChip($0) }
         }
+        .frame(width: FlowColumns.tags, alignment: .leading)
       }
-      .width(min: 100, ideal: 160)
-      TableColumn("Steps") { row in
-        Text("\(row.stepCount)").monospacedDigit()
+      if columns.showsSteps {
+        Text("\(row.stepCount)")
+          .monospacedDigit()
+          .frame(width: FlowColumns.steps, alignment: .trailing)
       }
-      .width(48)
-      TableColumn("Selectors") { row in
+      Group {
         if let grade = row.worstGrade {
-          SelectorGradeBadge(grade.badge)
-            .help("The weakest selector in this flow")
+          SelectorGradeBadge(grade.badge).help("The weakest selector in this flow")
         } else {
           Text("–").foregroundStyle(.inkSubtle)
         }
       }
-      .width(68)
-      TableColumn("Last Result") { row in
-        LastResultCell(result: row.lastResult)
+      .frame(width: FlowColumns.selectors, alignment: .leading)
+      LastResultCell(result: row.lastResult)
+        .frame(width: FlowColumns.lastRun, alignment: .leading)
+      if columns.showsDuration {
+        Text(row.lastResult?.duration.brief ?? "")
+          .font(.code)
+          .foregroundStyle(.inkSubtle)
+          .frame(width: FlowColumns.duration, alignment: .trailing)
       }
-      .width(min: 130, ideal: 170)
-      TableColumn("Duration") { row in
-        if let result = row.lastResult {
-          Text(result.duration.brief).monospacedDigit()
-        }
-      }
-      .width(72)
     }
-    .contextMenu(forSelectionType: FlowID.self) { _ in
-    } primaryAction: { ids in
-      if let id = ids.first { model.openedFlow = id }
+    .foregroundStyle(.ink)
+    .padding(.horizontal, Space.md)
+    .padding(.vertical, Space.sm)
+    .contentShape(.rect)
+  }
+}
+
+/// A row that raises on hover and press, as the prototype's table rows do.
+private struct FlowRowButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Row(configuration: configuration)
+  }
+
+  private struct Row: View {
+    let configuration: Configuration
+    @State private var isHovered = false
+
+    var body: some View {
+      configuration.label
+        .background(configuration.isPressed || isHovered ? Color.raised : .clear)
+        .onHover { isHovered = $0 }
     }
-    .scrollContentBackground(.hidden)
-    .background(.surface, in: shape)
-    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
-    .clipShape(shape)
   }
 }
 
@@ -111,12 +211,33 @@ struct LastResultCell: View {
     if let result {
       HStack(spacing: Space.sm) {
         StatusBadge(result.status.title, tone: result.status.tone)
-        Text(result.finishedAt, style: .relative)
+        Text(result.finishedAt, format: .relative(presentation: .named, unitsStyle: .abbreviated))
           .font(.caption)
           .foregroundStyle(.inkSubtle)
+          .lineLimit(1)
       }
     } else {
-      Text("Never run").foregroundStyle(.inkSubtle)
+      Text("Never run").font(.callout).foregroundStyle(.inkSubtle)
+    }
+  }
+}
+
+/// The inspector's selector debt: how many flows have each grade as their weakest.
+struct FlowGradesSection: View {
+  let model: FlowsModel
+
+  var body: some View {
+    Section("Weakest Selector") {
+      ForEach(ElementSelector.Grade.allCases, id: \.self) { grade in
+        LabeledContent {
+          Text("\(model.flowCount(weakestGrade: grade))").monospacedDigit()
+        } label: {
+          HStack(spacing: Space.sm) {
+            SelectorGradeBadge(grade.badge)
+            Text(grade.basis)
+          }
+        }
+      }
     }
   }
 }

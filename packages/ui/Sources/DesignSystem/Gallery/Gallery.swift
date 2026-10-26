@@ -190,12 +190,14 @@ public struct Gallery: View {
   private struct Fields: View {
     @State private var query = ""
     @State private var intent = "Add a card and pay with it"
+    @State private var tab = 0
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.md) {
         TextField("Search flows", text: $query).textFieldStyle(.crampet)
         TextField("Describe a journey", text: $intent).textFieldStyle(.crampet)
         TextField("Disabled", text: $query).textFieldStyle(.crampet).disabled(true)
+        TabPicker(selection: $tab, tabs: [(0, "Steps"), (1, "YAML"), (2, "History")])
         HStack(spacing: Space.sm) {
           KeyHint("⌘K")
           KeyHint("⇧⌘R")
