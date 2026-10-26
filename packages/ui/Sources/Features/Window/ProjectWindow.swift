@@ -19,7 +19,7 @@ public struct ProjectWindow: View {
 
   public var body: some View {
     NavigationSplitView {
-      ProjectSidebar(checkout: model.checkout, route: $model.route)
+      ProjectSidebar(model: model)
         // On the column it belongs to: on the split view it's ignored. Before the width, which
         // it otherwise hides from the split view.
         .toolbar(removing: .sidebarToggle)
