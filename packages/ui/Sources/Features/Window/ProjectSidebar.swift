@@ -8,6 +8,7 @@ import SwiftUI
 /// list, so the sidebar reads as the content does (D56).
 struct ProjectSidebar: View {
   @Bindable var model: ProjectWindowModel
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     VStack(spacing: 0) {
@@ -47,7 +48,12 @@ struct ProjectSidebar: View {
               .padding(.trailing, Space.sm)
               .disabled(true)
           }
-          if model.sessions.sessions.isEmpty {
+          if let failure = model.sessions.failure {
+            Text("Can't list sessions: \(failure.message)")
+              .font(.callout)
+              .foregroundStyle(.inkSubtle)
+              .padding(.horizontal, Space.sm)
+          } else if model.sessions.sessions.isEmpty {
             Text("No sessions")
               .font(.callout)
               .foregroundStyle(.inkSubtle)
@@ -81,8 +87,8 @@ struct ProjectSidebar: View {
       }
     }
     .background(.sidebar)
-    // On opening and whenever the selection moves: runs also start from the CLI.
-    .task(id: model.route) { await model.sessions.refresh() }
+    // The window opens the list; coming back to it is when a run from the CLI may have started.
+    .task(id: scenePhase) { if scenePhase == .active { await model.sessions.refresh() } }
   }
 
   /// A place's count, as the prototype shows it: the flows, the environments; none while unknown

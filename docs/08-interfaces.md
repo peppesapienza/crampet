@@ -302,11 +302,13 @@ returns while the session goes on by itself:
 
 `events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
 session has, its index rows written, so a caller can read the results as soon as it ends. A session this engine
-started is followed live. Any other is a past session: the index finds its run, and the stream serves the log from
-the session's folder in the store, then ends. A session in neither ends the stream with `INVALID_ARGS`, and so does
-the app's `SessionReplay` for an id it has no folder for. A run is indexed from `runStarted`, so `sessions(of:)`
-lists neither a session that failed before its device was ready nor one run with `--artifacts-dir` (a folder
-outside the store; `recordedEvents(inSession:)` reads that). `cancel` stops the work and returns when the session has ended `cancelled`: the
+started is followed live. Any other is a session of the index: the index finds its run, and the stream serves the log
+from the session's folder in the store, polling it while the session is still running (a `crampet run` in another
+process) and ending after the terminal entry. A session in neither ends the stream with `INVALID_ARGS`, and so does
+the app's `SessionReplay` for an id it has no folder for. A run is indexed from `runStarted`, so `sessions(of:)` lists
+neither a session that failed before its device was ready nor one whose log is outside the store (`--artifacts-dir`;
+`recordedEvents(inSession:)` reads that folder); a run that crashed leaves a log without a terminal entry, which a
+follower waits on until it stops reading. `cancel` stops the work and returns when the session has ended `cancelled`: the
 flow that was running has no result, those before it keep theirs.
 
 **Device frames (D62).** `screenFrames(of:rate:scale:)` is how the app follows a session's device: an

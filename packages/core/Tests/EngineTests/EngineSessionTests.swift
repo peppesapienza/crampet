@@ -52,6 +52,36 @@ struct EngineSessionTests {
     #expect(try await relaunched.sessions(of: project).map(\.id) == [handle.session])
   }
 
+  @Test(.timeLimit(.minutes(1)))
+  func aSessionStillRunningElsewhereIsFollowedToItsEnd() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    let all = try await EngineRunTests.collect(engine.events(handle.session))
+    let relaunched = try TestProjects.engine(store: engine.configuration.store)
+    // Another process is mid-run: its log lacks the terminal entry for now.
+    let log = try String(contentsOf: handle.folder.events, encoding: .utf8)
+    let lines = log.split(separator: "\n", omittingEmptySubsequences: true)
+    try Data((lines.dropLast().joined(separator: "\n") + "\n").utf8).write(to: handle.folder.events)
+
+    let following = Task { try await EngineRunTests.collect(relaunched.events(handle.session)) }
+    try await Task.sleep(for: .milliseconds(700))
+    try Data(log.utf8).write(to: handle.folder.events)
+
+    #expect(try await following.value == all)
+  }
+
+  @Test func aRunWhoseLogIsOutsideTheStoreIsNotListed() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let handle = try await engine.startRun(
+      project,
+      RunRequest(
+        flows: ["b.next"], device: FakeLifecycle.id, artifactsDirectory: try TestProjects.folder()))
+    _ = try await EngineRunTests.collect(engine.events(handle.session))
+
+    #expect(try await engine.sessions(of: project).isEmpty)
+  }
+
   @Test func aSessionTheIndexDoesntKnowHasNoEvents() async throws {
     let engine = try TestProjects.engine()
 
