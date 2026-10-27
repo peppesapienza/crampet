@@ -6,7 +6,7 @@ public protocol Planner: Sendable {
   func plan(_ request: PlanRequest) async throws -> Plan
 }
 
-/// What the Planner reads. #28 adds what it needs of the project (its environment's names).
+/// What the Planner reads.
 public struct PlanRequest: Hashable, Sendable {
   /// The plan the human sent back, and why.
   public struct Revision: Hashable, Sendable {
@@ -22,11 +22,19 @@ public struct PlanRequest: Hashable, Sendable {
   public let intent: String
   /// The project's flows, so it can reuse one (`auth.login`) instead of exploring it again.
   public let flows: [FlowSummary]
+  /// The `${vars.…}` and `${secrets.…}` names the project's environments declare, never values.
+  public let vars: [String]
+  public let secrets: [String]
   public let revision: Revision?
 
-  public init(intent: String, flows: [FlowSummary], revision: Revision? = nil) {
+  public init(
+    intent: String, flows: [FlowSummary], vars: [String] = [], secrets: [String] = [],
+    revision: Revision? = nil
+  ) {
     self.intent = intent
     self.flows = flows
+    self.vars = vars
+    self.secrets = secrets
     self.revision = revision
   }
 }

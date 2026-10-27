@@ -4,6 +4,9 @@ import Foundation
 /// The agent roles of docs/06-agents.md §1, each with its system prompt (a resource in `Prompts/`)
 /// and default model.
 public enum AgentRole: String, Sendable, CaseIterable {
+  /// Turns the user's intent into a plan to review. One structured call, no tools.
+  case planner
+
   /// Drives the app through the device tools to complete a task.
   case `operator`
 
@@ -12,17 +15,30 @@ public enum AgentRole: String, Sendable, CaseIterable {
   /// for less. An alias, so it follows new Sonnet releases.
   public var defaultModel: ClaudeModel {
     switch self {
-    case .operator: .sonnet
+    case .planner, .operator: .sonnet
     }
   }
 
   /// The role's system prompt, sent with `--system-prompt` (replacing Claude Code's default).
   public func systemPrompt() throws -> String {
+    try resource(rawValue, "md")
+  }
+
+  /// The JSON Schema of the role's structured answer, for `--json-schema`; `nil` for a role that
+  /// ends through a tool.
+  public func outputSchema() throws -> String? {
+    switch self {
+    case .planner: try resource("\(rawValue).schema", "json")
+    case .operator: nil
+    }
+  }
+
+  private func resource(_ name: String, _ fileExtension: String) throws -> String {
     guard
       let url = Bundle.module.url(
-        forResource: rawValue, withExtension: "md", subdirectory: "Prompts")
+        forResource: name, withExtension: fileExtension, subdirectory: "Prompts")
     else {
-      throw CrampetError(code: .internal, message: "The \(rawValue) prompt is missing")
+      throw CrampetError(code: .internal, message: "The \(rawValue) role's \(name) is missing")
     }
     return try String(contentsOf: url, encoding: .utf8)
   }

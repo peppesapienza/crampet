@@ -22,6 +22,23 @@ behind the `AgentBackend` protocol. See [ADR-0007](adr/0007-claude-code-agent-ba
 | **Healer** | heal | flow, failing step id + intent, **live device session at the failing step** | JSON Patch (+ Trace) | Crampet device tools + `propose_patch` |
 | **Code surgeon** (phase 2) | code-repair | flow(s), selector-debt report or regression evidence | unified diff + rationale | Claude Code built-in Read/Grep/Glob (read-only), then Edit, **inside a git worktree** of the app repo |
 
+### The Planner
+`PlannerAgent` (`Sources/Agents/Roles`, #28) implements the Authoring `Planner` port over an `AgentBackend`: one
+structured turn on the role's model with no tools (`--tools ""`, no MCP server), `AgentRole.planner`'s prompt
+(`Prompts/planner.md`) and schema (`Prompts/planner.schema.json`: `intents`, `reusedFlows`, `vars`, `secrets`,
+`openQuestions`, all required). It runs in a throwaway empty directory under the scratch directory it's given.
+- **Input** (`PlanRequest.prompt`): the intent, the project's flows (`id: name — intent`), the `${vars}` and
+  `${secrets}` names its environments declare, and in a revision the previous plan, with its answers, and the person's
+  feedback. The person's and the project's text is in tags and the prompt calls it data.
+- **Output** is refused with `INVALID_ARGS` (Authoring's code for a plan it refuses) when it's missing, isn't the
+  schema, breaks `Plan`'s invariants, reuses a flow the request lacks, or names a var or secret that isn't an
+  identifier (a value where a name belongs). Nothing retries: the caller decides.
+- **Failures** from the turn: `is_error` is `AGENT_BACKEND_UNAVAILABLE` with Claude Code's message (a bad key);
+  `error_max_budget_usd` and `error_max_turns` are `BUDGET_EXCEEDED` (a budget exists only if `maxBudgetUSD` is
+  given, D38); cancelling throws `CancellationError`, even though `ClaudeCodeCLI.run` returns the cancelled turn's
+  result, which isn't an answer.
+- The port returns the `Plan` only, so the call's cost isn't recorded yet.
+
 ### Synthesis is deterministic first, LLM second
 1. Code in the Authoring context (`Synthesizer`) does the following without a model:
    - Collapse the trace into steps using `stepBoundary` entries, and drop dead-end branches.
@@ -142,7 +159,10 @@ login, config directory and key, and the names are generalised then, with an ADR
 key. Crampet never offers its own Claude sign-in or stores Claude tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
 
-`AgentBackend` keeps the door open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a
+`AgentBackend` is the smallest seam the roles need: `run(_ turn: ClaudeCodeCLI.Turn, onEvent:)` returning a
+`ClaudeCodeResult`, which `ClaudeCodeCLI` conforms to and tests replace. It still speaks Claude Code's `Turn` and
+result (ADR-0007 has one backend); it is generalised, with an ADR, with a second backend, together with the sign-in.
+It keeps the door open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a
 limitation for latency, caching control or commercial packaging.
 
 ### MCP transport

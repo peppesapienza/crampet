@@ -357,7 +357,7 @@ struct Synthesizer {                // not written yet (#32). Deterministic, no 
 }
 
 // Ports, implemented by Agents
-protocol Planner { func plan(_ request: PlanRequest) async throws -> Plan }   // intent, flows, revision: (plan, feedback)?
+protocol Planner { func plan(_ request: PlanRequest) async throws -> Plan }   // intent, flows, vars and secrets names, revision: (plan, feedback)?
 protocol Explorer {                 // one agent conversation per session, resumed turn by turn
   func explore(_ turn: ExplorationTurn, in session: SessionID) async throws -> ExplorationOutcome
 }
