@@ -169,7 +169,7 @@ let package = Package(
       "DeviceIOS",
       dependencies: [
         .primitives, .processes, .http, .projects, .device, .driver, .deviceIOS, .flows,
-        .execution, .persistence, .secrets, .engine,
+        .execution, .persistence, .secrets, .engine, .agentTools, .mcpSDK,
       ]),
   ]
 )

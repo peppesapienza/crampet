@@ -4,15 +4,20 @@ import Foundation
 import Synchronization
 
 /// The device tools an agent drives an app with (docs/06-agents.md §2), on one `DeviceSession`:
-/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`. Actions return the screen they settled
+/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`, and
+/// the navigation tools of `DeviceTools+Navigation`. Actions return the screen they settled
 /// on, with fresh refs, so the agent needn't `observe` after each one; refusals (a stale ref,
 /// `TARGET_NOT_FOUND`…) come back as error results the agent can recover from.
 public final class DeviceTools: Sendable {
   public let session: DeviceSession
   private let summary = Mutex<String?>(nil)
+  let relauncher: (any AppRelauncher)?
 
-  public init(session: DeviceSession) {
+  /// - Parameter relauncher: How the host launches the app again; without one there is no
+  ///   `relaunch` tool.
+  public init(session: DeviceSession, relauncher: (any AppRelauncher)? = nil) {
     self.session = session
+    self.relauncher = relauncher
   }
 
   /// What the agent passed to `finish`, once it has.
@@ -87,17 +92,17 @@ public final class DeviceTools: Sendable {
         summary.withLock { $0 = arguments.summary }
         return .text("Recorded. End your turn now.")
       },
-    ]
+    ] + (try navigationTools())
   }
 
-  private static func describe(_ report: DeviceSession.ActionReport) -> String {
+  static func describe(_ report: DeviceSession.ActionReport) -> String {
     let view = report.snapshot.agentView().description
     return report.changed
       ? "The screen changed:\n\(view)"
       : "Nothing visible changed. The screen is:\n\(view)"
   }
 
-  private static func refSchema(extra: String, required: String? = nil) -> String {
+  static func refSchema(extra: String, required: String? = nil) -> String {
     let requiredKeys = (["\"ref\""] + [required.map { "\"\($0)\"" }].compactMap(\.self))
       .joined(separator: ",")
     return #"{"type":"object","properties":{"ref":{"type":"string","pattern":"^e[0-9]+$"}"#

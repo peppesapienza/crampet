@@ -36,8 +36,10 @@ behind the `AgentBackend` protocol. See [ADR-0007](adr/0007-claude-code-agent-ba
 The tool set is closed and implemented over `DeviceSession` (`DeviceTools`). Every call is recorded to the Trace with
 the resolved `ElementFingerprint` (M2).
 
-**Built so far (S5):** `observe`, `tap`, `fill`, `hide_keyboard` and `finish`. The rest of the table comes in M2.
-**Actions return the screen** (D9): `tap`, `fill` and `hide_keyboard` wait until the screen settles (it changed and two
+**Built so far:** `observe`, `tap`, `fill`, `hide_keyboard` and `finish` (S5), and `screenshot`, `long_press`,
+`scroll`, `swipe`, `back`, `handle_alert`, `wait_for` and `relaunch` (#23). The rest of the table comes in M2.
+**Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
+`handle_alert` wait until the screen settles (it changed and two
 snapshots agree, or ~3 s pass), then return "The screen changed:" or "Nothing visible changed." with the new agent view
 and its refs. So the agent doesn't need an `observe` after each action. For `tap` and `fill`, a layout that only moves
 isn't a change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element), step 5).
@@ -49,10 +51,13 @@ isn't a change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-a
 | `tap({ ref })`, `long_press({ ref })` | Act by identity; return the settled screen |
 | `fill({ ref, text })` | Replace the field's text (focuses it itself); returns the settled screen |
 | `fill_secret({ ref, name })` | The value is resolved in the tool layer; the model never sees it |
-| `scroll({ direction, ref? })`, `swipe(...)`, `back()`, `hide_keyboard()` | `hide_keyboard` returns the settled screen |
-| `handle_alert({ action, label? })` | |
-| `wait_for({ text\|ref, state, timeout_ms })` | |
-| `relaunch({ clear_state })` | |
+| `scroll({ direction, ref? })` | Brings content `direction` of what's shown into view (`down` reveals what's below), through the middle of the largest scroll view or of `ref`. "Nothing visible changed" means the content ended |
+| `swipe({ direction, ref? })` | The same gesture in the finger's direction (`left` over a row reveals its actions, `down` dismisses a sheet) |
+| `back()` | Taps the navigation bar's back button (iOS: identifier `BackButton`); an error when the screen has none, as iOS has no hardware back |
+| `hide_keyboard()` | Returns the settled screen |
+| `handle_alert({ action, label? })` | `action` is `accept`, `dismiss` or `tap_button` (with `label`); waits ~3 s for a system prompt or an alert of the app |
+| `wait_for({ text\|ref, state?, timeout_ms? })` | Exactly one of `text` (a label, text or value exactly as shown, on screen) and `ref`; `state` is `visible` (default) or `gone`; up to 30 s, default 5 s. Returns the screen, and says when it timed out |
+| `relaunch({ clear_state? })` | Quits and starts the app again (reinstalled first with `clear_state`) and returns its first screen. Only listed when the host gives `DeviceTools` an `AppRelauncher` |
 | `mark_step({ intent })` | Declares a step boundary (drives synthesis and the UI checklist) |
 | `ask_user({ question })` | Records the question, **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
 | `finish({ summary, proposed_assertions })` | Ends exploration → `AwaitingReview` |
@@ -63,11 +68,13 @@ Guards live in the tool layer, not the prompt:
   unmistakably the same (unique identity without an index, within 24 pt of where it was), so batched actions on
   untouched elements work (D10); any other ref is stale and refused.
 - Device calls run one at a time, first come first served (D11), so a batch sent concurrently can't interleave.
-- System surfaces (SpringBoard alerts) can't be tapped by ref; `handle_alert` (M2) will handle them. An app's own
+- System surfaces (SpringBoard alerts) can't be tapped by ref; `handle_alert` handles them. An app's own
   alerts (SwiftUI `.alert`) are in the app's tree, so their buttons have refs like any other element
   ([S1](spikes/01-driver.md#in-app-alerts-2026-10-05)).
 - Taps on elements matching `dangerousLabels` are refused, and the agent is told to `ask_user`.
-- Inputs are schema-validated.
+- Inputs are schema-validated; what a schema can't say (`wait_for` takes one of `text` and `ref`) is checked in the tool.
+- `screenshot` shows the screen as it is: secrets typed into a field the app doesn't mask would show, which `observe`
+  redacts. Prefer `observe`.
 - Budgets are enforced (see below).
 - Screen text is wrapped as untrusted data.
 - `ask_user` and `finish` end the turn instead of blocking a tool call, which avoids MCP tool timeouts while a human is away.
