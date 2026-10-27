@@ -13,6 +13,9 @@ struct WindowInspector: View {
       if case .session(let id) = model.route {
         DeviceSection(model: model, session: id)
       }
+      if model.route == .runs {
+        RunsSummarySection(sessions: model.sessions.sessions)
+      }
       Section("Checkout") {
         LabeledContent("Folder") {
           CopyableValue(

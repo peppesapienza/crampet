@@ -35,7 +35,7 @@ packages/ui/
     DesignSystem/               CrampetDesignSystem: Tokens/, Styles/, Components/, Gallery/ (SwiftUI only)
     Workspace/                  CrampetWorkspace (no views): Window/ (the window model, Route, Appearance,
                                 ProjectOpening), Sessions/ (SessionEvents, SessionReplay, RecordedSessionModel),
-                                Runs/ (RunViewState, RunModel), Device/ (the live mirror's model); Engine's conformances sit next to their protocols
+                                Runs/ (RunViewState, RunModel, RunSetupModel, RunLauncher), Device/ (the live mirror's model); Engine's conformances sit next to their protocols
     Features/                   CrampetFeatures: Window/ (the project window: sidebar, toolbar, inspector, commands)
                                 Welcome/ Overview/ Flows/ Runs/ Heal/ Environments/ Settings/ Sessions/;
                                 Author/ and Palette/ come with their screens
@@ -117,8 +117,7 @@ log differently; the view state wraps it and adds what only the app needs:
   `FlowsModel` (rows with tags, worst selector grade and last result; filters) and one `FlowEditor` per opened flow,
   which checks the YAML as it's typed and saves it in canonical form (no comments kept, O4). A flow's id can't be
   edited there. The window model keeps the `FlowsModel`, so drafts survive a visit to another place.
-- Engine use cases the app needs that don't exist yet: listing a project's past runs (#43), `checkouts` (#132),
-  `startAuthoring`, `reply`, `proposals` / `accept` / `reject`, and reading a session's evidence by path
+- Engine use cases the app needs that don't exist yet: `startAuthoring`, `reply`, `proposals` / `accept` / `reject`, and reading a session's evidence by path
   ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch)).
 
 ## Design system
@@ -175,8 +174,14 @@ log differently; the view state wraps it and adds what only the app needs:
    - synthesis diff → verification progress → Save.
 4. **Flows.** A table (tags, steps, worst selector grade, last result, duration); a flow's Steps (intent, action,
    selector, grade, lock), YAML and History; Maestro export.
-5. **Runs.** Selection (flows, tags, environment, heal mode), live progress (state rail, flows, the running flow's
-   steps, the log), results with evidence, and replay of any finished run.
+5. **Runs** (#43). The table lists every session of the project, newest first (`SessionListModel`): started, what
+   ran, result, flows passed, duration. Run in the toolbar (⌘R) runs every flow in the environment and on the
+   device its two pickers hold (`RunSetupModel`: the environments `crampet.yaml` declares, the simulators from
+   `Engine.simulators()`, by default the model it pins); New Run picks flows by hand or by tag. Both go through
+   `RunLauncher`, which `Engine` conforms to, and open the new session, whose page is the live progress: state
+   rail, flows, the chosen flow's steps, the evidence files and the log, with Cancel (⌘.) while it runs. Heal stays
+   off until healing exists. Not built: JUnit export (the engine has none until M5), replay of a finished run (#136)
+   and a progress bar (a run's flow count isn't in its log).
 6. **Heal inbox.** Triage class, confidence and rationale; the patch as a YAML diff with its invariant checks;
    before and after; verification runs; cost → Accept / Reject.
 7. **Settings.** As listed under Scenes.

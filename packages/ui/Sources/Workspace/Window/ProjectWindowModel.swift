@@ -1,10 +1,11 @@
+import CrampetFlows
 import CrampetPrimitives
 import CrampetProjects
 import Observation
 
 /// What a project window needs from Engine: opening the checkout, its flows and its sessions.
 public typealias ProjectServices = ProjectOpening & FlowCatalog & SessionListing & SessionEvents
-  & DeviceStreaming
+  & DeviceStreaming & RunLauncher
 
 /// One project window's state (D60): its checkout, the project once open, the selection and the
 /// inspector. Views bind to it and send it intents.
@@ -29,6 +30,8 @@ public final class ProjectWindowModel {
   /// flow's unsaved edits survive a visit to another place.
   public private(set) var flows: FlowsModel?
   public let sessions: SessionListModel
+  /// The environment and device runs use, and starting them.
+  public let runSetup: RunSetupModel
   /// Serves the events of the sessions the sidebar lists.
   public let sessionEvents: any SessionEvents
   /// Serves the live mirror of the sessions the sidebar lists.
@@ -42,6 +45,7 @@ public final class ProjectWindowModel {
     projects = services
     catalog = services
     sessions = SessionListModel(listing: services)
+    runSetup = RunSetupModel(launcher: services)
     sessionEvents = services
     devices = services
   }
@@ -62,6 +66,7 @@ public final class ProjectWindowModel {
       self.flows = flows
       phase = .opened(project)
       await sessions.open(project)
+      await runSetup.open(project)
       // For the sidebar's count; the Flows screen reads them again when it shows.
       await flows.load()
     } catch is CancellationError {
@@ -73,6 +78,20 @@ public final class ProjectWindowModel {
 
   public func retry() {
     openAttempt += 1
+  }
+
+  /// Starts a run of `flows` (every flow when there are none) and shows its session.
+  public func startRun(flows: [FlowID] = [], tags: [String] = []) async {
+    guard let id = await runSetup.start(flows: flows, tags: tags) else { return }
+    route = .session(id)
+    await sessions.refresh()
+  }
+
+  /// Stops the session on screen, if it runs.
+  public func cancelRun() async {
+    guard case .session(let id) = route else { return }
+    await runSetup.cancel(id)
+    await sessions.refresh()
   }
 
   public func toggleInspector() {

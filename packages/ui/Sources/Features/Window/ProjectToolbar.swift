@@ -3,7 +3,7 @@ import CrampetWorkspace
 import SwiftUI
 
 /// The unified toolbar, drawn flat: breadcrumbs in place of the title and Crampet's buttons without
-/// the system's glass (D56). The environment and device pickers join it with Runs.
+/// the system's glass (D56), then the environment and device a run takes and Run.
 struct ProjectToolbar: ToolbarContent {
   let model: ProjectWindowModel
 
@@ -59,7 +59,15 @@ struct ProjectToolbar: ToolbarContent {
     // Without the title, nothing else pushes the actions to the trailing edge.
     ToolbarSpacer(.flexible)
 
-    // Disabled until authoring and run sessions reach the app (#41, #43).
+    ToolbarItem(placement: .primaryAction) {
+      EnvironmentPicker(setup: model.runSetup)
+    }
+    .sharedBackgroundVisibility(.hidden)
+    ToolbarItem(placement: .primaryAction) {
+      DevicePicker(setup: model.runSetup)
+    }
+    .sharedBackgroundVisibility(.hidden)
+    // Disabled until authoring reaches the app (#41).
     ToolbarItem(placement: .primaryAction) {
       Button("New Flow", systemImage: "sparkles") {}
         .buttonStyle(.crampet(.secondary))
@@ -68,6 +76,8 @@ struct ProjectToolbar: ToolbarContent {
     .sharedBackgroundVisibility(.hidden)
     ToolbarItem(placement: .primaryAction) {
       Button {
+        // The button's action is synchronous, and the run goes on after it returns.
+        Task { await model.startRun() }
       } label: {
         // One view: the style's modifiers would otherwise apply to each, as two buttons.
         HStack(spacing: Space.xs + Space.xxs) {
@@ -76,7 +86,8 @@ struct ProjectToolbar: ToolbarContent {
         }
       }
       .buttonStyle(.crampet(.primary))
-      .disabled(true)
+      .disabled(model.project == nil || model.runSetup.isStarting)
+      .help("Run every flow in this environment on this device")
     }
     .sharedBackgroundVisibility(.hidden)
     ToolbarItem(placement: .primaryAction) {

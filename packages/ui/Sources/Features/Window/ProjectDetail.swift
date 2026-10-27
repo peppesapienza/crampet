@@ -31,6 +31,7 @@ struct ProjectDetail: View {
     .overlay(alignment: .top) {
       Rectangle().fill(.hairline).frame(height: Stroke.hairline)
     }
+    .runStartFailure(model.runSetup)
   }
 
   @ViewBuilder private var screen: some View {
@@ -38,13 +39,15 @@ struct ProjectDetail: View {
     case .overview: OverviewView(checkout: model.checkout)
     case .flows:
       if let flows = model.flows { FlowsView(model: flows) }
-    case .runs: RunsView()
+    case .runs: RunsView(model: model)
     case .healInbox: HealInboxView()
     case .environments: EnvironmentsView()
     case .session(let id):
-      SessionDetail(id: id, events: model.sessionEvents)
-        // Another session starts from an empty state.
-        .id(id)
+      SessionDetail(id: id, events: model.sessionEvents) {
+        Task { await model.cancelRun() }
+      }
+      // Another session starts from an empty state.
+      .id(id)
     }
   }
 }
