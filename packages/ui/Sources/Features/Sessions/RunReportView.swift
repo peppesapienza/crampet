@@ -11,13 +11,15 @@ struct RunReportView: View {
   /// The page's title before any flow has started.
   let title: String
   let caption: String?
+  /// Stops the session; a page that can't has none, as a recorded log's.
+  var onCancel: (() -> Void)?
   @State private var chosenFlow: FlowID?
 
   var body: some View {
     let state = run.state
     ScrollView {
       LazyVStack(alignment: .leading, spacing: Space.lg) {
-        RunHeader(state: state, title: title, caption: caption)
+        RunHeader(state: state, title: title, caption: caption, onCancel: onCancel)
         PhaseStepper(state: state)
         if let failure = run.failure {
           Panel { FailureMessage(title: "Can't Read the Log", text: failure.message) }
@@ -29,6 +31,8 @@ struct RunReportView: View {
           let shown = shownFlow(in: state)
           FlowsPanel(state: state, chosen: shown?.id) { chosenFlow = $0 }
           if let shown { StepsPanel(flow: shown, state: state) }
+          let evidence = state.artifacts + (shown?.artifacts ?? [])
+          if !evidence.isEmpty { EvidencePanel(paths: evidence) }
         }
         if !state.log.isEmpty {
           LogPanel(lines: state.log)
@@ -53,6 +57,7 @@ private struct RunHeader: View {
   let state: RunViewState
   let title: String
   let caption: String?
+  let onCancel: (() -> Void)?
 
   var body: some View {
     HStack(alignment: .top, spacing: Space.lg) {
@@ -74,6 +79,16 @@ private struct RunHeader: View {
       .lineLimit(1)
       Spacer(minLength: Space.md)
       StatusBadge(state.statusTitle, tone: state.statusTone)
+      if let onCancel, !state.phase.isTerminal {
+        Button(action: onCancel) {
+          HStack(spacing: Space.xs + Space.xxs) {
+            Label("Cancel", systemImage: "xmark")
+            KeyHint(.cancelAction)
+          }
+        }
+        .buttonStyle(.crampet(.destructive))
+        .help("Stop the run and shut its driver down (⌘.)")
+      }
     }
   }
 }
@@ -351,6 +366,28 @@ private struct StepLine: View {
     case nil: step.isStopped ? .clear : .running.wash
     case .failed: .fail.wash
     case .passed, .skipped: .clear
+    }
+  }
+}
+
+/// The files the session wrote as evidence (D30): its own, then the shown flow's, as paths under
+/// `artifacts/`.
+private struct EvidencePanel: View {
+  let paths: [String]
+
+  var body: some View {
+    TitledPanel(title: Text("Evidence")) {
+      Text("\(paths.count) \(paths.count == 1 ? "file" : "files")").monospacedDigit()
+    } content: {
+      // One Text, so a selection can span lines (docs/09, SwiftUI notes).
+      Text(paths.joined(separator: "\n"))
+        .font(.caption.monospaced())
+        .foregroundStyle(.inkMuted)
+        .lineSpacing(Space.xxs)
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.md + Space.xxs)
+        .padding(.vertical, Space.sm + Space.xxs)
     }
   }
 }

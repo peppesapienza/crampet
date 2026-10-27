@@ -26,9 +26,17 @@ public struct ProjectCommands: Commands {
         .disabled(true)
     }
     CommandMenu("Run") {
-      Button("Run") {}
-        .keyboardShortcut("r")
-        .disabled(true)
+      Button("Run") {
+        // A menu action is synchronous, and the run goes on after it returns.
+        Task { await window?.startRun() }
+      }
+      .keyboardShortcut("r")
+      .disabled(window?.project == nil)
+      Button("Cancel Session") {
+        Task { await window?.cancelRun() }
+      }
+      .keyboardShortcut(".")
+      .disabled(window == nil)
     }
   }
 }
