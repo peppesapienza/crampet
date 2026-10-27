@@ -217,26 +217,29 @@ public actor DeviceSession {
   /// the platform's back button, then settles.
   ///
   /// - Throws: `UNSUPPORTED` when the screen has no back button and the platform has no hardware
-  ///   one (iOS), as when the app is on its root screen.
+  ///   one (iOS).
   public func back() async throws -> ActionReport {
     try await inTurn {
       let before = try await self.current()
-      let outcome: ActionOutcome?
+      var outcome: ActionOutcome?
       if let button = before.backButton, let query = before.query(for: button) {
         outcome = try await self.driver.act(
           .tap, on: .element(query, expectedFrame: button.frame), in: self.appID,
           timeout: self.actionTimeout)
       } else {
-        do {
-          try await self.driver.pressButton(.back)
-        } catch let error as CrampetError where error.code == .unsupported {
-          throw CrampetError(
-            code: .unsupported, message: "This screen has no back button",
-            hint: "Tap its close or cancel button, or swipe it away")
-        }
-        outcome = nil
+        try await self.pressHardwareBack()
       }
       return try await self.settle(after: before, outcome: outcome, ignoringLayout: true)
+    }
+  }
+
+  private func pressHardwareBack() async throws {
+    do {
+      try await driver.pressButton(.back)
+    } catch let error as CrampetError where error.code == .unsupported {
+      throw CrampetError(
+        code: .unsupported, message: "This screen has no back button",
+        hint: "Tap its close or cancel button, or swipe it away")
     }
   }
 

@@ -102,10 +102,12 @@ public final class DeviceTools: Sendable {
       : "Nothing visible changed. The screen is:\n\(view)"
   }
 
+  static let refProperty = #"{"type":"string","pattern":"^e[0-9]+$"}"#
+
   static func refSchema(extra: String, required: String? = nil) -> String {
     let requiredKeys = (["\"ref\""] + [required.map { "\"\($0)\"" }].compactMap(\.self))
       .joined(separator: ",")
-    return #"{"type":"object","properties":{"ref":{"type":"string","pattern":"^e[0-9]+$"}"#
-      + extra + #"},"required":["# + requiredKeys + #"],"additionalProperties":false}"#
+    return #"{"type":"object","properties":{"ref":"# + refProperty + extra + #"},"required":["#
+      + requiredKeys + #"],"additionalProperties":false}"#
   }
 }

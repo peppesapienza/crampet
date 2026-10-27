@@ -49,6 +49,24 @@ extension Snapshot {
     return fallback
   }
 
+  /// The navigation bar's back button, which iOS gives the identifier `BackButton`. The bar's other
+  /// buttons (Cancel, Done) don't go back, so they never stand in for it.
+  var backButton: ElementNode? {
+    root.first { $0.role == .navigationBar }?
+      .first { $0.role == .button && $0.identifier == "BackButton" }
+  }
+
+  /// Whether an element on screen, the app's or a system surface's, has `text` as its text, label or
+  /// value.
+  public func shows(text: String) -> Bool {
+    let screen = Rect(size: screen)
+    return ([root] + system).contains {
+      $0.first {
+        ($0.text == text || $0.label == text || $0.value == text) && $0.frame.intersects(screen)
+      } != nil
+    }
+  }
+
   /// Whether `other` shows the same thing: the same elements and attributes, refs and generation
   /// aside. `ignoringLayout` also sets aside frames and the keyboard's keys, so only whether a
   /// keyboard shows counts: what the app shows, not where. A keyboard coming back from minimized
@@ -66,6 +84,16 @@ extension ElementNode {
   /// This node and its descendants, parents first.
   public var preOrder: [ElementNode] {
     [self] + children.flatMap(\.preOrder)
+  }
+
+  /// The first node in pre-order, this one included, that satisfies `predicate`; it stops there
+  /// instead of flattening the tree like `preOrder`.
+  public func first(where predicate: (ElementNode) -> Bool) -> ElementNode? {
+    if predicate(self) { return self }
+    for child in children {
+      if let found = child.first(where: predicate) { return found }
+    }
+    return nil
   }
 
   /// Whether it's the same element to a user as `parent`, the node it's nested in: named, with the

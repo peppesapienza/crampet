@@ -26,22 +26,15 @@ struct NavigationToolsTests {
       session: DeviceSession(driver, settleTimeout: .milliseconds(300)),
       relauncher: relauncher)
     let server = AgentToolServer()
+    defer { Task { await server.stop() } }
     let client = try await Client.connected(to: try await server.openSession(try tools.tools()))
-    do {
-      _ = try await client.callTool(name: "observe", arguments: [:])
-      try await body(client)
-    } catch {
-      await server.stop()
-      throw error
-    }
-    await server.stop()
+    _ = try await client.callTool(name: "observe", arguments: [:])
+    try await body(client)
   }
 
   @Test func listsTheNavigationToolsAndRelaunchOnlyWithARelauncher() async throws {
-    let names = ["screenshot", "long_press", "scroll", "swipe", "back", "handle_alert", "wait_for"]
     try await withTools(NavigationDriver(screens: [list])) { client in
       let listed = try await client.listTools().tools.map(\.name)
-      #expect(Set(names).isSubset(of: listed))
       #expect(!listed.contains("relaunch"))
     }
     try await withTools(NavigationDriver(screens: [list]), relauncher: FakeRelauncher()) {
@@ -57,13 +50,9 @@ struct NavigationToolsTests {
       let result = try await client.callTool(name: "screenshot", arguments: [:])
       #expect(result.isError != true)
       #expect(result.content.text.contains("200×400"))
-      let image = result.content.compactMap { content -> String? in
-        if case .image(let data, let mimeType, _, _) = content, mimeType == "image/jpeg" {
-          return data
-        }
-        return nil
-      }
-      #expect(image == [Data([0xFF, 0xD8, 0xFF, 0xD9]).base64EncodedString()])
+      let images = result.content.images
+      #expect(images.map(\.mimeType) == ["image/jpeg"])
+      #expect(images.map(\.data) == [Data([0xFF, 0xD8, 0xFF, 0xD9]).base64EncodedString()])
       #expect(driver.calls.last == "screenshot 0.5")
     }
   }

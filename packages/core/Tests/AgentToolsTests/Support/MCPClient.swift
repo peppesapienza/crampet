@@ -28,4 +28,11 @@ extension Tool.Content {
 
 extension Array where Element == Tool.Content {
   var text: String { compactMap(\.text).joined(separator: "\n") }
+
+  /// The base64 data of the images, with their MIME types.
+  var images: [(data: String, mimeType: String)] {
+    compactMap {
+      if case .image(let data, let mimeType, _, _) = $0 { (data, mimeType) } else { nil }
+    }
+  }
 }
