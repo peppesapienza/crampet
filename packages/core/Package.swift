@@ -147,7 +147,8 @@ let package = Package(
     .moduleTests(
       "AgentTools",
       dependencies: [.primitives, .device, .deviceTestSupport, .agentTools, .mcpSDK]),
-    .moduleTests("Agents", dependencies: [.primitives, .processes, .agents]),
+    .moduleTests(
+      "Agents", dependencies: [.primitives, .processes, .flows, .authoring, .agents]),
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device, .deviceTestSupport]),
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
