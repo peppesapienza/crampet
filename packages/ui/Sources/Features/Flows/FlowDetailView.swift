@@ -124,7 +124,7 @@ private struct StepRowView: View {
 }
 
 /// A selector or a value as a flow file writes it, in a quiet code pill.
-private struct CodeChip: View {
+struct CodeChip: View {
   let text: String
   let isValue: Bool
 

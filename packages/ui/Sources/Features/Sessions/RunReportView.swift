@@ -1,30 +1,37 @@
 import CrampetDesignSystem
+import CrampetPrimitives
 import CrampetWorkspace
 import SwiftUI
 
-/// A session's run as a report: its state, flows with their steps, and log. The Runs screen (#43)
-/// takes over its rendering.
+/// A run session's page, as the prototype's run: what ran and where, the session's phases, its
+/// flows, the chosen flow's steps and the log. The chosen flow is the running one until another
+/// is clicked.
 struct RunReportView: View {
   let run: RunModel
+  /// The page's title before any flow has started.
   let title: String
   let caption: String?
+  @State private var chosenFlow: FlowID?
 
   var body: some View {
     let state = run.state
     ScrollView {
       LazyVStack(alignment: .leading, spacing: Space.lg) {
-        header(state)
+        RunHeader(state: state, title: title, caption: caption)
+        PhaseStepper(state: state)
         if let failure = run.failure {
           Panel { FailureMessage(title: "Can't Read the Log", text: failure.message) }
         }
         if let error = state.error {
           Panel { FailureMessage(title: "The Session Failed", text: error.message) }
         }
-        ForEach(state.flows) { flow in
-          Panel { FlowSection(flow: flow) }
+        if !state.flows.isEmpty {
+          let shown = shownFlow(in: state)
+          FlowsPanel(state: state, chosen: shown?.id) { chosenFlow = $0 }
+          if let shown { StepsPanel(flow: shown, state: state) }
         }
         if !state.log.isEmpty {
-          Panel { LogSection(lines: state.log) }
+          LogPanel(lines: state.log)
         }
       }
       .padding(Space.xl)
@@ -34,32 +41,340 @@ struct RunReportView: View {
     .frame(minWidth: 560, minHeight: 420)
   }
 
-  private func header(_ state: RunViewState) -> some View {
-    VStack(alignment: .leading, spacing: Space.sm) {
-      HStack(spacing: Space.sm) {
-        Text(title)
+  /// The clicked flow, else the running one, else the first that failed, else the first.
+  private func shownFlow(in state: RunViewState) -> RunViewState.FlowProgress? {
+    state.flows.first { $0.id == chosenFlow } ?? state.running
+      ?? state.flows.first { $0.tone == .fail } ?? state.flows.first
+  }
+}
+
+/// What ran, where and how it went: `smoke` above `From the CLI · env local · iPhone 17 · …`.
+private struct RunHeader: View {
+  let state: RunViewState
+  let title: String
+  let caption: String?
+
+  var body: some View {
+    HStack(alignment: .top, spacing: Space.lg) {
+      VStack(alignment: .leading, spacing: Space.xxs) {
+        Text(state.title ?? title)
           .font(.title2.weight(.semibold))
           .foregroundStyle(.ink)
-        StatusBadge(state.statusTitle, tone: state.statusTone)
-      }
-      HStack(spacing: Space.lg) {
-        if let run = state.run {
-          Text(run.id.description).font(.code)
+        Text(state.setupLine)
+          .font(.callout)
+          .foregroundStyle(.inkSubtle)
+        if let caption {
+          Text(caption)
+            .font(.caption.monospaced())
+            .foregroundStyle(.inkSubtle)
+            .truncationMode(.head)
+            .textSelection(.enabled)
         }
-        Text("\(state.passedFlowCount) passed · \(state.failedFlowCount) failed")
+      }
+      .lineLimit(1)
+      Spacer(minLength: Space.md)
+      StatusBadge(state.statusTitle, tone: state.statusTone)
+    }
+  }
+}
+
+/// The session's state machine as a rail: Queued → Building → Preparing Device → Executing →
+/// Completed, with where an error or a cancel stopped it.
+private struct PhaseStepper: View {
+  let state: RunViewState
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: Space.sm) {
+        ForEach(Array(state.phaseMarks.enumerated()), id: \.offset) { index, phase in
+          if index > 0 {
+            Rectangle().fill(.hairlineStrong).frame(width: Space.xl, height: Stroke.hairline)
+          }
+          PhaseMark(title: phase.title, mark: phase.mark)
+        }
+      }
+    }
+    .scrollIndicators(.never)
+  }
+}
+
+private struct PhaseMark: View {
+  let title: LocalizedStringKey
+  let mark: RunViewState.PhaseMark
+
+  private static let diameter: CGFloat = 18
+
+  var body: some View {
+    HStack(spacing: Space.xs + Space.xxs) {
+      ZStack {
+        Circle().fill(fill)
+        Circle().strokeBorder(stroke, lineWidth: 1.5)
+        switch mark {
+        case .done: Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.pass)
+        case .failed: Image(systemName: "xmark").font(.caption2.bold()).foregroundStyle(.fail)
+        case .stopped: Image(systemName: "minus").font(.caption2.bold()).foregroundStyle(.inkMuted)
+        case .now: StatusDot(.running).scaleEffect(0.75)
+        case .pending: EmptyView()
+        }
+      }
+      .frame(width: Self.diameter, height: Self.diameter)
+      Text(title)
+        .font(.callout.weight(mark == .now ? .medium : .regular))
+        .foregroundStyle(mark == .pending ? .inkSubtle : mark == .now ? .ink : .inkMuted)
+        .fixedSize()
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private var fill: Color {
+    switch mark {
+    case .done: .pass.wash
+    case .failed: .fail.wash
+    case .now, .stopped, .pending: .clear
+    }
+  }
+
+  private var stroke: Color {
+    switch mark {
+    case .done: .pass
+    case .failed: .fail
+    case .now: .running
+    case .stopped, .pending: .hairlineStrong
+    }
+  }
+}
+
+/// A panel with a title bar, as the prototype's `panel-h` over its rows.
+private struct TitledPanel<Trailing: View, Content: View>: View {
+  let title: Text
+  @ViewBuilder let trailing: Trailing
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
+    VStack(spacing: 0) {
+      HStack(spacing: Space.sm) {
+        title.font(.callout.weight(.semibold)).foregroundStyle(.ink)
+        Spacer(minLength: Space.sm)
+        trailing.font(.callout).foregroundStyle(.inkSubtle)
+      }
+      .lineLimit(1)
+      .padding(.horizontal, Space.md + Space.xxs)
+      .padding(.vertical, Space.sm + Space.xxs)
+      Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+      content
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.surface, in: shape)
+    .clipShape(shape)
+    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+  }
+}
+
+/// A divider between a panel's rows.
+private struct RowDivider: View {
+  var body: some View {
+    Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+  }
+}
+
+private struct FlowsPanel: View {
+  let state: RunViewState
+  let chosen: FlowID?
+  let choose: (FlowID) -> Void
+
+  var body: some View {
+    TitledPanel(title: Text("Flows")) {
+      HStack(spacing: Space.xs) {
+        Text("\(state.flows.count) \(state.flows.count == 1 ? "flow" : "flows")")
         if let duration = state.duration {
+          Text("·")
           Text(duration.brief)
         }
       }
-      .font(.callout)
-      .foregroundStyle(.inkMuted)
-      if let caption {
-        Text(caption)
-          .font(.caption)
-          .foregroundStyle(.inkSubtle)
-          .lineLimit(1)
-          .truncationMode(.head)
+      .monospacedDigit()
+    } content: {
+      ForEach(state.flows) { flow in
+        if flow.id != state.flows.first?.id { RowDivider() }
+        Button {
+          choose(flow.id)
+        } label: {
+          FlowLine(flow: flow, name: state.name(of: flow.id), isChosen: flow.id == chosen)
+        }
+        .buttonStyle(.plain)
       }
+    }
+  }
+}
+
+/// A flow of the run: its status, name and id, verdict and time.
+private struct FlowLine: View {
+  let flow: RunViewState.FlowProgress
+  let name: String?
+  let isChosen: Bool
+  @State private var isHovered = false
+
+  var body: some View {
+    HStack(spacing: Space.md) {
+      StatusDot(flow.tone)
+      HStack(spacing: Space.sm) {
+        Text(name ?? flow.id.rawValue).foregroundStyle(.ink)
+        if name != nil {
+          Text(flow.id.rawValue).font(.code).foregroundStyle(.inkSubtle)
+        }
+      }
+      .lineLimit(1)
+      Spacer(minLength: Space.md)
+      if let result = flow.result {
+        StatusBadge(result.status.title, tone: result.status.tone)
+        Text(result.duration.brief)
+          .font(.code)
+          .foregroundStyle(.inkSubtle)
+          .monospacedDigit()
+      } else {
+        StatusBadge(flow.steps.last?.path.description ?? "Starting", tone: .running)
+      }
+    }
+    .padding(.horizontal, Space.md + Space.xxs)
+    .padding(.vertical, Space.sm + Space.xxs)
+    .background(background)
+    .contentShape(.rect)
+    .onHover { isHovered = $0 }
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
+  }
+
+  private var background: Color {
+    if isChosen {
+      .raised
+    } else if isHovered {
+      .raised.opacity(0.6)
+    } else if flow.isRunning {
+      .running.wash
+    } else {
+      .clear
+    }
+  }
+}
+
+/// The chosen flow's steps, a called flow's under the step that called it.
+private struct StepsPanel: View {
+  let flow: RunViewState.FlowProgress
+  let state: RunViewState
+
+  var body: some View {
+    TitledPanel(title: Text(state.name(of: flow.id) ?? flow.id.rawValue)) {
+      Text(flow.id.rawValue).font(.code)
+    } content: {
+      if let error = flow.result?.error {
+        Text(error.message)
+          .font(.callout)
+          .foregroundStyle(.fail)
+          .textSelection(.enabled)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, Space.md + Space.xxs)
+          .padding(.vertical, Space.sm + Space.xxs)
+          .background(.fail.wash)
+        RowDivider()
+      }
+      // A step's path repeats in a called flow, so rows are told apart by position.
+      ForEach(flow.steps.indices, id: \.self) { index in
+        if index > 0 { RowDivider() }
+        let step = flow.steps[index]
+        StepLine(
+          step: step, definition: state.definition(of: step), isCalled: step.flowID != flow.id)
+      }
+    }
+  }
+}
+
+/// A step as it ran: its path, intent, action and selector, and its result.
+private struct StepLine: View {
+  let step: RunViewState.StepProgress
+  let definition: StepRow?
+  let isCalled: Bool
+
+  var body: some View {
+    HStack(alignment: .top, spacing: Space.md) {
+      Text(step.path.description)
+        .font(.code)
+        .foregroundStyle(.inkSubtle)
+        .frame(minWidth: 34, alignment: .leading)
+        .fixedSize()
+      VStack(alignment: .leading, spacing: Space.xs) {
+        Text(step.intent).foregroundStyle(.ink)
+        if let definition {
+          HStack(spacing: Space.sm) {
+            Text(definition.action).font(.code).foregroundStyle(.glacier)
+            if let selector = definition.selector { CodeChip(selector) }
+            if let detail = definition.detail { CodeChip(detail, isValue: true) }
+          }
+        }
+        if let error = step.result?.error {
+          Text(error.message)
+            .font(.callout)
+            .foregroundStyle(.fail)
+            .textSelection(.enabled)
+        }
+      }
+      Spacer(minLength: Space.md)
+      result
+    }
+    .padding(.leading, isCalled ? Space.lg : 0)
+    .padding(.horizontal, Space.md + Space.xxs)
+    .padding(.vertical, Space.sm + Space.xxs)
+    .background(background)
+  }
+
+  @ViewBuilder private var result: some View {
+    if let result = step.result {
+      HStack(spacing: Space.sm) {
+        Text(result.duration.brief)
+          .font(.code)
+          .foregroundStyle(.inkSubtle)
+          .monospacedDigit()
+        switch result.status {
+        case .passed: Image(systemName: "checkmark").foregroundStyle(.pass)
+        case .failed: Image(systemName: "xmark").foregroundStyle(.fail)
+        case .skipped: Image(systemName: "minus").foregroundStyle(.inkSubtle)
+        }
+      }
+      .font(.callout.weight(.semibold))
+    } else {
+      StatusBadge("running", tone: .running)
+    }
+  }
+
+  private var background: Color {
+    switch step.result?.status {
+    case nil: .running.wash
+    case .failed: .fail.wash
+    case .passed, .skipped: .clear
+    }
+  }
+}
+
+/// The session's log as a console: each line's level in its colour, then its message.
+private struct LogPanel: View {
+  let lines: [RunViewState.LogLine]
+
+  var body: some View {
+    TitledPanel(title: Text("\(Image(systemName: "terminal")) Log")) {
+      Text("\(lines.count) \(lines.count == 1 ? "line" : "lines")").monospacedDigit()
+    } content: {
+      // One Text, so a selection can span lines (docs/09, SwiftUI notes).
+      lines.enumerated().reduce(Text(verbatim: "")) { text, numbered in
+        let (index, line) = numbered
+        let level = Text(line.level.rawValue).foregroundStyle(line.level.color)
+        return Text("\(text)\(index == 0 ? "" : "\n")\(level)  \(line.message)")
+      }
+      .font(.caption.monospaced())
+      .foregroundStyle(.inkSubtle)
+      .lineSpacing(Space.xxs)
+      .textSelection(.enabled)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, Space.md + Space.xxs)
+      .padding(.vertical, Space.sm + Space.xxs)
+      .background(.canvas)
     }
   }
 }
@@ -75,80 +390,6 @@ private struct FailureMessage: View {
         Text(title).font(.headline).foregroundStyle(.ink)
         Text(text).font(.callout).foregroundStyle(.inkMuted).textSelection(.enabled)
       }
-    }
-  }
-}
-
-private struct FlowSection: View {
-  let flow: RunViewState.FlowProgress
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: Space.md) {
-      HStack(spacing: Space.sm) {
-        Text(flow.id.description)
-          .font(.code.weight(.medium))
-          .foregroundStyle(.ink)
-        Spacer()
-        if let result = flow.result {
-          Text(result.duration.brief)
-            .font(.callout)
-            .foregroundStyle(.inkMuted)
-        }
-        StatusBadge(flow.statusTitle, tone: flow.tone)
-      }
-      if let error = flow.result?.error {
-        Text(error.message)
-          .font(.callout)
-          .foregroundStyle(.fail)
-          .textSelection(.enabled)
-      }
-      LazyVStack(alignment: .leading, spacing: Space.xs) {
-        // A step's path repeats in a called flow, so rows are told apart by position.
-        ForEach(flow.steps.indices, id: \.self) { index in
-          StepLine(step: flow.steps[index], isCalled: flow.steps[index].flowID != flow.id)
-        }
-      }
-    }
-  }
-}
-
-private struct StepLine: View {
-  let step: RunViewState.StepProgress
-  /// A called flow's step (`runFlow`), indented under its caller.
-  let isCalled: Bool
-
-  var body: some View {
-    HStack(spacing: Space.sm) {
-      StatusDot(step.tone)
-      Text(step.path.description)
-        .font(.code)
-        .foregroundStyle(.inkSubtle)
-      Text(step.intent)
-        .font(.callout)
-        .foregroundStyle(.ink)
-        .lineLimit(1)
-      Spacer()
-      if let result = step.result {
-        Text(result.duration.brief)
-          .font(.caption)
-          .foregroundStyle(.inkSubtle)
-      }
-    }
-    .padding(.leading, isCalled ? Space.lg : 0)
-  }
-}
-
-private struct LogSection: View {
-  let lines: [RunViewState.LogLine]
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: Space.sm) {
-      Text("Log").font(.headline).foregroundStyle(.ink)
-      // One Text, so a selection can span lines (docs/09, SwiftUI notes).
-      Text(lines.map(\.message).joined(separator: "\n"))
-        .font(.code)
-        .foregroundStyle(.inkMuted)
-        .textSelection(.enabled)
     }
   }
 }

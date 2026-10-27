@@ -1,4 +1,6 @@
 import CrampetEngine
+import CrampetFlows
+import CrampetPrimitives
 import Foundation
 
 /// What the Runs screen shows of a run session: Engine's `RunProgress`, the fold `crampet run`
@@ -7,6 +9,11 @@ import Foundation
 @dynamicMemberLookup
 public struct RunViewState: Equatable, Sendable {
   public private(set) var progress = RunProgress()
+  /// The flows the run read, called ones included, as `runStarted` gives their texts: what names
+  /// a flow and its steps' actions. A text that doesn't read is left out.
+  public private(set) var definitions: [FlowID: Flow] = [:]
+  /// The last phase the session reached before it ended: where an error or a cancel stopped it.
+  public private(set) var reachedPhase = SessionState.queued
 
   // Features name these through the view state: they don't import Engine (ADR-0014).
   public typealias FlowProgress = RunProgress.Flow
@@ -30,8 +37,29 @@ public struct RunViewState: Equatable, Sendable {
   /// Failed or errored.
   public var failedFlowCount: Int { finishedFlowCount - passedFlowCount }
 
+  /// The flow's name, once the run has started.
+  public func name(of flow: FlowID) -> String? { definitions[flow]?.name }
+
+  /// The step as its flow file writes it; `nil` for a precondition or a flow that didn't read.
+  public func definition(of step: StepProgress) -> StepRow? {
+    guard let id = step.path.ids.last,
+      let found = definitions[step.flowID]?.steps.first(where: { $0.id == id })
+    else { return nil }
+    return StepRow(found)
+  }
+
   public mutating func apply(_ entry: SessionEntry) {
     progress.apply(entry)
+    switch entry.event {
+    case .stateChanged(let state, _) where !state.isTerminal:
+      reachedPhase = state
+    case .runStarted(_, _, _, let flows):
+      for flow in flows {
+        definitions[flow.id] = try? Flow(yaml: flow.text)
+      }
+    default:
+      break
+    }
   }
 }
 

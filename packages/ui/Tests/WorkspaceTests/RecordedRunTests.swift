@@ -71,10 +71,24 @@ struct RecordedRunTests {
     #expect(state.duration == .seconds(134))
   }
 
+  @Test func theFlowsTextsNameFlowsAndTheirSteps() async throws {
+    let state = try await state(of: "fixture-flows")
+
+    #expect(state.name(of: "auth.otp") == "Sign in with a one-time code")
+    #expect(state.name(of: "nope.missing") == nil)
+    let first = try #require(state.flows.first?.steps.first)
+    #expect(state.definition(of: first)?.intent == first.intent)
+    // A called flow's step is found in the called flow's text.
+    let deleteCard = try #require(state.flows.first { $0.id == "pay.delete-card" })
+    let called = try #require(deleteCard.steps.first { $0.flowID == "auth.sign-in" })
+    #expect(state.definition(of: called)?.intent == called.intent)
+  }
+
   @Test func aCancelledRunStopsWhereItWas() async throws {
     let state = try await state(of: "cancelled-run")
 
     #expect(state.phase == .cancelled)
+    #expect(state.reachedPhase == .executing)
     #expect(state.outcome == .cancelled)
     #expect(state.error == nil)
     #expect(state.flows.map(\.id.rawValue) == ["auth.otp"])

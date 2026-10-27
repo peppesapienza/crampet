@@ -1,4 +1,5 @@
 import CrampetDesignSystem
+import CrampetEngine
 import CrampetWorkspace
 import SwiftUI
 
@@ -9,7 +10,7 @@ extension RunViewState {
   var statusTitle: LocalizedStringKey {
     switch outcome {
     case .passed: "Passed"
-    case .failed: "Failed"
+    case .failed: "\(failedFlowCount) Failed"
     case .error: "Error"
     case .cancelled: "Cancelled"
     case nil:
@@ -30,6 +31,85 @@ extension RunViewState {
     case .failed, .error: .fail
     case .cancelled: .neutral
     case nil: phase == .queued ? .neutral : .running
+    }
+  }
+}
+
+extension RunViewState {
+  /// What ran: the flow's name, or how many flows; `nil` before one has started.
+  var title: String? {
+    switch self.flows.count {
+    case 0: nil
+    case 1: name(of: self.flows[0].id) ?? self.flows[0].id.rawValue
+    case let count: "\(count) flows"
+    }
+  }
+
+  /// `From the CLI · env local · iPhone 17 · iOS 27.0 · en_US · heal off`, once the device is
+  /// ready; what's known before then.
+  var setupLine: String {
+    guard let setup = self.run?.setup else {
+      return self.startedAt.map { "Started \($0.formatted(date: .abbreviated, time: .shortened))" }
+        ?? "Waiting for the log"
+    }
+    let trigger =
+      switch setup.trigger {
+      case .cli: "From the CLI"
+      case .app: "From the app"
+      case .ci: "From CI"
+      }
+    return [
+      trigger, setup.environment.map { "env \($0)" }, setup.deviceName,
+      "\(setup.osName) \(setup.osVersion)", setup.locale.description,
+      "heal \(setup.healMode.rawValue)",
+    ].compactMap(\.self).joined(separator: " · ")
+  }
+
+  enum PhaseMark: Equatable {
+    case done
+    /// The phase the session is in.
+    case now
+    /// Where an error stopped it.
+    case failed
+    /// Where a cancel stopped it.
+    case stopped
+    case pending
+  }
+
+  /// The rail's phases, from Queued to Completed, each marked by how far the session got.
+  var phaseMarks: [(title: LocalizedStringKey, mark: PhaseMark)] {
+    let phases: [(SessionState, LocalizedStringKey)] = [
+      (.queued, "Queued"), (.building, "Building"), (.preparingDevice, "Preparing Device"),
+      (.executing, "Executing"),
+    ]
+    let reached = phases.firstIndex { $0.0 == reachedPhase } ?? 0
+    let marks = phases.enumerated().map { index, phase in
+      let mark: PhaseMark =
+        if index < reached {
+          .done
+        } else if index > reached {
+          .pending
+        } else {
+          switch self.phase {
+          case .completed: .done
+          case .error: .failed
+          case .cancelled: .stopped
+          case .queued, .building, .preparingDevice, .executing: .now
+          }
+        }
+      return (title: phase.1, mark: mark)
+    }
+    return marks + [(title: "Completed", mark: self.phase == .completed ? .done : .pending)]
+  }
+}
+
+extension SessionEvent.LogLevel {
+  var color: Color {
+    switch self {
+    case .debug: .inkSubtle
+    case .info: .running
+    case .warning: .attention
+    case .error: .fail
     }
   }
 }

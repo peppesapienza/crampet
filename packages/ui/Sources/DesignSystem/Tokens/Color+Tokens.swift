@@ -34,5 +34,5 @@ extension ShapeStyle where Self == Color {
 extension Color {
   /// A tint behind text of this color (badges, a failed step's row), so status reads without a
   /// second, hand-picked color per token.
-  var wash: Color { opacity(0.12) }
+  public var wash: Color { opacity(0.12) }
 }

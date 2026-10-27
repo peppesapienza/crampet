@@ -34,6 +34,17 @@ struct ProjectToolbar: ToolbarContent {
           Text(flow.flow.name)
             .fontWeight(.semibold)
             .foregroundStyle(.ink)
+        } else if case .session(let id) = model.route {
+          // A session is one of the project's runs, as the prototype's crumbs say.
+          Button(Route.runs.title) { model.route = .runs }
+            .buttonStyle(.plain)
+            .foregroundStyle(.inkSubtle)
+          Image(systemName: "chevron.right")
+            .imageScale(.small)
+            .foregroundStyle(.inkSubtle)
+          Text(model.sessions.sessions.first { $0.id == id }?.title ?? "Session")
+            .fontWeight(.semibold)
+            .foregroundStyle(.ink)
         } else {
           Text(model.route.title)
             .fontWeight(.semibold)
