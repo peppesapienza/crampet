@@ -102,6 +102,21 @@ public struct SQLiteRunRepository: RunRepository {
     }
   }
 
+  /// Each run's flows that have a result, with their status, in the order they ran: what a list of
+  /// runs says of each without reading its steps.
+  public func statuses(in runs: [RunID]) async throws
+    -> [RunID: [(flow: FlowID, status: RunResult.Status)]]
+  {
+    try await store.read("read the results of \(runs.count) runs") { db in
+      let results = try ResultRecord.filter(
+        runs.map(\.description).contains(ResultRecord.Columns.runID)
+      ).order(ResultRecord.Columns.position).fetchAll(db)
+      return Dictionary(grouping: results, by: \.runID).mapValues { results in
+        results.map { (flow: $0.flowID, status: $0.status) }
+      }
+    }
+  }
+
   public func runs(in project: ProjectID, limit: Int) async throws -> [Run] {
     try await store.read("read \(project)'s runs") { db in
       try RunRecord.filter(RunRecord.Columns.projectID == project.rawValue)

@@ -23,6 +23,8 @@ struct EngineSessionTests {
     #expect(sessions.map(\.id) == [second.session, first.session])
     #expect(sessions.map(\.run) == [second.run, first.run])
     #expect(sessions.allSatisfy { $0.kind == .run && $0.state == .completed })
+    #expect(sessions[0].flows == [SessionSummary.Flow(id: "c.missing", status: .failed)])
+    #expect(sessions[1].flows == [SessionSummary.Flow(id: "a.home", status: .passed)])
     let started = logged.first { entry in
       if case .runStarted = entry.event { true } else { false }
     }

@@ -16,9 +16,15 @@ extension Engine {
   /// - Parameter limit: How many runs to look at, the newest.
   /// - Throws: `STORAGE_FAILED` when the index can't be read.
   public func sessions(of project: Project, limit: Int = 100) async throws -> [SessionSummary] {
-    let runs = try await SQLiteRunRepository(store: index()).runs(in: project.id, limit: limit)
+    let repository = try SQLiteRunRepository(store: index())
     let store = SessionStore(location: configuration.store)
-    return await Self.logged(runs, in: store).map(SessionSummary.init)
+    let runs = await Self.logged(
+      try await repository.runs(in: project.id, limit: limit), in: store)
+    let statuses = try await repository.statuses(in: runs.map(\.id))
+    return runs.map { run in
+      SessionSummary(
+        run, flows: statuses[run.id, default: []].map { SessionSummary.Flow(id: $0, status: $1) })
+    }
   }
 
   /// A past session's entries from number `seq`, read from its folder in the store. The stream
@@ -95,10 +101,10 @@ extension Engine {
 }
 
 extension SessionSummary {
-  fileprivate init(_ run: Run) {
+  fileprivate init(_ run: Run, flows: [Flow]) {
     self.init(
       id: run.sessionID, kind: .run, state: SessionState(run.status), startedAt: run.startedAt,
-      endedAt: run.finishedAt, run: run.id)
+      endedAt: run.finishedAt, run: run.id, flows: flows)
   }
 }
 

@@ -1,3 +1,5 @@
+import CrampetExecution
+import CrampetFlows
 import CrampetPrimitives
 import Foundation
 
@@ -14,9 +16,22 @@ public struct SessionSummary: Sendable, Hashable, Identifiable {
   /// `nil` while it runs.
   public let endedAt: Date?
   public let run: RunID?
+  /// The verdicts of the flows that have finished, in the order they ran.
+  public let flows: [Flow]
+
+  public struct Flow: Sendable, Hashable {
+    public let id: FlowID
+    public let status: RunResult.Status
+
+    public init(id: FlowID, status: RunResult.Status) {
+      self.id = id
+      self.status = status
+    }
+  }
 
   public init(
-    id: SessionID, kind: Kind, state: SessionState, startedAt: Date, endedAt: Date?, run: RunID?
+    id: SessionID, kind: Kind, state: SessionState, startedAt: Date, endedAt: Date?, run: RunID?,
+    flows: [Flow] = []
   ) {
     self.id = id
     self.kind = kind
@@ -24,5 +39,6 @@ public struct SessionSummary: Sendable, Hashable, Identifiable {
     self.startedAt = startedAt
     self.endedAt = endedAt
     self.run = run
+    self.flows = flows
   }
 }
