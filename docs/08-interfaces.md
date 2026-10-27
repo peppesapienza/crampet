@@ -195,6 +195,7 @@ public actor Engine {                                            // module Cramp
   public func cancel(_ session: SessionID) async                  // returns once the session has ended: driver stopped, `cancelled` logged
   public func screenFrames(of session: SessionID, rate: Double = 8, scale: Double = 0.5) throws -> ScreenFrames  // the live mirror (D62): AsyncSequence of DeviceFrame
 
+  public func simulators() async throws -> [DeviceInfo]           // those a run can pick, for the app's device picker; DEVICE_NOT_FOUND when none
   public func sessions(of: Project, limit: Int = 100) async throws -> [SessionSummary]  // newest first, from the index; running or ended (#150)
   public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51); a past session from its folder in the store
   public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws -> [SessionEntry]  // a session on disk: past, another engine's, copied
