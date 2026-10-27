@@ -1,5 +1,6 @@
 import AppKit
 import CrampetDesignSystem
+import CrampetEngine
 import CrampetProjects
 import CrampetWorkspace
 import SwiftUI
@@ -60,10 +61,19 @@ struct ProjectSidebar: View {
               .foregroundStyle(.inkSubtle)
               .padding(.horizontal, Space.sm)
           }
-          ForEach(model.sessions.sessions) { session in
-            let place = Route.session(session.id)
-            Button(session.title, systemImage: session.systemImage) { model.route = place }
-              .buttonStyle(SidebarRowStyle(isSelected: model.route == place))
+          // Ages tick with the clock, not only when the list is read again.
+          TimelineView(.everyMinute) { context in
+            VStack(spacing: Stroke.hairline) {
+              ForEach(model.sessions.sessions) { session in
+                let place = Route.session(session.id)
+                Button {
+                  model.route = place
+                } label: {
+                  SessionRow(session: session, now: context.date)
+                }
+                .buttonStyle(SidebarRowStyle(isSelected: model.route == place))
+              }
+            }
           }
         }
         .padding(.horizontal, Space.sm + Space.xxs)
@@ -217,6 +227,38 @@ private struct CommandSearchField: View {
   }
 }
 
+/// A session as the prototype lists it: its status dot, what ran and how long ago, then its kind
+/// and where it is or how it ended.
+private struct SessionRow: View {
+  let session: SessionSummary
+  let now: Date
+
+  var body: some View {
+    HStack(alignment: .top, spacing: Space.sm + Stroke.hairline) {
+      StatusDot(session.tone)
+        // Centred on the title's line, as the label's icons are.
+        .frame(width: Space.lg, height: Space.lg)
+      VStack(alignment: .leading, spacing: Stroke.hairline) {
+        HStack(spacing: Space.sm) {
+          Text(session.title)
+            .foregroundStyle(.ink)
+            .truncationMode(.middle)
+          Spacer(minLength: Space.xs)
+          Text(session.startedAt.age(at: now))
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.inkSubtle)
+        }
+        Text(session.statusLine)
+          .font(.caption)
+          .foregroundStyle(.inkSubtle)
+      }
+      .lineLimit(1)
+    }
+    .help(session.startedAt.formatted(date: .abbreviated, time: .shortened))
+    .accessibilityElement(children: .combine)
+  }
+}
+
 private struct SidebarSectionLabel: View {
   let title: LocalizedStringKey
 
@@ -260,6 +302,8 @@ private struct SidebarRowStyle: ButtonStyle {
         .font(.body)
         .foregroundStyle(isSelected || isHovered ? .ink : .inkMuted)
         .padding(.horizontal, Space.sm)
+        // A two-line session row grows past the height; a place's row stays at it.
+        .padding(.vertical, Space.xs + Space.xxs)
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .background(
           isSelected || isHovered || configuration.isPressed ? .raised : .clear, in: shape
