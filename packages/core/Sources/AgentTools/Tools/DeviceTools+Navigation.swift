@@ -24,6 +24,8 @@ extension DeviceTools {
   struct Gesture: Decodable, Sendable {
     let direction: DeviceSession.ScrollDirection
     let ref: String?
+
+    var element: ElementRef? { ref.map(ElementRef.init(rawValue:)) }
   }
 
   struct Alert: Decodable, Sendable {
@@ -33,6 +35,21 @@ extension DeviceTools {
     }
     let action: Action
     let label: String?
+
+    /// - Throws: `INVALID_ARGS` for `tap_button` without a `label`.
+    func deviceAction() throws -> DeviceAlert.Action {
+      switch action {
+      case .accept: return .accept
+      case .dismiss: return .dismiss
+      case .tapButton:
+        guard let label else {
+          throw CrampetError(
+            code: .invalidArguments, message: "`tap_button` needs a `label`",
+            hint: "Pass the button's label exactly as the alert shows it")
+        }
+        return .tapButton(label)
+      }
+    }
   }
 
   struct WaitFor: Decodable, Sendable {
@@ -56,8 +73,6 @@ extension DeviceTools {
 
   /// How long `handle_alert` waits for a prompt: one that a tap just caused can take a moment.
   private static let alertWait: Duration = .seconds(3)
-  private static let screenshotScale = 0.5
-  private static let directions = #"{"type":"string","enum":["up","down","left","right"]}"#
 
   /// The tools that move around the app and look at it beyond `observe`; `relaunch` only when the
   /// host can launch the app.
@@ -72,7 +87,7 @@ extension DeviceTools {
           """,
         inputSchema: Self.noArguments, arguments: Empty.self
       ) { _ in
-        let frame = try await session.screenshot(scale: Self.screenshotScale)
+        let frame = try await session.screenshot(scale: 0.5)
         return ToolOutput(
           text: "Screenshot, \(Int(frame.size.width))×\(Int(frame.size.height)) pixels.",
           image: .init(data: frame.jpeg, mimeType: "image/jpeg"))
@@ -88,7 +103,7 @@ extension DeviceTools {
         arguments: LongPress.self
       ) { arguments in
         let ref = ElementRef(rawValue: arguments.ref)
-        let held = try Self.duration(arguments.durationMs, default: 1000, in: 300...5000)
+        let held = try Self.duration(arguments.durationMs ?? 1000, in: 300...5000)
         return .text(
           "Long-pressed \(ref). " + Self.describe(try await session.longPress(ref, for: held)))
       },
@@ -101,8 +116,7 @@ extension DeviceTools {
           """,
         inputSchema: Self.gestureSchema, arguments: Gesture.self
       ) { arguments in
-        let report = try await session.scroll(
-          arguments.direction, in: arguments.ref.map(ElementRef.init(rawValue:)))
+        let report = try await session.scroll(arguments.direction, in: arguments.element)
         return .text("Scrolled \(arguments.direction.rawValue). " + Self.describe(report))
       },
       try AgentTool(
@@ -114,8 +128,7 @@ extension DeviceTools {
           """,
         inputSchema: Self.gestureSchema, arguments: Gesture.self
       ) { arguments in
-        let report = try await session.swipe(
-          arguments.direction, in: arguments.ref.map(ElementRef.init(rawValue:)))
+        let report = try await session.swipe(arguments.direction, in: arguments.element)
         return .text("Swiped \(arguments.direction.rawValue). " + Self.describe(report))
       },
       try AgentTool(
@@ -144,19 +157,8 @@ extension DeviceTools {
           """,
         arguments: Alert.self
       ) { arguments in
-        let action: DeviceAlert.Action
-        switch arguments.action {
-        case .accept: action = .accept
-        case .dismiss: action = .dismiss
-        case .tapButton:
-          guard let label = arguments.label else {
-            throw CrampetError(
-              code: .invalidArguments, message: "`tap_button` needs a `label`",
-              hint: "Pass the button's label exactly as the alert shows it")
-          }
-          action = .tapButton(label)
-        }
-        let report = try await session.handleAlert(action, timeout: Self.alertWait)
+        let report = try await session.handleAlert(
+          arguments.deviceAction(), timeout: Self.alertWait)
         return .text("Answered the alert (\(arguments.action.rawValue)). " + Self.describe(report))
       },
       try AgentTool(
@@ -169,73 +171,73 @@ extension DeviceTools {
           """,
         inputSchema: """
           {"type":"object","properties":{"text":{"type":"string","minLength":1},\
-          "ref":{"type":"string","pattern":"^e[0-9]+$"},"state":{"type":"string",\
-          "enum":["visible","gone"]},"timeout_ms":{"type":"integer","minimum":0,\
-          "maximum":30000}},"additionalProperties":false}
+          "ref":\(Self.refProperty),"state":{"type":"string","enum":["visible","gone"]},\
+          "timeout_ms":{"type":"integer","minimum":0,"maximum":30000}},\
+          "additionalProperties":false}
           """,
         arguments: WaitFor.self
       ) { arguments in
-        let timeout = try Self.duration(arguments.timeoutMs, default: 5000, in: 0...30_000)
-        let gone = arguments.state == .gone
+        let timeoutMs = arguments.timeoutMs ?? 5000
+        let timeout = try Self.duration(timeoutMs, in: 0...30_000)
         let (subject, isShown) = try arguments.condition()
+        let gone = arguments.state == .gone
+        let (now, other) = gone ? ("gone", "visible") : ("visible", "not visible")
         let report = try await session.waitUntil(timeout: timeout) { isShown($0) != gone }
         let outcome =
           report.held
-          ? "\(subject) is \(gone ? "gone" : "visible")."
-          : "Timed out after \(arguments.timeoutMs ?? 5000) ms: \(subject) is still \(gone ? "visible" : "not visible")."
+          ? "\(subject) is \(now)."
+          : "Timed out after \(timeoutMs) ms: \(subject) is still \(other)."
         return .text("\(outcome) The screen is:\n\(report.snapshot.agentView().description)")
       },
     ]
-    if let relauncher {
-      tools.append(
-        try AgentTool(
-          name: "relaunch",
-          description: """
-            Quits the app and starts it again from its first screen. With `clear_state` it is \
-            reinstalled first, so it forgets everything (login, settings, permissions). Returns \
-            the screen it opens on.
-            """,
-          inputSchema: """
-            {"type":"object","properties":{"clear_state":{"type":"boolean"}},\
-            "additionalProperties":false}
-            """,
-          arguments: Relaunch.self
-        ) { arguments in
-          let clearState = arguments.clearState ?? false
-          try await relauncher.relaunch(clearState: clearState)
-          try await session.waitUntilForeground(timeout: .seconds(10))
-          let screen = try await session.observe().agentView().description
-          return .text(
-            "Relaunched\(clearState ? " with a clean state" : ""). The screen is:\n\(screen)")
-        })
-    }
+    if let relauncher { tools.append(try relaunchTool(relauncher)) }
     return tools
+  }
+
+  private func relaunchTool(_ relauncher: any AppRelauncher) throws -> AgentTool {
+    let session = session
+    return try AgentTool(
+      name: "relaunch",
+      description: """
+        Quits the app and starts it again from its first screen. With `clear_state` it is \
+        reinstalled first, so it forgets everything (login, settings, permissions). Returns \
+        the screen it opens on.
+        """,
+      inputSchema: """
+        {"type":"object","properties":{"clear_state":{"type":"boolean"}},\
+        "additionalProperties":false}
+        """,
+      arguments: Relaunch.self
+    ) { arguments in
+      let clearState = arguments.clearState ?? false
+      try await relauncher.relaunch(clearState: clearState)
+      try await session.waitUntilForeground(timeout: .seconds(10))
+      let screen = try await session.observe().agentView().description
+      return .text(
+        "Relaunched\(clearState ? " with a clean state" : ""). The screen is:\n\(screen)")
+    }
   }
 
   private static let noArguments =
     #"{"type":"object","properties":{},"additionalProperties":false}"#
 
   private static let gestureSchema = """
-    {"type":"object","properties":{"direction":\(directions),\
-    "ref":{"type":"string","pattern":"^e[0-9]+$"}},"required":["direction"],\
+    {"type":"object","properties":{"direction":{"type":"string",\
+    "enum":["up","down","left","right"]},"ref":\(refProperty)},"required":["direction"],\
     "additionalProperties":false}
     """
 
-  /// `milliseconds` (or `default`) as a duration.
+  /// `milliseconds` as a duration.
   ///
   /// - Throws: `INVALID_ARGS` outside `range`, which the schema states too.
-  private static func duration(_ milliseconds: Int?, default: Int, in range: ClosedRange<Int>)
-    throws
-    -> Duration
-  {
-    let value = milliseconds ?? `default`
-    guard range.contains(value) else {
+  private static func duration(_ milliseconds: Int, in range: ClosedRange<Int>) throws -> Duration {
+    guard range.contains(milliseconds) else {
       throw CrampetError(
         code: .invalidArguments,
-        message: "\(value) ms is out of range",
+        message: "\(milliseconds) ms is out of range",
         hint: "Use \(range.lowerBound) to \(range.upperBound) ms")
     }
-    return .milliseconds(value)
+    return .milliseconds(milliseconds)
   }
 }
 
@@ -254,21 +256,6 @@ extension DeviceTools.WaitFor {
       throw CrampetError(
         code: .invalidArguments, message: "Pass exactly one of `text` and `ref`",
         hint: "Use `text` to wait for something that isn't on the screen yet")
-    }
-  }
-}
-
-extension Snapshot {
-  /// Whether an element on screen, the app's or a system surface's, has `text` as its text, label
-  /// or value.
-  fileprivate func shows(text: String) -> Bool {
-    let queries = [
-      ElementQuery(text: text), ElementQuery(label: text),
-    ].compactMap(\.self)
-    let screen = Rect(size: screen)
-    return ([root] + system).lazy.flatMap(\.preOrder).contains { node in
-      node.frame.intersection(screen) != nil
-        && (node.value == text || queries.contains { $0.matches(node) })
     }
   }
 }

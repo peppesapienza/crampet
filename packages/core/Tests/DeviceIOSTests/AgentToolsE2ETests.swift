@@ -21,7 +21,7 @@ extension E2E {
     func navigationToolsDriveTheFixture() async throws {
       try await E2E.withFixture(arguments: Self.signedIn, reinstall: true) { client, device in
         let session = DeviceSession(appID: E2E.appID, driver: XCUITestUIDriver(client: client))
-        let relauncher = Relauncher(device: device)
+        let relauncher = Relauncher(device: device, arguments: Self.signedIn)
         let agent = try Agent(DeviceTools(session: session, relauncher: relauncher).tools())
 
         let home = try await agent.call("observe")
@@ -32,8 +32,7 @@ extension E2E {
 
         // A permission prompt over the app: answered with handle_alert, not a ref.
         try await agent.tap("Settings")
-        let settings = try await agent.call("tap", ["ref": try agent.ref(of: "settings.location")])
-        print("▸ after the tap: \(settings.text)")
+        _ = try await agent.call("tap", ["ref": try agent.ref(of: "settings.location")])
         let alert = try await agent.call("handle_alert", ["action": "dismiss"])
         #expect(alert.isError == false && alert.text.hasPrefix("Answered the alert (dismiss)."))
         let denied = try await agent.call(
@@ -88,9 +87,7 @@ private final class Agent: Sendable {
   func call(_ name: String, _ arguments: [String: Value] = [:]) async throws -> ToolOutput {
     let tool = try #require(tools[name], "no tool \(name)")
     let output = await tool(arguments)
-    if output.text.contains(" id=") || output.text.contains("[") {
-      lastScreen.withLock { $0 = output.text }
-    }
+    if output.text.contains("[") { lastScreen.withLock { $0 = output.text } }
     return output
   }
 
@@ -111,15 +108,14 @@ private final class Agent: Sendable {
   }
 }
 
+/// Launches the fixture again with `arguments`. Its state is kept whatever `clearState` says: the
+/// smoke test only relaunches without.
 private struct Relauncher: AppRelauncher {
   let device: DeviceID
+  let arguments: [String]
 
   func relaunch(clearState: Bool) async throws {
     try await SimctlLifecycle().launch(
-      E2E.appID, on: device, arguments: AgentToolsE2ETestsLaunch.arguments, environment: [:])
+      E2E.appID, on: device, arguments: arguments, environment: [:])
   }
-}
-
-private enum AgentToolsE2ETestsLaunch {
-  static let arguments = ["-crampetSkipLogin", "-crampetDisableAnimations"]
 }

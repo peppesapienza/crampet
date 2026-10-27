@@ -16,7 +16,7 @@ final class NavigationDriver: ScreenOnlyDriver {
 
   private let screens: [@Sendable (_ generation: Int) -> Snapshot]
   private let advancesOnSnapshot: Bool
-  private let hasBackButton: Bool
+  private let hasHardwareBack: Bool
   private let state = Mutex(State())
 
   init(
@@ -25,14 +25,14 @@ final class NavigationDriver: ScreenOnlyDriver {
   ) {
     self.screens = screens.map { elements in { Snapshot(stacking: elements, generation: $0) } }
     self.advancesOnSnapshot = advancingOnSnapshot
-    self.hasBackButton = hasHardwareBack
+    self.hasHardwareBack = hasHardwareBack
   }
 
   /// Screens with nested elements, as the children of the application.
   init(trees: [[ElementNode]]) {
     self.screens = trees.map { children in { Snapshot(app: children, generation: $0) } }
     self.advancesOnSnapshot = false
-    self.hasBackButton = false
+    self.hasHardwareBack = false
   }
 
   var calls: [String] { state.withLock { $0.calls } }
@@ -69,7 +69,7 @@ final class NavigationDriver: ScreenOnlyDriver {
   }
 
   func pressButton(_ button: DeviceButton) async throws {
-    guard hasBackButton, button == .back else {
+    guard hasHardwareBack, button == .back else {
       throw CrampetError(code: .unsupported, message: "No \(button) button")
     }
     record("press \(button)")
@@ -78,15 +78,15 @@ final class NavigationDriver: ScreenOnlyDriver {
   func hideKeyboard(in appID: String) async throws {}
 
   func screenFrame(scale: Double) async throws -> DeviceFrame {
-    record("screenshot \(scale)")
+    record("screenshot \(scale)", advancing: false)
     return DeviceFrame(
       jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9]), size: Size(width: 200, height: 400), capturedAt: .now)
   }
 
-  private func record(_ call: String) {
+  private func record(_ call: String, advancing: Bool = true) {
     state.withLock {
       $0.calls.append(call)
-      if !call.hasPrefix("screenshot") { $0.screen += 1 }
+      if advancing { $0.screen += 1 }
     }
   }
 }

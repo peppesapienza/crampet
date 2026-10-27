@@ -15,16 +15,6 @@ extension Snapshot {
   }
 }
 
-extension Snapshot {
-  /// The navigation bar's back button, which iOS gives the identifier `BackButton`. Other buttons of
-  /// the bar (Cancel, Done) don't go back, so they never stand in for it.
-  var backButton: ElementNode? {
-    root.preOrder.filter { $0.role == .navigationBar }
-      .lazy.compactMap { $0.preOrder.first { $0.role == .button && $0.identifier == "BackButton" } }
-      .first
-  }
-}
-
 extension Rect {
   /// A drag through the middle of the area, from 70% to 30% of the way across it, that brings in
   /// content `direction` of what's shown: content below comes in on a drag upwards. Keeping clear
