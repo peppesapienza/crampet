@@ -147,8 +147,9 @@ Foundation; the DeviceIOS adapter maps one to the other.
 
 ## 2. MCP tool surface (`AgentTools`)
 
-- Tools: see [06-agents](06-agents.md#2-device-tools-served-by-agenttools); `observe`, `tap`, `fill`, `hide_keyboard`
-  and `finish` exist (`DeviceTools`). Names are snake_case and schemas are strict (`additionalProperties: false`).
+- Tools: see [06-agents](06-agents.md#2-device-tools-served-by-agenttools); `observe`, `tap`, `long_press`, `fill`,
+  `hide_keyboard`, `scroll`, `swipe`, `back`, `handle_alert`, `wait_for`, `screenshot`, `relaunch` and `finish`
+  exist (`DeviceTools`). Names are snake_case and schemas are strict (`additionalProperties: false`).
   Results are compact text (actions include the settled screen), plus an image content block for `screenshot`. A
   refused action (stale ref, `TARGET_*`, system surface) is an error result (`isError`), not a protocol error.
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served

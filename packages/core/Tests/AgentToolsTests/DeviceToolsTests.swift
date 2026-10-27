@@ -20,7 +20,10 @@ struct DeviceToolsTests {
 
     #expect(
       try await client.listTools().tools.map(\.name)
-        == ["observe", "tap", "fill", "hide_keyboard", "finish"])
+        == [
+          "observe", "tap", "fill", "hide_keyboard", "finish", "screenshot", "long_press", "scroll",
+          "swipe", "back", "handle_alert", "wait_for",
+        ])
 
     let welcome = try await client.callTool(name: "observe", arguments: [:])
     #expect(welcome.content.text.contains(#"e2 [button] "Sign in" id=welcome.signIn"#))

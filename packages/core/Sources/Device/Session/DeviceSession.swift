@@ -34,8 +34,17 @@ public actor DeviceSession {
   }
 
   /// Which way content comes into view: `down` reveals what's below, towards the end of a list.
-  public enum ScrollDirection: String, Sendable, CaseIterable {
+  public enum ScrollDirection: String, Codable, Sendable, CaseIterable {
     case up, down, left, right
+
+    var opposite: ScrollDirection {
+      switch self {
+      case .up: .down
+      case .down: .up
+      case .left: .right
+      case .right: .left
+      }
+    }
   }
 
   private static let maxPollInterval: Duration = .seconds(1)
@@ -80,6 +89,10 @@ public actor DeviceSession {
 
   public func tap(_ ref: ElementRef) async throws -> ActionReport {
     try await inTurn { try await self.act(.tap, on: ref) }
+  }
+
+  public func longPress(_ ref: ElementRef, for duration: Duration) async throws -> ActionReport {
+    try await inTurn { try await self.act(.longPress(duration), on: ref) }
   }
 
   public func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport {
@@ -190,6 +203,48 @@ public actor DeviceSession {
       try await self.driver.swipe(from: start, to: end, duration: Self.swipeDuration)
       return try await self.settle(after: before, outcome: nil)
     }
+  }
+
+  /// Swipes the way the finger moves, so `up` is a scroll `down`: the same gesture as `scroll`, for
+  /// dismissing a sheet or revealing a row's actions rather than reading on.
+  public func swipe(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws
+    -> ActionReport
+  {
+    try await scroll(direction.opposite, in: container)
+  }
+
+  /// Goes back one screen: taps the navigation bar's back button of the latest screen, else presses
+  /// the platform's back button, then settles.
+  ///
+  /// - Throws: `UNSUPPORTED` when the screen has no back button and the platform has no hardware
+  ///   one (iOS), as when the app is on its root screen.
+  public func back() async throws -> ActionReport {
+    try await inTurn {
+      let before = try await self.current()
+      let outcome: ActionOutcome?
+      if let button = before.backButton, let query = before.query(for: button) {
+        outcome = try await self.driver.act(
+          .tap, on: .element(query, expectedFrame: button.frame), in: self.appID,
+          timeout: self.actionTimeout)
+      } else {
+        do {
+          try await self.driver.pressButton(.back)
+        } catch let error as CrampetError where error.code == .unsupported {
+          throw CrampetError(
+            code: .unsupported, message: "This screen has no back button",
+            hint: "Tap its close or cancel button, or swipe it away")
+        }
+        outcome = nil
+      }
+      return try await self.settle(after: before, outcome: outcome, ignoringLayout: true)
+    }
+  }
+
+  /// A picture of the screen as a JPEG, `scale` (in (0, 1]) of its pixels.
+  ///
+  /// - Throws: `UNSUPPORTED` when the driver can't capture the screen.
+  public func screenshot(scale: Double) async throws -> DeviceFrame {
+    try await inTurn { try await self.driver.screenFrame(scale: scale) }
   }
 
   /// The node `ref` names in the latest snapshot.
