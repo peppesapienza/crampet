@@ -1,3 +1,4 @@
+import AppKit
 import CrampetDesignSystem
 import CrampetProjects
 import CrampetWorkspace
@@ -140,6 +141,7 @@ private struct SidebarFooter: View {
 /// The window's checkout: the project switcher's place once Engine lists checkouts (#132).
 private struct CheckoutHeader: View {
   let checkout: CheckoutReference
+  @State private var isFolderHovered = false
 
   var body: some View {
     HStack(spacing: Space.sm + Space.xxs) {
@@ -154,15 +156,32 @@ private struct CheckoutHeader: View {
         Text(checkout.name)
           .font(.headline)
           .foregroundStyle(.ink)
-        Text(checkout.folder.abbreviatingWithTildeInPath)
-          .font(.caption.monospaced())
-          .foregroundStyle(.inkSubtle)
-          .truncationMode(.head)
+        Button(action: showInFinder) {
+          Text(checkout.folder.abbreviatingWithTildeInPath)
+            .font(.caption.monospaced())
+            .foregroundStyle(isFolderHovered ? .inkMuted : .inkSubtle)
+            .underline(isFolderHovered)
+            .truncationMode(.head)
+        }
+        .buttonStyle(.plain)
+        .onHover { isFolderHovered = $0 }
+        .help("Show \(checkout.folder.path(percentEncoded: false)) in Finder")
       }
       .lineLimit(1)
     }
     .padding(Space.sm)
-    .help(checkout.folder.path(percentEncoded: false))
+    .contextMenu {
+      Button("Show in Finder", systemImage: "folder", action: showInFinder)
+      Button("Copy Path", systemImage: "doc.on.doc") {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+          checkout.folder.path(percentEncoded: false), forType: .string)
+      }
+    }
+  }
+
+  private func showInFinder() {
+    NSWorkspace.shared.open(checkout.folder)
   }
 }
 
