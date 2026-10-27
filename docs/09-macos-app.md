@@ -35,7 +35,7 @@ packages/ui/
     DesignSystem/               CrampetDesignSystem: Tokens/, Styles/, Components/, Gallery/ (SwiftUI only)
     Workspace/                  CrampetWorkspace (no views): Window/ (the window model, Route, Appearance,
                                 ProjectOpening), Sessions/ (SessionEvents, SessionReplay, RecordedSessionModel),
-                                Runs/ (RunViewState, RunModel); Engine's conformances sit next to their protocols
+                                Runs/ (RunViewState, RunModel), Device/ (the live mirror's model); Engine's conformances sit next to their protocols
     Features/                   CrampetFeatures: Window/ (the project window: sidebar, toolbar, inspector, commands)
                                 Welcome/ Overview/ Flows/ Runs/ Heal/ Environments/ Settings/ Sessions/;
                                 Author/ and Palette/ come with their screens
@@ -156,7 +156,7 @@ log differently; the view state wraps it and adds what only the app needs:
   `Panel` is the flat content panel (surface, hairline, `Radius.panel`).
 - **Domain components:** `SessionRow`, `StateStepper` (a session's state machine as a rail), `StepRow`, `CodeView`
   (read-only highlighted YAML in one `TextEditor`, so selection spans lines), `FlowDiffView` (`FlowDiff`),
-  `DeviceFrame` (a frame or screenshot with the target element outlined), `ReplayTimeline`, `ToolCallRow`,
+  `DeviceFrame` (a frame or screenshot in the shape of the glass; the target element's outline comes with the screens that need it), `DeviceMirror` (the live device), `ReplayTimeline`, `ToolCallRow`,
   `QuestionCard`, `Composer`, `CommandPalette`.
 
 ## Screens (v1)
@@ -187,6 +187,15 @@ log differently; the view state wraps it and adds what only the app needs:
   Simulator.app needn't be open. The driver captures off the main thread at ~7–8 fps (spike #134: a capture is
   ~100 ms whatever the size); the inspector uses 0.33×, the focus view 0.5×, and frames flow only while a mirror is
   visible. Driver command #141, `ScreenFrames` port #142, mirror view #143.
+- **The mirror in the app:** `DeviceMirror` (DesignSystem) draws the newest JPEG in a `DeviceFrame` under a LIVE badge
+  (the frame rate in its tooltip), or a still "Waiting for device" screen before the first frame; it takes plain
+  values. `DeviceMirrorModel` (Workspace) follows `DeviceStreaming`, which `Engine` conforms to through
+  `screenFrames(of:scale:)`, and measures the rate from the frames' capture times. `LiveDeviceMirror` runs it from a
+  `.task`, so hiding the inspector or leaving the session cancels the stream. The inspector's Device section, on a
+  session's route, asks for 0.33×; its Enlarge button opens a sheet at 0.5× (a sheet, not a window, per the notes
+  below) and pauses the inspector's own stream meanwhile, so one capture serves the device. A session the sidebar lists
+  as ended doesn't stream. `Engine` only streams sessions it started: for another process's run (`crampet run`) the
+  mirror says "No live device".
 - **Replay:** every session records video (`artifacts/video.mp4`, #135), with its start time logged so any event's
   `at` maps to a video offset. The app replays a finished session like product session replay (Amplitude,
   FullStory): the video beside the session's events, with steps, flows and failures as markers on the scrubber;
@@ -198,7 +207,8 @@ log differently; the view state wraps it and adds what only the app needs:
   folders from `packages/ui/Fixtures/sessions/` (copied from E2E runs) through `SessionEvents`, timed or all at
   once (`SessionReplay`, `.recorded(maxGap:)` or `.immediate`). Calls that return one answer (`flows`, `flow`,
   `doctor`, `checkouts`) get small fakes.
-- The fixtures: `fixture-flows` (the fixture app's six flows, all passed), `cancelled-run` and `boot-timeout` (a
+- The fixtures: `fixture-flows` (the fixture app's six flows, all passed; its `frames/` are eight JPEGs the driver
+  served at 0.33× during a run, which `FrameReplay` serves as `DeviceStreaming`), `cancelled-run` and `boot-timeout` (a
   session that ends in `error` before its run starts). `fixture-flows` is copied from an E2E run of 2026-10-17;
   recording it again is #151.
 - `swift test --package-path packages/ui` runs the reducers. Authoring and heal logs are hand-written until those

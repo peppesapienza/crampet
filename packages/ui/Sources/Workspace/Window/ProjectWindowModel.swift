@@ -4,6 +4,7 @@ import Observation
 
 /// What a project window needs from Engine: opening the checkout, its flows and its sessions.
 public typealias ProjectServices = ProjectOpening & FlowCatalog & SessionListing & SessionEvents
+  & DeviceStreaming
 
 /// One project window's state (D60): its checkout, the project once open, the selection and the
 /// inspector. Views bind to it and send it intents.
@@ -30,6 +31,8 @@ public final class ProjectWindowModel {
   public let sessions: SessionListModel
   /// Serves the events of the sessions the sidebar lists.
   public let sessionEvents: any SessionEvents
+  /// Serves the live mirror of the sessions the sidebar lists.
+  public let devices: any DeviceStreaming
 
   private let projects: any ProjectOpening
   private let catalog: any FlowCatalog
@@ -40,6 +43,7 @@ public final class ProjectWindowModel {
     catalog = services
     sessions = SessionListModel(listing: services)
     sessionEvents = services
+    devices = services
   }
 
   public var project: Project? {
