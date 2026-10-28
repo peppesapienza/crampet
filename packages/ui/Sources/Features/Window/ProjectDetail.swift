@@ -49,7 +49,11 @@ struct ProjectDetail: View {
           ? {
             // A button's action is synchronous, and stopping the session takes a while.
             Task { await model.cancelRun() }
-          } : nil
+          } : nil,
+        phaseChanged: {
+          // The callback is synchronous, and the list's read is not.
+          Task { await model.sessions.refresh() }
+        }
       )
       // Another session starts from an empty state.
       .id(id)
