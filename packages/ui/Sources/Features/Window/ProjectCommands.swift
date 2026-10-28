@@ -33,10 +33,11 @@ public struct ProjectCommands: Commands {
       .keyboardShortcut("r")
       .disabled(window?.project == nil)
       Button("Cancel Session") {
+        // A menu action is synchronous, and stopping the session takes a while.
         Task { await window?.cancelRun() }
       }
       .keyboardShortcut(".")
-      .disabled(window == nil)
+      .disabled(window?.canCancel != true)
     }
   }
 }

@@ -186,13 +186,6 @@ private struct TitledPanel<Trailing: View, Content: View>: View {
   }
 }
 
-/// A divider between a panel's rows.
-private struct RowDivider: View {
-  var body: some View {
-    Rectangle().fill(.hairline).frame(height: Stroke.hairline)
-  }
-}
-
 private struct FlowsPanel: View {
   let state: RunViewState
   let chosen: FlowID?
@@ -210,7 +203,7 @@ private struct FlowsPanel: View {
       .monospacedDigit()
     } content: {
       ForEach(state.flows) { flow in
-        if flow.id != state.flows.first?.id { RowDivider() }
+        if flow.id != state.flows.first?.id { HairlineDivider() }
         Button {
           choose(flow.id)
         } label: {
@@ -291,11 +284,11 @@ private struct StepsPanel: View {
           .padding(.horizontal, Space.md + Space.xxs)
           .padding(.vertical, Space.sm + Space.xxs)
           .background(.fail.wash)
-        RowDivider()
+        HairlineDivider()
       }
       // A step's path repeats in a called flow, so rows are told apart by position.
       ForEach(flow.steps.indices, id: \.self) { index in
-        if index > 0 { RowDivider() }
+        if index > 0 { HairlineDivider() }
         let step = flow.steps[index]
         StepLine(
           step: step, definition: state.definition(of: step), isCalled: step.flowID != flow.id)

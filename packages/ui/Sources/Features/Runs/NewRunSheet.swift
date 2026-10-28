@@ -9,13 +9,14 @@ import SwiftUI
 struct NewRunSheet: View {
   let model: ProjectWindowModel
   let flows: FlowsModel
-  @State private var chosen: Set<FlowID>
+  /// What the user dropped, so every flow is chosen to begin with, including those that load
+  /// after the sheet opens.
+  @State private var dropped: Set<FlowID> = []
   @Environment(\.dismiss) private var dismiss
 
   init(model: ProjectWindowModel, flows: FlowsModel) {
     self.model = model
     self.flows = flows
-    _chosen = State(initialValue: Set(flows.rows.map(\.id)))
   }
 
   var body: some View {
@@ -61,12 +62,11 @@ struct NewRunSheet: View {
   }
 
   private var flowList: some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-    return ScrollView {
+    ScrollView {
       VStack(spacing: 0) {
         ForEach(flows.rows) { row in
           if row.id != flows.rows.first?.id {
-            Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+            HairlineDivider()
           }
           Toggle(isOn: binding(for: row.id)) {
             VStack(alignment: .leading, spacing: Space.xxs) {
@@ -81,10 +81,10 @@ struct NewRunSheet: View {
         }
       }
     }
-    .background(.surface, in: shape)
-    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
-    .clipShape(shape)
+    .tableSurface()
   }
+
+  private var chosen: Set<FlowID> { Set(flows.rows.map(\.id)).subtracting(dropped) }
 
   /// `env local · iPhone 17`, as the toolbar's pickers have them.
   private var setupLine: String {
@@ -95,9 +95,9 @@ struct NewRunSheet: View {
 
   private func binding(for id: FlowID) -> Binding<Bool> {
     Binding {
-      chosen.contains(id)
+      !dropped.contains(id)
     } set: { isOn in
-      if isOn { chosen.insert(id) } else { chosen.remove(id) }
+      if isOn { dropped.remove(id) } else { dropped.insert(id) }
     }
   }
 
@@ -107,16 +107,16 @@ struct NewRunSheet: View {
 
   /// Whether every flow with the tag is chosen.
   private func isChosen(_ tag: String) -> Bool {
-    flows(tagged: tag).isSubset(of: chosen)
+    flows(tagged: tag).isDisjoint(with: dropped)
   }
 
   /// Chooses the tag's flows, or drops them when every one is chosen.
   private func toggle(_ tag: String) {
     let tagged = flows(tagged: tag)
     if isChosen(tag) {
-      chosen.subtract(tagged)
+      dropped.formUnion(tagged)
     } else {
-      chosen.formUnion(tagged)
+      dropped.subtract(tagged)
     }
   }
 

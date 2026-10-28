@@ -90,11 +90,16 @@ struct DeviceMirrorModelTests {
     await first.value
 
     let second = Task { await model.mirror(session, scale: 0.5) }
+    while await devices.requests.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+    // The old frame stays, but it isn't live until a new one arrives.
+    #expect(model.jpeg == DeviceFrame.sample(1).jpeg)
+    #expect(model.phase == .stopped)
+    await devices.send(.sample(2))
     try await waitUntil { model.phase == .live }
     second.cancel()
     await second.value
 
-    #expect(model.jpeg == DeviceFrame.sample(1).jpeg)
+    #expect(model.jpeg == DeviceFrame.sample(2).jpeg)
     #expect(await devices.requests.map(\.scale) == [0.33, 0.5])
   }
 

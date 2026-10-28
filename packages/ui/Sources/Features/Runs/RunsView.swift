@@ -47,11 +47,10 @@ struct RunsView: View {
   }
 
   private func table(_ sessions: [SessionSummary]) -> some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-    return VStack(spacing: 0) {
+    VStack(spacing: 0) {
       RunsHeaderRow()
       ForEach(sessions) { session in
-        Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+        HairlineDivider()
         Button {
           model.route = .session(session.id)
         } label: {
@@ -61,9 +60,7 @@ struct RunsView: View {
         .accessibilityHint("Opens the run")
       }
     }
-    .background(.surface, in: shape)
-    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
-    .clipShape(shape)
+    .tableSurface()
   }
 }
 
@@ -96,9 +93,11 @@ private struct RunsRow: View {
 
   var body: some View {
     HStack(spacing: Space.md) {
-      Text(session.startedAt.age(at: .now))
-        .foregroundStyle(.inkSubtle)
-        .frame(width: RunsColumns.started, alignment: .leading)
+      TimelineView(.everyMinute) { timeline in
+        Text(session.startedAt.age(at: timeline.date))
+      }
+      .foregroundStyle(.inkSubtle)
+      .frame(width: RunsColumns.started, alignment: .leading)
       Text(session.title)
         .fontWeight(.medium)
         .foregroundStyle(.ink)
@@ -112,6 +111,9 @@ private struct RunsRow: View {
       Group {
         if let duration = session.duration {
           Text(duration.brief)
+        } else if session.state.isTerminal {
+          // Ended without a time, as a killed run's log does: nothing to count.
+          Text("–")
         } else {
           ElapsedTime(since: session.startedAt)
         }

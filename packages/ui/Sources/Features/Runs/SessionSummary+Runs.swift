@@ -13,17 +13,13 @@ extension SessionSummary {
     case .error: "Error"
     case .cancelled: "Cancelled"
     case .abandoned: "Abandoned"
-    case .completed:
-      switch flows.count(where: { $0.status != .passed }) {
-      case 0: "Passed"
-      case let failed: "\(failed) failed"
-      }
+    case .completed: failedCount == 0 ? "Passed" : "\(failedCount) failed"
     }
   }
 
   /// The Flows column: how many of the flows that finished passed, `5/6`.
   var flowsText: String {
-    flows.isEmpty ? "–" : "\(flows.count { $0.status == .passed })/\(flows.count)"
+    flows.isEmpty ? "–" : "\(passedCount)/\(flows.count)"
   }
 
   /// How long it ran, `nil` while it does.

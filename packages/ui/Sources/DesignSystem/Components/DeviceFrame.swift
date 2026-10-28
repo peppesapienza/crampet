@@ -3,7 +3,8 @@ import SwiftUI
 
 /// A picture of a device's screen in the shape of its glass: a recorded JPEG frame, drawn at its
 /// own aspect ratio inside a hairline.
-public struct DeviceFrame: View {
+public struct DeviceFrame: View, Equatable {
+  private let jpeg: Data
   private let image: NSImage?
   private let pixelSize: CGSize
 
@@ -16,8 +17,14 @@ public struct DeviceFrame: View {
   ///   - jpeg: the frame's image data.
   ///   - pixelSize: its size in pixels, for the aspect ratio.
   public init(jpeg: Data, pixelSize: CGSize) {
+    self.jpeg = jpeg
     image = NSImage(data: jpeg)
     self.pixelSize = pixelSize
+  }
+
+  /// Lets `.equatable()` skip redrawing, and so decoding, a frame that hasn't changed.
+  nonisolated public static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.pixelSize == rhs.pixelSize && lhs.jpeg == rhs.jpeg
   }
 
   public var body: some View {

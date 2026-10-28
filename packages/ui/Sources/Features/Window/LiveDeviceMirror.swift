@@ -41,7 +41,7 @@ struct LiveDeviceMirror<Accessory: View>: View {
   private var isStreaming: Bool { !isSessionOver && !isPaused }
 
   private var status: DeviceMirrorStatus {
-    if isSessionOver && model.jpeg == nil { return .ended }
+    if isSessionOver { return .ended }
     return switch model.phase {
     case .waiting: .waiting
     case .live: .live(framesPerSecond: model.framesPerSecond)

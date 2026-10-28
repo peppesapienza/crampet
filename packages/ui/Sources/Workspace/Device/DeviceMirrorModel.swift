@@ -45,7 +45,8 @@ public final class DeviceMirrorModel {
       jpeg = nil
       pixelSize = nil
     }
-    phase = jpeg == nil ? .waiting : .live
+    // The last frame is stale until a new one arrives, so it isn't live yet.
+    phase = jpeg == nil ? .waiting : .stopped
     rate = FrameRate()
     do {
       for try await frame in try await devices.frames(of: id, scale: scale) {
