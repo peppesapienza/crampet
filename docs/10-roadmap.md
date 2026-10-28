@@ -104,6 +104,8 @@ makes it golden. Eval harness v1 measures success, determinism and cost.
 Started 2026-10-17. Delivered so far:
 - `FlowPatch` and `FlowDiff` (D23; #22): a JSON Patch over a flow with steps addressed by id, and its unified diff.
 - The authoring session's state machine and the plan's review (D50, D52; #31), with the `Planner` and `Explorer` ports.
+- The Planner role (#28): `PlannerAgent` over `AgentBackend`, one structured call with no tools. Run for real on five
+  fixture intents it gave usable plans, reusing `auth.sign-in` where it fits.
 
 ## M3 — Mac app v1
 
