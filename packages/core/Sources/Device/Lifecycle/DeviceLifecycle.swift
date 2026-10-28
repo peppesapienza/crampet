@@ -61,3 +61,11 @@ public protocol DeviceLifecycle: Sendable {
   /// one; `nil` when none arrives.
   func crashReport(appID: String, on id: DeviceID, since: Date) async throws -> CrashReport?
 }
+
+extension DeviceLifecycle {
+  /// Uninstalls and installs the app again: its data, settings and permissions start fresh.
+  public func reinstall(_ appID: String, build: URL, on id: DeviceID) async throws {
+    try await uninstall(appID, on: id)
+    try await install(build, on: id)
+  }
+}

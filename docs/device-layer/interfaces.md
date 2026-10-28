@@ -76,6 +76,8 @@ actor DeviceSession {                                     // init(appID:driver: 
   func appState() async throws -> AppState
   func waitUntilForeground(timeout: Duration) async throws  // after a launch; polls as waitUntil does; APP_NOT_RUNNING
   func scroll(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws -> ActionReport  // one swipe, then settle; changed == false: at the end
+  func swipe(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws -> ActionReport  // the finger's way, through the middle of the container, else of the screen
+  func back() async throws -> ActionReport   // taps the `goesBack` button, else presses hardware back (UNSUPPORTED on iOS)
   func fingerprint(of ref: ElementRef) throws -> ElementFingerprint   // latest screen, system surfaces too (§1.2)
   // later: observe(scope:)
 }

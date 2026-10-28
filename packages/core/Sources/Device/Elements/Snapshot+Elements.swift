@@ -49,22 +49,24 @@ extension Snapshot {
     return fallback
   }
 
-  /// The navigation bar's back button, which iOS gives the identifier `BackButton`. The bar's other
-  /// buttons (Cancel, Done) don't go back, so they never stand in for it.
+  /// The navigation bar's back button, as the platform tagged it.
   var backButton: ElementNode? {
-    root.first { $0.role == .navigationBar }?
-      .first { $0.role == .button && $0.identifier == "BackButton" }
+    root.first { $0.traits.contains(.goesBack) }
   }
 
-  /// Whether an element on screen, the app's or a system surface's, has `text` as its text, label or
-  /// value.
+  /// Whether an element on screen, the app's or a system surface's, has `text` as one of the texts
+  /// an agent reads off it (`ElementNode.texts`).
   public func shows(text: String) -> Bool {
     let screen = Rect(size: screen)
     return ([root] + system).contains {
-      $0.first {
-        ($0.text == text || $0.label == text || $0.value == text) && $0.frame.intersects(screen)
-      } != nil
+      $0.first { $0.texts.contains(text) && $0.frame.intersects(screen) } != nil
     }
+  }
+
+  /// Whether the element `ref` names is on the screen: in the snapshot and not scrolled out of
+  /// view.
+  public func shows(_ ref: ElementRef) -> Bool {
+    element(ref)?.node.frame.intersects(Rect(size: screen)) ?? false
   }
 
   /// Whether `other` shows the same thing: the same elements and attributes, refs and generation
@@ -85,6 +87,14 @@ extension ElementNode {
   public var preOrder: [ElementNode] {
     [self] + children.flatMap(\.preOrder)
   }
+
+  /// What it shows as text, for `assertText`: its text, else its value (a field's contents), else
+  /// its label.
+  public var shownText: String? { text ?? value ?? label }
+
+  /// Every text it carries, for finding it by what an agent read: `shownText` is the one of them
+  /// that counts when a flow asserts.
+  var texts: [String] { [text, label, value].compactMap(\.self) }
 
   /// The first node in pre-order, this one included, that satisfies `predicate`; it stops there
   /// instead of flattening the tree like `preOrder`.

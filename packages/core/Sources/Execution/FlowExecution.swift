@@ -432,10 +432,8 @@ final class FlowExecution {
     try await session.waitUntilForeground(timeout: configuration.defaultTimeout)
   }
 
-  /// Uninstalls and installs the app again: its data, settings and permissions start fresh.
   private func reinstall() async throws {
-    try await runner.lifecycle.uninstall(appID, on: runner.device)
-    try await runner.lifecycle.install(runner.app.build, on: runner.device)
+    try await runner.lifecycle.reinstall(appID, build: runner.app.build, on: runner.device)
   }
 
   private func screen() async throws -> Size {
@@ -540,12 +538,6 @@ extension Snapshot {
   private var appPrompts: [ElementNode] {
     root.preOrder.filter { [.alert, .sheet].contains($0.role) }
   }
-}
-
-extension ElementNode {
-  /// The text it shows, for `assertText`: its text, else its value (a field's contents), else
-  /// its label.
-  fileprivate var shownText: String? { text ?? value ?? label }
 }
 
 extension Point {

@@ -73,20 +73,24 @@ struct NavigationToolsTests {
     }
   }
 
-  @Test func scrollAndSwipeDragOppositeWaysThroughTheScrollView() async throws {
-    let scrollable = Element(
-      .scrollView, "ScrollView", identifier: "feed",
-      frame: Rect(x: 0, y: 100, width: 400, height: 600))
-    let driver = NavigationDriver(screens: [[scrollable], done, done, done])
+  @Test func scrollDragsThroughTheScrollViewAndSwipeThroughTheScreen() async throws {
+    let feed = ElementNode(
+      ref: ElementRef(2), role: .scrollView, nativeType: "ScrollView", identifier: "feed",
+      frame: Rect(x: 0, y: 100, width: 400, height: 300), traits: [.enabled, .scrollable])
+    let moved = ElementNode(
+      ref: ElementRef(2), role: .staticText, nativeType: "StaticText", label: "Done",
+      frame: Rect(x: 0, y: 0, width: 100, height: 40))
+    let driver = NavigationDriver(trees: [[feed], [moved], [feed], [moved]])
     try await withTools(driver) { client in
       let scrolled = try await client.callTool(name: "scroll", arguments: ["direction": "down"])
       #expect(scrolled.content.text.hasPrefix("Scrolled down. The screen changed:"))
+      _ = try await client.callTool(name: "observe", arguments: [:])
       let swiped = try await client.callTool(name: "swipe", arguments: ["direction": "down"])
       #expect(swiped.content.text.hasPrefix("Swiped down."))
 
       let (scroll, swipe) = (driver.swipes[0], driver.swipes[1])
-      #expect(scroll.end.y < scroll.start.y, "content below comes in on a drag upwards")
-      #expect(swipe.end.y > swipe.start.y, "the finger moves down")
+      #expect(scroll.start == Point(x: 200, y: 310) && scroll.end == Point(x: 200, y: 190))
+      #expect(swipe.start == Point(x: 200, y: 240) && swipe.end == Point(x: 200, y: 560))
     }
   }
 
@@ -115,7 +119,8 @@ struct NavigationToolsTests {
       children: [
         ElementNode(
           ref: ElementRef(4), role: .button, nativeType: "Button", identifier: "BackButton",
-          label: "Home", frame: Rect(x: 8, y: 50, width: 80, height: 44))
+          label: "Home", frame: Rect(x: 8, y: 50, width: 80, height: 44),
+          traits: [.enabled, .goesBack])
       ])
     let home = ElementNode(
       ref: ElementRef(2), role: .staticText, nativeType: "StaticText", label: "Home",
@@ -127,6 +132,23 @@ struct NavigationToolsTests {
       #expect(result.content.text.hasPrefix("Went back. The screen changed:"))
       #expect(driver.calls.first?.hasPrefix("tap ") == true)
       #expect(driver.calls.first?.contains(#"identifier="BackButton""#) == true)
+    }
+  }
+
+  @Test func backIgnoresTheNavigationBarsOtherButtons() async throws {
+    let bar = ElementNode(
+      ref: ElementRef(3), role: .navigationBar, nativeType: "NavigationBar", identifier: "Detail",
+      frame: Rect(x: 0, y: 50, width: 400, height: 44),
+      children: [
+        ElementNode(
+          ref: ElementRef(4), role: .button, nativeType: "Button", identifier: "Cancel",
+          label: "Cancel", frame: Rect(x: 8, y: 50, width: 80, height: 44))
+      ])
+    let driver = NavigationDriver(trees: [[bar]])
+    try await withTools(driver) { client in
+      let result = try await client.callTool(name: "back", arguments: [:])
+      #expect(result.isError == true)
+      #expect(driver.calls.isEmpty, "Cancel wasn't tapped")
     }
   }
 
@@ -192,6 +214,20 @@ struct NavigationToolsTests {
       let gone = try await client.callTool(
         name: "wait_for", arguments: ["ref": "e3", "state": "gone", "timeout_ms": 5000])
       #expect(gone.content.text.hasPrefix("e3 is gone."))
+    }
+  }
+
+  @Test func waitForARefOutsideTheScreenIsNotVisible() async throws {
+    let below = ElementNode(
+      ref: ElementRef(2), role: .button, nativeType: "Button", label: "Far",
+      frame: Rect(x: 0, y: 900, width: 100, height: 40))
+    try await withTools(NavigationDriver(trees: [[below]])) { client in
+      let result = try await client.callTool(
+        name: "wait_for", arguments: ["ref": "e2", "timeout_ms": 50])
+      #expect(result.content.text.hasPrefix("Timed out after 50 ms: e2 is still not visible."))
+      let text = try await client.callTool(
+        name: "wait_for", arguments: ["text": "Far", "timeout_ms": 50])
+      #expect(text.content.text.hasPrefix("Timed out after 50 ms"))
     }
   }
 

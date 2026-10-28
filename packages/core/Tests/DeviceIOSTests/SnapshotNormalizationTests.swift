@@ -59,6 +59,22 @@ struct SnapshotNormalizationTests {
     #expect(normalize(app: node(.button, label: "Home")).root.role == .button)
   }
 
+  @Test func tagsOnlyTheNavigationBarsBackButton() {
+    let bar = normalize(
+      app: node(
+        .navigationBar,
+        children: [
+          node(.button, identifier: "BackButton", label: "Home"),
+          node(.button, identifier: "Cancel", label: "Cancel"),
+        ])
+    ).root
+    #expect(bar.children[0].traits.contains(.goesBack))
+    #expect(!bar.children[1].traits.contains(.goesBack))
+    #expect(
+      !normalize(app: node(.button, identifier: "BackButton")).root.traits.contains(.goesBack),
+      "a button outside a navigation bar doesn't go back")
+  }
+
   @Test func recognisesScrollIndicatorsByShape() {
     // As on the fixture's Pay tab: the list runs under the bars, the indicator only along the
     // content between them.

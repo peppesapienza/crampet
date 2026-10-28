@@ -21,7 +21,7 @@ scroll view and at least half its length.
 | `value` (editable content or state) | `value` | `text` for editable fields, `checked` state for toggles |
 | `placeholder` | `placeholderValue` | `hint` |
 | `frame` | `frame` (points) | `bounds` (px → dp using density) |
-| `traits` | enabled, selected, keyboard focus (`hasKeyboardFocus`), (hittable computed host-side) | enabled, selected, focused, clickable, scrollable, checked |
+| `traits` | enabled, selected, keyboard focus (`hasKeyboardFocus`), `goesBack` for a navigation bar's button with identifier `BackButton`, (hittable computed host-side) | enabled, selected, focused, clickable, scrollable, checked |
 
 The text fields mean the same on every platform (D64), because `SelectorMatcher` compares them key by key: a flow's
 `label: "Sign in"` must find an iOS button and an Android `Button` whose only name is its `text`. So a button has a
