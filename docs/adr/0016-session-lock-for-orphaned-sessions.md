@@ -82,6 +82,6 @@ reader probes it.**
 ## Validation
 `PersistenceTests`: a lock held by another file description reads held, a released or dropped one reads free, a missing
 file reads unknown; `EngineTests`: a session whose log ends mid-run with a free lock is listed `abandoned`, one with a
-held lock stays `executing`, one without a lock follows the one-hour rule on a fake clock, and `events` ends a dead
+held lock stays `executing`, one without a lock follows the one-hour rule (`SessionLiveness` on explicit times, and the log's age in the listing), and `events` ends a dead
 session's stream with the `abandoned` entry; `CrampetWorkspaceTests` replay a recorded orphan (`Fixtures/sessions/orphaned-run`).
 Run `crampet run`, `kill -9` it, and the app's session reads Abandoned within one refresh.

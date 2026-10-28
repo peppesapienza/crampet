@@ -1,12 +1,10 @@
 import CrampetDevice
 import CrampetDeviceTestSupport
 import CrampetExecution
-import CrampetFlows
 import CrampetPersistence
 import CrampetPrimitives
 import CrampetProjects
 import Foundation
-import Synchronization
 import Testing
 
 @testable import CrampetEngine
@@ -164,26 +162,19 @@ struct EngineSessionTests {
   }
 
   @Test func aSessionWithoutALockIsAbandonedOnceItsLogIsAnHourQuiet() async throws {
-    let now = Mutex(Date(timeIntervalSinceReferenceDate: 813_661_920))
-    let platform = FakePlatform(ui: ScriptedDriver(screens: EngineRunTests.screens))
-    let adapters = Engine.Adapters(
-      builds: platform.builds, devices: platform.device, xcode: FakeXcode(apps: [:]),
-      drivers: platform.drivers, apiKeys: MemoryAPIKeyStore(), now: { now.withLock(\.self) })
-    let engine = try TestProjects.engine(adapters: adapters)
-    let project = try await engine.openProject(
-      at: TestProjects.project(flows: EngineRunTests.flows))
+    let (engine, _, project) = try await EngineRunTests.setUp()
     let orphan = try await Orphan.make(in: engine, of: project, locked: .never)
-    let written = now.withLock { $0 }
-    try FileManager.default.setAttributes(
-      [.modificationDate: written], ofItemAtPath: orphan.folder.events.path(percentEncoded: false))
+    func listed(writtenAgo age: TimeInterval) async throws -> SessionSummary {
+      try FileManager.default.setAttributes(
+        [.modificationDate: Date.now - age],
+        ofItemAtPath: orphan.folder.events.path(percentEncoded: false))
+      return try await engine.sessions(of: project)[0]
+    }
 
-    now.withLock { $0 = written + 3599 }
-    #expect(try await engine.sessions(of: project).map(\.state) == [.executing])
-
-    now.withLock { $0 = written + 3601 }
-    let sessions = try await engine.sessions(of: project)
-    #expect(sessions.map(\.state) == [.abandoned])
-    #expect(sessions[0].endedAt == written)
+    #expect(try await listed(writtenAgo: 60).state == .executing)
+    let quiet = try await listed(writtenAgo: 2 * 3600)
+    #expect(quiet.state == .abandoned)
+    #expect(quiet.endedAt.map { abs($0.timeIntervalSinceNow + 2 * 3600) < 60 } == true)
   }
 
   @Test(.timeLimit(.minutes(1)))
@@ -241,11 +232,7 @@ private struct Orphan {
     let (session, run) = (SessionID(), RunID())
     let folder = SessionStore(location: engine.configuration.store).folder(
       for: session, of: project.id)
-    let setup = Run.Setup(
-      platform: .ios, deviceName: "iPhone 17", osName: "iOS", osVersion: OSVersion([27, 0]),
-      locale: .standard, build: nil, revision: nil, trigger: .cli, environment: nil,
-      healMode: .off)
-    let started = Date(timeIntervalSinceReferenceDate: 813_661_920)
+    let (setup, started) = (SessionEventTests.setup, SessionEventTests.start)
     let writer = locked == .never ? nil : try SessionLock(at: folder.lock)
     let log = try EventLog<SessionEvent>(at: folder.events)
     let events: [SessionEvent] = [

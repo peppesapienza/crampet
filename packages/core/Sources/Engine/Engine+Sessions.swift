@@ -8,8 +8,7 @@ import Foundation
 // A run session is indexed once its device is ready (`runStarted`), so one that failed before that
 // isn't listed. A run with `--artifacts-dir` is indexed but its log is outside the store, so it
 // isn't listed either: `recordedEvents(inSession:)` reads that folder. A session whose process
-// died leaves no terminal entry; its writer's lock tells (ADR-0016), and it is `abandoned` here
-// without anything written to its log or the index.
+// died is `abandoned` here, without anything written (ADR-0016).
 
 extension Engine {
   /// The project's sessions whose logs are in the store, newest first: those of every checkout of
@@ -21,12 +20,15 @@ extension Engine {
     let repository = try SQLiteRunRepository(store: index())
     let store = SessionStore(location: configuration.store)
     var runs = await Self.logged(try await repository.runs(in: project.id, limit: limit), in: store)
-    var lost = await Self.lost(among: runs, in: store, at: adapters.now())
-    if !lost.isEmpty {
-      // A session lets go of its lock after it records its end, so one that ended since the first
-      // read isn't lost.
-      runs = await Self.logged(try await repository.runs(in: project.id, limit: limit), in: store)
-      lost = lost.filter { id, _ in runs.contains { $0.sessionID == id && $0.status == .running } }
+    var lost = await Self.lost(among: runs, in: store)
+    // A session lets go of its lock after it records its end, so one that ended since the index
+    // was read isn't lost.
+    for id in Array(lost.keys) {
+      guard let now = try await repository.run(inSession: id), now.status != .running else {
+        continue
+      }
+      lost[id] = nil
+      runs = runs.map { $0.sessionID == id ? now : $0 }
     }
     let statuses = try await repository.statuses(in: runs.map(\.id))
     return runs.map { run in
@@ -57,7 +59,7 @@ extension Engine {
           var next = seq
           var tail = Tail.unknown
           while true {
-            let read = try await Self.read(folder, from: next, tail: tail, at: adapters.now())
+            let read = try await Self.read(folder, from: next, tail: tail)
             for entry in read.entries { continuation.yield(entry) }
             if read.isOver { break }
             next = read.entries.last.map { $0.seq + 1 } ?? next
@@ -85,9 +87,12 @@ extension Engine {
   }
 
   @concurrent
-  private static func read(_ folder: SessionFolder, from seq: Int, tail: Tail, at now: Date)
-    async throws -> (entries: [SessionEntry], isOver: Bool)
+  private static func read(_ folder: SessionFolder, from seq: Int, tail: Tail) async throws
+    -> (entries: [SessionEntry], isOver: Bool)
   {
+    // Before the log: a writer records its end before it lets go, so if it is gone by now, the
+    // read below has all of the log there will be.
+    let liveness = SessionLiveness(of: folder)
     let entries = try recordedEvents(inSession: folder.url, from: seq)
     // Without entries past `seq`, the log's last one is the only thing that says it's over.
     let last =
@@ -98,29 +103,19 @@ extension Engine {
       } else {
         nil as SessionEntry?
       }
-    if let last, last.isEnd { return (entries, true) }
-    // Nothing new and no end: the log is over if its writer is gone.
-    guard entries.isEmpty, case .abandoned(let lastWrite) = SessionLiveness(of: folder, at: now)
-    else { return (entries, false) }
-    // The writer lets go of its lock after it records its end: look once more.
-    let rest = try recordedEvents(inSession: folder.url, from: seq)
-    guard rest.isEmpty else { return (rest, rest.last?.isEnd ?? false) }
-    let lost = SessionEntry(
-      seq: (last?.seq ?? seq - 1) + 1, at: lastWrite,
-      event: .stateChanged(state: .abandoned, error: nil))
-    return ([lost], true)
+    if let last, last.event.isEnd { return (entries, true) }
+    guard entries.isEmpty, case .abandoned(let lastWrite) = liveness else { return (entries, false) }
+    return ([.abandoned(seq: (last?.seq ?? seq - 1) + 1, at: lastWrite)], true)
   }
 
   /// The sessions of `runs` that the index says are running and whose writer is gone, each with
   /// when its log was last written to.
   @concurrent
-  private static func lost(among runs: [Run], in store: SessionStore, at now: Date) async
-    -> [SessionID: Date]
-  {
+  private static func lost(among runs: [Run], in store: SessionStore) async -> [SessionID: Date] {
     var lost: [SessionID: Date] = [:]
     for run in runs where run.status == .running {
       let folder = store.folder(for: run.sessionID, of: run.projectID)
-      if case .abandoned(let lastWrite) = SessionLiveness(of: folder, at: now) {
+      if case .abandoned(let lastWrite) = SessionLiveness(of: folder) {
         lost[run.sessionID] = lastWrite
       }
     }
@@ -142,13 +137,6 @@ extension SessionSummary {
     self.init(
       id: run.sessionID, kind: .run, state: lostAt == nil ? SessionState(run.status) : .abandoned,
       startedAt: run.startedAt, endedAt: run.finishedAt ?? lostAt, run: run.id, flows: flows)
-  }
-}
-
-extension SessionEntry {
-  /// Whether it records the session's end.
-  fileprivate var isEnd: Bool {
-    if case .stateChanged(let state, _) = event { state.isTerminal } else { false }
   }
 }
 

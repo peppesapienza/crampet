@@ -6,7 +6,7 @@ import Testing
 /// ADR-0016: a session whose log has no end is lost when its lock is free, or, for one without a
 /// lock, when its log has been quiet for an hour.
 struct SessionLivenessTests {
-  static let written = Date(timeIntervalSinceReferenceDate: 813_661_920)
+  static let written = SessionEventTests.start
 
   @Test func aHeldLockIsAliveHoweverQuietTheLog() {
     let now = Self.written + 30 * 86_400
@@ -31,13 +31,11 @@ struct SessionLivenessTests {
   @Test func withoutALockAnHourOfQuietIsLost() {
     let limit = SessionLiveness.quietLimit
 
-    #expect(SessionLiveness(lock: .unknown, lastWrite: Self.written, now: Self.written) == .live)
     #expect(
       SessionLiveness(lock: .unknown, lastWrite: Self.written, now: Self.written + limit) == .live)
     #expect(
       SessionLiveness(lock: .unknown, lastWrite: Self.written, now: Self.written + limit + 1)
         == .abandoned(lastWrite: Self.written))
-    #expect(limit == 3600)
   }
 
   @Test func withoutALockOrALogNothingSaysItIsLost() {

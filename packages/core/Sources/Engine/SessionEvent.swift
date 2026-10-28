@@ -60,6 +60,21 @@ public enum SessionState: String, Codable, Sendable, Hashable {
 }
 
 extension SessionEvent {
+  /// Whether it records the session's end.
+  public var isEnd: Bool {
+    if case .stateChanged(let state, _) = self { state.isTerminal } else { false }
+  }
+}
+
+extension SessionEntry {
+  /// What ends a followed stream of a session whose process died: never in the log, at the time of
+  /// its last write (ADR-0016).
+  public static func abandoned(seq: Int, at lastWrite: Date) -> SessionEntry {
+    SessionEntry(seq: seq, at: lastWrite, event: .stateChanged(state: .abandoned, error: nil))
+  }
+}
+
+extension SessionEvent {
   /// A flow's canonical text, as a run's flows are logged.
   public struct FlowText: Codable, Sendable, Hashable {
     public let id: FlowID
