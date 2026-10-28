@@ -48,6 +48,10 @@ public struct RunProgress: Sendable, Hashable {
     public fileprivate(set) var result: SessionEvent.FlowRecord?
 
     public var isRunning: Bool { result == nil }
+    /// Set when the session ended with the flow unfinished: cancelled, errored or abandoned.
+    public fileprivate(set) var isStopped = false
+    /// Running now, which a flow stopped by the session's end isn't.
+    public var isLive: Bool { isRunning && !isStopped }
 
     /// The intent of the last step started at `path`: paths are unique within a flow, called
     /// flows' steps included (`s2/s1`).
@@ -65,6 +69,9 @@ public struct RunProgress: Sendable, Hashable {
     public fileprivate(set) var result: SessionEvent.StepRecord?
 
     public var isRunning: Bool { result == nil }
+    /// Set when the session ended with the step unfinished.
+    public fileprivate(set) var isStopped = false
+    public var isLive: Bool { isRunning && !isStopped }
   }
 
   /// The flow that's running, the one a cancel or an error stops.
@@ -94,7 +101,10 @@ public struct RunProgress: Sendable, Hashable {
     case .stateChanged(let state, let error):
       self.state = state
       self.error = error
-      if state.isTerminal { endedAt = entry.at }
+      if state.isTerminal {
+        endedAt = entry.at
+        stopUnfinishedWork()
+      }
     case .runStarted(let runID, _, let setup, _):
       run = Started(id: runID, setup: setup)
     case .runFlowStarted(let flowID):
@@ -120,6 +130,15 @@ public struct RunProgress: Sendable, Hashable {
       flows[flow].result = result
     case .log(let level, let message):
       log.append(LogLine(at: entry.at, level: level, message: message))
+    }
+  }
+
+  private mutating func stopUnfinishedWork() {
+    for flow in flows.indices where flows[flow].isRunning {
+      flows[flow].isStopped = true
+      for step in flows[flow].steps.indices where flows[flow].steps[step].isRunning {
+        flows[flow].steps[step].isStopped = true
+      }
     }
   }
 

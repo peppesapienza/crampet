@@ -131,7 +131,7 @@ struct EngineSessionTests {
 
     #expect(midRun == [.executing])
     #expect(try await engine.sessions(of: project).map(\.state) == [.cancelled])
-    #expect(SessionLock.probe(at: SessionFolder(url: handle.folder.url).lock) == .free)
+    #expect(await settledProbe(at: SessionFolder(url: handle.folder.url).lock) == .free)
   }
 
   @Test func aSessionWhoseWriterIsGoneIsListedAbandoned() async throws {
@@ -201,6 +201,28 @@ struct EngineSessionTests {
     #expect(progress.outcome == .error)
   }
 
+  @Test func aSessionTheIndexSaysEndedIsNotAbandonedForHavingNoWriter() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let orphan = try await Orphan.make(in: engine, of: project, locked: .released)
+    // It ended after the first read of the index, as far as a lister can tell.
+    try await SQLiteRunRepository(store: engine.index()).finish(
+      orphan.run, status: .completed, at: orphan.lastWrite)
+
+    #expect(try await engine.sessions(of: project).map(\.state) == [.completed])
+  }
+
+  @Test func aLogIsBeingWrittenWhileItsLockIsHeld() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let held = try await Orphan.make(in: engine, of: project, locked: .held)
+    let gone = try await Orphan.make(in: engine, of: project, locked: .released)
+
+    #expect(Engine.isWriting(inSession: held.folder.url))
+    #expect(!Engine.isWriting(inSession: gone.folder.url))
+    held.writer?.release()
+    #expect(await settledProbe(at: held.folder.lock) == .free)
+    #expect(!Engine.isWriting(inSession: held.folder.url))
+  }
+
   @Test func anEndedSessionIsNotAbandonedForHavingNoWriter() async throws {
     let (engine, _, project) = try await EngineRunTests.setUp()
     let handle = try await engine.startRun(
@@ -208,7 +230,7 @@ struct EngineSessionTests {
     let all = try await EngineRunTests.collect(engine.events(handle.session))
     let relaunched = try TestProjects.engine(store: engine.configuration.store)
 
-    #expect(SessionLock.probe(at: SessionFolder(url: handle.folder.url).lock) == .free)
+    #expect(await settledProbe(at: SessionFolder(url: handle.folder.url).lock) == .free)
     #expect(try await relaunched.sessions(of: project).map(\.state) == [.completed])
     #expect(try await EngineRunTests.collect(relaunched.events(handle.session)) == all)
   }
@@ -248,7 +270,10 @@ private struct Orphan {
     try await log.close()
     try await SQLiteRunRepository(store: engine.index()).insert(
       Run(id: run, projectID: project.id, sessionID: session, setup: setup, startedAt: started))
-    if locked == .released { writer?.release() }
+    if locked == .released {
+      writer?.release()
+      _ = await settledProbe(at: folder.lock)
+    }
     let attributes = try FileManager.default.attributesOfItem(
       atPath: folder.events.path(percentEncoded: false))
     return Orphan(

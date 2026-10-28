@@ -33,6 +33,9 @@ reader probes it.**
 - A session with a lock that nobody holds and a log without a terminal event is **`abandoned`**: a new `SessionState`
   (terminal) that `Engine.sessions(of:)` reports for it and `Engine.events` ends its stream with. Readers derive it
   every time; `RunProgress`, `RunOutcome` (`error`) and the app treat it like any other terminal state.
+- A file system that can't lock (`flock` fails for a reason other than the lock being held) leaves the session
+  unlocked rather than failing the run: readers find no usable lock and treat it as one without. A lock file this
+  process can't open (no descriptors left, not its file) says nothing either way and reads as alive.
 - A session **without a lock file** (written by an older Crampet, or a folder copied from CI) can't be asked. It is
   abandoned when its log hasn't been written to for **an hour**. That is the one place the clock is used: a stopgap for
   sessions that already exist, which a new one never needs, and a sleeping laptop's false positive heals itself, as
@@ -74,6 +77,8 @@ reader probes it.**
   session of another process probes only when the log has nothing new, at its existing 500 ms poll.
 - `flock` is an advisory lock on a local file system, which is what the store is: the index is SQLite in WAL mode,
   which already needs shared local memory (D37, D44). A store on a network share isn't supported, for that reason.
+- A child that is `fork`ed (not `posix_spawn`ed) while the lock is held keeps a copy of the descriptor until it
+  execs, so a reader can read `held` for that instant after the writer let go. That errs towards alive.
 - A lock held by a hung but live writer reads as live, like any liveness check short of a heartbeat from its work.
 - Follow-up, not decided here: a `crampet sessions reap` that, on request, appends the terminal event and finishes the
   index row of a lost session, and the index rebuild applying the same verdict. Android sessions (M7) and the

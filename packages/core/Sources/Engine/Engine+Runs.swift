@@ -114,6 +114,12 @@ extension Engine {
     try EventLog<SessionEvent>.entries(at: SessionFolder(url: folder).events, from: seq)
   }
 
+  /// Whether a process is writing the log in `folder` right now: the lock of its session is held.
+  /// A log that isn't being written and has no terminal entry is one whose process died.
+  public static func isWriting(inSession folder: URL) -> Bool {
+    SessionLock.probe(at: SessionFolder(url: folder).lock) == .held
+  }
+
   /// Stops a session and returns once it has ended `cancelled`, its driver and every process it
   /// started stopped. Does nothing for a session that has ended or that this engine didn't start.
   public func cancel(_ session: SessionID) async {

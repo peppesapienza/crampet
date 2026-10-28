@@ -232,7 +232,9 @@ private struct FlowLine: View {
           .foregroundStyle(.inkSubtle)
           .monospacedDigit()
       } else {
-        StatusBadge(flow.steps.last?.path.description ?? "Starting", tone: .running)
+        StatusBadge(
+          flow.isStopped ? "Stopped" : flow.steps.last?.path.description ?? "Starting",
+          tone: flow.tone)
       }
     }
     .padding(.horizontal, Space.md + Space.xxs)
@@ -248,7 +250,7 @@ private struct FlowLine: View {
       .raised
     } else if isHovered {
       .raised.opacity(0.6)
-    } else if flow.isRunning {
+    } else if flow.isLive {
       .running.wash
     } else {
       .clear
@@ -340,13 +342,13 @@ private struct StepLine: View {
       }
       .font(.callout.weight(.semibold))
     } else {
-      StatusBadge("running", tone: .running)
+      StatusBadge(step.isStopped ? "stopped" : "running", tone: step.tone)
     }
   }
 
   private var background: Color {
     switch step.result?.status {
-    case nil: .running.wash
+    case nil: step.isStopped ? .clear : .running.wash
     case .failed: .fail.wash
     case .passed, .skipped: .clear
     }

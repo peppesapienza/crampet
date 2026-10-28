@@ -14,6 +14,12 @@ struct SessionLivenessTests {
     #expect(SessionLiveness(lock: .held, lastWrite: Self.written, now: now) == .live)
   }
 
+  @Test func aLockItCantReadIsAliveHoweverQuietTheLog() {
+    let now = Self.written + 30 * 86_400
+
+    #expect(SessionLiveness(lock: .unreadable, lastWrite: Self.written, now: now) == .live)
+  }
+
   @Test func aFreeLockIsLostAtOnce() {
     let now = Self.written + 2
 
