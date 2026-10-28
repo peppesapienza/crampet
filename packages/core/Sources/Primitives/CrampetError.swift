@@ -49,6 +49,12 @@ public struct CrampetError: Error, Codable, Sendable, Hashable {
     self.message = message
     self.hint = hint
   }
+
+  /// `error` itself when it's a `CrampetError`, else one with `code` and its description. Check
+  /// for cancellation before wrapping: a `CancellationError` should pass through.
+  public init(wrapping error: any Error, code: Code = .internal) {
+    self = error as? CrampetError ?? CrampetError(code: code, message: "\(error)")
+  }
 }
 
 extension CrampetError: CustomStringConvertible {
