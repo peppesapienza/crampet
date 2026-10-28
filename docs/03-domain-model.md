@@ -400,7 +400,7 @@ code repair (phase 2).
 enum SessionKind { case authoring, run, heal, codeRepair }
 
 struct Session { let id: SessionID; let kind: SessionKind; let projectID: ProjectID; var state: SessionState; var cost: Cost }  // Engine
-enum SessionState { case queued, building, preparingDevice, executing, completed, error, cancelled /* authoring and heal states come with them */ }
+enum SessionState { case queued, building, preparingDevice, executing, completed, error, cancelled, abandoned /* authoring and heal states come with them */ }
 ```
 
 ## State machines
@@ -483,6 +483,11 @@ a terminal one ends the run, with the `Run.Status` of the same name. The run its
 the index) between `PreparingDevice` and `Executing`, once its setup is known (D51): a session that ends in `Error`
 before that has no run.
 Each failed flow spawns a heal session unless the run's heal mode is `off`.
+
+`Abandoned` isn't a transition of the machine: it is what a reader reports for a session in any non-terminal state whose
+process died (killed, crashed), so its log never got a terminal event. The writer holds `session.lock` while it can
+write; a free lock and a log without a terminal entry mean the writer is gone ([ADR-0016](adr/0016-session-lock-for-orphaned-sessions.md)).
+It is derived on every read and never logged, so the log and the index stay as the dead process left them.
 
 ### Heal session (Healing · `HealSession`)
 ```mermaid

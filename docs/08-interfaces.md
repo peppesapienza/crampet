@@ -236,9 +236,9 @@ public struct RunHandle {
 public struct SessionSummary {           // what the index knows of a session, without reading its log
   let id: SessionID
   let kind: Kind                         // .run for now
-  let state: SessionState                // an indexed run that is still running is `executing`
+  let state: SessionState                // an indexed run that is still running is `executing`, or `abandoned` once its writer is gone (ADR-0016)
   let startedAt: Date                    // `runStarted`'s time
-  let endedAt: Date?                     // nil while it runs
+  let endedAt: Date?                     // nil while it runs; an abandoned session's is its log's last write
   let run: RunID?
 }
 
@@ -271,7 +271,7 @@ payloads are the log's own types (D46): every associated value is labelled, dura
 
 | Case | Payload | Redacted |
 |---|---|---|
-| `stateChanged` | `state` (`SessionState`: `queued`, `building`, `preparingDevice`, `executing`, then `completed`, `error` or `cancelled`, which end the session at the entry's time), `error?` | error message, hint |
+| `stateChanged` | `state` (`SessionState`: `queued`, `building`, `preparingDevice`, `executing`, then `completed`, `error` or `cancelled`, which end the session at the entry's time; `abandoned` is never logged: a reader derives it), `error?` | error message, hint |
 | `runStarted` | `runID`, `projectID`, `setup` (`Run.Setup`), `flows`: `[{id, text}]`, the canonical text of every flow the selection can reach, once (D23, D37) | — |
 | `runFlowStarted` | `flowID` | — |
 | `runStepStarted` | `path`, `flowID`, `intent` | — |
@@ -309,8 +309,11 @@ from the session's folder in the store, polling it while the session is still ru
 process) and ending after the terminal entry. A session in neither ends the stream with `INVALID_ARGS`, and so does
 the app's `SessionReplay` for an id it has no folder for. A run is indexed from `runStarted`, so `sessions(of:)` lists
 neither a session that failed before its device was ready nor one whose log is outside the store (`--artifacts-dir`;
-`recordedEvents(inSession:)` reads that folder); a run that crashed leaves a log without a terminal entry, which a
-follower waits on until it stops reading. `cancel` stops the work and returns when the session has ended `cancelled`: the
+`recordedEvents(inSession:)` reads that folder). A run whose process died leaves a log without a terminal entry and
+the index's row `running`; its writer's lock (`session.lock`, ADR-0016) is then free, and `sessions(of:)` lists it
+`abandoned` (`endedAt` is the log's last write) and a followed `events` stream ends with a last `stateChanged(abandoned)`
+entry numbered after the log's, which is never written. A session folder without a lock (older than the lock) is
+abandoned once its log hasn't been written to for an hour. `cancel` stops the work and returns when the session has ended `cancelled`: the
 flow that was running has no result, those before it keep theirs.
 
 **Device frames (D62).** `screenFrames(of:rate:scale:)` is how the app follows a session's device: an
