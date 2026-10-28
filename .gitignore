@@ -16,5 +16,9 @@ Package.resolved.bak
 .crampet/local/
 .crampet/env/*.env
 
+# Claude Code: the session worktrees and personal settings stay local; .claude/skills is shared
+.claude/worktrees/
+.claude/settings.local.json
+
 # Spike outputs
 spikes/**/output/
