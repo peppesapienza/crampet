@@ -51,6 +51,7 @@ public struct DeviceMirror<Accessory: View>: View {
       .frame(height: statusRowHeight)
       if let jpeg {
         DeviceFrame(jpeg: jpeg, pixelSize: pixelSize ?? .zero)
+          .equatable()
           .opacity(status.isLive ? 1 : 0.55)
       } else {
         Placeholder(status: status, pixelSize: pixelSize)

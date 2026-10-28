@@ -43,9 +43,14 @@ struct ProjectDetail: View {
     case .healInbox: HealInboxView()
     case .environments: EnvironmentsView()
     case .session(let id):
-      SessionDetail(id: id, events: model.sessionEvents) {
-        Task { await model.cancelRun() }
-      }
+      SessionDetail(
+        id: id, events: model.sessionEvents,
+        cancel: model.canCancel
+          ? {
+            // A button's action is synchronous, and stopping the session takes a while.
+            Task { await model.cancelRun() }
+          } : nil
+      )
       // Another session starts from an empty state.
       .id(id)
     }

@@ -37,6 +37,9 @@ public final class ProjectWindowModel {
   /// Serves the live mirror of the sessions the sidebar lists.
   public let devices: any DeviceStreaming
 
+  /// The sessions this window started: the only ones this process can stop.
+  private var startedHere: Set<SessionID> = []
+
   private let projects: any ProjectOpening
   private let catalog: any FlowCatalog
 
@@ -85,13 +88,20 @@ public final class ProjectWindowModel {
   /// Starts a run of `flows` (every flow when there are none) and shows its session.
   public func startRun(flows: [FlowID] = [], tags: [String] = []) async {
     guard let id = await runSetup.start(flows: flows, tags: tags) else { return }
+    startedHere.insert(id)
     route = .session(id)
     await sessions.refresh()
   }
 
-  /// Stops the session on screen, if it runs.
+  /// Whether the session on screen is one of this window's runs, which `cancelRun` can stop.
+  public var canCancel: Bool {
+    guard case .session(let id) = route else { return false }
+    return startedHere.contains(id)
+  }
+
+  /// Stops the session on screen, if it is one of this window's runs.
   public func cancelRun() async {
-    guard case .session(let id) = route else { return }
+    guard case .session(let id) = route, startedHere.contains(id) else { return }
     await runSetup.cancel(id)
     await sessions.refresh()
   }

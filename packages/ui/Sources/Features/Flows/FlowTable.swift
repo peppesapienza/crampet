@@ -80,11 +80,10 @@ struct FlowTable: View {
   }
 
   private func table(_ rows: [FlowRow], columns: FlowColumns) -> some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-    return VStack(spacing: 0) {
+    VStack(spacing: 0) {
       FlowHeaderRow(columns: columns)
       ForEach(rows) { row in
-        Rectangle().fill(.hairline).frame(height: Stroke.hairline)
+        HairlineDivider()
         Button {
           model.openedFlow = row.id
         } label: {
@@ -94,9 +93,7 @@ struct FlowTable: View {
         .accessibilityHint("Opens the flow")
       }
     }
-    .background(.surface, in: shape)
-    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
-    .clipShape(shape)
+    .tableSurface()
   }
 }
 

@@ -32,13 +32,15 @@ extension SessionSummary {
     case .error: .fail
     case .cancelled: .neutral
     case .abandoned: .attention
-    case .completed: flows.allSatisfy { $0.status == .passed } ? .pass : .fail
+    case .completed: failedCount == 0 ? .pass : .fail
     }
   }
 
+  var passedCount: Int { flows.count { $0.status == .passed } }
+  var failedCount: Int { flows.count - passedCount }
+
   private var verdict: String {
-    let passed = flows.count { $0.status == .passed }
-    let failed = flows.count - passed
+    let (passed, failed) = (passedCount, failedCount)
     return switch (passed, failed) {
     case (0, 0): "No flows"
     case (_, 0): "\(passed) passed"

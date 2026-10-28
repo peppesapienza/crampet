@@ -6,10 +6,10 @@ import SwiftUI
 /// Runs screen (#43) takes over its rendering.
 struct SessionDetail: View {
   let id: SessionID
-  let cancel: () -> Void
+  let cancel: (() -> Void)?
   @State private var run: RunModel
 
-  init(id: SessionID, events: some SessionEvents, cancel: @escaping () -> Void) {
+  init(id: SessionID, events: some SessionEvents, cancel: (() -> Void)?) {
     self.id = id
     self.cancel = cancel
     _run = State(initialValue: RunModel(sessions: events))
