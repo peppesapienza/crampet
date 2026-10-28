@@ -1,9 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// The device live (D62): the newest frame in a `DeviceFrame` with a LIVE badge, or a still
-/// stand-in for the screen while there is none. View-only. The model that streams the frames is
-/// Workspace's; this takes plain values.
 /// What the mirror shows about its stream.
 public enum DeviceMirrorStatus: Sendable, Equatable {
   /// Before the first frame: the session is building or booting.
@@ -17,11 +14,11 @@ public enum DeviceMirrorStatus: Sendable, Equatable {
   case unavailable(String)
 }
 
+private let statusRowHeight: CGFloat = 20
+
 /// The device live (D62): the newest frame in a `DeviceFrame` under a LIVE badge, or a still
 /// stand-in for the screen while there is none. View-only. The model that streams the frames is
 /// Workspace's; this takes plain values.
-private let statusRowHeight: CGFloat = 20
-
 public struct DeviceMirror<Accessory: View>: View {
   private let jpeg: Data?
   private let pixelSize: CGSize?
@@ -59,12 +56,6 @@ public struct DeviceMirror<Accessory: View>: View {
         Placeholder(status: status, pixelSize: pixelSize)
       }
     }
-  }
-}
-
-extension DeviceMirror where Accessory == EmptyView {
-  public init(jpeg: Data?, pixelSize: CGSize?, status: DeviceMirrorStatus) {
-    self.init(jpeg: jpeg, pixelSize: pixelSize, status: status) { EmptyView() }
   }
 }
 
@@ -165,7 +156,7 @@ private struct LiveBadge: View {
       DeviceMirror(
         jpeg: frame ? sampleFrame.jpeg : nil, pixelSize: frame ? sampleFrame.size : nil,
         status: status
-      )
+      ) { EmptyView() }
       .frame(width: 130)
     }
   }

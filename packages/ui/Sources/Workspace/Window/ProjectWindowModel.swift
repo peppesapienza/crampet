@@ -65,10 +65,12 @@ public final class ProjectWindowModel {
       let flows = FlowsModel(project: project, catalog: catalog)
       self.flows = flows
       phase = .opened(project)
-      await sessions.open(project)
-      await runSetup.open(project)
-      // For the sidebar's count; the Flows screen reads them again when it shows.
-      await flows.load()
+      // For the sidebar's count, the flows; the Flows screen reads them again when it shows. The
+      // three share nothing, and the simulator list behind `runSetup` takes a process.
+      async let listed: Void = sessions.open(project)
+      async let setUp: Void = runSetup.open(project)
+      async let loaded: Void = flows.load()
+      _ = await (listed, setUp, loaded)
     } catch is CancellationError {
       return
     } catch {
