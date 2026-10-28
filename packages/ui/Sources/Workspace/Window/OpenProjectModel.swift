@@ -30,12 +30,3 @@ public final class OpenProjectModel {
     }
   }
 }
-
-extension CrampetError {
-  /// Engine throws `CrampetError`s; anything else is a bug worth showing as one.
-  init(wrapping error: any Error) {
-    self =
-      error as? CrampetError
-      ?? CrampetError(code: .internal, message: error.localizedDescription)
-  }
-}

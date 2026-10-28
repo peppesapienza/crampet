@@ -459,8 +459,7 @@ final class FlowExecution {
   private func wrapped(_ error: any Error) throws -> CrampetError {
     if error is CancellationError { throw error }
     try Task.checkCancellation()
-    return error as? CrampetError
-      ?? CrampetError(code: .internal, message: String(describing: error))
+    return CrampetError(wrapping: error)
   }
 }
 

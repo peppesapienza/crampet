@@ -46,14 +46,11 @@ struct ClaudeSetup: Sendable {
     let claudePath = (try? path.get()) ?? nil
 
     let stored: String?
-    var keychainProblem: CrampetError?
+    let keychainProblem: CrampetError?
     do {
-      stored = try apiKeys.key()
+      (stored, keychainProblem) = (try apiKeys.key(), nil)
     } catch {
-      stored = nil
-      keychainProblem =
-        error as? CrampetError
-        ?? CrampetError(code: .storageFailed, message: "\(error)")
+      (stored, keychainProblem) = (nil, CrampetError(wrapping: error, code: .storageFailed))
     }
     let apiKey: AgentSignIn.APIKeySource? =
       if Authentication(environment: environment) != .claudeLogin {
@@ -94,11 +91,7 @@ struct ClaudeSetup: Sendable {
         }
       return (.success(claude), login)
     } catch {
-      return (
-        .failure(
-          error as? CrampetError
-            ?? CrampetError(code: .agentBackendUnavailable, message: "\(error)")), .unknown
-      )
+      return (.failure(CrampetError(wrapping: error, code: .agentBackendUnavailable)), .unknown)
     }
   }
 

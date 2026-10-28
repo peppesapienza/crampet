@@ -44,9 +44,7 @@ struct RunPipeline: Sendable {
     } catch is CancellationError {
       (state, failure) = (.cancelled, nil)
     } catch {
-      let error =
-        error as? CrampetError ?? CrampetError(code: .internal, message: "\(error)")
-      (state, failure) = (.error, error)
+      (state, failure) = (.error, CrampetError(wrapping: error))
     }
     // Cleanup outlives the run's cancellation: the driver gets its shutdown request and grace
     // period, and the end is still logged and indexed.

@@ -22,6 +22,18 @@ struct CrampetErrorTests {
     #expect(!json.contains("hint"))
   }
 
+  @Test func wrappingKeepsACrampetErrorAndDescribesAnyOther() {
+    struct Other: Error, CustomStringConvertible {
+      var description: String { "disk full" }
+    }
+    let crampet = CrampetError(code: .timeout, message: "Timed out.", hint: "Wait longer.")
+    #expect(CrampetError(wrapping: crampet, code: .storageFailed) == crampet)
+    #expect(
+      CrampetError(wrapping: Other(), code: .storageFailed)
+        == CrampetError(code: .storageFailed, message: "disk full"))
+    #expect(CrampetError(wrapping: Other()).code == .internal)
+  }
+
   @Test func rawValuesAreScreamingSnakeCase() {
     #expect(CrampetError.Code.targetNotFound.rawValue == "TARGET_NOT_FOUND")
     #expect(CrampetError.Code.agentBackendUnavailable.rawValue == "AGENT_BACKEND_UNAVAILABLE")
