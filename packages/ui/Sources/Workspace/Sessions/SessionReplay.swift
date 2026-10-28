@@ -7,7 +7,9 @@ import Foundation
 /// it fails the tests until the log is recorded again (D46).
 ///
 /// Each session is a folder under its id, as in Engine's store; an id it has no folder for fails
-/// the stream with `INVALID_ARGS`, as Engine's does.
+/// the stream with `INVALID_ARGS`, as Engine's does. A recorded log with no terminal entry is one
+/// whose process died, and ends with the `abandoned` entry Engine's stream gives such a session
+/// (ADR-0016), numbered after the log's and at its last entry's time.
 public struct SessionReplay: SessionEvents {
   public enum Pacing: Sendable, Hashable {
     /// Every entry at once.
@@ -60,7 +62,15 @@ public struct SessionReplay: SessionEvents {
       guard let folder = folders[session] else {
         throw CrampetError.unknownSession(session)
       }
-      entries = try Engine.recordedEvents(inSession: folder, from: seq)
+      var recorded = try Engine.recordedEvents(inSession: folder, from: seq)
+      if let end = try Engine.recordedEvents(inSession: folder).last, !end.event.isEnd,
+        end.seq + 1 >= seq
+      {
+        recorded.append(
+          SessionEntry(
+            seq: end.seq + 1, at: end.at, event: .stateChanged(state: .abandoned, error: nil)))
+      }
+      entries = recorded
     } catch {
       continuation.finish(throwing: error)
       return stream
@@ -86,5 +96,11 @@ public struct SessionReplay: SessionEvents {
       continuation.onTermination = { _ in task.cancel() }
     }
     return stream
+  }
+}
+
+extension SessionEvent {
+  fileprivate var isEnd: Bool {
+    if case .stateChanged(let state, _) = self { state.isTerminal } else { false }
   }
 }

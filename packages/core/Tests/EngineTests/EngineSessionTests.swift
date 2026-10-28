@@ -1,7 +1,12 @@
 import CrampetDevice
 import CrampetDeviceTestSupport
+import CrampetExecution
+import CrampetFlows
+import CrampetPersistence
 import CrampetPrimitives
+import CrampetProjects
 import Foundation
+import Synchronization
 import Testing
 
 @testable import CrampetEngine
@@ -65,10 +70,12 @@ struct EngineSessionTests {
     let log = try String(contentsOf: handle.folder.events, encoding: .utf8)
     let lines = log.split(separator: "\n", omittingEmptySubsequences: true)
     try Data((lines.dropLast().joined(separator: "\n") + "\n").utf8).write(to: handle.folder.events)
+    let writer = try SessionLock(at: SessionFolder(url: handle.folder.url).lock)
 
     let following = Task { try await EngineRunTests.collect(relaunched.events(handle.session)) }
     try await Task.sleep(for: .milliseconds(700))
     try Data(log.utf8).write(to: handle.folder.events)
+    writer.release()
 
     #expect(try await following.value == all)
   }
@@ -107,5 +114,159 @@ struct EngineSessionTests {
     }
 
     #expect(error?.code == .storageFailed)
+  }
+
+  // MARK: A session whose process died (ADR-0016)
+
+  @Test func aRunningSessionHoldsItsLockUntilItEnds() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp(ui: HangingDriver())
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    var midRun: [SessionState] = []
+
+    for try await entry in await engine.events(handle.session) {
+      if case .runStepStarted = entry.event {
+        midRun = try await engine.sessions(of: project).map(\.state)
+        await engine.cancel(handle.session)
+      }
+    }
+
+    #expect(midRun == [.executing])
+    #expect(try await engine.sessions(of: project).map(\.state) == [.cancelled])
+    #expect(SessionLock.probe(at: SessionFolder(url: handle.folder.url).lock) == .free)
+  }
+
+  @Test func aSessionWhoseWriterIsGoneIsListedAbandoned() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let orphan = try await Orphan.make(in: engine, of: project, locked: .released)
+
+    let sessions = try await engine.sessions(of: project)
+
+    #expect(sessions.map(\.id) == [orphan.session])
+    #expect(sessions.map(\.state) == [.abandoned])
+    #expect(sessions[0].run == orphan.run)
+    #expect(sessions[0].endedAt == orphan.lastWrite)
+    // The log and the index are as the dead process left them.
+    #expect(try Engine.recordedEvents(inSession: orphan.folder.url).count == orphan.entries)
+    let row = try await SQLiteRunRepository(store: engine.index()).run(orphan.run)
+    #expect(row?.status == .running)
+  }
+
+  @Test func aSessionWhoseWriterHoldsItsLockIsStillExecuting() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let orphan = try await Orphan.make(in: engine, of: project, locked: .held)
+
+    let sessions = try await engine.sessions(of: project)
+
+    #expect(sessions.map(\.state) == [.executing])
+    #expect(sessions[0].endedAt == nil)
+    orphan.writer?.release()
+  }
+
+  @Test func aSessionWithoutALockIsAbandonedOnceItsLogIsAnHourQuiet() async throws {
+    let now = Mutex(Date(timeIntervalSinceReferenceDate: 813_661_920))
+    let platform = FakePlatform(ui: ScriptedDriver(screens: EngineRunTests.screens))
+    let adapters = Engine.Adapters(
+      builds: platform.builds, devices: platform.device, xcode: FakeXcode(apps: [:]),
+      drivers: platform.drivers, apiKeys: MemoryAPIKeyStore(), now: { now.withLock(\.self) })
+    let engine = try TestProjects.engine(adapters: adapters)
+    let project = try await engine.openProject(
+      at: TestProjects.project(flows: EngineRunTests.flows))
+    let orphan = try await Orphan.make(in: engine, of: project, locked: .never)
+    let written = now.withLock { $0 }
+    try FileManager.default.setAttributes(
+      [.modificationDate: written], ofItemAtPath: orphan.folder.events.path(percentEncoded: false))
+
+    now.withLock { $0 = written + 3599 }
+    #expect(try await engine.sessions(of: project).map(\.state) == [.executing])
+
+    now.withLock { $0 = written + 3601 }
+    let sessions = try await engine.sessions(of: project)
+    #expect(sessions.map(\.state) == [.abandoned])
+    #expect(sessions[0].endedAt == written)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func followingAnAbandonedSessionEndsWithAnAbandonedEntryThatIsNotLogged() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let orphan = try await Orphan.make(in: engine, of: project, locked: .released)
+    let logged = try Engine.recordedEvents(inSession: orphan.folder.url)
+
+    let followed = try await EngineRunTests.collect(engine.events(orphan.session))
+    let last = try #require(followed.last)
+
+    #expect(Array(followed.dropLast()) == logged)
+    #expect(last.event == .stateChanged(state: .abandoned, error: nil))
+    #expect(last.seq == logged.count + 1)
+    #expect(last.at == orphan.lastWrite)
+    #expect(try Engine.recordedEvents(inSession: orphan.folder.url) == logged)
+    // From the end of the log, all that is left is the end.
+    let rest = try await EngineRunTests.collect(engine.events(orphan.session, from: last.seq))
+    #expect(rest == [last])
+    var progress = RunProgress()
+    for entry in followed { progress.apply(entry) }
+    #expect(progress.state == .abandoned)
+    #expect(progress.endedAt == orphan.lastWrite)
+    #expect(progress.outcome == .error)
+  }
+
+  @Test func anEndedSessionIsNotAbandonedForHavingNoWriter() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
+    let all = try await EngineRunTests.collect(engine.events(handle.session))
+    let relaunched = try TestProjects.engine(store: engine.configuration.store)
+
+    #expect(SessionLock.probe(at: SessionFolder(url: handle.folder.url).lock) == .free)
+    #expect(try await relaunched.sessions(of: project).map(\.state) == [.completed])
+    #expect(try await EngineRunTests.collect(relaunched.events(handle.session)) == all)
+  }
+}
+
+/// A session the way a killed process leaves it: a run in the index and a log that stops mid-step,
+/// with its lock held by someone, released, or never taken.
+private struct Orphan {
+  enum Lock {
+    case held, released, never
+  }
+
+  let session: SessionID
+  let run: RunID
+  let folder: SessionFolder
+  let entries: Int
+  let lastWrite: Date
+  let writer: SessionLock?
+
+  static func make(in engine: Engine, of project: Project, locked: Lock) async throws -> Self {
+    let (session, run) = (SessionID(), RunID())
+    let folder = SessionStore(location: engine.configuration.store).folder(
+      for: session, of: project.id)
+    let setup = Run.Setup(
+      platform: .ios, deviceName: "iPhone 17", osName: "iOS", osVersion: OSVersion([27, 0]),
+      locale: .standard, build: nil, revision: nil, trigger: .cli, environment: nil,
+      healMode: .off)
+    let started = Date(timeIntervalSinceReferenceDate: 813_661_920)
+    let writer = locked == .never ? nil : try SessionLock(at: folder.lock)
+    let log = try EventLog<SessionEvent>(at: folder.events)
+    let events: [SessionEvent] = [
+      .stateChanged(state: .queued, error: nil),
+      .stateChanged(state: .building, error: nil),
+      .stateChanged(state: .preparingDevice, error: nil),
+      .runStarted(runID: run, projectID: project.id, setup: setup, flows: []),
+      .stateChanged(state: .executing, error: nil),
+      .runFlowStarted(flowID: "b.next"),
+      .runStepStarted(path: StepPath(rawValue: "s1"), flowID: "b.next", intent: "Tap Next"),
+    ]
+    for event in events { try await log.append(event, at: started) }
+    try await log.close()
+    try await SQLiteRunRepository(store: engine.index()).insert(
+      Run(id: run, projectID: project.id, sessionID: session, setup: setup, startedAt: started))
+    if locked == .released { writer?.release() }
+    let attributes = try FileManager.default.attributesOfItem(
+      atPath: folder.events.path(percentEncoded: false))
+    return Orphan(
+      session: session, run: run, folder: folder, entries: events.count,
+      lastWrite: try #require(attributes[.modificationDate] as? Date),
+      writer: locked == .held ? writer : nil)
   }
 }

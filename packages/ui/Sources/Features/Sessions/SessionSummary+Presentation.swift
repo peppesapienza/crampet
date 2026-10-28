@@ -20,6 +20,7 @@ extension SessionSummary {
       case .queued, .building, .preparingDevice, .executing: "Running"
       case .error: "Error"
       case .cancelled: "Cancelled"
+      case .abandoned: "Abandoned"
       case .completed: verdict
       }
     return "Run · \(status)"
@@ -30,6 +31,7 @@ extension SessionSummary {
     case .queued, .building, .preparingDevice, .executing: .running
     case .error: .fail
     case .cancelled: .neutral
+    case .abandoned: .attention
     case .completed: flows.allSatisfy { $0.status == .passed } ? .pass : .fail
     }
   }

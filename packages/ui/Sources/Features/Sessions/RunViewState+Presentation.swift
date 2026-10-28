@@ -7,8 +7,10 @@ import SwiftUI
 
 extension RunViewState {
   /// The phase while the session runs, then the run's verdict (`RunOutcome`), as the CLI gives it.
+  /// A session whose process died has no verdict: it says so.
   var statusTitle: LocalizedStringKey {
-    switch outcome {
+    if phase == .abandoned { return "Abandoned" }
+    return switch outcome {
     case .passed: "Passed"
     case .failed: "\(failedFlowCount) Failed"
     case .error: "Error"
@@ -20,13 +22,14 @@ extension RunViewState {
       case .preparingDevice: "Preparing Device"
       case .executing: "Executing"
       // A session in a terminal phase always has an outcome.
-      case .completed, .error, .cancelled: "Ended"
+      case .completed, .error, .cancelled, .abandoned: "Ended"
       }
     }
   }
 
   var statusTone: StatusTone {
-    switch outcome {
+    if phase == .abandoned { return .attention }
+    return switch outcome {
     case .passed: .pass
     case .failed, .error: .fail
     case .cancelled: .neutral
@@ -71,7 +74,7 @@ extension RunViewState {
     case now
     /// Where an error stopped it.
     case failed
-    /// Where a cancel stopped it.
+    /// Where a cancel stopped it, or its process died.
     case stopped
     case pending
   }
@@ -93,7 +96,7 @@ extension RunViewState {
           switch self.phase {
           case .completed: .done
           case .error: .failed
-          case .cancelled: .stopped
+          case .cancelled, .abandoned: .stopped
           case .queued, .building, .preparingDevice, .executing: .now
           }
         }

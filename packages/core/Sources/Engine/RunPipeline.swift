@@ -177,7 +177,7 @@ extension Run.Status {
       switch state {
       case .completed: .completed
       case .cancelled: .cancelled
-      case .error, .queued, .building, .preparingDevice, .executing: .error
+      case .error, .abandoned, .queued, .building, .preparingDevice, .executing: .error
       }
   }
 }

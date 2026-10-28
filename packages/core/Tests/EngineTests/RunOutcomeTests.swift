@@ -17,6 +17,9 @@ struct RunOutcomeTests {
     (.error, [.passed], .error),
     (.cancelled, [.failed], .cancelled),
     (.executing, [.passed], .error),
+    // Its process died: the flows that finished still count.
+    (.abandoned, [.passed], .error),
+    (.abandoned, [.failed], .failed),
   ])
   func precedence(_ state: SessionState, _ results: [RunResult.Status], _ outcome: RunOutcome) {
     #expect(RunOutcome(state: state, results: results.map(Self.flow)) == outcome)

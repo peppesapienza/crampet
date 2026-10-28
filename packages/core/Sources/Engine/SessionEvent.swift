@@ -47,10 +47,13 @@ public enum SessionState: String, Codable, Sendable, Hashable {
   case completed
   case error
   case cancelled
+  /// The session's process died before it recorded an end (ADR-0016). A reader derives it from
+  /// the lock the writer held; nothing writes it to a log.
+  case abandoned
 
   public var isTerminal: Bool {
     switch self {
-    case .completed, .error, .cancelled: true
+    case .completed, .error, .cancelled, .abandoned: true
     case .queued, .building, .preparingDevice, .executing: false
     }
   }

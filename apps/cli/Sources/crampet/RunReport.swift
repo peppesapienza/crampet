@@ -55,7 +55,7 @@ struct RunReport: Sendable {
       return switch state {
       case .building: ["Building the app and the driver…"]
       case .preparingDevice: ["Preparing the simulator…"]
-      case .queued, .executing, .completed, .error, .cancelled: []
+      case .queued, .executing, .completed, .error, .cancelled, .abandoned: []
       }
     case .runStarted(_, _, let setup, _):
       let app = setup.build.map { ", app \($0.prefix(12))" } ?? ""
@@ -94,6 +94,7 @@ struct RunReport: Sendable {
       case .completed: "Completed"
       case .cancelled: "Cancelled"
       case .error: "Stopped by an error"
+      case .abandoned: "Abandoned"
       case .queued, .building, .preparingDevice, .executing, nil: "Ended early"
       }
     var lines = [

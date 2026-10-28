@@ -6,8 +6,10 @@ import Testing
 @testable import CrampetWorkspace
 
 /// The reducer and the model on what Engine really logged (D61): `fixture-flows` is `crampet run`
-/// of the sample app's six flows, all green, and `cancelled-run` the same run cancelled during
-/// its first step. Record them again when `SessionEvent` changes (D46).
+/// of the sample app's six flows, all green, `cancelled-run` the same run cancelled during
+/// its first step, and `orphaned-run` a run whose process died mid-step: its log has no end, and
+/// the replay gives it the `abandoned` one Engine's stream does (ADR-0016). Record them again when
+/// `SessionEvent` changes (D46).
 struct RecordedRunTests {
   let session = SessionID()
 
@@ -95,6 +97,49 @@ struct RecordedRunTests {
     #expect(state.flows[0].isRunning)
     #expect(state.flows[0].steps.map(\.isRunning) == [true])
     #expect(state.finishedFlowCount == 0)
+  }
+
+  @Test func aRunWhoseProcessDiedIsAbandonedWhereItStopped() async throws {
+    let state = try await state(of: "orphaned-run")
+
+    #expect(state.phase == .abandoned)
+    #expect(state.phase.isTerminal)
+    #expect(state.reachedPhase == .executing)
+    #expect(state.outcome == .error)
+    #expect(state.error == nil)
+    // Fourteen entries were logged; the last, which nothing wrote, is the one that ends it.
+    #expect(state.lastSeq == 15)
+    #expect(state.endedAt == state.startedAt.map { $0 + 102 })
+    #expect(state.duration == .seconds(102))
+    #expect(state.flows.map(\.id.rawValue) == ["auth.otp"])
+    #expect(state.flows[0].steps.map(\.path.description) == ["s1", "s2", "s3", "s4"])
+    #expect(state.flows[0].steps.map(\.isRunning) == [false, false, false, true])
+    #expect(state.finishedFlowCount == 0)
+  }
+
+  @Test func theAbandonedEntryIsAfterTheLogsLastAndEndsAtItsTime() async throws {
+    var entries: [SessionEntry] = []
+    for try await entry in await SessionReplay.fixture("orphaned-run", as: session).events(session)
+    {
+      entries.append(entry)
+    }
+
+    let (logged, end) = (entries.dropLast(), try #require(entries.last))
+    #expect(logged.count == 14)
+    #expect(end.seq == 15)
+    #expect(end.at == logged.last?.at)
+    #expect(end.event == .stateChanged(state: .abandoned, error: nil))
+  }
+
+  @Test func followingAnAbandonedRunFromPastTheLogGivesJustItsEnd() async throws {
+    let replay = SessionReplay.fixture("orphaned-run", as: session)
+    var rest: [SessionEntry] = []
+    for try await entry in await replay.events(session, from: 15) { rest.append(entry) }
+    var none: [SessionEntry] = []
+    for try await entry in await replay.events(session, from: 16) { none.append(entry) }
+
+    #expect(rest.map(\.seq) == [15])
+    #expect(none.isEmpty)
   }
 
   @Test func replayingInPiecesGivesTheSameState() async throws {

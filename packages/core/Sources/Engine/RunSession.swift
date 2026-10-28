@@ -12,6 +12,8 @@ actor RunSession {
   nonisolated let id: SessionID
   nonisolated let folder: SessionFolder
   private let log: EventLog<SessionEvent>
+  /// Held until `end`, so a reader can tell this session from one whose process died (ADR-0016).
+  private let lock: SessionLock
   /// `nil` once the session has ended.
   private var followers: [UUID: Follower]? = [:]
   private var task: Task<Void, Never>?
@@ -30,12 +32,14 @@ actor RunSession {
     var next: Int
   }
 
-  /// Opens the session's log, redacting `secrets`' values from every event (D43).
+  /// Takes the session's lock, then opens its log, redacting `secrets`' values from every event
+  /// (D43).
   ///
-  /// - Throws: `STORAGE_FAILED` when the log can't be created.
+  /// - Throws: `STORAGE_FAILED` when the lock or the log can't be created.
   init(id: SessionID, folder: SessionFolder, secrets: [String: String]) throws {
     self.id = id
     self.folder = folder
+    lock = try SessionLock(at: folder.lock)
     log = try EventLog(at: folder.events, redacting: secrets)
   }
 
@@ -52,13 +56,16 @@ actor RunSession {
     return entry
   }
 
-  /// Ends the followers' streams, with `error` when the end couldn't be recorded, and closes the
-  /// log.
+  /// Closes the log, lets go of the lock, then ends the followers' streams, with `error` when the
+  /// end couldn't be recorded. A stream that has ended means the lock is free, and the end is on
+  /// disk before the lock is (ADR-0016).
   func end(_ error: (any Error)? = nil) async {
-    for follower in (followers ?? [:]).values { follower.continuation.finish(throwing: error) }
+    let ending = followers ?? [:]
     followers = nil
     // A failed sync can lose only what a power cut would.
     try? await log.close()
+    lock.release()
+    for follower in ending.values { follower.continuation.finish(throwing: error) }
   }
 
   /// The session's entries from number `seq` on: those in the log now, then each one as it's
