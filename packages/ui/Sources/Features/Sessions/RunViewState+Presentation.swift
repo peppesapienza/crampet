@@ -118,15 +118,17 @@ extension SessionEvent.LogLevel {
 }
 
 extension RunViewState.FlowProgress {
-  var statusTitle: LocalizedStringKey { result?.status.title ?? "Running" }
+  var statusTitle: LocalizedStringKey {
+    result?.status.title ?? (isStopped ? "Stopped" : "Running")
+  }
 
-  var tone: StatusTone { result?.status.tone ?? .running }
+  var tone: StatusTone { result?.status.tone ?? (isStopped ? .neutral : .running) }
 }
 
 extension RunViewState.StepProgress {
   var tone: StatusTone {
     switch result?.status {
-    case nil: .running
+    case nil: isStopped ? .neutral : .running
     case .passed: .pass
     case .failed: .fail
     case .skipped: .neutral

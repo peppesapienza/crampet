@@ -13,7 +13,7 @@ struct SessionLockTests {
       #expect(SessionLock.probe(at: url) == .held)
 
       lock.release()
-      #expect(SessionLock.probe(at: url) == .free)
+      #expect(await settledProbe(at: url) == .free)
     }
   }
 
@@ -25,7 +25,7 @@ struct SessionLockTests {
 
       lock = nil
 
-      #expect(SessionLock.probe(at: url) == .free)
+      #expect(await settledProbe(at: url) == .free)
     }
   }
 
@@ -58,7 +58,7 @@ struct SessionLockTests {
 
       lock.release()
       // A probe of a free lock mustn't keep it either.
-      #expect(SessionLock.probe(at: url) == .free)
+      #expect(await settledProbe(at: url) == .free)
       let next = try SessionLock(at: url)
       next.release()
     }
@@ -90,7 +90,20 @@ struct SessionLockTests {
 
       lock.release()
 
-      #expect(SessionLock.probe(at: url) == .free)
+      #expect(await settledProbe(at: url) == .free)
+    }
+  }
+
+  @Test func aLockFileItCantOpenIsUnreadableNotMissing() async throws {
+    try await withTemporaryFolder { folder in
+      let url = folder.appending(path: "session.lock")
+      try SessionLock(at: url).release()
+      let path = url.path(percentEncoded: false)
+      try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+      defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }
+
+      // Root opens anything.
+      #expect(SessionLock.probe(at: url) == (getuid() == 0 ? .free : .unreadable))
     }
   }
 }

@@ -17,7 +17,7 @@ enum SessionLiveness: Sendable, Hashable {
   init(lock: SessionLock.State, lastWrite: Date?, now: Date) {
     self =
       switch (lock, lastWrite) {
-      case (.held, _): .live
+      case (.held, _), (.unreadable, _): .live
       case (.free, let lastWrite): .abandoned(lastWrite: lastWrite ?? now)
       case (.unknown, let lastWrite?) where now.timeIntervalSince(lastWrite) > Self.quietLimit:
         .abandoned(lastWrite: lastWrite)
@@ -25,12 +25,12 @@ enum SessionLiveness: Sendable, Hashable {
       }
   }
 
-  /// Probes the session's lock, and reads the log's modification time only when the lock doesn't
-  /// already say it is alive.
+  /// Probes the session's lock, and reads the log's modification time only when the lock leaves it
+  /// open.
   init(of folder: SessionFolder, at now: Date = .now) {
     let lock = SessionLock.probe(at: folder.lock)
     let lastWrite =
-      lock == .held
+      lock == .held || lock == .unreadable
       ? nil
       : (try? FileManager.default.attributesOfItem(
         atPath: folder.events.path(percentEncoded: false)))?[.modificationDate] as? Date

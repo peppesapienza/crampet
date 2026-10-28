@@ -96,6 +96,7 @@ struct RecordedRunTests {
     #expect(state.flows.map(\.id.rawValue) == ["auth.otp"])
     #expect(state.flows[0].isRunning)
     #expect(state.flows[0].steps.map(\.isRunning) == [true])
+    #expect(!state.flows[0].isLive)
     #expect(state.finishedFlowCount == 0)
   }
 
@@ -114,6 +115,10 @@ struct RecordedRunTests {
     #expect(state.flows.map(\.id.rawValue) == ["auth.otp"])
     #expect(state.flows[0].steps.map(\.path.description) == ["s1", "s2", "s3", "s4"])
     #expect(state.flows[0].steps.map(\.isRunning) == [false, false, false, true])
+    // Over, so nothing in it is live.
+    #expect(state.flows[0].isStopped && !state.flows[0].isLive)
+    #expect(state.flows[0].steps.map(\.isLive) == [false, false, false, false])
+    #expect(state.flows[0].steps.map(\.isStopped) == [false, false, false, true])
     #expect(state.finishedFlowCount == 0)
   }
 

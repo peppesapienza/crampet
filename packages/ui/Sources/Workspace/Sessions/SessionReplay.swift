@@ -7,8 +7,8 @@ import Foundation
 /// it fails the tests until the log is recorded again (D46).
 ///
 /// Each session is a folder under its id, as in Engine's store; an id it has no folder for fails
-/// the stream with `INVALID_ARGS`, as Engine's does. A recorded log with no terminal entry is one
-/// whose process died, and ends with the `abandoned` entry Engine's stream gives such a session
+/// the stream with `INVALID_ARGS`, as Engine's does. A recorded log with no terminal entry that no
+/// process is writing is one whose process died, and ends with the `abandoned` entry Engine's stream gives such a session
 /// (ADR-0016), numbered after the log's and at its last entry's time.
 public struct SessionReplay: SessionEvents {
   public enum Pacing: Sendable, Hashable {
@@ -64,7 +64,9 @@ public struct SessionReplay: SessionEvents {
       }
       let logged = try Engine.recordedEvents(inSession: folder)
       var recorded = logged.filter { $0.seq >= seq }
-      if let end = logged.last, !end.event.isEnd, end.seq + 1 >= seq {
+      if let end = logged.last, !end.event.isEnd, end.seq + 1 >= seq,
+        !Engine.isWriting(inSession: folder)
+      {
         recorded.append(.abandoned(seq: end.seq + 1, at: end.at))
       }
       entries = recorded
