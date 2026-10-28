@@ -121,7 +121,10 @@ let package = Package(
     .module(
       "DeviceIOS", dependencies: [.primitives, .processes, .projects, .device, .driver]),
     .module(
-      "Agents", dependencies: [.primitives, .processes, .flows, .device, .authoring, .healing],
+      "Agents",
+      dependencies: [
+        .primitives, .processes, .flows, .device, .projects, .authoring, .healing,
+      ],
       resources: [.copy("Prompts")]),
     .module("AgentTools", dependencies: [.primitives, .device, .projects, .http, .mcpSDK]),
     .module(

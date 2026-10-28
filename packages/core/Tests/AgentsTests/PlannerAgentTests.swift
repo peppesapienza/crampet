@@ -100,10 +100,14 @@ struct PlannerAgentTests {
 
   // MARK: - Answers it refuses
 
-  func refusal(_ answer: String) async -> CrampetError? {
+  func failure(of backend: some AgentBackend) async -> CrampetError? {
     await #expect(throws: CrampetError.self) {
-      try await planner(FakeBackend.answering(answer)).plan(Self.request)
+      try await planner(backend).plan(Self.request)
     }
+  }
+
+  func refusal(_ answer: String) async -> CrampetError? {
+    await failure(of: FakeBackend.answering(answer))
   }
 
   @Test func refusesAPlanWithoutSteps() async {
@@ -140,17 +144,13 @@ struct PlannerAgentTests {
 
   @Test func refusesAnAnswerThatIsNotJSON() async {
     let backend = FakeBackend(result: .make(structuredOutput: Data("a plan".utf8)))
-    let error = await #expect(throws: CrampetError.self) {
-      try await planner(backend).plan(Self.request)
-    }
+    let error = await failure(of: backend)
     #expect(error?.code == .invalidArguments)
   }
 
   @Test func refusesATurnWithoutStructuredOutput() async {
     let backend = FakeBackend(result: .make(text: "Here is a plan: …"))
-    let error = await #expect(throws: CrampetError.self) {
-      try await planner(backend).plan(Self.request)
-    }
+    let error = await failure(of: backend)
     #expect(error?.code == .invalidArguments)
   }
 
@@ -159,9 +159,7 @@ struct PlannerAgentTests {
   @Test func aFailedTurnIsBackendUnavailable() async {
     let backend = FakeBackend(
       result: .make(isError: true, text: "Not logged in · Please run /login"))
-    let error = await #expect(throws: CrampetError.self) {
-      try await planner(backend).plan(Self.request)
-    }
+    let error = await failure(of: backend)
     #expect(error?.code == .agentBackendUnavailable)
     #expect(error?.message.contains("Not logged in") == true)
   }
@@ -169,17 +167,13 @@ struct PlannerAgentTests {
   @Test(arguments: [ClaudeCodeResult.Subtype.errorMaxBudgetUSD, .errorMaxTurns])
   func claudeCodesCapsAreBudgetExceeded(subtype: ClaudeCodeResult.Subtype) async {
     let backend = FakeBackend(result: .make(subtype: subtype, isError: true))
-    let error = await #expect(throws: CrampetError.self) {
-      try await planner(backend).plan(Self.request)
-    }
+    let error = await failure(of: backend)
     #expect(error?.code == .budgetExceeded)
   }
 
   @Test func theBackendsErrorPassesThrough() async {
     let backend = FakeBackend(error: CrampetError(code: .agentBackendUnavailable, message: "gone"))
-    let error = await #expect(throws: CrampetError.self) {
-      try await planner(backend).plan(Self.request)
-    }
+    let error = await failure(of: backend)
     #expect(error?.message == "gone")
   }
 
