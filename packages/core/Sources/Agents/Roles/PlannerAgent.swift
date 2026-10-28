@@ -1,6 +1,7 @@
 import CrampetAuthoring
 import CrampetFlows
 import CrampetPrimitives
+import CrampetProjects
 import Foundation
 
 /// The Planner role on an agent backend: one structured turn, no tools (docs/06-agents.md §1).
@@ -41,7 +42,7 @@ public struct PlannerAgent: Planner {
     let result = try await backend.run(turn, onEvent: { _ in })
     // A cancelled turn still reports a result, which isn't an answer.
     try Task.checkCancellation()
-    return try Answer(result).plan(for: request)
+    return try Answer(decoding: result.structuredAnswer()).plan(for: request)
   }
 }
 
@@ -56,21 +57,7 @@ extension PlannerAgent {
     let secrets: [String]
     let openQuestions: [String]
 
-    init(_ result: ClaudeCodeResult) throws {
-      if result.subtype == .errorMaxBudgetUSD || result.subtype == .errorMaxTurns {
-        throw CrampetError(
-          code: .budgetExceeded,
-          message: "The Planner stopped before it answered (\(result.subtype!))")
-      }
-      guard !result.isError else {
-        throw CrampetError(
-          code: .agentBackendUnavailable,
-          message: "The Planner's turn failed: \(result.text ?? "no reason given")",
-          hint: "Check the agent sign-in in Settings, or run `crampet doctor`")
-      }
-      guard let output = result.structuredOutput else {
-        throw CrampetError.malformed("It answered without the structured plan.")
-      }
+    init(decoding output: Data) throws {
       do {
         self = try JSONDecoder().decode(Self.self, from: output)
       } catch {
@@ -100,6 +87,26 @@ extension PlannerAgent {
   }
 }
 
+extension ClaudeCodeResult {
+  /// The JSON answer of a turn that succeeded.
+  fileprivate func structuredAnswer() throws -> Data {
+    if let subtype, subtype == .errorMaxBudgetUSD || subtype == .errorMaxTurns {
+      throw CrampetError(
+        code: .budgetExceeded, message: "The Planner stopped before it answered (\(subtype))")
+    }
+    guard !isError else {
+      throw CrampetError(
+        code: .agentBackendUnavailable,
+        message: "The Planner's turn failed: \(text ?? "no reason given")",
+        hint: "Check the agent sign-in in Settings, or run `crampet doctor`")
+    }
+    guard let structuredOutput else {
+      throw CrampetError.malformed("It answered without the structured plan.")
+    }
+    return structuredOutput
+  }
+}
+
 // MARK: - The prompt
 
 extension PlanRequest {
@@ -107,38 +114,33 @@ extension PlanRequest {
   /// a revision, the plan sent back with the person's feedback. Everything the person or the
   /// project wrote sits in a tag, as data.
   var prompt: String {
-    var sections = ["<intent>\n\(intent)\n</intent>"]
-    sections.append(
-      "<flows>\n"
-        + (flows.isEmpty
-          ? "(none)" : flows.map { "\($0.id): \($0.name) — \($0.intent)" }.joined(separator: "\n"))
-        + "\n</flows>")
-    sections.append("<vars>\n\(vars.isEmpty ? "(none)" : vars.joined(separator: "\n"))\n</vars>")
-    sections.append(
-      "<secrets>\n\(secrets.isEmpty ? "(none)" : secrets.joined(separator: "\n"))\n</secrets>")
+    var sections = [
+      Self.section("intent", [intent]),
+      Self.section("flows", flows.map { "\($0.id): \($0.name) — \($0.intent)" }),
+      Self.section("vars", vars),
+      Self.section("secrets", secrets),
+    ]
     if let revision {
-      sections.append(
-        """
-        <previous_plan>
-        \(revision.plan.description)
-        </previous_plan>
-        <feedback>
-        \(revision.feedback)
-        </feedback>
-        Revise the previous plan as the feedback asks.
-        """)
+      sections += [
+        Self.section("previous_plan", [revision.plan.promptText]),
+        Self.section("feedback", [revision.feedback]),
+        "Revise the previous plan as the feedback asks.",
+      ]
     }
     return sections.joined(separator: "\n")
+  }
+
+  private static func section(_ tag: String, _ lines: [String]) -> String {
+    "<\(tag)>\n\(lines.isEmpty ? "(none)" : lines.joined(separator: "\n"))\n</\(tag)>"
   }
 }
 
 extension Plan {
   /// The plan as the Planner reads it back when it revises it.
-  fileprivate var description: String {
-    var lines = [
-      "Reused flows: \(reusedFlows.isEmpty ? "(none)" : reusedFlows.map(\.rawValue).joined(separator: ", "))"
-    ]
-    lines.append("Steps:")
+  fileprivate var promptText: String {
+    let reused =
+      reusedFlows.isEmpty ? "(none)" : reusedFlows.map(\.rawValue).joined(separator: ", ")
+    var lines = ["Reused flows: \(reused)", "Steps:"]
     lines += intents.enumerated().map { "\($0.offset + 1). \($0.element)" }
     if !vars.isEmpty { lines.append("Variables: \(vars.joined(separator: ", "))") }
     if !secrets.isEmpty { lines.append("Secrets: \(secrets.joined(separator: ", "))") }
@@ -160,10 +162,4 @@ extension CrampetError {
 
 extension String {
   fileprivate var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
-
-  /// An identifier: what `${vars.…}` and `${secrets.…}` take.
-  fileprivate var isVariableName: Bool {
-    guard let first, first.isASCII, first.isLetter || first == "_" else { return false }
-    return allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
-  }
 }
