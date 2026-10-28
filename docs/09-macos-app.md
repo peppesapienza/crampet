@@ -179,9 +179,12 @@ log differently; the view state wraps it and adds what only the app needs:
    device its two pickers hold (`RunSetupModel`: the environments `crampet.yaml` declares, the simulators from
    `Engine.simulators()`, by default the model it pins); New Run picks flows by hand or by tag. Both go through
    `RunLauncher`, which `Engine` conforms to, and open the new session, whose page is the live progress: state
-   rail, flows, the chosen flow's steps, the evidence files and the log, with Cancel (⌘.) while it runs. Heal stays
-   off until healing exists. Not built: JUnit export (the engine has none until M5), replay of a finished run (#136)
-   and a progress bar (a run's flow count isn't in its log).
+   rail, flows, the chosen flow's steps, the evidence files and the log. Its header carries the run's time, counting
+   while the session has no end, and Cancel (⌘.), offered only for the runs this window started: only the `Engine`
+   that started a session can stop it. The sidebar and the table list again whenever the session on screen changes
+   phase, as the one read after launching runs before the session is indexed. Heal stays off until healing exists.
+   Not built: JUnit export (the engine has none until M5), replay of a finished run (#136), a progress bar (a run's
+   flow count isn't in its log) and telling a run whose process died from a live one (#186).
 6. **Heal inbox.** Triage class, confidence and rationale; the patch as a YAML diff with its invariant checks;
    before and after; verification runs; cost → Accept / Reject.
 7. **Settings.** As listed under Scenes.
