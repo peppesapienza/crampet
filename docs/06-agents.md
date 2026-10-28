@@ -56,7 +56,7 @@ The tool set is closed and implemented over `DeviceSession` (`DeviceTools`). Eve
 the resolved `ElementFingerprint` (M2).
 
 **Built so far:** `observe`, `tap`, `fill`, `hide_keyboard` and `finish` (S5), and `screenshot`, `long_press`,
-`scroll`, `swipe`, `back`, `handle_alert`, `wait_for` and `relaunch` (#23). The rest of the table comes in M2.
+`scroll`, `swipe`, `back`, `handle_alert`, `wait_for` and `relaunch` (#23), and `fill_secret` (#24). The rest of the table comes in M2.
 **Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
 `handle_alert` wait until the screen settles (it changed and two
 snapshots agree, or ~3 s pass), then return "The screen changed:" or "Nothing visible changed." with the new agent view
@@ -69,7 +69,7 @@ isn't a change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-a
 | `screenshot()` | Image for vision. Used sparingly; `observe` first |
 | `tap({ ref })`, `long_press({ ref })` | Act by identity; return the settled screen |
 | `fill({ ref, text })` | Replace the field's text (focuses it itself); returns the settled screen |
-| `fill_secret({ ref, name })` | The value is resolved in the tool layer; the model never sees it |
+| `fill_secret({ ref, name })` | Like `fill`, with the secret `name`: the value is resolved in the tool layer and the model never sees it (below). Only listed when the host gives `DeviceTools` a `SecretProvider` |
 | `scroll({ direction, ref? })` | Brings content `direction` of what's shown into view (`down` reveals what's below), through the middle of the largest scroll view or of `ref`. "Nothing visible changed" means the content ended |
 | `swipe({ direction, ref? })` | The same gesture in the finger's direction (`left` over a row reveals its actions, `down` dismisses a sheet), through the middle of `ref` or, without one, of the screen: not of a scroll view, which would scroll |
 | `back()` | Taps the navigation bar's back button (the element the platform's normaliser tags `goesBack`; iOS: identifier `BackButton`); an error when the screen has none, as iOS has no hardware back |
@@ -81,6 +81,13 @@ isn't a change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-a
 | `ask_user({ question })` | Records the question, **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
 | `finish({ summary, proposed_assertions })` | Ends exploration → `AwaitingReview` |
 | `propose_patch({ ops, rationale })` | Healer only; invariants checked immediately, violations returned as tool errors |
+
+`fill_secret` asks the `SecretProvider` it was built with (`DeviceTools(session:secrets:)`) and types the value like
+`fill`. It only ever says `${secrets.NAME}`: every result of every tool `DeviceTools` serves, errors included, is
+redacted (`SecretRedaction`) of the secrets resolved so far, so a field that echoes what was typed shows the placeholder
+on later `observe`s too, and a driver error that quotes the text can't leak it. The value is recorded for redaction
+before the device is touched. An unknown name is a `SECRET_NOT_FOUND` error result naming it. A `screenshot` is an
+image and can't be redacted: an app that doesn't mask a secret field shows it there.
 
 Guards live in the tool layer, not the prompt:
 - Refs must name an element of the latest screen. Refs belong to the session: an element keeps its ref while it's

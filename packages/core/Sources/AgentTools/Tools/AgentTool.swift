@@ -49,6 +49,23 @@ public struct AgentTool: Sendable {
     }
   }
 
+  /// This tool with every result, errors included, passed through `transform` on its way out.
+  func mappingOutput(_ transform: @escaping @Sendable (ToolOutput) -> ToolOutput) -> AgentTool {
+    AgentTool(name: name, description: description, inputSchema: inputSchema) { [call] values in
+      transform(await call(values))
+    }
+  }
+
+  private init(
+    name: String, description: String, inputSchema: Value,
+    call: @escaping @Sendable ([String: Value]) async -> ToolOutput
+  ) {
+    self.name = name
+    self.description = description
+    self.inputSchema = inputSchema
+    self.call = call
+  }
+
   var definition: Tool {
     Tool(name: name, description: description, inputSchema: inputSchema)
   }
@@ -84,6 +101,11 @@ public struct ToolOutput: Hashable, Sendable {
   public static func text(_ text: String) -> ToolOutput { ToolOutput(text: text) }
   public static func error(_ message: String) -> ToolOutput {
     ToolOutput(text: message, isError: true)
+  }
+
+  /// With `redaction` applied to the text, which is all it can reach: an image is left as is.
+  func redacting(_ redaction: SecretRedaction) -> ToolOutput {
+    ToolOutput(text: redaction.redacting(text), image: image, isError: isError)
   }
 
   var result: CallTool.Result {
