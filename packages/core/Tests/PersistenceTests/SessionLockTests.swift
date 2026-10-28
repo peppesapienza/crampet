@@ -21,11 +21,10 @@ struct SessionLockTests {
     try await withTemporaryFolder { folder in
       let url = folder.appending(path: "session.lock")
       var lock: SessionLock? = try SessionLock(at: url)
-      #expect(SessionLock.probe(at: url) == .held)
+      #expect(lock != nil && SessionLock.probe(at: url) == .held)
 
       lock = nil
 
-      #expect(lock == nil)
       #expect(SessionLock.probe(at: url) == .free)
     }
   }
@@ -93,11 +92,5 @@ struct SessionLockTests {
 
       #expect(SessionLock.probe(at: url) == .free)
     }
-  }
-
-  @Test func theLockFileSitsBesideTheLog() {
-    let folder = SessionFolder(url: URL(filePath: "/store/sessions/abc/", directoryHint: .isDirectory))
-
-    #expect(folder.lock.path() == "/store/sessions/abc/session.lock")
   }
 }

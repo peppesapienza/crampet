@@ -62,13 +62,10 @@ public struct SessionReplay: SessionEvents {
       guard let folder = folders[session] else {
         throw CrampetError.unknownSession(session)
       }
-      var recorded = try Engine.recordedEvents(inSession: folder, from: seq)
-      if let end = try Engine.recordedEvents(inSession: folder).last, !end.event.isEnd,
-        end.seq + 1 >= seq
-      {
-        recorded.append(
-          SessionEntry(
-            seq: end.seq + 1, at: end.at, event: .stateChanged(state: .abandoned, error: nil)))
+      let logged = try Engine.recordedEvents(inSession: folder)
+      var recorded = logged.filter { $0.seq >= seq }
+      if let end = logged.last, !end.event.isEnd, end.seq + 1 >= seq {
+        recorded.append(.abandoned(seq: end.seq + 1, at: end.at))
       }
       entries = recorded
     } catch {
@@ -96,11 +93,5 @@ public struct SessionReplay: SessionEvents {
       continuation.onTermination = { _ in task.cancel() }
     }
     return stream
-  }
-}
-
-extension SessionEvent {
-  fileprivate var isEnd: Bool {
-    if case .stateChanged(let state, _) = self { state.isTerminal } else { false }
   }
 }

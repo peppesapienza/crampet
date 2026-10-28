@@ -7,8 +7,8 @@ enum SessionLiveness: Sendable, Hashable {
   /// Its writer is gone; `lastWrite` is when its log was last written to.
   case abandoned(lastWrite: Date)
 
-  /// How long a session without a lock may go without a write before it is called lost: those
-  /// older than the lock, which can't be asked. A new session never needs it.
+  /// How long a session without a lock may go without a write before it is called lost. Only
+  /// sessions older than the lock lack one; a new session never needs this.
   static let quietLimit: TimeInterval = 3600
 
   /// - Parameters:
@@ -25,16 +25,15 @@ enum SessionLiveness: Sendable, Hashable {
       }
   }
 
-  /// Reads the session's lock and its log's modification time.
-  init(of folder: SessionFolder, at now: Date) {
-    let attributes = try? FileManager.default.attributesOfItem(
-      atPath: folder.events.path(percentEncoded: false))
-    self.init(
-      lock: SessionLock.probe(at: folder.lock),
-      lastWrite: attributes?[.modificationDate] as? Date, now: now)
-  }
-
-  var lastWrite: Date? {
-    if case .abandoned(let lastWrite) = self { lastWrite } else { nil }
+  /// Probes the session's lock, and reads the log's modification time only when the lock doesn't
+  /// already say it is alive.
+  init(of folder: SessionFolder, at now: Date = .now) {
+    let lock = SessionLock.probe(at: folder.lock)
+    let lastWrite =
+      lock == .held
+      ? nil
+      : (try? FileManager.default.attributesOfItem(
+        atPath: folder.events.path(percentEncoded: false)))?[.modificationDate] as? Date
+    self.init(lock: lock, lastWrite: lastWrite, now: now)
   }
 }

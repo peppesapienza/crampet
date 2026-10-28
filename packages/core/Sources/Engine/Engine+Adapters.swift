@@ -14,19 +14,15 @@ extension Engine {
     let platforms: [Platform: PlatformAdapters]
     let xcode: any XcodeProjectReader
     let apiKeys: any APIKeyStore
-    /// The time sessions are judged lost by (`SessionLiveness`); tests set their own.
-    let now: @Sendable () -> Date
 
     /// iOS's adapters, the only platform v1 runs.
     init(
       builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader,
-      drivers: some DriverLauncher, apiKeys: some APIKeyStore,
-      now: @escaping @Sendable () -> Date = { .now }
+      drivers: some DriverLauncher, apiKeys: some APIKeyStore
     ) {
       platforms = [.ios: PlatformAdapters(builds: builds, devices: devices, drivers: drivers)]
       self.xcode = xcode
       self.apiKeys = apiKeys
-      self.now = now
     }
 
     /// - Throws: `UNSUPPORTED` for a platform Crampet can't run apps on yet.
