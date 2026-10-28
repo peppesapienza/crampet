@@ -22,7 +22,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Built:** every module but `Healing` (an empty shell until M4). `crampet` has `init`, `inspect`, `build`, `run`,
   `env` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds the app and
   CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event (`events.ndjson`, D46,
-  D51). `Authoring` has the session's state machine and plan; the agent roles that drive it are M2's issues.
+  D51). `Authoring` has the session's state machine and plan; the agent roles that drive it are M2's issues, and the Planner (`PlannerAgent`, #28) is the first of them.
 - **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs), the shell
   and Settings, where agents sign in (an API key in the Keychain or the Claude login, ADR-0012; #44). The other
   screens are #40–#43. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142), and
