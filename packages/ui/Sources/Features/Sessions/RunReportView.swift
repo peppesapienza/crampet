@@ -79,6 +79,7 @@ private struct RunHeader: View {
       .lineLimit(1)
       Spacer(minLength: Space.md)
       StatusBadge(state.statusTitle, tone: state.statusTone)
+      RunClock(state: state)
       if let onCancel, !state.phase.isTerminal {
         Button(action: onCancel) {
           HStack(spacing: Space.xs + Space.xxs) {
@@ -90,6 +91,24 @@ private struct RunHeader: View {
         .help("Stop the run and shut its driver down (⌘.)")
       }
     }
+  }
+}
+
+/// How long the run took, or has been going: it counts while the session is live.
+private struct RunClock: View {
+  let state: RunViewState
+
+  var body: some View {
+    Group {
+      if let duration = state.duration {
+        Text(duration.brief)
+      } else if let startedAt = state.startedAt, !state.phase.isTerminal {
+        ElapsedTime(since: startedAt)
+      }
+    }
+    .font(.code)
+    .foregroundStyle(.inkSubtle)
+    .monospacedDigit()
   }
 }
 
