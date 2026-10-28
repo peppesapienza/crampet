@@ -350,6 +350,11 @@ types, which know nothing of GRDB). `SQLiteProjectRepository` and `SQLiteRunRepo
   The driver's output, `artifacts/driver.log`, is redacted with the same values line by line as it's written
   (`ProcessRunning.start(_:output:redacting:)`): XCTest logs every text it types (`Type '…' into Application`), and
   CI uploads the session's folder (#128).
+- **Owner lock.** `session.lock` sits beside the log. The session's writer holds an exclusive `flock` on it (opened
+  `O_CLOEXEC`, taken before the log is opened, released after the terminal event and the index are written), and the
+  kernel drops it if the process dies. A reader probes with a shared, non-blocking one: refused means the writer is
+  alive, granted means it is gone ([ADR-0016](adr/0016-session-lock-for-orphaned-sessions.md)). Engine reports a
+  session with a free lock and no terminal entry as `abandoned`; it never appends to someone else's log.
 - **Crashes.** A line is written in one call. A crash can leave a torn last line, without its newline:
   `EventLog.entries(at:from:)` skips it, and opening the log again cuts it off and numbers on from the last whole line.
   A failed write is truncated away, so a later append never follows a partial line. Lines aren't synced one by one (a
