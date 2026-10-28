@@ -129,17 +129,6 @@ private struct RunsRow: View {
   }
 }
 
-/// How long a session has run so far, counting while it does.
-private struct ElapsedTime: View {
-  let since: Date
-
-  var body: some View {
-    TimelineView(.periodic(from: .now, by: 1)) { timeline in
-      Text(Duration.seconds(max(0, timeline.date.timeIntervalSince(since)).rounded()).brief)
-    }
-  }
-}
-
 /// The inspector beside the runs: how many there are and how they ended.
 struct RunsSummarySection: View {
   let sessions: [SessionSummary]
