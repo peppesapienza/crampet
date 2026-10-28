@@ -26,11 +26,11 @@ public final class DeviceMirrorModel {
   public private(set) var jpeg: Data?
   /// The newest frame's size in pixels.
   public private(set) var pixelSize: CGSize?
-  public private(set) var framesPerSecond: Double?
+  public var framesPerSecond: Double? { rate.perSecond }
 
   @ObservationIgnored private let devices: any DeviceStreaming
   @ObservationIgnored private var session: SessionID?
-  @ObservationIgnored private var rate = FrameRate()
+  private var rate = FrameRate()
 
   public init(devices: some DeviceStreaming) {
     self.devices = devices
@@ -46,14 +46,12 @@ public final class DeviceMirrorModel {
       pixelSize = nil
     }
     phase = jpeg == nil ? .waiting : .live
-    framesPerSecond = nil
     rate = FrameRate()
     do {
       for try await frame in try await devices.frames(of: id, scale: scale) {
         jpeg = frame.jpeg
         pixelSize = CGSize(width: frame.size.width, height: frame.size.height)
         rate.record(frame.capturedAt)
-        framesPerSecond = rate.perSecond
         phase = .live
       }
       phase = Task.isCancelled ? .stopped : .ended

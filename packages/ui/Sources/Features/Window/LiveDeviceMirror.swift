@@ -32,11 +32,13 @@ struct LiveDeviceMirror<Accessory: View>: View {
 
   var body: some View {
     DeviceMirror(jpeg: model.jpeg, pixelSize: model.pixelSize, status: status) { accessory }
-      .task(id: StreamKey(session: session, isStreaming: !isSessionOver && !isPaused)) {
-        guard !isSessionOver, !isPaused else { return }
+      .task(id: StreamKey(session: session, isStreaming: isStreaming)) {
+        guard isStreaming else { return }
         await model.mirror(session, scale: scale)
       }
   }
+
+  private var isStreaming: Bool { !isSessionOver && !isPaused }
 
   private var status: DeviceMirrorStatus {
     if isSessionOver && model.jpeg == nil { return .ended }

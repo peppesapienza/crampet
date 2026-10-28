@@ -1,5 +1,5 @@
 import CrampetDevice
-import CrampetPrimitives
+import CrampetDeviceIOS
 
 extension Engine {
   /// The simulators a run can pick, for the app's device picker: those that can boot, whatever
@@ -7,13 +7,6 @@ extension Engine {
   ///
   /// - Throws: `DEVICE_NOT_FOUND` when there is none, with how to get one.
   public func simulators() async throws -> [DeviceInfo] {
-    let devices = try adapters.on(.ios).devices
-    let available = try await devices.list().filter(\.isAvailable)
-    guard !available.isEmpty else {
-      throw CrampetError(
-        code: .deviceNotFound, message: "No iOS simulator is available",
-        hint: "Create one in Xcode ▸ Window ▸ Devices and Simulators")
-    }
-    return available
+    try await adapters.on(.ios).devices.available()
   }
 }

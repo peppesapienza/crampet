@@ -57,7 +57,7 @@ struct RunsView: View {
         } label: {
           RunsRow(session: session)
         }
-        .buttonStyle(RunsRowButtonStyle())
+        .buttonStyle(TableRowButtonStyle())
         .accessibilityHint("Opens the run")
       }
     }
@@ -134,24 +134,6 @@ private struct ElapsedTime: View {
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { timeline in
       Text(Duration.seconds(max(0, timeline.date.timeIntervalSince(since)).rounded()).brief)
-    }
-  }
-}
-
-/// A row that raises on hover and press, as the prototype's table rows do.
-private struct RunsRowButtonStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    Row(configuration: configuration)
-  }
-
-  private struct Row: View {
-    let configuration: Configuration
-    @State private var isHovered = false
-
-    var body: some View {
-      configuration.label
-        .background(configuration.isPressed || isHovered ? Color.raised : .clear)
-        .onHover { isHovered = $0 }
     }
   }
 }

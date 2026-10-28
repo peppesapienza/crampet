@@ -1,4 +1,5 @@
 import CrampetDevice
+import CrampetPrimitives
 
 extension [DeviceInfo] {
   /// The available simulator a project pins (D49): the `model`, or by default the newest iPhone
@@ -19,6 +20,21 @@ extension [DeviceInfo] {
       return "Install an iOS runtime in Xcode › Settings › Components."
     }
     return "Available: " + names.sorted().joined(separator: ", ")
+  }
+}
+
+extension DeviceLifecycle {
+  /// The simulators that can boot, whatever their state.
+  ///
+  /// - Throws: `DEVICE_NOT_FOUND` when there's none, with how to get one.
+  public func available() async throws -> [DeviceInfo] {
+    let devices = try await list().filter(\.isAvailable)
+    guard !devices.isEmpty else {
+      throw CrampetError(
+        code: .deviceNotFound, message: "No iOS simulator is available",
+        hint: devices.availableHint)
+    }
+    return devices
   }
 }
 

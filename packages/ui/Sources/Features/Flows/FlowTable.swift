@@ -90,7 +90,7 @@ struct FlowTable: View {
         } label: {
           FlowRowView(row: row, columns: columns)
         }
-        .buttonStyle(FlowRowButtonStyle())
+        .buttonStyle(TableRowButtonStyle())
         .accessibilityHint("Opens the flow")
       }
     }
@@ -194,7 +194,7 @@ private struct FlowRowView: View {
 }
 
 /// A row that raises on hover and press, as the prototype's table rows do.
-private struct FlowRowButtonStyle: ButtonStyle {
+struct TableRowButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     Row(configuration: configuration)
   }
