@@ -1,0 +1,79 @@
+import CrampetPrimitives
+import Foundation
+
+/// The lock a session's writer holds while it can write the log (ADR-0016): an exclusive `flock`
+/// on `session.lock` that the kernel drops when the process dies, however it dies. A reader asks
+/// `probe` and learns whether a writer is still there; it never takes the lock for longer than the
+/// probe.
+///
+/// The descriptor is `O_CLOEXEC`, so the processes the session starts (`xcodebuild`, `simctl`) don't
+/// inherit the lock and keep it after the session's process is gone.
+public final class SessionLock {
+  public enum State: Sendable, Hashable {
+    /// A writer holds it: the session is alive.
+    case held
+    /// Nobody holds it. The writer takes it before the first line of the log and lets go after the
+    /// last, so a session that ends this way and has no terminal entry has lost its writer.
+    case free
+    /// There's no lock to ask: a session older than the lock, a copied folder, or a file system
+    /// without locks.
+    case unknown
+  }
+
+  private var descriptor: Int32?
+
+  /// Creates the lock file, and its folder if needed, and takes the lock.
+  ///
+  /// - Throws: `STORAGE_FAILED` when the file can't be created, or another process already holds it.
+  public init(at url: URL) throws {
+    let path = url.path(percentEncoded: false)
+    do {
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    } catch {
+      throw Self.failure("create the folder of", path, error.localizedDescription)
+    }
+    let descriptor = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+    guard descriptor >= 0 else { throw Self.failure("open", path, Self.reason) }
+    guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+      let reason = errno == EWOULDBLOCK ? "another process holds it" : Self.reason
+      close(descriptor)
+      throw Self.failure("lock", path, reason)
+    }
+    self.descriptor = descriptor
+  }
+
+  /// Lets go of the lock; dropping the lock does too. Does nothing once it has.
+  public func release() {
+    guard let descriptor else { return }
+    self.descriptor = nil
+    close(descriptor)
+  }
+
+  deinit {
+    release()
+  }
+
+  /// Whether a writer holds the lock at `url`.
+  public static func probe(at url: URL) -> State {
+    let descriptor = open(url.path(percentEncoded: false), O_RDONLY | O_CLOEXEC)
+    guard descriptor >= 0 else { return .unknown }
+    defer { close(descriptor) }
+    if flock(descriptor, LOCK_SH | LOCK_NB) == 0 {
+      flock(descriptor, LOCK_UN)
+      return .free
+    }
+    return errno == EWOULDBLOCK ? .held : .unknown
+  }
+
+  private static var reason: String { String(cString: strerror(errno)) }
+
+  private static func failure(_ action: String, _ path: String, _ reason: String) -> CrampetError {
+    CrampetError(code: .storageFailed, message: "Couldn't \(action) the session lock \(path): \(reason)")
+  }
+}
+
+extension SessionFolder {
+  /// The lock its writer holds while the session can write its log (`SessionLock`).
+  public var lock: URL { url.appending(path: "session.lock") }
+}

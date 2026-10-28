@@ -7,7 +7,8 @@ public enum RunOutcome: Sendable, Hashable {
   case passed
   /// A flow found the app not as it expects.
   case failed
-  /// The run or a flow couldn't go on (a build, the device, the driver), or the session didn't end.
+  /// The run or a flow couldn't go on (a build, the device, the driver), or the session didn't end
+  /// (its process died: `abandoned`).
   case error
   case cancelled
 

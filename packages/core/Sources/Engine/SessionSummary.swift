@@ -11,9 +11,10 @@ public struct SessionSummary: Sendable, Hashable, Identifiable {
 
   public let id: SessionID
   public let kind: Kind
+  /// `abandoned` when the index says it runs but its process is gone (ADR-0016).
   public let state: SessionState
   public let startedAt: Date
-  /// `nil` while it runs.
+  /// `nil` while it runs; for an `abandoned` session, when its log was last written to.
   public let endedAt: Date?
   public let run: RunID?
   /// The verdicts of the flows that have finished, in the order they ran.

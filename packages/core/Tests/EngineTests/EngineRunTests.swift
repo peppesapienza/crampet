@@ -312,7 +312,7 @@ extension EngineRunTests {
 }
 
 /// A driver whose screen never comes: a step waits until it's cancelled.
-private struct HangingDriver: ScreenOnlyDriver {
+struct HangingDriver: ScreenOnlyDriver {
   func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
     try await Task.sleep(for: .seconds(3600))
     throw CancellationError()
