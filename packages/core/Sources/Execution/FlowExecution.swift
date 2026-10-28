@@ -4,7 +4,8 @@ import CrampetPrimitives
 import Foundation
 
 /// One `Runner.run`: works through the steps, records their results and gathers the evidence of
-/// where it stopped. Used by one task at a time.
+/// where it stopped. Used by one task at a time. Its steps are in `FlowExecution+Steps.swift`,
+/// finding their elements in `+Finding` and setting up the app in `+App`.
 final class FlowExecution {
   struct Stop {
     let path: StepPath
@@ -18,10 +19,10 @@ final class FlowExecution {
     }
   }
 
-  private let runner: Runner
-  private let session: DeviceSession
+  let runner: Runner
+  let session: DeviceSession
   private let events: @Sendable (RunEvent) -> Void
-  private let clock = ContinuousClock()
+  let clock = ContinuousClock()
   /// For crash reports: only those written during this run count.
   private let startedAt = Date.now
   private(set) var steps: [StepResult] = []
@@ -29,19 +30,14 @@ final class FlowExecution {
   /// (boundary 7).
   private var secrets: [String: String] = [:]
 
-  /// How many known interruptions one step may answer before the prompt counts as in the way.
-  private static let maxInterruptions = 5
-
   init(runner: Runner, session: DeviceSession, events: @escaping @Sendable (RunEvent) -> Void) {
     self.runner = runner
     self.session = session
     self.events = events
   }
 
-  private var appID: String { runner.app.appID }
-  private var configuration: Runner.Configuration { runner.configuration }
-
-  // MARK: Flows
+  var appID: String { runner.app.appID }
+  var configuration: Runner.Configuration { runner.configuration }
 
   /// Runs `flow`, called from the step at `caller` (`.preconditions` for the top-level flow).
   /// Returns where it stopped, or `nil` when every step passed.
@@ -104,7 +100,7 @@ final class FlowExecution {
   }
 
   /// `template` with its variables replaced, remembering the secrets it used.
-  private func resolve(_ template: Template, _ variables: Variables) async throws -> String {
+  func resolve(_ template: Template, _ variables: Variables) async throws -> String {
     let secrets = try await variables.secrets(in: template)
     self.secrets.merge(secrets) { $1 }
     return try variables.resolve(template, secrets: secrets)
@@ -126,335 +122,6 @@ final class FlowExecution {
     events(.stepFinished(result))
   }
 
-  // MARK: Steps
-
-  private struct StepContext {
-    let path: StepPath
-    let variables: Variables
-    let matcher: SelectorMatcher
-    /// The flows on the way here, outermost first, for catching a flow that calls itself.
-    let callers: [FlowID]
-    let timeout: Duration
-  }
-
-  /// Does what `action` says. Returns where a called flow stopped, if it did.
-  private func perform(
-    _ action: Step.Action, _ context: StepContext, warnings: inout [StepResult.Warning]
-  ) async throws -> Stop? {
-    let (matcher, timeout) = (context.matcher, context.timeout)
-    switch action {
-    case .launchApp(let launch):
-      if launch.clearState { try await reinstall() }
-      try await self.launch(launch, variables: context.variables)
-    case .tapOn(let target):
-      let changed =
-        if let point = target.selector.point {
-          try await session.tap(at: point.onScreen(screen())).changed
-        } else {
-          try await act(on: target, matcher, timeout: timeout, warnings: &warnings) {
-            try await self.session.tap($0)
-          }
-        }
-      if !changed { warnings.append(.noEffect) }
-    case .inputText(let input):
-      let text = try await resolve(input.text, context.variables)
-      let replace = input.mode == .replace
-      let changed =
-        if let target = input.target {
-          try await act(on: target, matcher, timeout: timeout, warnings: &warnings) {
-            try await self.session.type(text, into: $0, replace: replace)
-          }
-        } else {
-          try await session.type(text, into: focusedField(), replace: replace).changed
-        }
-      if !changed { warnings.append(.noEffect) }
-    case .hideKeyboard:
-      try await session.hideKeyboard()
-    case .scrollUntilVisible(let scroll):
-      try await scrollUntilVisible(scroll, matcher, warnings: &warnings)
-    case .waitFor(let wait) where wait.state == .visible:
-      _ = try await find(
-        Step.Target(wait.selector), matcher, onScreen: true, timeout: timeout, warnings: &warnings)
-    case .waitFor(let wait):
-      try await waitUntilGone(wait.selector, matcher, timeout: timeout)
-    case .assertVisible(let selector):
-      _ = try await find(
-        Step.Target(selector), matcher, onScreen: true, timeout: timeout, warnings: &warnings)
-    case .assertNotVisible(let selector):
-      try await waitUntilGone(selector, matcher, timeout: timeout)
-    case .assertText(let assertion):
-      try await assertText(assertion, matcher, timeout: timeout)
-    case .handleAlert(let response):
-      try await session.handleAlert(DeviceAlert.Action(response), timeout: timeout)
-    case .runFlow(let call):
-      return try await runCalled(call, context)
-    }
-    return nil
-  }
-
-  /// Waits until `target` matches exactly one element (on screen, when `onScreen`; D27) that no
-  /// prompt covers, answering known interruptions meanwhile (D15). A prompt's elements still show in
-  /// the app's tree, so one covering the target counts as the target not being there yet. A fallback
-  /// match is recorded as drift. Returns the element and the screen it was found on.
-  private func find(
-    _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool = false,
-    timeout: Duration, warnings: inout [StepResult.Warning]
-  ) async throws -> (node: ElementNode, snapshot: Snapshot) {
-    let deadline = clock.now + timeout
-    var interruptions = 0
-    while true {
-      let remaining = max(deadline - clock.now, .zero)
-      let report = try await session.waitUntil(timeout: remaining) { snapshot in
-        let (match, _) = try matcher.match(target, in: snapshot)
-        return match.shown(onScreen: onScreen, in: snapshot).isOne || snapshot.showsPrompt
-      }
-      let (node, shown) = try locate(
-        target, matcher, onScreen: onScreen, in: report.snapshot, warnings: &warnings)
-      if let node { return (node, report.snapshot) }
-      if report.snapshot.showsPrompt, interruptions < Self.maxInterruptions {
-        interruptions += 1
-        try await answerInterruption(warnings: &warnings)
-        continue
-      }
-      throw shown.miss(target.selector, onScreen: onScreen, after: timeout)
-    }
-  }
-
-  /// The one element `target` shows in `snapshot` (on screen, when `onScreen`; D27), unless a
-  /// prompt covers it, with what it showed for the error when there's none. A fallback match is
-  /// recorded as drift.
-  private func locate(
-    _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool, in snapshot: Snapshot,
-    warnings: inout [StepResult.Warning]
-  ) throws -> (node: ElementNode?, shown: SelectorMatcher.Match) {
-    let (match, source) = try matcher.match(target, in: snapshot)
-    let shown = match.shown(onScreen: onScreen, in: snapshot)
-    guard case .one(let node) = shown, !snapshot.prompt(covers: node) else { return (nil, shown) }
-    if case .fallback(let index) = source, !warnings.contains(.selectorDrift(fallback: index)) {
-      warnings.append(.selectorDrift(fallback: index))
-    }
-    return (node, shown)
-  }
-
-  /// Finds `target` and does `action` on it within `timeout`, and returns whether the screen changed.
-  /// - When the driver refuses (the element moved, went or is covered since it was found), it finds
-  ///   the element again and retries.
-  /// - When a known interruption showed up during the action, it answers it (D15). If the screen is
-  ///   then as it was before, the prompt swallowed the action, so it's done again; an action that
-  ///   changed anything is never repeated.
-  private func act(
-    on target: Step.Target, _ matcher: SelectorMatcher, timeout: Duration,
-    warnings: inout [StepResult.Warning],
-    _ action: (ElementRef) async throws -> DeviceSession.ActionReport
-  ) async throws -> Bool {
-    let deadline = clock.now + timeout
-    while true {
-      let (node, before) = try await find(
-        target, matcher, timeout: max(deadline - clock.now, .zero), warnings: &warnings)
-      let report: DeviceSession.ActionReport
-      do {
-        report = try await action(node.ref)
-      } catch let error as CrampetError where error.code.isRefusal && clock.now < deadline {
-        continue
-      }
-      guard report.snapshot.showsPrompt, let after = try await answerIfKnown(warnings: &warnings)
-      else { return report.changed }
-      let unchanged = after.sameContent(as: before)
-      if unchanged, clock.now < deadline { continue }
-      return !unchanged
-    }
-  }
-
-  /// Answers the prompt showing when it's a known interruption; returns the screen after, or `nil`
-  /// when it didn't. Any other prompt is left alone: after an action it may well be the journey's
-  /// next screen.
-  private func answerIfKnown(warnings: inout [StepResult.Warning]) async throws -> Snapshot? {
-    guard !configuration.interruptions.isEmpty, let alert = try await session.alert() else {
-      return nil
-    }
-    return try await answer(alert, warnings: &warnings)
-  }
-
-  /// Answers the prompt showing when it's a known interruption; returns the screen after, or `nil`
-  /// when the prompt was gone already and the caller should look again.
-  ///
-  /// - Throws: `TARGET_NOT_FOUND` for any other prompt: it's in the way, and the runner never guesses
-  ///   an answer (D15).
-  @discardableResult
-  private func answerInterruption(warnings: inout [StepResult.Warning]) async throws -> Snapshot? {
-    guard let alert = try await session.alert() else { return nil }
-    guard let after = try await answer(alert, warnings: &warnings) else {
-      throw CrampetError(
-        code: .targetNotFound,
-        message: """
-          A prompt is in the way: \(alert.title.map { "\"\($0)\"" } ?? "untitled") \
-          with buttons \(alert.buttons.map { "\"\($0)\"" }.joined(separator: ", "))
-          """,
-        hint: "Answer it with a handleAlert step, or list it under interruptions in crampet.yaml")
-    }
-    return after
-  }
-
-  /// Answers `alert` when it's a known interruption, and records it; returns the screen after, or
-  /// `nil` when it isn't one.
-  private func answer(_ alert: DeviceAlert, warnings: inout [StepResult.Warning]) async throws
-    -> Snapshot?
-  {
-    guard let interruption = configuration.interruptions.first(where: { $0.matches(alert) }) else {
-      return nil
-    }
-    let report = try await session.handleAlert(.tapButton(interruption.press), timeout: .seconds(2))
-    warnings.append(.interruption(alert: alert, pressed: interruption.press))
-    return report.snapshot
-  }
-
-  /// Waits until no element matching `selector` is on screen (D27).
-  private func waitUntilGone(
-    _ selector: ElementSelector, _ matcher: SelectorMatcher, timeout: Duration
-  ) async throws {
-    let report = try await session.waitUntil(timeout: timeout) { snapshot in
-      try matcher.match(selector, in: snapshot).shown(onScreen: true, in: snapshot) == .none
-    }
-    guard report.held else {
-      throw CrampetError(
-        code: .assertionFailed, message: "\(selector) is still on screen after \(timeout)")
-    }
-  }
-
-  private func assertText(
-    _ assertion: Step.AssertText, _ matcher: SelectorMatcher, timeout: Duration
-  ) async throws {
-    let report = try await session.waitUntil(timeout: timeout) { snapshot in
-      let match = try matcher.match(assertion.selector, in: snapshot)
-      guard case .one(let node) = match.shown(onScreen: true, in: snapshot) else { return false }
-      return try matcher.accepts(node.shownText, assertion.expected)
-    }
-    guard !report.held else { return }
-    let match = try matcher.match(assertion.selector, in: report.snapshot)
-      .shown(onScreen: true, in: report.snapshot)
-    guard case .one(let node) = match else {
-      throw match.miss(assertion.selector, onScreen: true, after: timeout)
-    }
-    throw CrampetError(
-      code: .assertionFailed,
-      message: """
-        \(assertion.selector) shows \(node.shownText.map { "\"\($0)\"" } ?? "no text"), \
-        not \(assertion.expected) (after \(timeout))
-        """)
-  }
-
-  /// Scrolls until `scroll`'s target is on screen (D27), at most `maxScrolls` times; stops early
-  /// when a scroll moves nothing, as the content is at its end.
-  private func scrollUntilVisible(
-    _ scroll: Step.ScrollUntilVisible, _ matcher: SelectorMatcher,
-    warnings: inout [StepResult.Warning]
-  ) async throws {
-    var snapshot = try await session.observe()
-    var (scrolls, interruptions) = (0, 0)
-    while true {
-      let (node, shown) = try locate(
-        scroll.target, matcher, onScreen: true, in: snapshot, warnings: &warnings)
-      if node != nil { return }
-      if snapshot.showsPrompt, interruptions < Self.maxInterruptions {
-        interruptions += 1
-        snapshot =
-          if let after = try await answerInterruption(warnings: &warnings) {
-            after
-          } else {
-            try await session.observe()
-          }
-        continue
-      }
-      guard scrolls < scroll.maxScrolls else {
-        throw shown.miss(scroll.target.selector, onScreen: true, afterScrolls: scrolls)
-      }
-      let report = try await session.scroll(DeviceSession.ScrollDirection(scroll.direction))
-      scrolls += 1
-      guard report.changed else {
-        if case .ambiguous = shown {
-          throw shown.miss(scroll.target.selector, onScreen: true, afterScrolls: scrolls)
-        }
-        throw CrampetError(
-          code: .targetNotFound,
-          message: """
-            \(scroll.target.selector) isn't on screen, and scrolling \(scroll.direction) \
-            reached the end after \(scrolls) scroll\(scrolls == 1 ? "" : "s")
-            """)
-      }
-      snapshot = report.snapshot
-    }
-  }
-
-  private func runCalled(_ call: Step.RunFlow, _ context: StepContext) async throws -> Stop? {
-    guard !context.callers.contains(call.ref) else {
-      let chain = (context.callers + [call.ref]).map(\.rawValue).joined(separator: " → ")
-      throw CrampetError(code: .flowInvalid, message: "Flows call each other in a loop: \(chain)")
-    }
-    let flow = try await runner.flows.flow(call.ref)
-    let values = try call.vars.mapValues { try $0.resolved(context.variables.value) }
-    return try await run(
-      flow, at: context.path, variables: context.variables.overriding(values),
-      callers: context.callers)
-  }
-
-  // MARK: The app
-
-  /// Sets up the device as a flow needs: system prompts prevented or shown (D28), a fresh install
-  /// with `clearState`, permissions, then the launch (D25 for called flows). A flow that doesn't say
-  /// prevents the prompts at the top level and keeps its caller's choice when called.
-  private func prepare(
-    _ preconditions: Flow.Preconditions, variables: Variables, isTopLevel: Bool
-  ) async throws {
-    if let prompts = preconditions.systemPrompts ?? (isTopLevel ? .prevent : nil) {
-      try await runner.lifecycle.prepare(
-        runner.device, settings: DeviceSettings(preventsSystemPrompts: prompts == .prevent))
-    }
-    if preconditions.launchApp?.clearState == true { try await reinstall() }
-    for (permission, state) in preconditions.permissions.sorted(by: {
-      $0.key.rawValue < $1.key.rawValue
-    }) {
-      try await runner.lifecycle.setPermission(
-        permission, state, appID: appID, on: runner.device)
-    }
-    if let launch = preconditions.launchApp { try await self.launch(launch, variables: variables) }
-  }
-
-  /// Launches the app (relaunching it if it's running) and waits for it to be in the foreground.
-  private func launch(_ launch: AppLaunch, variables: Variables) async throws {
-    var arguments: [String] = []
-    for argument in launch.arguments { arguments.append(try await resolve(argument, variables)) }
-    var environment: [String: String] = [:]
-    for (name, value) in launch.environment {
-      environment[name] = try await resolve(value, variables)
-    }
-    try await runner.lifecycle.launch(
-      appID, on: runner.device, arguments: arguments, environment: environment)
-    try await session.waitUntilForeground(timeout: configuration.defaultTimeout)
-  }
-
-  private func reinstall() async throws {
-    try await runner.lifecycle.reinstall(appID, build: runner.app.build, on: runner.device)
-  }
-
-  private func screen() async throws -> Size {
-    if let latest = await session.latest {
-      latest.screen
-    } else {
-      try await session.observe().screen
-    }
-  }
-
-  /// The field that has keyboard focus, for `inputText` without a selector.
-  private func focusedField() async throws -> ElementRef {
-    let snapshot = try await session.observe()
-    guard let field = snapshot.root.preOrder.first(where: { $0.traits.contains(.focused) }) else {
-      throw CrampetError(
-        code: .notFocused, message: "No field has keyboard focus",
-        hint: "Give inputText a selector, or tap the field in an earlier step")
-    }
-    return field.ref
-  }
-
   /// `error` as a `CrampetError`; cancellation passes through.
   private func wrapped(_ error: any Error) throws -> CrampetError {
     if error is CancellationError { throw error }
@@ -463,12 +130,10 @@ final class FlowExecution {
   }
 }
 
-// MARK: - Helpers
-
 extension CrampetError.Code {
   /// The driver refused to act because the screen changed after the element was found
   /// (docs/05-device-layer.md §1.1, step 4): finding it again may succeed.
-  fileprivate var isRefusal: Bool {
+  var isRefusal: Bool {
     [.targetNotFound, .targetAmbiguous, .targetMoved, .targetNotHittable].contains(self)
   }
 
@@ -479,90 +144,5 @@ extension CrampetError.Code {
         .selectorNotFound, .ambiguousSelector, .appNotRunning, .notFocused, .keyboardNotReady,
         .alertNotFound, .timeout, .assertionFailed,
       ].contains(self)
-  }
-}
-
-extension SelectorMatcher.Match {
-  fileprivate var isOne: Bool {
-    if case .one = self { true } else { false }
-  }
-
-  /// The matches a user could see: on screen when `onScreen` (D27), otherwise all of them.
-  fileprivate func shown(onScreen: Bool, in snapshot: Snapshot) -> Self {
-    guard onScreen else { return self }
-    let screen = Rect(size: snapshot.screen)
-    return Self(nodes.filter { $0.frame.intersects(screen) })
-  }
-
-  /// Why a wait for exactly one match ended without one (D14).
-  fileprivate func miss(_ selector: ElementSelector, onScreen: Bool, after timeout: Duration)
-    -> CrampetError
-  {
-    miss(selector, onScreen: onScreen, when: "after \(timeout)")
-  }
-
-  fileprivate func miss(_ selector: ElementSelector, onScreen: Bool, afterScrolls scrolls: Int)
-    -> CrampetError
-  {
-    miss(selector, onScreen: onScreen, when: "after \(scrolls) scroll\(scrolls == 1 ? "" : "s")")
-  }
-
-  private func miss(_ selector: ElementSelector, onScreen: Bool, when: String) -> CrampetError {
-    let place = onScreen ? "on screen" : "in the app"
-    return if case .ambiguous(let nodes) = self {
-      CrampetError(
-        code: .ambiguousSelector,
-        message: "\(nodes.count) elements \(place) match \(selector) \(when)",
-        hint: "Add keys, a relation or an index to pick one")
-    } else {
-      CrampetError(code: .targetNotFound, message: "Nothing \(place) matches \(selector) \(when)")
-    }
-  }
-}
-
-extension Snapshot {
-  /// Whether a prompt is showing: a system one, or an alert or sheet in the app's tree. iOS 27
-  /// puts its "Save Password?" sheet in the app's tree, and the rest of the app leaves the tree
-  /// while it shows (measured 2026-10-12).
-  fileprivate var showsPrompt: Bool { !system.isEmpty || !appPrompts.isEmpty }
-
-  /// Whether a prompt is over `node`: any system prompt, or one in the app's tree that `node`
-  /// isn't part of.
-  fileprivate func prompt(covers node: ElementNode) -> Bool {
-    guard system.isEmpty else { return true }
-    let prompts = appPrompts
-    return !prompts.isEmpty && !prompts.contains { $0.preOrder.contains { $0.ref == node.ref } }
-  }
-
-  private var appPrompts: [ElementNode] {
-    root.preOrder.filter { [.alert, .sheet].contains($0.role) }
-  }
-}
-
-extension Point {
-  /// A `point` selector's normalised position (0…1) on a screen of `size`, in points.
-  fileprivate func onScreen(_ size: Size) -> Point {
-    Point(x: x * size.width, y: y * size.height)
-  }
-}
-
-extension DeviceAlert.Action {
-  fileprivate init(_ response: Step.AlertResponse) {
-    switch response {
-    case .accept: self = .accept
-    case .dismiss: self = .dismiss
-    case .tap(let label): self = .tapButton(label)
-    }
-  }
-}
-
-extension DeviceSession.ScrollDirection {
-  fileprivate init(_ direction: Step.ScrollUntilVisible.Direction) {
-    switch direction {
-    case .up: self = .up
-    case .down: self = .down
-    case .left: self = .left
-    case .right: self = .right
-    }
   }
 }
