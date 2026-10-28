@@ -36,7 +36,7 @@ public struct PlannerAgent: Planner {
       outputSchema: try AgentRole.planner.outputSchema(),
       maxBudgetUSD: maxBudgetUSD,
       workingDirectory: scratchDirectory.appending(path: "planner", directoryHint: .isDirectory))
-    let result = try await backend.run(turn, onEvent: { _ in })
+    let result = try await backend.run(turn)
     // A cancelled turn still reports a result, which isn't an answer.
     try Task.checkCancellation()
     return try Answer(decoding: result.structuredAnswer()).plan(for: request)

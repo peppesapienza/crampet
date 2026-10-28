@@ -3,10 +3,11 @@
 /// instead of the CLI so tests can replace it.
 public protocol AgentBackend: Sendable {
   /// - Returns: The turn's result, failed turns included (`ClaudeCodeResult.isError`).
-  func run(
-    _ turn: ClaudeCodeCLI.Turn,
-    onEvent: @escaping @Sendable (ClaudeCodeEvent) async -> Void
-  ) async throws -> ClaudeCodeResult
+  func run(_ turn: ClaudeCodeCLI.Turn) async throws -> ClaudeCodeResult
 }
 
-extension ClaudeCodeCLI: AgentBackend {}
+extension ClaudeCodeCLI: AgentBackend {
+  public func run(_ turn: Turn) async throws -> ClaudeCodeResult {
+    try await run(turn, onEvent: { _ in })
+  }
+}

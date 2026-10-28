@@ -314,10 +314,7 @@ private final class FakeBackend: AgentBackend {
 
   var turns: [ClaudeCodeCLI.Turn] { recorded.withLock { $0 } }
 
-  func run(
-    _ turn: ClaudeCodeCLI.Turn,
-    onEvent: @escaping @Sendable (ClaudeCodeEvent) async -> Void
-  ) async throws -> ClaudeCodeResult {
+  func run(_ turn: ClaudeCodeCLI.Turn) async throws -> ClaudeCodeResult {
     recorded.withLock { $0.append(turn) }
     return try outcome.get()
   }

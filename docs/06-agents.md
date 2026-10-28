@@ -161,7 +161,7 @@ login, config directory and key, and the names are generalised then, with an ADR
 key. Crampet never offers its own Claude sign-in or stores Claude tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
 
-`AgentBackend` is the smallest seam the roles need: `run(_ turn: ClaudeCodeCLI.Turn, onEvent:)` returning a
+`AgentBackend` is the smallest seam the roles need: `run(_ turn: ClaudeCodeCLI.Turn)` returning a
 `ClaudeCodeResult`, which `ClaudeCodeCLI` conforms to and tests replace. It still speaks Claude Code's `Turn` and
 result (ADR-0007 has one backend); it is generalised, with an ADR, with a second backend, together with the sign-in.
 It keeps the door open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a
