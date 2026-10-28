@@ -74,6 +74,15 @@ extension DeviceTools {
   /// How long `handle_alert` waits for a prompt: one that a tap just caused can take a moment.
   private static let alertWait: Duration = .seconds(3)
 
+  /// How long `long_press` holds in milliseconds: `standard` unless told otherwise, within `range`.
+  private static let holdMs = (standard: 1000, range: 300...5000)
+
+  /// How long `wait_for` waits in milliseconds: `standard` unless told otherwise, within `range`.
+  private static let waitMs = (standard: 5000, range: 0...30_000)
+
+  /// How long `relaunch` waits for the app to be in the foreground again.
+  private static let relaunchWait: Duration = .seconds(10)
+
   /// The tools that move around the app and look at it beyond `observe`; `relaunch` only when the
   /// host can launch the app.
   func navigationTools() throws -> [AgentTool] {
@@ -95,15 +104,20 @@ extension DeviceTools {
       try AgentTool(
         name: "long_press",
         description: """
-          Presses an element by its ref from the most recent screen and holds it (default 1000 \
-          ms), e.g. to open a context menu. Returns the screen once it settles.
+          Presses an element by its ref from the most recent screen and holds it (default \
+          \(Self.holdMs.standard) ms), e.g. to open a context menu. Returns the screen once it \
+          settles.
           """,
         inputSchema: Self.refSchema(
-          extra: #","duration_ms":{"type":"integer","minimum":300,"maximum":5000}"#),
+          extra: """
+            ,"duration_ms":{"type":"integer","minimum":\(Self.holdMs.range.lowerBound),\
+            "maximum":\(Self.holdMs.range.upperBound)}
+            """),
         arguments: LongPress.self
       ) { arguments in
         let ref = ElementRef(rawValue: arguments.ref)
-        let held = try Self.duration(arguments.durationMs ?? 1000, in: 300...5000)
+        let held = try Self.duration(
+          arguments.durationMs ?? Self.holdMs.standard, in: Self.holdMs.range)
         return .text(
           "Long-pressed \(ref). " + Self.describe(try await session.longPress(ref, for: held)))
       },
@@ -166,19 +180,19 @@ extension DeviceTools {
         description: """
           Waits until the on-screen `text` (a label or text exactly as `observe` shows it) or the \
           element `ref` is `visible` (the default) or `gone`, for up to `timeout_ms` (default \
-          5000). Returns the screen either way; says so when the wait timed out. `text` is the \
-          sturdier of the two for `gone`.
+          \(Self.waitMs.standard)). Returns the screen either way; says so when the wait timed out. \
+          `text` is the sturdier of the two for `gone`.
           """,
         inputSchema: """
           {"type":"object","properties":{"text":{"type":"string","minLength":1},\
           "ref":\(Self.refProperty),"state":{"type":"string","enum":["visible","gone"]},\
-          "timeout_ms":{"type":"integer","minimum":0,"maximum":30000}},\
-          "additionalProperties":false}
+          "timeout_ms":{"type":"integer","minimum":\(Self.waitMs.range.lowerBound),\
+          "maximum":\(Self.waitMs.range.upperBound)}},"additionalProperties":false}
           """,
         arguments: WaitFor.self
       ) { arguments in
-        let timeoutMs = arguments.timeoutMs ?? 5000
-        let timeout = try Self.duration(timeoutMs, in: 0...30_000)
+        let timeoutMs = arguments.timeoutMs ?? Self.waitMs.standard
+        let timeout = try Self.duration(timeoutMs, in: Self.waitMs.range)
         let (subject, isShown) = try arguments.condition()
         let gone = arguments.state == .gone
         let (now, other) = gone ? ("gone", "visible") : ("visible", "not visible")
@@ -211,15 +225,14 @@ extension DeviceTools {
     ) { arguments in
       let clearState = arguments.clearState ?? false
       try await relauncher.relaunch(clearState: clearState)
-      try await session.waitUntilForeground(timeout: .seconds(10))
+      try await session.waitUntilForeground(timeout: Self.relaunchWait)
       let screen = try await session.observe().agentView().description
       return .text(
         "Relaunched\(clearState ? " with a clean state" : ""). The screen is:\n\(screen)")
     }
   }
 
-  private static let noArguments =
-    #"{"type":"object","properties":{},"additionalProperties":false}"#
+  static let noArguments = #"{"type":"object","properties":{},"additionalProperties":false}"#
 
   private static let gestureSchema = """
     {"type":"object","properties":{"direction":{"type":"string",\
@@ -251,7 +264,7 @@ extension DeviceTools.WaitFor {
       return ("\"\(text)\"", { $0.shows(text: text) })
     case (nil, let ref?):
       let ref = ElementRef(rawValue: ref)
-      return ("\(ref)", { $0.element(ref) != nil })
+      return ("\(ref)", { $0.shows(ref) })
     default:
       throw CrampetError(
         code: .invalidArguments, message: "Pass exactly one of `text` and `ref`",

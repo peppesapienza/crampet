@@ -42,6 +42,10 @@ extension ElementNode {
     if raw.isSelected { traits.insert(.selected) }
     if raw.hasFocus { traits.insert(.focused) }
     if [.list, .scrollView, .webView].contains(role) { traits.insert(.scrollable) }
+    // UIKit and SwiftUI name the bar's back button `BackButton`; its Cancel and Done have other ids.
+    if role == .button, enclosing?.role == .navigationBar, raw.identifier == "BackButton" {
+      traits.insert(.goesBack)
+    }
 
     let ref = numbering.next()
     let childEnclosing = role == .container ? enclosing : Enclosing(role: role, frame: raw.frame)

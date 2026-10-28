@@ -32,6 +32,9 @@ extension ElementNode {
     public static let selected = Traits(rawValue: 1 << 1)
     public static let focused = Traits(rawValue: 1 << 2)
     public static let scrollable = Traits(rawValue: 1 << 3)
+    /// The navigation bar's control that goes back one screen. A platform tags it; its other
+    /// buttons (Cancel, Done) don't go back.
+    public static let goesBack = Traits(rawValue: 1 << 4)
   }
 }
 

@@ -1,5 +1,6 @@
 import CrampetDevice
 import CrampetPrimitives
+import CrampetProcesses
 import Foundation
 import MCP
 import Synchronization
@@ -21,13 +22,17 @@ extension E2E {
     func navigationToolsDriveTheFixture() async throws {
       try await E2E.withFixture(arguments: Self.signedIn, reinstall: true) { client, device in
         let session = DeviceSession(appID: E2E.appID, driver: XCUITestUIDriver(client: client))
-        let relauncher = Relauncher(device: device, arguments: Self.signedIn)
+        let relauncher = LifecycleRelauncher(
+          lifecycle: SimctlLifecycle(), device: device, appID: E2E.appID,
+          build: try await E2E.fixtureApp(runner: ProcessRunner()), arguments: Self.signedIn)
         let agent = try Agent(DeviceTools(session: session, relauncher: relauncher).tools())
 
         let home = try await agent.call("observe")
         #expect(home.text.contains("home.greeting"))
 
-        let picture = try #require(try await agent.call("screenshot").image)
+        let shot = try await agent.call("screenshot")
+        #expect(!shot.isError, "\(shot.text)")
+        let picture = try #require(shot.image)
         #expect(picture.mimeType == "image/jpeg" && picture.data.starts(with: [0xFF, 0xD8]))
 
         // A permission prompt over the app: answered with handle_alert, not a ref.
@@ -70,6 +75,12 @@ extension E2E {
         let relaunched = try await agent.call("relaunch", ["clear_state": false])
         #expect(relaunched.text.hasPrefix("Relaunched."))
         #expect(relaunched.text.contains("home.greeting"))
+
+        // Reinstalled from the build, it still opens on Home, with nothing left of the visit.
+        try await agent.tap("Settings")
+        let reset = try await agent.call("relaunch", ["clear_state": true])
+        #expect(reset.text.hasPrefix("Relaunched with a clean state."))
+        #expect(reset.text.contains("home.greeting"))
       }
     }
   }
@@ -105,17 +116,5 @@ private final class Agent: Sendable {
         $0.contains("\"\(name)\"") || $0.contains("id=\(name)")
       }, "no \(name) on the last screen")
     return .string(String(try #require(line.split(separator: " ").first { $0.hasPrefix("e") })))
-  }
-}
-
-/// Launches the fixture again with `arguments`. Its state is kept whatever `clearState` says: the
-/// smoke test only relaunches without.
-private struct Relauncher: AppRelauncher {
-  let device: DeviceID
-  let arguments: [String]
-
-  func relaunch(clearState: Bool) async throws {
-    try await SimctlLifecycle().launch(
-      E2E.appID, on: device, arguments: arguments, environment: [:])
   }
 }

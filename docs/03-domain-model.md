@@ -230,7 +230,7 @@ struct ElementNode {                // produced by the platform adapter's normal
   let value: String?
   let placeholder: String?
   let frame: Rect                   // Primitives geometry: points, screen coordinates
-  let traits: ElementNode.Traits                // enabled, selected, focused, scrollable (hittable is decided by the driver at action time; on/off is `value`)
+  let traits: ElementNode.Traits                // enabled, selected, focused, scrollable, goesBack: the navigation bar's back button (hittable is decided by the driver at action time; on/off is `value`)
   let children: [ElementNode]
 }
 

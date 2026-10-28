@@ -4,10 +4,10 @@ import Foundation
 import Synchronization
 
 /// The device tools an agent drives an app with (docs/06-agents.md §2), on one `DeviceSession`:
-/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`, and
-/// the navigation tools of `DeviceTools+Navigation`. Actions return the screen they settled
-/// on, with fresh refs, so the agent needn't `observe` after each one; refusals (a stale ref,
-/// `TARGET_NOT_FOUND`…) come back as error results the agent can recover from.
+/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`, and the navigation tools of
+/// `DeviceTools+Navigation`. Actions return the screen they settled on, with fresh refs, so the
+/// agent needn't `observe` after each one; refusals (a stale ref, `TARGET_NOT_FOUND`…) come back as
+/// error results the agent can recover from.
 public final class DeviceTools: Sendable {
   public let session: DeviceSession
   private let summary = Mutex<String?>(nil)
@@ -40,7 +40,7 @@ public final class DeviceTools: Sendable {
           Returns the current screen: one line per element, with a ref (e12) to act on. Actions \
           already return the new screen, so call this only to look again.
           """,
-        inputSchema: #"{"type":"object","properties":{},"additionalProperties":false}"#,
+        inputSchema: Self.noArguments,
         arguments: Empty.self
       ) { _ in
         .text(try await session.observe().agentView().description)
@@ -72,7 +72,7 @@ public final class DeviceTools: Sendable {
       try AgentTool(
         name: "hide_keyboard",
         description: "Hides the on-screen keyboard. Returns the screen once it settles.",
-        inputSchema: #"{"type":"object","properties":{},"additionalProperties":false}"#,
+        inputSchema: Self.noArguments,
         arguments: Empty.self
       ) { _ in
         .text("Hid the keyboard. " + Self.describe(try await session.hideKeyboard()))

@@ -52,12 +52,12 @@ isn't a change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-a
 | `fill({ ref, text })` | Replace the field's text (focuses it itself); returns the settled screen |
 | `fill_secret({ ref, name })` | The value is resolved in the tool layer; the model never sees it |
 | `scroll({ direction, ref? })` | Brings content `direction` of what's shown into view (`down` reveals what's below), through the middle of the largest scroll view or of `ref`. "Nothing visible changed" means the content ended |
-| `swipe({ direction, ref? })` | The same gesture in the finger's direction (`left` over a row reveals its actions, `down` dismisses a sheet) |
-| `back()` | Taps the navigation bar's back button (iOS: identifier `BackButton`); an error when the screen has none, as iOS has no hardware back |
+| `swipe({ direction, ref? })` | The same gesture in the finger's direction (`left` over a row reveals its actions, `down` dismisses a sheet), through the middle of `ref` or, without one, of the screen: not of a scroll view, which would scroll |
+| `back()` | Taps the navigation bar's back button (the element the platform's normaliser tags `goesBack`; iOS: identifier `BackButton`); an error when the screen has none, as iOS has no hardware back |
 | `hide_keyboard()` | Returns the settled screen |
 | `handle_alert({ action, label? })` | `action` is `accept`, `dismiss` or `tap_button` (with `label`); waits ~3 s for a system prompt or an alert of the app |
 | `wait_for({ text\|ref, state?, timeout_ms? })` | Exactly one of `text` (a label, text or value exactly as shown, on screen) and `ref`; `state` is `visible` (default) or `gone`; up to 30 s, default 5 s. Returns the screen, and says when it timed out |
-| `relaunch({ clear_state? })` | Quits and starts the app again (reinstalled first with `clear_state`) and returns its first screen. Only listed when the host gives `DeviceTools` an `AppRelauncher` |
+| `relaunch({ clear_state? })` | Quits and starts the app again (reinstalled first with `clear_state`) and returns its first screen. Only listed when the host gives `DeviceTools` an `AppRelauncher`; `LifecycleRelauncher` is one on a `DeviceLifecycle` (reinstall, then launch with the run's arguments) |
 | `mark_step({ intent })` | Declares a step boundary (drives synthesis and the UI checklist) |
 | `ask_user({ question })` | Records the question, **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
 | `finish({ summary, proposed_assertions })` | Ends exploration → `AwaitingReview` |

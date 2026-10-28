@@ -191,26 +191,37 @@ public actor DeviceSession {
     -> ActionReport
   {
     try await inTurn {
-      let before = try await self.current()
-      let screen = Rect(size: before.screen)
-      let frame = try container.map { try self.element($0).frame } ?? before.scrollArea(direction)
-      guard let area = frame.intersection(screen) else {
-        throw CrampetError(
-          code: .invalidArguments, message: "\(container?.description ?? "It") is off screen",
-          hint: "Scroll its parent first")
-      }
-      let (start, end) = area.swipe(direction)
-      try await self.driver.swipe(from: start, to: end, duration: Self.swipeDuration)
-      return try await self.settle(after: before, outcome: nil)
+      try await self.drag(direction, in: container) { $0.scrollArea(direction) }
     }
   }
 
   /// Swipes the way the finger moves, so `up` is a scroll `down`: the same gesture as `scroll`, for
-  /// dismissing a sheet or revealing a row's actions rather than reading on.
+  /// dismissing a sheet or revealing a row's actions rather than reading on. Through the middle of
+  /// `container`, by default of the screen: not of a scroll view, which would scroll instead.
   public func swipe(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws
     -> ActionReport
   {
-    try await scroll(direction.opposite, in: container)
+    try await inTurn {
+      try await self.drag(direction.opposite, in: container) { Rect(size: $0.screen) }
+    }
+  }
+
+  /// One swipe through the middle of `container`, else of `area` on the latest screen, that brings
+  /// in content `direction` of what's shown; then settles.
+  private func drag(
+    _ direction: ScrollDirection, in container: ElementRef?, defaultArea area: (Snapshot) -> Rect
+  ) async throws -> ActionReport {
+    let before = try await current()
+    let screen = Rect(size: before.screen)
+    let frame = try container.map { try element($0).frame } ?? area(before)
+    guard let area = frame.intersection(screen) else {
+      throw CrampetError(
+        code: .invalidArguments, message: "\(container?.description ?? "It") is off screen",
+        hint: "Scroll its parent first")
+    }
+    let (start, end) = area.swipe(direction)
+    try await driver.swipe(from: start, to: end, duration: Self.swipeDuration)
+    return try await settle(after: before, outcome: nil)
   }
 
   /// Goes back one screen: taps the navigation bar's back button of the latest screen, else presses
@@ -221,15 +232,9 @@ public actor DeviceSession {
   public func back() async throws -> ActionReport {
     try await inTurn {
       let before = try await self.current()
-      var outcome: ActionOutcome?
-      if let button = before.backButton, let query = before.query(for: button) {
-        outcome = try await self.driver.act(
-          .tap, on: .element(query, expectedFrame: button.frame), in: self.appID,
-          timeout: self.actionTimeout)
-      } else {
-        try await self.pressHardwareBack()
-      }
-      return try await self.settle(after: before, outcome: outcome, ignoringLayout: true)
+      if let button = before.backButton { return try await self.act(.tap, on: button.ref) }
+      try await self.pressHardwareBack()
+      return try await self.settle(after: before, outcome: nil, ignoringLayout: true)
     }
   }
 
