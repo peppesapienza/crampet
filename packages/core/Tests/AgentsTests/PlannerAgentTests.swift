@@ -57,9 +57,9 @@ struct PlannerAgentTests {
       return
     }
     #expect(prompt == (try AgentRole.planner.systemPrompt()))
-    // The scratch directory is the turn's own and is gone afterwards.
-    #expect(turn.workingDirectory.deletingLastPathComponent() == scratch)
-    #expect(!FileManager.default.fileExists(atPath: turn.workingDirectory.path))
+    // Always the same directory, so Claude Code's transcripts land in one folder.
+    #expect(
+      turn.workingDirectory == scratch.appending(path: "planner", directoryHint: .isDirectory))
   }
 
   @Test func theSchemaIsJSONAndNamesEveryPart() throws {
@@ -98,6 +98,50 @@ struct PlannerAgentTests {
     #expect(prompt.contains("<feedback>\nAlso check the version\n</feedback>"))
   }
 
+  @Test func aRevisionKeepsTheAnswersAlreadyGiven() async throws {
+    let previous = try Plan(
+      intents: ["Open Settings"],
+      openQuestions: [
+        .init("Which account?", answer: "The admin"), .init("Which language?"),
+      ])
+    // The model leaves "Which account?" out, as asked, and asks something new.
+    let backend = FakeBackend.answering(
+      #"{"intents":["Open Settings"],"reusedFlows":[],"vars":[],"secrets":[],"openQuestions":["Which region?"]}"#
+    )
+    let request = PlanRequest(
+      intent: "Open Settings", flows: Self.flows, revision: .init(plan: previous, feedback: "Go"))
+
+    let plan = try await planner(backend).plan(request)
+
+    #expect(
+      plan.openQuestions == [.init("Which account?", answer: "The admin"), .init("Which region?")])
+  }
+
+  @Test func aQuestionAskedAgainStaysAnswered() async throws {
+    let previous = try Plan(
+      intents: ["Open Settings"], openQuestions: [.init("Which account?", answer: "The admin")])
+    let backend = FakeBackend.answering(
+      #"{"intents":["Open Settings"],"reusedFlows":[],"vars":[],"secrets":[],"openQuestions":[" Which account? "]}"#
+    )
+    let request = PlanRequest(
+      intent: "Open Settings", flows: Self.flows, revision: .init(plan: previous, feedback: "Go"))
+
+    let plan = try await planner(backend).plan(request)
+
+    #expect(plan.openQuestions == [.init("Which account?", answer: "The admin")])
+    #expect(plan.unansweredQuestions.isEmpty)
+  }
+
+  @Test func emptyListsReadAsNone() async throws {
+    let backend = FakeBackend.answering(
+      #"{"intents":["Go"],"reusedFlows":[],"vars":[],"secrets":[],"openQuestions":[]}"#)
+    _ = try await planner(backend).plan(PlanRequest(intent: "Go", flows: []))
+    let prompt = try #require(backend.turns.first?.prompt)
+    for tag in ["flows", "vars", "secrets"] {
+      #expect(prompt.contains("<\(tag)>\n(none)\n</\(tag)>"))
+    }
+  }
+
   // MARK: - Answers it refuses
 
   func failure(of backend: some AgentBackend) async -> CrampetError? {
@@ -113,45 +157,63 @@ struct PlannerAgentTests {
   @Test func refusesAPlanWithoutSteps() async {
     let error = await refusal(
       #"{"intents":[],"reusedFlows":[],"vars":[],"secrets":[],"openQuestions":[]}"#)
-    #expect(error?.code == .invalidArguments)
+    #expect(error?.code == .agentOutputInvalid)
   }
 
   @Test func refusesABlankStep() async {
     let error = await refusal(
       #"{"intents":["  "],"reusedFlows":[],"vars":[],"secrets":[],"openQuestions":[]}"#)
-    #expect(error?.code == .invalidArguments)
+    #expect(error?.code == .agentOutputInvalid)
   }
 
   @Test func refusesAFlowTheProjectLacks() async {
     let error = await refusal(
       #"{"intents":["Go"],"reusedFlows":["auth.login"],"vars":[],"secrets":[],"openQuestions":[]}"#
     )
-    #expect(error?.code == .invalidArguments)
+    #expect(error?.code == .agentOutputInvalid)
     #expect(error?.message.contains("auth.login") == true)
   }
 
-  @Test func refusesAValueWhereANameBelongs() async {
+  @Test func refusesASecretTheProjectLacks() async {
     let error = await refusal(
-      #"{"intents":["Go"],"reusedFlows":[],"vars":[],"secrets":["hunter 2"],"openQuestions":[]}"#)
-    #expect(error?.code == .invalidArguments)
-    #expect(error?.message.contains("hunter 2") == true)
+      #"{"intents":["Go"],"reusedFlows":[],"vars":[],"secrets":["ADMIN_TOKEN"],"openQuestions":[]}"#
+    )
+    #expect(error?.code == .agentOutputInvalid)
+    #expect(error?.message.contains("ADMIN_TOKEN") == true)
+  }
+
+  @Test func refusesAVariableTheProjectLacks() async {
+    // Declared, but as a secret.
+    let error = await refusal(
+      #"{"intents":["Go"],"reusedFlows":[],"vars":["TEST_USER_PASSWORD"],"secrets":[],"openQuestions":[]}"#
+    )
+    #expect(error?.code == .agentOutputInvalid)
+    #expect(error?.message.contains("TEST_USER_PASSWORD") == true)
+  }
+
+  @Test func acceptsTheNamesTheProjectDeclares() async throws {
+    let backend = FakeBackend.answering(
+      #"{"intents":["Go"],"reusedFlows":[],"vars":["TEST_USER_EMAIL"],"secrets":["TEST_USER_PASSWORD"],"openQuestions":[]}"#
+    )
+    let plan = try await planner(backend).plan(Self.request)
+    #expect(plan.vars == ["TEST_USER_EMAIL"] && plan.secrets == ["TEST_USER_PASSWORD"])
   }
 
   @Test func refusesAnAnswerMissingAPart() async {
     let error = await refusal(#"{"intents":["Go"]}"#)
-    #expect(error?.code == .invalidArguments)
+    #expect(error?.code == .agentOutputInvalid)
   }
 
   @Test func refusesAnAnswerThatIsNotJSON() async {
     let backend = FakeBackend(result: .make(structuredOutput: Data("a plan".utf8)))
     let error = await failure(of: backend)
-    #expect(error?.code == .invalidArguments)
+    #expect(error?.code == .agentOutputInvalid)
   }
 
   @Test func refusesATurnWithoutStructuredOutput() async {
     let backend = FakeBackend(result: .make(text: "Here is a plan: …"))
     let error = await failure(of: backend)
-    #expect(error?.code == .invalidArguments)
+    #expect(error?.code == .agentOutputInvalid)
   }
 
   // MARK: - Failures from below

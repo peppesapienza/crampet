@@ -73,6 +73,18 @@ public struct Plan: Hashable, Sendable {
     }
   }
 
+  /// A plan may use only what the project has: its flows and the variable and secret names its
+  /// environments declare.
+  public func check(against request: PlanRequest) throws {
+    try checkReused(in: Set(request.flows.map(\.id)))
+    if let name = vars.first(where: { !request.vars.contains($0) }) {
+      throw CrampetError.invalid("The plan uses the variable `\(name)`, which the project lacks")
+    }
+    if let name = secrets.first(where: { !request.secrets.contains($0) }) {
+      throw CrampetError.invalid("The plan uses the secret `\(name)`, which the project lacks")
+    }
+  }
+
   /// A plan may reuse only the project's flows.
   func checkReused(in flows: Set<FlowID>) throws {
     if let unknown = reusedFlows.first(where: { !flows.contains($0) }) {

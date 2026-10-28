@@ -62,6 +62,25 @@ struct PlanTests {
     try AuthoringSessionTests.expectRefused(.editPlan(unknown), in: .awaitingPlanReview)
   }
 
+  @Test func usesOnlyWhatTheRequestHas() throws {
+    let request = PlanRequest(
+      intent: "Sign in", flows: [], vars: ["EMAIL"], secrets: ["PASSWORD"])
+
+    try Plan(intents: ["Go"], vars: ["EMAIL"], secrets: ["PASSWORD"]).check(against: request)
+    let variable = #expect(throws: CrampetError.self) {
+      try Plan(intents: ["Go"], vars: ["PASSWORD"]).check(against: request)
+    }
+    #expect(variable?.message == "The plan uses the variable `PASSWORD`, which the project lacks")
+    let secret = #expect(throws: CrampetError.self) {
+      try Plan(intents: ["Go"], secrets: ["EMAIL"]).check(against: request)
+    }
+    #expect(secret?.message == "The plan uses the secret `EMAIL`, which the project lacks")
+    let flow = #expect(throws: CrampetError.self) {
+      try Plan(intents: ["Go"], reusedFlows: ["auth.sso"]).check(against: request)
+    }
+    #expect(flow?.message == "The plan reuses `auth.sso`, which the project lacks")
+  }
+
   @Test func keepsThePlanWhileRevisingIt() throws {
     var session = try AuthoringSessionTests.session(in: .awaitingPlanReview)
     _ = try session.handle(.revisePlan(feedback: "Skip the login"))

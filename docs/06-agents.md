@@ -26,13 +26,15 @@ behind the `AgentBackend` protocol. See [ADR-0007](adr/0007-claude-code-agent-ba
 `PlannerAgent` (`Sources/Agents/Roles`, #28) implements the Authoring `Planner` port over an `AgentBackend`: one
 structured turn on the role's model with no tools (`--tools ""`, no MCP server), `AgentRole.planner`'s prompt
 (`Prompts/planner.md`) and schema (`Prompts/planner.schema.json`: `intents`, `reusedFlows`, `vars`, `secrets`,
-`openQuestions`, all required). It runs in a throwaway empty directory under the scratch directory it's given.
+`openQuestions`, all required). It runs in one fixed empty directory under the scratch directory it's given, so Claude Code's transcripts of its
+calls land in one folder.
 - **Input** (`PlanRequest.prompt`): the intent, the project's flows (`id: name — intent`), the `${vars}` and
   `${secrets}` names its environments declare, and in a revision the previous plan, with its answers, and the person's
   feedback. The person's and the project's text is in tags and the prompt calls it data.
-- **Output** is refused with `INVALID_ARGS` (Authoring's code for a plan it refuses) when it's missing, isn't the
-  schema, breaks `Plan`'s invariants, reuses a flow the request lacks, or names a var or secret that isn't an
-  identifier (a value where a name belongs). Nothing retries: the caller decides.
+- **Output** is refused with `AGENT_OUTPUT_INVALID` when it's missing, isn't the schema, breaks `Plan`'s invariants,
+  or uses a flow, var or secret the request lacks (`Plan.check(against:)`, so a value can't pass for a name). Nothing
+  retries: the caller decides. In a revision, the questions the person already answered stay in the plan with their
+  answers, whether or not the model asks them again.
 - **Failures** from the turn: `is_error` is `AGENT_BACKEND_UNAVAILABLE` with Claude Code's message (a bad key);
   `error_max_budget_usd` and `error_max_turns` are `BUDGET_EXCEEDED` (a budget exists only if `maxBudgetUSD` is
   given, D38); cancelling throws `CancellationError`, even though `ClaudeCodeCLI.run` returns the cancelled turn's

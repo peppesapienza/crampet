@@ -1,7 +1,6 @@
 import CrampetAuthoring
 import CrampetFlows
 import CrampetPrimitives
-import CrampetProjects
 import Foundation
 
 /// The Planner role on an agent backend: one structured turn, no tools (docs/06-agents.md §1).
@@ -12,7 +11,8 @@ public struct PlannerAgent: Planner {
   let maxBudgetUSD: Double?
 
   /// - Parameters:
-  ///   - scratchDirectory: Where each call makes its empty working directory, removed afterwards.
+  ///   - scratchDirectory: Holds the Planner's working directory, always the same one so Claude
+  ///     Code's transcripts of its calls land in one folder instead of one per call.
   ///   - maxBudgetUSD: Claude Code's spending cap for the call; a single-call role has no budget
   ///     of its own (D38), so none by default.
   public init(
@@ -26,19 +26,16 @@ public struct PlannerAgent: Planner {
   }
 
   /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when the turn fails (a bad key, no `claude`),
-  ///   `BUDGET_EXCEEDED` when Claude Code's caps stop it, `INVALID_ARGS` when the answer isn't a
+  ///   `BUDGET_EXCEEDED` when Claude Code's caps stop it, `AGENT_OUTPUT_INVALID` when the answer isn't a
   ///   plan the project can use, and `CancellationError` when cancelled.
   public func plan(_ request: PlanRequest) async throws -> Plan {
-    let directory = scratchDirectory.appending(
-      path: "planner-\(UUID().uuidString)", directoryHint: .isDirectory)
-    defer { try? FileManager.default.removeItem(at: directory) }
     let turn = ClaudeCodeCLI.Turn(
       prompt: request.prompt,
       model: model,
       systemPrompt: .replacing(try AgentRole.planner.systemPrompt()),
       outputSchema: try AgentRole.planner.outputSchema(),
       maxBudgetUSD: maxBudgetUSD,
-      workingDirectory: directory)
+      workingDirectory: scratchDirectory.appending(path: "planner", directoryHint: .isDirectory))
     let result = try await backend.run(turn, onEvent: { _ in })
     // A cancelled turn still reports a result, which isn't an answer.
     try Task.checkCancellation()
@@ -65,21 +62,19 @@ extension PlannerAgent {
       }
     }
 
-    /// The `Plan`, refused when it reuses a flow or names a variable or secret the request
-    /// doesn't have, or breaks `Plan`'s invariants.
+    /// The `Plan`, refused when it breaks `Plan`'s invariants or uses what the request lacks. The
+    /// questions the person already answered in the plan being revised stay answered.
     func plan(for request: PlanRequest) throws -> Plan {
-      let flows = Set(request.flows.map(\.id))
-      if let unknown = reusedFlows.first(where: { !flows.contains($0) }) {
-        throw CrampetError.malformed("It reuses `\(unknown)`, which the project lacks.")
-      }
-      // A value typed where a name belongs must never reach a plan, which the UI shows and logs.
-      if let bad = (vars + secrets).first(where: { !$0.isVariableName }) {
-        throw CrampetError.malformed("`\(bad)` isn't a variable or secret name.")
+      let answered = request.revision?.plan.openQuestions.filter { $0.answer != nil } ?? []
+      let asked = openQuestions.map(\.trimmed).filter { text in
+        !answered.contains { $0.text == text }
       }
       do {
-        return try Plan(
+        let plan = try Plan(
           intents: intents.map(\.trimmed), reusedFlows: reusedFlows, vars: vars,
-          secrets: secrets, openQuestions: openQuestions.map { Plan.Question($0.trimmed) })
+          secrets: secrets, openQuestions: answered + asked.map { Plan.Question($0) })
+        try plan.check(against: request)
+        return plan
       } catch let error as CrampetError {
         throw CrampetError.malformed(error.message)
       }
@@ -155,7 +150,7 @@ extension Plan {
 extension CrampetError {
   fileprivate static func malformed(_ detail: String) -> CrampetError {
     CrampetError(
-      code: .invalidArguments, message: "The Planner's answer isn't a usable plan: \(detail)",
+      code: .agentOutputInvalid, message: "The Planner's answer isn't a usable plan: \(detail)",
       hint: "Try again, or reword the intent")
   }
 }
