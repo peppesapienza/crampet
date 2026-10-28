@@ -38,7 +38,8 @@ public enum AgentRole: String, Sendable, CaseIterable {
       let url = Bundle.module.url(
         forResource: name, withExtension: fileExtension, subdirectory: "Prompts")
     else {
-      throw CrampetError(code: .internal, message: "The \(rawValue) role's \(name) is missing")
+      throw CrampetError(
+        code: .internal, message: "The \(rawValue) role's \(name).\(fileExtension) is missing")
     }
     return try String(contentsOf: url, encoding: .utf8)
   }
