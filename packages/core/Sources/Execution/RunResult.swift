@@ -146,8 +146,12 @@ public struct EvidenceFile: Sendable, Hashable {
     }
   }
 
-  fileprivate static let divergence = "divergence"
-  fileprivate static let crash = "crash.ips"
+  static let divergence = "divergence"
+  static let crash = "crash.ips"
+  static let snapshotSuffix = ".snapshot.json"
+  static let screenshotSuffix = ".png"
+  /// Joins a step path's ids in a file name.
+  static let stepSeparator = "~"
 }
 
 extension FlowID {
@@ -163,19 +167,23 @@ extension RunResult {
     for (index, step) in steps.enumerated() {
       let name = "\(folder)/\(step.evidenceName(position: index + 1))"
       if let snapshot = step.snapshot {
-        files.append(EvidenceFile(path: name + ".snapshot.json", contents: .snapshot(snapshot)))
+        files.append(
+          EvidenceFile(path: name + EvidenceFile.snapshotSuffix, contents: .snapshot(snapshot)))
       }
       if let screenshot = step.screenshot {
-        files.append(EvidenceFile(path: name + ".png", contents: .png(screenshot)))
+        files.append(
+          EvidenceFile(path: name + EvidenceFile.screenshotSuffix, contents: .png(screenshot)))
       }
     }
     if let divergence {
       let name = "\(folder)/\(EvidenceFile.divergence)"
       if let snapshot = divergence.snapshot {
-        files.append(EvidenceFile(path: name + ".snapshot.json", contents: .snapshot(snapshot)))
+        files.append(
+          EvidenceFile(path: name + EvidenceFile.snapshotSuffix, contents: .snapshot(snapshot)))
       }
       if let screenshot = divergence.screenshot {
-        files.append(EvidenceFile(path: name + ".png", contents: .png(screenshot)))
+        files.append(
+          EvidenceFile(path: name + EvidenceFile.screenshotSuffix, contents: .png(screenshot)))
       }
       if let crash = divergence.crash {
         files.append(
@@ -191,7 +199,7 @@ extension StepResult {
   fileprivate func evidenceName(position: Int) -> String {
     let number = String(position)
     let padded = String(repeating: "0", count: max(3 - number.count, 0)) + number
-    return padded + "-" + path.ids.map(\.rawValue).joined(separator: "~")
+    return padded + "-" + path.ids.map(\.rawValue).joined(separator: EvidenceFile.stepSeparator)
   }
 }
 

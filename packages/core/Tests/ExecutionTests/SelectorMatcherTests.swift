@@ -330,3 +330,80 @@ private struct N {
       text: text, value: value, frame: frame, children: nodes)
   }
 }
+
+/// The elements closest to a selector that matched nothing, for a reader of a divergence.
+struct SelectorMatcherNearestTests {
+  private let matcher = SelectorMatcher { variable in
+    switch variable {
+    case .value("CARD"): "Delete card"
+    default: throw CrampetError(code: .invalidArguments, message: "no \(variable)")
+    }
+  }
+
+  @Test func ranksTheAlertsButtonsByHowCloseTheirLabelsAre() throws {
+    let screen = Screen(
+      root: N(.application, children: [N(.button, label: "Delete card")]),
+      system: [
+        N(
+          .alert, label: "Delete card?",
+          children: [N(.button, label: "Cancel"), N(.button, label: "Delete card")])
+      ])
+
+    let nearest = try matcher.nearest(
+      to: ElementSelector(role: .button, label: "Delete"), in: screen.snapshot)
+
+    #expect(nearest.map(\.node.ref.rawValue) == ["e2", "e5", "e3"])
+    #expect(
+      nearest[0].likenesses == [
+        SelectorMatcher.Likeness(key: .label, kind: .contains),
+        SelectorMatcher.Likeness(key: nil, kind: .role),
+      ])
+    #expect(nearest[2].likenesses == [SelectorMatcher.Likeness(key: .label, kind: .contains)])
+  }
+
+  @Test func comparesEveryKeyAfterNormalising() throws {
+    let screen = Screen(
+      N(.textField, identifier: "signIn.email"), N(.staticText, text: "Sign  in"),
+      N(.button, label: "Continue to Pay"), N(.image, label: "Logo"))
+
+    #expect(
+      try matcher.nearest(to: ElementSelector(identifier: "signIn.emailField"), in: screen.snapshot)
+        .map(\.likenesses) == [[SelectorMatcher.Likeness(key: .identifier, kind: .containedIn)]])
+    #expect(
+      try matcher.nearest(to: ElementSelector(text: "Sign in"), in: screen.snapshot)
+        .map(\.likenesses) == [[SelectorMatcher.Likeness(key: .text, kind: .equal)]])
+    #expect(
+      try matcher.nearest(to: ElementSelector(label: "pay now"), in: screen.snapshot)
+        .map(\.likenesses) == [[SelectorMatcher.Likeness(key: .label, kind: .sharesWord)]])
+  }
+
+  @Test func resolvesVariablesAndSkipsTheOnesItCantGive() throws {
+    let screen = Screen(N(.button, label: "Delete card"))
+
+    let known = try matcher.nearest(
+      to: ElementSelector(label: .equals(try Template("${vars.CARD}"))), in: screen.snapshot)
+    let unknown = try matcher.nearest(
+      to: ElementSelector(label: .equals(try Template("${vars.OTHER}"))), in: screen.snapshot)
+
+    #expect(known.map(\.likenesses) == [[SelectorMatcher.Likeness(key: .label, kind: .equal)]])
+    #expect(unknown.isEmpty)
+  }
+
+  @Test func keepsTheLimitAndTreeOrderAmongEquals() throws {
+    let screen = Screen(
+      N(.button, label: "Pay"), N(.button, label: "Pay"), N(.button, label: "Pay"),
+      N(.button, label: "Pay"))
+
+    let nearest = try matcher.nearest(to: ElementSelector(label: "Pay now"), in: screen.snapshot)
+
+    #expect(nearest.map(\.node.ref.rawValue) == ["e2", "e3", "e4"])
+  }
+
+  @Test func anElementSharingOnlyTheRoleIsntNear() throws {
+    let screen = Screen(N(.button, label: "Cancel"))
+
+    #expect(
+      try matcher.nearest(to: ElementSelector(role: .button, label: "Delete"), in: screen.snapshot)
+        .isEmpty)
+  }
+}

@@ -30,7 +30,7 @@ public struct SelectorMatcher: Sendable {
     case fallback(Int)
   }
 
-  private let variables: @Sendable (Template.Variable) throws -> String
+  let variables: @Sendable (Template.Variable) throws -> String
 
   /// - Parameter variables: the value of a variable in a selector's strings. Selectors never hold
   ///   secrets, so it's never asked for one.
@@ -198,7 +198,7 @@ extension ElementSelector.Relation {
 
 extension String {
   /// Trimmed, runs of whitespace collapsed to one space, Unicode NFC (D16).
-  fileprivate var normalisedForMatching: String {
+  var normalisedForMatching: String {
     precomposedStringWithCanonicalMapping.split(whereSeparator: \.isWhitespace)
       .joined(separator: " ")
   }
