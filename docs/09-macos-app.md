@@ -117,7 +117,7 @@ log differently; the view state wraps it and adds what only the app needs:
   `FlowsModel` (rows with tags, worst selector grade and last result; filters) and one `FlowEditor` per opened flow,
   which checks the YAML as it's typed and saves it in canonical form (no comments kept, O4). A flow's id can't be
   edited there. The window model keeps the `FlowsModel`, so drafts survive a visit to another place.
-- Engine use cases the app needs that don't exist yet: `startAuthoring`, `reply`, `proposals` / `accept` / `reject`, and reading a session's evidence by path
+- Engine use cases the app needs that don't exist yet: `startAuthoring`, `reply`, `proposals` / `accept` / `reject`
   ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch)).
 
 ## Design system
@@ -155,7 +155,7 @@ log differently; the view state wraps it and adds what only the app needs:
   `Panel` is the flat content panel (surface, hairline, `Radius.panel`).
 - **Domain components:** `SessionRow`, `StateStepper` (a session's state machine as a rail), `StepRow`, `CodeView`
   (read-only highlighted YAML in one `TextEditor`, so selection spans lines), `FlowDiffView` (`FlowDiff`),
-  `DeviceFrame` (a frame or screenshot in the shape of the glass; the target element's outline comes with the screens that need it), `DeviceMirror` (the live device), `ReplayTimeline`, `ToolCallRow`,
+  `DeviceFrame` (a frame or screenshot in the shape of the glass; the target element's outline comes with the screens that need it), `DeviceMirror` (the live device), `SnapshotWireframe` (a snapshot's frames, plain rects, the matched one filled and the nearest dashed), `ReplayTimeline`, `ToolCallRow`,
   `QuestionCard`, `Composer`, `CommandPalette`.
 
 ## Screens (v1)
@@ -185,6 +185,21 @@ log differently; the view state wraps it and adds what only the app needs:
    phase, as the one read after launching runs before the session is indexed. Heal stays off until healing exists.
    Not built: JUnit export (the engine has none until M5), replay of a finished run (#136), a progress bar (a run's
    flow count isn't in its log) and telling a run whose process died from a live one (#186).
+   - **Evidence** (#193): a `Run | Evidence` tab picker under a session's header (`ProjectWindowModel.sessionTab`,
+     kept from one session to the next). `EvidenceModel` (Workspace), behind `EvidenceReading`, which `Engine`
+     conforms to, reads the session's files (`Engine.evidence(of:)`) whenever another flow finishes, as a flow's
+     files are written then. Each file's flow and step come from its D30 name (`EvidenceFile.Name`, Execution),
+     its intent from the log.
+   - The tab opens with "Where it stopped" for each flow that didn't pass: the screenshot, the step and its error,
+     the elements nearest to what it looked for (`SelectorMatcher.nearest`, which also searches system surfaces,
+     as alerts are), and the last run that passed the flow (`lastGreenEvidence`). Compare shows the two snapshots
+     side by side with the elements one has and the other doesn't.
+   - Then every file grouped by flow in run order, passed flows folded; filters by kind and a search over flow,
+     step, intent and path. ↑↓ move, Space opens Quick Look, double-click opens, the context menu adds Show in
+     Finder and Copy Path. The inspector previews the chosen file: a snapshot as a `SnapshotWireframe` (its
+     match, or the nearest elements, marked) and its tree, a screenshot, a log's last 200 lines.
+   - The nearest elements are the app's only: the runner's `TARGET_NOT_FOUND` message doesn't list them yet. The
+     Debug menu's Recorded Session window keeps the plain list of paths.
 6. **Heal inbox.** Triage class, confidence and rationale; the patch as a YAML diff with its invariant checks;
    before and after; verification runs; cost → Accept / Reject.
 7. **Settings.** As listed under Scenes.

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The route's screen, in its own stack (Flows → flow → step), once the checkout is open.
 struct ProjectDetail: View {
-  let model: ProjectWindowModel
+  @Bindable var model: ProjectWindowModel
 
   var body: some View {
     NavigationStack {
@@ -44,7 +44,7 @@ struct ProjectDetail: View {
     case .environments: EnvironmentsView()
     case .session(let id):
       SessionDetail(
-        id: id, events: model.sessionEvents,
+        id: id, events: model.sessionEvents, evidence: model.evidence, tab: $model.sessionTab,
         cancel: model.canCancel
           ? {
             // A button's action is synchronous, and stopping the session takes a while.

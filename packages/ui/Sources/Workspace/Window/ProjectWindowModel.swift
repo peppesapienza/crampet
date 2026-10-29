@@ -5,7 +5,7 @@ import Observation
 
 /// What a project window needs from Engine: opening the checkout, its flows and its sessions.
 public typealias ProjectServices = ProjectOpening & FlowCatalog & SessionListing & SessionEvents
-  & DeviceStreaming & RunLauncher
+  & DeviceStreaming & RunLauncher & EvidenceReading
 
 /// One project window's state (D60): its checkout, the project once open, the selection and the
 /// inspector. Views bind to it and send it intents.
@@ -18,9 +18,21 @@ public final class ProjectWindowModel {
     case failed(CrampetError)
   }
 
+  /// A session's page shows its run, or the files it wrote as evidence.
+  public enum SessionTab: Hashable, Sendable {
+    case run
+    case evidence
+  }
+
   public let checkout: CheckoutReference
   public private(set) var phase = Phase.opening
-  public var route = Route.overview
+  public var route = Route.overview {
+    didSet { followEvidence() }
+  }
+  /// Kept from one session to the next, as a reader comparing runs' evidence goes through them.
+  public var sessionTab = SessionTab.run
+  /// The evidence of the session on screen: the page lists it, the inspector previews it.
+  public private(set) var evidence: EvidenceModel?
   public var isInspectorPresented = true
   /// The window opens the checkout in a task keyed by this, so a retry is cancelled with the
   /// window like the first attempt.
@@ -36,6 +48,7 @@ public final class ProjectWindowModel {
   public let sessionEvents: any SessionEvents
   /// Serves the live mirror of the sessions the sidebar lists.
   public let devices: any DeviceStreaming
+  private let evidenceReader: any EvidenceReading
 
   /// The sessions this window started: the only ones this process can stop.
   private var startedHere: Set<SessionID> = []
@@ -51,6 +64,16 @@ public final class ProjectWindowModel {
     runSetup = RunSetupModel(launcher: services)
     sessionEvents = services
     devices = services
+    evidenceReader = services
+  }
+
+  /// A new session's page starts with its own evidence; other places have none.
+  private func followEvidence() {
+    guard case .session(let id) = route else {
+      evidence = nil
+      return
+    }
+    if evidence?.session != id { evidence = EvidenceModel(session: id, reader: evidenceReader) }
   }
 
   public var project: Project? {

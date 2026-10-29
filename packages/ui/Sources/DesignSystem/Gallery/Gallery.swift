@@ -19,6 +19,7 @@ public struct Gallery: View {
           Section("Fields and keys") { Fields() }
         }
         Section("Status") { Statuses() }
+        Section("Snapshot wireframe") { Wireframes() }
       }
       .padding(Space.xl)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -236,6 +237,34 @@ public struct Gallery: View {
         HStack(spacing: Space.sm) {
           ForEach(SelectorGrade.allCases, id: \.self) { SelectorGradeBadge($0) }
         }
+      }
+    }
+  }
+}
+
+extension Gallery {
+  /// A step's screen with its match, and a divergence's with the nearest misses.
+  private struct Wireframes: View {
+    private static let screen = CGSize(width: 402, height: 874)
+
+    private static func boxes(last: SnapshotWireframe.Emphasis) -> [SnapshotWireframe.Box] {
+      [
+        .init(id: "title", frame: CGRect(x: 16, y: 120, width: 370, height: 46), label: "Pay"),
+        .init(id: "card", frame: CGRect(x: 16, y: 180, width: 370, height: 170), label: "card"),
+        .init(
+          id: "alert", frame: CGRect(x: 66, y: 330, width: 270, height: 190), label: nil,
+          isSurface: true),
+        .init(id: "cancel", frame: CGRect(x: 66, y: 470, width: 135, height: 50), label: "Cancel"),
+        .init(
+          id: "delete", frame: CGRect(x: 201, y: 470, width: 135, height: 50), label: "Delete",
+          emphasis: last),
+      ]
+    }
+
+    var body: some View {
+      HStack(spacing: Space.xl) {
+        SnapshotWireframe(screen: Self.screen, boxes: Self.boxes(last: .matched)).frame(width: 160)
+        SnapshotWireframe(screen: Self.screen, boxes: Self.boxes(last: .nearest)).frame(width: 160)
       }
     }
   }
