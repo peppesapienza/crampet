@@ -36,7 +36,6 @@ public final class SessionLock {
     guard descriptor >= 0 else { throw Self.failure("open", path, Self.reason) }
     guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
       let isHeld = errno == EWOULDBLOCK
-      let reason = Self.reason
       close(descriptor)
       if isHeld { throw Self.failure("lock", path, "another process holds it") }
       // `probe` gets the same error, so readers don't take the session for locked.
