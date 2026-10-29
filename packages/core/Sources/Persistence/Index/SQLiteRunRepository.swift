@@ -125,16 +125,19 @@ public struct SQLiteRunRepository: RunRepository {
   }
 
   public func history(
-    of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int
+    of flow: FlowID, in project: ProjectID, status: RunResult.Status?, finishedBy: Date?,
+    limit: Int
   ) async throws -> [RecordedResult] {
     try await store.read("read \(flow)'s history") { db in
       let inProject = ResultRecord.joining(
         required: ResultRecord.run.filter(RunRecord.Columns.projectID == project.rawValue))
-      let ofFlow = inProject.filter(ResultRecord.Columns.flowID == flow.rawValue)
-      let request =
-        if let status { ofFlow.filter(ResultRecord.Columns.status == status.rawValue) } else {
-          ofFlow
-        }
+      var request = inProject.filter(ResultRecord.Columns.flowID == flow.rawValue)
+      if let status { request = request.filter(ResultRecord.Columns.status == status.rawValue) }
+      if let finishedBy {
+        // The records store dates as seconds since the reference date, not as GRDB's text.
+        request = request.filter(
+          ResultRecord.Columns.finishedAt <= finishedBy.timeIntervalSinceReferenceDate)
+      }
       return try request.order(
         ResultRecord.Columns.finishedAt.desc, ResultRecord.Columns.id.desc
       ).limit(limit).recorded(db)

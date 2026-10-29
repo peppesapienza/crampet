@@ -66,6 +66,44 @@ struct SessionStoreTests {
     }
   }
 
+  @Test func listsAndReadsBackTheEvidence() async throws {
+    try await withTemporaryFolder { location in
+      let crash = location.appending(path: "a.ips")
+      try Data("{}".utf8).write(to: crash)
+      let result = Self.fixtureRun(crash: crash)
+      let folder = SessionStore(location: location).folder(for: Self.session, of: Self.project)
+      #expect(try folder.artifactFiles().isEmpty)
+
+      try folder.write(result.evidenceFiles)
+      try Data("log".utf8).write(to: folder.artifacts.appending(path: "driver.log"))
+
+      let files = try folder.artifactFiles()
+      #expect(files.map(\.path) == (folder.artifacts.filePaths))
+      #expect(files.first { $0.path == "driver.log" }?.bytes == 3)
+      let s3 = folder.artifacts.appending(path: "auth.sign-in-open-settings/003-s3.snapshot.json")
+      #expect(try SessionFolder.snapshot(at: s3) == result.steps[2].snapshot)
+      await expectCode(.storageFailed) {
+        try SessionFolder.snapshot(at: folder.artifacts.appending(path: "driver.log"))
+      }
+    }
+  }
+
+  @Test func aFolderOfEvidenceThatDoesntReadIsAnError() async throws {
+    try await withTemporaryFolder { location in
+      let folder = SessionStore(location: location).folder(for: Self.session, of: Self.project)
+      let locked = folder.artifacts.appending(path: "auth.login")
+      try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+      try Data("{}".utf8).write(to: locked.appending(path: "001-s1.snapshot.json"))
+      try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+      defer {
+        try? FileManager.default.setAttributes(
+          [.posixPermissions: 0o755], ofItemAtPath: locked.path)
+      }
+
+      await expectCode(.storageFailed) { try folder.artifactFiles() }
+    }
+  }
+
   @Test func writingAgainReplacesTheEvidence() async throws {
     try await withTemporaryFolder { location in
       let crash = location.appending(path: "a.ips")

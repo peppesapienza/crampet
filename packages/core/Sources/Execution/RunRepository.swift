@@ -32,13 +32,24 @@ public protocol RunRepository: Sendable {
   /// A project's runs, newest first.
   func runs(in project: ProjectID, limit: Int) async throws -> [Run]
 
-  /// A flow's results in a project, newest first; with `status`, only those. The last green
-  /// result is `history(of:in:status: .passed, limit: 1)`.
-  func history(of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int)
-    async throws -> [RecordedResult]
+  /// A flow's results in a project, newest first; with `status`, only those, and with
+  /// `finishedBy`, only those finished by then. The last green result is
+  /// `history(of:in:status: .passed, limit: 1)`.
+  func history(
+    of flow: FlowID, in project: ProjectID, status: RunResult.Status?, finishedBy: Date?,
+    limit: Int
+  ) async throws -> [RecordedResult]
 
   /// The newest result of each flow that has one in a project.
   func latestResults(in project: ProjectID) async throws -> [FlowID: RecordedResult]
 
   func flowText(_ snapshot: FlowSnapshotID) async throws -> String?
+}
+
+extension RunRepository {
+  public func history(
+    of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int
+  ) async throws -> [RecordedResult] {
+    try await history(of: flow, in: project, status: status, finishedBy: nil, limit: limit)
+  }
 }

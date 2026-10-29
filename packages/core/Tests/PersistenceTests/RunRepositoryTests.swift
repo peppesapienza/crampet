@@ -214,6 +214,9 @@ struct RunRepositoryTests {
     let lastGreen = try await runs.history(
       of: "auth.login", in: Self.project, status: .passed, limit: 1)
     #expect(lastGreen.map(\.runID) == [old.id])
+    let before = try await runs.history(
+      of: "auth.login", in: Self.project, status: nil, finishedBy: Self.start + 300, limit: 10)
+    #expect(before.map(\.runID) == [old.id])
     #expect(try await runs.runs(in: Self.project, limit: 10).map(\.id) == [new.id, old.id])
     #expect(try await runs.runs(in: Self.project, limit: 1).map(\.id) == [new.id])
   }
