@@ -50,10 +50,7 @@ public actor EventLog<Event: LoggedEvent> {
   public init(at url: URL, redacting secrets: [String: String] = [:]) throws {
     self.url = url
     self.secrets = secrets
-    encoder = JSONEncoder()
-    // Never `.prettyPrinted`: an entry is one line. Sorted keys make the same event the same text.
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    encoder.dateEncodingStrategy = .iso8601
+    encoder = .sessionFiles
     let lines = try Self.storing("open", url) {
       let (manager, path) = (FileManager.default, url.path(percentEncoded: false))
       if !manager.fileExists(atPath: path) {
@@ -166,15 +163,6 @@ extension EventLog: CustomStringConvertible, CustomDebugStringConvertible, Custo
 
 extension EventLog.Entry: Equatable where Event: Equatable {}
 extension EventLog.Entry: Hashable where Event: Hashable {}
-
-extension JSONDecoder {
-  /// Reads what `EventLog` writes.
-  fileprivate static var sessionFiles: JSONDecoder {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    return decoder
-  }
-}
 
 /// A line of the log: an entry, numbered.
 private protocol NumberedLine: Decodable {
