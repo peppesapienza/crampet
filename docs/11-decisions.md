@@ -92,6 +92,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D62 | Seeing the device | [Mac app](decisions/app.md) |
 | D63 | A target under the screen's bars | [Device](decisions/device.md) |
 | D64 | What an element's `label`, `text` and `value` mean | [Device](decisions/device.md) |
+| D65 | Evidence snapshot files | [Runs and projects](decisions/runs-and-projects.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

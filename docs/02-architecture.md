@@ -265,7 +265,7 @@ sequenceDiagram
   projects/<projectId>/sessions/<sessionId>/
     events.ndjson                         # append-only event log (source of truth for the session)
     trace.json
-    artifacts/                            # screenshots, snapshots (json), video.mp4, device logs, claude transcript
+    artifacts/                            # screenshots, snapshots (json, an element per line: D65), video.mp4, device logs, claude transcript
       <flow-id>/                          # a run's evidence (D30; RunResult.evidenceFiles): <flow-id>@2 for a retry
         001-s1.snapshot.json              # every step, in run order (D26)
         001-s1.png                        # with evidence: { screenshots: every-step }

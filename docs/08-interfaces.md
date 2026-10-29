@@ -200,7 +200,7 @@ public actor Engine {                                            // module Cramp
   public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51); a past session from its folder in the store
   public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws -> [SessionEntry]  // a session on disk: past, another engine's, copied
   public func evidence(of session: SessionID) async throws -> SessionEvidence  // its artifacts/ files (path, size, URL), sorted by path (D30)
-  public static func snapshot(at url: URL) throws -> Snapshot      // a `.snapshot.json` the run wrote, already redacted
+  public static func snapshot(at url: URL) throws -> Snapshot      // a `.snapshot.json` the run wrote, already redacted (flat, D65)
   public func lastGreenEvidence(of: FlowID, at: StepPath, comparedWith: SessionID) async throws -> LastGreenEvidence?  // the step's snapshot in the last run that passed the flow before that session's; found by step path, not position
   // RunProgress: the fold of a run session's entries that `crampet run` prints and the app shows (apply(_:), flows, outcome)
   public func proposals(_ id: ProjectID) async throws -> [HealProposal]   // history: every checkout's, by identity
