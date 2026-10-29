@@ -52,6 +52,23 @@ struct ProjectWindowModelRunTests {
     #expect(await services.cancelled.isEmpty)
   }
 
+  @Test func theEvidenceFollowsTheSessionOnScreen() async throws {
+    let model = ProjectWindowModel(checkout: .fake, services: FakeServices())
+    let first = SessionID()
+    let second = SessionID()
+
+    model.route = .session(first)
+    let shown = try #require(model.evidence)
+    model.sessionTab = .evidence
+    model.route = .session(first)
+    #expect(model.evidence === shown)
+    model.route = .session(second)
+    #expect(model.evidence?.session == second)
+    #expect(model.sessionTab == .evidence)
+    model.route = .runs
+    #expect(model.evidence == nil)
+  }
+
   @Test func aRunThatDoesntStartStaysOnTheScreen() async throws {
     let services = FakeServices()
     await services.failLaunch()
@@ -119,6 +136,18 @@ private actor FakeServices: ProjectServices {
   func events(_ session: SessionID, from seq: Int) async
     -> AsyncThrowingStream<SessionEntry, any Error>
   { AsyncThrowingStream { $0.finish() } }
+
+  func evidence(of session: SessionID) async throws -> SessionEvidence {
+    SessionEvidence(files: [])
+  }
+
+  func snapshot(at url: URL) async throws -> Snapshot {
+    throw CrampetError(code: .storageFailed, message: "unused")
+  }
+
+  func lastGreenEvidence(
+    of flow: FlowID, at step: StepPath, comparedWith session: SessionID
+  ) async throws -> LastGreenEvidence? { nil }
 
   func frames(of session: SessionID, scale: Double) async throws
     -> any (AsyncSequence<DeviceFrame, any Error> & Sendable)

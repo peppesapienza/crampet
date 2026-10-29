@@ -1,4 +1,5 @@
 import CrampetEngine
+import CrampetExecution
 import CrampetFlows
 import CrampetPrimitives
 import Foundation
@@ -42,10 +43,19 @@ public struct RunViewState: Equatable, Sendable {
 
   /// The step as its flow file writes it; `nil` for a precondition or a flow that didn't read.
   public func definition(of step: StepProgress) -> StepRow? {
-    guard let id = step.path.ids.last,
-      let found = definitions[step.flowID]?.steps.first(where: { $0.id == id })
-    else { return nil }
-    return StepRow(found)
+    self.step(step.path, in: step.flowID).map(StepRow.init)
+  }
+
+  /// The step at `path` of `flow`'s run as its flow file writes it, in a called flow too; `nil`
+  /// for a precondition or a flow that didn't read.
+  func step(at path: StepPath, of flow: FlowID) -> Step? {
+    guard let progress = progress.flows.first(where: { $0.id == flow }) else { return nil }
+    return step(path, in: progress.steps.last { $0.path == path }?.flowID ?? flow)
+  }
+
+  /// The step `path` ends at, in the flow file of `owner`: the flow or called flow it's in.
+  private func step(_ path: StepPath, in owner: FlowID) -> Step? {
+    path.ids.last.flatMap { id in definitions[owner]?.steps.first { $0.id == id } }
   }
 
   public mutating func apply(_ entry: SessionEntry) {

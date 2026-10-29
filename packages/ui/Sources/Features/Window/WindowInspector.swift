@@ -11,6 +11,9 @@ struct WindowInspector: View {
   var body: some View {
     Form {
       if case .session(let id) = model.route {
+        if model.sessionTab == .evidence, let evidence = model.evidence {
+          EvidenceInspectorSection(model: evidence)
+        }
         DeviceSection(model: model, session: id)
       }
       if model.route == .runs {

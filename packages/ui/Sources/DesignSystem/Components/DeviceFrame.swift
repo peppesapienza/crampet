@@ -9,9 +9,9 @@ public struct DeviceFrame: View, Equatable {
   private let pixelSize: CGSize
 
   /// The corner radius of an iPhone's glass as a share of its width.
-  private static let cornerRadiusShare: CGFloat = 0.14
+  static let cornerRadiusShare: CGFloat = 0.14
   /// What a screen is before any frame says otherwise: an iPhone's.
-  static let defaultAspectRatio: CGFloat = 397 / 865
+  public static let defaultAspectRatio: CGFloat = 397 / 865
 
   /// - Parameters:
   ///   - jpeg: the frame's image data.

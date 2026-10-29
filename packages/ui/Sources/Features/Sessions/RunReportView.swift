@@ -5,7 +5,7 @@ import SwiftUI
 
 /// A run session's page, as the prototype's run: what ran and where, the session's phases, its
 /// flows, the chosen flow's steps and the log. The chosen flow is the running one until another
-/// is clicked.
+/// is clicked. With its evidence, an Evidence tab beside the run lists the files it wrote.
 struct RunReportView: View {
   let run: RunModel
   /// The page's title before any flow has started.
@@ -13,6 +13,8 @@ struct RunReportView: View {
   let caption: String?
   /// Stops the session; a page that can't has none, as a recorded log's.
   var onCancel: (() -> Void)?
+  /// The session's evidence and which tab shows; without them, the run's page lists the paths.
+  var evidence: (model: EvidenceModel, tab: Binding<ProjectWindowModel.SessionTab>)?
   @State private var chosenFlow: FlowID?
 
   var body: some View {
@@ -21,21 +23,21 @@ struct RunReportView: View {
       LazyVStack(alignment: .leading, spacing: Space.lg) {
         RunHeader(state: state, title: title, caption: caption, onCancel: onCancel)
         PhaseStepper(state: state)
-        if let failure = run.failure {
-          Panel { FailureMessage(title: "Can't Read the Log", text: failure.message) }
+        if let evidence {
+          TabPicker(
+            selection: evidence.tab,
+            tabs: [(.run, "Run"), (.evidence, "Evidence \(evidence.model.count)")]
+          )
+          // Here rather than on the tab, so its count is right before it's opened. A flow's
+          // files appear when it finishes, and its stop with them.
+          .task(id: EvidenceProgress(model: evidence.model, run: state)) {
+            await evidence.model.load(in: state)
+          }
         }
-        if let error = state.error {
-          Panel { FailureMessage(title: "The Session Failed", text: error.message) }
-        }
-        if !state.flows.isEmpty {
-          let shown = shownFlow(in: state)
-          FlowsPanel(state: state, chosen: shown?.id) { chosenFlow = $0 }
-          if let shown { StepsPanel(flow: shown, state: state) }
-          let evidence = state.artifacts + (shown?.artifacts ?? [])
-          if !evidence.isEmpty { EvidencePanel(paths: evidence) }
-        }
-        if !state.log.isEmpty {
-          LogPanel(lines: state.log)
+        if let evidence, evidence.tab.wrappedValue == .evidence {
+          EvidenceTab(model: evidence.model, run: state)
+        } else {
+          runContent(state)
         }
       }
       .padding(Space.xl)
@@ -43,6 +45,25 @@ struct RunReportView: View {
     }
     .background(.canvas)
     .frame(minWidth: 560, minHeight: 420)
+  }
+
+  @ViewBuilder private func runContent(_ state: RunViewState) -> some View {
+    if let failure = run.failure {
+      Panel { FailureMessage(title: "Can't Read the Log", text: failure.message) }
+    }
+    if let error = state.error {
+      Panel { FailureMessage(title: "The Session Failed", text: error.message) }
+    }
+    if !state.flows.isEmpty {
+      let shown = shownFlow(in: state)
+      FlowsPanel(state: state, chosen: shown?.id) { chosenFlow = $0 }
+      if let shown { StepsPanel(flow: shown, state: state) }
+      let paths = state.artifacts + (shown?.artifacts ?? [])
+      if evidence == nil, !paths.isEmpty { EvidencePanel(paths: paths) }
+    }
+    if !state.log.isEmpty {
+      LogPanel(lines: state.log)
+    }
   }
 
   /// The clicked flow, else the running one, else the first that failed, else the first.
@@ -175,33 +196,6 @@ private struct PhaseMark: View {
     case .now: .running
     case .stopped, .pending: .hairlineStrong
     }
-  }
-}
-
-/// A panel with a title bar, as the prototype's `panel-h` over its rows.
-private struct TitledPanel<Trailing: View, Content: View>: View {
-  let title: Text
-  @ViewBuilder let trailing: Trailing
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-    VStack(spacing: 0) {
-      HStack(spacing: Space.sm) {
-        title.font(.callout.weight(.semibold)).foregroundStyle(.ink)
-        Spacer(minLength: Space.sm)
-        trailing.font(.callout).foregroundStyle(.inkSubtle)
-      }
-      .lineLimit(1)
-      .padding(.horizontal, Space.md + Space.xxs)
-      .padding(.vertical, Space.sm + Space.xxs)
-      Rectangle().fill(.hairline).frame(height: Stroke.hairline)
-      content
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(.surface, in: shape)
-    .clipShape(shape)
-    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
   }
 }
 
@@ -430,7 +424,7 @@ private struct LogPanel: View {
   }
 }
 
-private struct FailureMessage: View {
+struct FailureMessage: View {
   let title: LocalizedStringKey
   let text: String
 
@@ -442,5 +436,20 @@ private struct FailureMessage: View {
         Text(text).font(.callout).foregroundStyle(.inkMuted).textSelection(.enabled)
       }
     }
+  }
+}
+
+/// What reloads a session's evidence: another session, or another of its flows finishing.
+private struct EvidenceProgress: Hashable {
+  let model: ObjectIdentifier
+  let finishedFlows: Int
+  let flows: Int
+  let isOver: Bool
+
+  @MainActor init(model: EvidenceModel, run: RunViewState) {
+    self.model = ObjectIdentifier(model)
+    finishedFlows = run.finishedFlowCount
+    flows = run.flows.count
+    isOver = run.phase.isTerminal
   }
 }
