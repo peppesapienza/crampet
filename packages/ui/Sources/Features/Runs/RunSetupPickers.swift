@@ -32,7 +32,7 @@ struct DevicePicker: View {
           .tag(DeviceID?.none)
         if !setup.devices.isEmpty { Divider() }
         ForEach(setup.devices, id: \.id) { device in
-          Text("\(device.name) · \(device.osName) \(device.osVersion)")
+          Text("\(device.name) · \(device.osName) \(device.osVersion.description)")
             .tag(DeviceID?.some(device.id))
         }
       }
