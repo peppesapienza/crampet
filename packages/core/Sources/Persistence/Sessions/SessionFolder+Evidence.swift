@@ -1,3 +1,4 @@
+import CrampetDevice
 import CrampetExecution
 import CrampetPrimitives
 import Foundation
@@ -34,6 +35,67 @@ extension SessionFolder {
           code: .storageFailed,
           message: "Couldn't write the evidence \(file.path): \(error.localizedDescription)")
       }
+    }
+  }
+
+  /// A file in `artifacts/`, by its path there and its size.
+  public struct Artifact: Sendable, Hashable {
+    /// `auth.login/004-s1~s3.png`, or `driver.log`.
+    public let path: String
+    public let bytes: Int
+  }
+
+  /// Every file in `artifacts/`, sorted by path, so a flow's files come in run order (D30). None
+  /// when the folder doesn't exist yet: a session writes it once it has evidence.
+  ///
+  /// - Throws: `STORAGE_FAILED` when the folder can't be read.
+  public func artifactFiles() throws -> [Artifact] {
+    let root = artifacts.path(percentEncoded: false)
+    guard FileManager.default.fileExists(atPath: root) else { return [] }
+    do {
+      let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+      // The enumerator skips a folder it can't read unless told otherwise: a flow's evidence
+      // would go missing without a word.
+      var failure: (any Error)?
+      let enumerator = FileManager.default.enumerator(
+        at: artifacts, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles
+      ) { _, error in
+        failure = error
+        return false
+      }
+      let prefix = artifacts.standardizedFileURL.path(percentEncoded: false)
+      var files: [Artifact] = []
+      while let url = enumerator?.nextObject() as? URL {
+        let values = try url.resourceValues(forKeys: keys)
+        guard values.isRegularFile == true else { continue }
+        let path = url.standardizedFileURL.path(percentEncoded: false)
+        files.append(
+          Artifact(
+            path: String(path.dropFirst(prefix.count).drop { $0 == "/" }),
+            bytes: values.fileSize ?? 0))
+      }
+      if let failure { throw failure }
+      return files.sorted { $0.path < $1.path }
+    } catch {
+      throw CrampetError(
+        code: .storageFailed,
+        message: "Couldn't read the evidence in \(root): \(error.localizedDescription)")
+    }
+  }
+
+  /// The snapshot `write` wrote at `url`.
+  ///
+  /// - Throws: `STORAGE_FAILED` when it can't be read or isn't a snapshot.
+  public static func snapshot(at url: URL) throws -> Snapshot {
+    do {
+      let decoder = JSONDecoder()
+      decoder.dateDecodingStrategy = .iso8601
+      return try decoder.decode(Snapshot.self, from: Data(contentsOf: url))
+    } catch {
+      throw CrampetError(
+        code: .storageFailed,
+        message:
+          "Couldn't read the snapshot \(url.lastPathComponent): \(error.localizedDescription)")
     }
   }
 

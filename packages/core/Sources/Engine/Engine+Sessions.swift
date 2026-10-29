@@ -47,11 +47,7 @@ extension Engine {
     -> AsyncThrowingStream<SessionEntry, any Error>
   {
     do {
-      guard let run = try await SQLiteRunRepository(store: index()).run(inSession: session) else {
-        throw CrampetError.unknownSession(session)
-      }
-      let folder = SessionStore(location: configuration.store).folder(
-        for: session, of: run.projectID)
+      let folder = try await indexedFolder(of: session)
       let (stream, continuation) = AsyncThrowingStream.makeStream(of: SessionEntry.self)
       // The caller reads the stream after this returns, and cancelling it stops the polling.
       let task = Task {

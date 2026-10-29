@@ -114,6 +114,55 @@ struct EngineSessionTests {
     #expect(error?.code == .storageFailed)
   }
 
+  // MARK: Evidence (D26, D30)
+
+  @Test func listsASessionsEvidenceLiveAndFromItsFolder() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["a.home"], device: FakeLifecycle.id))
+    _ = try await EngineRunTests.collect(engine.events(handle.session))
+    let relaunched = try TestProjects.engine(store: engine.configuration.store)
+
+    let evidence = try await engine.evidence(of: handle.session)
+
+    // The fake driver writes no `driver.log`.
+    #expect(
+      evidence.files.map(\.path) == ["a.home/001-s1.snapshot.json", "a.home/002-s2.snapshot.json"])
+    #expect(evidence.files.allSatisfy { $0.bytes > 0 })
+    #expect(try await relaunched.evidence(of: handle.session) == evidence)
+    let snapshot = try Engine.snapshot(at: evidence.files[0].url)
+    #expect(snapshot.appID.isEmpty == false)
+  }
+
+  @Test func anUnknownSessionHasNoEvidence() async throws {
+    let engine = try TestProjects.engine()
+
+    await #expect(throws: CrampetError.self) { try await engine.evidence(of: SessionID()) }
+  }
+
+  @Test func findsTheStepInTheLastRunThatPassedTheFlowBefore() async throws {
+    let (engine, _, project) = try await EngineRunTests.setUp()
+    let first = try await engine.startRun(
+      project, RunRequest(flows: ["a.home"], device: FakeLifecycle.id))
+    _ = try await EngineRunTests.collect(engine.events(first.session))
+    let second = try await engine.startRun(
+      project, RunRequest(flows: ["a.home"], device: FakeLifecycle.id))
+    _ = try await EngineRunTests.collect(engine.events(second.session))
+
+    let green = try await engine.lastGreenEvidence(
+      of: "a.home", at: StepPath(rawValue: "s2"), comparedWith: second.session)
+    let none = try await engine.lastGreenEvidence(
+      of: "a.home", at: StepPath(rawValue: "s2"), comparedWith: first.session)
+    let noStep = try await engine.lastGreenEvidence(
+      of: "a.home", at: StepPath(rawValue: "s9"), comparedWith: second.session)
+
+    #expect(green?.session == first.session)
+    #expect(green?.run == first.run)
+    #expect(green?.snapshot.path == "a.home/002-s2.snapshot.json")
+    #expect(none == nil)
+    #expect(noStep == nil)
+  }
+
   // MARK: A session whose process died (ADR-0016)
 
   @Test func aRunningSessionHoldsItsLockUntilItEnds() async throws {
