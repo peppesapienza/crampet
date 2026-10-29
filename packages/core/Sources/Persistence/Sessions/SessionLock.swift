@@ -71,7 +71,8 @@ public final class SessionLock {
   private static var reason: String { String(cString: strerror(errno)) }
 
   private static func failure(_ action: String, _ path: String, _ reason: String) -> CrampetError {
-    CrampetError(code: .storageFailed, message: "Couldn't \(action) the session lock \(path): \(reason)")
+    CrampetError(
+      code: .storageFailed, message: "Couldn't \(action) the session lock \(path): \(reason)")
   }
 }
 

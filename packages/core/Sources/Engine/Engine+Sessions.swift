@@ -104,7 +104,9 @@ extension Engine {
         nil as SessionEntry?
       }
     if let last, last.event.isEnd { return (entries, true) }
-    guard entries.isEmpty, case .abandoned(let lastWrite) = liveness else { return (entries, false) }
+    guard entries.isEmpty, case .abandoned(let lastWrite) = liveness else {
+      return (entries, false)
+    }
     return ([.abandoned(seq: (last?.seq ?? seq - 1) + 1, at: lastWrite)], true)
   }
 
