@@ -100,7 +100,9 @@ struct SessionLockTests {
       try SessionLock(at: url).release()
       let path = url.path(percentEncoded: false)
       try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
-      defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }
+      defer {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+      }
 
       // Root opens anything.
       #expect(SessionLock.probe(at: url) == (getuid() == 0 ? .free : .unreadable))
