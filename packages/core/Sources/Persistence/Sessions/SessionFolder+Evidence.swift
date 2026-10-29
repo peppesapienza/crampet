@@ -4,16 +4,13 @@ import CrampetPrimitives
 import Foundation
 
 extension SessionFolder {
-  /// Writes `files` into `artifacts/` under their D30 names (`RunResult.evidenceFiles`): snapshots as
-  /// JSON, screenshots as they are, crash reports copied; an existing file is replaced. Snapshots
-  /// come redacted from the runner (D26, boundary 7).
+  /// Writes `files` into `artifacts/` under their D30 names (`RunResult.evidenceFiles`): snapshots
+  /// one element per line (D65), screenshots as they are, crash reports copied; an existing file is
+  /// replaced. Snapshots come redacted from the runner (D26, boundary 7).
   ///
   /// - Throws: `INVALID_ARGS` for a path outside `artifacts/`; `STORAGE_FAILED` when a file can't be
   ///   written.
   public func write(_ files: [EvidenceFile]) throws {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-    encoder.dateEncodingStrategy = .iso8601
     for file in files {
       let destination = try artifact(file.path)
       do {
@@ -21,7 +18,7 @@ extension SessionFolder {
           at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         switch file.contents {
         case .snapshot(let snapshot):
-          try encoder.encode(snapshot).write(to: destination, options: .atomic)
+          try SnapshotFile(snapshot).data().write(to: destination, options: .atomic)
         case .png(let data):
           try data.write(to: destination, options: .atomic)
         case .copy(let source):
@@ -83,14 +80,13 @@ extension SessionFolder {
     }
   }
 
-  /// The snapshot `write` wrote at `url`.
+  /// The snapshot `write` wrote at `url`. A nested tree written before D65 isn't read.
   ///
   /// - Throws: `STORAGE_FAILED` when it can't be read or isn't a snapshot.
   public static func snapshot(at url: URL) throws -> Snapshot {
     do {
-      let decoder = JSONDecoder()
-      decoder.dateDecodingStrategy = .iso8601
-      return try decoder.decode(Snapshot.self, from: Data(contentsOf: url))
+      return try JSONDecoder.sessionFiles.decode(SnapshotFile.self, from: Data(contentsOf: url))
+        .snapshot
     } catch {
       throw CrampetError(
         code: .storageFailed,

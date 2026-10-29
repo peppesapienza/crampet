@@ -51,12 +51,8 @@ struct SessionStoreTests {
           == (steps + [
             "\(flow)/crash.ips", "\(flow)/divergence.png", "\(flow)/divergence.snapshot.json",
           ]).sorted())
-      let snapshotDecoder = JSONDecoder()
-      snapshotDecoder.dateDecodingStrategy = .iso8601
       let s3 = folder.artifacts.appending(path: "\(flow)/003-s3.snapshot.json")
-      #expect(
-        try snapshotDecoder.decode(Snapshot.self, from: Data(contentsOf: s3))
-          == result.steps[2].snapshot)
+      #expect(try SessionFolder.snapshot(at: s3) == result.steps[2].snapshot)
       #expect(
         try Data(contentsOf: folder.artifacts.appending(path: "\(flow)/divergence.png"))
           == Self.png("s6"))
