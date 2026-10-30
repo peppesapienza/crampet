@@ -5,7 +5,7 @@ import Observation
 
 /// What a project window needs from Engine: opening the checkout, its flows and its sessions.
 public typealias ProjectServices = ProjectOpening & FlowCatalog & SessionListing & SessionEvents
-  & DeviceStreaming & RunLauncher & EvidenceReading
+  & DeviceStreaming & RunLauncher & EvidenceReading & AgentAccess & AgentConfiguring
 
 /// One project window's state (D60): its checkout, the project once open, the selection and the
 /// inspector. Views bind to it and send it intents.
@@ -49,12 +49,17 @@ public final class ProjectWindowModel {
   /// Serves the live mirror of the sessions the sidebar lists.
   public let devices: any DeviceStreaming
   private let evidenceReader: any EvidenceReading
+  /// The Agents screen's sign-in, which is this Mac's rather than the project's (ADR-0017).
+  public let agents: AgentSignInModel
+  /// Why the last change to a role's agent or model wasn't saved; the user dismisses it.
+  public var agentRoleFailure: CrampetError?
 
   /// The sessions this window started: the only ones this process can stop.
   private var startedHere: Set<SessionID> = []
 
   private let projects: any ProjectOpening
   private let catalog: any FlowCatalog
+  private let agentConfiguration: any AgentConfiguring
 
   public init(checkout: CheckoutReference, services: some ProjectServices) {
     self.checkout = checkout
@@ -65,6 +70,8 @@ public final class ProjectWindowModel {
     sessionEvents = services
     devices = services
     evidenceReader = services
+    agents = AgentSignInModel(access: services)
+    agentConfiguration = services
   }
 
   /// A new session's page starts with its own evidence; other places have none.
@@ -101,6 +108,21 @@ public final class ProjectWindowModel {
       return
     } catch {
       phase = .failed(CrampetError(wrapping: error))
+    }
+  }
+
+  /// Makes `role` run on `program` with `model` (`nil`: the defaults) in the project's
+  /// `crampet.yaml`, and keeps the config that was written.
+  public func setAgent(
+    _ role: ProjectConfig.AgentRole, program: ProjectConfig.AgentProgram?, model: String?
+  ) async {
+    guard let project else { return }
+    do {
+      phase = .opened(
+        try await agentConfiguration.setAgent(role, program: program, model: model, in: project))
+    } catch is CancellationError {
+    } catch {
+      agentRoleFailure = CrampetError(wrapping: error)
     }
   }
 

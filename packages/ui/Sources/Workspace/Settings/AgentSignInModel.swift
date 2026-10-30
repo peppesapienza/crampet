@@ -3,9 +3,9 @@ import CrampetPrimitives
 import Foundation
 import Observation
 
-/// Settings' sign-in section: what agents would authenticate with, and the actions that change it.
-/// The key is typed into `apiKeyDraft` and goes to the Keychain through `Engine`; it is never kept
-/// here once saved.
+/// The Claude Code page of the Agents screen: what agents would authenticate with, and the actions
+/// that change it (ADR-0017). The key and a variable's value are typed into drafts and go to the
+/// Keychain or the settings through `Engine`; neither is kept here once saved.
 @MainActor @Observable
 public final class AgentSignInModel {
   /// How a test request ended.
@@ -16,7 +16,12 @@ public final class AgentSignInModel {
 
   /// `nil` until the first `refresh()`.
   public private(set) var state: AgentSignIn?
+  /// `claude auth login` for the chosen directory, to copy into a terminal.
+  public private(set) var loginCommand: String?
   public var apiKeyDraft = ""
+  public var variableName = ""
+  public var variableValue = ""
+  public var variableIsSecret = false
   public private(set) var isSigningIn = false
   public private(set) var isTesting = false
   public private(set) var testOutcome: TestOutcome?
@@ -30,8 +35,14 @@ public final class AgentSignInModel {
     self.access = access
   }
 
+  public var isolatedConfigDirectory: URL { access.isolatedClaudeConfigDirectory }
+
   public var canSaveAPIKey: Bool {
     !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
+  public var canAddVariable: Bool {
+    !variableName.trimmingCharacters(in: .whitespaces).isEmpty && !variableValue.isEmpty
   }
 
   /// Whether there's something for a test request to authenticate with.
@@ -41,13 +52,23 @@ public final class AgentSignInModel {
 
   /// Reads where things stand. A change that can't affect `claude` or its login (the key, say)
   /// passes `reusingClaude`, so no process runs for it.
-  public func refresh(reusingClaude: Bool = false) async {
-    state = await access.agentSignIn(reusing: reusingClaude ? state : nil)
+  public func refresh(reusingClaude: Bool = false, refreshingShell: Bool = false) async {
+    state = await access.agentSignIn(
+      reusing: reusingClaude ? state : nil, refreshingShell: refreshingShell)
+    loginCommand = try? await access.claudeLoginCommand()
   }
 
-  /// Forgets the typed key, as Settings closes.
+  /// Reads everything again, the login shell's variables included: after editing `~/.zshrc` or
+  /// signing in from a terminal.
+  public func checkAgain() async {
+    testOutcome = nil
+    await refresh(refreshingShell: true)
+  }
+
+  /// Forgets what was typed, as the screen closes.
   public func discardDraft() {
     apiKeyDraft = ""
+    variableValue = ""
   }
 
   public func saveAPIKey() async {
@@ -63,6 +84,30 @@ public final class AgentSignInModel {
 
   public func setClaudePath(_ path: URL?) async {
     await perform(reusingClaude: true) { try await access.setClaudePath(path) }
+  }
+
+  /// `nil` is the user's own `~/.claude`.
+  public func setConfigDirectory(_ directory: URL?) async {
+    await perform { try await access.setClaudeConfigDirectory(directory) }
+  }
+
+  /// Starts the add form with `name`: a preset's, or one to override from the login shell.
+  public func prepareVariable(name: String, value: String = "", isSecret: Bool = false) {
+    variableName = name
+    variableValue = value
+    variableIsSecret = isSecret
+  }
+
+  public func addVariable() async {
+    await perform(reusingClaude: true) {
+      try await access.setAgentVariable(
+        name: variableName, value: variableValue, isSecret: variableIsSecret)
+      prepareVariable(name: "")
+    }
+  }
+
+  public func removeVariable(named name: String) async {
+    await perform(reusingClaude: true) { try await access.removeAgentVariable(named: name) }
   }
 
   public func signOutOfClaude() async {
@@ -120,7 +165,8 @@ public final class AgentSignInModel {
   }
 }
 
-// The draft is a secret (AGENTS.md): printing or dumping the model shows neither it nor the state.
+// The drafts are secrets (AGENTS.md): printing or dumping the model shows neither them nor the
+// state.
 extension AgentSignInModel: CustomStringConvertible, CustomDebugStringConvertible,
   CustomReflectable
 {

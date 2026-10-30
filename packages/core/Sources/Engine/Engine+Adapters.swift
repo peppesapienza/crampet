@@ -14,15 +14,20 @@ extension Engine {
     let platforms: [Platform: PlatformAdapters]
     let xcode: any XcodeProjectReader
     let apiKeys: any APIKeyStore
+    let agentSecrets: any AgentSecretStore
+    let loginShell: any LoginShellReading
 
     /// iOS's adapters, the only platform v1 runs.
     init(
       builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader,
-      drivers: some DriverLauncher, apiKeys: some APIKeyStore
+      drivers: some DriverLauncher, apiKeys: some APIKeyStore,
+      agentSecrets: some AgentSecretStore, loginShell: some LoginShellReading
     ) {
       platforms = [.ios: PlatformAdapters(builds: builds, devices: devices, drivers: drivers)]
       self.xcode = xcode
       self.apiKeys = apiKeys
+      self.agentSecrets = agentSecrets
+      self.loginShell = loginShell
     }
 
     /// - Throws: `UNSUPPORTED` for a platform Crampet can't run apps on yet.
@@ -44,7 +49,8 @@ extension Engine {
         devices: SimctlLifecycle(), xcode: XcodebuildProjectReader(),
         drivers: XCUITestDriverLauncher(
           cacheRoot: configuration.driverCache, environment: configuration.environment),
-        apiKeys: KeychainAPIKeyStore())
+        apiKeys: KeychainAPIKeyStore(), agentSecrets: KeychainAgentSecretStore(),
+        loginShell: LoginShell(environment: configuration.environment))
     }
   }
 

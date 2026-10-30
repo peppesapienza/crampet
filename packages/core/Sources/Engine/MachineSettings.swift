@@ -5,11 +5,28 @@ import Foundation
 /// (those are `crampet.yaml`), and read by the app and the CLI alike. A missing file is the
 /// defaults; unknown keys are kept out, so an older Crampet drops what a newer one wrote.
 struct MachineSettings: Codable, Sendable, Hashable {
+  /// An agent variable set in Crampet (ADR-0017). A secret's value is in the Keychain, not here.
+  struct AgentVariable: Codable, Sendable, Hashable {
+    var name: String
+    /// `nil` for a secret.
+    var value: String?
+    var secret: Bool
+  }
+
   /// The `claude` executable to use instead of the one found on `PATH`.
   var claudePath: String?
+  /// The `CLAUDE_CONFIG_DIR` agents run with; `nil` is the user's own `~/.claude` (ADR-0017).
+  var claudeConfigDirectory: String?
+  /// In the order they were added. Optional so a file without them still decodes.
+  var agentVariables: [AgentVariable]?
 
-  init(claudePath: String? = nil) {
+  init(
+    claudePath: String? = nil, claudeConfigDirectory: String? = nil,
+    agentVariables: [AgentVariable]? = nil
+  ) {
     self.claudePath = claudePath
+    self.claudeConfigDirectory = claudeConfigDirectory
+    self.agentVariables = agentVariables
   }
 
   /// - Throws: `STORAGE_FAILED` when the file exists but can't be read.

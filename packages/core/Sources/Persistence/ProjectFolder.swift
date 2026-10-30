@@ -103,6 +103,18 @@ public struct ProjectFolder: Sendable, Hashable {
     }
   }
 
+  /// Replaces the project's `crampet.yaml` with `config` in canonical form; comments aren't kept
+  /// (O4).
+  ///
+  /// - Throws: `INTERNAL` naming the file when it can't be written.
+  public func save(_ config: ProjectConfig) throws {
+    do {
+      try Data(config.yaml.utf8).write(to: configFile, options: .atomic)
+    } catch {
+      throw Self.writeFailed(configFile, error)
+    }
+  }
+
   /// Whether `create(_:)` could make this folder a project, checked before slower work.
   ///
   /// - Throws: `INVALID_ARGS` when `root` isn't a folder or already holds a `crampet.yaml`.

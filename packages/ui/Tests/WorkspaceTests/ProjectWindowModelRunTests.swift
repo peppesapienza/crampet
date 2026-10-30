@@ -84,6 +84,20 @@ struct ProjectWindowModelRunTests {
   }
 }
 
+/// The Agents screen's roles, saved through the window's model (#197).
+@MainActor
+struct ProjectWindowModelAgentTests {
+  @Test func aRolesModelIsSavedAndTheNewConfigKept() async throws {
+    let model = ProjectWindowModel(checkout: .fake, services: FakeServices())
+    await model.open()
+
+    await model.setAgent(.planner, program: nil, model: "opus")
+
+    #expect(model.project?.config.agents[.planner].model == "opus")
+    #expect(model.agentRoleFailure == nil)
+  }
+}
+
 extension CheckoutReference {
   fileprivate static let fake = CheckoutReference(folder: URL(filePath: "/work/app"))
 }
@@ -152,4 +166,30 @@ private actor FakeServices: ProjectServices {
   func frames(of session: SessionID, scale: Double) async throws
     -> any (AsyncSequence<DeviceFrame, any Error> & Sendable)
   { AsyncThrowingStream<DeviceFrame, any Error> { $0.finish() } }
+
+  func setAgent(
+    _ role: ProjectConfig.AgentRole, program: ProjectConfig.AgentProgram?, model: String?,
+    in project: Project
+  ) async throws -> Project {
+    Project(
+      root: project.root,
+      config: project.config.replacing(
+        agents: project.config.agents.setting(role, program: program, model: model)))
+  }
+
+  // Sign-in: the preview's, unused here.
+  func agentSignIn(reusing previous: AgentSignIn?, refreshingShell: Bool) async -> AgentSignIn {
+    await PreviewAgentAccess().agentSignIn(reusing: previous, refreshingShell: refreshingShell)
+  }
+  nonisolated var isolatedClaudeConfigDirectory: URL { URL(filePath: "/tmp/agents") }
+  func saveAPIKey(_ key: String) async throws {}
+  func removeAPIKey() async throws {}
+  func setClaudePath(_ path: URL?) async throws {}
+  func setClaudeConfigDirectory(_ directory: URL?) async throws {}
+  func setAgentVariable(name: String, value: String, isSecret: Bool) async throws {}
+  func removeAgentVariable(named name: String) async throws {}
+  func claudeLoginCommand() async throws -> String { "claude auth login" }
+  func signInWithClaude() async throws {}
+  func signOutOfClaude() async throws {}
+  func testAgentSignIn() async throws {}
 }

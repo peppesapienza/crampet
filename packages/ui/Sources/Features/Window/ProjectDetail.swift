@@ -42,6 +42,7 @@ struct ProjectDetail: View {
     case .runs: RunsView(model: model)
     case .healInbox: HealInboxView()
     case .environments: EnvironmentsView()
+    case .agents: AgentsView(model: model)
     case .session(let id):
       SessionDetail(
         id: id, events: model.sessionEvents, evidence: model.evidence, tab: $model.sessionTab,

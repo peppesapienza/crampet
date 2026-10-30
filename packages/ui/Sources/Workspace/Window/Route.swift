@@ -7,9 +7,13 @@ public enum Route: Hashable, Codable, Sendable {
   case runs
   case healInbox
   case environments
+  /// The coding agents and each role's agent and model (#197).
+  case agents
   /// One of the sidebar's live or recent sessions.
   case session(SessionID)
 
   /// The sidebar's places, in order, above its sessions.
-  public static let places: [Route] = [.overview, .flows, .runs, .healInbox, .environments]
+  public static let places: [Route] = [
+    .overview, .flows, .runs, .healInbox, .environments, .agents,
+  ]
 }

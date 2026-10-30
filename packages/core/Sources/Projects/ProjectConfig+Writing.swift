@@ -140,11 +140,17 @@ private struct ConfigWriter: YAMLWriting {
     typealias AgentKey = ProjectConfig.Agent.CodingKeys
     typealias BudgetKey = ProjectConfig.Budget.CodingKeys
     let changed = ProjectConfig.AgentRole.allCases.filter { agents[$0] != $0.defaultAgent }
-    guard !changed.isEmpty else { return }
+    let defaultChanged = agents.defaultProgram != .claude
+    guard !changed.isEmpty || defaultChanged else { return }
     line(0, Key.agents)
+    if defaultChanged {
+      line(1, AnyKey(ProjectConfig.Agents.defaultKey))
+      line(2, ProjectConfig.Agents.DefaultKeys.agent, agents.defaultProgram.rawValue)
+    }
     for role in changed {
       let agent = agents[role]
       line(1, AnyKey(role.rawValue))
+      if let program = agent.program { line(2, AgentKey.agent, program.rawValue) }
       if let model = agent.model { line(2, AgentKey.model, plain(model)) }
       if let budget = agent.budget, let standard = role.defaultBudget {
         let limits = [

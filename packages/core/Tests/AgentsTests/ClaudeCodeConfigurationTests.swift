@@ -63,6 +63,38 @@ struct ClaudeCodeConfigurationTests {
     #expect(Authentication(environment: [:], storedKey: nil) == .claudeLogin)
   }
 
+  @Test func aCloudProviderComesBeforeAnyKey() {
+    let bedrock = ["CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1", "OTHER": "x"]
+    #expect(
+      Authentication(environment: bedrock.merging(["ANTHROPIC_API_KEY": "sk"]) { $1 })
+        == .cloudProvider([
+          "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1", "ANTHROPIC_API_KEY": "sk",
+        ]))
+    #expect(Authentication(environment: bedrock).cloudProvider == .bedrock)
+    #expect(
+      Authentication(environment: ["CLAUDE_CODE_USE_VERTEX": "true"]).cloudProvider == .vertex)
+    #expect(Authentication(environment: ["CLAUDE_CODE_USE_BEDROCK": "0"]) == .claudeLogin)
+  }
+
+  @Test func onlyAgentVariablesAreTakenFromElsewhere() {
+    #expect(ClaudeCodeCLI.isAgentVariable("ANTHROPIC_API_KEY"))
+    #expect(ClaudeCodeCLI.isAgentVariable("AWS_SECRET_ACCESS_KEY"))
+    #expect(ClaudeCodeCLI.isAgentVariable("CLOUD_ML_REGION"))
+    #expect(!ClaudeCodeCLI.isAgentVariable("ANTHROPIC_BASE_URL"), "a parent session's")
+    #expect(!ClaudeCodeCLI.isAgentVariable("GITHUB_TOKEN"))
+  }
+
+  @Test func variablesAreAddedAndTheAuthenticationsComeLast() {
+    let configuration = ClaudeCodeCLI.Configuration(
+      executable: URL(filePath: "/usr/local/bin/claude"), authentication: .apiKey("sk-key"),
+      variables: ["ANTHROPIC_BASE_URL": "https://gw", "ANTHROPIC_API_KEY": "sk-variable"])
+    let environment = configuration.environment(inheriting: ["PATH": "/usr/bin", "SECRET": "x"])
+    #expect(
+      environment == [
+        "PATH": "/usr/bin", "ANTHROPIC_BASE_URL": "https://gw", "ANTHROPIC_API_KEY": "sk-key",
+      ])
+  }
+
   @Test func theSettingsPathIsUsedInsteadOfPATH() throws {
     let configuration = try ClaudeCodeCLI.Configuration(
       environment: ["PATH": "/nowhere"], executable: URL(filePath: "/usr/bin/true"),

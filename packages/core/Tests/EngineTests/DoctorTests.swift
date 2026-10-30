@@ -226,11 +226,26 @@ struct DoctorTests {
     #expect(!report.allPassed)
   }
 
-  @Test func aClaudeLoginNamesItsMethod() async throws {
+  @Test func aClaudeLoginNamesItsAccountAndDirectory() async throws {
     var probe = FakeProbe()
-    probe.signIn = .success(ClaudeCodeCLI.LoginStatus(isLoggedIn: true, method: .claudeAI))
-    let report = await Doctor(probe: probe).report()
-    #expect(report[.agentSignIn].summary.contains("Claude login (claude.ai)"))
+    let login = ClaudeCodeCLI.LoginStatus(
+      isLoggedIn: true, method: .claudeAI, email: "me@example.com", plan: .init(rawValue: "max"))
+    probe.signIn = .success(.claudeLogin(login, configDirectory: nil))
+    #expect(
+      await Doctor(probe: probe).report()[.agentSignIn].summary
+        == "The Claude login (me@example.com, Claude Max) in ~/.claude works")
+
+    probe.signIn = .success(
+      .claudeLogin(
+        login, configDirectory: URL(filePath: "/tmp/agents", directoryHint: .isDirectory)))
+    #expect(
+      await Doctor(probe: probe).report()[.agentSignIn].summary.hasSuffix("in /tmp/agents/ works"))
+  }
+
+  @Test func aCloudProviderIsNamed() async throws {
+    var probe = FakeProbe()
+    probe.signIn = .success(.cloudProvider(.bedrock))
+    #expect(await Doctor(probe: probe).report()[.agentSignIn].summary == "Amazon Bedrock works")
   }
 
   /// Doctor reports the sources and the cache a run builds from (D55).
@@ -277,7 +292,7 @@ private struct FakeProbe: DoctorProbe {
     .init(version: "27.0", buildVersion: "27A266a"))
   var claudeCode: Result<ClaudeCodeInstall, any Error> = .success(
     ClaudeCodeInstall(executable: URL(filePath: "/usr/local/bin/claude"), version: "2.1.289"))
-  var signIn: Result<ClaudeCodeCLI.LoginStatus?, any Error> = .success(nil)
+  var signIn: Result<WorkingSignIn, any Error> = .success(.apiKey)
 
   static func simulator(osVersion: String = "27.0") -> DeviceInfo {
     DeviceInfo(
@@ -295,7 +310,7 @@ private struct FakeProbe: DoctorProbe {
     try builtWith.get()
   }
   func claudeCode() async throws -> ClaudeCodeInstall { try claudeCode.get() }
-  func checkSignIn() async throws -> ClaudeCodeCLI.LoginStatus? { try signIn.get() }
+  func checkSignIn() async throws -> WorkingSignIn { try signIn.get() }
 }
 
 extension DriverBuild.Sources {

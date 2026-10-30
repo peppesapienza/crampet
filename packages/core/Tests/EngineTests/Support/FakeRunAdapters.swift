@@ -27,7 +27,8 @@ final class FakePlatform: Sendable {
   var adapters: Engine.Adapters {
     Engine.Adapters(
       builds: builds, devices: device, xcode: FakeXcode(apps: [:]), drivers: drivers,
-      apiKeys: MemoryAPIKeyStore())
+      apiKeys: MemoryAPIKeyStore(), agentSecrets: MemoryAgentSecretStore(),
+      loginShell: FakeLoginShell())
   }
 
   /// The driver's and the device's calls that change something, in order.

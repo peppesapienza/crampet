@@ -39,7 +39,7 @@ extension ClaudeCodeCLI {
     let login = configuration.authentication == .claudeLogin ? try await loginStatus() : nil
     if let login, !login.isLoggedIn {
       throw CrampetError(
-        code: .agentBackendUnavailable, message: "Crampet's Claude Code has no login",
+        code: .agentBackendUnavailable, message: "Claude Code has no login",
         hint: "Set ANTHROPIC_API_KEY, or sign in once with `\(configuration.loginCommand)`")
     }
     let directory = FileManager.default.temporaryDirectory.appending(

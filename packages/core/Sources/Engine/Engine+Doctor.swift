@@ -47,9 +47,27 @@ protocol DoctorProbe: Sendable {
   func claudeCode() async throws -> ClaudeCodeInstall
   /// Sends `claude` a real request with the authentication a run would use.
   ///
-  /// - Returns: For a Claude login, what `claude auth status` reported; `nil` for an API key.
   /// - Throws: `AGENT_BACKEND_UNAVAILABLE` with what to do when it doesn't answer.
-  func checkSignIn() async throws -> ClaudeCodeCLI.LoginStatus?
+  func checkSignIn() async throws -> WorkingSignIn
+}
+
+/// What the agents' sign-in check found answering.
+enum WorkingSignIn: Sendable, Hashable {
+  /// What `claude auth status` reported; `nil` directory is the user's own `~/.claude`.
+  case claudeLogin(ClaudeCodeCLI.LoginStatus, configDirectory: URL?)
+  case apiKey
+  case cloudProvider(CloudProvider)
+
+  var summary: String {
+    switch self {
+    case .claudeLogin(let login, let directory):
+      let account = [login.email, login.plan?.title].compactMap { $0 }.joined(separator: ", ")
+      let place = directory?.path(percentEncoded: false) ?? "~/.claude"
+      return "The Claude login\(account.isEmpty ? "" : " (\(account))") in \(place) works"
+    case .apiKey: return "The Anthropic API key works"
+    case .cloudProvider(let provider): return "\(provider.title) works"
+    }
+  }
 }
 
 /// The `claude` CLI that agents would run.
@@ -220,24 +238,16 @@ struct Doctor: Sendable {
       item: .claudeCode, status: .passed,
       summary: "\(claude.version) at \(claude.executable.path(percentEncoded: false))")
     onCheck(installed)
-    let login: ClaudeCodeCLI.LoginStatus?
+    let working: WorkingSignIn
     do {
-      login = try await probe.checkSignIn()
+      working = try await probe.checkSignIn()
     } catch {
       let failed = Item.agentSignIn.failed(error)
       onCheck(failed)
       return [installed, failed]
     }
-    let summary =
-      if let login {
-        """
-        The Claude login (\(login.method?.rawValue ?? "unknown method")) in Crampet's config \
-        directory works
-        """
-      } else {
-        "The Anthropic API key works"
-      }
-    let signedIn = DoctorReport.Check(item: .agentSignIn, status: .passed, summary: summary)
+    let signedIn = DoctorReport.Check(
+      item: .agentSignIn, status: .passed, summary: working.summary)
     onCheck(signedIn)
     return [installed, signedIn]
   }
@@ -304,12 +314,17 @@ struct HostProbe: DoctorProbe {
   }
 
   func claudeCode() async throws -> ClaudeCodeInstall {
-    let cli = try claude.cli()
+    let cli = try await claude.cli()
     return ClaudeCodeInstall(
       executable: cli.configuration.executable, version: try await cli.version())
   }
 
-  func checkSignIn() async throws -> ClaudeCodeCLI.LoginStatus? {
-    try await claude.cli().checkAuthentication()
+  func checkSignIn() async throws -> WorkingSignIn {
+    let cli = try await claude.cli()
+    if let login = try await cli.checkAuthentication() {
+      return .claudeLogin(login, configDirectory: cli.configuration.configDirectory)
+    }
+    return cli.configuration.authentication.cloudProvider.map(WorkingSignIn.cloudProvider)
+      ?? .apiKey
   }
 }
