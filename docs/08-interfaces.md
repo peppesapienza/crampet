@@ -165,14 +165,20 @@ Foundation; the DeviceIOS adapter maps one to the other.
 public actor Engine {                                            // module CrampetEngine
   public init(configuration: EngineConfiguration = EngineConfiguration())  // store folder + process env (D44); index opens on first use
   public nonisolated func doctor() -> DoctorRun                    // checks this Mac, not a project; see §4 `doctor`. `.checks()` streams each as it finishes (the app's progress), `.report()` waits for all (the CLI)
-  // How agents authenticate (ADR-0012; 06 Auth): the Settings screen's use cases. No value holds the key or the token.
-  public nonisolated func agentSignIn(reusing previous: AgentSignIn? = nil) async -> AgentSignIn   // claude's path and version, the key in use, `claude auth status` (two processes, together; none when `previous` has the same claude); no model request
-  public nonisolated func saveAPIKey(_ key: String) async throws   // the Keychain; the environment's ANTHROPIC_API_KEY still comes first
+  // How agents authenticate (ADR-0012, ADR-0017; 06 Auth): the Agents screen's and `crampet auth`'s use cases. No value holds a key, a token or a secret.
+  public nonisolated func agentSignIn(reusing previous: AgentSignIn? = nil, refreshingShell: Bool = false) async -> AgentSignIn   // claude's path and version, the config directory, the agent variables, the key in use, `claude auth status` with the account (two processes, together; none when `previous` has the same claude and directory); no model request
+  public nonisolated func saveAPIKey(_ key: String) async throws   // the Keychain; an agent variable's ANTHROPIC_API_KEY or cloud still comes first
   public nonisolated func removeAPIKey() async throws
   public nonisolated func setClaudePath(_ path: URL?) async throws // settings.json in the store; nil finds `claude` on PATH again
+  public nonisolated func setClaudeConfigDirectory(_ directory: URL?) async throws // CLAUDE_CONFIG_DIR; nil is the user's own ~/.claude
+  public nonisolated var isolatedClaudeConfigDirectory: URL       // the one to suggest for keeping the user's setup out
+  public nonisolated func setAgentVariable(name: String, value: String, isSecret: Bool) async throws  // a secret's value to the Keychain, others to settings.json
+  public nonisolated func removeAgentVariable(named name: String) async throws
+  public nonisolated func claudeLoginCommand() async throws -> String  // `claude auth login` for the directory, to run in a terminal
   public nonisolated func signInWithClaude() async throws         // `claude auth login`: opens the browser, returns when done; cancel by cancelling the task
   public nonisolated func signOutOfClaude() async throws
   public nonisolated func testAgentSignIn() async throws           // one real request with what a run would use
+  public nonisolated func setAgent(_ role: ProjectConfig.AgentRole, program: ProjectConfig.AgentProgram?, model: String?, in project: Project) async throws -> Project  // a role's agent and model in crampet.yaml, rewritten in canonical form (O4)
 
   // Projects (D45): opening is cheap (reads crampet.yaml, records the root in the index); inspecting runs xcodebuild.
   // A Project is one checkout (root + config as opened); every clone and worktree has the same id (D36).
@@ -351,7 +357,16 @@ crampet export <flow-id> --maestro [--platform ios] [--out f]
 crampet mcp                                        # stdio MCP server exposing device tools
 crampet env import <file> --env <name> [--project p]   # merge a dotenv file into .crampet/env/<name>.env; prints the names
 crampet env list [--env <name>] [--project p]          # vars and secrets, and where each comes from (env var / file), never values
+crampet auth [status] [--check]                        # what agents would sign in with, in order; --check sends one request
+crampet auth login | logout                            # Claude Code's own browser sign-in, in the config directory
+crampet auth config-dir [dir | --default | --isolated] # show or choose CLAUDE_CONFIG_DIR (default: your own ~/.claude)
+crampet auth env [list] | set NAME=value… [--secret] | unset NAME…   # the agents' variables; --secret alone asks for the value, unechoed
 ```
+
+`auth` shows and changes what the app's Agents screen does (ADR-0017). Agents use the first that's set up: the agent
+variables (Bedrock or Vertex, else `ANTHROPIC_API_KEY`), the Keychain's API key, then the Claude login. `auth env`
+lists each variable with where it comes from (login shell, set in Crampet, this command's environment) and never a
+secret's value.
 
 `env` works on the project `--project` (by default the current directory) is in: the nearest folder, it or a
 parent, holding `.crampet`, as git finds a repository. `--env` names an environment `crampet.yaml` declares. A
@@ -367,8 +382,8 @@ executable, or the checkout), then the driver: from sources it's built (a cache 
 `DriverBuild`); an install's built driver is checked against the selected Xcode instead (`DriverProducts`), a
 mismatch being a warning (`!`) that doesn't change the exit code (D55, #138). Then the
 `claude` CLI and its version, and the agents' sign-in. The sign-in is the authentication a run would use (ADR-0012):
-`ANTHROPIC_API_KEY` if set, else the API key the app saved in the Keychain, else the Claude login in Crampet's config
-directory, and it's checked with one real,
+the agent variables (Bedrock or Vertex, else `ANTHROPIC_API_KEY`), else the API key the app saved in the Keychain, else
+the Claude login in the config directory (`~/.claude` unless another is chosen: ADR-0017), and it's checked with one real,
 minimal request (a one-word answer from Haiku), since `claude auth status` can report a login that has expired (S5).
 Each failed check has a hint: the command to sign in, how to select Xcode, the driver's build log. A check that
 depends on a failed one is skipped (no Xcode: no simulator or driver check; no driver found: no driver check).

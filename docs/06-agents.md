@@ -119,18 +119,23 @@ claude --bare -p "<role input rendered from template>" \
   [--json-schema '<schema>'] [--max-budget-usd N] [--max-turns N] \
   --strict-mcp-config --mcp-config <session dir>/.crampet-mcp.json \
   --allowedTools "mcp__crampet__*"
-# cwd: empty per-session dir · env: allow-list + ANTHROPIC_API_KEY + CLAUDE_CONFIG_DIR (Crampet's own)
+# cwd: empty per-session dir · env: allow-list + agent variables + credentials (+ CLAUDE_CONFIG_DIR when one is chosen)
 ```
 
 - The prompt comes right after `-p`: `--tools`, `--allowedTools` and `--mcp-config` take several values and would
   swallow a trailing prompt.
 - The MCP config (URL + `Authorization: Bearer <token>`) is a 0600 file, so the token isn't on the command line.
 - **Environment:** not inherited. `claude` gets `PATH`, `HOME`, `TMPDIR`, user, shell, locale and proxy/CA
-  variables, the credentials, and `CLAUDE_CONFIG_DIR`. A parent Claude Code session's `ANTHROPIC_BASE_URL`, tokens
-  and session ids must not leak in.
-- **`CLAUDE_CONFIG_DIR`** is Crampet's own (`~/Library/Application Support/Crampet/claude`; in CI a directory in the
-  workspace). `--bare` still loads the user's plugins, skills and agents (only their hooks are skipped), so without it
-  the user's setup would shape every agent. Transcripts land at `<config>/projects/<cwd-slug>/<session-id>.jsonl`.
+  variables, then the agent variables ([ADR-0017](adr/0017-own-claude-login-by-default.md): the login shell's auth
+  variables, the ones set in Crampet, the process's), then the credentials, and `CLAUDE_CONFIG_DIR` when one is
+  chosen. Only auth variables are taken from the shell and the process (`ClaudeCodeCLI.isAgentVariable`), so a parent
+  Claude Code session's `ANTHROPIC_BASE_URL`, tokens and session ids don't leak in; a user sets anything else
+  (a gateway's `ANTHROPIC_BASE_URL`) in Crampet by name.
+- **`CLAUDE_CONFIG_DIR`** is unset by default: agents run on the user's own `~/.claude` (ADR-0017), its login, and
+  its plugins, skills, settings and hooks. A chosen directory (`settings.json` `claudeConfigDirectory`; Crampet
+  suggests `~/Library/Application Support/Crampet/claude`; in CI a directory in the workspace) has a login of its
+  own and none of that setup: `--bare` alone still loads the user's plugins, skills and agents (only their hooks are
+  skipped). Transcripts land at `<config>/projects/<cwd-slug>/<session-id>.jsonl`.
 
 - **Structured roles** (Planner, Triage, Synthesiser pass) add `--json-schema <schema>` and read `structured_output`
   from the `result` line (stream-json too, to be confirmed in S4). No MCP server.
@@ -152,22 +157,29 @@ claude --bare -p "<role input rendered from template>" \
   MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows after a grace period.
   The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
   `error_max_turns` / `error_max_budget_usd`; the dollar cap can overshoot by one API call).
-- **Security:** `--bare` means no hooks, CLAUDE.md or keychain reads; Crampet's `CLAUDE_CONFIG_DIR` keeps out the
-  user's plugins, skills, agents and settings; `--strict-mcp-config` keeps out other MCP servers. Device roles get no
+- **Security:** `--bare` means no hooks, CLAUDE.md or keychain reads; a chosen `CLAUDE_CONFIG_DIR` keeps out the
+  user's plugins, skills, agents and settings (with `~/.claude`, the default, they load: ADR-0017);
+  `--strict-mcp-config` keeps out other MCP servers. Device roles get no
   built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.
-- **Auth** (`ClaudeCodeCLI.Configuration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md)): `.apiKey` is an API key (Keychain / `ANTHROPIC_API_KEY`) and `.cloudProvider` holds Bedrock/Vertex credentials as
-  Claude Code's standard env, both under `--bare`; neither prints its values. `.claudeLogin` is the user's own Claude login, made once with
-  `CLAUDE_CONFIG_DIR=<Crampet's dir> claude auth login` (Anthropic's flow; Claude Code keeps the token in its own
-  Keychain entry, and Crampet never sees it). `--bare` never reads OAuth, so those turns drop it and rely on Crampet's
-  `CLAUDE_CONFIG_DIR`, `--strict-mcp-config` and `--tools ""` for isolation. `ClaudeCodeCLI.loginStatus()` reads
-  `claude auth status`. A run uses `.apiKey` when `ANTHROPIC_API_KEY` is set, else when the Keychain holds a key (saved
-from the app's Settings: `KeychainAPIKeyStore`, a generic password, `dev.crampet.anthropic-api-key`), else `.claudeLogin`
-(`ClaudeCodeCLI.Configuration(environment:executable:storedKey:)`, which also finds `claude`, or uses the path in
-`settings.json` that Settings sets). The app signs in by running `claude auth login` for Crampet's directory
-(`ClaudeCodeCLI.signIn()`, which opens the browser and waits) and out with `claude auth logout`; `Engine` exposes these
-with the key and path as `agentSignIn`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `signInWithClaude`,
-`signOutOfClaude` and `testAgentSignIn`, and none of its values holds the key. The `crampet` CLI reads the Keychain
-through the same `Engine`, so macOS asks before it first does (the app made the item).
+- **Auth** (`ClaudeCodeCLI.Configuration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md),
+  [ADR-0017](adr/0017-own-claude-login-by-default.md)), in this order:
+  1. the agent variables: `.cloudProvider` when `CLAUDE_CODE_USE_BEDROCK` or `…_VERTEX` is on (Bedrock's or Vertex's
+     standard variables), else `.apiKey` from `ANTHROPIC_API_KEY`;
+  2. `.apiKey` from the Keychain (saved from the app: `KeychainAPIKeyStore`, `dev.crampet.anthropic-api-key`), read
+     only when the variables give neither;
+  3. `.claudeLogin`, the user's own Claude login in the config directory (`~/.claude` unless another is chosen),
+     made with Anthropic's `claude auth login`; Claude Code keeps the token in its own Keychain entry and Crampet
+     never sees it.
+
+  `.apiKey` and `.cloudProvider` run under `--bare` and never print their values; `--bare` never reads OAuth, so
+  `.claudeLogin` turns drop it. The agent variables come from the login shell (`LoginShell`: `$SHELL -l -i -c env`,
+  once per process, 5 s at most, not on CI), then the ones set in Crampet (values in `settings.json`, a secret's in
+  the Keychain under `dev.crampet.agent-variable`: `KeychainAgentSecretStore`), then the process, which wins.
+  `ClaudeCodeCLI.loginStatus()` reads `claude auth status`, with the account's email and plan for display. `Engine`
+  exposes all this as `agentSignIn`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `setClaudeConfigDirectory`,
+  `setAgentVariable`, `removeAgentVariable`, `claudeLoginCommand`, `signInWithClaude`, `signOutOfClaude` and
+  `testAgentSignIn`; none of its values holds a key, a token or a secret. The `crampet` CLI (`crampet auth`) reads
+  the Keychain through the same `Engine`, so macOS asks before it first does (the app made the items).
 This sign-in is Claude-specific on purpose (2026-10-23): `AgentBackend` doesn't exist yet and ADR-0007 has one
 backend, so the Engine API, Settings and `settings.json` name Claude Code. A second backend (Codex, say) brings its own
 login, config directory and key, and the names are generalised then, with an ADR. `ClaudeCodeCLI.checkAuthentication()` sends one real, minimal request with it, for

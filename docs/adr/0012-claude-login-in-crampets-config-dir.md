@@ -1,5 +1,5 @@
 # 0012 — Agents may use the user's own Claude login, made in Crampet's config directory
-Status: Accepted · Date: 2026-10-03 · Amends the authentication part of [ADR-0007](0007-claude-code-agent-backend.md)
+Status: Accepted; config directory amended by [0017](0017-own-claude-login-by-default.md) · Date: 2026-10-03 · Amends the authentication part of [ADR-0007](0007-claude-code-agent-backend.md)
 
 ## Context
 ADR-0007 ruled out Claude subscription login. It relied on the Agent SDK overview: Anthropic doesn't let third-party
