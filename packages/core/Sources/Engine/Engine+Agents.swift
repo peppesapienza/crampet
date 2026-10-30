@@ -30,7 +30,7 @@ extension Engine {
   @concurrent
   public nonisolated func agentVariables() async throws -> [AgentSignIn.Variable] {
     let setup = claudeSetup
-    return await setup.variables(try MachineSettings(at: setup.settings)).0.map(\.shown)
+    return await setup.variables(try MachineSettings(at: setup.settings)).map(\.shown)
   }
 
   /// Keeps `key` in the Keychain for agents to authenticate with, unless an agent variable gives
@@ -84,8 +84,12 @@ extension Engine {
           hint: "Choose a folder; Claude Code creates what it needs in it")
       }
     }
+    // Choosing `~/.claude` itself is the default: with `CLAUDE_CONFIG_DIR` set, even to it, Claude
+    // Code keeps the login under another Keychain item and reads as signed out.
+    let own = URL.homeDirectory.appending(path: ".claude", directoryHint: .isDirectory)
+    let chosen = directory.flatMap { $0.isSameDirectory(as: own) ? nil : $0.standardizedFileURL }
     try MachineSettings.update(at: configuration.settings) {
-      $0.claudeConfigDirectory = directory?.standardizedFileURL.path
+      $0.claudeConfigDirectory = chosen?.path
     }
   }
 
@@ -95,7 +99,8 @@ extension Engine {
   }
 
   /// Sets an agent variable, replacing one of the same name (ADR-0017). A secret's value goes to
-  /// the Keychain and is never shown or logged; anything else is kept in the settings.
+  /// the Keychain and is never shown or logged; anything else is kept in the settings. A
+  /// credential Claude Code reads (`ANTHROPIC_API_KEY`) is always a secret.
   ///
   /// - Throws: `INVALID_ARGS` for a name that isn't a variable's or an empty value;
   ///   `STORAGE_FAILED` when the Keychain or the settings refuse.
@@ -109,11 +114,19 @@ extension Engine {
         code: .invalidArguments, message: "`\(name)` isn't a variable name",
         hint: "Use letters, digits and underscores, not starting with a digit: AWS_REGION")
     }
+    if AgentSignIn.Variable.isReserved(name) {
+      throw CrampetError(
+        code: .invalidArguments, message: "Agents can't be given their own \(name)",
+        hint: name == "CLAUDE_CONFIG_DIR"
+          ? "Choose the login directory instead: crampet auth config-dir <dir>"
+          : "Crampet passes \(name) to agents itself")
+    }
     guard !value.isEmpty else {
       throw CrampetError(
         code: .invalidArguments, message: "\(name) has no value",
         hint: "Give it one, or remove the variable")
     }
+    let isSecret = isSecret || AgentSignIn.Variable.isAlwaysSecret(name)
     if isSecret {
       try adapters.agentSecrets.save(value, as: name)
     } else {
@@ -181,5 +194,21 @@ extension Engine {
     ClaudeSetup(
       environment: environment, settings: configuration.settings, apiKeys: adapters.apiKeys,
       secrets: adapters.agentSecrets, loginShell: adapters.loginShell)
+  }
+}
+
+extension URL {
+  fileprivate func isSameDirectory(as other: URL) -> Bool {
+    func resolved(_ url: URL) -> String {
+      url.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+        .trimmingSuffix("/")
+    }
+    return resolved(self) == resolved(other)
+  }
+}
+
+extension String {
+  fileprivate func trimmingSuffix(_ suffix: String) -> String {
+    hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
   }
 }

@@ -41,6 +41,11 @@ public final class AgentSignInModel {
     !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
+  /// Whether the typed name is a credential, which Engine keeps in the Keychain whatever is ticked.
+  public var variableMustBeSecret: Bool {
+    AgentSignIn.Variable.isAlwaysSecret(variableName.trimmingCharacters(in: .whitespaces))
+  }
+
   public var canAddVariable: Bool {
     !variableName.trimmingCharacters(in: .whitespaces).isEmpty && !variableValue.isEmpty
   }
@@ -102,7 +107,8 @@ public final class AgentSignInModel {
   public func addVariable() async {
     await perform(reusingClaude: true) {
       try await access.setAgentVariable(
-        name: variableName, value: variableValue, isSecret: variableIsSecret)
+        name: variableName, value: variableValue,
+        isSecret: variableIsSecret || variableMustBeSecret)
       prepareVariable(name: "")
     }
   }

@@ -96,6 +96,18 @@ struct ProjectWindowModelAgentTests {
     #expect(model.project?.config.agents[.planner].model == "opus")
     #expect(model.agentRoleFailure == nil)
   }
+
+  @Test func twoQuickChangesBothLand() async throws {
+    let model = ProjectWindowModel(checkout: .fake, services: FakeServices())
+    await model.open()
+
+    async let planner: Void = model.setAgent(.planner, program: nil, model: "opus")
+    async let driving: Void = model.setAgent(.operator, program: nil, model: "haiku")
+    _ = await (planner, driving)
+
+    #expect(model.project?.config.agents[.planner].model == "opus")
+    #expect(model.project?.config.agents[.operator].model == "haiku")
+  }
 }
 
 extension CheckoutReference {
@@ -167,14 +179,20 @@ private actor FakeServices: ProjectServices {
     -> any (AsyncSequence<DeviceFrame, any Error> & Sendable)
   { AsyncThrowingStream<DeviceFrame, any Error> { $0.finish() } }
 
+  /// `crampet.yaml` as the last save left it.
+  private var savedConfig: ProjectConfig?
+
+  /// Reads the file, takes a while, then writes it, as Engine's does.
   func setAgent(
     _ role: ProjectConfig.AgentRole, program: ProjectConfig.AgentProgram?, model: String?,
     in project: Project
   ) async throws -> Project {
-    Project(
-      root: project.root,
-      config: project.config.replacing(
-        agents: project.config.agents.setting(role, program: program, model: model)))
+    let current = savedConfig ?? project.config
+    try await Task.sleep(for: .milliseconds(20))
+    let config = current.replacing(
+      agents: current.agents.setting(role, program: program, model: model))
+    savedConfig = config
+    return Project(root: project.root, config: config)
   }
 
   // Sign-in: the preview's, unused here.

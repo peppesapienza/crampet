@@ -411,7 +411,7 @@ private struct VariablesTab: View {
           .textFieldStyle(.crampet)
           .font(.code)
         Group {
-          if model.variableIsSecret {
+          if model.variableIsSecret || model.variableMustBeSecret {
             SecureField("Value", text: $model.variableValue)
           } else {
             TextField("Value", text: $model.variableValue)
@@ -421,9 +421,10 @@ private struct VariablesTab: View {
         .onSubmit { add() }
       }
       HStack(spacing: Space.sm) {
-        Toggle("Secret: keep it in the Keychain", isOn: $model.variableIsSecret)
+        Toggle("Secret: keep it in the Keychain", isOn: isSecret)
           .toggleStyle(.checkbox)
           .font(.callout)
+          .disabled(model.variableMustBeSecret)
         Spacer(minLength: Space.md)
         Button("Add Variable", action: add)
           .buttonStyle(.crampet(.secondary))
@@ -434,6 +435,13 @@ private struct VariablesTab: View {
     .padding(.horizontal, Space.lg)
     .padding(.vertical, Space.md)
     .background(.canvas)
+  }
+
+  /// A credential's name is always a secret (Engine keeps it in the Keychain).
+  private var isSecret: Binding<Bool> {
+    Binding(
+      get: { model.variableIsSecret || model.variableMustBeSecret },
+      set: { model.variableIsSecret = $0 })
   }
 
   private func add() {

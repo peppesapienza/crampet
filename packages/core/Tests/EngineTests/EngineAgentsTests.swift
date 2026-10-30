@@ -238,6 +238,12 @@ struct EngineAgentsTests {
     #expect(try await !engine.claudeLoginCommand().contains("CLAUDE_CONFIG_DIR"))
   }
 
+  @Test func choosingTheUsersOwnDirectoryIsTheDefault() async throws {
+    let (engine, _) = try await engine()
+    try await engine.setClaudeConfigDirectory(URL.homeDirectory.appending(path: ".claude"))
+    #expect(await engine.agentSignIn().configDirectory == nil)
+  }
+
   @Test func aConfigDirectoryThatIsAFileIsRefused() async throws {
     let (engine, _) = try await engine()
     let file = try TestProjects.folder().appending(path: "file")
@@ -284,6 +290,48 @@ struct EngineAgentsTests {
     try await engine.setAgentVariable(name: "AWS_REGION", value: "eu-west-2", isSecret: false)
     #expect(secrets.stored.isEmpty)
     #expect(await engine.agentSignIn().variables.map(\.value) == ["eu-west-2"])
+  }
+
+  @Test func aCredentialIsASecretEvenUnticked() async throws {
+    let secrets = MemoryAgentSecretStore()
+    let (engine, _) = try await engine(secrets: secrets)
+    try await engine.setAgentVariable(
+      name: "ANTHROPIC_API_KEY", value: "sk-ant-plain", isSecret: false)
+    #expect(secrets.stored == ["ANTHROPIC_API_KEY": "sk-ant-plain"])
+    let settings = try String(
+      contentsOf: engine.configuration.store.appending(path: "settings.json"), encoding: .utf8)
+    #expect(!settings.contains("sk-ant-plain"))
+    #expect(try await engine.agentVariables().map(\.isSecret) == [true])
+  }
+
+  @Test func listingReadsNoSecretAndALockedOneStaysListed() async throws {
+    let saved = MemoryAgentSecretStore()
+    let (setUp, _) = try await engine(secrets: saved)
+    try await setUp.setAgentVariable(name: "GATEWAY_TOKEN", value: "tok", isSecret: true)
+
+    let locked = MemoryAgentSecretStore(saved.stored, isLocked: true)
+    let engine = Engine(
+      configuration: setUp.configuration,
+      adapters: .fake(
+        apiKeys: MemoryAPIKeyStore(nil), agentSecrets: locked, loginShell: FakeLoginShell()))
+    #expect(try await engine.agentVariables().map(\.name) == ["GATEWAY_TOKEN"])
+    #expect(await engine.agentSignIn().variables.map(\.name) == ["GATEWAY_TOKEN"])
+    #expect(locked.reads == 0)
+
+    let error = await #expect(throws: CrampetError.self) {
+      try await engine.claudeSetup.configuration()
+    }
+    #expect(error?.code == .storageFailed)
+    #expect(error?.message.hasPrefix("Can't read GATEWAY_TOKEN from the Keychain") == true)
+  }
+
+  @Test(arguments: ["CLAUDE_CONFIG_DIR", "HOME", "PATH"])
+  func aVariableCrampetSetsItselfIsRefused(_ name: String) async throws {
+    let (engine, _) = try await engine()
+    let error = await #expect(throws: CrampetError.self) {
+      try await engine.setAgentVariable(name: name, value: "/tmp/x", isSecret: false)
+    }
+    #expect(error?.code == .invalidArguments)
   }
 
   @Test(arguments: ["", "1ABC", "MY-VAR", "A B"])

@@ -74,7 +74,12 @@ public struct ProcessRunner: ProcessRunning {
     var options = PlatformOptions()
     // A group of its own: a terminal's Ctrl-C reaches only crampet, which stops its children in
     // order (a driver gets its shutdown request) rather than all of them dying at once.
-    options.processGroupID = 0
+    // A new session is a new group too.
+    if command.detachesFromTerminal {
+      options.createSession = true
+    } else {
+      options.processGroupID = 0
+    }
     options.teardownSequence = [.gracefulShutDown(allowedDurationToNextStep: killGracePeriod)]
     let variables = Dictionary(
       uniqueKeysWithValues: command.environment.map {

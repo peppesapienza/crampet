@@ -162,19 +162,29 @@ struct AuthCommand: AsyncParsableCommand {
       func run() async throws {
         let engine = Engine()
         for assignment in assignments {
-          let parts = assignment.split(separator: "=", maxSplits: 1)
-          let name = String(parts[0])
+          let (name, given) = try Self.parse(assignment)
           let value: String
-          if parts.count == 2 {
-            value = String(parts[1])
+          if let given {
+            value = given
           } else if secret, let typed = Self.readSecret(name) {
             value = typed
           } else {
             throw ValidationError("\(name) has no value: write \(name)=value, or add --secret")
           }
           try await engine.setAgentVariable(name: name, value: value, isSecret: secret)
-          print(secret ? "Set \(name) (in the Keychain)" : "Set \(name)")
+          let isSecret = secret || AgentSignIn.Variable.isAlwaysSecret(name)
+          print(isSecret ? "Set \(name) (in the Keychain)" : "Set \(name)")
         }
+      }
+
+      /// `NAME=value` as its name and value (`NAME=` is an empty one), `NAME` as a name alone.
+      static func parse(_ assignment: String) throws -> (name: String, value: String?) {
+        let parts = assignment.split(
+          separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let name = parts.first, !name.isEmpty else {
+          throw ValidationError("`\(assignment)` has no name: write NAME=value")
+        }
+        return (String(name), parts.count == 2 ? String(parts[1]) : nil)
       }
 
       private static func readSecret(_ name: String) -> String? {

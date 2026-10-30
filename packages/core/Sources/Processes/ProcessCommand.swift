@@ -12,19 +12,24 @@ public struct ProcessCommand: Hashable, Sendable, CustomStringConvertible {
   /// otherwise pick up a parent Claude Code session's API endpoint and credentials).
   public var inheritsEnvironment: Bool
   public var currentDirectory: URL?
+  /// Starts the child in a session of its own, with no controlling terminal: an interactive shell
+  /// started from a terminal otherwise stops itself trying to take it (SIGTTIN).
+  public var detachesFromTerminal: Bool
 
   public init(
     _ executable: URL,
     _ arguments: [String] = [],
     environment: [String: String] = [:],
     inheritsEnvironment: Bool = true,
-    currentDirectory: URL? = nil
+    currentDirectory: URL? = nil,
+    detachesFromTerminal: Bool = false
   ) {
     self.executable = executable
     self.arguments = arguments
     self.environment = environment
     self.inheritsEnvironment = inheritsEnvironment
     self.currentDirectory = currentDirectory
+    self.detachesFromTerminal = detachesFromTerminal
   }
 
   /// Shell-like rendering for logs and error messages (not for execution).

@@ -95,6 +95,18 @@ struct ClaudeCodeConfigurationTests {
       ])
   }
 
+  @Test func printingTheConfigurationShowsNoVariableValues() {
+    let configuration = ClaudeCodeCLI.Configuration(
+      executable: URL(filePath: "/usr/local/bin/claude"), authentication: .apiKey("sk-key"),
+      variables: ["AWS_SECRET_ACCESS_KEY": "aws-secret"])
+    var dumped = ""
+    dump(configuration, to: &dumped)
+    for text in ["\(configuration)", String(reflecting: configuration), dumped] {
+      #expect(text.contains("AWS_SECRET_ACCESS_KEY"))
+      #expect(!text.contains("aws-secret") && !text.contains("sk-key"), "\(text)")
+    }
+  }
+
   @Test func theSettingsPathIsUsedInsteadOfPATH() throws {
     let configuration = try ClaudeCodeCLI.Configuration(
       environment: ["PATH": "/nowhere"], executable: URL(filePath: "/usr/bin/true"),

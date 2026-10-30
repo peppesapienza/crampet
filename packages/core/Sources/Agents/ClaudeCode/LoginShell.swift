@@ -47,7 +47,7 @@ public actor LoginShell: LoginShellReading {
       environment: environment.filter {
         ["HOME", "USER", "LOGNAME", "PATH", "TMPDIR"].contains($0.key)
       },
-      inheritsEnvironment: false)
+      inheritsEnvironment: false, detachesFromTerminal: true)
     guard let output = try? await runner.run(command, timeout: .seconds(5), check: false) else {
       return [:]
     }
