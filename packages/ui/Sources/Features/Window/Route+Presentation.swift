@@ -9,6 +9,7 @@ extension Route {
     case .runs: "Runs"
     case .healInbox: "Heal Inbox"
     case .environments: "Environments"
+    case .agents: "Agents"
     case .session: "Session"
     }
   }
@@ -20,6 +21,7 @@ extension Route {
     case .runs: "play.circle"
     case .healInbox: "bandage"
     case .environments: "slider.horizontal.3"
+    case .agents: "sparkles"
     case .session: "record.circle"
     }
   }

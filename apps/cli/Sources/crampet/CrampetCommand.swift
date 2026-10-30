@@ -12,7 +12,7 @@ struct CrampetCommand: AsyncParsableCommand {
     version: Crampet.version,
     subcommands: [
       DoctorCommand.self, InitCommand.self, InspectCommand.self, BuildCommand.self, RunCommand.self,
-      EnvCommand.self,
+      EnvCommand.self, AuthCommand.self,
     ]
   )
 

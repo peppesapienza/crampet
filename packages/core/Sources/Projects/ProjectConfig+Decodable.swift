@@ -239,25 +239,47 @@ extension ProjectConfig.AutoApply.Change: Decodable {
 }
 
 extension ProjectConfig.Agents: Decodable {
+  /// `agents.default`, beside the roles.
+  enum DefaultKeys: String, CodingKey, CaseIterable {
+    case agent
+  }
+
+  static let defaultKey = "default"
+
   public init(from decoder: any Decoder) throws {
     let fields = try decoder.container(keyedBy: AnyKey.self)
     var overrides: [ProjectConfig.AgentRole: ProjectConfig.Agent] = [:]
+    var defaultProgram = ProjectConfig.AgentProgram.claude
     for key in fields.allKeys {
+      if key.stringValue == Self.defaultKey {
+        let defaults = try fields.superDecoder(forKey: key)
+          .strictContainer(keyedBy: DefaultKeys.self, "the agents' default")
+        defaultProgram =
+          try defaults.decodeIfPresent(String.self, forKey: .agent).map {
+            try ProjectConfig.AgentProgram(
+              keyword: $0, "an agent", at: defaults.codingPath + [DefaultKeys.agent])
+          } ?? .claude
+        continue
+      }
       let role = try ProjectConfig.AgentRole(
         keyword: key.stringValue, "an agent role", at: fields.codingPath + [key], isKey: true)
       overrides[role] = try ProjectConfig.Agent(from: fields.superDecoder(forKey: key), role: role)
     }
-    self.init(overrides)
+    self.init(overrides, defaultProgram: defaultProgram)
   }
 }
 
 extension ProjectConfig.Agent {
   enum CodingKeys: String, CodingKey, CaseIterable {
-    case model, budget
+    case agent, model, budget
   }
 
   init(from decoder: any Decoder, role: ProjectConfig.AgentRole) throws {
     let fields = try decoder.strictContainer(keyedBy: CodingKeys.self, "an agent")
+    let program = try fields.decodeIfPresent(String.self, forKey: .agent).map {
+      try ProjectConfig.AgentProgram(
+        keyword: $0, "an agent", at: fields.codingPath + [CodingKeys.agent])
+    }
     let model = try fields.decodeIfPresent(String.self, forKey: .model)
     let budget: ProjectConfig.Budget? =
       if fields.contains(.budget) {
@@ -267,7 +289,7 @@ extension ProjectConfig.Agent {
       } else {
         nil
       }
-    try self.init(role: role, model: model, budget: budget)
+    try self.init(role: role, program: program, model: model, budget: budget)
   }
 }
 

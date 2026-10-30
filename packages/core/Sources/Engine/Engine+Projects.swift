@@ -96,6 +96,27 @@ extension Engine {
     return try await initProject(at: root, config: config)
   }
 
+  /// Makes `role` run on `program` with `model` (`nil`: the defaults) in the project's
+  /// `crampet.yaml`, which is read afresh and written back in canonical form, its comments lost
+  /// (O4). Its budget stays.
+  ///
+  /// - Returns: The project with the new config.
+  /// - Throws: As `openProject(at:)` when the file doesn't read; `INTERNAL` when it can't be written.
+  @concurrent
+  public nonisolated func setAgent(
+    _ role: ProjectConfig.AgentRole, program: ProjectConfig.AgentProgram?, model: String?,
+    in project: Project
+  ) async throws -> Project {
+    let folder = ProjectFolder(root: project.root)
+    let current = try folder.project().config
+    let model = model?.trimmingCharacters(in: .whitespaces)
+    let config = current.replacing(
+      agents: current.agents.setting(
+        role, program: program, model: model?.isEmpty == true ? nil : model))
+    try folder.save(config)
+    return Project(root: folder.root, config: config)
+  }
+
   /// What the folder `root` holds: the kind of app, why, and for a native iOS app the apps its
   /// schemes build. Asks `xcodebuild` about each scheme, so it takes seconds; an unsupported kind is
   /// a finding, not an error.

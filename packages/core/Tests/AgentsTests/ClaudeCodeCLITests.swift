@@ -81,9 +81,16 @@ final class ClaudeCodeCLITests {
   @Test func readsTheLoginOfItsConfigDirectory() async throws {
     let claude = FakeClaude(
       lines: [],
-      status: #"{"loggedIn":true,"authMethod":"claude.ai","configDirectory":"/x","email":"a@b.c"}"#)
+      status: """
+        {"loggedIn":true,"authMethod":"claude.ai","configDirectory":"/x","email":"a@b.c",\
+        "subscriptionType":"max"}
+        """)
     let login = try await cli(claude).loginStatus()
-    #expect(login == ClaudeCodeCLI.LoginStatus(isLoggedIn: true, method: .claudeAI))
+    #expect(
+      login
+        == ClaudeCodeCLI.LoginStatus(
+          isLoggedIn: true, method: .claudeAI, email: "a@b.c", plan: .init(rawValue: "max")))
+    #expect(login.plan?.title == "Claude Max")
     let command = try #require(claude.command)
     #expect(command.arguments == ["auth", "status", "--json"])
     #expect(command.environment["CLAUDE_CONFIG_DIR"] == directory.appending(path: "config").path)

@@ -2,24 +2,29 @@ import CrampetAgents
 import CrampetPrimitives
 import Foundation
 
-// How agents authenticate, for the app's Settings and `doctor` (ADR-0012). The key and the
-// `claude` path are stored here; the Claude login is Claude Code's, which this only starts and
-// reads the status of. Neither the key nor the token appears in any value Engine returns.
+// How agents authenticate, for the app's Settings, `crampet auth` and `doctor` (ADR-0012,
+// ADR-0017). The key, the secrets, the `claude` path and the config directory are stored here; the
+// Claude login is Claude Code's, which this only starts and reads the status of. No value Engine
+// returns holds the key, the token or a secret.
 
 extension Engine {
   /// Where the `claude` CLI is and how it would authenticate, as `doctor` and a run would find it.
-  /// Reads the settings and the Keychain and runs `claude --version` and `claude auth status` (two
-  /// child processes, together), so it costs no model request.
+  /// Reads the settings, the Keychain and the login shell, and runs `claude --version` and `claude
+  /// auth status` (two child processes, together), so it costs no model request.
   ///
-  /// - Parameter previous: An earlier answer. When `claude` is still the same program, its version
-  ///   and login are taken from it and no process runs: right after the key changed, say.
+  /// - Parameters:
+  ///   - previous: An earlier answer. When `claude` and its config directory are still the same,
+  ///     its version and login are taken from it and no process runs: right after the key changed.
+  ///   - refreshingShell: Reads the login shell again, for "Check again" after editing `~/.zshrc`.
   @concurrent
-  public nonisolated func agentSignIn(reusing previous: AgentSignIn? = nil) async -> AgentSignIn {
-    await claudeSetup.state(reusing: previous)
+  public nonisolated func agentSignIn(
+    reusing previous: AgentSignIn? = nil, refreshingShell: Bool = false
+  ) async -> AgentSignIn {
+    await claudeSetup.state(reusing: previous, refreshingShell: refreshingShell)
   }
 
-  /// Keeps `key` in the Keychain for agents to authenticate with, unless `ANTHROPIC_API_KEY` is
-  /// set, which comes first.
+  /// Keeps `key` in the Keychain for agents to authenticate with, unless an agent variable gives
+  /// `ANTHROPIC_API_KEY` or a cloud, which come first.
   ///
   /// - Throws: `INVALID_ARGS` for an empty key; `STORAGE_FAILED` when the Keychain refuses.
   @concurrent
@@ -51,7 +56,85 @@ extension Engine {
     try MachineSettings.update(at: configuration.settings) { $0.claudePath = path?.path }
   }
 
-  /// Signs in to Claude Code with the user's Claude account, in Crampet's config directory: Claude
+  /// Makes agents run with `directory` as `CLAUDE_CONFIG_DIR`, which has a login of its own; `nil`
+  /// goes back to the user's own `~/.claude` (ADR-0017). Neither login is signed out.
+  ///
+  /// - Throws: `INVALID_ARGS` when `directory` is a file; `STORAGE_FAILED` when the settings
+  ///   can't be written.
+  @concurrent
+  public nonisolated func setClaudeConfigDirectory(_ directory: URL?) async throws {
+    if let directory {
+      var isDirectory: ObjCBool = false
+      if FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+        !isDirectory.boolValue
+      {
+        throw CrampetError(
+          code: .invalidArguments,
+          message: "\(directory.path(percentEncoded: false)) is a file, not a directory",
+          hint: "Choose a folder; Claude Code creates what it needs in it")
+      }
+    }
+    try MachineSettings.update(at: configuration.settings) {
+      $0.claudeConfigDirectory = directory?.standardizedFileURL.path
+    }
+  }
+
+  /// The directory to suggest for keeping the user's own Claude Code setup out of the agents.
+  public nonisolated var isolatedClaudeConfigDirectory: URL {
+    ClaudeCodeCLI.Configuration.isolatedConfigDirectory
+  }
+
+  /// Sets an agent variable, replacing one of the same name (ADR-0017). A secret's value goes to
+  /// the Keychain and is never shown or logged; anything else is kept in the settings.
+  ///
+  /// - Throws: `INVALID_ARGS` for a name that isn't a variable's or an empty value;
+  ///   `STORAGE_FAILED` when the Keychain or the settings refuse.
+  @concurrent
+  public nonisolated func setAgentVariable(name: String, value: String, isSecret: Bool)
+    async throws
+  {
+    let name = name.trimmingCharacters(in: .whitespaces)
+    guard name.isVariableName else {
+      throw CrampetError(
+        code: .invalidArguments, message: "`\(name)` isn't a variable name",
+        hint: "Use letters, digits and underscores, not starting with a digit: AWS_REGION")
+    }
+    guard !value.isEmpty else {
+      throw CrampetError(
+        code: .invalidArguments, message: "\(name) has no value",
+        hint: "Give it one, or remove the variable")
+    }
+    if isSecret {
+      try adapters.agentSecrets.save(value, as: name)
+    } else {
+      try adapters.agentSecrets.remove(name)
+    }
+    try MachineSettings.update(at: configuration.settings) { settings in
+      var variables = settings.agentVariables ?? []
+      let variable = MachineSettings.AgentVariable(
+        name: name, value: isSecret ? nil : value, secret: isSecret)
+      if let index = variables.firstIndex(where: { $0.name == name }) {
+        variables[index] = variable
+      } else {
+        variables.append(variable)
+      }
+      settings.agentVariables = variables
+    }
+  }
+
+  /// Removes an agent variable set in Crampet; one it doesn't have is fine. A variable of the
+  /// same name from the login shell or the process is then used, if there's one.
+  ///
+  /// - Throws: `STORAGE_FAILED` when the Keychain or the settings refuse.
+  @concurrent
+  public nonisolated func removeAgentVariable(named name: String) async throws {
+    try adapters.agentSecrets.remove(name)
+    try MachineSettings.update(at: configuration.settings) { settings in
+      settings.agentVariables?.removeAll { $0.name == name }
+    }
+  }
+
+  /// Signs in to Claude Code with the user's Claude account, in the chosen config directory: Claude
   /// Code opens the browser and this returns once the user has finished there. Cancelling the
   /// calling task stops it.
   ///
@@ -62,10 +145,17 @@ extension Engine {
     _ = try await claudeSetup.loginCLI().signIn()
   }
 
-  /// Signs out of the login in Crampet's config directory (not the user's own `claude` login).
+  /// Signs out of the login in the chosen config directory: with `~/.claude`, that's the user's
+  /// own `claude` login too.
   @concurrent
   public nonisolated func signOutOfClaude() async throws {
     try await claudeSetup.loginCLI().signOut()
+  }
+
+  /// `claude auth login` for the chosen config directory, to run in a terminal.
+  @concurrent
+  public nonisolated func claudeLoginCommand() async throws -> String {
+    try claudeSetup.loginCLI().configuration.loginCommand
   }
 
   /// Sends one minimal request with the authentication a run would use, because a login that
@@ -79,6 +169,19 @@ extension Engine {
 
   nonisolated var claudeSetup: ClaudeSetup {
     ClaudeSetup(
-      environment: environment, settings: configuration.settings, apiKeys: adapters.apiKeys)
+      environment: environment, settings: configuration.settings, apiKeys: adapters.apiKeys,
+      secrets: adapters.agentSecrets, loginShell: adapters.loginShell)
+  }
+}
+
+extension String {
+  /// Letters, digits and underscores, not starting with a digit: what a POSIX shell takes.
+  fileprivate var isVariableName: Bool {
+    guard let first = unicodeScalars.first, !CharacterSet.decimalDigits.contains(first) else {
+      return false
+    }
+    let allowed = CharacterSet(charactersIn: "_").union(.init(charactersIn: "a"..."z"))
+      .union(.init(charactersIn: "A"..."Z")).union(.init(charactersIn: "0"..."9"))
+    return unicodeScalars.allSatisfy { allowed.contains($0) }
   }
 }

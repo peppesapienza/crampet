@@ -37,6 +37,7 @@ private let fullConfig = """
     autoApply: { maxOps: 3, allowedOps: [selector, fallback, override], minConfidence: 0.95 }
   agents:
     planner:
+      agent: claude
       model: haiku
     operator:
       model: claude-sonnet-5-5
@@ -91,6 +92,14 @@ private let refusals: [(yaml: String, message: String)] = [
     "crampet.yaml:10:39: `rewrite` isn't a heal change"
   ),
   (minimalConfig + "agents:\n  surgeon: {}", "crampet.yaml:10:3: `surgeon` isn't an agent role"),
+  (
+    minimalConfig + "agents:\n  triage: { agent: codex }",
+    "crampet.yaml:10:20: `codex` isn't an agent"
+  ),
+  (
+    minimalConfig + "agents:\n  default: { model: opus }",
+    "crampet.yaml:10:14: Unknown key `model` in the agents' default"
+  ),
   (
     minimalConfig + "agents:\n  operator: { budget: { maxDollars: 3 } }",
     "crampet.yaml:10:25: Unknown key `maxDollars` in a budget"
@@ -186,7 +195,10 @@ struct ProjectConfigTests {
     #expect(config.healing.autoApply.allowedOps == [.selector, .fallback, .override])
     #expect(config.healing.autoApply.minConfidence == 0.95)
 
-    #expect(config.agents[.planner] == (try ProjectConfig.Agent(role: .planner, model: "haiku")))
+    #expect(
+      config.agents[.planner]
+        == (try ProjectConfig.Agent(role: .planner, program: .claude, model: "haiku")))
+    #expect(config.agents.program(for: .operator) == .claude)
     #expect(config.agents[.operator].model == "claude-sonnet-5-5")
     #expect(
       config.agents[.operator].budget
@@ -249,6 +261,7 @@ struct ProjectConfigTests {
         evidence: { screenshots: divergence }
         healing: { mode: propose, autoApply: { maxOps: 2 } }
         agents:
+          default: { agent: claude }
           operator: { budget: { maxTurns: 80 } }
           triage: {}
 
@@ -308,5 +321,25 @@ struct ProjectConfigTests {
     } throws: { error in
       (error as? CrampetError)?.message.hasPrefix(".crampet/crampet.yaml:9:1:") == true
     }
+  }
+}
+
+/// Settings changes one role's agent and model (#197).
+struct AgentsSettingTests {
+  @Test func settingARoleKeepsItsBudgetAndTheOthers() throws {
+    let budget = try ProjectConfig.Budget(maxTurns: 10, maxUSD: 1, maxTime: .seconds(60))
+    let agents = ProjectConfig.Agents([
+      .operator: try .init(role: .operator, model: "haiku", budget: budget),
+      .planner: try .init(role: .planner, model: "opus"),
+    ])
+
+    let changed = agents.setting(.operator, program: .claude, model: "claude-opus-5-5")
+    #expect(changed[.operator].model == "claude-opus-5-5")
+    #expect(changed[.operator].program == .claude)
+    #expect(changed[.operator].budget == budget)
+    #expect(changed[.planner].model == "opus")
+
+    let reset = changed.setting(.planner, program: nil, model: nil)
+    #expect(reset[.planner] == ProjectConfig.AgentRole.planner.defaultAgent)
   }
 }

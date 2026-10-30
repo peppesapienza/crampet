@@ -1,28 +1,71 @@
 import CrampetPrimitives
 import Foundation
 
-/// What the app shows of how agents authenticate (`Engine.agentSignIn()`).
+/// What the app shows of how agents authenticate (`Engine.agentSignIn()`). No value holds a key,
+/// a token or a secret variable's value.
 public struct AgentSignIn: Sendable, Hashable {
-  /// Where the API key agents would use comes from. The environment's comes first.
+  /// Where the API key agents would use comes from.
   public enum APIKeySource: Sendable, Hashable {
+    /// `ANTHROPIC_API_KEY` among the agent variables.
     case environment
     case keychain
   }
 
-  /// What `claude auth status` says about Crampet's config directory.
+  /// Who the login belongs to, for display (ADR-0017).
+  public struct Account: Sendable, Hashable {
+    public let email: String?
+    /// `Claude Max`.
+    public let plan: String?
+
+    public init(email: String?, plan: String?) {
+      self.email = email
+      self.plan = plan
+    }
+  }
+
+  /// What `claude auth status` says about the config directory.
   public enum Login: Sendable, Hashable {
-    case signedIn(method: String?)
+    case signedIn(method: String?, account: Account)
     case signedOut
     /// `claude` couldn't answer (not installed, or not a `claude`).
     case unknown
   }
 
-  /// What a run would authenticate with.
+  /// What a run would authenticate with, in the sign-in order (ADR-0017).
   public enum Credential: Sendable, Hashable {
+    /// Bedrock or Vertex, turned on by an agent variable: its title (`Amazon Bedrock`).
+    case cloudProvider(String)
     case apiKey(APIKeySource)
     case claudeLogin
-    /// No key and no login: agents can't run.
+    /// No variables, key or login: agents can't run.
     case missing
+  }
+
+  /// An agent variable a run passes to `claude` (ADR-0017).
+  public struct Variable: Sendable, Hashable, Identifiable {
+    public enum Source: Sendable, Hashable {
+      /// Exported by the user's login shell; read-only here.
+      case loginShell
+      /// Set in Settings or with `crampet auth env set`.
+      case crampet
+      /// This process's environment, which wins: `ANTHROPIC_API_KEY=… crampet run`.
+      case process
+    }
+
+    public let name: String
+    /// `nil` for a secret, whose value is never shown.
+    public let value: String?
+    public let isSecret: Bool
+    public let source: Source
+
+    public var id: String { name }
+
+    public init(name: String, value: String?, isSecret: Bool, source: Source) {
+      self.name = name
+      self.value = isSecret ? nil : value
+      self.isSecret = isSecret
+      self.source = source
+    }
   }
 
   public struct Claude: Sendable, Hashable {
@@ -40,30 +83,46 @@ public struct AgentSignIn: Sendable, Hashable {
   public let claudePath: URL?
   /// The `claude` agents run, or why there's none.
   public let claude: Result<Claude, CrampetError>
+  /// The chosen `CLAUDE_CONFIG_DIR`; `nil` is the user's own `~/.claude` (ADR-0017).
+  public let configDirectory: URL?
   /// Whether the Keychain holds a key, used or not.
   public let hasStoredKey: Bool
-  /// The key a run would use.
+  /// The key a run would use, if it uses one.
   public let apiKey: APIKeySource?
+  /// Bedrock or Vertex, when an agent variable turns one on: its title.
+  public let cloudProvider: String?
   public let login: Login
-  /// Why the Keychain couldn't be read (locked, or access denied), if it couldn't: a key may be
-  /// saved that this doesn't see.
+  /// By name; each once, from the source that wins.
+  public let variables: [Variable]
+  /// Why the Keychain couldn't be read (locked, or access denied), if it couldn't: a key or a
+  /// secret may be saved that this doesn't see.
   public let keychainProblem: CrampetError?
 
   public init(
-    claudePath: URL?, claude: Result<Claude, CrampetError>, hasStoredKey: Bool,
-    apiKey: APIKeySource?, login: Login, keychainProblem: CrampetError? = nil
+    claudePath: URL?, claude: Result<Claude, CrampetError>, configDirectory: URL? = nil,
+    hasStoredKey: Bool, apiKey: APIKeySource?, cloudProvider: String? = nil, login: Login,
+    variables: [Variable] = [], keychainProblem: CrampetError? = nil
   ) {
     self.claudePath = claudePath
     self.claude = claude
+    self.configDirectory = configDirectory
     self.hasStoredKey = hasStoredKey
     self.apiKey = apiKey
+    self.cloudProvider = cloudProvider
     self.login = login
+    self.variables = variables
     self.keychainProblem = keychainProblem
   }
 
   public var credential: Credential {
+    if let cloudProvider { return .cloudProvider(cloudProvider) }
     if let apiKey { return .apiKey(apiKey) }
     if case .signedIn = login { return .claudeLogin }
     return .missing
+  }
+
+  /// `~/.claude` when it's the user's own directory, else the chosen one's path.
+  public var configDirectoryName: String {
+    configDirectory?.path(percentEncoded: false) ?? "~/.claude"
   }
 }

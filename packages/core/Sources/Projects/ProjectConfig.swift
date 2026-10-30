@@ -20,7 +20,7 @@ public struct ProjectConfig: Sendable, Hashable {
   public let interruptions: [Interruption]
   public let evidence: Evidence
   public let healing: Healing
-  public let agents: Agents
+  public private(set) var agents: Agents
   /// Agents may not tap elements with these labels until the user confirms (docs/06-agents.md).
   public let dangerousLabels: [String]
 
@@ -47,6 +47,13 @@ public struct ProjectConfig: Sendable, Hashable {
     self.healing = healing
     self.agents = agents
     self.dangerousLabels = dangerousLabels
+  }
+
+  /// This config with `agents` in place of its own.
+  public func replacing(agents: Agents) -> ProjectConfig {
+    var copy = self
+    copy.agents = agents
+    return copy
   }
 }
 
@@ -340,7 +347,7 @@ extension ProjectConfig {
     }
 
     /// The role's settings when `agents:` doesn't mention it.
-    public var defaultAgent: Agent { Agent(model: nil, budget: defaultBudget) }
+    public var defaultAgent: Agent { Agent(program: nil, model: nil, budget: defaultBudget) }
 
     /// `defaultBudget`, which a config's budget for the role starts from.
     ///
@@ -355,21 +362,32 @@ extension ProjectConfig {
     }
   }
 
-  /// A role's model and budget.
+  /// The coding agent a role runs on (#197). Claude Code is the only one until Codex (#198).
+  public enum AgentProgram: String, Sendable, CaseIterable {
+    case claude
+  }
+
+  /// A role's agent, model and budget.
   public struct Agent: Sendable, Hashable {
-    /// A Claude Code alias (`sonnet`) or a full model id; the role's default when `nil` (D12).
+    /// The project's default when `nil`.
+    public let program: AgentProgram?
+    /// One of the agent's aliases (`sonnet`) or a full model id; the role's default when `nil`
+    /// (D12). It names that agent's models, so changing `program` clears it.
     public let model: String?
     /// `nil` for single-call roles.
     public let budget: Budget?
 
     /// - Parameter budget: The role's default when `nil`.
     /// - Throws: `CONFIG_INVALID` when `role` is a single call and `budget` is set.
-    public init(role: AgentRole, model: String? = nil, budget: Budget? = nil) throws {
+    public init(
+      role: AgentRole, program: AgentProgram? = nil, model: String? = nil, budget: Budget? = nil
+    ) throws {
       if budget != nil { _ = try role.sessionBudget() }
-      self.init(model: model, budget: budget ?? role.defaultBudget)
+      self.init(program: program, model: model, budget: budget ?? role.defaultBudget)
     }
 
-    fileprivate init(model: String?, budget: Budget?) {
+    fileprivate init(program: AgentProgram?, model: String?, budget: Budget?) {
+      self.program = program
       self.model = model
       self.budget = budget
     }
@@ -380,13 +398,28 @@ extension ProjectConfig {
     /// Only the roles that differ from their default, so saying a default is the same as leaving
     /// it out.
     private let overrides: [AgentRole: Agent]
+    /// The agent a role runs on when it doesn't name one (`agents.default.agent`).
+    public let defaultProgram: AgentProgram
 
-    public init(_ overrides: [AgentRole: Agent] = [:]) {
+    public init(_ overrides: [AgentRole: Agent] = [:], defaultProgram: AgentProgram = .claude) {
       self.overrides = overrides.filter { role, agent in agent != role.defaultAgent }
+      self.defaultProgram = defaultProgram
     }
 
     public subscript(role: AgentRole) -> Agent {
       overrides[role] ?? role.defaultAgent
+    }
+
+    /// The agent `role` runs on.
+    public func program(for role: AgentRole) -> AgentProgram {
+      self[role].program ?? defaultProgram
+    }
+
+    /// These settings with `role` on `program` and `model` (`nil`: the defaults), its budget kept.
+    public func setting(_ role: AgentRole, program: AgentProgram?, model: String?) -> Self {
+      var overrides = self.overrides
+      overrides[role] = Agent(program: program, model: model, budget: self[role].budget)
+      return Self(overrides, defaultProgram: defaultProgram)
     }
   }
 

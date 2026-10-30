@@ -11,10 +11,9 @@ extension ClaudeCodeCLI {
       /// Claude Code's standard variables for Bedrock or Vertex (`CLAUDE_CODE_USE_BEDROCK`, the
       /// cloud's region and credentials, …), under `--bare`.
       case cloudProvider([String: String])
-      /// The login Claude Code keeps for Crampet's config directory: the user's own Claude subscription
-      /// (or Console account), signed in once through Anthropic's flow (`loginCommand`); Crampet never
-      /// sees the token. Runs without `--bare`, which never reads OAuth; Crampet's config directory,
-      /// `--strict-mcp-config` and `--tools ""` keep the user's own setup out.
+      /// The login Claude Code keeps for the config directory: the user's own Claude subscription (or
+      /// Console account), signed in through Anthropic's flow (`loginCommand`); Crampet never sees the
+      /// token. Runs without `--bare`, which never reads OAuth (ADR-0012, ADR-0017).
       case claudeLogin
 
       var variables: [String: String] {
@@ -34,29 +33,34 @@ extension ClaudeCodeCLI {
     }
 
     public let executable: URL
-    /// `CLAUDE_CONFIG_DIR`, owned by Crampet: agents never see the user's own plugins, skills, settings
-    /// or MCP servers, and session transcripts land under it. `nil` runs on the user's own Claude Code
-    /// setup (`~/.claude`): for experiments only, since agents then behave differently per machine
-    /// (ADR-0012).
+    /// `CLAUDE_CONFIG_DIR`; `nil` runs on the user's own Claude Code setup (`~/.claude`), the default
+    /// (ADR-0017). A directory of its own keeps the user's plugins, skills, settings and hooks out of
+    /// the agents, and session transcripts land under it.
     public let configDirectory: URL?
     public let authentication: Authentication
+    /// The agent variables a turn gets on top of the inherited ones (ADR-0017): the login shell's,
+    /// the ones set in Crampet, the process's. The authentication's own come after them.
+    public let variables: [String: String]
     /// How long a cancelled turn gets to end after SIGINT before it's terminated.
     public let interruptGracePeriod: Duration
 
     public init(
       executable: URL,
-      configDirectory: URL? = Self.defaultConfigDirectory,
+      configDirectory: URL? = nil,
       authentication: Authentication,
+      variables: [String: String] = [:],
       interruptGracePeriod: Duration = .seconds(10)
     ) {
       self.executable = executable
       self.configDirectory = configDirectory
       self.authentication = authentication
+      self.variables = variables
       self.interruptGracePeriod = interruptGracePeriod
     }
 
-    /// `~/Library/Application Support/Crampet/claude`.
-    public static var defaultConfigDirectory: URL {
+    /// `~/Library/Application Support/Crampet/claude`: the directory to suggest for keeping the
+    /// user's own setup out (ADR-0012's default until ADR-0017).
+    public static var isolatedConfigDirectory: URL {
       URL.applicationSupportDirectory.appending(
         path: "Crampet/claude", directoryHint: .isDirectory)
     }
@@ -72,6 +76,7 @@ extension ClaudeCodeCLI {
 
     func environment(inheriting current: [String: String]) -> [String: String] {
       current.filter { Self.inheritedVariables.contains($0.key) }
+        .merging(variables) { $1 }
         .merging(authentication.variables) { $1 }
         .merging(configDirectory.map { ["CLAUDE_CONFIG_DIR": $0.path] } ?? [:]) { $1 }
     }
@@ -79,24 +84,90 @@ extension ClaudeCodeCLI {
 }
 
 extension ClaudeCodeCLI.Configuration.Authentication {
-  /// The authentication a run uses (ADR-0012): an API key in `ANTHROPIC_API_KEY` if there's one,
-  /// else `storedKey` (the app's Keychain), else the Claude login in Crampet's config directory.
+  /// The authentication a run uses (ADR-0017): Bedrock or Vertex when `environment` turns one on,
+  /// else its `ANTHROPIC_API_KEY`, else `storedKey` (the app's Keychain), else the Claude login.
+  ///
+  /// - Parameter environment: The agent variables, from wherever they came.
   public init(environment: [String: String], storedKey: String? = nil) {
+    if CloudProvider(environment: environment) != nil {
+      self = .cloudProvider(environment.filter { ClaudeCodeCLI.isAgentVariable($0.key) })
+      return
+    }
     let key = [environment["ANTHROPIC_API_KEY"], storedKey].lazy.compactMap { $0 }
       .first { !$0.isEmpty }
     self = if let key { .apiKey(key) } else { .claudeLogin }
   }
+
+  /// The cloud a `.cloudProvider` reaches Claude through; `nil` for the other cases.
+  public var cloudProvider: CloudProvider? {
+    guard case .cloudProvider(let variables) = self else { return nil }
+    return CloudProvider(environment: variables)
+  }
+}
+
+/// A cloud Claude Code reaches Claude through, turned on by its standard variable.
+public enum CloudProvider: String, Sendable, Hashable, CaseIterable {
+  case bedrock
+  case vertex
+
+  /// The provider `environment` turns on: `CLAUDE_CODE_USE_BEDROCK` first, then `…_VERTEX`.
+  public init?(environment: [String: String]) {
+    let on = Self.allCases.first { provider in
+      let value = environment[provider.variable]?.lowercased() ?? ""
+      return ["1", "true", "yes"].contains(value)
+    }
+    guard let on else { return nil }
+    self = on
+  }
+
+  /// `CLAUDE_CODE_USE_BEDROCK` or `CLAUDE_CODE_USE_VERTEX`.
+  public var variable: String {
+    switch self {
+    case .bedrock: "CLAUDE_CODE_USE_BEDROCK"
+    case .vertex: "CLAUDE_CODE_USE_VERTEX"
+    }
+  }
+
+  public var title: String {
+    switch self {
+    case .bedrock: "Amazon Bedrock"
+    case .vertex: "Google Vertex AI"
+    }
+  }
+}
+
+extension ClaudeCodeCLI {
+  /// Whether Claude Code reads `name` to authenticate, so it's taken from the login shell and the
+  /// process (ADR-0017): its own and its clouds' variables, never the whole environment, which
+  /// would hand agents every exported token (and a parent session's `ANTHROPIC_BASE_URL`).
+  public static func isAgentVariable(_ name: String) -> Bool {
+    agentVariables.contains(name) || agentVariablePrefixes.contains { name.hasPrefix($0) }
+  }
+
+  private static let agentVariables: Set<String> = [
+    "ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+    "ANTHROPIC_BEDROCK_BASE_URL", "ANTHROPIC_VERTEX_BASE_URL", "ANTHROPIC_VERTEX_PROJECT_ID",
+    "CLAUDE_CODE_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_VERTEX_AUTH", "CLOUD_ML_REGION",
+    "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT",
+  ]
+
+  /// AWS's credentials, region and profile; Vertex's per-model regions.
+  private static let agentVariablePrefixes = ["AWS_", "VERTEX_REGION_"]
 }
 
 extension ClaudeCodeCLI.Configuration {
   /// How a run starts `claude` on this machine: `executable` if the settings name one, else the one
-  /// `findExecutable` finds, in Crampet's config directory, with the authentication `environment`
-  /// and `storedKey` give.
+  /// `findExecutable` finds, in `configDirectory`, with `variables` and the authentication they and
+  /// `storedKey` give.
   ///
+  /// - Parameters:
+  ///   - environment: The process's, where `claude` is looked for.
+  ///   - variables: The agent variables (ADR-0017).
   /// - Throws: `AGENT_BACKEND_UNAVAILABLE` when `executable` isn't a program or `claude` isn't
   ///   installed.
   public init(
-    environment: [String: String], executable override: URL? = nil, storedKey: String? = nil
+    environment: [String: String], executable override: URL? = nil,
+    configDirectory: URL? = nil, variables: [String: String] = [:], storedKey: String? = nil
   ) throws {
     let executable: URL
     if let override {
@@ -115,8 +186,9 @@ extension ClaudeCodeCLI.Configuration {
         hint: "Install Claude Code (https://code.claude.com/docs) for `crampet author` and healing")
     }
     self.init(
-      executable: executable,
-      authentication: Authentication(environment: environment, storedKey: storedKey))
+      executable: executable, configDirectory: configDirectory,
+      authentication: Authentication(environment: variables, storedKey: storedKey),
+      variables: variables)
   }
 
   /// Finds `claude` on `PATH`, then in the installer's usual places.

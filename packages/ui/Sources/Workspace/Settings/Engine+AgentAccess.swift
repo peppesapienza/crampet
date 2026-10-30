@@ -1,3 +1,3 @@
 import CrampetEngine
 
-extension Engine: AgentAccess {}
+extension Engine: AgentAccess, AgentConfiguring {}

@@ -82,17 +82,56 @@ struct AgentSignInModelTests {
     #expect(access.reused == [false, true, true, true, false, false])
   }
 
-  @Test func theDraftIsForgottenAndNeverPrinted() {
+  @Test func theDraftsAreForgottenAndNeverPrinted() {
     let model = AgentSignInModel(access: FakeAgentAccess(.signedOut))
     model.apiKeyDraft = "sk-ant-secret"
+    model.prepareVariable(name: "GATEWAY_TOKEN", value: "tok-secret", isSecret: true)
 
     var dumped = ""
     dump(model, to: &dumped)
-    #expect(!dumped.contains("sk-ant-secret"))
+    #expect(!dumped.contains("sk-ant-secret") && !dumped.contains("tok-secret"))
     #expect(!"\(model)".contains("sk-ant-secret") && !String(reflecting: model).contains("sk-ant"))
 
     model.discardDraft()
-    #expect(model.apiKeyDraft.isEmpty)
+    #expect(model.apiKeyDraft.isEmpty && model.variableValue.isEmpty)
+  }
+
+  @Test func addingAVariableClearsTheFormAndReadsTheSettingsAgain() async {
+    let access = FakeAgentAccess(.signedInWithClaude)
+    let model = AgentSignInModel(access: access)
+    #expect(!model.canAddVariable)
+    model.prepareVariable(name: "CLAUDE_CODE_USE_BEDROCK", value: "1")
+    #expect(model.canAddVariable)
+
+    await model.addVariable()
+
+    #expect(access.variables == ["CLAUDE_CODE_USE_BEDROCK": "1"])
+    #expect(model.variableName.isEmpty && model.variableValue.isEmpty && !model.variableIsSecret)
+    #expect(model.state?.variables.map(\.name) == ["CLAUDE_CODE_USE_BEDROCK"])
+
+    await model.removeVariable(named: "CLAUDE_CODE_USE_BEDROCK")
+    #expect(access.variables.isEmpty)
+  }
+
+  @Test func choosingADirectoryReadsItsLoginAndCommand() async {
+    let access = FakeAgentAccess(.signedInWithClaude)
+    let model = AgentSignInModel(access: access)
+    await model.refresh()
+    #expect(model.loginCommand == "claude auth login")
+
+    await model.setConfigDirectory(model.isolatedConfigDirectory)
+
+    #expect(model.state?.configDirectory == model.isolatedConfigDirectory)
+    #expect(model.loginCommand == "CLAUDE_CONFIG_DIR=/tmp/agents claude auth login")
+    #expect(access.reused.last == false, "another directory has another login")
+  }
+
+  @Test func checkingAgainReadsTheLoginShellAgain() async {
+    let access = FakeAgentAccess(.signedInWithClaude)
+    let model = AgentSignInModel(access: access)
+    await model.refresh()
+    await model.checkAgain()
+    #expect(access.refreshedShell == [false, true])
   }
 
   @Test func aSignInThatFailsIsReported() async {
@@ -156,6 +195,9 @@ final class FakeAgentAccess: AgentAccess {
     var signInWaits = false
     var testFailure: CrampetError?
     var reused: [Bool] = []
+    var refreshedShell: [Bool] = []
+    var directory: URL?
+    var variables: [String: String] = [:]
   }
 
   private let state: Mutex<State>
@@ -182,18 +224,47 @@ final class FakeAgentAccess: AgentAccess {
     set { state.withLock { $0.testFailure = newValue } }
   }
 
-  /// What each `agentSignIn(reusing:)` was given: whether an earlier answer.
+  /// What each `agentSignIn(reusing:refreshingShell:)` was given: whether an earlier answer.
   var reused: [Bool] { state.withLock(\.reused) }
+  /// And whether to read the login shell again.
+  var refreshedShell: [Bool] { state.withLock(\.refreshedShell) }
+  var variables: [String: String] { state.withLock(\.variables) }
 
-  func agentSignIn(reusing previous: AgentSignIn?) async -> AgentSignIn {
+  nonisolated var isolatedClaudeConfigDirectory: URL { URL(filePath: "/tmp/agents") }
+
+  func agentSignIn(reusing previous: AgentSignIn?, refreshingShell: Bool) async -> AgentSignIn {
     state.withLock { state in
       state.reused.append(previous != nil)
+      state.refreshedShell.append(refreshingShell)
       return AgentSignIn(
         claudePath: nil,
         claude: .success(
           .init(executable: URL(filePath: "/usr/local/bin/claude"), version: "2.1.289")),
+        configDirectory: state.directory,
         hasStoredKey: state.key != nil, apiKey: state.key == nil ? nil : .keychain,
-        login: state.login == .signedOut ? .signedOut : .signedIn(method: "claude.ai"))
+        login: state.login == .signedOut
+          ? .signedOut : .signedIn(method: "claude.ai", account: .init(email: nil, plan: nil)),
+        variables: state.variables.sorted { $0.key < $1.key }.map {
+          .init(name: $0.key, value: $0.value, isSecret: false, source: .crampet)
+        })
+    }
+  }
+
+  func setClaudeConfigDirectory(_ directory: URL?) async throws {
+    state.withLock { $0.directory = directory }
+  }
+
+  func setAgentVariable(name: String, value: String, isSecret: Bool) async throws {
+    state.withLock { $0.variables[name] = value }
+  }
+
+  func removeAgentVariable(named name: String) async throws {
+    _ = state.withLock { $0.variables.removeValue(forKey: name) }
+  }
+
+  func claudeLoginCommand() async throws -> String {
+    state.withLock { state in
+      (state.directory.map { "CLAUDE_CONFIG_DIR=\($0.path) " } ?? "") + "claude auth login"
     }
   }
 

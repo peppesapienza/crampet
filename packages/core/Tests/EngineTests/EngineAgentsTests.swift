@@ -4,24 +4,29 @@ import Testing
 
 @testable import CrampetEngine
 
-/// How agents authenticate, through the use cases Settings calls, with a fake `claude` script and
-/// a Keychain in memory.
+/// How agents authenticate, through the use cases Settings calls, with a fake `claude` script, a
+/// Keychain in memory and a fake login shell.
 struct EngineAgentsTests {
-  /// A `claude` that answers `--version`, keeps its login in a `login` file beside it and writes
-  /// and removes it on `auth login` and `auth logout`.
+  static let signedIn = AgentSignIn.Login.signedIn(
+    method: "claude.ai", account: .init(email: "me@example.com", plan: "Claude Max"))
+
+  /// A `claude` that answers `--version` and keeps one login per config directory: a `login` file
+  /// in `CLAUDE_CONFIG_DIR`, or beside it for the user's own (`~/.claude`), written and removed on
+  /// `auth login` and `auth logout`.
   static func fakeClaude(signedIn: Bool = true) throws -> URL {
     let folder = try TestProjects.folder()
     let script = folder.appending(path: "claude")
     try Data(
       """
       #!/bin/sh
-      login="$(dirname "$0")/login"
+      login="${CLAUDE_CONFIG_DIR:-$(dirname "$0")}/login"
       case "$1 $2" in
         "--version ") echo "2.1.289 (Claude Code)" ;;
         "auth login") touch "$login" ;;
         "auth logout") rm -f "$login" ;;
         "auth status")
-          if [ -e "$login" ]; then echo '{"loggedIn":true,"authMethod":"claude.ai"}'
+          if [ -e "$login" ]; then
+            echo '{"loggedIn":true,"authMethod":"claude.ai","email":"me@example.com","subscriptionType":"max"}'
           else echo '{"loggedIn":false,"authMethod":"none"}'; fi ;;
       esac
       """.utf8
@@ -32,14 +37,16 @@ struct EngineAgentsTests {
   }
 
   func engine(
-    claude: URL? = nil, environment: [String: String] = [:], key: String? = nil
+    claude: URL? = nil, environment: [String: String] = [:], key: String? = nil,
+    secrets: MemoryAgentSecretStore = MemoryAgentSecretStore(),
+    shell: FakeLoginShell = FakeLoginShell()
   ) async throws -> (Engine, MemoryAPIKeyStore) {
     let keys = MemoryAPIKeyStore(key)
     let engine = Engine(
       configuration: EngineConfiguration(
         store: try TestProjects.folder().appending(path: "store"),
         environment: ["PATH": "/bin:/usr/bin"].merging(environment) { $1 }),
-      adapters: .fake(apiKeys: keys))
+      adapters: .fake(apiKeys: keys, agentSecrets: secrets, loginShell: shell))
     if let claude { try await engine.setClaudePath(claude) }
     return (engine, keys)
   }
@@ -47,7 +54,7 @@ struct EngineAgentsTests {
   @Test func aLoginAloneIsWhatAgentsUse() async throws {
     let (engine, _) = try await engine(claude: try Self.fakeClaude())
     let state = await engine.agentSignIn()
-    #expect(state.login == .signedIn(method: "claude.ai"))
+    #expect(state.login == Self.signedIn)
     #expect(state.apiKey == nil && !state.hasStoredKey)
     #expect(state.credential == .claudeLogin)
     let claude = try state.claude.get()
@@ -62,7 +69,7 @@ struct EngineAgentsTests {
     var state = await engine.agentSignIn()
     #expect(state.credential == .apiKey(.keychain))
     #expect(state.hasStoredKey)
-    #expect(state.login == .signedIn(method: "claude.ai"), "kept, to go back to")
+    #expect(state.login == Self.signedIn, "kept, to go back to")
 
     try await engine.removeAPIKey()
     state = await engine.agentSignIn()
@@ -127,7 +134,7 @@ struct EngineAgentsTests {
   @Test func signingInAndOutChangesTheLogin() async throws {
     let (engine, _) = try await engine(claude: try Self.fakeClaude(signedIn: false))
     try await engine.signInWithClaude()
-    #expect(await engine.agentSignIn().login == .signedIn(method: "claude.ai"))
+    #expect(await engine.agentSignIn().login == Self.signedIn)
     try await engine.signOutOfClaude()
     #expect(await engine.agentSignIn().login == .signedOut)
   }
@@ -173,14 +180,14 @@ struct EngineAgentsTests {
     #expect(state.keychainProblem?.code == .storageFailed)
     #expect(!state.hasStoredKey)
     #expect(state.credential == .claudeLogin)
-    #expect(try engine.claudeSetup.configuration().authentication == .claudeLogin)
+    #expect(try await engine.claudeSetup.configuration().authentication == .claudeLogin)
   }
 
   @Test func theKeychainIsntReadWhenTheEnvironmentHasAKey() async throws {
     let (engine, keys) = try await engine(
       claude: try Self.fakeClaude(), environment: ["ANTHROPIC_API_KEY": "sk-ant-env"],
       key: "sk-ant-kc")
-    #expect(try engine.claudeSetup.configuration().authentication == .apiKey("sk-ant-env"))
+    #expect(try await engine.claudeSetup.configuration().authentication == .apiKey("sk-ant-env"))
     #expect(keys.reads == 0)
   }
 
@@ -201,5 +208,139 @@ struct EngineAgentsTests {
       return
     }
     #expect(error.code == .storageFailed)
+  }
+
+  // MARK: - Config directory (ADR-0017)
+
+  @Test func agentsRunOnTheUsersOwnLoginByDefault() async throws {
+    let (engine, _) = try await engine(claude: try Self.fakeClaude())
+    let state = await engine.agentSignIn()
+    #expect(state.configDirectory == nil)
+    #expect(state.configDirectoryName == "~/.claude")
+    #expect(try await engine.claudeSetup.configuration().configDirectory == nil)
+  }
+
+  @Test func anotherConfigDirectoryHasALoginOfItsOwn() async throws {
+    let (engine, _) = try await engine(claude: try Self.fakeClaude())
+    let directory = try TestProjects.folder().appending(path: "agents", directoryHint: .isDirectory)
+    try await engine.setClaudeConfigDirectory(directory)
+    var state = await engine.agentSignIn()
+    #expect(state.configDirectory?.path == directory.path)
+    #expect(state.login == .signedOut)
+
+    try await engine.signInWithClaude()
+    #expect(await engine.agentSignIn().login == Self.signedIn)
+    #expect(try await engine.claudeLoginCommand().contains("CLAUDE_CONFIG_DIR="))
+
+    try await engine.setClaudeConfigDirectory(nil)
+    state = await engine.agentSignIn()
+    #expect(state.login == Self.signedIn, "the user's own login is untouched")
+    #expect(try await !engine.claudeLoginCommand().contains("CLAUDE_CONFIG_DIR"))
+  }
+
+  @Test func aConfigDirectoryThatIsAFileIsRefused() async throws {
+    let (engine, _) = try await engine()
+    let file = try TestProjects.folder().appending(path: "file")
+    try Data().write(to: file)
+    let error = await #expect(throws: CrampetError.self) {
+      try await engine.setClaudeConfigDirectory(file)
+    }
+    #expect(error?.code == .invalidArguments)
+  }
+
+  // MARK: - Agent variables (ADR-0017)
+
+  @Test func aSecretVariableGoesToTheKeychainAndIsNeverShown() async throws {
+    let secrets = MemoryAgentSecretStore()
+    let (engine, _) = try await engine(claude: try Self.fakeClaude(), secrets: secrets)
+    try await engine.setAgentVariable(
+      name: "ANTHROPIC_BASE_URL", value: "https://gw", isSecret: false)
+    try await engine.setAgentVariable(name: "GATEWAY_TOKEN", value: "tok-123", isSecret: true)
+
+    let state = await engine.agentSignIn()
+    #expect(
+      state.variables == [
+        .init(name: "ANTHROPIC_BASE_URL", value: "https://gw", isSecret: false, source: .crampet),
+        .init(name: "GATEWAY_TOKEN", value: nil, isSecret: true, source: .crampet),
+      ])
+    #expect(secrets.stored == ["GATEWAY_TOKEN": "tok-123"])
+    let settings = try String(
+      contentsOf: engine.configuration.store.appending(path: "settings.json"), encoding: .utf8)
+    #expect(!settings.contains("tok-123"))
+
+    let configuration = try await engine.claudeSetup.configuration()
+    #expect(configuration.variables["GATEWAY_TOKEN"] == "tok-123")
+    #expect(configuration.variables["ANTHROPIC_BASE_URL"] == "https://gw")
+
+    try await engine.removeAgentVariable(named: "GATEWAY_TOKEN")
+    #expect(secrets.stored.isEmpty)
+    #expect(await engine.agentSignIn().variables.map(\.name) == ["ANTHROPIC_BASE_URL"])
+  }
+
+  @Test func aSecretThatBecomesPlainLeavesTheKeychain() async throws {
+    let secrets = MemoryAgentSecretStore()
+    let (engine, _) = try await engine(secrets: secrets)
+    try await engine.setAgentVariable(name: "AWS_REGION", value: "eu-west-1", isSecret: true)
+    try await engine.setAgentVariable(name: "AWS_REGION", value: "eu-west-2", isSecret: false)
+    #expect(secrets.stored.isEmpty)
+    #expect(await engine.agentSignIn().variables.map(\.value) == ["eu-west-2"])
+  }
+
+  @Test(arguments: ["", "1ABC", "MY-VAR", "A B"])
+  func aNameThatIsntAVariablesIsRefused(_ name: String) async throws {
+    let (engine, _) = try await engine()
+    let error = await #expect(throws: CrampetError.self) {
+      try await engine.setAgentVariable(name: name, value: "x", isSecret: false)
+    }
+    #expect(error?.code == .invalidArguments)
+  }
+
+  @Test func bedrockVariablesComeFirst() async throws {
+    let (engine, _) = try await engine(claude: try Self.fakeClaude(), key: "sk-ant-kc")
+    try await engine.setAgentVariable(name: "CLAUDE_CODE_USE_BEDROCK", value: "1", isSecret: false)
+    try await engine.setAgentVariable(name: "AWS_REGION", value: "eu-west-1", isSecret: false)
+    let state = await engine.agentSignIn()
+    #expect(state.credential == .cloudProvider("Amazon Bedrock"))
+    #expect(state.apiKey == nil && state.hasStoredKey)
+    #expect(
+      try await engine.claudeSetup.configuration().authentication
+        == .cloudProvider(["CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1"]))
+  }
+
+  @Test func theLoginShellsKeyIsUsedAndOnlyItsAgentVariables() async throws {
+    let shell = FakeLoginShell(["ANTHROPIC_API_KEY": "sk-ant-shell"])
+    let (engine, _) = try await engine(claude: try Self.fakeClaude(), shell: shell)
+    let state = await engine.agentSignIn()
+    #expect(state.credential == .apiKey(.environment))
+    #expect(
+      state.variables == [
+        .init(name: "ANTHROPIC_API_KEY", value: nil, isSecret: true, source: .loginShell)
+      ])
+    #expect(
+      try await engine.claudeSetup.configuration().authentication == .apiKey("sk-ant-shell"))
+  }
+
+  @Test func theProcessWinsOverCrampetWhichWinsOverTheShell() async throws {
+    let shell = FakeLoginShell(["AWS_REGION": "us-east-1", "AWS_PROFILE": "shell"])
+    let (engine, _) = try await engine(
+      environment: ["AWS_PROFILE": "process", "UNRELATED_TOKEN": "x"], shell: shell)
+    try await engine.setAgentVariable(name: "AWS_REGION", value: "eu-west-1", isSecret: false)
+    try await engine.setAgentVariable(name: "AWS_PROFILE", value: "crampet", isSecret: false)
+    let variables = await engine.agentSignIn().variables
+    #expect(
+      variables == [
+        .init(name: "AWS_REGION", value: "eu-west-1", isSecret: false, source: .crampet),
+        .init(name: "AWS_PROFILE", value: "process", isSecret: false, source: .process),
+      ])
+  }
+
+  @Test func checkingAgainReadsTheShellAgain() async throws {
+    let shell = FakeLoginShell()
+    let (engine, _) = try await engine(shell: shell)
+    _ = await engine.agentSignIn()
+    #expect(shell.refreshes == 0)
+    shell.export(["ANTHROPIC_API_KEY": "sk-new"])
+    #expect(await engine.agentSignIn(refreshingShell: true).credential == .apiKey(.environment))
+    #expect(shell.refreshes == 1)
   }
 }
