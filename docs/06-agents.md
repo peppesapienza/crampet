@@ -176,7 +176,7 @@ claude --bare -p "<role input rendered from template>" \
   once per process, 5 s at most, not on CI), then the ones set in Crampet (values in `settings.json`, a secret's in
   the Keychain under `dev.crampet.agent-variable`: `KeychainAgentSecretStore`), then the process, which wins.
   `ClaudeCodeCLI.loginStatus()` reads `claude auth status`, with the account's email and plan for display. `Engine`
-  exposes all this as `agentSignIn`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `setClaudeConfigDirectory`,
+  exposes all this as `agentSignIn`, `agentVariables`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `setClaudeConfigDirectory`,
   `setAgentVariable`, `removeAgentVariable`, `claudeLoginCommand`, `signInWithClaude`, `signOutOfClaude` and
   `testAgentSignIn`; none of its values holds a key, a token or a secret. The `crampet` CLI (`crampet auth`) reads
   the Keychain through the same `Engine`, so macOS asks before it first does (the app made the items).

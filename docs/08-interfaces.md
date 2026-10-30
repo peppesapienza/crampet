@@ -167,6 +167,7 @@ public actor Engine {                                            // module Cramp
   public nonisolated func doctor() -> DoctorRun                    // checks this Mac, not a project; see §4 `doctor`. `.checks()` streams each as it finishes (the app's progress), `.report()` waits for all (the CLI)
   // How agents authenticate (ADR-0012, ADR-0017; 06 Auth): the Agents screen's and `crampet auth`'s use cases. No value holds a key, a token or a secret.
   public nonisolated func agentSignIn(reusing previous: AgentSignIn? = nil, refreshingShell: Bool = false) async -> AgentSignIn   // claude's path and version, the config directory, the agent variables, the key in use, `claude auth status` with the account (two processes, together; none when `previous` has the same claude and directory); no model request
+  public nonisolated func agentVariables() async throws -> [AgentSignIn.Variable]   // the agent variables alone, by source: no process, no API key read (`crampet auth env list`)
   public nonisolated func saveAPIKey(_ key: String) async throws   // the Keychain; an agent variable's ANTHROPIC_API_KEY or cloud still comes first
   public nonisolated func removeAPIKey() async throws
   public nonisolated func setClaudePath(_ path: URL?) async throws // settings.json in the store; nil finds `claude` on PATH again

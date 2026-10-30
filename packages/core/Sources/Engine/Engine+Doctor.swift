@@ -61,8 +61,8 @@ enum WorkingSignIn: Sendable, Hashable {
   var summary: String {
     switch self {
     case .claudeLogin(let login, let directory):
-      let account = [login.email, login.plan?.title].compactMap { $0 }.joined(separator: ", ")
-      let place = directory?.path(percentEncoded: false) ?? "~/.claude"
+      let account = AgentSignIn.Account(login).details.joined(separator: ", ")
+      let place = directory.claudeConfigDirectoryName
       return "The Claude login\(account.isEmpty ? "" : " (\(account))") in \(place) works"
     case .apiKey: return "The Anthropic API key works"
     case .cloudProvider(let provider): return "\(provider.title) works"

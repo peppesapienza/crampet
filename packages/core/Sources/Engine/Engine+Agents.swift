@@ -1,5 +1,6 @@
 import CrampetAgents
 import CrampetPrimitives
+import CrampetProjects
 import Foundation
 
 // How agents authenticate, for the app's Settings, `crampet auth` and `doctor` (ADR-0012,
@@ -21,6 +22,15 @@ extension Engine {
     reusing previous: AgentSignIn? = nil, refreshingShell: Bool = false
   ) async -> AgentSignIn {
     await claudeSetup.state(reusing: previous, refreshingShell: refreshingShell)
+  }
+
+  /// The agent variables a run would pass, without running `claude` or reading the API key.
+  ///
+  /// - Throws: `STORAGE_FAILED` when the settings can't be read.
+  @concurrent
+  public nonisolated func agentVariables() async throws -> [AgentSignIn.Variable] {
+    let setup = claudeSetup
+    return await setup.variables(try MachineSettings(at: setup.settings)).0.map(\.shown)
   }
 
   /// Keeps `key` in the Keychain for agents to authenticate with, unless an agent variable gives
@@ -171,17 +181,5 @@ extension Engine {
     ClaudeSetup(
       environment: environment, settings: configuration.settings, apiKeys: adapters.apiKeys,
       secrets: adapters.agentSecrets, loginShell: adapters.loginShell)
-  }
-}
-
-extension String {
-  /// Letters, digits and underscores, not starting with a digit: what a POSIX shell takes.
-  fileprivate var isVariableName: Bool {
-    guard let first = unicodeScalars.first, !CharacterSet.decimalDigits.contains(first) else {
-      return false
-    }
-    let allowed = CharacterSet(charactersIn: "_").union(.init(charactersIn: "a"..."z"))
-      .union(.init(charactersIn: "A"..."Z")).union(.init(charactersIn: "0"..."9"))
-    return unicodeScalars.allSatisfy { allowed.contains($0) }
   }
 }

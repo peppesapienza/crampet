@@ -53,9 +53,10 @@ public final class AgentSignInModel {
   /// Reads where things stand. A change that can't affect `claude` or its login (the key, say)
   /// passes `reusingClaude`, so no process runs for it.
   public func refresh(reusingClaude: Bool = false, refreshingShell: Bool = false) async {
+    async let command = try? access.claudeLoginCommand()
     state = await access.agentSignIn(
       reusing: reusingClaude ? state : nil, refreshingShell: refreshingShell)
-    loginCommand = try? await access.claudeLoginCommand()
+    loginCommand = await command
   }
 
   /// Reads everything again, the login shell's variables included: after editing `~/.zshrc` or
