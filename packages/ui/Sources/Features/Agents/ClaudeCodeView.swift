@@ -32,7 +32,8 @@ struct ClaudeCodeView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .navigationTitle("Claude Code")
-    .task { await model.refresh() }
+    // The Agents screen read it as it opened; "Check Again" reads it all again.
+    .task { if model.state == nil { await model.refresh() } }
     .onDisappear { model.discardDraft() }
     .alert(
       "Can't Change This Setting", isPresented: isShowingFailure, presenting: model.failure
@@ -51,7 +52,7 @@ struct ClaudeCodeView: View {
           CredentialBadge(credential: model.state?.credential)
         }
         Text(programLine)
-          .font(.callout.monospaced())
+          .font(.code)
           .foregroundStyle(.inkSubtle)
           .lineLimit(1)
           .truncationMode(.middle)
@@ -143,7 +144,7 @@ private struct SignInTab: View {
         HStack(spacing: Space.md) {
           Image(systemName: "terminal").foregroundStyle(.inkSubtle)
           CopyableValue(command, truncation: .head)
-            .font(.callout.monospaced())
+            .font(.code)
         }
         .padding(.horizontal, Space.lg)
         .padding(.vertical, Space.md)
@@ -255,15 +256,13 @@ private struct LoginDirectorySection: View {
   }
 
   private func choose() {
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = false
-    panel.canChooseDirectories = true
-    panel.canCreateDirectories = true
-    panel.showsHiddenFiles = true
-    panel.directoryURL = model.state?.configDirectory ?? model.isolatedConfigDirectory
-    panel.message = "Choose the folder Claude Code keeps the agents' login and settings in."
-    panel.prompt = "Use This Folder"
-    guard panel.runModal() == .OK, let directory = panel.url else { return }
+    guard
+      let directory = FolderPanel.choose(
+        message: "Choose the folder Claude Code keeps the agents' login and settings in.",
+        prompt: "Use This Folder",
+        in: model.state?.configDirectory ?? model.isolatedConfigDirectory,
+        showingHiddenFiles: true, creatingDirectories: true)
+    else { return }
     run { await model.setConfigDirectory(directory) }
   }
 }
@@ -410,7 +409,7 @@ private struct VariablesTab: View {
       HStack(spacing: Space.sm) {
         TextField("NAME", text: $model.variableName)
           .textFieldStyle(.crampet)
-          .font(.callout.monospaced())
+          .font(.code)
         Group {
           if model.variableIsSecret {
             SecureField("Value", text: $model.variableValue)
@@ -452,7 +451,7 @@ private struct VariableRow: View {
     HStack(spacing: Space.md) {
       VStack(alignment: .leading, spacing: Space.xxs) {
         HStack(spacing: Space.sm) {
-          Text(variable.name).font(.callout.monospaced()).foregroundStyle(.ink)
+          Text(variable.name).font(.code).foregroundStyle(.ink)
           if variable.isSecret { StatusBadge("Secret", tone: .neutral) }
         }
         Text("\(variable.value ?? "••••••••") · \(variable.source.title)")
@@ -529,7 +528,7 @@ extension AgentSignIn.Credential {
 
 extension AgentSignIn {
   fileprivate var variablesSummary: String {
-    let signing = cloudProvider ?? (apiKey == .environment ? "ANTHROPIC_API_KEY" : nil)
+    let signing = cloudProvider ?? signingVariable
     let count = variables.count == 1 ? "1 variable" : "\(variables.count) variables"
     if let signing { return "\(signing) · \(count)" }
     return variables.isEmpty ? "None that sign in" : "\(count), none that sign in"
@@ -537,9 +536,8 @@ extension AgentSignIn {
 
   fileprivate var accountSummary: String {
     switch login {
-    case .signedIn(_, let account):
-      ([account.email, account.plan].compactMap { $0 } + ["in \(configDirectoryName)"])
-        .joined(separator: " · ")
+    case .signedIn(let account):
+      (account.details + ["in \(configDirectoryName)"]).joined(separator: " · ")
     case .signedOut: "Signed out of \(configDirectoryName)"
     case .unknown: "Needs Claude Code"
     }

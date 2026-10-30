@@ -8,7 +8,7 @@ import Testing
 /// Keychain in memory and a fake login shell.
 struct EngineAgentsTests {
   static let signedIn = AgentSignIn.Login.signedIn(
-    method: "claude.ai", account: .init(email: "me@example.com", plan: "Claude Max"))
+    .init(email: "me@example.com", plan: "Claude Max"))
 
   /// A `claude` that answers `--version` and keeps one login per config directory: a `login` file
   /// in `CLAUDE_CONFIG_DIR`, or beside it for the user's own (`~/.claude`), written and removed on

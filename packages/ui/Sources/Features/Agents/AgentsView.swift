@@ -145,9 +145,8 @@ private struct ProgramRow: View {
     guard let state else { return "Checking…" }
     switch state.credential {
     case .claudeLogin:
-      guard case .signedIn(_, let account) = state.login else { return "Claude account" }
-      return ([account.email, account.plan].compactMap { $0 } + [state.configDirectoryName])
-        .joined(separator: " · ")
+      guard case .signedIn(let account) = state.login else { return "Claude account" }
+      return (account.details + [state.configDirectoryName]).joined(separator: " · ")
     case .apiKey(.environment): return "ANTHROPIC_API_KEY from the environment"
     case .apiKey(.keychain): return "API key in the Keychain"
     case .cloudProvider(let name): return name
@@ -259,7 +258,7 @@ private struct RoleRow: View {
         if isPinned {
           TextField("claude-opus-5-5", text: $pinnedID)
             .textFieldStyle(.crampet)
-            .font(.callout.monospaced())
+            .font(.code)
             .onSubmit {
               let id = pinnedID.trimmingCharacters(in: .whitespaces)
               if !id.isEmpty { setModel(id) }
@@ -271,8 +270,7 @@ private struct RoleRow: View {
     }
     .padding(.horizontal, Space.lg)
     .padding(.vertical, Space.md)
-    .onAppear { pinnedID = isAlias ? "" : agent.model ?? "" }
-    .onChange(of: agent.model) { pinnedID = isAlias ? "" : agent.model ?? "" }
+    .onChange(of: agent.model, initial: true) { pinnedID = isAlias ? "" : agent.model ?? "" }
   }
 
   private var isAlias: Bool {

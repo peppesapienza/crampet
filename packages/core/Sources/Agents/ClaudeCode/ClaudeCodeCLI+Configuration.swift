@@ -151,6 +151,17 @@ extension ClaudeCodeCLI {
     "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT",
   ]
 
+  /// Whether an agent variable holds a credential, so its value from the login shell or the process
+  /// isn't shown. Vertex signs in with a credentials file, whose path isn't secret.
+  public static func isSecretAgentVariable(_ name: String) -> Bool {
+    secretAgentVariables.contains(name)
+  }
+
+  private static let secretAgentVariables: Set<String> = [
+    "ANTHROPIC_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+    "AWS_BEARER_TOKEN_BEDROCK",
+  ]
+
   /// AWS's credentials, region and profile; Vertex's per-model regions.
   private static let agentVariablePrefixes = ["AWS_", "VERTEX_REGION_"]
 }

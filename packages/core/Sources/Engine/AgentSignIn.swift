@@ -1,3 +1,4 @@
+import CrampetAgents
 import CrampetPrimitives
 import Foundation
 
@@ -21,11 +22,18 @@ public struct AgentSignIn: Sendable, Hashable {
       self.email = email
       self.plan = plan
     }
+
+    init(_ status: ClaudeCodeCLI.LoginStatus) {
+      self.init(email: status.email, plan: status.plan?.title)
+    }
+
+    /// The email and plan that are known, in that order, for a line of text.
+    public var details: [String] { [email, plan].compactMap(\.self) }
   }
 
   /// What `claude auth status` says about the config directory.
   public enum Login: Sendable, Hashable {
-    case signedIn(method: String?, account: Account)
+    case signedIn(Account)
     case signedOut
     /// `claude` couldn't answer (not installed, or not a `claude`).
     case unknown
@@ -91,6 +99,8 @@ public struct AgentSignIn: Sendable, Hashable {
   public let apiKey: APIKeySource?
   /// Bedrock or Vertex, when an agent variable turns one on: its title.
   public let cloudProvider: String?
+  /// The agent variable that signs in (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`), if one does.
+  public let signingVariable: String?
   public let login: Login
   /// By name; each once, from the source that wins.
   public let variables: [Variable]
@@ -100,8 +110,9 @@ public struct AgentSignIn: Sendable, Hashable {
 
   public init(
     claudePath: URL?, claude: Result<Claude, CrampetError>, configDirectory: URL? = nil,
-    hasStoredKey: Bool, apiKey: APIKeySource?, cloudProvider: String? = nil, login: Login,
-    variables: [Variable] = [], keychainProblem: CrampetError? = nil
+    hasStoredKey: Bool, apiKey: APIKeySource?, cloudProvider: String? = nil,
+    signingVariable: String? = nil, login: Login, variables: [Variable] = [],
+    keychainProblem: CrampetError? = nil
   ) {
     self.claudePath = claudePath
     self.claude = claude
@@ -109,6 +120,7 @@ public struct AgentSignIn: Sendable, Hashable {
     self.hasStoredKey = hasStoredKey
     self.apiKey = apiKey
     self.cloudProvider = cloudProvider
+    self.signingVariable = signingVariable
     self.login = login
     self.variables = variables
     self.keychainProblem = keychainProblem
@@ -122,7 +134,10 @@ public struct AgentSignIn: Sendable, Hashable {
   }
 
   /// `~/.claude` when it's the user's own directory, else the chosen one's path.
-  public var configDirectoryName: String {
-    configDirectory?.path(percentEncoded: false) ?? "~/.claude"
-  }
+  public var configDirectoryName: String { configDirectory.claudeConfigDirectoryName }
+}
+
+extension URL? {
+  /// `~/.claude` for `nil`, the user's own directory, else the path.
+  var claudeConfigDirectoryName: String { self?.path(percentEncoded: false) ?? "~/.claude" }
 }

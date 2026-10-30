@@ -135,7 +135,7 @@ struct AuthCommand: AsyncParsableCommand {
         abstract: "List the agents' variables and where each comes from.")
 
       func run() async throws {
-        let variables = await Engine().agentSignIn().variables
+        let variables = try await Engine().agentVariables()
         guard !variables.isEmpty else {
           print("None. Set one with `crampet auth env set NAME=value`.")
           return
@@ -207,14 +207,12 @@ struct AuthCommand: AsyncParsableCommand {
 extension AgentSignIn {
   /// The sign-in order's three rows, as `crampet auth status` prints them.
   fileprivate var rows: [(title: String, status: String)] {
-    let signing = variables.filter {
-      ["ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"].contains($0.name)
-    }
+    let signing = variables.first { $0.name == signingVariable }
     let environment =
       if let cloudProvider {
         "\(cloudProvider) (\(variables.count) variables)"
-      } else if apiKey == .environment {
-        "ANTHROPIC_API_KEY (\(signing.first?.source.title ?? "set"))"
+      } else if let signingVariable {
+        "\(signingVariable) (\(signing?.source.title ?? "set"))"
       } else {
         variables.isEmpty ? "none" : "\(variables.count) variables, none that sign in"
       }
@@ -244,9 +242,7 @@ extension AgentSignIn.Credential {
 extension AgentSignIn.Login {
   fileprivate var title: String {
     switch self {
-    case .signedIn(_, let account):
-      ([.some("signed in"), account.email, account.plan].compactMap { $0 })
-        .joined(separator: " · ")
+    case .signedIn(let account): (["signed in"] + account.details).joined(separator: " · ")
     case .signedOut: "signed out"
     case .unknown: "unknown (Claude Code didn't answer)"
     }

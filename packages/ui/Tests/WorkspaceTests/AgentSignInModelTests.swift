@@ -243,7 +243,7 @@ final class FakeAgentAccess: AgentAccess {
         configDirectory: state.directory,
         hasStoredKey: state.key != nil, apiKey: state.key == nil ? nil : .keychain,
         login: state.login == .signedOut
-          ? .signedOut : .signedIn(method: "claude.ai", account: .init(email: nil, plan: nil)),
+          ? .signedOut : .signedIn(.init(email: nil, plan: nil)),
         variables: state.variables.sorted { $0.key < $1.key }.map {
           .init(name: $0.key, value: $0.value, isSecret: false, source: .crampet)
         })

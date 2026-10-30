@@ -17,18 +17,22 @@ struct ClaudeSetup: Sendable {
     let value: String
     let isSecret: Bool
     let source: AgentSignIn.Variable.Source
+
+    var shown: AgentSignIn.Variable {
+      .init(name: name, value: value, isSecret: isSecret, source: source)
+    }
   }
 
-  /// The agent variables, each from the source that wins: the process, then the ones set in
-  /// Crampet, then the login shell. A secret the Keychain won't give is left out, and why is
-  /// returned.
-  func variables(refreshingShell: Bool = false) async throws -> (
+  /// The agent variables in `machine`, the login shell and the process, each from the source that
+  /// wins: the process, then the ones set in Crampet, then the login shell. A secret the Keychain
+  /// won't give is left out, and why is returned.
+  func variables(_ machine: MachineSettings, refreshingShell: Bool = false) async -> (
     [ResolvedVariable], keychainProblem: CrampetError?
   ) {
     let shell = await loginShell.agentVariables(refresh: refreshingShell)
     var problem: CrampetError?
     var set: [ResolvedVariable] = []
-    for variable in try MachineSettings(at: settings).agentVariables ?? [] {
+    for variable in machine.agentVariables ?? [] {
       let value: String?
       if variable.secret {
         do {
@@ -47,19 +51,19 @@ struct ClaudeSetup: Sendable {
     func listed(_ variables: [String: String], _ source: AgentSignIn.Variable.Source)
       -> [ResolvedVariable]
     {
-      variables.sorted { $0.key < $1.key }.map {
-        .init(name: $0.key, value: $0.value, isSecret: $0.key.looksSecret, source: source)
+      variables.map {
+        .init(
+          name: $0.key, value: $0.value, isSecret: ClaudeCodeCLI.isSecretAgentVariable($0.key),
+          source: source)
       }
     }
-    var resolved: [String: ResolvedVariable] = [:]
-    for variable in listed(shell, .loginShell) + set + listed(process, .process) {
-      resolved[variable.name] = variable
-    }
+    let resolved = Dictionary(
+      (listed(shell, .loginShell) + set + listed(process, .process)).map { ($0.name, $0) }
+    ) { $1 }
     // Crampet's in the order they were added, then the others by name.
-    let order = set.map(\.name) + (shell.keys.sorted() + process.keys.sorted())
-    var seen: Set<String> = []
-    let ordered = order.filter { seen.insert($0).inserted }.compactMap { resolved[$0] }
-    return (ordered, problem)
+    let added = set.map(\.name)
+    let others = Set(resolved.keys).subtracting(added).sorted()
+    return ((added + others).compactMap { resolved[$0] }, problem)
   }
 
   /// How a run starts `claude`: the settings' path or the one found, in the chosen config
@@ -69,9 +73,7 @@ struct ClaudeSetup: Sendable {
   /// shouldn't stop a Claude login from working); Settings says why.
   func configuration() async throws -> ClaudeCodeCLI.Configuration {
     let machine = try MachineSettings(at: settings)
-    let variables = Dictionary(
-      try await self.variables().0.map { ($0.name, $0.value) }
-    ) { $1 }
+    let variables = await self.variables(machine).0.environment
     let usesVariables =
       ClaudeCodeCLI.Configuration.Authentication(environment: variables) != .claudeLogin
     return try ClaudeCodeCLI.Configuration(
@@ -106,17 +108,18 @@ struct ClaudeSetup: Sendable {
   {
     typealias Authentication = ClaudeCodeCLI.Configuration.Authentication
     let machine = Result { try MachineSettings(at: settings) }
-    let settings = (try? machine.get()) ?? MachineSettings()
+    let current = (try? machine.get()) ?? MachineSettings()
+    // `claude` needs only the settings, so it runs while the login shell is read.
+    async let found = claude(reusing: previous, machine)
 
-    var keychainProblem: CrampetError?
-    let resolved: [ResolvedVariable]
-    do {
-      (resolved, keychainProblem) = try await variables(refreshingShell: refreshingShell)
-    } catch {
-      resolved = []
-    }
-    let variables = Dictionary(resolved.map { ($0.name, $0.value) }) { $1 }
-    let authentication = Authentication(environment: variables)
+    let (resolved, secretsProblem) =
+      if case .success = machine {
+        await variables(current, refreshingShell: refreshingShell)
+      } else {
+        ([ResolvedVariable](), CrampetError?.none)
+      }
+    var keychainProblem = secretsProblem
+    let authentication = Authentication(environment: resolved.environment)
 
     let stored: String?
     do {
@@ -131,23 +134,33 @@ struct ClaudeSetup: Sendable {
       case .claudeLogin: stored?.isEmpty == false ? .keychain : nil
       }
 
-    var claude: Result<AgentSignIn.Claude, CrampetError>
-    var login: AgentSignIn.Login
-    if let previous, previous.claudePath == settings.claudeExecutable,
-      previous.configDirectory == settings.configDirectory, case .success = machine
-    {
-      (claude, login) = (previous.claude, previous.login)
-    } else {
-      (claude, login) = await probe(machine)
-    }
+    let signingVariable: String? =
+      switch authentication {
+      case .apiKey: "ANTHROPIC_API_KEY"
+      case .cloudProvider: authentication.cloudProvider?.variable
+      case .claudeLogin: nil
+      }
+    let (claude, login) = await found
     return AgentSignIn(
-      claudePath: settings.claudeExecutable, claude: claude,
-      configDirectory: settings.configDirectory, hasStoredKey: stored?.isEmpty == false,
-      apiKey: apiKey, cloudProvider: authentication.cloudProvider?.title, login: login,
-      variables: resolved.map {
-        .init(name: $0.name, value: $0.value, isSecret: $0.isSecret, source: $0.source)
-      },
+      claudePath: current.claudeExecutable, claude: claude,
+      configDirectory: current.configDirectory, hasStoredKey: stored?.isEmpty == false,
+      apiKey: apiKey, cloudProvider: authentication.cloudProvider?.title,
+      signingVariable: signingVariable, login: login, variables: resolved.map(\.shown),
       keychainProblem: keychainProblem)
+  }
+
+  /// What `previous` found of `claude` and its login, when the settings it was found with haven't
+  /// changed; else what `probe` finds.
+  private func claude(
+    reusing previous: AgentSignIn?, _ machine: Result<MachineSettings, any Error>
+  ) async -> (Result<AgentSignIn.Claude, CrampetError>, AgentSignIn.Login) {
+    if let previous, case .success(let current) = machine,
+      previous.claudePath == current.claudeExecutable,
+      previous.configDirectory == current.configDirectory
+    {
+      return (previous.claude, previous.login)
+    }
+    return await probe(machine)
   }
 
   /// Runs `claude --version` and `claude auth status` together.
@@ -162,11 +175,7 @@ struct ClaudeSetup: Sendable {
         executable: cli.configuration.executable, version: await version)
       let login: AgentSignIn.Login =
         if let status = await status {
-          status.isLoggedIn
-            ? .signedIn(
-              method: status.method?.rawValue,
-              account: .init(email: status.email, plan: status.plan?.title))
-            : .signedOut
+          status.isLoggedIn ? .signedIn(.init(status)) : .signedOut
         } else {
           .unknown
         }
@@ -186,10 +195,9 @@ extension MachineSettings {
   }
 }
 
-extension String {
-  /// Whether a variable read from a shell or the process holds a credential by its name, so its
-  /// value isn't shown: `AWS_SECRET_ACCESS_KEY`, `ANTHROPIC_API_KEY`.
-  fileprivate var looksSecret: Bool {
-    ["KEY", "SECRET", "TOKEN", "PASSWORD", "CREDENTIAL"].contains { uppercased().contains($0) }
+extension [ClaudeSetup.ResolvedVariable] {
+  /// The variables as a run's environment; each name is there once.
+  var environment: [String: String] {
+    Dictionary(uniqueKeysWithValues: map { ($0.name, $0.value) })
   }
 }
