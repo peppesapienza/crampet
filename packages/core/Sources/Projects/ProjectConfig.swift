@@ -372,7 +372,7 @@ extension ProjectConfig {
     /// The project's default when `nil`.
     public let program: AgentProgram?
     /// One of the agent's aliases (`sonnet`) or a full model id; the role's default when `nil`
-    /// (D12). It names that agent's models, so changing `program` clears it.
+    /// (D12). It names that agent's models, so `Agents.setting` drops it when `program` changes.
     public let model: String?
     /// `nil` for single-call roles.
     public let budget: Budget?
@@ -416,9 +416,14 @@ extension ProjectConfig {
     }
 
     /// These settings with `role` on `program` and `model` (`nil`: the defaults), its budget kept.
+    /// The role's old model isn't carried to another agent, whose models it doesn't name.
     public func setting(_ role: AgentRole, program: AgentProgram?, model: String?) -> Self {
+      let current = self[role]
+      let isCarriedOver =
+        (program ?? defaultProgram) != self.program(for: role) && model == current.model
       var overrides = self.overrides
-      overrides[role] = Agent(program: program, model: model, budget: self[role].budget)
+      overrides[role] = Agent(
+        program: program, model: isCarriedOver ? nil : model, budget: current.budget)
       return Self(overrides, defaultProgram: defaultProgram)
     }
   }

@@ -60,6 +60,7 @@ public final class ProjectWindowModel {
   private let projects: any ProjectOpening
   private let catalog: any FlowCatalog
   private let agentConfiguration: any AgentConfiguring
+  private var agentSave: Task<Void, Never>?
 
   public init(checkout: CheckoutReference, services: some ProjectServices) {
     self.checkout = checkout
@@ -112,18 +113,26 @@ public final class ProjectWindowModel {
   }
 
   /// Makes `role` run on `program` with `model` (`nil`: the defaults) in the project's
-  /// `crampet.yaml`, and keeps the config that was written.
+  /// `crampet.yaml`, and keeps the config that was written. Saves run one after another, each
+  /// reading the file the last one wrote, so two quick changes both land.
   public func setAgent(
     _ role: ProjectConfig.AgentRole, program: ProjectConfig.AgentProgram?, model: String?
   ) async {
-    guard let project else { return }
-    do {
-      phase = .opened(
-        try await agentConfiguration.setAgent(role, program: program, model: model, in: project))
-    } catch is CancellationError {
-    } catch {
-      agentRoleFailure = CrampetError(wrapping: error)
+    // A task of its own so the next save can wait for this one, whoever started it.
+    let previous = agentSave
+    let save = Task {
+      await previous?.value
+      guard let project else { return }
+      do {
+        phase = .opened(
+          try await agentConfiguration.setAgent(role, program: program, model: model, in: project))
+      } catch is CancellationError {
+      } catch {
+        agentRoleFailure = CrampetError(wrapping: error)
+      }
     }
+    agentSave = save
+    await save.value
   }
 
   public func retry() {

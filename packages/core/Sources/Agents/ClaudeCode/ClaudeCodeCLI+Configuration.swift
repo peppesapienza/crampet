@@ -243,6 +243,30 @@ extension ClaudeCodeCLI.Configuration.Authentication: CustomStringConvertible,
   public var customMirror: Mirror { Mirror(self, children: [:]) }
 }
 
+// `variables` can hold an API key or a cloud's secret: only their names are shown (AGENTS.md).
+extension ClaudeCodeCLI.Configuration: CustomStringConvertible, CustomDebugStringConvertible,
+  CustomReflectable
+{
+  public var description: String {
+    """
+    Configuration(executable: \(executable.path(percentEncoded: false)), configDirectory: \
+    \(configDirectory?.path(percentEncoded: false) ?? "nil"), authentication: \(authentication), \
+    variables: \(variables.keys.sorted()))
+    """
+  }
+
+  public var debugDescription: String { description }
+
+  public var customMirror: Mirror {
+    Mirror(
+      self,
+      children: [
+        "executable": executable, "configDirectory": configDirectory as Any,
+        "authentication": authentication, "variables": variables.keys.sorted(),
+      ])
+  }
+}
+
 extension String {
   /// Quoted for a POSIX shell: in single quotes, with each `'` closed, escaped and reopened.
   fileprivate var shellQuoted: String { "'" + replacing("'", with: #"'\''"#) + "'" }

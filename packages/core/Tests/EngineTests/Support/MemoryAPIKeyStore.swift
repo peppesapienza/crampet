@@ -32,14 +32,23 @@ final class MemoryAPIKeyStore: APIKeyStore {
 /// An `AgentSecretStore` in memory.
 final class MemoryAgentSecretStore: AgentSecretStore {
   private let values = Mutex<[String: String]>([:])
+  private let readCount = Mutex(0)
+  /// Every read throws, as a locked Keychain or a denied prompt does.
+  let isLocked: Bool
 
-  init(_ values: [String: String] = [:]) {
+  init(_ values: [String: String] = [:], isLocked: Bool = false) {
     self.values.withLock { $0 = values }
+    self.isLocked = isLocked
   }
 
   var stored: [String: String] { values.withLock(\.self) }
+  var reads: Int { readCount.withLock(\.self) }
 
-  func value(of name: String) throws -> String? { values.withLock { $0[name] } }
+  func value(of name: String) throws -> String? {
+    readCount.withLock { $0 += 1 }
+    if isLocked { throw CrampetError(code: .storageFailed, message: "The Keychain is locked") }
+    return values.withLock { $0[name] }
+  }
   func save(_ value: String, as name: String) throws { values.withLock { $0[name] = value } }
   func remove(_ name: String) throws { _ = values.withLock { $0.removeValue(forKey: name) } }
 }

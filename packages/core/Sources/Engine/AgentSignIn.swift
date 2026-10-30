@@ -68,6 +68,17 @@ public struct AgentSignIn: Sendable, Hashable {
 
     public var id: String { name }
 
+    /// Whether a variable named `name` holds a credential Claude Code reads, so it's kept in the
+    /// Keychain however it's set.
+    public static func isAlwaysSecret(_ name: String) -> Bool {
+      ClaudeCodeCLI.isSecretAgentVariable(name)
+    }
+
+    /// Whether `name` is one Crampet gives `claude` itself, or one that would break the child.
+    public static func isReserved(_ name: String) -> Bool {
+      ["CLAUDE_CONFIG_DIR", "HOME", "PATH", "SHELL", "TMPDIR", "USER", "LOGNAME"].contains(name)
+    }
+
     public init(name: String, value: String?, isSecret: Bool, source: Source) {
       self.name = name
       self.value = isSecret ? nil : value
@@ -104,8 +115,8 @@ public struct AgentSignIn: Sendable, Hashable {
   public let login: Login
   /// By name; each once, from the source that wins.
   public let variables: [Variable]
-  /// Why the Keychain couldn't be read (locked, or access denied), if it couldn't: a key or a
-  /// secret may be saved that this doesn't see.
+  /// Why the Keychain's API key couldn't be read (locked, or access denied), if it couldn't: a key
+  /// may be saved that this doesn't see. Secret variables are read only by a run.
   public let keychainProblem: CrampetError?
 
   public init(

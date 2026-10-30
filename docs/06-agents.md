@@ -172,8 +172,8 @@ claude --bare -p "<role input rendered from template>" \
      never sees it.
 
   `.apiKey` and `.cloudProvider` run under `--bare` and never print their values; `--bare` never reads OAuth, so
-  `.claudeLogin` turns drop it. The agent variables come from the login shell (`LoginShell`: `$SHELL -l -i -c env`,
-  once per process, 5 s at most, not on CI), then the ones set in Crampet (values in `settings.json`, a secret's in
+  `.claudeLogin` turns drop it. The agent variables come from the login shell (`LoginShell`: `$SHELL -l -i -c env`
+  in a session of its own, so a terminal's zsh doesn't stop itself; once per process, 5 s at most, not on CI), then the ones set in Crampet (values in `settings.json`, a secret's in
   the Keychain under `dev.crampet.agent-variable`: `KeychainAgentSecretStore`), then the process, which wins.
   `ClaudeCodeCLI.loginStatus()` reads `claude auth status`, with the account's email and plan for display. `Engine`
   exposes all this as `agentSignIn`, `agentVariables`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `setClaudeConfigDirectory`,

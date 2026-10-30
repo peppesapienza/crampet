@@ -25,8 +25,11 @@ Two more gaps:
   1. the agent variables of the user's login shell (`$SHELL -l -i -c env`, read once per process): the auth
      variables Claude Code reads (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, the AWS
      and Google variables they need), never the whole environment;
-  2. variables set in Crampet (Settings, `crampet auth env set`): any name. Values live in `settings.json`; a secret's
-     value lives in the Keychain (`dev.crampet.agent-variable`, account = name) and is never shown or logged;
+  2. variables set in Crampet (Settings, `crampet auth env set`): any name but the ones Crampet sets itself
+     (`CLAUDE_CONFIG_DIR`, `HOME`, `PATH`, …). Values live in `settings.json`; a secret's value lives in the Keychain
+     (`dev.crampet.agent-variable`, account = name) and is never shown or logged. A credential Claude Code reads
+     (`ANTHROPIC_API_KEY`, AWS's keys and tokens) is always a secret. Only a run reads secrets, and one that can't be
+     read fails it;
   3. the process's own variables of the same kinds, which win: `ANTHROPIC_API_KEY=… crampet run` beats both.
 - **Sign-in order:** those variables (Bedrock or Vertex if `CLAUDE_CODE_USE_*` is set, else `ANTHROPIC_API_KEY`),
   then the API key the app saved, then the Claude login. `.cloudProvider` and `.apiKey` stay under `--bare`.
