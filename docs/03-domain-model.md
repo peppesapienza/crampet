@@ -87,7 +87,7 @@ struct ProjectConfig {              // .crampet/crampet.yaml, below; every secti
   let interruptions: [Interruption]   // the project's own OS noise (D15): title, buttons?, press
   let evidence: Evidence              // screenshots: divergence | every-step (D26)
   let healing: Healing                // mode (propose, Q5), autoApply (07-healing)
-  let agents: Agents                  // per AgentRole: model, budget (operator and healer, Q10)
+  let agents: Agents                  // per AgentRole: agent, model, budget (operator and healer, Q10); a default agent
   let dangerousLabels: [String]
 }
 // Sections consumed by other contexts are plain settings here; Engine maps them to the owning context's types
@@ -187,7 +187,10 @@ healing:                          # docs/07-healing.md, Heal policy
     allowedOps: [selector, fallback, waitFor]   # also override, optionalStep, insertSteps, scroll
     minConfidence: 0.9
 agents:                           # planner | operator | synthesizer | triage | healer (D38)
+  default:
+    agent: claude                 # the agent a role runs on unless it names one (#197); claude only until #198
   operator:
+    agent: claude                 # default: agents.default.agent
     model: sonnet                 # default: the role's alias (D8, D12); a full id pins it
     budget: { maxTurns: 80, maxUsd: 5, maxMinutes: 20 }    # the authoring session's (Q10)
   healer:
@@ -195,6 +198,8 @@ agents:                           # planner | operator | synthesizer | triage | 
 dangerousLabels: []               # agents ask before tapping these (06-agents)
 ```
 
+- `agent` names the coding agent (`claude` until Codex, #198); `model` names that agent's models, so the app clears it
+  when a role's agent changes. The app's Agents screen writes this section, rewriting the file in canonical form (O4).
 - A budget may set only some limits; the others keep the role's defaults. Only the operator and the healer have
   budgets: the other roles are single calls, and a `budget` on them is an error.
 - Values that must match the app (interruption titles and buttons, dangerous labels) are written double-quoted.

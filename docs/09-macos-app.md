@@ -58,11 +58,16 @@ only the composition root and Workspace's conformances name `Engine`.
   window's checkout through the window's value binding. Window → Merge All Windows gives one tabbed window.
 - **`Window("Welcome")`**: recent projects, Open…, Init, a doctor summary. It opens when no project window is open.
 - **`Settings`**: appearance (Light / Dark / System, dark by default: D57, applied as `NSApp.appearance`, since
-  `.preferredColorScheme(nil)` doesn't put back a window it forced), Claude sign-in or API key
-  ([ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md): Sign in with Claude runs Anthropic's own browser flow
-  and an API key goes to the Keychain, which beats the account; a test request shows which one works), the `claude`
-  path, the default device, budgets. `AgentSignInModel` (Workspace) drives the sign-in section through `AgentAccess`, which
-  `Engine` conforms to.
+  `.preferredColorScheme(nil)` doesn't put back a window it forced), later the default device and budgets. How agents
+  sign in moved to each window's Agents screen (#197), next to the roles that use them.
+- **Agents** (a place in every project window, #197, [ADR-0017](adr/0017-own-claude-login-by-default.md)): the
+  agent programs (Claude Code; Codex with #198) and, per role, its agent and model, saved to `crampet.yaml`
+  (`Engine.setAgent`, shared with the team and CI). Claude Code's page shows the sign-in order (agent variables, the
+  Keychain's API key, the Claude account with its email and plan, the one in use marked), the login's directory
+  (`~/.claude` by default, or another with a login of its own), the terminal command, the `claude` path, a test
+  request, and the agent variables (the login shell's read-only, the ones set here, secrets in the Keychain, presets
+  for Bedrock, Vertex and a base URL). `AgentSignInModel` (Workspace) drives it through `AgentAccess`, the roles go
+  through `AgentConfiguring` on `ProjectWindowModel`; `Engine` conforms to both.
 - **Commands:** Run ⌘R, Run again ⇧⌘R, New flow ⌘N, Command palette ⌘K, Inspector ⌥⌘I, Cancel session ⌘. ; the
   palette lists the same commands plus flows and checkouts. Later: a `MenuBarExtra` with live runs and proposals.
 - **In a window:** a two-column `NavigationSplitView`. The sidebar lists the project's places (Overview, Flows, Runs,

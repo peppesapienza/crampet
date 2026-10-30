@@ -24,7 +24,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event (`events.ndjson`, D46,
   D51). `Authoring` has the session's state machine and plan; the agent roles that drive it are M2's issues, and the Planner (`PlannerAgent`, #28) is the first of them.
 - **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs), the shell
-  and Settings, where agents sign in (an API key in the Keychain or the Claude login, ADR-0012; #44). The other
+  and the Agents screen, where agents sign in (variables, a Keychain key or the user's own Claude login, ADR-0017)
+  and each role picks its model (#197). The other
   screens are #40–#43. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142), and
   `Engine.sessions(of:)` lists a project's sessions, which `events` follows past or live (#150).
 - **Fixture:** `fixtures/sample-ios-app` with hand-written flows in `.crampet/flows/` that use every M1 action;
