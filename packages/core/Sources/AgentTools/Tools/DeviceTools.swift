@@ -14,19 +14,21 @@ public final class DeviceTools: Sendable {
   private let summary = Mutex<String?>(nil)
   let relauncher: (any AppRelauncher)?
   let secrets: (any SecretProvider)?
-  /// The secrets `fill_secret` has resolved, by name: what every result is redacted of.
-  let resolved = Mutex<[String: String]>([:])
+  /// Where `fill_secret` records what it resolves: serve `tools()` on a session with it.
+  public let scope: SecretScope
 
   /// - Parameters:
   ///   - relauncher: How the host launches the app again; without one there is no `relaunch` tool.
   ///   - secrets: Where `fill_secret` resolves a name; without one there is no `fill_secret` tool.
+  ///   - scope: The tool session's, when the session serves other tools too.
   public init(
     session: DeviceSession, relauncher: (any AppRelauncher)? = nil,
-    secrets: (any SecretProvider)? = nil
+    secrets: (any SecretProvider)? = nil, scope: SecretScope = SecretScope()
   ) {
     self.session = session
     self.relauncher = relauncher
     self.secrets = secrets
+    self.scope = scope
   }
 
   /// What the agent passed to `finish`, once it has.
@@ -40,16 +42,10 @@ public final class DeviceTools: Sendable {
   }
   struct Finish: Decodable, Sendable { let summary: String }
 
-  /// Every result is redacted of the secrets resolved so far: a field shows what was typed into it
-  /// (boundary 7).
+  /// Not redacted themselves: a field shows what was typed into it, so serve them with
+  /// `openSession(_:scope:)` and `scope`, which redacts every result (boundary 7).
   public func tools() throws -> [AgentTool] {
-    var tools = try deviceTools()
-    if let fillSecret = try fillSecretTool() { tools.append(fillSecret) }
-    return tools.map { tool in
-      tool.mappingOutput { [self] output in
-        output.redacting(SecretRedaction(resolved.withLock { $0 }))
-      }
-    }
+    try deviceTools() + [try fillSecretTool()].compactMap(\.self)
   }
 
   private func deviceTools() throws -> [AgentTool] {

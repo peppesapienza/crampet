@@ -27,7 +27,8 @@ struct NavigationToolsTests {
       relauncher: relauncher)
     let server = AgentToolServer()
     defer { Task { await server.stop() } }
-    let client = try await Client.connected(to: try await server.openSession(try tools.tools()))
+    let client = try await Client.connected(
+      to: try await server.openSession(try tools.tools(), scope: tools.scope))
     _ = try await client.callTool(name: "observe", arguments: [:])
     try await body(client)
   }

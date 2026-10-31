@@ -63,13 +63,27 @@ struct FillSecretTests {
     func hideKeyboard(in appID: String) async throws {}
   }
 
+  /// - Parameter others: Tools served on the same session that `DeviceTools` didn't build.
   private func connect(
-    _ driver: EchoDriver, secrets: (any SecretProvider)? = Secrets()
-  ) async throws -> (client: Client, server: AgentToolServer) {
+    _ driver: EchoDriver, secrets: (any SecretProvider)? = Secrets(), others: [AgentTool] = []
+  ) async throws -> (client: Client, server: AgentToolServer, scope: SecretScope) {
     let tools = DeviceTools(session: DeviceSession(driver), secrets: secrets)
     let server = AgentToolServer()
-    let client = try await Client.connected(to: try await server.openSession(try tools.tools()))
-    return (client, server)
+    let endpoint = try await server.openSession(try tools.tools() + others, scope: tools.scope)
+    return (try await Client.connected(to: endpoint), server, tools.scope)
+  }
+
+  struct Shout: Decodable, Sendable { let text: String }
+
+  /// Returns its text in an error and a result, as a tool from outside `DeviceTools` (a later
+  /// role's) might echo what it read.
+  static let shout = try! AgentTool(
+    name: "shout", description: "Echoes text.",
+    inputSchema: #"{"type":"object","properties":{"text":{"type":"string"}}}"#,
+    arguments: Shout.self
+  ) { arguments in
+    guard arguments.text.hasPrefix("!") else { return .text("You said \(arguments.text)") }
+    throw CrampetError(code: .invalidArguments, message: "Refused \(arguments.text)")
   }
 
   /// Everything the agent is told over a conversation that includes the given calls.
@@ -86,7 +100,7 @@ struct FillSecretTests {
 
   @Test func typesTheValueAndNeverShowsIt() async throws {
     let driver = EchoDriver()
-    let (client, server) = try await connect(driver)
+    let (client, server, _) = try await connect(driver)
     defer { Task { await server.stop() } }
 
     _ = try await client.callTool(name: "observe", arguments: [:])
@@ -113,7 +127,7 @@ struct FillSecretTests {
   }
 
   @Test func refusalsAreErrorsWithoutTheValue() async throws {
-    let (client, server) = try await connect(EchoDriver())
+    let (client, server, _) = try await connect(EchoDriver())
     defer { Task { await server.stop() } }
     _ = try await client.callTool(name: "observe", arguments: [:])
 
@@ -137,7 +151,7 @@ struct FillSecretTests {
   }
 
   @Test func aDriverErrorThatQuotesTheTextIsRedacted() async throws {
-    let (client, server) = try await connect(EchoDriver(failing: true))
+    let (client, server, _) = try await connect(EchoDriver(failing: true))
     defer { Task { await server.stop() } }
     _ = try await client.callTool(name: "observe", arguments: [:])
 
@@ -149,17 +163,17 @@ struct FillSecretTests {
   }
 
   @Test func theToolIsOfferedOnlyWithAProvider() async throws {
-    let (client, server) = try await connect(EchoDriver(), secrets: nil)
+    let (client, server, _) = try await connect(EchoDriver(), secrets: nil)
     defer { Task { await server.stop() } }
     #expect(try await client.listTools().tools.map(\.name).contains("fill_secret") == false)
 
-    let (withSecrets, other) = try await connect(EchoDriver())
+    let (withSecrets, other, _) = try await connect(EchoDriver())
     defer { Task { await other.stop() } }
     #expect(try await withSecrets.listTools().tools.map(\.name).contains("fill_secret"))
   }
 
   @Test func secretsAccumulateAndTheLongestMatchWins() async throws {
-    let (client, server) = try await connect(EchoDriver())
+    let (client, server, _) = try await connect(EchoDriver())
     defer { Task { await server.stop() } }
     _ = try await client.callTool(name: "observe", arguments: [:])
 
@@ -182,7 +196,7 @@ struct FillSecretTests {
   }
 
   @Test func concurrentCallsNeverSeeTheValue() async throws {
-    let (client, server) = try await connect(EchoDriver())
+    let (client, server, _) = try await connect(EchoDriver())
     defer { Task { await server.stop() } }
     _ = try await client.callTool(name: "observe", arguments: [:])
 
@@ -192,5 +206,43 @@ struct FillSecretTests {
     async let observedAgain = client.callTool(name: "observe", arguments: [:])
     let texts = try await [filled, observed, observedAgain].map { $0.content.text }
     #expect(!texts.joined(separator: "\n").contains(Self.value))
+  }
+
+  @Test func aToolDeviceToolsDidntBuildIsRedactedToo() async throws {
+    let (client, server, _) = try await connect(EchoDriver(), others: [Self.shout])
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+    _ = try await client.callTool(
+      name: "fill_secret", arguments: ["ref": "e2", "name": "PASSWORD"])
+
+    let said = try await client.callTool(name: "shout", arguments: ["text": .string(Self.value)])
+    #expect(said.content.text == "You said ${secrets.PASSWORD}")
+    let refused = try await client.callTool(
+      name: "shout", arguments: ["text": .string("!\(Self.value)")])
+    #expect(refused.isError == true)
+    #expect(refused.content.text.contains("Refused !${secrets.PASSWORD}"))
+    #expect(!refused.content.text.contains(Self.value))
+  }
+
+  @Test func printingTheScopeShowsNamesNotValues() async throws {
+    let (client, server, scope) = try await connect(EchoDriver())
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+    _ = try await client.callTool(
+      name: "fill_secret", arguments: ["ref": "e2", "name": "PASSWORD"])
+    #expect(scope.resolved == ["PASSWORD": Self.value])
+
+    var dumped = ""
+    dump(scope, to: &dumped)
+    var dumpedRedaction = ""
+    dump(scope.redaction, to: &dumpedRedaction)
+    let printed = [
+      String(describing: scope), String(reflecting: scope), dumped,
+      String(describing: scope.redaction), String(reflecting: scope.redaction), dumpedRedaction,
+    ]
+    for text in printed {
+      #expect(!text.contains(Self.value))
+      #expect(text.contains("PASSWORD"))
+    }
   }
 }

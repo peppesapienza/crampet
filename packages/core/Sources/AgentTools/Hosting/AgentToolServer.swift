@@ -34,10 +34,12 @@ public actor AgentToolServer {
     self.version = version
   }
 
-  /// Opens a tool session serving `tools`, starting the HTTP listener on first use.
+  /// Opens a tool session serving `tools`, starting the HTTP listener on first use. Every result,
+  /// errors included, is redacted of the secrets in `scope` at the time it's returned, whichever
+  /// tool returned it (boundary 7); a screenshot's image can't be.
   ///
   /// - Throws: `INVALID_ARGS` when two tools share a name.
-  public func openSession(_ tools: [AgentTool]) async throws -> ToolEndpoint {
+  public func openSession(_ tools: [AgentTool], scope: SecretScope) async throws -> ToolEndpoint {
     let byName = try [String: AgentTool](tools.map { ($0.name, $0) }) { first, _ in
       throw CrampetError(code: .invalidArguments, message: "Two tools are named `\(first.name)`")
     }
@@ -54,7 +56,9 @@ public actor AgentToolServer {
       guard let tool = byName[call.name] else {
         return ToolOutput.error("Unknown tool `\(call.name)`").result
       }
-      return await tool(call.arguments ?? [:]).result
+      let output = await tool(call.arguments ?? [:])
+      // Read after the call: `fill_secret` adds to the scope while it runs.
+      return output.redacting(scope.redaction).result
     }
     let transport = StatelessHTTPServerTransport()
     try await server.start(transport: transport)

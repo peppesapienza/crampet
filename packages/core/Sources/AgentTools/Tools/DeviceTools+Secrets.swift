@@ -10,9 +10,9 @@ extension DeviceTools {
   }
 
   /// `fill_secret`: the value is resolved here, in the tool layer, and typed like `fill`'s text. It
-  /// is never in the arguments, a result or an error the agent sees (boundary 7): `tools()`
-  /// redacts it from them, and it is recorded in `resolved` before the device is touched so a
-  /// driver error that quotes what was typed is covered too.
+  /// is never in the arguments, a result or an error the agent sees (boundary 7): the session
+  /// redacts it through `scope`, where it is added before the device is touched so a driver error
+  /// that quotes what was typed is covered too.
   func fillSecretTool() throws -> AgentTool? {
     guard let secrets else { return nil }
     return try AgentTool(
@@ -29,7 +29,7 @@ extension DeviceTools {
     ) { [self] arguments in
       let ref = ElementRef(rawValue: arguments.ref)
       let value = try await secrets.secret(arguments.name)
-      resolved.withLock { $0[arguments.name] = value }
+      scope.add(value, named: arguments.name)
       return .text(
         "Filled \(ref) with ${secrets.\(arguments.name)}. "
           + Self.describe(try await session.fill(ref, with: value)))

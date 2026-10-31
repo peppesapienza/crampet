@@ -49,23 +49,6 @@ public struct AgentTool: Sendable {
     }
   }
 
-  /// This tool with every result, errors included, passed through `transform` on its way out.
-  func mappingOutput(_ transform: @escaping @Sendable (ToolOutput) -> ToolOutput) -> AgentTool {
-    AgentTool(name: name, description: description, inputSchema: inputSchema) { [call] values in
-      transform(await call(values))
-    }
-  }
-
-  private init(
-    name: String, description: String, inputSchema: Value,
-    call: @escaping @Sendable ([String: Value]) async -> ToolOutput
-  ) {
-    self.name = name
-    self.description = description
-    self.inputSchema = inputSchema
-    self.call = call
-  }
-
   var definition: Tool {
     Tool(name: name, description: description, inputSchema: inputSchema)
   }

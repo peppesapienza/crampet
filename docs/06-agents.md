@@ -84,10 +84,11 @@ screen changed:" or "Nothing visible changed." with the new agent view and its r
 | `propose_patch` (planned) | Healer only; invariants checked immediately, violations returned as tool errors |
 
 `fill_secret` asks the `SecretProvider` the tools were built with and types the value like
-`fill`. It only ever says `${secrets.NAME}`: every result of every tool, errors included, is
-redacted of the secrets resolved so far, so a field that echoes what was typed shows the placeholder
+`fill`. It only ever says `${secrets.NAME}`: every result of every tool on the session, errors included, is
+redacted of the secrets resolved so far (the session's one `SecretScope`), so a field that echoes what was typed shows the placeholder
 on later `observe`s too, and a driver error that quotes the text can't leak it. The value is recorded for redaction
-before the device is touched. An unknown name is a `SECRET_NOT_FOUND` error result naming it. A `screenshot` is an
+before the device is touched. Whatever else records a tool session (the trace recorder, #27; the authoring event
+log) must redact through the same scope. An unknown name is a `SECRET_NOT_FOUND` error result naming it. A `screenshot` is an
 image and can't be redacted: an app that doesn't mask a secret field shows it there.
 
 Guards live in the tool layer, not the prompt:
