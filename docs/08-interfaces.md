@@ -133,8 +133,8 @@ Device context.
   protocol error.
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
   in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405).
-- A tool session is bound to one `DeviceSession` and one secret scope (`DeviceTools(session:relauncher:secrets:)`,
-  served by `AgentToolServer.openSession`). Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
+- A tool session is bound to one `DeviceSession` and one `SecretScope` (`DeviceTools(session:relauncher:secrets:)`,
+  served by `AgentToolServer.openSession(_:scope:)`, which redacts every tool's result through the scope). Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
 
 ## 3. Engine public API
 

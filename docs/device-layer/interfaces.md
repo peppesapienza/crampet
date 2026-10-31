@@ -135,7 +135,8 @@ What's in it and why (D33):
   the snapshot is kept anyway. But a recording should read on its own (an event log, a CI artifact, the review UI)
   without loading a snapshot per action, and a fingerprint costs a few hundred bytes next to tens of KB per snapshot.
 - Strings are the snapshot's. Fingerprint a snapshot from `redactingSecrets` when a secret may have been typed
-  (boundary 7). The session doesn't know the secrets, so `AgentTools` redacts.
+  (boundary 7). The session doesn't know the secrets, so `AgentTools` redacts, with the tool session's
+  `SecretScope.resolved`.
 
 ### 1.3 Screen frames
 

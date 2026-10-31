@@ -41,6 +41,18 @@ public struct SecretRedaction: Sendable {
   }
 }
 
+extension SecretRedaction: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable
+{
+  /// Shows the placeholders, never the values.
+  public var description: String {
+    "SecretRedaction(\(replacements.map(\.shown).sorted().joined(separator: ", ")))"
+  }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror {
+    Mirror(self, children: ["placeholders": replacements.map(\.shown).sorted()])
+  }
+}
+
 extension String {
   /// With the value of each of `secrets` (by name) shown as `${secrets.NAME}`; see `SecretRedaction`.
   public func redactingSecrets(_ secrets: [String: String]) -> String {

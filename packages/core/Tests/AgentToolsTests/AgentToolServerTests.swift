@@ -43,7 +43,8 @@ struct AgentToolServerTests {
   @Test func servesToolsToAnMCPClient() async throws {
     let server = AgentToolServer()
     defer { Task { await server.stop() } }
-    let endpoint = try await server.openSession([Self.echo, Self.fail, Self.picture])
+    let endpoint = try await server.openSession(
+      [Self.echo, Self.fail, Self.picture], scope: SecretScope())
     #expect(endpoint.url.absoluteString.hasPrefix("http://127.0.0.1:"))
     #expect(endpoint.url.path == "/mcp/\(endpoint.sessionID)")
 
@@ -77,8 +78,8 @@ struct AgentToolServerTests {
   @Test func sessionsAreIsolatedByPathAndToken() async throws {
     let server = AgentToolServer()
     defer { Task { await server.stop() } }
-    let first = try await server.openSession([Self.echo])
-    let second = try await server.openSession([Self.fail])
+    let first = try await server.openSession([Self.echo], scope: SecretScope())
+    let second = try await server.openSession([Self.fail], scope: SecretScope())
     #expect(first.url.port == second.url.port)
     #expect(first.token != second.token)
 
@@ -98,7 +99,7 @@ struct AgentToolServerTests {
   @Test func printingAnEndpointNeverShowsItsToken() async throws {
     let server = AgentToolServer()
     defer { Task { await server.stop() } }
-    let endpoint = try await server.openSession([Self.echo])
+    let endpoint = try await server.openSession([Self.echo], scope: SecretScope())
     var dumped = ""
     dump(endpoint, to: &dumped)
     for printed in [String(describing: endpoint), String(reflecting: endpoint), dumped] {
@@ -109,7 +110,7 @@ struct AgentToolServerTests {
   @Test func duplicateToolNamesAreRejected() async throws {
     let server = AgentToolServer()
     let error = await #expect(throws: CrampetError.self) {
-      try await server.openSession([Self.echo, Self.echo])
+      try await server.openSession([Self.echo, Self.echo], scope: SecretScope())
     }
     #expect(error?.code == .invalidArguments)
   }

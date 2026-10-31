@@ -16,7 +16,8 @@ struct DeviceToolsTests {
     let tools = DeviceTools(session: DeviceSession(driver))
     let server = AgentToolServer()
     defer { Task { await server.stop() } }
-    let client = try await Client.connected(to: try await server.openSession(try tools.tools()))
+    let client = try await Client.connected(
+      to: try await server.openSession(try tools.tools(), scope: tools.scope))
 
     #expect(
       try await client.listTools().tools.map(\.name)
