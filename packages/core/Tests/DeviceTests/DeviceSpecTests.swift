@@ -16,7 +16,7 @@ struct DeviceSpecTests {
       Self.device("A", os: "27.0"),
       Self.device("B", os: "26.5", .booted),
     ]
-    #expect(DeviceSpec(name: "iPhone 17").select(from: devices)?.id == DeviceID("B"))
+    #expect(DeviceSpec(model: "iPhone 17").select(from: devices)?.id == DeviceID("B"))
   }
 
   @Test func otherwisePicksTheNewestRuntime() {
@@ -25,7 +25,7 @@ struct DeviceSpecTests {
       Self.device("B", os: "27.0"),
       Self.device("C", name: "iPhone 17 Pro", os: "27.1", .booted),
     ]
-    #expect(DeviceSpec(name: "iPhone 17").select(from: devices)?.id == DeviceID("B"))
+    #expect(DeviceSpec(model: "iPhone 17").select(from: devices)?.id == DeviceID("B"))
   }
 
   @Test func honoursTheOSVersion() {
@@ -33,10 +33,18 @@ struct DeviceSpecTests {
       Self.device("A", os: "26.5"),
       Self.device("B", os: "27.0", .booted),
     ]
-    let spec = DeviceSpec(name: "iPhone 17", osVersion: OSVersion("26"))
+    let spec = DeviceSpec(model: "iPhone 17", osVersion: OSVersion("26"))
     #expect(spec.select(from: devices)?.id == DeviceID("A"))
     #expect(
-      DeviceSpec(name: "iPhone 17", osVersion: OSVersion("25")).select(from: devices) == nil)
+      DeviceSpec(model: "iPhone 17", osVersion: OSVersion("25")).select(from: devices) == nil)
+  }
+
+  @Test func matchesTheModelWhateverTheDevicesName() {
+    let created = DeviceInfo(
+      id: DeviceID("C"), name: "Crampet iPhone 18 (iOS 27.0)", model: "iPhone 18", osName: "iOS",
+      osVersion: OSVersion([27, 0]), state: .shutdown)
+    #expect(DeviceSpec(model: "iPhone 18").select(from: [created])?.id == DeviceID("C"))
+    #expect(DeviceSpec(model: created.name).select(from: [created]) == nil)
   }
 
   @Test func skipsUnavailableDevices() {
@@ -44,7 +52,7 @@ struct DeviceSpecTests {
       Self.device("A", os: "28.0", .booted, available: false),
       Self.device("B", os: "27.0"),
     ]
-    #expect(DeviceSpec(name: "iPhone 17").select(from: devices)?.id == DeviceID("B"))
+    #expect(DeviceSpec(model: "iPhone 17").select(from: devices)?.id == DeviceID("B"))
     #expect(DeviceSpec(id: DeviceID("A")).select(from: devices) == nil)
   }
 
@@ -56,14 +64,14 @@ struct DeviceSpecTests {
 
   @Test func tiesGoToTheSmallestIdForAStableChoice() {
     let devices = [Self.device("B"), Self.device("A")]
-    #expect(DeviceSpec(name: "iPhone 17").select(from: devices)?.id == DeviceID("A"))
+    #expect(DeviceSpec(model: "iPhone 17").select(from: devices)?.id == DeviceID("A"))
   }
 
   @Test func describesItselfForMessages() {
     #expect(DeviceSpec(id: DeviceID("ABC")).description == "id ABC")
-    #expect(DeviceSpec(name: "iPhone 17").description == #""iPhone 17""#)
+    #expect(DeviceSpec(model: "iPhone 17").description == #""iPhone 17""#)
     #expect(
-      DeviceSpec(name: "iPhone 17", osVersion: OSVersion("26")).description
+      DeviceSpec(model: "iPhone 17", osVersion: OSVersion("26")).description
         == #""iPhone 17" on OS 26"#)
   }
 }

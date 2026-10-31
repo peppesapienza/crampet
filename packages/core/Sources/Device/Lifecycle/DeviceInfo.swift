@@ -90,8 +90,10 @@ public struct OSVersion: Hashable, Codable, Sendable, Comparable, LosslessString
 
 public struct DeviceInfo: Hashable, Codable, Sendable {
   public let id: DeviceID
-  /// Model name as the platform shows it, e.g. `iPhone 17`.
+  /// The device's own name, e.g. `iPhone 17` or `Crampet iPhone 17 (iOS 27)`.
   public let name: String
+  /// The hardware it simulates, as the platform names it: `iPhone 17`. What a spec matches.
+  public let model: String
   /// OS family of the runtime, e.g. `iOS`.
   public let osName: String
   public let osVersion: OSVersion
@@ -102,6 +104,7 @@ public struct DeviceInfo: Hashable, Codable, Sendable {
   public init(
     id: DeviceID,
     name: String,
+    model: String? = nil,
     osName: String,
     osVersion: OSVersion,
     state: State,
@@ -109,6 +112,7 @@ public struct DeviceInfo: Hashable, Codable, Sendable {
   ) {
     self.id = id
     self.name = name
+    self.model = model ?? name
     self.osName = osName
     self.osVersion = osVersion
     self.state = state
@@ -116,25 +120,25 @@ public struct DeviceInfo: Hashable, Codable, Sendable {
   }
 }
 
-/// Which device a session wants: an explicit id, or a model name with an optional OS version.
+/// Which device a session wants: an explicit id, or a model with an optional OS version.
 public struct DeviceSpec: Hashable, Codable, Sendable, CustomStringConvertible {
   public let id: DeviceID?
-  public let name: String?
+  public let model: String?
   public let osVersion: OSVersion?
   /// The language and region the device must run in; booting sets it when it differs (D29).
   public let locale: DeviceLocale
 
   /// A model name (`iPhone 17`), optionally pinned to an OS version (`27` or `27.0`).
-  public init(name: String, osVersion: OSVersion? = nil, locale: DeviceLocale = .standard) {
+  public init(model: String, osVersion: OSVersion? = nil, locale: DeviceLocale = .standard) {
     self.id = nil
-    self.name = name
+    self.model = model
     self.osVersion = osVersion
     self.locale = locale
   }
 
   public init(id: DeviceID, locale: DeviceLocale = .standard) {
     self.id = id
-    self.name = nil
+    self.model = nil
     self.osVersion = nil
     self.locale = locale
   }
@@ -142,12 +146,12 @@ public struct DeviceSpec: Hashable, Codable, Sendable, CustomStringConvertible {
   /// For messages: `id <udid>`, `"iPhone 17"` or `"iPhone 17" on OS 26`.
   public var description: String {
     if let id { return "id \(id)" }
-    let name = "\"\(name ?? "")\""
-    return osVersion.map { "\(name) on OS \($0)" } ?? name
+    let model = "\"\(model ?? "")\""
+    return osVersion.map { "\(model) on OS \($0)" } ?? model
   }
 
   /// Picks the device to use, or `nil` when none matches: an explicit id must match exactly;
-  /// otherwise the available devices with this name (and OS version, if given), preferring one
+  /// otherwise the available devices of this model (and OS version, if given), preferring one
   /// already booted, then the newest OS, then the smallest id so the choice is stable.
   public func select(from devices: [DeviceInfo]) -> DeviceInfo? {
     if let id {
@@ -156,7 +160,7 @@ public struct DeviceSpec: Hashable, Codable, Sendable, CustomStringConvertible {
     return
       devices
       .filter { device in
-        device.isAvailable && device.name == name
+        device.isAvailable && device.model == model
           && (osVersion.map { device.osVersion.matches($0) } ?? true)
       }
       .min { lhs, rhs in

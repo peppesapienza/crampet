@@ -137,8 +137,8 @@ extension DeviceSpec {
     let locale = try request.locale ?? DeviceLocale(config)
     if let id = request.device {
       self.init(id: id, locale: locale)
-    } else if let pinned = try DeviceSpec(iOS: config), let name = pinned.name {
-      self.init(name: name, osVersion: pinned.osVersion, locale: locale)
+    } else if let pinned = try DeviceSpec(iOS: config), let model = pinned.model {
+      self.init(model: model, osVersion: pinned.osVersion, locale: locale)
     } else {
       throw CrampetError(
         code: .configInvalid, message: "crampet.yaml names no iOS simulator to run on",

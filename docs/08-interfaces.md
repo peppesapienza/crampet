@@ -346,7 +346,7 @@ every flow that ran. Authoring and heal sessions add their events with those ses
 ## 4. CLI (`crampet`)
 
 ```text
-crampet doctor                          # Xcode, simulators, claude CLI + version, API key or Claude login, driver buildable
+crampet doctor [--clean]                # Xcode, simulators, claude CLI + version, API key or Claude login, driver buildable; --clean deletes the simulators runs created (D66)
 crampet init [path] [--scheme s] [--bundle-id b] [--device model]  # inspect, then write .crampet/ (D49)
 crampet inspect [path]                  # the ProjectDescriptor: kind, apps, evidence
 crampet build [--platform ios] [--force] [--project p]   # the app's path and fingerprint (D47)
@@ -377,7 +377,8 @@ imports as it is), skips empty values, which count as unset, and fails without i
 one the environment declares. It writes the file owner-only and gitignored. `list` without `--env` shows only the
 `SECRET_<NAME>` env vars.
 
-`doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
+`doctor --clean` first deletes the simulators runs created for a project's model and OS (D66: those named
+`Crampet …`), then checks as usual. `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
 where CrampetDriver is and why there (`DriverBuild.locateSources()`, D55: `CRAMPET_DRIVER_SOURCES`, next to the
 executable, or the checkout), then the driver: from sources it's built (a cache hit after the first time,
 `DriverBuild`); an install's built driver is checked against the selected Xcode instead (`DriverProducts`), a
@@ -401,7 +402,7 @@ that's already a project before asking `xcodebuild` anything, inspects it while 
 `.crampet/crampet.yaml` with a new `project.id` (D36), the app and the device, creates `.crampet/flows/` and a
 `.crampet/.gitignore` that ignores `local/` and `env/*.env`. It picks the only app, or the one `--scheme` and
 `--bundle-id` narrow it to; several or none left is `INVALID_ARGS`, listing the apps. The device is pinned with its
-runtime (D49): the `--device` model, by default the newest iPhone (on the newest iOS an iPhone simulator has, the
+OS's major version (D49, D66: `os: "27"`): the `--device` model, by default the newest iPhone (on the newest iOS an iPhone simulator has, the
 latest generation's base model: `iPhone 18` before `iPhone 18 Pro`), on the newest iOS it's available with
 (`[DeviceInfo].newest(model:)` in DeviceIOS). An unsupported project, a folder that's already a project, or no
 matching simulator exits `2`.
@@ -422,7 +423,8 @@ environment are skipped, or, named with `--flow`, an error. `${vars.…}` come f
 `.crampet/env/<name>.env`, and every one the selected flows use must have a value before the run starts (D40, D41;
 [04 Environments](04-flow-format.md#environments-d40-d41)); a later `--var` for the same name wins. These errors exit
 with `2`, before anything is built. `--locale` sets the simulator's language and region for this run (D29),
-`--device-id` runs on that simulator instead of the model `crampet.yaml` pins (D54), `--ci` records the run's trigger
+`--device-id` runs on that simulator instead of the model `crampet.yaml` pins (D54); without it, a run with no
+simulator of that model and OS creates one (D66), `--ci` records the run's trigger
 as `ci`, and `--artifacts-dir` puts the session's folder (`events.ndjson`, `artifacts/`) in `<dir>/<sessionId>/`
 instead of the store. `--heal` takes only `off` for now, its default even with `--ci` until healing exists (`propose`
 is CI's default then, Q5); the run needs no API key and never calls an agent (boundary 4).

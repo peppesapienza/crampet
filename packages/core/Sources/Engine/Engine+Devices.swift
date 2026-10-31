@@ -10,3 +10,11 @@ extension Engine {
     try await adapters.on(.ios).devices.available()
   }
 }
+
+extension Engine {
+  /// Deletes the simulators runs created because none of a project's model and OS existed
+  /// (#199), and returns them: `crampet doctor --clean`.
+  public func deleteCreatedSimulators() async throws -> [DeviceInfo] {
+    try await adapters.on(.ios).devices.deleteCreated()
+  }
+}

@@ -43,7 +43,7 @@ struct EngineInitTests {
     #expect(UUID(uuidString: project.id.rawValue) != nil)
     #expect(project.config.targets.ios.map(AppTarget.ios) == Self.target)
     // The newest runtime an iPhone has, then the latest generation's shortest name.
-    #expect(project.config.device.ios == .init(model: "iPhone Air", runtime: "27.1"))
+    #expect(project.config.device.ios == .init(model: "iPhone Air", os: "27"))
     #expect(try await engine.openProject(at: root) == project)
     let gitignore = try String(
       contentsOf: root.appending(path: ".crampet/.gitignore"), encoding: .utf8)
@@ -55,13 +55,13 @@ struct EngineInitTests {
 
     let project = try await engine.initProject(at: Self.appFolder())
 
-    #expect(project.config.device.ios == .init(model: "iPhone 18", runtime: "27.0"))
+    #expect(project.config.device.ios == .init(model: "iPhone 18", os: "27"))
   }
 
   @Test func aModelIsPinnedOnItsNewestRuntime() async throws {
     let project = try await Self.engine().initProject(at: Self.appFolder(), device: "iPhone 18")
 
-    #expect(project.config.device.ios == .init(model: "iPhone 18", runtime: "27.0"))
+    #expect(project.config.device.ios == .init(model: "iPhone 18", os: "27"))
   }
 
   @Test func theSchemeChoosesTheApp() async throws {
@@ -80,7 +80,7 @@ struct EngineInitTests {
     let project = try await Self.engine().initProject(at: root, target: Self.target)
 
     #expect(project.config.targets.ios.map(AppTarget.ios) == Self.target)
-    #expect(project.config.device.ios == .init(model: "iPhone Air", runtime: "27.1"))
+    #expect(project.config.device.ios == .init(model: "iPhone Air", os: "27"))
   }
 
   @Test func anExistingProjectIsRefusedBeforeInspecting() async throws {
@@ -119,6 +119,9 @@ struct EngineInitTests {
 
     #expect(error.code == .deviceNotFound)
     #expect(error.message == "No iPhone simulator is available")
-    #expect(error.hint == "Install an iOS runtime in Xcode › Settings › Components.")
+    #expect(
+      error.hint
+        == "Install an iOS runtime in Xcode › Settings › Components, or with `xcodebuild -downloadPlatform iOS`."
+    )
   }
 }

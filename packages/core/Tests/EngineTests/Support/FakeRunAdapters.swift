@@ -108,6 +108,8 @@ final class FakeLifecycle: DeviceLifecycle {
     return Self.device
   }
 
+  func deleteCreated() async throws -> [DeviceInfo] { [] }
+
   func shutdown(_ id: DeviceID) async throws {}
 
   func install(_ artifact: URL, on id: DeviceID) async throws {

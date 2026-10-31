@@ -81,7 +81,7 @@ struct ProjectInspector {           // inspect(root) async throws -> ProjectDesc
 struct ProjectConfig {              // .crampet/crampet.yaml, below; every section but project and targets has defaults
   let id: ProjectID                   // project.id: the UUID crampet init writes (D36), required
   let targets: Targets                // per platform; v1: ios (IOSTarget: project|workspace, scheme, configuration, bundleID)
-  let device: Device                  // locale (en_US, D29) + per platform: ios model, runtime
+  let device: Device                  // locale (en_US, D29) + per platform: ios model, os
   let environments: [String: Environment]  // per environment: the vars and secrets names its flows read (D40)
   let defaults: Defaults              // timeout (10 s, D14), verificationRuns (3)
   let interruptions: [Interruption]   // the project's own OS noise (D15): title, buttons?, press
@@ -166,7 +166,7 @@ targets:                          # required, at least one platform
     bundleId: com.example.app
 device:
   locale: en_US                   # default en_US, for every platform (D29); `crampet run --locale` overrides it
-  ios: { model: iPhone 17, runtime: "27.0" }   # runtime optional: the newest installed
+  ios: { model: iPhone 17, os: "27" }   # os optional: the newest installed; a run creates a missing simulator (D66)
 environments:                     # names for `--env`; each lists the names its flows read (D35, D40)
   staging:                        # values: env vars, then the gitignored .crampet/env/staging.env
     vars: [TEST_USER_EMAIL]       # ${vars.…}: env var NAME or NAME=… in the file
@@ -204,7 +204,7 @@ dangerousLabels: []               # agents ask before tapping these (06-agents)
   budgets: the other roles are single calls, and a `budget` on them is an error.
 - Values that must match the app (interruption titles and buttons, dangerous labels) are written double-quoted.
 - `Engine` turns the sections into other contexts' inputs: `Runner.Configuration(config)` (default timeout,
-  interruptions, screenshots) and `DeviceSpec(iOS:)` (model, runtime, locale; a locale or runtime that isn't one is
+  interruptions, screenshots) and `DeviceSpec(iOS:)` (model, os, locale; a locale or OS version that isn't one is
   `CONFIG_INVALID` there, without a line, since `Projects` doesn't know `Device`'s types).
 
 ## Flows

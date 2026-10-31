@@ -49,19 +49,19 @@ struct ProjectConfigMappingTests {
 
   @Test func deviceSpecComesFromTheConfig() throws {
     let spec = try DeviceSpec(
-      iOS: .init(locale: "de_DE", ios: .init(model: "iPhone 17", runtime: "27.0")))
+      iOS: .init(locale: "de_DE", ios: .init(model: "iPhone 17", os: "27.0")))
 
     #expect(
       spec
         == DeviceSpec(
-          name: "iPhone 17", osVersion: OSVersion("27.0"), locale: .init(rawValue: "de_DE")!))
+          model: "iPhone 17", osVersion: OSVersion("27.0"), locale: .init(rawValue: "de_DE")!))
     #expect(try DeviceSpec(iOS: .init()) == nil)
     #expect(try DeviceSpec(iOS: .init(ios: .init(model: "iPhone 17")))?.locale == .standard)
   }
 
   @Test(arguments: [
     ProjectConfig.Device(locale: "German", ios: .init(model: "iPhone 17")),
-    ProjectConfig.Device(ios: .init(model: "iPhone 17", runtime: "latest")),
+    ProjectConfig.Device(ios: .init(model: "iPhone 17", os: "latest")),
   ])
   func refusesADeviceItCantPin(_ device: ProjectConfig.Device) {
     #expect {

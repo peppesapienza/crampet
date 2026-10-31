@@ -36,26 +36,27 @@ extension Interruption {
 extension DeviceSpec {
   /// The iOS device the config pins, in the config's locale (D29); `nil` when it names no model.
   ///
-  /// - Throws: `CONFIG_INVALID` when the locale or the runtime isn't one.
+  /// - Throws: `CONFIG_INVALID` when the locale or the OS version isn't one.
   init?(iOS device: ProjectConfig.Device) throws {
     guard let ios = device.ios else { return nil }
     let locale = try DeviceLocale(device)
-    let osVersion = try ios.runtime.map { runtime in
-      guard let version = OSVersion(runtime) else {
+    let osVersion = try ios.os.map { os in
+      guard let version = OSVersion(os) else {
         throw CrampetError(
-          code: .configInvalid, message: "crampet.yaml: `\(runtime)` isn't an OS version",
-          hint: "Set device.ios.runtime to a version such as 27 or 27.0")
+          code: .configInvalid, message: "crampet.yaml: `\(os)` isn't an OS version",
+          hint: "Set device.ios.os to a version such as 27 or 27.0")
       }
       return version
     }
-    self.init(name: ios.model, osVersion: osVersion, locale: locale)
+    self.init(model: ios.model, osVersion: osVersion, locale: locale)
   }
 }
 
 extension ProjectConfig.IOSDevice {
-  /// What `crampet init` pins for `device` (D49): its model and its OS version.
+  /// What `crampet init` pins for `device` (D49): its model and its OS's major version, which any
+  /// point release satisfies.
   init(pinning device: DeviceInfo) {
-    self.init(model: device.name, runtime: device.osVersion.description)
+    self.init(model: device.model, os: device.osVersion.components.first.map(String.init))
   }
 }
 

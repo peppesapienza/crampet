@@ -121,14 +121,14 @@ extension ProjectConfig.Device: Decodable {
 
 extension ProjectConfig.IOSDevice: Decodable {
   enum CodingKeys: String, CodingKey, CaseIterable {
-    case model, runtime
+    case model, os
   }
 
   public init(from decoder: any Decoder) throws {
     let fields = try decoder.strictContainer(keyedBy: CodingKeys.self, "an iOS device")
     self.init(
       model: try fields.decode(String.self, forKey: .model),
-      runtime: try fields.decodeIfPresent(String.self, forKey: .runtime))
+      os: try fields.decodeIfPresent(String.self, forKey: .os))
   }
 }
 

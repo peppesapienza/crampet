@@ -29,12 +29,25 @@ public struct SimctlLifecycle: DeviceLifecycle {
 
   /// iOS simulators only (watchOS/tvOS/visionOS ones are skipped), including unavailable ones.
   public func list() async throws -> [DeviceInfo] {
-    try [DeviceInfo](simctlList: try await simctl(["list", "devices", "-j"]).stdout)
+    try await list(models: true)
   }
 
+  /// Without `models`, each device's model is its name: the device types it takes from are four
+  /// times the devices' output, which polling for a state doesn't need.
+  func list(models: Bool) async throws -> [DeviceInfo] {
+    let sections = models ? ["devicetypes", "devices"] : ["devices"]
+    return try [DeviceInfo](simctlList: try await simctl(["list", "-j"] + sections).stdout)
+  }
+
+  /// Creates the simulator a model spec needs when none matches (#199).
   public func boot(_ spec: DeviceSpec) async throws -> DeviceInfo {
     let devices = try await list()
-    guard let device = spec.select(from: devices) else {
+    let device: DeviceInfo
+    if let found = spec.select(from: devices) {
+      device = found
+    } else if let model = spec.model {
+      device = try await create(model, osVersion: spec.osVersion)
+    } else {
       throw CrampetError(
         code: .deviceNotFound,
         message: "No available iOS simulator matches \(spec)",
@@ -51,7 +64,8 @@ public struct SimctlLifecycle: DeviceLifecycle {
     try await simctl(["bootstatus", device.id.rawValue, "-b"], timeout: bootTimeout)
     try await pin(spec.locale, on: device.id)
     return DeviceInfo(
-      id: device.id, name: device.name, osName: device.osName, osVersion: device.osVersion,
+      id: device.id, name: device.name, model: device.model, osName: device.osName,
+      osVersion: device.osVersion,
       state: .booted, isAvailable: device.isAvailable)
   }
 
@@ -140,15 +154,11 @@ extension URL {
 // MARK: - simctl's vocabulary
 
 extension [DeviceInfo] {
-  /// Decodes `simctl list devices -j`, keeping iOS devices only.
+  /// Decodes `simctl list -j devicetypes devices`, keeping iOS devices only.
   init(simctlList json: Data) throws {
-    let list: SimctlDeviceList
-    do {
-      list = try JSONDecoder().decode(SimctlDeviceList.self, from: json)
-    } catch {
-      throw CrampetError(
-        code: .internal, message: "Can't decode `simctl list devices -j` output: \(error)")
-    }
+    let list = try SimctlDeviceList(simctlList: json)
+    let models = Dictionary(
+      (list.devicetypes ?? []).map { ($0.identifier, $0.name) }, uniquingKeysWith: { $1 })
     self = list.devices.keys.sorted().flatMap { identifier -> [DeviceInfo] in
       guard let runtime = SimctlLifecycle.Runtime(identifier: identifier), runtime.osName == "iOS"
       else {
@@ -158,6 +168,7 @@ extension [DeviceInfo] {
         DeviceInfo(
           id: DeviceID($0.udid),
           name: $0.name,
+          model: $0.deviceTypeIdentifier.flatMap { models[$0] },
           osName: runtime.osName,
           osVersion: runtime.version,
           state: DeviceInfo.State(simctl: $0.state),
@@ -168,16 +179,39 @@ extension [DeviceInfo] {
   }
 }
 
-/// The shape of `simctl list devices -j`.
-private struct SimctlDeviceList: Decodable {
+/// The output of a `simctl list -j …`.
+protocol SimctlListing: Decodable {}
+
+extension SimctlListing {
+  /// A shape simctl changed is an internal error.
+  init(simctlList json: Data) throws {
+    do {
+      self = try JSONDecoder().decode(Self.self, from: json)
+    } catch {
+      throw CrampetError(
+        code: .internal, message: "Can't decode `simctl list -j` output: \(error)")
+    }
+  }
+}
+
+/// The shape of `simctl list -j devicetypes devices`.
+private struct SimctlDeviceList: SimctlListing {
   struct Device: Decodable {
     let udid: String
     let name: String
     let state: String
     let isAvailable: Bool?
+    let deviceTypeIdentifier: String?
   }
   /// Keyed by runtime identifier.
   let devices: [String: [Device]]
+  let devicetypes: [SimctlDeviceType]?
+}
+
+/// A device type: `iPhone 17` is `com.apple.CoreSimulator.SimDeviceType.iPhone-17`.
+struct SimctlDeviceType: Decodable {
+  let name: String
+  let identifier: String
 }
 
 extension SimctlLifecycle {

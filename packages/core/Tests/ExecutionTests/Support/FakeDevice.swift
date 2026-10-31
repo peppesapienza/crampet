@@ -245,6 +245,7 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
       id: DeviceID("fake"), name: "Fake", osName: "iOS", osVersion: OSVersion([27]),
       state: .booted)
   }
+  func deleteCreated() async throws -> [DeviceInfo] { [] }
   func shutdown(_ id: DeviceID) async throws {}
 
   func install(_ artifact: URL, on id: DeviceID) async throws {

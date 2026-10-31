@@ -33,7 +33,7 @@ struct InitCommand: AsyncParsableCommand {
     let project = try await Engine().initProject(
       at: folder.url, scheme: scheme, bundleID: bundleId, device: device)
     let app = project.config.targets.ios.map { "\(AppTarget.ios($0))" } ?? "none"
-    let pinned = project.config.device.ios.map { "\($0.model), iOS \($0.runtime ?? "newest")" }
+    let pinned = project.config.device.ios.map { "\($0.model), iOS \($0.os ?? "newest")" }
     print(
       """
       Created .crampet/ in \(project.root.path(percentEncoded: false))
