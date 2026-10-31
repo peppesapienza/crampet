@@ -6,20 +6,32 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 
 | Need | Mechanism |
 |---|---|
-| list/boot/shutdown/erase | `xcrun simctl list -j`, `boot`, `bootstatus -b`, `shutdown`, `erase` |
+| list/boot/shutdown | `xcrun simctl list -j devicetypes devices` (each device's model), plain `list -j devices` when polling a state, `boot`, `bootstatus -b`, `shutdown` |
+| create/delete | `simctl list -j runtimes` (each runtime's supported device types), `simctl create <name> <device type> <runtime>`, `simctl delete <udid>` ([below](#creating-simulators)) |
 | install/uninstall | `simctl install`, `simctl uninstall` (clearState = uninstall + install) |
 | launch with args/env | `simctl launch --terminate-running-process <udid> <bundleId> args…`, env via `SIMCTL_CHILD_*` |
 | deep links | `simctl openurl` |
 | permissions | `simctl privacy <udid> grant|revoke|reset <service> <bundleId>`. No camera or notifications service: those prompts are handled in the flow (`UNSUPPORTED` from `setPermission`) |
 | appearance / status bar | `simctl ui <udid> appearance`, `simctl status_bar <udid> override …` |
-| push | `simctl push` |
-| location | `simctl location` |
+| push, location, erase (planned) | `simctl push`, `simctl location`, `simctl erase` |
 | screenshot / video | `simctl io <udid> screenshot`, `simctl io <udid> recordVideo --codec=h264` (ready when it prints "Recording started", ~0.2 s; stopped with SIGINT) |
 | logs | `simctl spawn <udid> log show --style ndjson --info --start @<epoch> --predicate 'process == "<CFBundleExecutable>"'` (the executable from `simctl appinfo`; `@<epoch>` because `log show` rejects ISO dates). Lines from `com.apple.*` subsystems are marked `isSystem` |
 | crashes | `.ips` files in the host's `~/Library/Logs/DiagnosticReports`, written ~4–6 s after the crash: header line with `bundleID`, body with `coalitionName` `com.apple.CoreSimulator.SimDevice.<udid>`, exception, termination and the faulting thread. Swift's `fatalError` message is **not** in a simulator report; it's in the app log |
 
-`SimctlLifecycle` (in `DeviceIOS`) implements `DeviceLifecycle` with these. All shell-outs go through one `ProcessRunner` (shared `Processes` module, ADR-0011)
-(async, cancellable, timeout, captured output, structured errors).
+`SimctlLifecycle` (`DeviceIOS/Simulator`) implements `DeviceLifecycle` with these. Every shell-out goes through the
+`Processes` module's `ProcessRunner` (ADR-0011).
+
+### Creating simulators
+`boot` creates a simulator when no available one matches the spec's model and OS (D66;
+`SimctlLifecycle+Creating.swift`). It tries the installed iOS runtimes that match the OS, newest first, and the
+first whose supported device types include the model wins. The simulator is named `Crampet <model> (iOS <version>)`
+(`Crampet iPhone 17 (iOS 27.0)`), so later runs select it like any other and `deleteCreated()` (`crampet doctor
+--clean`) finds it by that exact name, whichever project made it. Crampet never downloads a runtime. Both failures are
+`DEVICE_NOT_FOUND`:
+- no matching runtime is installed: "No iOS 27 simulator runtime is installed", with the hint to install one in
+  Xcode › Settings › Components or with `xcodebuild -downloadPlatform iOS -buildVersion 27`;
+- none of them runs the model: "Xcode has no "<model>" simulator for iOS 27", with the newest runtime's models
+  (`Models: …`).
 
 ## 3. CrampetDriver (iOS, our own XCUITest runner)
 
@@ -28,15 +40,14 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 - `CrampetDriverHost`: an empty iOS app that XCTest UI tests need as a host.
 - `CrampetDriverUITests`: one long-running test method, `testServe()`. It starts an HTTP/1.1 server
   (`CrampetHTTP`, SwiftNIO; [ADR-0011](../adr/0011-shared-processes-and-http-modules.md)) on `127.0.0.1:<port>` and serves until told to stop. Only the XCTest-bound
-  parts live in the bundle (`Driver`, `SnapshotReader`, `ActionPerformer`, `SystemActions`, `FrameCapture`, `ElementTypeNames`); the server and
-  router come from the `Driver` module's `Server/` folder and are unit-tested on macOS without a simulator. Simulators share the host
+  parts live in the bundle; the server and router come from the `Driver` module's `Server/` folder and are
+  unit-tested on macOS without a simulator. Simulators share the host
   network stack, so the host connects to localhost directly.
 - It depends on the `Driver` module (`CrampetDriver`, from `packages/core`) for request/response types and the server. This is the one
   benefit of all-Swift that removes a whole class of contract bugs: host and driver share `Codable` types.
 
 ### Build & launch
-Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verified end to end by
-`DeviceIOSE2ETests` (`CRAMPET_E2E=1`).
+In `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`):
 1. `DriverBuild` gets the driver's `.xctestrun`. In a checkout, or from `CRAMPET_DRIVER_SOURCES`, it runs
    `xcodebuild build-for-testing -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver
    -destination 'generic/platform=iOS Simulator'` from the sources [found below](#where-the-driver-is), into a
@@ -44,8 +55,8 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
    (`DriverProducts`) and uses them as they are, with no build (D55 as amended 2026-10-19, #138).
    - Cache entry: `<crampet-version>/<xcode-build>/<hash>/`, where the version is `Crampet.version` (Primitives, the
      CLI's `--version` too) and the hash is SHA-256 over everything the build reads from the repo: `drivers/ios` (with
-     the project's `Package.resolved`), the modules it compiles (`Sources/Driver`, `Sources/HTTP`,
-     `Sources/Primitives`) and `Package.swift`, ignoring `xcuserdata` and Markdown (16 hex digits). The app and the
+     the project's `Package.resolved`), the modules it compiles (`packages/core/Sources/Driver`,
+     `packages/core/Sources/HTTP`, `packages/core/Sources/Primitives`) and `packages/core/Package.swift`, ignoring `xcuserdata` and Markdown (16 hex digits). The app and the
      CLI of one version share a build, two versions never do, and in a checkout, where the version stays put, the
      hash catches a driver change. A new Xcode or any change to those means one rebuild; everything else is a cache
      hit (~0.1 s). Skew that slips through anyway is caught by the protocol version check at connect (step 3).
@@ -70,8 +81,8 @@ Implemented in `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`) and verifie
    Cold start is 5–12 s (S1 and the E2E test); the default budget is 60 s. An early exit or a timeout fails with
    `DRIVER_START_FAILED` and the log tail.
 4. Keep the driver alive across flows in a run. `DriverProcess` watches the child and reports `.exited(code)` if it
-   dies; `stop()` sends `/v1/shutdown`, then escalates SIGINT → SIGTERM → SIGKILL. Restart on crash or health failure
-   (`restart()`), with the restart recorded as an `environment` event (Engine, later).
+   dies; `stop()` sends `/v1/shutdown`, then escalates SIGINT → SIGTERM → SIGKILL. Planned: restarting it on a crash
+   or a failed health check, recorded as an `environment` event.
 
 ### Where the driver is
 Crampet finds the driver in one of two forms (D55, #14, amended 2026-10-19): **built products** in an install, and
@@ -89,8 +100,8 @@ finds a folder, and the first candidate that has what it needs wins:
 3. The checkout `crampet` was compiled in (`#filePath`), which is what `scripts/crampet` (`swift run` in `apps/cli`) uses.
 4. Otherwise `BUILD_FAILED`, listing where it looked, with a hint to set `CRAMPET_DRIVER_SOURCES`.
 
-A sources folder counts only if it has `Package.swift`, `drivers/ios/CrampetDriver.xcodeproj` and the `Sources/Driver`,
-`Sources/HTTP` and `Sources/Primitives` folders (the requirements are [below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
+A sources folder counts only if it has `packages/core/Package.swift`, `drivers/ios/CrampetDriver.xcodeproj` and the
+`packages/core/Sources/Driver`, `Sources/HTTP` and `Sources/Primitives` folders (the requirements are [below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
 with the Engine's environment (D44) and build into the same cache (`<store>/driver`). `crampet doctor` shows the
 folder, whether it holds sources or the built driver, and why it was picked ("Driver location"). The
 executable, the environment and the checkout are parameters, so the unit tests lay out each install in a temporary
@@ -143,9 +154,9 @@ that goes back to the owner. If they carry, the install candidates stop acceptin
 #### A `CRAMPET_DRIVER_SOURCES` folder
 For driver development and CI, where the driver is built on first use into the cache. Only for those: users of the
 CLI and the app never build the driver (D55).
-- It is shaped like the repo, since `CrampetDriver.xcodeproj` references the package at `../..`: `drivers/ios/`
-  (without `xcuserdata`) and a `Package.swift` at its root that declares the `CrampetDriver` and `CrampetHTTP`
-  products. Those need `Sources/Driver`, `Sources/HTTP` and `Sources/Primitives`. SwiftPM wants every target a
+- It is shaped like the repo, since `CrampetDriver.xcodeproj` references the package at `../../packages/core`:
+  `drivers/ios/` (without `xcuserdata`) and a `packages/core/Package.swift` that declares the `CrampetDriver` and
+  `CrampetHTTP` products. Those need `packages/core/Sources/Driver`, `Sources/HTTP` and `Sources/Primitives`. SwiftPM wants every target a
   manifest declares to have its folder, so the folder has either the repo's manifest with all the folders it names
   or a trimmed manifest declaring only those three. A checkout is the usual case.
 - The driver project's `project.xcworkspace/xcshareddata/swiftpm/Package.resolved` pins every package the manifest
@@ -178,9 +189,8 @@ the driver, it keeps no cache of its own: Xcode's incremental build decides what
   `.failed.log`) when its recorded root no longer exists (a removed worktree), or when it wasn't built for 30 days
   (`pruneAfter`), by `.root`'s time, or `.lock`'s for a folder that has a lock but no `.root`. A folder with neither
   has never been built and goes at once: the lock that pruning itself takes to remove it is never read as a build.
-  - Never pruned: the checkout just built; one whose lock is held (`withExclusiveLockIfFree`, which holds it while
-    removing, and `withExclusiveLock` re-takes a lock whose file was removed under it); files that aren't a checkout's
-    (a name of 16 hex digits).
+  - Never pruned: the checkout just built; one whose lock is held (pruning holds the lock while removing, and a build
+    re-takes a lock whose file was removed under it); files that aren't a checkout's (a name of 16 hex digits).
   - The deleting runs on `BlockingWork`. It is best effort: a failure leaves the folder for the next build, and a root
     on an unmounted volume counts as gone (the cost of a wrong call is one clean build).
 - Measured on the fixture (2026-10-15, Xcode 27.0): about 10 s for a clean build, about 1.2 s for an up-to-date one.
@@ -206,29 +216,12 @@ the driver, it keeps no cache of its own: Xcode's incremental build decides what
   whole app, a few hundred ms for a large one. That isn't worth a manifest of file sizes and times to skip: it would
   be the cache state D47 rejected, and could go stale.
 
-### DeviceIOS layout
-One module, colocated by concern:
-```
-Sources/DeviceIOS/
-  Toolchain/      Xcode (dev dir, version, device viewer), `.xcrun` commands, the one `xcodebuild` entry point;
-                  ProcessRunner itself lives in `Processes`
-  Files/          file helpers the builds share: content hashes, an exclusive `flock`, `BlockingWork`
-  Simulator/      SimctlLifecycle (DeviceLifecycle on `xcrun simctl`; later methods go here, split by area)
-  XCUITest/       DriverClient (typed HTTP client), DriverBuild, DriverProcess
-                  XCUITestUIDriver (the UIDriver port, since S5)
-                  XCUITestDriverLauncher (the DriverLauncher port: DriverBuild, then DriverProcess; #13)
-  Normalization/  RawSnapshot → Snapshot as internal conversion initializers (`Snapshot(_:generation:appID:takenAt:)`,
-                  `Role(_ elementType:)`); public entry `DriverClient.snapshot(of:generation:)` (S3, 2026-10-02)
-  Build/          XcodeBuildStrategy (Projects.BuildStrategy): builds the app under test (above); Checkout
-                  (one checkout's files) and their pruning; Architecture (this Mac's)
-```
-
 ### API
 The platform-neutral HTTP API is specified in [08-interfaces](../08-interfaces.md#1-driver-http-api-v1).
 
 ### Snapshot
 - `XCUIApplication(bundleIdentifier:).snapshot()` returns an `XCUIElementSnapshot` tree, flattened to
-  `RawSnapshot.Node { elementType, identifier, label, title, value, placeholderValue, frame, isEnabled, isSelected, hasFocus, children }`.
+  the driver's `RawSnapshot` (`Sources/Driver/API`), which `DeviceIOS/Normalization` turns into a `Snapshot`.
 - `hasFocus` is keyboard focus, read from each snapshot node's `hasKeyboardFocus`: an undocumented attribute the
   snapshot object has (not in `dictionaryRepresentation`), only read (D4). XCTest's own `hasFocus` is the tvOS focus
   engine's and never true for an iOS field. A `hasKeyboardFocus == true` query would find the same field but cost
@@ -307,8 +300,8 @@ The platform-neutral HTTP API is specified in [08-interfaces](../08-interfaces.m
     the app ignored); at a load under 10 they passed 6/6 with and without this change. Rerun on a quiet machine
     before blaming a stream.
 - Polling, not `multipart/x-mixed-replace`: a request per frame costs nothing next to the capture on loopback,
-  `HTTPServer` sends whole responses, and a poll can be cancelled cleanly. The host side (the `ScreenFrames` port) is
-  #142.
+  `HTTPServer` sends whole responses, and a poll can be cancelled cleanly. The host side is `ScreenFrames`
+  ([§1.3](interfaces.md#13-screen-frames)).
 
 ### Known hard problems (budget for them; agent-device's runner is proof they exist)
 agent-device's MIT runner (`apple/runner` in their repo, about 120 Swift/ObjC files) is a useful **reference**

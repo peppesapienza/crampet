@@ -20,13 +20,16 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Phase:** M1 in progress (M0 done 2026-10-05); M2 started 2026-10-17, M3 2026-10-19 (App-0 done 2026-10-20).
   Milestones and exit criteria: [docs/10-roadmap.md](docs/10-roadmap.md).
 - **Built:** every module but `Healing` (an empty shell until M4). `crampet` has `init`, `inspect`, `build`, `run`,
-  `env` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds the app and
-  CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event (`events.ndjson`, D46,
-  D51). `Authoring` has the session's state machine and plan; the agent roles that drive it are M2's issues, and the Planner (`PlannerAgent`, #28) is the first of them.
-- **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs), the shell
-  and the Agents screen, where agents sign in (variables, a Keychain key or the user's own Claude login, ADR-0017)
-  and each role picks its model (#197). The other
-  screens are #40–#43. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142), and
+  `env`, `auth` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds
+  the app and CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event
+  (`events.ndjson`, D46, D51). `Authoring` has the session's state machine and plan. Of M2, the Planner
+  (`PlannerAgent`, #28), the navigation and interaction tools (#23) and `fill_secret` (#24) are built; the Explorer
+  (#29), SynthesisReviewer (#30) and synthesis (#32) are next.
+- **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the
+  screens: Welcome/Projects (#40), Flows (#42), Runs (#43, mostly built) with the Evidence tab (#193), the live
+  device mirror (#143) and Agents, where agents sign in (variables, a Keychain key or the user's own Claude login,
+  ADR-0017) and each role picks its model (#197). Author (#41) is the big one left; Overview, Heal and Environments
+  are placeholders. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142), and
   `Engine.sessions(of:)` lists a project's sessions, which `events` follows past or live (#150).
 - **Fixture:** `fixtures/sample-ios-app` with hand-written flows in `.crampet/flows/` that use every M1 action;
   `FixtureFlowsE2ETests` and `EngineRunE2ETests` run them on a simulator.
@@ -36,8 +39,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
 - **Next:** the rest of [M1](https://github.com/peppesapienza/crampet/milestone/1) (exit check #21, required
-  commit checks #82); M3's screens can go alongside. Pick from the milestone or the "Ready" column of the
-  [project board](https://github.com/users/peppesapienza/projects/3).
+  commit checks #82, creating a missing simulator #199); M3's screens can go alongside. Pick from the milestone or
+  the "Ready" column of the [project board](https://github.com/users/peppesapienza/projects/3).
 - **Tracking:** work is GitHub issues, not checklists in `docs/`. Reference the issue in commits and PRs
   (`Closes #N`) and move it across the board; new work gets an issue with a milestone and an `area:` label. Design
   changes still go in the docs and ADRs.
@@ -51,57 +54,56 @@ layer (`Engine`) that composes them. The SwiftUI app and the `crampet` CLI both 
 does everything the app does (needed for CI).
 Two child processes do the heavy lifting:
 - **CrampetDriver**, our own XCUITest runner, serves a small HTTP API from inside the simulator.
-- **Claude Code** (`claude --bare -p`, authenticated with an API key) runs the agents. It reaches the device
-  only through Crampet's MCP tool endpoint, which is served in-process.
+- **Claude Code** (`claude -p`, with the user's own Claude login by default, ADR-0017; `--bare` only with an API
+  key or a cloud provider) runs the agents. It reaches the device only through Crampet's MCP tool endpoint, which
+  is served in-process.
 
 Deterministic runs never touch an LLM.
 Details: [docs/02-architecture.md](docs/02-architecture.md).
 
 ## Target repo layout
 
-Everything below exists, except `drivers/android/` and `apps/ios/`, which are created when work starts. Paths in the
-docs written as `Sources/<Module>` or `Tests/<Module>Tests` are under `packages/core/`.
+Everything below exists, except `drivers/android/`, which is created when work starts. Paths in the docs written as `Sources/<Module>` or `Tests/<Module>Tests` are under `packages/core/`.
 
 ```
 Crampet.xcworkspace              opens everything in Xcode: core, ui, the Mac app, the CLI, the driver, the sample app
 packages/core/                   SwiftPM package `Crampet` (ADR-0015): every module below; Package.swift, Sources/, Tests/
   Sources/                       one folder per module; module name = `Crampet` + folder (Flows/ → CrampetFlows)
   # shared primitives
-  Primitives/                  typed IDs, CrampetError, Platform, ArtifactRef, Cost, geometry (Point/Size/Rect)
+  Primitives/                  what every context shares: ids, errors, platform, UI roles, geometry, secret redaction
   YAML/                        strict reading + canonical writing of Crampet's YAML files (ADR-0013); only Yams user
   # infrastructure (ADR-0011)
-  Processes/                   child processes: ProcessRunner, signals, timeouts, line-streamed output
+  Processes/                   child processes: signals, timeouts, line-streamed output
   HTTP/                        loopback HTTP/1.1 server on SwiftNIO (driver API + MCP endpoint)
   # core domain (pure, Linux-buildable)
-  Flows/                         Flow aggregate, selectors + grades, FlowPatch, YAML codec, Maestro export
-  Execution/                     Run aggregate, deterministic Runner, SelectorMatcher, divergences
+  Flows/                         the flow file: steps, selectors + grades, patches, YAML codec, Maestro export
+  Execution/                     deterministic runs: the interpreter, selector matching, results, divergences
   Authoring/                     authoring session, plan, deterministic synthesis; agent ports
-  Healing/                       heal proposals, triage, heal policy, patch invariants; agent ports
+  Healing/                       (M4) heal proposals, triage, heal policy, patch invariants; agent ports
   # supporting domain (pure, Linux-buildable)
-  Projects/                      Project, descriptor, config, inspector; BuildStrategy, SecretProvider, XcodeProjectReader ports
-  Device/                        ElementNode, Snapshot, InteractionTrace; DeviceLifecycle + UIDriver ports, DeviceSession
+  Projects/                      the project under test: crampet.yaml, targets, environments; build/secret ports
+  Device/                        a platform-neutral device: element tree, snapshots, identity queries; ports
   # published language
   Driver/                        driver HTTP API, shared by host and on-device driver (one module, two folders):
     API/                         Codable wire types: commands, payloads, envelope (published language)
-    Server/                      DriverRouter served through HTTP, linked by drivers/ios
+    Server/                      the driver's router, served through HTTP, linked by drivers/ios
   # adapters
   DeviceIOS/                     simctl lifecycle, Xcode tools, XCUITest driver client, driver build/launch/supervision
-  Agents/                        ClaudeCodeCLI, role implementations of agent ports, prompts
-  AgentTools/                    MCP device tool server, guards, InteractionTrace recording
-  Persistence/                   GRDB repositories, artifact store, NDJSON event logs
-  Secrets/                       env vars, then the gitignored .crampet/env/<name>.env: SecretProvider, ${vars} (D39, D40)
+  Agents/                        the agent backend (spawns claude), roles behind the agent ports, prompts
+  AgentTools/                    the MCP device tools agents act through; guards, trace recording (M2)
+  Persistence/                   on disk: .crampet folder, flow files, SQLite index, sessions, event logs
+  Secrets/                       variables and secrets: env vars, then .crampet/env/<name>.env (D39, D40)
   # application layer
-  Engine/                        use cases, sessions, orchestration, policies, budgets; `Engine` façade actor
+  Engine/                        use cases, sessions, orchestration, policies, budgets; the `Engine` façade
   Tests/                         Tests/<Folder>Tests (target Crampet<Folder>Tests); E2E gated by CRAMPET_E2E=1
                                  fakes shared by test targets: Tests/<Folder>TestSupport (target Crampet<Folder>TestSupport)
-packages/ui/                     SwiftPM package `CrampetUI`: DesignSystem, Workspace, Features, Tests/, Fixtures/sessions/
-                                 (the Mac app's UI: ADR-0014)
-apps/macos/                      CrampetMac.xcodeproj (target and scheme CrampetMac, product Crampet.app) + CrampetMac/
-                                 (the composition root)
+packages/ui/                     SwiftPM package `CrampetUI`, the Mac app's UI (ADR-0014): design system, Workspace
+                                 (reducers over recorded logs), features; recorded sessions in Fixtures/
+apps/macos/                      the Mac app (scheme CrampetMac, product Crampet.app): its composition root
 apps/cli/                        SwiftPM package `CrampetCLI`: the `crampet` executable (swift-argument-parser) + its tests
-drivers/ios/                     CrampetDriver.xcodeproj — host app + UI-test bundle with HTTP server
+drivers/ios/                     CrampetDriver: a host app + UI-test bundle serving the driver HTTP API
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
-spikes/                          throwaway M0 spike code (findings go to docs/spikes/)
+spikes/                          throwaway spike code (findings go to docs/spikes/)
 fixtures/sample-ios-app/         SwiftUI fixture app for spikes, contract tests and evals
 docs/                            design docs + ADRs (docs/adr/)
 ```
@@ -111,7 +113,7 @@ docs/                            design docs + ADRs (docs/adr/)
 1. **The app and CLI contain no business logic.** They call the `Engine` actor (module `CrampetEngine`). If it would be needed in CI, it goes in `packages/core`.
 2. **Only `DeviceIOS` knows about simctl, xcodebuild-for-driver or the driver's HTTP API** on the host side (`Driver`
    holds the shared wire types and the server that runs inside the driver). Everything else uses the `Device` context: its ports (`DeviceLifecycle`, `UIDriver`), `DeviceSession` and the platform-neutral `ElementNode` model.
-3. **Only `Agents` spawns `claude` or talks to an LLM.** Authoring and Healing define the agent ports (`Planner`, `Explorer`, `SynthesisReviewer`; `Triager`, `Healer`); `Agents` implements them behind `AgentBackend`. `Engine` passes the `AgentTools` endpoint (URL + token) to `Agents`, which never imports `AgentTools`.
+3. **Only `Agents` spawns `claude` or talks to an LLM.** Authoring and Healing own the agent ports (`Planner`, `Explorer`; `SynthesisReviewer`, `Triager`, `Healer` to come); `Agents` implements them behind `AgentBackend`. `Engine` passes the `AgentTools` endpoint (URL + token) to `Agents`, which never imports `AgentTools`.
 4. **No LLM call is ever on the deterministic run path.** `crampet run --heal off` must work with no API key.
 5. **Healing never silently rewrites a flow.** It produces a `HealProposal` (patch + evidence + verification runs), and applying it is a separate, policy-gated action. See [ADR-0005](docs/adr/0005-healing-produces-proposals.md).
 6. **Heals must not weaken assertions.** A heal cannot remove or loosen steps marked `locked` or assertion steps; such cases are escalated as suspected regressions.
@@ -122,7 +124,7 @@ docs/                            design docs + ADRs (docs/adr/)
    - Actions send an exact-match `ElementQuery` with at least one identity key (identifier, label or text); type and index only narrow. Never send coordinates from an earlier snapshot.
    - The driver refuses (`TARGET_NOT_FOUND`/`AMBIGUOUS`/`MOVED`) rather than guessing.
    - See [05-device-layer §1.1](docs/device-layer/interfaces.md#11-how-an-action-reaches-an-element).
-10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `YAML`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`). Platform code lives in adapters. Engine doesn't build on Linux yet: it imports `DeviceIOS` (#170). `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
+10. **Keep non-Apple-specific modules Linux-buildable** (no AppKit/Security/XCTest imports in `Primitives`, `YAML`, `HTTP`, `Driver`, the domain contexts `Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`, and the `Secrets` adapter). Platform code lives in adapters. Engine doesn't build on Linux yet: it imports `DeviceIOS` (#170). `Processes` and `HTTP` are infrastructure: only adapters and `Driver/Server` import them, never domain contexts ([ADR-0011](docs/adr/0011-shared-processes-and-http-modules.md)).
 11. **Dependency rule: `Primitives` ← domain contexts ← adapters ← `Engine` ← app & CLI.**
     - Domain contexts never import adapters or third-party SDKs. The one exception is the `YAML` module (Yams), imported by `Flows` and `Projects` because the flow file and `crampet.yaml` are those contexts' published languages ([ADR-0013](docs/adr/0013-shared-yaml-module.md)).
     - Ports (repositories, `BuildStrategy`, `SecretProvider`, device and agent ports) are owned by the context that needs them. Adapters implement them; `Engine` wires them together.
@@ -203,13 +205,22 @@ docs/                            design docs + ADRs (docs/adr/)
   Nest every simulator suite in the serialized `E2E` suite (`extension E2E { @Suite struct … }`): Swift Testing runs
   suites in parallel otherwise.
 - When you change a boundary, an interface, or the flow format, update the matching doc in `docs/`. New architectural decisions get an ADR (template in `docs/adr/README.md`).
+- Docs hold what the code can't show: decisions, invariants, and the behaviour a contract promises (the driver's wire
+  API, a session's lifecycle, the CLI's exit codes). They don't copy the code: no signature sketches, field lists,
+  type inventories, file trees or option lists; name the file, whose doc comments are the reference. Plans are
+  issues and [docs/10-roadmap.md](docs/10-roadmap.md), not "not built yet" notes.
 
 ## Commands
+
+`scripts/check.sh` is the one-shot gate before pushing: it runs the checks below that the change touches since
+`origin/main` (`--base <ref>` for another base, `--all` for every check, `--fix` to format first, `--e2e` to add the
+simulator suites, `--list` to print the plan) and logs to `.build/checks/`. `.claude/skills/` holds the
+`crampet-checks`, `crampet-ticket` and `crampet-cleanup` skills.
 
 ```bash
 swift build --package-path packages/core          # every module
 swift test --package-path packages/core           # unit tests (Swift Testing)
-swift test --package-path packages/ui             # the Mac app's reducers over recorded logs
+swift test --package-path packages/ui             # the Mac app's reducers over recorded logs, design system
 swift test --package-path apps/cli                # the CLI's parsing, report and exit codes
 scripts/crampet --help                            # the CLI from its sources (swift run in apps/cli)
 

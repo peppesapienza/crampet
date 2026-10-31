@@ -271,7 +271,7 @@ extension Gallery {
 }
 
 extension Color.Resolved {
-  /// `#RRGGBB`, to check a swatch against docs/09-macos-app.md.
+  /// `#RRGGBB`, to check a swatch against the design.
   fileprivate var hex: String {
     "#" + [red, green, blue].map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
   }

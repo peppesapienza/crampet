@@ -2,9 +2,12 @@
 
 Part of [05 — Device layer](../05-device-layer.md); read that first for the context.
 
-## 5. Android plan (not v1; seams exist now)
+## 5. Android plan
 
-- **Adapter:** a future `DeviceAndroid` module next to `DeviceIOS`, implementing the same `Device` ports.
+Planned (M7, #67). Nothing below is built except the seams it names: the `Device` ports, the per-platform adapters in
+`Engine`, and the reserved flow keys.
+
+- **Adapter:** a `DeviceAndroid` module next to `DeviceIOS`, implementing the same `Device` ports.
 - **Lifecycle:** `AdbLifecycle` + `EmulatorManager` (`adb`, `emulator -avd`, `avdmanager`). Uses `pm clear` for clearState
   (the `clearStateInPlace` capability), `pm grant`/`revoke`, `am start` with extras, `screencap`, `screenrecord`, and `logcat`.
 - **UI driver, preferred:** `drivers/android/`, a Kotlin instrumentation APK (UiAutomator) implementing the **same
@@ -47,18 +50,21 @@ on iOS would miss an Android `Button` whose only name is its `text`
 - **Device ids.** A shut-down emulator is known by its AVD name, a booted one by its adb serial (`emulator-5554`),
   which changes between boots. `DeviceID` is the AVD name, stable across `list` and `boot` as `DeviceSpec.select`
   needs; the lifecycle maps it to the serial while the emulator runs.
+- **Creating devices.** `boot` creates the model when none matches (D66): on Android, `avdmanager create
+  avd` with the newest installed system image that fits, named as on iOS (`Crampet <model> (Android <version>)`), so
+  `deleteCreated` (`avdmanager delete avd`) removes only those.
 - **Timings.** `DeviceSession`'s swipe duration (500 ms) and the 24 pt drift were measured with XCTest; they become
   per-platform settings with the shared driver client (#169).
-- **Expected M7 additions** (additive, optional `RawSnapshot.Node` fields, so still v1): `isClickable`, `isCheckable` /
+- **Snapshot additions** (additive, optional `RawSnapshot.Node` fields, so still v1): `isClickable`, `isCheckable` /
   `isChecked`, `isScrollable`, `isPassword` (a password `EditText` normalises to role `secureTextField`).
 - **Compose caveat.** Compose nodes often report `className` `android.view.View`; the real type is the semantics
-  `Role`. Open decision for M7: encode it in `elementType` (e.g. `compose.Button`) or add a `semanticRole` field.
-- **Shared host client (M7, #169):** move the platform-neutral host HTTP client and the generic half of snapshot
+  `Role`. Open decision: encode it in `elementType` (e.g. `compose.Button`) or add a `semanticRole` field.
+- **Shared host client (#169):** move the platform-neutral host HTTP client and the generic half of snapshot
   normalisation out of `DeviceIOS`, shared by `DeviceIOS` and `DeviceAndroid`, with language-neutral JSON fixtures of
   the `/v1` wire format that the Swift and Kotlin drivers' tests both read. Boundary #2 would then read "only device
   adapters know the driver's HTTP API".
-- **Engine and projects (M7, #170):** `Engine.Adapters` already keeps adapters per platform (#166). Still iOS-only:
+- **Engine and projects (#170):** `Engine.Adapters` already keeps adapters per platform (#166). Still iOS-only:
   inspecting a project (`XcodeProjectReader`, a port of Projects) and building Engine at all, which imports `DeviceIOS`
   and so only builds on macOS. Android CI on Linux needs both.
-- **Flow format (M7, #71, #171):** per-platform selector overrides, `platforms`, `when: { platform }` and the `back`
+- **Flow format (#71, #171):** per-platform selector overrides, `platforms`, `when: { platform }` and the `back`
   step are reserved keys today (D13).

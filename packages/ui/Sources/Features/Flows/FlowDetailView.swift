@@ -50,7 +50,8 @@ private struct FlowHeader: View {
           .foregroundStyle(.inkSubtle)
       }
       Spacer(minLength: Space.md)
-      // Disabled until the Maestro exporter and run sessions reach the app (#43).
+      // Disabled: the Maestro exporter doesn't exist yet, and Run Flow isn't wired to the window's
+      // run (`ProjectWindowModel.startRun(flows:)`) yet.
       HStack(spacing: Space.sm) {
         Button("Export to Maestro") {}
           .buttonStyle(.crampet(.secondary))

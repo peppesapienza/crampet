@@ -126,9 +126,9 @@ steps:
 | `name`, `intent` | yes | Human title; overall user-journey intent (the original prompt, refined). |
 | `tags`, `env` | no | Selection in `crampet run --tag smoke --env staging`. `env` lists the environments the flow runs in; none means any ([Environments](#environments-d40-d41)). |
 | `preconditions` | no | `launchApp { clearState, arguments, environment }`, `permissions` (`{ camera: allow, notifications: deny, photos: reset }`; `reset` means the app asks on first use), `systemPrompts: prevent \| show` (D28), `deepLink`, `onFlowStart` / `onFlowComplete` hooks. M1: `launchApp`, `permissions` and `systemPrompts`. |
-| `platforms` | no | Platforms this flow applies to (default: all targets in `crampet.yaml`). |
+| `platforms` | no | Platforms this flow applies to (default: all targets in `crampet.yaml`). M1: refused as coming later. |
 | `steps` | yes | Ordered list. |
-| `meta` | no | Written by Crampet: `provenance` (authoring session id, heal proposals applied), `verifiedAt`. Humans shouldn't edit. |
+| `meta` | no | Written by Crampet: `provenance` (authoring session id, heal proposals applied), `verifiedAt`. Humans shouldn't edit. M1: refused as coming later. |
 
 ## Step fields
 
@@ -183,7 +183,7 @@ together (D13).
 |---|---|---|
 | `launchApp` ✓ | `clearState`, `arguments`, `environment` | Mid-flow relaunch; `launchApp: {}` with no arguments |
 | `tapOn` ✓ / `longPressOn` / `doubleTapOn` | `selector`, `fallbacks` | |
-| `inputText` ✓ | `selector?`, `fallbacks?`, `text`, `mode: replace\|append` | `replace` (the default) clears the field first (driver `clearText` + `typeText`); without `selector`, types into the focused field |
+| `inputText` ✓ | `selector?`, `fallbacks?`, `text`, `mode: replace\|append` | `replace` (the default) clears the field first (one driver act, `typeText { text, replace: true }`, which checks the field is empty before typing); without `selector`, types into the focused field |
 | `eraseText` | `selector?`, `chars?` | |
 | `scroll` / `swipe` | `direction`, `selector?` (container) | |
 | `scrollUntilVisible` ✓ | `selector`, `fallbacks?`, `direction` (`down`), `maxScrolls` (10) | Bounded by `maxScrolls`, not a timeout |
@@ -244,7 +244,7 @@ driver **re-finds that element by identity and acts on it**
 **Matching runs on the host** (`SelectorMatcher`, in the Execution context) against a normalised `ElementNode` snapshot
 from the Device context. It is one implementation, shared by the runner, the healer's verification and future Android
 support. `Device` never sees selectors, only exact-match `ElementQuery`s.
-The Flows context owns the IR types, `FlowPatch`, the YAML codec + canonical writer and the Maestro exporter.
+The Flows context owns the IR types, `FlowPatch`, the YAML codec + canonical writer and, once built (M5), the Maestro exporter.
 `id` matches `accessibilityIdentifier` on iOS and `resource-id` / Compose `testTag` on Android. `label` matches
 `accessibilityLabel` / `content-desc`.
 
@@ -407,6 +407,8 @@ and a heal's diff shows only what changed:
   `step` and their `tokensInStep`.
 
 ## Maestro export (lossy points)
+
+Not built yet (M5): the mapping the exporter will follow.
 
 | IR | Maestro |
 |---|---|

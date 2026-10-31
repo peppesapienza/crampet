@@ -34,8 +34,11 @@ Technical facts (S4, Claude Code 2.1.288):
   in its own Keychain entry. Turns run without `--bare`; isolation comes from Crampet's `CLAUDE_CONFIG_DIR`, the
   allow-listed environment, `--strict-mcp-config` and `--tools ""`. `ClaudeCodeCLI.loginStatus()` reads
   `claude auth status` so `doctor` and the app can show whether a login exists.
+  *(Superseded by [ADR-0017](0017-own-claude-login-by-default.md): agents use the user's `~/.claude` login by
+  default; Crampet's directory is one choice of custom directory.)*
 
-Choice: an API key if one is configured, else the Claude login. CI uses an API key (or Bedrock/Vertex).
+Choice: an API key if one is configured, else the Claude login. *(Superseded by
+[ADR-0017](0017-own-claude-login-by-default.md): the agent variables, then the Keychain key, then the login.)* CI uses an API key (or Bedrock/Vertex).
 Crampet never builds its own Claude sign-in UI, never uses `claude setup-token` tokens, and never shares one
 user's login with another.
 
@@ -43,6 +46,7 @@ user's login with another.
 - **Reuse the user's `~/.claude` login** (what T3 Code does): zero setup. But without `--bare` the user's hooks would
   run inside Crampet's agents, and their CLAUDE.md, settings and plugins would load. T3 Code is a front end for the
   user's own coding agent, so that's a feature there; Crampet's device agents should behave the same on every machine.
+  *(Superseded by [ADR-0017](0017-own-claude-login-by-default.md), which chooses this as the default.)*
 - **`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`**: works, but Crampet would hold a subscription token (briefly
   implemented in S4, then removed).
 - **API key only** (ADR-0007 as written): simplest policy-wise, but every user needs a Console account and pays per
@@ -51,15 +55,16 @@ user's login with another.
 ## Consequences
 + Individual users can run the agents on their Claude plan, with no API key.
 + Crampet never handles Claude credentials; sign-in stays in Claude Code.
-− One extra sign-in: Crampet's directory is separate from the user's normal `claude` login.
+− One extra sign-in: Crampet's directory is separate from the user's normal `claude` login. *(Superseded by
+  [ADR-0017](0017-own-claude-login-by-default.md): none by default.)*
 − Without `--bare`, startup does a bit more work, and Claude Code's built-in plugins and managed settings still apply.
 − Subscription limits and billing apply. Reports say programmatic subscription use draws on a separate "Agent SDK
   credit" since 2026-06-15 (not confirmed on an Anthropic page).
-− Anthropic may change the policy or enforce it without notice; the `.api` path stays first-class.
+− Anthropic may change the policy or enforce it without notice; the `.apiKey` path stays first-class.
 
 ## Validation
-- ✅ All nine S4 scenarios pass with `.claudeLogin` (2026-10-03). With `.api`, only `connect` has run (under `--bare`,
-  without a key); run the spike once with `ANTHROPIC_API_KEY` before relying on that path.
+- ✅ All nine S4 scenarios pass with `.claudeLogin` (2026-10-03). With `.apiKey`, only `connect` has run (under
+  `--bare`, without a key); run the spike once with `ANTHROPIC_API_KEY` before relying on that path.
 - ✅ `system/init` lists only Claude Code's built-in plugins under `.claudeLogin`, without `--bare` (S4, 2026-10-03).
 - ✅ `doctor` (M1, #15) reports the login state and prints the sign-in command.
 - ⚠️ S5 (2026-10-04): a day after signing in, the logins of both Crampet's directory and `~/.claude` failed with "OAuth

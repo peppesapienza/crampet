@@ -1,5 +1,5 @@
 # 0016 — A lock the session's writer holds tells an orphaned session from a live one
-Status: Proposed · Date: 2026-10-28
+Status: Accepted · Date: 2026-10-28
 
 ## Context
 A session's `events.ndjson` ends with a terminal `stateChanged` (D42, D46). When the process that writes it dies

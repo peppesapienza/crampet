@@ -15,17 +15,17 @@ The root package holds all behaviour and is partly Linux-built (boundary 10). Sw
 compiled by every `swift build`, CLI included, and would have to be kept out of the Linux scripts.
 
 ## Decision
-Add a second SwiftPM package, **`CrampetMac`**, at `apps/macos/CrampetMac/Package.swift` (macOS 27, Swift 6, strict concurrency),
+Add a second SwiftPM package, **`CrampetUI`**, at `packages/ui/Package.swift` (ADR-0015; macOS 27, Swift 6, strict concurrency),
 which the Xcode project references locally, as it references the root package. Module names follow ADR-0010
 (`Crampet` + folder):
 
 | Target | Module | Holds | Depends on |
 |---|---|---|---|
-| `Sources/DesignSystem` | `CrampetDesignSystem` | Tokens (colors in the asset catalog with dark and light values, D57; type on `Font.TextStyle`, D58; spacing, radii), button and field styles, badges, `CodeView`, `FlowDiffView`, `DeviceFrame`, a component gallery | SwiftUI |
-| `Sources/Workspace` | `CrampetWorkspace` | Per-window `@Observable` models, `Route`, view states with pure `apply(_ entry:)` reducers, narrow service protocols per feature (`FlowCatalog`, `RunLauncher`, `SessionEvents`, …), `Engine`'s conformances to them, replay services and fakes for previews (D61). No views | Observation, `CrampetEngine`, the domain modules whose values it shows (read-only) |
-| `Sources/Features` | `CrampetFeatures` | The screens, one folder each (`Welcome`, `Overview`, `Flows`, `Runs`, `Author`, `Heal`, `Settings`, `Palette`) | DesignSystem, Workspace |
+| `Sources/DesignSystem` | `CrampetDesignSystem` | Tokens (colors with dark and light values, D57; type on `Font.TextStyle`, D58; spacing, radii), styles and domain-free components, a gallery that previews them | SwiftUI |
+| `Sources/Workspace` | `CrampetWorkspace` | Per-window `@Observable` models, view states with pure reducers over session entries, a narrow service protocol per feature with `Engine`'s conformance to it, replay services and fakes for previews (D61). No views | Observation, `CrampetEngine`, the domain modules whose values it shows (read-only) |
+| `Sources/Features` | `CrampetFeatures` | The screens, one folder each | DesignSystem, Workspace |
 
-- **The app target** (`apps/macos/Crampet/`) keeps only the composition root: it builds the `Engine`, declares the
+- **The app target** (`apps/macos/CrampetMac/`) keeps only the composition root: it builds the `Engine`, declares the
   scenes (`WindowGroup(for:)` per checkout, D60; `Welcome`; `Settings`) and the menu commands, and hands the live
   services to the models.
 - **Tests:** `Tests/WorkspaceTests` runs the reducers over recorded `events.ndjson` files in `Fixtures/sessions/`
@@ -45,8 +45,8 @@ which the Xcode project references locally, as it references the root package. M
 
 ## Consequences
 - `09-macos-app.md`'s structure section describes this package. Once it exists (App-0, #39), AGENTS.md's
-  formatting and build commands include `apps/macos/CrampetMac/Sources` and `apps/macos/CrampetMac/Tests`.
-- CI builds the app through `xcodebuild` as before, and runs `swift test --package-path apps/macos/CrampetMac` for the
+  formatting and build commands include `packages/ui/Sources` and `packages/ui/Tests`.
+- CI builds the app through `xcodebuild` as before, and runs `swift test --package-path packages/ui` for the
   reducers.
 - The design system can be previewed and reviewed on its own (the gallery), before any screen exists.
 - `Engine` gains no protocols of its own: the seam is owned by the app (`Workspace`), as ports are owned by the
@@ -54,6 +54,6 @@ which the Xcode project references locally, as it references the root package. M
 
 ## Validation
 App-0 (#39): the package builds, the app links it, a reducer test over a recorded run log passes with
-`swift test --package-path apps/macos/CrampetMac`, and a preview of the gallery renders. Signs this was wrong: features keep
+`swift test --package-path packages/ui`, and a preview of the gallery renders. Signs this was wrong: features keep
 needing each other's internals, or previews stay slow because `Features` grows too large. That would be the time to
 split per feature.

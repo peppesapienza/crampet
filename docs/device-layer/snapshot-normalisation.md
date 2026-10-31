@@ -57,7 +57,7 @@ header line), 90–97% less than the raw JSON.
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Caller<br/>(spike S3 today,<br/>DeviceSession.observe in M1)
+    participant C as Caller<br/>(DeviceSession.observe)
     participant DC as DriverClient<br/>(DeviceIOS)
     participant HS as HTTPServer<br/>(HTTP, SwiftNIO)
     participant R as DriverRouter<br/>(Driver/Server)

@@ -4,7 +4,7 @@ import CrampetPrimitives
 import Foundation
 
 extension Snapshot {
-  /// Normalises the driver's raw tree (docs/05-device-layer.md §4). Refs are numbered `e1…` in
+  /// Normalises the driver's raw tree (docs/device-layer/snapshot-normalisation.md). Refs are numbered `e1…` in
   /// pre-order, the app's tree first, then the system surfaces. The tree keeps every node; the
   /// agent view does the pruning.
   init(_ raw: RawSnapshot, generation: Int, appID: String, takenAt: Date) {

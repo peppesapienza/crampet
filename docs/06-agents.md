@@ -8,8 +8,10 @@ All LLM usage lives in `CrampetAgents`. A **role** is made of: a system prompt (
 allow-list, an input contract, an output contract (JSON Schema), a model and a budget. The engine calls roles;
 roles never call each other.
 
-Agents run on **Claude Code in headless mode**, authenticated with an **API key** (or Bedrock/Vertex credentials),
-behind the `AgentBackend` protocol. See [ADR-0007](adr/0007-claude-code-agent-backend.md).
+Agents run on **Claude Code in headless mode**, behind the `AgentBackend` protocol
+([ADR-0007](adr/0007-claude-code-agent-backend.md)). By default they use the user's own Claude login in `~/.claude`
+([ADR-0017](adr/0017-own-claude-login-by-default.md)); agent variables (an API key, Bedrock/Vertex) and then a
+Keychain key come first when set (§3, Auth).
 
 ## 1. Roles
 
@@ -25,9 +27,8 @@ behind the `AgentBackend` protocol. See [ADR-0007](adr/0007-claude-code-agent-ba
 ### The Planner
 `PlannerAgent` (`Sources/Agents/Roles`, #28) implements the Authoring `Planner` port over an `AgentBackend`: one
 structured turn on the role's model with no tools (`--tools ""`, no MCP server), `AgentRole.planner`'s prompt
-(`Prompts/planner.md`) and schema (`Prompts/planner.schema.json`: `intents`, `reusedFlows`, `vars`, `secrets`,
-`openQuestions`, all required). It runs in one fixed empty directory under the scratch directory it's given, so Claude Code's transcripts of its
-calls land in one folder.
+(`Prompts/planner.md`) and schema (`Prompts/planner.schema.json`). It runs in one fixed empty directory under the
+scratch directory it's given, so Claude Code's transcripts of its calls land in one folder.
 - **Input** (`PlanRequest.prompt`): the intent, the project's flows (`id: name — intent`), the `${vars}` and
   `${secrets}` names its environments declare, and in a revision the previous plan, with its answers, and the person's
   feedback. The person's and the project's text is in tags and the prompt calls it data.
@@ -39,7 +40,7 @@ calls land in one folder.
   `error_max_budget_usd` and `error_max_turns` are `BUDGET_EXCEEDED` (a budget exists only if `maxBudgetUSD` is
   given, D38); cancelling throws `CancellationError`, even though `ClaudeCodeCLI.run` returns the cancelled turn's
   result, which isn't an answer.
-- The port returns the `Plan` only, so the call's cost isn't recorded yet.
+- The port returns only the `Plan`, so the call's cost isn't recorded.
 
 ### Synthesis is deterministic first, LLM second
 1. Code in the Authoring context (`Synthesizer`) does the following without a model:
@@ -52,39 +53,39 @@ calls land in one folder.
 
 ## 2. Device tools (served by `AgentTools`)
 
-The tool set is closed and implemented over `DeviceSession` (`DeviceTools`). Every call is recorded to the Trace with
-the resolved `ElementFingerprint` (M2).
+The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`Sources/AgentTools/Tools/`), whose
+tool descriptions and input schemas are the reference for parameters. Planned (M2): `mark_step`, `ask_user`,
+`propose_patch`, `observe`'s `scope`, `finish`'s proposed assertions, and recording every call to the Trace with the
+resolved `ElementFingerprint`.
 
-**Built so far:** `observe`, `tap`, `fill`, `hide_keyboard` and `finish` (S5), and `screenshot`, `long_press`,
-`scroll`, `swipe`, `back`, `handle_alert`, `wait_for` and `relaunch` (#23), and `fill_secret` (#24). The rest of the table comes in M2.
 **Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
-`handle_alert` wait until the screen settles (it changed and two
-snapshots agree, or ~3 s pass), then return "The screen changed:" or "Nothing visible changed." with the new agent view
-and its refs. So the agent doesn't need an `observe` after each action. For `tap` and `fill`, a layout that only moves
-isn't a change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element), step 5).
+`handle_alert` wait until the screen settles (it changed and two snapshots agree, or ~3 s pass), then return "The
+screen changed:" or "Nothing visible changed." with the new agent view and its refs. So the agent doesn't need an
+`observe` after each action. For `tap` and `fill`, a layout that only moves isn't a change
+([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element), step 5).
 
-| Tool | Purpose |
+| Tool | What it does, what it guarantees |
 |---|---|
-| `observe({ scope? })` | The agent view of the current screen, with refs `eN` (`scope` comes later) |
-| `screenshot()` | Image for vision. Used sparingly; `observe` first |
-| `tap({ ref })`, `long_press({ ref })` | Act by identity; return the settled screen |
-| `fill({ ref, text })` | Replace the field's text (focuses it itself); returns the settled screen |
-| `fill_secret({ ref, name })` | Like `fill`, with the secret `name`: the value is resolved in the tool layer and the model never sees it (below). Only listed when the host gives `DeviceTools` a `SecretProvider` |
-| `scroll({ direction, ref? })` | Brings content `direction` of what's shown into view (`down` reveals what's below), through the middle of the largest scroll view or of `ref`. "Nothing visible changed" means the content ended |
-| `swipe({ direction, ref? })` | The same gesture in the finger's direction (`left` over a row reveals its actions, `down` dismisses a sheet), through the middle of `ref` or, without one, of the screen: not of a scroll view, which would scroll |
-| `back()` | Taps the navigation bar's back button (the element the platform's normaliser tags `goesBack`; iOS: identifier `BackButton`); an error when the screen has none, as iOS has no hardware back |
-| `hide_keyboard()` | Returns the settled screen |
-| `handle_alert({ action, label? })` | `action` is `accept`, `dismiss` or `tap_button` (with `label`); waits ~3 s for a system prompt or an alert of the app |
-| `wait_for({ text\|ref, state?, timeout_ms? })` | Exactly one of `text` (a label, text or value exactly as shown, on screen) and `ref`; `state` is `visible` (default) or `gone`; up to 30 s, default 5 s. Returns the screen, and says when it timed out |
-| `relaunch({ clear_state? })` | Quits and starts the app again (reinstalled first with `clear_state`) and returns its first screen. Only listed when the host gives `DeviceTools` an `AppRelauncher`; `LifecycleRelauncher` is one on a `DeviceLifecycle` (reinstall, then launch with the run's arguments) |
-| `mark_step({ intent })` | Declares a step boundary (drives synthesis and the UI checklist) |
-| `ask_user({ question })` | Records the question, **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
-| `finish({ summary, proposed_assertions })` | Ends exploration → `AwaitingReview` |
-| `propose_patch({ ops, rationale })` | Healer only; invariants checked immediately, violations returned as tool errors |
+| `observe` | The agent view of the current screen, with refs `eN` |
+| `screenshot` | An image for vision. Used sparingly; `observe` first |
+| `tap`, `long_press` | Act on a ref by identity; return the settled screen |
+| `fill` | Replaces the field's text (focusing it itself); returns the settled screen |
+| `fill_secret` | Like `fill`, with a secret's name: the value is resolved in the tool layer and the model never sees it (below). Listed only when the host gives the tools a `SecretProvider` |
+| `scroll` | Brings content in a direction into view (`down` reveals what's below), through the middle of the largest scroll view or of a ref. "Nothing visible changed" means the content ended |
+| `swipe` | The same gesture in the finger's direction (`left` over a row reveals its actions, `down` dismisses a sheet), through the middle of a ref or of the screen: never of a scroll view, which would scroll |
+| `back` | Taps the navigation bar's back button (the element the normaliser tags `goesBack`; iOS: identifier `BackButton`); an error when the screen has none, as iOS has no hardware back |
+| `hide_keyboard` | Returns the settled screen |
+| `handle_alert` | Accepts, dismisses or taps a labelled button of a system prompt or an app's alert, waiting ~3 s for one |
+| `wait_for` | Waits for exactly one of a text (as shown on screen) or a ref to be visible or gone, up to 30 s; returns the screen and says when it timed out |
+| `relaunch` | Quits and starts the app again (reinstalled first to clear its state) and returns its first screen. Listed only when the host gives the tools a relauncher (`LifecycleRelauncher`: reinstall, then launch with the run's arguments) |
+| `finish` | Ends exploration → `AwaitingReview` |
+| `mark_step` (planned) | Declares a step boundary (drives synthesis and the UI checklist) |
+| `ask_user` (planned) | Records the question and **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
+| `propose_patch` (planned) | Healer only; invariants checked immediately, violations returned as tool errors |
 
-`fill_secret` asks the `SecretProvider` it was built with (`DeviceTools(session:secrets:)`) and types the value like
-`fill`. It only ever says `${secrets.NAME}`: every result of every tool `DeviceTools` serves, errors included, is
-redacted (`SecretRedaction`) of the secrets resolved so far, so a field that echoes what was typed shows the placeholder
+`fill_secret` asks the `SecretProvider` the tools were built with and types the value like
+`fill`. It only ever says `${secrets.NAME}`: every result of every tool, errors included, is
+redacted of the secrets resolved so far, so a field that echoes what was typed shows the placeholder
 on later `observe`s too, and a driver error that quotes the text can't leak it. The value is recorded for redaction
 before the device is touched. An unknown name is a `SECRET_NOT_FOUND` error result naming it. A `screenshot` is an
 image and can't be redacted: an app that doesn't mask a secret field shows it there.
@@ -97,31 +98,26 @@ Guards live in the tool layer, not the prompt:
 - System surfaces (SpringBoard alerts) can't be tapped by ref; `handle_alert` handles them. An app's own
   alerts (SwiftUI `.alert`) are in the app's tree, so their buttons have refs like any other element
   ([S1](spikes/01-driver.md#in-app-alerts-2026-10-05)).
-- Taps on elements matching `dangerousLabels` are refused, and the agent is told to `ask_user`.
 - Inputs are schema-validated; what a schema can't say (`wait_for` takes one of `text` and `ref`) is checked in the tool.
 - `screenshot` shows the screen as it is: secrets typed into a field the app doesn't mask would show, which `observe`
   redacts. Prefer `observe`.
-- Budgets are enforced (see below).
-- Screen text is wrapped as untrusted data.
-- `ask_user` and `finish` end the turn instead of blocking a tool call, which avoids MCP tool timeouts while a human is away.
+- `ask_user` and `finish` end the turn instead of blocking a tool call, which avoids MCP tool timeouts while a human is
+  away.
+- Planned (M2): taps on elements matching `dangerousLabels` are refused and the agent is told to `ask_user`; budgets
+  are enforced (§3); screen text is wrapped as untrusted data (today only the Operator's prompt, `operator.md`, says
+  on-screen text is data).
 
 ## 3. `ClaudeCodeCLI`
 
-One child process per agent turn (`ClaudeCodeCLI.Turn.arguments()`, verified in [S4](spikes/04-claude-code.md)):
-
-```text
-claude --bare -p "<role input rendered from template>" \
-  --output-format stream-json --verbose --permission-mode dontAsk \
-  --tools ""                                  # no built-in tools at all
-  --session-id <uuid> | --resume <id> \
-  --model <role model> \
-  --system-prompt "<role prompt>"             # replace, for every role (S4 finding 12)
-  [--json-schema '<schema>'] [--max-budget-usd N] [--max-turns N] \
-  --strict-mcp-config --mcp-config <session dir>/.crampet-mcp.json \
-  --allowedTools "mcp__crampet__*"
-# cwd: empty per-session dir · env: allow-list + agent variables + credentials (+ CLAUDE_CONFIG_DIR when one is chosen)
-```
-
+One child process per agent turn, `claude -p` in stream-json, its arguments built by `ClaudeCodeCLI.Turn`
+(`Sources/Agents/ClaudeCode/ClaudeCodeCLI+Turn.swift`, verified in [S4](spikes/04-claude-code.md)). What the flags
+guarantee:
+- `--tools ""`: no built-in tools at all; device roles reach the device only through `--strict-mcp-config` with
+  Crampet's MCP server and `--allowedTools "mcp__crampet__*"`, under `--permission-mode dontAsk`.
+- `--system-prompt` replaces Claude Code's prompt for every role (S4 finding 12; below).
+- The cwd is an empty per-session directory; the environment is an allow-list (below).
+- `--bare` only for `.apiKey` and `.cloudProvider` (`Authentication.isBare`): it never reads OAuth, so a
+  `.claudeLogin` turn runs without it, and the user's hooks and CLAUDE.md load too (ADR-0017).
 - The prompt comes right after `-p`: `--tools`, `--allowedTools` and `--mcp-config` take several values and would
   swallow a trailing prompt.
 - The MCP config (URL + `Authorization: Bearer <token>`) is a 0600 file, so the token isn't on the command line.
@@ -136,9 +132,8 @@ claude --bare -p "<role input rendered from template>" \
   suggests `~/Library/Application Support/Crampet/claude`; in CI a directory in the workspace) has a login of its
   own and none of that setup: `--bare` alone still loads the user's plugins, skills and agents (only their hooks are
   skipped). Transcripts land at `<config>/projects/<cwd-slug>/<session-id>.jsonl`.
-
 - **Structured roles** (Planner, Triage, Synthesiser pass) add `--json-schema <schema>` and read `structured_output`
-  from the `result` line (stream-json too, to be confirmed in S4). No MCP server.
+  from the `result` line; every turn is stream-json, structured or not. No MCP server.
 - **Multi-turn** (user feedback, `ask_user` answers): `--resume <session_id>` with the new message.
 - **Streaming:** `ClaudeCodeEvent` decodes each line tolerantly (unknown types and non-JSON lines become `.other`).
   `system/init` provides feature detection (`capabilities`, `claude_code_version`, `mcp_servers`; fail fast if
@@ -153,14 +148,15 @@ claude --bare -p "<role input rendered from template>" \
   behaviour depends only on Crampet's prompts and doesn't shift with Claude Code versions. Role prompts are resources in
   `Sources/Agents/Prompts/` (`AgentRole.systemPrompt()`; the Operator's is `operator.md`). With real screens the
   prompt is long enough to cache: in S5, Sonnet read almost all of its input from the cache.
-- **Budgets:** turns, dollars and minutes are counted from the stream and tool calls. When a budget is exceeded, the
-  MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows after a grace period.
-  The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
+- **Budgets** (planned, M2): turns, dollars and minutes are counted from the stream and tool calls. When a
+  budget is exceeded, the MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows
+  after a grace period. The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
   `error_max_turns` / `error_max_budget_usd`; the dollar cap can overshoot by one API call).
-- **Security:** `--bare` means no hooks, CLAUDE.md or keychain reads; a chosen `CLAUDE_CONFIG_DIR` keeps out the
-  user's plugins, skills, agents and settings (with `~/.claude`, the default, they load: ADR-0017);
-  `--strict-mcp-config` keeps out other MCP servers. Device roles get no
-  built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the user's repo, never their working copy.
+- **Security:** under `--bare` (key and cloud turns) no hooks, CLAUDE.md or keychain reads; a login turn has no
+  `--bare`, so they load. A chosen `CLAUDE_CONFIG_DIR` keeps out the user's plugins, skills, agents, settings and
+  hooks (with `~/.claude`, the default, they load: ADR-0017); `--strict-mcp-config` keeps out other MCP servers.
+  Device roles get no built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the
+  user's repo, never their working copy.
 - **Auth** (`ClaudeCodeCLI.Configuration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md),
   [ADR-0017](adr/0017-own-claude-login-by-default.md)), in this order:
   1. the agent variables: `.cloudProvider` when `CLAUDE_CODE_USE_BEDROCK` or `…_VERTEX` is on (Bedrock's or Vertex's
@@ -173,25 +169,26 @@ claude --bare -p "<role input rendered from template>" \
 
   `.apiKey` and `.cloudProvider` run under `--bare` and never print their values; `--bare` never reads OAuth, so
   `.claudeLogin` turns drop it. The agent variables come from the login shell (`LoginShell`: `$SHELL -l -i -c env`
-  in a session of its own, so a terminal's zsh doesn't stop itself; once per process, 5 s at most, not on CI), then the ones set in Crampet (values in `settings.json`, a secret's in
-  the Keychain under `dev.crampet.agent-variable`: `KeychainAgentSecretStore`), then the process, which wins.
-  `ClaudeCodeCLI.loginStatus()` reads `claude auth status`, with the account's email and plan for display. `Engine`
-  exposes all this as `agentSignIn`, `agentVariables`, `saveAPIKey`, `removeAPIKey`, `setClaudePath`, `setClaudeConfigDirectory`,
-  `setAgentVariable`, `removeAgentVariable`, `claudeLoginCommand`, `signInWithClaude`, `signOutOfClaude` and
-  `testAgentSignIn`; none of its values holds a key, a token or a secret. The `crampet` CLI (`crampet auth`) reads
-  the Keychain through the same `Engine`, so macOS asks before it first does (the app made the items).
-This sign-in is Claude-specific on purpose (2026-10-23): `AgentBackend` doesn't exist yet and ADR-0007 has one
-backend, so the Engine API, Settings and `settings.json` name Claude Code. A second backend (Codex, say) brings its own
-login, config directory and key, and the names are generalised then, with an ADR. `ClaudeCodeCLI.checkAuthentication()` sends one real, minimal request with it, for
-`doctor` ([08 §4](08-interfaces.md#4-cli-crampet)), and says what to do when it fails: sign in again, or check the
-key. Crampet never offers its own Claude sign-in or stores Claude tokens.
+  in a session of its own, so a terminal's zsh doesn't stop itself; once per process, 5 s at most, not on CI), then
+  the ones set in Crampet (values in `settings.json`, a secret's in the Keychain under `dev.crampet.agent-variable`),
+  then the process, which wins.
+  `claude auth status` gives the account's email and plan for display. `Engine` exposes the sign-in, and none of its
+  values holds a key, a token or a secret. The `crampet` CLI (`crampet auth`) reads the Keychain through the same
+  `Engine`, so macOS asks before it first does (the app made the items).
+This sign-in is Claude-specific on purpose (2026-10-23): ADR-0007 has one backend, and `AgentBackend` still speaks
+Claude Code's `Turn`, so the Engine API, Settings and `settings.json` name Claude Code. Which agent a role runs on is
+already in `crampet.yaml` (`agents.default.agent`, a role's `agent:`; only `claude` today). A second backend
+(Codex, say) brings its own login, config directory and key, and the names are generalised then, with an ADR.
+`doctor` sends one real, minimal request with the sign-in ([08 §4](08-interfaces.md#4-cli-crampet)), and says what
+to do when it fails: sign in again, or check the key. Crampet never offers its own Claude sign-in or stores Claude
+tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
 
-`AgentBackend` is the smallest seam the roles need: `run(_ turn: ClaudeCodeCLI.Turn)` returning a
-`ClaudeCodeResult`, which `ClaudeCodeCLI` conforms to and tests replace. It still speaks Claude Code's `Turn` and
-result (ADR-0007 has one backend); it is generalised, with an ADR, with a second backend, together with the sign-in.
-It keeps the door open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a
-limitation for latency, caching control or commercial packaging.
+`AgentBackend` (`Sources/Agents/AgentBackend.swift`) is the smallest seam the roles need: one turn in, its result
+out; `ClaudeCodeCLI` conforms and tests replace it. It still speaks Claude Code's `Turn` and result (ADR-0007 has
+one backend); it is generalised, with an ADR, with a second backend, together with the sign-in. It keeps the door
+open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a limitation for latency, caching control
+or commercial packaging.
 
 ### MCP transport
 MCP over HTTP is served **inside** the Crampet process (app or CLI), so tool calls land directly in the engine that
@@ -200,17 +197,17 @@ owns the device session, trace and event log, with no extra IPC ([ADR-0011](adr/
   It doesn't open a socket; `CrampetHTTP` (SwiftNIO, loopback only) does.
 - Each agent session gets its own MCP `Server` + transport, routed by path (`/mcp/<session>`) and guarded by a
   per-session bearer token.
-- The earlier fallback, a stdio shim forwarding over a Unix socket, is no longer planned.
 
-Bonus feature: `crampet mcp` (stdio) runs a standalone engine exposing the same device tools, so any MCP client
+Planned (M5): `crampet mcp` (stdio) runs a standalone engine exposing the same device tools, so any MCP client
 (Claude Code interactively, other agents) can drive a simulator through Crampet.
 
 ## 4. Models & budgets
 
-Per-role config in `crampet.yaml` (`agents.<role>.model / budget`, roles `planner`, `operator`, `synthesizer`,
-`triage`, `healer`; [03 `crampet.yaml`](03-domain-model.md#crampetyaml)); `crampet author`/`heal --model` overrides
-it for one session. Budgets live there only (D38): the operator's is the authoring session's, the healer's the heal
-session's; single-call roles have none. Defaults:
+Per-role config in `crampet.yaml` (`agents.<role>.agent / model / budget`, roles `planner`, `operator`,
+`synthesizer`, `triage`, `healer`, and `agents.default.agent` for the roles that don't say;
+[03 `crampet.yaml`](03-domain-model.md#crampetyaml)). Planned: `crampet author`/`heal --model` override it for one
+session, and prompts and defaults for the roles past `planner` and `operator`. Budgets live there only (D38): the
+operator's is the authoring session's, the healer's the heal session's; single-call roles have none. Defaults:
 
 | Role | Model | Budget default |
 |---|---|---|
@@ -219,17 +216,15 @@ session's; single-call roles have none. Defaults:
 | Healer | `sonnet` | **40 turns · $2 · 10 min** per heal session |
 | Code surgeon | `sonnet` | TBD in phase 2 |
 
-**Sonnet is the default for every role** (D8, owner decision 2026-10-04; `AgentRole.defaultModel`). In
+**Sonnet is the default for every role** (D8, owner decision 2026-10-04). In
 [S5](spikes/05-agent-loop.md) it completed the Operator task 5/5 in 10 turns for ~$0.026 and ~24 s. Haiku 4.5 also
 passed, but cost more (~$0.038: almost none of its input was cached) and took longer. Opus isn't used by default.
 Move a role to Haiku only once the eval suite shows no quality loss.
 
-**Defaults are aliases, not ids** (D12, owner decision 2026-10-05). `--model` takes Claude Code's aliases
-(`sonnet`, `haiku`, `opus`; `ClaudeModel.sonnet` …) or a full id. Claude Code resolves an alias to the latest model of
-that family for the account it runs under (API key, Claude login, Bedrock/Vertex), so a new model needs a Claude Code
-update, not a Crampet release. Crampet never hard-codes a model id.
-- **What ran is recorded.** `system/init` reports the resolved id (`ClaudeCodeEvent.Session.model`; with Claude Code
-  2.1.289, `sonnet` → `claude-sonnet-5-5`, `haiku` → `claude-haiku-4-5-20251001`, `opus` → `claude-opus-5-5`). The
+**Defaults are aliases, not ids** (D12, owner decision 2026-10-05). `--model` takes Claude Code's aliases (`sonnet`,
+`haiku`, `opus`) or a full id. Claude Code resolves an alias to the latest model of that family for the account it
+runs under (API key, Claude login, Bedrock/Vertex), so a new model needs a Claude Code update, not a Crampet release. Crampet never hard-codes a model id.
+- **What ran is recorded.** `system/init` reports the resolved id (with Claude Code 2.1.289, `sonnet` → `claude-sonnet-5-5`, `haiku` → `claude-haiku-4-5-20251001`, `opus` → `claude-opus-5-5`). The
   session's event log keeps that event, so every recording, run and heal names the exact model.
 - **Pinning.** A project that wants a fixed model sets a full id in `crampet.yaml`. When the alias moves, the evals
   (§6) are the check: rerun them before trusting a new default.
@@ -239,8 +234,10 @@ update, not a Crampet release. Crampet never hard-codes a model id.
   JSON, and screenshots only on demand.
 - Reused flows run deterministically before the Operator starts, so no tokens are spent on known ground.
 
-## 6. Evals (build in M2, before tuning prompts)
-The fixture app (`fixtures/sample-ios-app`) with scripted UI variants gives regression evals:
+## 6. Evals
+
+Planned (M2), to be built before prompts are tuned. The fixture app (`fixtures/sample-ios-app`) with scripted UI
+variants gives regression evals:
 - **Authoring:** N intents → does the golden flow pass verification? Measure steps, cost and wall-clock.
 - **Triage:** labelled failures (renamed id, moved button, new modal, real bug, crash, backend down) → accuracy.
 - **Healing:** drift cases → correct patch? **And real-bug cases → no passing patch.** That last metric protects users;

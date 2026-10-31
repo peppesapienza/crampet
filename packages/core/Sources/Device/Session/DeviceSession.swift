@@ -2,7 +2,7 @@ import CrampetPrimitives
 import Foundation
 
 /// One app on one device, as agents and the runner see it: snapshots with refs, and actions on
-/// elements of the latest snapshot (docs/05-device-layer.md §1).
+/// elements of the latest snapshot (docs/device-layer/interfaces.md §1).
 ///
 /// - Refs belong to the session (`SessionRefs`) and are never reused, so a stale ref is rejected
 ///   rather than mistaken for another element.

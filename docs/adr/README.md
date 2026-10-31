@@ -20,7 +20,7 @@ one and set the old one's status to `Superseded by NNNN`.
 | [0013](0013-shared-yaml-module.md) | A shared `YAML` module for Crampet's YAML files | Accepted |
 | [0014](0014-macos-ui-package.md) | A local package for the Mac app's UI | Accepted; location and name amended by 0015 |
 | [0015](0015-packages-and-apps-layout.md) | Packages and apps: the repo's layout | Accepted |
-| [0016](0016-session-lock-for-orphaned-sessions.md) | A lock the session's writer holds tells an orphaned session from a live one | Proposed |
+| [0016](0016-session-lock-for-orphaned-sessions.md) | A lock the session's writer holds tells an orphaned session from a live one | Accepted |
 | [0017](0017-own-claude-login-by-default.md) | Agents use the user's own Claude Code login by default, and their own variables | Accepted |
 
 "Accepted" = owner decision (see [../11-decisions.md](../11-decisions.md)). M0 spikes may still surface technical

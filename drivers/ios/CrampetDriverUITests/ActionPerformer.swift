@@ -3,7 +3,7 @@ import CrampetPrimitives
 import XCTest
 
 /// Re-resolves the target by identity at action time and acts on the element itself
-/// (docs/05-device-layer.md §1.1).
+/// (docs/device-layer/interfaces.md §1.1).
 ///
 /// XCTest's input APIs block until the app is idle, so an action can run past `timeoutMs`; the
 /// timeout bounds resolution and waiting, not XCTest's own idle wait.
@@ -294,7 +294,7 @@ func catching(_ body: () -> Void) throws(DriverError) {
 }
 
 /// How an `ElementQuery` maps onto XCTest: an element type and an exact-match predicate
-/// (docs/05-device-layer.md §1.1).
+/// (docs/device-layer/interfaces.md §1.1).
 private struct XCUIQuerySpec {
   let type: XCUIElement.ElementType
   let predicate: NSPredicate?

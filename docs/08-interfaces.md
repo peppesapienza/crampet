@@ -1,11 +1,12 @@
 # 08 — Interfaces
 
 > **Map** (read a section, not the file)
-> - §1 driver HTTP API (v1) and its commands · §2 MCP tool surface · §3 Engine public API (Swift sketch) · §4 CLI
+> - §1 driver HTTP API (v1) and its commands · §2 MCP tool surface · §3 Engine public API · §4 CLI
 
 With an all-Swift core there's no app ⇄ engine wire protocol. The app calls the `Engine` actor (module `CrampetEngine`) directly.
 The interfaces that do cross a process boundary are the **driver HTTP API** and the **MCP tool surface**.
-This doc also sketches the engine's public Swift API and the CLI.
+This doc also covers what the engine's API and the CLI promise across calls. Signatures, fields and options are
+in the code, whose doc comments are the reference: this doc doesn't copy them.
 
 ## 1. Driver HTTP API (v1)
 
@@ -34,46 +35,26 @@ a future Android driver implements the same JSON, checked by contract tests. The
   command.
 
 ### Commands
-Each endpoint is a type conforming to `DriverCommand<Payload, Result>` (or `DriverRawCommand<Payload, Result>`, whose
-`Result` is a `DriverRawBody`; both refine `DriverEndpoint`), exposed as a static member on the protocol
-(the SwiftUI `EnvironmentKey`/`EnvironmentValues` pattern). Call sites name the command with a leading dot, and the
-payload and result types are inferred, so a mismatch is a compile error:
+Each endpoint is a `DriverCommand` (or `DriverRawCommand`) named with a leading dot, `driver.send(.act, payload)` on
+the host and `router.handle(.act) { … }` in the driver, so a payload or result of the wrong type is a compile error.
+The commands, their payloads and results are in `Sources/Driver/API` (`DriverCommands.all` lists them), and
+`WireFormatTests` pins their JSON. What each must do, in any driver:
 
-```swift
-public struct ActCommand: DriverCommand<ActPayload, ActResult> {
-  public static let method = HTTPMethod.post
-  public static let path = "/v1/act"
-  public init() {}
-}
-extension DriverCommand where Self == ActCommand {
-  public static var act: Self { Self() }
-}
-
-// host (DeviceIOS)                                  // driver router
-let health = try await driver.send(.health)          router.handle(.act) { payload in
-let result = try await driver.send(.act, payload)      try await actions.perform(payload) }
-```
-
-`DriverCommands.all` lists every command type in the protocol, for tests and docs. It is not what a driver
-supports: that's `health.supportedCommands`.
-
-| Command | Method & path | Payload → Result |
+| Command | Path | Contract |
 |---|---|---|
-| `.health` | `GET /v1/health` | `EmptyPayload` → `HealthInfo { protocolVersion, driverVersion, platform, osVersion, deviceName, uptimeMs, supportedCommands }` |
-| `.activate` | `POST /v1/app/activate` | `AppPayload { appId }` → `AppStatus { appId, state: unknown \| notRunning \| background \| foreground }` |
-| `.appState` | `POST /v1/app/state` | `AppPayload` → `AppStatus` |
-| `.snapshot` | `POST /v1/snapshot` | `SnapshotPayload { appId, maxDepth?, includeSystemSurfaces }` → `RawSnapshot { app, system, screen, orientation, durationMs }` |
-| `.act` | `POST /v1/act` | `ActPayload` → `ActResult { method: element \| coordinateAtResolvedFrame \| point, resolvedFrame?, matches, durationMs }` |
-| `.swipe` | `POST /v1/swipe` | `SwipePayload { from, to, durationMs }` → empty (raw gestures only) |
-| `.alert` | `POST /v1/alert` | `AlertPayload { action: get \| accept \| dismiss \| tapButton(label), appId?, timeoutMs }` → `AlertResult { alert: AlertResult.Alert? }`. Alert-style prompts: system (SpringBoard) alerts first, then, with `appId`, that app's alerts and sheets (the system "Save Password?" sheet is presented inside the app's tree; `dismiss` taps "Not Now"). `get` returns `nil` when none shows; the others answer `ALERT_NOT_FOUND`. `accept`/`dismiss` pick a well-known label (Allow/OK…, Don't Allow/Cancel…), else the last/first button. Buttons are the prompt's outermost ones (SwiftUI nests each alert button in another with the same label); two separate buttons with the tapped label answer `TARGET_AMBIGUOUS`. The driver waits for the prompt to settle, taps, and checks that *the same prompt* (same texts, buttons and place) went away; if it's still showing it retries once at that button's frame, and it never touches a different prompt that appears afterwards |
-| `.pressButton` | `POST /v1/button` | `ButtonPayload { button: home \| back \| volumeUp \| volumeDown }` → empty. iOS answers `UNSUPPORTED` for `back`, and for volume on a simulator |
-| `.screenshot` | `POST /v1/screenshot` | empty → `ScreenshotResult { png }` (base64 in JSON; fallback when `simctl io` isn't suitable) |
-| `.screenFrame` | `POST /v1/screen/frame` | `FramePayload { scale, quality, capture: offMain \| mainActor }` → raw `ScreenFrame`: the JPEG as the body (`image/jpeg`), with `X-Crampet-Frame-Width`/`-Height` (pixels), `-Capture`, `-Captured-At` (ms since 1970; the simulator shares the host's clock) and `-Capture-Ms` (the screenshot alone). One frame for the app's live mirror (D62), polled, not streamed. `scale` is of the screen's pixels, in (0, 1], and `quality` in [0, 1]; out of range is `INVALID_ARGS`. A capture takes ~100 ms whatever the scale, so ~10 fps is the ceiling. `offMain` (the default) costs the other commands nothing; `mainActor` is the fallback should a new Xcode break it: at most 2 fps, taken only while no command runs. `offMain` answers `UNSUPPORTED` when XCTest gives no screenshot off the main thread. See [05-device-layer](device-layer/ios.md#frames) |
-| `.hideKeyboard` | `POST /v1/keyboard/hide` | `AppPayload { appId }` → empty. Waits (up to 5 s) for the keyboard to settle on screen, then uses its own dismiss key (Hide keyboard), or a Done-style button on its input-accessory bar (a toolbar on top of the keyboard, or up to 24 pt above it: iOS 27 floats SwiftUI's keyboard toolbar 17 pt up); never Return (labelled "Done" with `returnKeyType = .done`), which could submit, nor any other toolbar. Does nothing when there's no keyboard; `KEYBOARD_NOT_READY` when it stays minimized below the screen (as after XCUITest's typing, or with a hardware keyboard; D53); `UNSUPPORTED` when there's no such button |
-| `.shutdown` | `POST /v1/shutdown` | empty → empty (ends `testServe()`) |
+| `.health` | `GET /v1/health` | The protocol version and `supportedCommands` (above), the device and the driver's uptime |
+| `.activate`, `.appState` | `POST /v1/app/activate`, `/v1/app/state` | Bring the app to the foreground, or report its state (`unknown`, `notRunning`, `background`, `foreground`) |
+| `.snapshot` | `POST /v1/snapshot` | The app's raw tree and, when asked, the system surfaces (alerts, keyboard): see Raw snapshots |
+| `.act` | `POST /v1/act` | Find one element by identity and act on it in the same request: see below |
+| `.swipe` | `POST /v1/swipe` | A raw gesture between two points; never aimed at an element |
+| `.alert` | `POST /v1/alert` | Alert-style prompts: system (SpringBoard) alerts first, then, with `appId`, that app's alerts and sheets (the system "Save Password?" sheet is presented inside the app's tree; `dismiss` taps "Not Now"). `get` returns `nil` when none shows; the others answer `ALERT_NOT_FOUND`. `accept`/`dismiss` pick a well-known label (Allow/OK…, Don't Allow/Cancel…), else the last/first button. Buttons are the prompt's outermost ones (SwiftUI nests each alert button in another with the same label); two separate buttons with the tapped label answer `TARGET_AMBIGUOUS`. The driver waits for the prompt to settle, taps, and checks that *the same prompt* (same texts, buttons and place) went away; if it's still showing it retries once at that button's frame, and it never touches a different prompt that appears afterwards |
+| `.pressButton` | `POST /v1/button` | iOS answers `UNSUPPORTED` for `back`, and for volume on a simulator |
+| `.screenshot` | `POST /v1/screenshot` | A PNG in JSON, the fallback when `simctl io` isn't suitable |
+| `.screenFrame` | `POST /v1/screen/frame` | One JPEG for the app's live mirror (D62), polled, not streamed: answered raw, its size and capture time in `X-Crampet-Frame-*` headers (`ScreenFrame`; the simulator shares the host's clock). `scale` out of (0, 1] or `quality` out of [0, 1] is `INVALID_ARGS`. A capture takes ~100 ms whatever the scale, so ~10 fps is the ceiling. `offMain` (the default) costs the other commands nothing; `mainActor` is the fallback should a new Xcode break it: at most 2 fps, taken only while no command runs. `offMain` answers `UNSUPPORTED` when XCTest gives no screenshot off the main thread. See [05-device-layer](device-layer/ios.md#frames) |
+| `.hideKeyboard` | `POST /v1/keyboard/hide` | Waits (up to 5 s) for the keyboard to settle on screen, then uses its own dismiss key (Hide keyboard), or a Done-style button on its input-accessory bar (a toolbar on top of the keyboard, or up to 24 pt above it: iOS 27 floats SwiftUI's keyboard toolbar 17 pt up); never Return (labelled "Done" with `returnKeyType = .done`), which could submit, nor any other toolbar. Does nothing when there's no keyboard; `KEYBOARD_NOT_READY` when it stays minimized below the screen (as after XCUITest's typing, or with a hardware keyboard; D53); `UNSUPPORTED` when there's no such button |
+| `.shutdown` | `POST /v1/shutdown` | Ends `testServe()` |
 
-**Raw snapshots.** `RawSnapshot.Node { elementType, identifier?, label?, title?, value?, placeholder?, frame, isEnabled,
-isSelected, hasFocus, children }`. Mapping to Crampet roles, ref allocation and pruning happen on the host, in the
+**Raw snapshots** (`RawSnapshot`). Mapping to Crampet roles, ref allocation and pruning happen on the host, in the
 Device context.
 - `hasFocus` is keyboard (input) focus: the field that typing goes into, and it alone. The host maps it to the
   `focused` trait, which `inputText` without a selector looks for. On iOS it's the snapshot's `hasKeyboardFocus`,
@@ -85,7 +66,7 @@ Device context.
   answers `INVALID_ARGS` for an `ElementQuery.elementType` it doesn't know.
 - The host never invents an `elementType`: `ElementQuery.elementType` echoes the value from the snapshot node.
 
-**`/v1/act` body:**
+**`/v1/act`** (`ActPayload`, `Act.swift`), for example:
 ```json
 { "payload": {
     "appId": "dev.crampet.fixtures.sampleapp",
@@ -133,11 +114,8 @@ Device context.
   fallback (the spike uses this to measure the pure element-API success rate).
 - Semantics are defined in [05-device-layer §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element).
 
-**Errors** (`DriverError.Code`, a closed enum): `APP_NOT_RUNNING`, `TARGET_NOT_FOUND`, `TARGET_AMBIGUOUS`,
-`TARGET_MOVED`, `TARGET_NOT_HITTABLE`, `NOT_FOCUSED`, `KEYBOARD_NOT_READY`, `ALERT_NOT_FOUND`, `XCTEST_EXCEPTION`,
-`TIMEOUT`, `INVALID_ARGS`, `UNSUPPORTED`, plus the wire-level `UNAUTHORIZED`, `UNKNOWN_COMMAND`, `PROTOCOL_MISMATCH`
-and `INTERNAL`. `DriverError` is deliberately separate from `CrampetError` so the protocol module depends only on
-Foundation; the DeviceIOS adapter maps one to the other.
+**Errors** (`DriverError.Code`, a closed enum in `DriverCommand.swift`). `DriverError` is deliberately separate from
+`CrampetError` so the protocol module depends only on Foundation; the DeviceIOS adapter maps one to the other.
 - A command outcome, including a `DriverError`, is HTTP 200. Only transport problems use 4xx: `UNAUTHORIZED` (401),
   `UNKNOWN_COMMAND` (404: a method + path this driver hasn't registered, whether or not it's in the protocol), and
   `INVALID_ARGS` (400, e.g. a malformed body).
@@ -147,122 +125,26 @@ Foundation; the DeviceIOS adapter maps one to the other.
 
 ## 2. MCP tool surface (`AgentTools`)
 
-- Tools: see [06-agents](06-agents.md#2-device-tools-served-by-agenttools); `observe`, `tap`, `long_press`, `fill`,
-  `hide_keyboard`, `scroll`, `swipe`, `back`, `handle_alert`, `wait_for`, `screenshot`, `relaunch`, `fill_secret`
-  and `finish` exist (`DeviceTools`; `fill_secret` takes a name, never a value, and results are redacted of the
-  secrets resolved, boundary 7). Names are snake_case and schemas are strict (`additionalProperties: false`).
-  Results are compact text (actions include the settled screen), plus an image content block for `screenshot`. A
-  refused action (stale ref, `TARGET_*`, system surface) is an error result (`isError`), not a protocol error.
+- Tools: `DeviceTools` (`Sources/AgentTools/Tools`); what each does is in
+  [06-agents](06-agents.md#2-device-tools-served-by-agenttools). Names are snake_case and schemas are strict
+  (`additionalProperties: false`). `fill_secret` takes a name, never a value, and results are redacted of the secrets
+  resolved (boundary 7). Results are compact text (actions include the settled screen), plus an image content block
+  for `screenshot`. A refused action (stale ref, `TARGET_*`, system surface) is an error result (`isError`), not a
+  protocol error.
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
-  in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405). Standalone:
-  `crampet mcp` (stdio).
-- A tool session is bound to one `DeviceSession`, one Trace, one secret scope and one budget. Its device calls run one
-  at a time, in arrival order. Tool calls after the session closes return an error (404).
+  in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405).
+- A tool session is bound to one `DeviceSession` and one secret scope (`DeviceTools(session:relauncher:secrets:)`,
+  served by `AgentToolServer.openSession`). Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
 
-## 3. Engine public API (Swift, sketch)
+## 3. Engine public API
 
-```swift
-public actor Engine {                                            // module CrampetEngine
-  public init(configuration: EngineConfiguration = EngineConfiguration())  // store folder + process env (D44); index opens on first use
-  public nonisolated func doctor() -> DoctorRun                    // checks this Mac, not a project; see §4 `doctor`. `.checks()` streams each as it finishes (the app's progress), `.report()` waits for all (the CLI)
-  // How agents authenticate (ADR-0012, ADR-0017; 06 Auth): the Agents screen's and `crampet auth`'s use cases. No value holds a key, a token or a secret.
-  public nonisolated func agentSignIn(reusing previous: AgentSignIn? = nil, refreshingShell: Bool = false) async -> AgentSignIn   // claude's path and version, the config directory, the agent variables, the key in use, `claude auth status` with the account (two processes, together; none when `previous` has the same claude and directory); no model request
-  public nonisolated func agentVariables() async throws -> [AgentSignIn.Variable]   // the agent variables alone, by source: no process, no API key read (`crampet auth env list`)
-  public nonisolated func saveAPIKey(_ key: String) async throws   // the Keychain; an agent variable's ANTHROPIC_API_KEY or cloud still comes first
-  public nonisolated func removeAPIKey() async throws
-  public nonisolated func setClaudePath(_ path: URL?) async throws // settings.json in the store; nil finds `claude` on PATH again
-  public nonisolated func setClaudeConfigDirectory(_ directory: URL?) async throws // CLAUDE_CONFIG_DIR; nil is the user's own ~/.claude
-  public nonisolated var isolatedClaudeConfigDirectory: URL       // the one to suggest for keeping the user's setup out
-  public nonisolated func setAgentVariable(name: String, value: String, isSecret: Bool) async throws  // a secret's value to the Keychain, others to settings.json
-  public nonisolated func removeAgentVariable(named name: String) async throws
-  public nonisolated func claudeLoginCommand() async throws -> String  // `claude auth login` for the directory, to run in a terminal
-  public nonisolated func signInWithClaude() async throws         // `claude auth login`: opens the browser, returns when done; cancel by cancelling the task
-  public nonisolated func signOutOfClaude() async throws
-  public nonisolated func testAgentSignIn() async throws           // one real request with what a run would use
-  public nonisolated func setAgent(_ role: ProjectConfig.AgentRole, program: ProjectConfig.AgentProgram?, model: String?, in project: Project) async throws -> Project  // a role's agent and model in crampet.yaml, rewritten in canonical form (O4)
+The API is the `Engine` actor's public methods, one file per area in `Sources/Engine` (`Engine+Projects`, `+Flows`,
+`+Builds`, `+Runs`, `+Sessions`, `+Evidence`, `+Frames`, `+Devices`, `+Environments`, `+Doctor`, `+Agents`), with the
+values they take and return beside them (`EngineConfiguration`, `RunRequest`, `RunHandle`, `SessionSummary`,
+`SessionEvent`, `RunOutcome`). This section is what spans several of them.
 
-  // Projects (D45): opening is cheap (reads crampet.yaml, records the root in the index); inspecting runs xcodebuild.
-  // A Project is one checkout (root + config as opened); every clone and worktree has the same id (D36).
-  public func openProject(at folder: URL) async throws -> Project   // nearest folder holding .crampet, as git finds a repo
-  public func initProject(at root: URL, config: ProjectConfig) async throws -> Project  // writes .crampet/crampet.yaml, flows/, .gitignore; config.id is the new UUID (D36)
-  public func initProject(at root: URL, scheme: String?, bundleID: String?, device: String?) async throws -> Project  // `crampet init`: inspects, picks the app, then as below
-  public func initProject(at root: URL, target: AppTarget, device: String?) async throws -> Project  // a new id, the chosen app (one of inspect's), the device pinned (D49); the app's wizard
-  public func recentProjects() async -> [KnownProject]   // the app's recent projects: opened ones whose folder still holds .crampet, newest first
-  public func inspect(at root: URL) async throws -> ProjectDescriptor
-  public func build(_ project: Project, platform: Platform, force: Bool) async throws -> Build  // the config's target, Xcode's incremental build (D47); runs build through it
-
-  public func flows(_ project: Project) async throws -> [FlowSummary]  // id order, read afresh; FLOW_INVALID when they don't read as a set
-  public func flow(_ id: FlowID, in: Project) async throws -> Flow
-  public func saveFlow(_ flow: Flow, in: Project) async throws
-  public func export(_ id: FlowID, in: Project, format: ExportFormat, platform: Platform) async throws -> String
-
-  public func startAuthoring(_ project: Project, intent: String, env: String?) async throws -> SessionHandle
-  public func startRun(_ project: Project, _ request: RunRequest) async throws -> RunHandle  // D51; returns once queued
-  public func reply(_ session: SessionID, _ message: UserMessage) async throws   // plan edits, answers, review feedback, approvals
-  public func cancel(_ session: SessionID) async                  // returns once the session has ended: driver stopped, `cancelled` logged
-  public func screenFrames(of session: SessionID, rate: Double = 8, scale: Double = 0.5) throws -> ScreenFrames  // the live mirror (D62): AsyncSequence of DeviceFrame
-
-  public func simulators() async throws -> [DeviceInfo]           // those a run can pick, for the app's device picker; DEVICE_NOT_FOUND when none
-  public func sessions(of: Project, limit: Int = 100) async throws -> [SessionSummary]  // newest first, from the index; running or ended (#150)
-  public func events(_ session: SessionID, from seq: Int = 1) async -> AsyncThrowingStream<SessionEntry, Error>  // replay, then live (D51); a past session from its folder in the store
-  public static func recordedEvents(inSession folder: URL, from seq: Int = 1) throws -> [SessionEntry]  // a session on disk: past, another engine's, copied
-  public func evidence(of session: SessionID) async throws -> SessionEvidence  // its artifacts/ files (path, size, URL), sorted by path (D30)
-  public static func snapshot(at url: URL) throws -> Snapshot      // a `.snapshot.json` the run wrote, already redacted (flat, D65)
-  public func lastGreenEvidence(of: FlowID, at: StepPath, comparedWith: SessionID) async throws -> LastGreenEvidence?  // the step's snapshot in the last run that passed the flow before that session's; found by step path, not position
-  // RunProgress: the fold of a run session's entries that `crampet run` prints and the app shows (apply(_:), flows, outcome)
-  public func proposals(_ id: ProjectID) async throws -> [HealProposal]   // history: every checkout's, by identity
-  public func accept(_ proposal: ProposalID, in: Project) async throws   // patches that checkout's flow file
-  public func reject(_ proposal: ProposalID, reason: String?) async throws
-
-  // Environments (D39–D41): names only, never values.
-  public func importEnvironment(from file: URL, into environment: String, project: Project) async throws -> [String]  // into .crampet/env/<name>.env; the names imported
-  public func values(of environment: String?, project: Project) async throws -> [ValueSummary]  // name, variable|secret, sources (env var first)
-}
-
-public struct EngineConfiguration {      // D44; prints and dumps without `environment`
-  let store: URL                         // ~/Library/Application Support/Crampet: crampet.sqlite, sessions, caches
-  let environment: [String: String]      // the process env: SECRET_<NAME> and vars (D39, D40)
-}                                        // the agent backend joins it with AgentBackend
-
-public struct RunRequest {               // `crampet run`'s options; each defaults to a plain `crampet run` (D51)
-  var flows: [FlowID]                    // --flow; with tags, either matches; both empty: every flow
-  var tags: [String]                     // --tag
-  var environment: String?               // --env (D41)
-  var variables: [String: String]        // --var: over the environment's values (D40)
-  var locale: DeviceLocale?              // --locale; nil: crampet.yaml's (D29)
-  var device: DeviceID?                  // a simulator by id; nil: the model crampet.yaml pins
-  var heal: Run.HealMode                 // only .off for now (UNSUPPORTED otherwise)
-  var trigger: Run.Trigger               // cli, app, ci
-  var artifactsDirectory: URL?           // --artifacts-dir: the session folder is <dir>/<sessionId>/
-}
-
-public struct RunHandle {
-  let session: SessionID
-  let run: RunID                         // in the index only from `runStarted`
-  let folder: SessionFiles               // events.ndjson, artifacts/ (Engine's own value: ADR-0015)
-  let flows: [FlowID]                    // what it runs, in order
-  let skipped: [FlowLibrary.Restriction] // picked, but can't run in the environment (D41)
-}
-
-public struct SessionSummary {           // what the index knows of a session, without reading its log
-  let id: SessionID
-  let kind: Kind                         // .run for now
-  let state: SessionState                // an indexed run that is still running is `executing`, or `abandoned` once its writer is gone (ADR-0016)
-  let startedAt: Date                    // `runStarted`'s time
-  let endedAt: Date?                     // nil while it runs; an abandoned session's is its log's last write
-  let run: RunID?
-}
-
-public typealias SessionEntry = EventLog<SessionEvent>.Entry   // seq, at, event (D42)
-
-public enum RunOutcome {                 // a run session's verdict: crampet run's exit code, the app's
-  case passed, failed, error, cancelled  // cancelled > failed > error (or unfinished) > passed
-  init(state: SessionState?, results: [SessionEvent.FlowRecord])
-}
-```
-
-The app and the CLI build an `Engine` with the default configuration; tests pass a temporary `store` and their own
-`environment`.
+The app and the CLI build an `Engine` with the default configuration (D44: the store folder and the process
+environment); tests pass a temporary `store` and their own `environment`.
 
 A project's use cases take the `Project` that `openProject` or `initProject` returned, not its `ProjectID` (D45): the
 id is the same in every clone and worktree (D36), so it names the project's history (runs, sessions, proposals), not
@@ -273,31 +155,15 @@ a folder. A `Project` is one checkout: its root, and its config as it was opened
 best effort, so a store that can't be written (a read-only home on CI) doesn't stop a project from opening, and the use
 cases that need the row (a run) record it and fail there. Use cases that only touch files run off the actor.
 
-`SessionEvent` is a `Codable` enum, a `LoggedEvent` that redacts its own free text (D43), and is exactly what's
-written to `events.ndjson`, one entry per line with its number and time (`EventLog`, D42,
-[02 §5.2](02-architecture.md#52-session-folders-and-event-logs)); `from` is that number, counting from 1. Its
-payloads are the log's own types (D46): every associated value is labelled, durations are whole milliseconds
-(`durationMs`), step paths are `s1/s3` (empty for preconditions), and evidence is named by its path under
-`artifacts/`, never embedded. Run sessions' events:
-
-| Case | Payload | Redacted |
-|---|---|---|
-| `stateChanged` | `state` (`SessionState`: `queued`, `building`, `preparingDevice`, `executing`, then `completed`, `error` or `cancelled`, which end the session at the entry's time; `abandoned` is never logged: a reader derives it), `error?` | error message, hint |
-| `runStarted` | `runID`, `projectID`, `setup` (`Run.Setup`), `flows`: `[{id, text}]`, the canonical text of every flow the selection can reach, once (D23, D37) | — |
-| `runFlowStarted` | `flowID` | — |
-| `runStepStarted` | `path`, `flowID`, `intent` | — |
-| `runStepResult` | `step`: `path`, `flowID`, `status`, `durationMs`, `warnings`, `error?` | error, the texts of an answered alert |
-| `artifactCreated` | `path` under `artifacts/` (D30) | — |
-| `runFlowFinished` | `result`: `flowID`, `status`, `durationMs`, `stoppedAt?`, `error?`, `appState?` | error |
-| `log` | `level` (`debug`, `info`, `warning`, `error`), `message` | message |
+`SessionEvent` is exactly what's written to `events.ndjson`, one entry per line with its number and time (`EventLog`,
+D42, [02 §5.2](02-architecture.md#52-session-folders-and-event-logs)); `from` is that number, counting from 1. Its
+payloads are the log's own types (D46) and it redacts its own free text (D43): the type documents each case and what
+it redacts. `abandoned` is never logged: a reader derives it (ADR-0016).
 
 **Run sessions (D51).** `startRun` checks what it's asked for before anything starts, and throws without leaving a
-session: an unknown flow, tag or environment, a flow named by id that can't run in the environment, a `${vars.…}`
-without a value, or nothing to run (`INVALID_ARGS`); a `crampet.yaml` that pins no device (`CONFIG_INVALID`); the
-flows not reading as a set (`FLOW_INVALID`); a heal mode other than `off` (`UNSUPPORTED`); an index or log that can't
-be written (`STORAGE_FAILED`, recording the project's row first, which a run needs). It then opens the session's log,
-redacting the value of every secret the run's environment has, logs `queued` and a `log` line per skipped flow, and
-returns while the session goes on by itself:
+session (its doc comment lists the errors). It then opens the session's log, redacting the value of every secret
+the run's environment has, logs `queued` and a `log` line per skipped flow, and returns while the session goes on by
+itself:
 
 1. `building`: the app, through `build` (D47), and the driver, side by side. The driver is built from the sources
    `doctor` reports (`DriverBuild.locateSources()`, D55), through Device's
@@ -339,30 +205,12 @@ they are not events, and they are not recorded (the session's video is #135).
 
 The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the
 `runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of
-every flow that ran. Authoring and heal sessions add their events with those sessions: `planProposed`,
-`traceObserve`, `traceAction`, `traceStepBoundary`, `agentNote`, `agentQuestion`, `healTriaged`, `healProposed`,
-`costUpdated`.
+every flow that ran. Authoring and heal sessions add their own events.
 
 ## 4. CLI (`crampet`)
 
-```text
-crampet doctor [--clean]                # Xcode, simulators, claude CLI + version, API key or Claude login, driver buildable; --clean deletes the simulators runs created (D66)
-crampet init [path] [--scheme s] [--bundle-id b] [--device model]  # inspect, then write .crampet/ (D49)
-crampet inspect [path]                  # the ProjectDescriptor: kind, apps, evidence
-crampet build [--platform ios] [--force] [--project p]   # the app's path and fingerprint (D47)
-crampet run [--flow id…] [--tag t…] [--env staging] [--var NAME=value…] [--locale de_DE] [--device-id udid] [--heal off|propose|auto] [--ci] [--artifacts-dir d] [--project p]  # --junit f: M5
-crampet author "<intent>" [--env staging] [--model m]  # interactive in terminal: plan review, questions, approve
-crampet heal <run-id> [--flow id] [--model m]          # re-triage/heal a past failure
-crampet proposals [list|show|accept|reject] …
-crampet export <flow-id> --maestro [--platform ios] [--out f]
-crampet mcp                                        # stdio MCP server exposing device tools
-crampet env import <file> --env <name> [--project p]   # merge a dotenv file into .crampet/env/<name>.env; prints the names
-crampet env list [--env <name>] [--project p]          # vars and secrets, and where each comes from (env var / file), never values
-crampet auth [status] [--check]                        # what agents would sign in with, in order; --check sends one request
-crampet auth login | logout                            # Claude Code's own browser sign-in, in the config directory
-crampet auth config-dir [dir | --default | --isolated] # show or choose CLAUDE_CONFIG_DIR (default: your own ~/.claude)
-crampet auth env [list] | set NAME=value… [--secret] | unset NAME…   # the agents' variables; --secret alone asks for the value, unechoed
-```
+`crampet --help`, and each command's `--help`, list the commands and their options (`apps/cli/Sources/crampet`,
+swift-argument-parser). Each calls `Engine`; what follows is what they promise that their help can't say.
 
 `auth` shows and changes what the app's Agents screen does (ADR-0017). Agents use the first that's set up: the agent
 variables (Bedrock or Vertex, else `ANTHROPIC_API_KEY`), the Keychain's API key, then the Claude login. `auth env`
@@ -377,8 +225,8 @@ imports as it is), skips empty values, which count as unset, and fails without i
 one the environment declares. It writes the file owner-only and gitignored. `list` without `--env` shows only the
 `SECRET_<NAME>` env vars.
 
-`doctor --clean` first deletes the simulators runs created for a project's model and OS (D66: those named
-`Crampet …`), then checks as usual. `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
+`doctor --clean` first deletes every simulator runs created when a model and OS had none (D66: those named exactly
+`Crampet <model> (iOS <version>)`, whichever project's run made them), then checks as usual. `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
 where CrampetDriver is and why there (`DriverBuild.locateSources()`, D55: `CRAMPET_DRIVER_SOURCES`, next to the
 executable, or the checkout), then the driver: from sources it's built (a cache hit after the first time,
 `DriverBuild`); an install's built driver is checked against the selected Xcode instead (`DriverProducts`), a
@@ -402,7 +250,7 @@ that's already a project before asking `xcodebuild` anything, inspects it while 
 `.crampet/crampet.yaml` with a new `project.id` (D36), the app and the device, creates `.crampet/flows/` and a
 `.crampet/.gitignore` that ignores `local/` and `env/*.env`. It picks the only app, or the one `--scheme` and
 `--bundle-id` narrow it to; several or none left is `INVALID_ARGS`, listing the apps. The device is pinned with its
-OS's major version (D49, D66: `os: "27"`): the `--device` model, by default the newest iPhone (on the newest iOS an iPhone simulator has, the
+OS's major version (D49, D66: `os: "27"`): the `--device` model (a simulator's model, not its name), by default the newest iPhone (on the newest iOS an iPhone simulator has, the
 latest generation's base model: `iPhone 18` before `iPhone 18 Pro`), on the newest iOS it's available with
 (`[DeviceInfo].newest(model:)` in DeviceIOS). An unsupported project, a folder that's already a project, or no
 matching simulator exits `2`.
@@ -452,5 +300,5 @@ Ctrl-C stops any command: `main` runs it as a task the first Ctrl-C cancels, so 
 order (`ProcessRunner` starts each in a process group of its own, which a terminal's SIGINT doesn't reach), and
 exits `130`. A second Ctrl-C quits at once, leaving what's still running.
 
-Exit codes: `0` ok, `1` test failures, `2` environment/config error, `3` passed after auto-heal (changes pending),
-`130` stopped by Ctrl-C.
+Exit codes: `0` ok, `1` test failures, `2` environment/config error, `130` stopped by Ctrl-C; `3` (passed after
+auto-heal, changes pending) is kept for healing.

@@ -3,8 +3,8 @@ import CrampetPrimitives
 import CrampetWorkspace
 import SwiftUI
 
-/// The window's context column: later the live device, a step's evidence, a session's cost, chosen
-/// by the route. For now, the checkout, and on Flows the selector debt.
+/// The window's context column, chosen by the route: a session's device and chosen evidence file,
+/// the runs' summary, the checkout, and on Flows the selector debt. A session's cost comes later.
 struct WindowInspector: View {
   let model: ProjectWindowModel
 
