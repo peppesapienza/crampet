@@ -59,20 +59,14 @@ struct RunPipeline: Sendable {
   private func prepareAndRun(driver started: inout (any LaunchedDriver)?, isRecorded: inout Bool)
     async throws
   {
-    let (lifecycle, drivers) = (adapters.devices, adapters.drivers)
-    try await record(.stateChanged(state: .building, error: nil))
-    // Booting needs neither build, and a cold boot takes as long as a build.
-    async let booted = lifecycle.boot(device)
-    async let builtDriver = drivers.build()
-    let build = try await engine.build(project, platform: platform, force: false)
-    let driverBuild = try await builtDriver
-
-    try await record(.stateChanged(state: .preparingDevice, error: nil))
-    let info = try await booted
-    let id = info.id
-    try await lifecycle.install(build.artifact, on: id)
+    let lifecycle = adapters.devices
     let log = session.folder.artifacts.appending(path: "driver.log")
-    let driver = try await drivers.start(driverBuild, on: id, log: log, redacting: redaction)
+    let prepared = try await engine.prepareDevice(
+      of: project, platform: platform, spec: device, driverLog: log, redaction: redaction,
+      building: { try await record(.stateChanged(state: .building, error: nil)) },
+      preparingDevice: { try await record(.stateChanged(state: .preparingDevice, error: nil)) })
+    let (info, build, driver) = (prepared.info, prepared.build, prepared.driver)
+    let id = info.id
     started = driver
     await session.deviceUp(driver.ui)
     try await record(.artifactCreated(path: "driver.log"))

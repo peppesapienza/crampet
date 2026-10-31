@@ -139,7 +139,7 @@ Device context.
 ## 3. Engine public API
 
 The API is the `Engine` actor's public methods, one file per area in `Sources/Engine` (`Engine+Projects`, `+Flows`,
-`+Builds`, `+Runs`, `+Sessions`, `+Evidence`, `+Frames`, `+Devices`, `+Environments`, `+Doctor`, `+Agents`), with the
+`+Builds`, `+Runs`, `+Sessions`, `+Evidence`, `+Frames`, `+Devices`, `+DeviceTools`, `+Environments`, `+Doctor`, `+Agents`), with the
 values they take and return beside them (`EngineConfiguration`, `RunRequest`, `RunHandle`, `SessionSummary`,
 `SessionEvent`, `RunOutcome`). This section is what spans several of them.
 
@@ -211,6 +211,23 @@ every flow that ran. Authoring and heal sessions add their own events.
 
 `crampet --help`, and each command's `--help`, list the commands and their options (`apps/cli/Sources/crampet`,
 swift-argument-parser). Each calls `Engine`; what follows is what they promise that their help can't say.
+
+`device` (#188) is for building and debugging what an agent sees: it calls the device tools by hand against a live
+simulator. It prepares the device as a run does (`Engine.openDevice`, sharing `Engine.prepareDevice` with `startRun`:
+build the app and the driver while the pinned simulator boots, install, start the driver), launches the app with the
+`--launch-arg`s, and then prompts. A line is a tool and its arguments, `tap {"ref":"e3"}` or `tap ref=e3`
+(`name=value` pairs; a JSON number, boolean or null stays one, anything else is a string); `tools` lists the tools,
+`help <tool>` shows a description and schema, `quit` or end of input ends. The result is printed as the agent would see
+it, because the call goes through the same `AgentTool`s (`DeviceTools`): refusals print as `error: …` on stderr
+(the session goes on), and `fill_secret` resolves in the tool layer, so a secret is typed but never printed
+(boundary 7; `--env` names where secrets come from). `screenshot` writes the JPEG into the session's folder under
+the store and prints its path. Piped input works, one call per line.
+*Why a prompt, not a session with one command per call:* refs (`e3`) live in the in-process `DeviceSession` and are
+checked against the latest screen it showed, so separate invocations would need a daemon and IPC to keep them
+valid. A prompt keeps them in the process that owns the device, needs nothing else, and stops the driver when it ends.
+`crampet mcp` (#60) reuses `DeviceWorkbench`'s tools (`AgentTool.call(arguments:)` is the same call an MCP request
+makes). Ctrl-C stops the driver and exits 130; the simulator stays booted, as after a run. Exit codes: `0` quit,
+`2` the session couldn't start.
 
 `auth` shows and changes what the app's Agents screen does (ADR-0017). Agents use the first that's set up: the agent
 variables (Bedrock or Vertex, else `ANTHROPIC_API_KEY`), the Keychain's API key, then the Claude login. `auth env`

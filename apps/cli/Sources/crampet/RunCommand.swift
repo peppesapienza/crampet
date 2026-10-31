@@ -132,7 +132,7 @@ struct VariableAssignment {
 }
 
 extension DeviceLocale {
-  fileprivate init(argument: String) throws {
+  init(argument: String) throws {
     guard let locale = DeviceLocale(rawValue: argument) else {
       throw ValidationError(
         "`\(argument)` isn't a locale: a language code, then a region, such as de_DE")
