@@ -25,6 +25,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   (`events.ndjson`, D46, D51). `Authoring` has the session's state machine and plan. Of M2, the Planner
   (`PlannerAgent`, #28), the navigation and interaction tools (#23) and `fill_secret` (#24) are built; the Explorer
   (#29), SynthesisReviewer (#30) and synthesis (#32) are next.
+- **M1 exit check:** `scripts/soak-fixture.sh` ran the fixture's flows 20/20 green from the CLI (median 125 s a run;
+  numbers in [docs/10-roadmap.md](docs/10-roadmap.md) M1). Needs `.crampet/env/local.env` in the fixture.
 - **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the
   screens: Welcome/Projects (#40), Flows (#42), Runs (#43, mostly built) with the Evidence tab (#193), the live
   device mirror (#143) and Agents, where agents sign in (variables, a Keychain key or the user's own Claude login,
