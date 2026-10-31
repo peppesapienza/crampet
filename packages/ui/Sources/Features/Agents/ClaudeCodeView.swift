@@ -28,10 +28,8 @@ struct ClaudeCodeView: View {
         }
       }
       .padding(Space.xl)
-      .frame(maxWidth: 760, alignment: .leading)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .navigationTitle("Claude Code")
     // The Agents screen read it as it opened; "Check Again" reads it all again.
     .task { if model.state == nil { await model.refresh() } }
     .onDisappear { model.discardDraft() }

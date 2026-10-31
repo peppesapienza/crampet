@@ -26,3 +26,11 @@ extension Route {
     }
   }
 }
+
+extension ProjectWindowModel.AgentPage {
+  var title: LocalizedStringKey {
+    switch self {
+    case .claudeCode: "Claude Code"
+    }
+  }
+}

@@ -24,6 +24,11 @@ public final class ProjectWindowModel {
     case evidence
   }
 
+  /// An agent program's page on the Agents screen: one per program (Codex joins with #198).
+  public enum AgentPage: Hashable, Sendable {
+    case claudeCode
+  }
+
   public let checkout: CheckoutReference
   public private(set) var phase = Phase.opening
   public var route = Route.overview {
@@ -51,6 +56,8 @@ public final class ProjectWindowModel {
   private let evidenceReader: any EvidenceReading
   /// The Agents screen's sign-in, which is this Mac's rather than the project's (ADR-0017).
   public let agents: AgentSignInModel
+  /// The program the Agents screen shows, kept like an opened flow while the window lives.
+  public var agentPage: AgentPage?
   /// Why the last change to a role's agent or model wasn't saved; the user dismisses it.
   public var agentRoleFailure: CrampetError?
 

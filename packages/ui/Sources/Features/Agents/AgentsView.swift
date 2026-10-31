@@ -11,6 +11,16 @@ struct AgentsView: View {
   let model: ProjectWindowModel
 
   var body: some View {
+    // In place rather than pushed, as a flow's page: the breadcrumbs lead back (D56).
+    if model.agentPage == .claudeCode {
+      ClaudeCodeView(model: model.agents)
+        .onExitCommand { model.agentPage = nil }
+    } else {
+      list
+    }
+  }
+
+  private var list: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: Space.xl) {
         VStack(alignment: .leading, spacing: Space.xxs) {
@@ -20,7 +30,9 @@ struct AgentsView: View {
             .foregroundStyle(.inkSubtle)
         }
         AgentsSection("Agent programs") {
-          NavigationLink(value: AgentPage.claudeCode) {
+          Button {
+            model.agentPage = .claudeCode
+          } label: {
             ProgramRow(state: model.agents.state)
           }
           .buttonStyle(TableRowButtonStyle())
@@ -54,11 +66,7 @@ struct AgentsView: View {
         }
       }
       .padding(Space.xl)
-      .frame(maxWidth: 760, alignment: .leading)
       .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .navigationDestination(for: AgentPage.self) { _ in
-      ClaudeCodeView(model: model.agents)
     }
     .task { await model.agents.refresh() }
     .alert(
@@ -74,11 +82,6 @@ struct AgentsView: View {
     Binding(
       get: { model.agentRoleFailure != nil }, set: { if !$0 { model.agentRoleFailure = nil } })
   }
-}
-
-/// A page the Agents screen pushes: one per agent program (Codex joins with #198).
-enum AgentPage: Hashable {
-  case claudeCode
 }
 
 /// A titled table of rows on a surface, as the prototype's panels.

@@ -34,6 +34,17 @@ struct ProjectToolbar: ToolbarContent {
           Text(flow.flow.name)
             .fontWeight(.semibold)
             .foregroundStyle(.ink)
+        } else if model.route == .agents, let page = model.agentPage {
+          Button(model.route.title) { model.agentPage = nil }
+            .buttonStyle(.plain)
+            .foregroundStyle(.inkSubtle)
+            .help("Back to the agents (Esc)")
+          Image(systemName: "chevron.right")
+            .imageScale(.small)
+            .foregroundStyle(.inkSubtle)
+          Text(page.title)
+            .fontWeight(.semibold)
+            .foregroundStyle(.ink)
         } else if case .session(let id) = model.route {
           // A session is one of the project's runs, as the prototype's crumbs say.
           Button(Route.runs.title) { model.route = .runs }
