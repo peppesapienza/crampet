@@ -59,7 +59,7 @@ struct ProjectSidebar: View {
           HStack {
             SidebarSectionLabel("Sessions")
             Spacer()
-            // Disabled until the app can start authoring and run sessions (#41, #43).
+            // Disabled until the app can start authoring sessions (#41); runs start from the toolbar.
             Button("New Session", systemImage: "plus") {}
               .labelStyle(.iconOnly)
               .buttonStyle(.plain)

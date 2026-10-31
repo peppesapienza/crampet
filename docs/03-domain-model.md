@@ -2,23 +2,24 @@
 
 > **Map** (read a section, not the file)
 > - Context map, aggregates and invariants, primitives
-> - Types per context: Projects (inspection, `crampet.yaml`), Flows, Device, Execution, Authoring, Healing, Sessions
+> - Per context: Projects (inspection, `crampet.yaml`), Flows, Device, Execution, Authoring, Healing, Sessions
 > - State machines: authoring session, run session, heal session
 
-Swift sketches, grouped by bounded context ([ADR-0010](adr/0010-ddd-bounded-contexts.md)). The types in the code are
-authoritative once they exist; update this doc when they diverge. All types are `Codable, Sendable, Hashable` unless noted.
+The domain's vocabulary, grouped by bounded context ([ADR-0010](adr/0010-ddd-bounded-contexts.md)): what each
+context owns, the invariants its aggregates keep and the state machines its sessions follow. The types are in
+`packages/core/Sources/<Context>/`, and their doc comments are the reference for fields and signatures.
 
 ## Context map
 
-| Context | Kind | Folder / module | Key types | Details |
+| Context | Kind | Module | Owns | Details |
 |---|---|---|---|---|
-| Primitives | Primitives | `Primitives` / `CrampetPrimitives` | typed IDs, `CrampetError`, `Platform`, `ArtifactRef`, `Cost`, `Role`, `Permission`, geometry | below |
-| Projects | Supporting | `Projects` / `CrampetProjects` | **`Project`**, `ProjectDescriptor`, `ProjectConfig`, `Build` | below |
-| Flows | Core | `Flows` / `CrampetFlows` | **`Flow`**, `Step`, `Step.Action`, `ElementSelector`, `Template`, `FlowPatch`, `FlowDiff` | [04-flow-format](04-flow-format.md) |
-| Device | Supporting | `Device` / `CrampetDevice` | `ElementNode`, `Snapshot`, `InteractionTrace`, `DeviceSession` | below, [05-device-layer](05-device-layer.md) |
-| Execution | Core | `Execution` / `CrampetExecution` | **`Run`**, `RunResult`, `Divergence`, `Runner`, `SelectorMatcher` | below |
-| Authoring | Core | `Authoring` / `CrampetAuthoring` | `AuthoringSession`, `Plan` (`Synthesizer`: #32, not written yet) | below, [06-agents](06-agents.md) |
-| Healing | Core | `Healing` / `CrampetHealing` | **`HealProposal`**, `TriageClass`, `HealPolicy`, `HealSession` | below, [07-healing](07-healing.md) |
+| Primitives | Primitives | `CrampetPrimitives` | typed ids, errors, the UI vocabulary shared by Device and Flows, geometry | below |
+| Projects | Supporting | `CrampetProjects` | **`Project`**: a checkout, its `crampet.yaml`, what kind of app it holds, builds | below |
+| Flows | Core | `CrampetFlows` | **`Flow`**: the flow file, its selectors, patches and the project's set of flows | [04-flow-format](04-flow-format.md) |
+| Device | Supporting | `CrampetDevice` | a platform-neutral device: elements, snapshots, fingerprints, the device ports | below, [05-device-layer](05-device-layer.md) |
+| Execution | Core | `CrampetExecution` | **`Run`**: deterministic runs, selector matching, results and divergences | below |
+| Authoring | Core | `CrampetAuthoring` | the authoring session, its plan, synthesis and the agent ports it drives | below, [06-agents](06-agents.md) |
+| Healing | Core | `CrampetHealing` | **`HealProposal`**: triage, heal policy, the heal session | below, [07-healing](07-healing.md) |
 
 Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1](02-architecture.md#21-context-map--dependency-rule).
 
@@ -33,92 +34,30 @@ Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1
 
 ## Primitives
 
-```swift
-// Typed IDs: thin wrappers, never raw strings across context boundaries.
-struct ProjectID, FlowID, FlowSnapshotID, RunID, SessionID, BuildID, ProposalID /* … */
-
-enum Platform: String { case ios, android, web }
-struct ArtifactRef                  // a file in a session's artifacts directory (screenshot, snapshot json, video…)
-struct Cost                         // USD, tokens, turns, wall-clock
-struct CrampetError { let code: Code; let message: String; let hint: String? }  // closed Code enum
-
-struct Point, Size, Rect             // plain points, shared by the driver wire format and the domain
-extension Duration { var milliseconds: Int }  // how wire formats and flow files spell a duration
-
-// UI vocabulary shared by Device (snapshots, lifecycle) and Flows (selectors, preconditions), D18.
-enum Role: String { case button, textField, cell, tab, staticText /* … D6 */ }
-enum Permission: String { case camera, location, notifications, photos /* … */ }
-```
+Value types every context shares (`Sources/Primitives/`). Ids are typed wrappers (`ProjectID`, `FlowID`,
+`FlowSnapshotID`, `RunID`, `SessionID`), never raw strings across a context boundary. Errors are `CrampetError`
+with a closed code enum (AGENTS.md, Conventions). `Role` and `Permission` are the UI vocabulary Device (snapshots,
+lifecycle) and Flows (selectors, preconditions) share (D18); geometry is in plain points, the same in the driver's wire
+format and the domain, and a `Duration` is spelt in milliseconds in wire formats and flow files.
 
 ## Projects
 
-```swift
-enum ProjectKind: String { case iosNative, reactNative, expo, flutter, androidNative, web, unknown }
+`Sources/Projects/`. A `Project` is one checkout: its root (the folder holding `.crampet/`) and its config as it was
+opened. Opening one only reads the config (D45); what the folder holds is `ProjectInspector`'s separate answer, a
+`ProjectDescriptor`: the kind, the evidence for it and every app target its schemes build (empty unless supported).
+`checkSupported()` throws `PROJECT_UNSUPPORTED` for an unsupported kind, or when no scheme builds an iOS app.
 
-struct Project {                    // aggregate: one checkout; opening one only reads its config (D45)
-  let root: URL                     // the folder holding .crampet/
-  let config: ProjectConfig         // parsed .crampet/crampet.yaml, as it was opened
-  var id: ProjectID { config.id }   // project.id: same on every clone, worktree, machine and CI (D36)
-}                                   // what the folder holds (xcodebuild, seconds) is ProjectInspector's separate answer
-
-struct ProjectDescriptor {          // produced by ProjectInspector; not Codable (yet)
-  let kind: ProjectKind
-  var supported: Bool               // kind.isSupported; v1: only .iosNative
-  let evidence: [String]            // "found `ios/App.xcworkspace`", "`package.json` depends on react-native"
-  let targets: [AppTarget]          // every app every scheme builds; empty unless supported
-  func checkSupported() throws      // PROJECT_UNSUPPORTED: an unsupported kind, or no scheme builds an iOS app
-}
-
-enum AppTarget {
-  case ios(ProjectConfig.IOSTarget) // container (xcodeproj | xcworkspace), scheme, configuration, bundleID
-  // future: case android(AndroidTarget): gradle module, variant, applicationId
-}
-
-struct ProjectInspector {           // inspect(root) async throws -> ProjectDescriptor; rules below
-  init(xcode: some XcodeProjectReader)
-}
-
-struct ProjectConfig {              // .crampet/crampet.yaml, below; every section but project and targets has defaults
-  let id: ProjectID                   // project.id: the UUID crampet init writes (D36), required
-  let targets: Targets                // per platform; v1: ios (IOSTarget: project|workspace, scheme, configuration, bundleID)
-  let device: Device                  // locale (en_US, D29) + per platform: ios model, os
-  let environments: [String: Environment]  // per environment: the vars and secrets names its flows read (D40)
-  let defaults: Defaults              // timeout (10 s, D14), verificationRuns (3)
-  let interruptions: [Interruption]   // the project's own OS noise (D15): title, buttons?, press
-  let evidence: Evidence              // screenshots: divergence | every-step (D26)
-  let healing: Healing                // mode (propose, Q5), autoApply (07-healing)
-  let agents: Agents                  // per AgentRole: agent, model, budget (operator and healer, Q10); a default agent
-  let dangerousLabels: [String]
-}
-// Sections consumed by other contexts are plain settings here; Engine maps them to the owning context's types
-// (Defaults/Interruption/Evidence → Execution.Runner.Configuration, Device → Device.DeviceSpec,
-// Healing → Healing.HealPolicy, Agents → Agents roles).
-
-struct Environment {                // ProjectConfig.Environment: names only, never values (D35, D40)
-  let vars: [String]                // ${vars.NAME} it gives: an allow-list of env vars and file entries
-  let secrets: [String]             // ${secrets.NAME} its flows need; agents see only these
-}
-// ProjectConfig.environment(named:) is what `--env` selects: only a declared environment (D41). The values are in
-// env vars (NAME, SECRET_NAME) and the gitignored .crampet/env/<name>.env, read by the Secrets adapter.
-
-struct Build { let target: AppTarget; let fingerprint: String; let artifact: URL; let createdAt: Date }  // fingerprint: hash of the built app (D47)
-
-// Ports
-protocol BuildStrategy: Sendable {                                                                // DeviceIOS: XcodeBuildStrategy; Gradle later
-  func build(_ target: AppTarget, of project: ProjectID, at root: URL, force: Bool) async throws -> Build  // incremental; force: clean
-}
-protocol XcodeProjectReader: Sendable {                                                           // DeviceIOS: xcodebuild
-  func schemes(in container: ProjectConfig.IOSTarget.Container, root: URL) async throws -> [String]
-  func apps(of scheme: String, in container: ProjectConfig.IOSTarget.Container, root: URL) async throws -> [XcodeApp]
-}
-struct XcodeApp { let target: String; let bundleID: String; let configuration: String }          // the scheme's Run configuration
-protocol SecretProvider: Sendable { func secret(_ name: String) async throws -> String }            // Secrets: SECRET_NAME, then .crampet/env/<name>.env (D39, D40)
-struct KnownProject { let id: ProjectID; let root: URL; let seenAt: Date }                          // where it was last opened
-protocol ProjectRepository: Sendable {                                                              // Persistence (index)
-  func record(_ project: ProjectID, root: URL, at date: Date) async throws
-  func projects() async throws -> [KnownProject]                                                    // most recently seen first
-}
-```
+- **Config.** `ProjectConfig` is the decoded `crampet.yaml` (below). Sections other contexts consume are plain settings
+  here, and Engine maps them to the owner's types (`Engine/ProjectConfig+Contexts.swift`): defaults, interruptions and
+  evidence to the runner's configuration, `device` to a `DeviceSpec`, `healing` to the heal policy, `agents` to the
+  agent roles.
+- **Environments** hold names only, never values (D35, D40). `--env` selects only a declared environment (D41); the
+  values are in env vars and the gitignored `.crampet/env/<name>.env`, read by the `Secrets` adapter (D39).
+- **Builds.** A `Build`'s fingerprint is a hash of the built app (D47): runs record it to tell whether the app under
+  test changed. `BuildStrategy` builds incrementally, and `force` builds clean.
+- **Ports** owned here: `BuildStrategy` (DeviceIOS's `xcodebuild`; Gradle later), `XcodeProjectReader` (DeviceIOS),
+  `SecretProvider` (Secrets) and `ProjectRepository` (Persistence: where each project was last opened, most recent
+  first).
 
 ### Inspection
 
@@ -136,9 +75,8 @@ protocol ProjectRepository: Sendable {                                          
   → `web`; anything else, including a `Package.swift` alone, → `unknown`.
 - For `iosNative`, every scheme of every container is asked for its apps: `com.apple.product-type.application`
   targets whose `SUPPORTED_PLATFORMS` include the simulator, with their bundle id and the configuration of the scheme's
-  Run action. Each is an `AppTarget`; `crampet init` writes one (`ProjectDescriptor.target(scheme:bundleID:)`, D49)
-  and `BuildStrategy` builds it. The same scheme building the same app from two containers (two workspaces holding
-  one project) is one target.
+  Run action. Each is an `AppTarget`; `crampet init` writes one (D49) and `BuildStrategy` builds it. The same scheme
+  building the same app from two containers (two workspaces holding one project) is one target.
 - Asking about the schemes has a time limit, 10 minutes by default (`TIMEOUT`): each scheme costs an `xcodebuild`
   call, and the first may resolve Swift packages.
 - Errors from the reader (no Xcode: `TOOLCHAIN_MISSING`; a project `xcodebuild` can't load: `PROCESS_FAILED`) are
@@ -146,10 +84,10 @@ protocol ProjectRepository: Sendable {                                          
 
 ### `crampet.yaml`
 
-`ProjectConfig(yaml:)` reads it strictly, like flow files (D17, through the shared `YAML` module,
+Crampet reads it strictly, like flow files (D17, through the shared `YAML` module,
 [ADR-0013](adr/0013-shared-yaml-module.md)): unknown keys, unknown keywords and values of the wrong kind are
 `CONFIG_INVALID` errors with the file, line and column (``crampet.yaml:9:1: Unknown key `timeout` in the config``).
-`config.yaml` writes it canonically: fixed key order, defaults left out (as D22 for flows), comments not kept (O4).
+It writes it canonically: fixed key order, defaults left out (as D22 for flows), comments not kept (O4).
 Platforms other than iOS (`targets.android`, `device.web`…) are refused as not supported yet.
 
 Every key, with its default where it has one:
@@ -166,7 +104,7 @@ targets:                          # required, at least one platform
     bundleId: com.example.app
 device:
   locale: en_US                   # default en_US, for every platform (D29); `crampet run --locale` overrides it
-  ios: { model: iPhone 17, os: "27" }   # os optional: the newest installed; a run creates a missing simulator (D66)
+  ios: { model: iPhone 17, os: "27" }   # os optional: any (D66); a run creates a missing simulator
 environments:                     # names for `--env`; each lists the names its flows read (D35, D40)
   staging:                        # values: env vars, then the gitignored .crampet/env/staging.env
     vars: [TEST_USER_EMAIL]       # ${vars.…}: env var NAME or NAME=… in the file
@@ -202,211 +140,107 @@ dangerousLabels: []               # agents ask before tapping these (06-agents)
   when a role's agent changes. The app's Agents screen writes this section, rewriting the file in canonical form (O4).
 - A budget may set only some limits; the others keep the role's defaults. Only the operator and the healer have
   budgets: the other roles are single calls, and a `budget` on them is an error.
+- Without `os`, a run boots the model's simulator already booted before one on a newer OS; only creating one, when the
+  model has none, takes the newest installed runtime.
 - Values that must match the app (interruption titles and buttons, dangerous labels) are written double-quoted.
-- `Engine` turns the sections into other contexts' inputs: `Runner.Configuration(config)` (default timeout,
-  interruptions, screenshots) and `DeviceSpec(iOS:)` (model, os, locale; a locale or OS version that isn't one is
-  `CONFIG_INVALID` there, without a line, since `Projects` doesn't know `Device`'s types).
+- A device locale or OS version that isn't one is `CONFIG_INVALID` without a line: `Device` checks it when Engine maps
+  the section, since `Projects` doesn't know `Device`'s types.
 
 ## Flows
 
-Flow IR types (`Flow`, `Step`, `Step.Action`, `ElementSelector` + grades, `Template`, `FlowPatch`) are specified in
-[04-flow-format](04-flow-format.md). They are `Decodable` (from the flow file, strictly) but not `Encodable`: the
-canonical writer writes them. The context also owns the YAML codec, the canonical writer, the Maestro exporter,
-`FlowLibrary` (a project's flows, checked as a set: unique ids, every `runFlow` resolves; D32), `FlowSummary` (a
-flow's header without its steps: id, name, intent, tags, environments, file path; `FlowLibrary.summaries`) and the
-`FlowRepository` port (`library()`, `save(_:)`; implemented by `FlowFiles` in `Persistence`). See
-[04 The project's flows](04-flow-format.md#the-projects-flows).
+The flow's types (`Flow`, `Step`, `Step.Action`, `ElementSelector` and its grades, `Template`, `FlowPatch`) are
+specified in [04-flow-format](04-flow-format.md). They are decoded strictly from the flow file but not `Encodable`:
+the canonical writer writes them. The context also owns the YAML codec, the canonical writer, the Maestro exporter
+(planned), `FlowLibrary` (a project's flows, checked as a set: unique ids, every `runFlow` resolves; D32),
+`FlowSummary` (a flow's header without its steps) and the `FlowRepository` port, implemented by `FlowFiles` in
+`Persistence`. See [04 The project's flows](04-flow-format.md#the-projects-flows).
 
 ## Device (platform-neutral)
 
+`Sources/Device/`. The platform adapter normalises its driver's raw tree into `ElementNode`s (`Elements/`), the same on
+every platform; a `Snapshot` is one generation of that tree plus the system's surfaces (alerts, permission prompts,
+the keyboard), and a ref is valid only for its generation. Rules the types don't show:
+
+- `nativeType` is opaque to the domain: it is only echoed into an `ElementQuery`, so the driver re-finds the exact type
+  (D2). A role is never sent back.
+- `label` is the accessible name and `text` what static text shows, on every platform (D64).
+- Whether an element is hittable is the driver's call at action time, not a snapshot trait; a switch's on/off is its
+  `value`.
+- A snapshot carries no screenshot: `DeviceSession.screenshot(scale:)` takes one apart.
+- An `ElementFingerprint`, captured at action time, is what synthesis picks selectors from (D33): equal fingerprints are
+  the same element on an unchanged screen ([05 §1.2](device-layer/interfaces.md#12-element-fingerprints)).
+- What a platform can't do throws `UNSUPPORTED` (`pressButton(.back)` on iOS). A capability set (hardware back,
+  clearing state in place, biometrics, push) arrives with Android (D19).
+
+`ElementQuery`, the `DeviceLifecycle` / `UIDriver` ports and `DeviceSession` are in
+[05-device-layer §1](device-layer/interfaces.md#1-interfaces).
+
+**Planned (M2): `InteractionTrace`.** An append-only record of an agent's session, written by AgentTools to the session
+folder and read by Authoring (synthesis) and Healing. Design sketch, not built:
+
 ```swift
-// Not built (D19): DeviceCapabilities, an OptionSet of what a platform supports (hardwareBack,
-// clearStateInPlace, biometrics, push…), arrives with Android. Until then a port throws UNSUPPORTED
-// for what its platform can't do (`pressButton(.back)` on iOS).
-
-struct ElementNode {                // produced by the platform adapter's normalisation (DeviceIOS/Normalization)
-  let ref: ElementRef               // "e12", valid only for snapshot generation `generation`
-  let role: Role                    // button, textField, secureTextField, cell, tab, switch, staticText, image, …
-  let nativeType: String            // the driver's raw type ("toolbarButton", "android.widget.Button"); opaque to
-                                    // the domain, only echoed into ElementQuery so the driver re-finds the exact type
-  let identifier: String?           // iOS accessibilityIdentifier | Android resource-id / Compose testTag
-  let label: String?                // accessible name (D64): iOS label | Android content-desc, else text
-  let text: String?                 // what static text shows (D64): iOS title/label | Android text
-  let value: String?
-  let placeholder: String?
-  let frame: Rect                   // Primitives geometry: points, screen coordinates
-  let traits: ElementNode.Traits                // enabled, selected, focused, scrollable, goesBack: the navigation bar's back button (hittable is decided by the driver at action time; on/off is `value`)
-  let children: [ElementNode]
-}
-
-struct Snapshot {                   // + agentView(): the compact text tree agents see (05-device-layer §4)
-  let generation: Int; let appID: String; let root: ElementNode
-  let system: [ElementNode]         // alerts, permission prompts, keyboard
-  let screen: Size; let takenAt: Date
-}                                   // screenshot: ArtifactRef? comes with DeviceSession (M1)
-
-struct ElementFingerprint {         // captured at action time; basis for selector synthesis (05 §1.2, D33)
-  let role: Role; let identifier: String?; let label: String?; let text: String?; let value: String?
-  let frame: Rect                   // exact, as captured
-  let isSystem: Bool
-  let ancestry: [Ancestor]          // nearest first, below the application; for childOf/containsChild
-}                                   // equal ⇔ the same element on an unchanged screen; no ambiguity counts
-
-struct InteractionTrace {           // append-only; recorded by AgentTools, read by Authoring and Healing
+struct InteractionTrace {
   var entries: [Entry]
   enum Entry {
     case observe(at: Date, snapshot: ArtifactRef, screenshot: ArtifactRef?)
     case action(at: Date, tool: String, input: JSONValue, target: ElementFingerprint?, result: ActionResult)
-    case stepBoundary(at: Date, intent: String)        // Operator declares "step done"
-    case note(at: Date, text: String)                  // narration shown in UI
-    case user(at: Date, text: String)                  // human feedback / answers
+    case stepBoundary(at: Date, intent: String)        // the Operator declares "step done"
+    case note(at: Date, text: String)                  // narration shown in the UI
+    case user(at: Date, text: String)                  // the human's feedback and answers
   }
 }
 ```
 
-`ElementQuery`, `ElementTarget`, `ElementAction`, the `DeviceLifecycle` / `UIDriver` ports and `DeviceSession` are in
-[05-device-layer §1](device-layer/interfaces.md#1-interfaces).
+An `ArtifactRef` names a file in a session's artifacts directory (a screenshot, a snapshot's JSON, a video); it and
+`Cost` (USD, tokens, turns, wall-clock) join Primitives with the first context that needs them.
 
 ## Execution
 
-```swift
-struct Run {                        // aggregate: one execution of a flow selection against one build
-  let id: RunID; let projectID: ProjectID; let sessionID: SessionID   // its session folder holds events + evidence
-  let setup: Setup                  // platform, device name, OS, locale; build fingerprint?; revision (commit, dirty)?;
-                                    // trigger (cli, app, ci); environment?; heal mode (off, propose, auto) (D37)
-  let startedAt: Date; let status: Status; let finishedAt: Date?     // running, completed, error, cancelled
-}                                   // its results are recorded through RunRepository as flows finish
+`Sources/Execution/`. A `Run` is one execution of a flow selection against one build, in a session whose folder holds
+its events and evidence. Its `Setup` pins it (D37): platform, device, OS, locale, build fingerprint, revision, trigger,
+environment and heal mode. The device name is the simulator's own, so on one a run created it reads
+"Crampet iPhone 17 (iOS 27.0)", not the model (owner's choice, #199).
 
-struct RunResult {                  // one flow's run (Execution); Engine adds the run, build and flow snapshot (D23)
-  let flowID: FlowID
-  let status: Status                // passed; failed (the app isn't as a step expects); error (the run couldn't go on)
-  let duration: Duration
-  let steps: [StepResult]           // nested runFlow steps too, by StepPath ("s1/s3")
-  let divergence: Divergence?
-}
-
-struct StepResult {
-  let path: StepPath; let flowID: FlowID
-  let status: Status                // passed, failed, skipped (an optional step whose element didn't show)
-  let duration: Duration
-  let warnings: [Warning]           // selectorDrift(fallback:), noEffect, interruption(alert, pressed:)
-  let error: CrampetError?
-  let snapshot: Snapshot?           // every step (D26), secrets redacted (Snapshot.redactingSecrets); nil for a runFlow step
-  let screenshot: Data?             // with `evidence: { screenshots: every-step }` (D26)
-}
-
-struct Divergence {                 // where a run stopped, for triage and healing
-  let path: StepPath; let flowID: FlowID
-  let intent: String                // the step's, or the flow's for its preconditions
-  let error: CrampetError
-  let snapshot: Snapshot?; let screenshot: Data?   // Persistence stores them as artifacts
-  let appState: AppState?
-  let crash: CrashReport?           // when the app wasn't running and a report was written
-}
-
-struct SelectorMatcher {            // Flows.ElementSelector × Device.Snapshot → ElementNode; ranking, relational keys, ambiguity
-  enum Match { case one(ElementNode), none, ambiguous([ElementNode]) }   // a result, not an error: the runner polls (D14)
-  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> Match
-  func match(_ target: Step.Target, in snapshot: Snapshot) throws -> (match: Match, source: Source)  // .selector | .fallback(i): drift
-}
-struct Runner {                     // deterministic: no LLM. DeviceSession + SelectorMatcher + DeviceLifecycle
-  init(app: AppUnderTest, device: DeviceID, lifecycle: some DeviceLifecycle, flows: some FlowSource,
-       configuration: Configuration)   // default timeout, interruptions, screenshots
-  func run(_ flow: Flow, on session: DeviceSession, variables: Variables, events: (RunEvent) -> Void)
-    async throws -> RunResult       // Engine builds the session (and its settle/poll tuning); healing reuses it
-}
-struct RecordedResult {             // a RunResult as history keeps it: no evidence (that's in the D30 files)
-  let runID: RunID; let flowID: FlowID
-  let version: FlowSnapshotID       // the canonical text that ran (D23)
-  let calledVersions: [FlowID: FlowSnapshotID]   // and of every flow it called (D37)
-  let status: RunResult.Status; let duration: Duration; let finishedAt: Date
-  let stoppedAt: StepPath?; let error: CrampetError?
-  let steps: [RecordedStep]         // path, flowID, status, duration, warnings, error
-}
-
-protocol RunRepository: Sendable {  // Persistence: crampet.sqlite, a rebuildable index (D37); only Engine writes
-  func insert(_ run: Run) async throws
-  func append(_ result: RunResult, flows: [FlowID: String], finishedAt: Date, to run: RunID)  // canonical text of
-    async throws -> RecordedResult                                                          // every flow that ran
-  func finish(_ run: RunID, status: Run.Status, at date: Date) async throws
-  func run(_ id: RunID) async throws -> Run?
-  func results(in run: RunID) async throws -> [RecordedResult]
-  func runs(in project: ProjectID, limit: Int) async throws -> [Run]                     // newest first
-  func history(of flow: FlowID, in project: ProjectID, status: RunResult.Status?, limit: Int)
-    async throws -> [RecordedResult]                                                     // last green: .passed, 1
-  func flowText(_ snapshot: FlowSnapshotID) async throws -> String?
-}
-```
+- **Results.** A `RunResult` is one flow's run: `passed`; `failed` (the app isn't as a step expects); `error` (the run
+  couldn't go on). Its steps include nested `runFlow` steps by `StepPath` (`s1/s3`); a step is `skipped` when it was
+  optional and its element didn't show. Every step keeps its snapshot, secrets redacted, and a screenshot with
+  `evidence: { screenshots: every-step }` (D26). A `Divergence` is where a run stopped, for triage and healing.
+- **History.** `RecordedResult` is a result as history keeps it: no evidence (that's in the D30 files), plus the
+  canonical text of the flow that ran and of every flow it called (D23, D37). `RunRepository` is the port, over
+  `crampet.sqlite`, a rebuildable index (D37); only Engine writes.
+- **Matching.** `SelectorMatcher` is `ElementSelector` × `Snapshot` → `ElementNode` (boundary 9). A miss or an
+  ambiguity is a result, not an error: the runner polls (D14). A step matched through a fallback is drift, reported as
+  a warning.
+- **Runner.** Deterministic, no LLM (boundary 4). Engine builds its `DeviceSession`; healing reuses it.
 
 ## Authoring
 
-```swift
-struct Plan {                       // invariants checked by init: ≥1 intent, no blanks, no duplicates but intents
-  let intents: [String]; let reusedFlows: [FlowID]; let vars: [String]; let secrets: [String]
-  let openQuestions: [Question]     // Question { text; answer? }: answered in plan review
-  var unansweredQuestions: [Question]                // approval waits until it's empty
-}
+`Sources/Authoring/`. The `Plan` is what the Planner proposes and the human edits and approves; `Plan.swift` holds its
+invariants, and approval waits until every open question is answered (D52). `AuthoringSession` is a value type Engine
+holds, with pure transitions (D50, below). It keeps the project's flows at the start, which are what a plan may reuse,
+and doesn't hold the trace: AgentTools records it in the session folder.
 
-struct AuthoringSession {           // state machine below (D50); value type, Engine holds it
-  let id: SessionID; let projectID: ProjectID; let intent: String
-  let flows: Set<FlowID>            // the project's flows at the start: what a plan may reuse
-  let maxSynthesisAttempts: Int     // default 3
-  private(set) var state: State; plan: Plan?; question: String?; report: ExplorationReport?
-  private(set) var draft: Flow?; synthesisAttempts: Int; error: CrampetError?; savedFlow: FlowID?
-  static func start(id:projectID:intent:flows:maxSynthesisAttempts:) throws -> (session: Self, events: [AuthoringEvent])
-  mutating func handle(_ input: Input) throws -> [AuthoringEvent]   // pure; throws INVALID_ARGS, changes nothing
-}                                   // the InteractionTrace isn't held: AgentTools records it in the session folder
+The agent ports, implemented by `Agents`: `Planner`, `Explorer` (one agent conversation per session, resumed turn by
+turn; a turn ends with `finish` or `ask_user`) and `SynthesisReviewer` (planned with #30).
 
-struct Synthesizer {                // not written yet (#32). Deterministic, no LLM: trace → flow draft (see 06-agents §1)
-  func synthesize(_ trace: InteractionTrace, plan: Plan) throws -> Flow
-}
-
-// Ports, implemented by Agents
-protocol Planner { func plan(_ request: PlanRequest) async throws -> Plan }   // intent, flows, vars and secrets names, revision: (plan, feedback)?
-protocol Explorer {                 // one agent conversation per session, resumed turn by turn
-  func explore(_ turn: ExplorationTurn, in session: SessionID) async throws -> ExplorationOutcome
-}
-enum ExplorationTurn { case start(Plan), answer(String), feedback(String) }
-enum ExplorationOutcome { case finished(ExplorationReport), asked(question: String) }  // finish / ask_user
-struct ExplorationReport { let summary: String; let proposedAssertions: [String] }
-protocol SynthesisReviewer { func review(_ draft: Flow, trace: InteractionTrace) async throws -> FlowPatch }  // with #30
-```
+**Planned (#32): the synthesizer.** Deterministic, no LLM: it turns the trace and the plan into a flow draft
+([06-agents §1](06-agents.md#1-roles)).
 
 ## Healing
 
-```swift
-enum TriageClass { case drift, regression, flaky, environment, unknown }
-
-struct HealProposal {               // aggregate
-  let id: ProposalID; let runID: RunID; let flowID: FlowID
-  let baseFlow: String              // canonical text of the flow it patches; superseded when the current one differs (D23)
-  let triage: (class: TriageClass, confidence: Double, rationale: String)
-  let patch: FlowPatch              // addressed by step id; rendered as YAML diff for review
-  let evidence: (before: [ArtifactRef], after: [ArtifactRef], video: ArtifactRef?)
-  let verification: (runs: Int, passed: Int)
-  var status: ProposalStatus        // pending, accepted, rejected, superseded, autoApplied
-  let cost: Cost
-}
-// Invariant (enforced at creation): patch never touches locked or assertion steps, never reduces assertion count.
-
-struct HealPolicy { var mode: HealMode; var autoApply: AutoApplyRules; var verificationRuns: Int; var budget: Budget }  // 07-healing
-struct HealSession { let id: SessionID; let runID: RunID; let flowID: FlowID; var state: State }                         // state machine below
-
-// Ports: Triager, Healer (implemented by Agents); ProposalRepository (implemented by Persistence)
-```
+**Planned (M4).** `Sources/Healing/` is an empty shell; the design is [07-healing](07-healing.md). Triage classes a
+failure as `drift`, `regression`, `flaky`, `environment` or `unknown`. A `HealProposal` (the aggregate) carries its run
+and flow, the canonical text of the flow it patches, the triage with its confidence and rationale, the patch (by step
+id, reviewed as a YAML diff), before/after evidence, the verification runs and its cost; its status is `pending`,
+`accepted`, `rejected`, `superseded` or `autoApplied`. Its invariant is checked when it's created (table above). The
+heal policy is 07's. Ports: `Triager` and `Healer` (Agents), `ProposalRepository` (Persistence).
 
 ## Sessions (application layer)
 
 A session is an `Engine` concept: a long-running, event-logged use case with an id, a state machine and a cost. Each
 kind wraps its context's model: `AuthoringSession` (Authoring), `Run` (Execution), `HealSession` (Healing), and
-code repair (phase 2).
-
-```swift
-enum SessionKind { case authoring, run, heal, codeRepair }
-
-struct Session { let id: SessionID; let kind: SessionKind; let projectID: ProjectID; var state: SessionState; var cost: Cost }  // Engine
-enum SessionState { case queued, building, preparingDevice, executing, completed, error, cancelled, abandoned /* authoring and heal states come with them */ }
-```
+code repair (phase 2). A run session's states are `SessionState` (`Engine/SessionEvent.swift`); authoring and heal
+states join it with their sessions.
 
 ## State machines
 
@@ -483,7 +317,7 @@ stateDiagram-v2
   Error --> [*]
   Cancelled --> [*]
 ```
-Each state is a `SessionState`, logged as a `stateChanged` event ([08 §3](08-interfaces.md#3-engine-public-api-swift-sketch));
+Each state is a `SessionState`, logged as a `stateChanged` event ([08 §3](08-interfaces.md#3-engine-public-api));
 a terminal one ends the run, with the `Run.Status` of the same name. The run itself starts (`runStarted`, its row in
 the index) between `PreparingDevice` and `Executing`, once its setup is known (D51): a session that ends in `Error`
 before that has no run.
@@ -495,6 +329,7 @@ write; a free lock and a log without a terminal entry mean the writer is gone ([
 It is derived on every read and never logged, so the log and the index stay as the dead process left them.
 
 ### Heal session (Healing · `HealSession`)
+Planned (M4); the steps are [07-healing](07-healing.md).
 ```mermaid
 stateDiagram-v2
   [*] --> Reproducing: deterministic checks + rerun

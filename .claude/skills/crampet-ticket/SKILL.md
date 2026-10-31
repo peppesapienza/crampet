@@ -24,7 +24,7 @@ session that started you overrides any step here.
 - Run `git log --oneline origin/main..HEAD`. Commits that aren't yours are in your base and will
   ride along in a PR, so name them in your report.
 - Check the prerequisites the work needs:
-  - Crampet's Claude login, for agent roles and evals.
+  - The user's Claude login (ADR-0017), for agent roles and evals.
   - `fixtures/sample-ios-app/.crampet/env/local.env`, for fixture runs.
   - Computer-use access, for looking at the app.
 

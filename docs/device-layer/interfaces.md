@@ -4,119 +4,34 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 
 ## 1. Interfaces
 
-```swift
-protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future): adb/emulator
-  associatedtype Recording: DeviceRecording    // a screen recording in progress: file + stop()
-  func list() async throws -> [DeviceInfo]
-  func boot(_ spec: DeviceSpec) async throws -> DeviceInfo // creates the model when none matches (D66); pins spec.locale (D29), rebooting when it differs
-  func deleteCreated() async throws -> [DeviceInfo]        // the devices boot created: `crampet doctor --clean`
-  func shutdown(_ id: DeviceID) async throws
-  func prepare(_ id: DeviceID, settings: DeviceSettings) async throws   // appearance, status bar, system prompts (D28)
-  func install(_ artifact: URL, on: DeviceID) async throws
-  func uninstall(_ appID: String, on: DeviceID) async throws
-  func launch(_ appID: String, on: DeviceID, arguments: [String], environment: [String: String]) async throws
-  func terminate(_ appID: String, on: DeviceID) async throws
-  func openURL(_ url: URL, on: DeviceID) async throws
-  func setPermission(_ p: Permission, _ state: Permission.State, appID: String, on: DeviceID) async throws
-  func screenshot(on: DeviceID) async throws -> Data
-  func startVideo(on: DeviceID, to: URL) async throws -> Recording
-  func appLogs(appID: String, on: DeviceID, since: Date) async throws -> [LogLine]
-  func crashReports(appID: String, on: DeviceID, since: Date) async throws -> [CrashReport]
-  func crashReport(appID: String, on: DeviceID, since: Date) async throws -> CrashReport?   // waits as long as the platform takes to write one (iOS: 8 s)
-  // later: capabilities, push, location
-}
+The ports and types live in `Sources/Device`, whose doc comments are the reference:
+- `DeviceLifecycle` (`Lifecycle/DeviceLifecycle.swift`) controls a device outside the app's UI: find, boot, prepare,
+  install, launch, permissions, and the evidence a run collects. iOS: `SimctlLifecycle`.
+- `UIDriver` (`Interaction/UIDriver.swift`) acts inside the app: snapshots, element actions (§1.1), raw swipes,
+  alerts, buttons, the keyboard and screen frames (§1.3). iOS: `XCUITestUIDriver`, over CrampetDriver's HTTP API.
+- `DriverLauncher` (`Interaction/DriverLauncher.swift`) builds the platform's driver and starts it on a device, which
+  is how a run gets its `UIDriver` (#13). iOS: `XCUITestDriverLauncher`.
+- `DeviceSession` (`Session/DeviceSession.swift`) is what the rest of Crampet uses: session refs, identity queries,
+  actions with an effect check, waits. `ScreenFrames` (`Session/ScreenFrames.swift`) feeds the live mirror (§1.3).
+- `SelectorMatcher` is in `Execution`, not `Device`, because selectors are a Flows concept. The `Runner` composes it
+  with the session: `waitFor` waits until the selector matches one element, `scrollUntilVisible` scrolls and matches,
+  bounded by `maxScrolls`.
 
-protocol UIDriver: Sendable {                  // iOS: XCUITestUIDriver (CrampetDriver over HTTP) · Android (future)
-  func health() async throws -> UIDriverHealth             // driverVersion, osVersion, deviceName, uptime
-  func appState(of appID: String) async throws -> AppState // notRunning | background | foreground | unknown
-  func activate(_ appID: String) async throws -> AppState  // to the foreground (launches it if not running)
-  /// The app's screen, normalised by the adapter; refs are only unique within it (DeviceSession renumbers them).
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot
-  /// Re-resolves the target by identity *at action time* and acts on the element itself (see §1.1).
-  func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration) async throws
-    -> ActionOutcome
-  func swipe(from start: Point, to end: Point, duration: Duration) async throws   // raw gestures only
-  /// Alert-style prompts: system ones (permissions) first, then the app's alerts and sheets.
-  func alert(in appID: String, timeout: Duration) async throws -> DeviceAlert?         // nil: none showed in time
-  func handleAlert(_ action: DeviceAlert.Action, in appID: String, timeout: Duration) async throws -> DeviceAlert
-  func pressButton(_ button: DeviceButton) async throws    // home · back (Android; UNSUPPORTED on iOS)
-  func hideKeyboard(in appID: String) async throws
-  func screenFrame(scale: Double) async throws -> DeviceFrame   // one JPEG of the screen, for ScreenFrames (§1.3); default: UNSUPPORTED
-}
-// XCUITestUIDriver: every method verified on a simulator by UIDriverE2ETests (CRAMPET_E2E=1), 2026-10-05.
-// Not on the port: screenshots (DeviceLifecycle's), and animations: the app under test turns them off with a
-// launch argument (`-crampetDisableAnimations`; D4), since XCTest has no public API to do it from outside the app.
+Choosing and booting a device:
+- **Selection.** A `DeviceSpec` with an id takes that device exactly. Otherwise it takes the available devices of its
+  model (and OS version, if given), preferring one already booted, then the newest OS, then the smallest id, so the
+  choice is stable. A project's pin (D49) is chosen differently: the model's, or the newest iPhone's, newest OS,
+  ignoring what's booted.
+- **OS versions** match on the components they name: `27.1` satisfies `27`; `27` and `27.0.1` satisfy `27.0`; `27.1`
+  doesn't.
+- **Booting** creates a device of the model when none matches (D66) and pins the spec's locale (D29), rebooting when
+  that changes it. The devices it created are what `crampet doctor --clean` deletes.
+- A crash report appears a few seconds after the crash, so the lifecycle waits for it as long as the platform takes
+  (iOS: 8 s) rather than reading too early.
 
-/// How a run gets its `UIDriver`: builds the platform's driver, starts it on a device (#13).
-protocol DriverLauncher: Sendable {                      // iOS: XCUITestDriverLauncher (DriverBuild, then DriverProcess)
-  func build() async throws -> URL                         // unless up to date; what `start` launches
-  func start(_ driver: URL, on: DeviceID, log: URL, redacting: SecretRedaction) async throws -> any LaunchedDriver
-                                                           // returns once it answers; the log hides the secrets XCTest echoes
-}
-protocol LaunchedDriver: Sendable {
-  var ui: any UIDriver { get }
-  func hasExited() async -> Bool                           // without being asked to
-  func stop() async                                        // and the processes it started, escalating to SIGKILL
-}
-
-struct Alert { let title: String?; let message: String?; let buttons: [String]   // untrusted screen text
-  enum Action { case accept, dismiss, tapButton(String) } }  // well-known label (Allow/OK…, Don't Allow/Cancel…),
-                                                            // else last/first button; ALERT_NOT_FOUND when none
-enum DeviceButton { case home, back }
-
-/// What the rest of Crampet uses: refs, identity queries, actions with an effect check. Built in S5.
-actor DeviceSession {                                     // init(appID:driver: some UIDriver, …), stored as any UIDriver
-  struct ActionReport { let outcome: ActionOutcome?; let changed: Bool; let snapshot: Snapshot }
-  var latest: Snapshot? { get }                            // the screen refs resolve against
-  func observe() async throws -> Snapshot                  // new snapshot, session refs; becomes `latest`
-  func tap(_ ref: ElementRef) async throws -> ActionReport // ref → node → ElementQuery → driver.act → settle
-  func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport   // typeText, replace: true
-  func hideKeyboard() async throws -> ActionReport
-  func element(_ ref: ElementRef) throws -> ElementNode    // stale ref → INVALID_ARGS; system surface → UNSUPPORTED
-  func waitUntil(timeout: Duration, _ condition: (Snapshot) throws -> Bool) async throws -> WaitReport   // held + last screen, which becomes `latest`
-  func appState() async throws -> AppState
-  func waitUntilForeground(timeout: Duration) async throws  // after a launch; polls as waitUntil does; APP_NOT_RUNNING
-  func scroll(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws -> ActionReport  // one swipe, then settle; changed == false: at the end
-  func swipe(_ direction: ScrollDirection, in container: ElementRef? = nil) async throws -> ActionReport  // the finger's way, through the middle of the container, else of the screen
-  func back() async throws -> ActionReport   // taps the `goesBack` button, else presses hardware back (UNSUPPORTED on iOS)
-  func fingerprint(of ref: ElementRef) throws -> ElementFingerprint   // latest screen, system surfaces too (§1.2)
-  // later: observe(scope:)
-}
-
-/// The live mirror's source (D62, §1.3): an AsyncSequence over any UIDriver, polling `screenFrame`.
-struct ScreenFrames: AsyncSequence, Sendable {             // Element == DeviceFrame
-  init(of driver: some UIDriver, rate: Double = 8, scale: Double = 0.5) throws   // INVALID_ARGS out of range
-  init(rate: Double = 8, scale: Double = 0.5, device: @Sendable () async throws -> (any UIDriver)?) throws
-                                                           // a driver that isn't up yet; nil ends the stream (see §1.3)
-}
-struct DeviceFrame: Sendable, Hashable { let jpeg: Data; let size: Size; let capturedAt: Date }   // size in pixels
-
-/// Execution context (not Device): selectors are a Flows concept.
-struct SelectorMatcher {
-  func match(_ selector: ElementSelector, in snapshot: Snapshot) throws -> Match   // .one(node) | .none | .ambiguous(nodes)
-  func match(_ target: Step.Target, in snapshot: Snapshot) throws -> (match: Match, source: Source)   // selector, then fallbacks
-}
-// The Runner composes them: waitFor = session.waitUntil { matcher.match(selector, in: $0) is .one };
-// scrollUntilVisible = scroll + match, bounded by maxScrolls.
-
-/// Identity of one element: exact-match attributes only. No relational logic; that stays on the host.
-/// Needs at least one of identifier/label/text; nativeType and index only narrow (never the whole query).
-/// `nativeType` is echoed from `ElementNode.nativeType`, never derived from `Role` (several raw types share a role).
-struct ElementQuery { var nativeType: String?; var identifier: String?; var label: String?; var text: String?; var index: Int? }
-
-enum ElementTarget {
-  case element(ElementQuery, expectedFrame: Rect?)         // normal case
-  case point(Point)                                        // only for explicit `point` selectors (grade F)
-}
-
-enum ElementAction { case tap, doubleTap, longPress(Duration), typeText(String, replace: Bool), clear, scrollIntoView }
-
-struct ActionOutcome {
-  let method: Method                 // .element (XCUIElement API) | .coordinateAtResolvedFrame (fallback) | .point
-  let resolvedFrame: Rect?
-  let matches: Int                   // must be 1 (or index given)
-}
-```
+Not on the ports: animations. The app under test turns them off with a launch argument (`-crampetDisableAnimations`,
+D4), since XCTest has no public API to do it from outside the app. A driver whose platform can't do something (a
+hardware back button on iOS, screen frames in a fake) answers `UNSUPPORTED`.
 
 Design rules:
 - **The host decides *which* element; the driver re-finds it and acts on it in a single request.**
@@ -196,16 +111,9 @@ keeps one for the target of every tool call, and synthesis picks selectors from 
 does the same against the latest screen, with `element(_:)`'s stale-ref errors; it also accepts system surfaces,
 because describing an element isn't acting on it.
 
-```swift
-struct ElementFingerprint: Codable, Hashable {
-  let role: Role
-  let identifier: String?; let label: String?; let text: String?; let value: String?
-  let frame: Rect                    // points, exactly as captured
-  let isSystem: Bool                 // on an alert, prompt or keyboard drawn by the system
-  let ancestry: [Ancestor]           // nearest first, below the application (or up to a system surface's root)
-  struct Ancestor { let role: Role; let identifier: String?; let label: String?; let text: String? }
-}
-```
+The type is `ElementFingerprint` (`Sources/Device/Elements/ElementFingerprint.swift`): the element's role, identity
+strings, frame in points as captured, whether it's on a system surface, and its ancestry, nearest first.
+
 
 What's in it and why (D33):
 - **The same element on an unchanged screen gives an equal fingerprint.** It holds only what describes the element on
@@ -232,9 +140,9 @@ What's in it and why (D33):
 ### 1.3 Screen frames
 
 `ScreenFrames` gives the app's live mirror (D62) a device's screen without the app knowing the driver (boundary 2).
-It is an `AsyncSequence` of `DeviceFrame`s (JPEG, pixel size, capture time) in `Device`, over any `UIDriver`, so the
-rate logic is written once and an Android driver only has to implement `screenFrame(scale:)`. A driver that can't
-answers `UNSUPPORTED`, which is the protocol extension's default, so fakes needn't implement it.
+It is an `AsyncSequence` of JPEG frames in `Device`, over any `UIDriver`, so the rate logic is written once and an
+Android driver only has to implement `screenFrame(scale:)`. A driver that can't answers `UNSUPPORTED`, the protocol
+extension's default, so fakes needn't implement it.
 
 - **Pull to start, drop to stop.** Iterating starts the polling; leaving the loop, cancelling the consuming task or
   dropping the iterator stops it, and nothing is captured before or after. Each iteration is its own stream.
@@ -257,6 +165,4 @@ answers `UNSUPPORTED`, which is the protocol extension's default, so fakes needn
 
 `XCUITestUIDriver.screenFrame(scale:)` is `POST /v1/screen/frame` with the default quality and an `offMain` capture,
 timing out after 5 s. A run session's frames come through `Engine.screenFrames(of:)`
-([08 §3](../08-interfaces.md#3-engine-public-api-swift-sketch)). Tests: `ScreenFramesTests` (rate, two in flight,
-skipping, order, cancellation, a gone driver) over a fake `UIDriver`, and `ScreenFramesE2ETests` and
-`EngineRunE2ETests` on a simulator.
+([08 §3](../08-interfaces.md#3-engine-public-api)).

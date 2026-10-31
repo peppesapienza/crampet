@@ -6,7 +6,8 @@ extension ClaudeCodeCLI {
   /// authenticates. The same for every turn.
   public struct Configuration: Hashable, Sendable {
     public enum Authentication: Hashable, Sendable {
-      /// An Anthropic API key, under `--bare`. What Crampet ships with (ADR-0007).
+      /// An Anthropic API key, under `--bare`: from the agent variables or the Keychain, which come
+      /// before the login (ADR-0017).
       case apiKey(String)
       /// Claude Code's standard variables for Bedrock or Vertex (`CLAUDE_CODE_USE_BEDROCK`, the
       /// cloud's region and credentials, …), under `--bare`.

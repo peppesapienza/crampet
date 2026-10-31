@@ -79,7 +79,7 @@ Delivered so far:
 - `crampet doctor`: `Engine.doctor()` checks Xcode, simulators, the driver build, `claude` and the agents' sign-in
   (2026-10-15; #15).
 - Repo hygiene: the macOS CI workflow (started by hand since 2026-10-15: the runner's credits ran out), conventional
-  commits checked by a hook and in CI (2026-10-14/15; #1, #81, #82).
+  commits checked by a hook and by a CI workflow (2026-10-14/15; #1, #81; making it a required check is #82).
 - `BuildStrategy` and `XcodeBuildStrategy` (2026-10-15; D47, D48; #8, #111): the app under test built with Xcode's
   incremental build, no cache of ours.
 - The `Engine` façade and `EngineConfiguration` (2026-10-15; D44–D46; #12).
@@ -90,8 +90,10 @@ Delivered so far:
   (2026-10-18; D55, closing O1; #14). Amended 2026-10-19: installs ship the built driver, not its sources; the
   lookup finds it, `doctor` checks its Xcode and `scripts/build-driver-products.sh` builds it (#138). Shipping it is
   M5 with the packaging (#58, #59), after the cross-Xcode run (#145).
+- `crampet run` over `Engine.startRun` (2026-10-19; #18).
 
-Still to do: `crampet run` (#18) and the exit check (#21).
+Still to do: the exit check (#21), the required commit checks (#82) and creating the simulator a project needs
+when none exists (#199).
 
 ## M2 — Authoring (engine + CLI)
 
@@ -106,6 +108,7 @@ Started 2026-10-17. Delivered so far:
 - The authoring session's state machine and the plan's review (D50, D52; #31), with the `Planner` and `Explorer` ports.
 - The Planner role (#28): `PlannerAgent` over `AgentBackend`, one structured call with no tools. Run for real on five
   fixture intents it gave usable plans, reusing `auth.sign-in` where it fits.
+- `AgentTools`' navigation and interaction tools (#23) and `fill_secret` (#24) (2026-10-28).
 
 ## M3 — Mac app v1
 
@@ -113,7 +116,17 @@ The SwiftUI app over the `Engine`: Projects, Overview, Author, Flows, Runs, Sett
 session replay ([09-macos-app](09-macos-app.md), D56–D62).
 
 App-0 (#39, done 2026-10-20) laid the ground: the UI package (now `packages/ui`, `CrampetUI`), the design system, the shell, and the
-seam that replays session logs into view state. The screens follow (#40–#44).
+seam that replays session logs into view state. Delivered since:
+- Projects, the init wizard and the doctor panel (2026-10-23; #40); Flows (2026-10-26; #42).
+- `ScreenFrames` for a session's live frames (2026-10-24; D62; #142) and the live device mirror (2026-10-29; #143).
+- A checkout's past sessions, followed live or replayed (2026-10-27; #150), and orphaned sessions told from live
+  ones (2026-10-29; ADR-0016; #186).
+- The Evidence tab on a session's page (2026-10-30; #193).
+- Agent sign-in with `~/.claude` by default, variables and an agent and model per role (2026-10-31; ADR-0017;
+  #197), which superseded the Settings screen of #44.
+
+Open: Author (#41), Runs (#43, mostly built), the checkout switcher (#132), session video and replay (#135, #136)
+and the exit check (#45).
 
 **Exit:** author and run a flow on a real (non-fixture) iOS project end-to-end from the app.
 

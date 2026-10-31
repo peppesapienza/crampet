@@ -1,5 +1,5 @@
 # 0007 — Agents run on Claude Code headless (API key) with Crampet MCP tools
-Status: Accepted · Date: 2026-09-26 · Authentication amended by [0012](0012-claude-login-in-crampets-config-dir.md)
+Status: Accepted · Date: 2026-09-26 · Authentication amended by [0012](0012-claude-login-in-crampets-config-dir.md) and [0017](0017-own-claude-login-by-default.md)
 
 ## Context
 There's no official Anthropic SDK for Swift. Anthropic's docs recommend driving the Claude Code agent loop from
@@ -8,8 +8,8 @@ capture, secret indirection and guards. The phase-2 code agent needs repository 
 
 ## Decision
 - `AgentBackend` protocol, v1 implementation `ClaudeCodeCLI`: spawn
-  `claude --bare -p … --output-format stream-json` (or `json --json-schema` for structured roles), with `--resume`
-  for multi-turn.
+  `claude --bare -p … --output-format stream-json` on every turn (with `--json-schema` for structured roles), with
+  `--resume` for multi-turn.
 - Device tools are served by `AgentTools` (module `CrampetAgentTools`) (in-process streamable HTTP on 127.0.0.1 with a per-session token), passed
   via `--mcp-config`. Device roles allow only `mcp__crampet__*` and run with `--permission-mode dontAsk` in an empty scratch cwd.
 - The Code surgeon (phase 2) allows Claude Code's Read/Grep/Glob, then Edit, inside a **git worktree** of the app repo.

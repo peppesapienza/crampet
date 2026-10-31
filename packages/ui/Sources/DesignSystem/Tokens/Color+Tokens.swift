@@ -1,8 +1,8 @@
 import SwiftUI
 
-// Each token is an asset-catalog color with a designed dark and light value (D57); the values and
-// what each is for are in docs/09-macos-app.md (Design system). As `ShapeStyle` members, call
-// sites read like the system's own styles: `.background(.surface)`, `.foregroundStyle(.inkMuted)`.
+// Each token is an asset-catalog color with a designed dark and light value (D57), in
+// Colors.xcassets. As `ShapeStyle` members, call sites read like the system's own styles:
+// `.background(.surface)`, `.foregroundStyle(.inkMuted)`.
 extension ShapeStyle where Self == Color {
   public static var canvas: Color { Color("canvas", bundle: .module) }
   /// The sidebar, the inspector and side panels: the system's chrome painted flat (D56).

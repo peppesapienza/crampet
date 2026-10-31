@@ -132,7 +132,7 @@ final class FlowExecution {
 
 extension CrampetError.Code {
   /// The driver refused to act because the screen changed after the element was found
-  /// (docs/05-device-layer.md §1.1, step 4): finding it again may succeed.
+  /// (docs/device-layer/interfaces.md §1.1, step 4): finding it again may succeed.
   var isRefusal: Bool {
     [.targetNotFound, .targetAmbiguous, .targetMoved, .targetNotHittable].contains(self)
   }

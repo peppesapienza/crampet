@@ -7,6 +7,8 @@ neutrality later would touch the runner, synthesis, healing and the flow format.
 
 ## Decision
 - `DevicePort` = `DeviceLifecycle` (simctl / adb) + `UIDriver` (driver HTTP API), with `DeviceCapabilities` flags.
+  As built, there is no `DevicePort` type: the ports are `DeviceLifecycle`, `UIDriver` and `DriverLauncher`, used
+  through `DeviceSession`; capability flags wait for Android (D19).
 - One normalised `ElementNode` model (role, identifier, label, text, value, placeholder, frame, traits) with documented
   mappings for iOS and Android.
 - The driver HTTP API (`/v1`) is platform-neutral. A future Kotlin instrumentation driver implements it, so the host client is reused.

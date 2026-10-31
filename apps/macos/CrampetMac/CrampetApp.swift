@@ -42,7 +42,8 @@ struct CrampetApp: App {
     }
 
     #if DEBUG
-      // Opened by Debug > Open Session Log... until the Runs screen lists sessions (#43).
+      // Opened by Debug > Open Session Log...: replays a session folder Engine doesn't list (a
+      // copied log, a fixture, one run with --artifacts-dir).
       WindowGroup("Recorded Session", id: RecordedSessionView.windowID, for: URL.self) {
         $location in
         if let location {

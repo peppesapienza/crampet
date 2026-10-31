@@ -3,7 +3,7 @@ import CrampetWorkspace
 import SwiftUI
 
 /// A recorded session's run, replayed from its event log into `RunViewState`: the Debug menu's
-/// Open Session Log… (#39). The Runs screen (#43) takes over its rendering.
+/// Open Session Log… (#39), kept for a log Engine doesn't list; listed sessions open in the window.
 public struct RecordedSessionView: View {
   public static let windowID = "recorded-session"
 

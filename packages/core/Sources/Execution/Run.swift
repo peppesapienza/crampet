@@ -45,7 +45,8 @@ public struct Run: Sendable, Hashable, Codable {
   /// ("the last green build", docs/07-healing.md).
   public struct Setup: Sendable, Hashable, Codable {
     public let platform: Platform
-    /// The device's model, e.g. `iPhone 17`; not its id, which means nothing on another machine.
+    /// The simulator's own name, e.g. `iPhone 17` or `Crampet iPhone 17 (iOS 27.0)` for one a run
+    /// created; not its id, which means nothing on another machine.
     public let deviceName: String
     public let osName: String
     public let osVersion: OSVersion

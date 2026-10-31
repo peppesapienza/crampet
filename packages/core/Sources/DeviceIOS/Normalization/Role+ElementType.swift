@@ -3,7 +3,7 @@ import CrampetDriver
 import CrampetPrimitives
 
 extension Role {
-  /// The role of an `XCUIElement.ElementType` (docs/05-device-layer.md §4). Context-dependent
+  /// The role of an `XCUIElement.ElementType` (docs/device-layer/snapshot-normalisation.md). Context-dependent
   /// roles (a button in a tab bar is a `tab`) are set by `Snapshot(_:generation:appID:takenAt:)`.
   init(_ elementType: ElementType) {
     self = Self.byElementType[elementType] ?? .unknown
