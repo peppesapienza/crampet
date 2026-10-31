@@ -223,7 +223,10 @@ private struct LoginDirectorySection: View {
       DirectoryChoice(isSelected: directory == nil) {
         run { await model.setConfigDirectory(nil) }
       } title: {
-        Text("My Claude Code login ") + Text("~/.claude").foregroundStyle(.inkSubtle)
+        HStack {
+          Text("My Claude Code login")
+          Text("~/.claude").foregroundStyle(.inkSubtle)
+        }
       } detail: {
         Text(
           """
