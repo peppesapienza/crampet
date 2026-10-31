@@ -12,8 +12,9 @@ public enum Route: Hashable, Codable, Sendable {
   /// One of the sidebar's live or recent sessions.
   case session(SessionID)
 
-  /// The sidebar's places, in order, above its sessions.
-  public static let places: [Route] = [
-    .overview, .flows, .runs, .healInbox, .environments, .agents,
-  ]
+  /// The sidebar's places, in order, above its settings.
+  public static let places: [Route] = [.overview, .flows, .runs, .healInbox, .environments]
+
+  /// The sidebar's Settings section, above its sessions, as the prototype draws it.
+  public static let settings: [Route] = [.agents]
 }

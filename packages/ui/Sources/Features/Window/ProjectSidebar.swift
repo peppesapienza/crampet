@@ -36,6 +36,26 @@ struct ProjectSidebar: View {
             }
             .buttonStyle(SidebarRowStyle(isSelected: model.route == place))
           }
+          SidebarSectionLabel("Settings")
+          Button {
+            model.route = .agents
+            model.agentPage = nil
+          } label: {
+            Label(Route.agents.title, systemImage: Route.agents.systemImage)
+          }
+          .buttonStyle(
+            SidebarRowStyle(isSelected: model.route == .agents && model.agentPage == nil))
+          // Each agent program under Agents, opening its page there.
+          ForEach(ProjectWindowModel.AgentPage.allCases, id: \.self) { page in
+            Button {
+              model.route = .agents
+              model.agentPage = page
+            } label: {
+              AgentRow(title: page.title, state: model.agents.state)
+            }
+            .buttonStyle(
+              SidebarRowStyle(isSelected: model.route == .agents && model.agentPage == page))
+          }
           HStack {
             SidebarSectionLabel("Sessions")
             Spacer()
@@ -84,14 +104,15 @@ struct ProjectSidebar: View {
       .focusable()
       .focusEffectDisabled()
       .onMoveCommand { direction in
-        guard let index = Route.places.firstIndex(of: model.route) else { return }
+        let rows = Route.places + Route.settings
+        guard let index = rows.firstIndex(of: model.route) else { return }
         let next =
           switch direction {
           case .up: index - 1
           case .down: index + 1
           default: index
           }
-        if Route.places.indices.contains(next) { model.route = Route.places[next] }
+        if rows.indices.contains(next) { model.route = rows[next] }
       }
       if let project = model.project {
         SidebarFooter(device: project.config.device.ios)
@@ -100,6 +121,8 @@ struct ProjectSidebar: View {
     .background(.sidebar)
     // The window opens the list; coming back to it is when a run from the CLI may have started.
     .task(id: scenePhase) { if scenePhase == .active { await model.sessions.refresh() } }
+    // For the agent rows' dots; the Agents screen and "Check Again" read it again.
+    .task { if model.agents.state == nil { await model.agents.refresh() } }
   }
 
   /// A place's count, as the prototype shows it: the flows, the environments; none while unknown
@@ -112,6 +135,33 @@ struct ProjectSidebar: View {
       default: nil
       }
     return count == 0 ? nil : count
+  }
+}
+
+/// An agent program under Agents, indented as the prototype's: a dot once it can sign in, and
+/// "default" for the one roles run on unless they name another (Claude Code until #198).
+private struct AgentRow: View {
+  let title: LocalizedStringKey
+  let state: AgentSignIn?
+
+  var body: some View {
+    HStack(spacing: Space.sm + Stroke.hairline) {
+      StatusDot(isReady ? .pass : .neutral)
+        .frame(width: Space.lg)
+      Text(title)
+      Spacer(minLength: Space.sm)
+      Text("default")
+        .font(.caption)
+        .foregroundStyle(.inkSubtle)
+    }
+    .font(.callout)
+    .padding(.leading, Space.lg)
+    .accessibilityElement(children: .combine)
+    .accessibilityValue(isReady ? "Signed in" : "Not signed in")
+  }
+
+  private var isReady: Bool {
+    state.map { $0.credential != .missing } ?? false
   }
 }
 

@@ -30,7 +30,7 @@ struct ClaudeCodeView: View {
       .padding(Space.xl)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    // The Agents screen read it as it opened; "Check Again" reads it all again.
+    // The sidebar or the Agents screen read it first; "Check Again" reads it all again.
     .task { if model.state == nil { await model.refresh() } }
     .onDisappear { model.discardDraft() }
     .alert(

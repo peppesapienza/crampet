@@ -60,7 +60,7 @@ only the composition root and Workspace's conformances name `Engine`.
 - **`Settings`**: appearance (Light / Dark / System, dark by default: D57, applied as `NSApp.appearance`, since
   `.preferredColorScheme(nil)` doesn't put back a window it forced), later the default device and budgets. How agents
   sign in moved to each window's Agents screen (#197), next to the roles that use them.
-- **Agents** (a place in every project window, #197, [ADR-0017](adr/0017-own-claude-login-by-default.md)): the
+- **Agents** (under Settings in every project window's sidebar, each agent program a row below it, #197, [ADR-0017](adr/0017-own-claude-login-by-default.md)): the
   agent programs (Claude Code; Codex with #198) and, per role, its agent and model, saved to `crampet.yaml`
   (`Engine.setAgent`, shared with the team and CI). Claude Code's page shows the sign-in order (agent variables, the
   Keychain's API key, the Claude account with its email and plan, the one in use marked), the login's directory
@@ -71,7 +71,8 @@ only the composition root and Workspace's conformances name `Engine`.
 - **Commands:** Run ⌘R, Run again ⇧⌘R, New flow ⌘N, Command palette ⌘K, Inspector ⌥⌘I, Cancel session ⌘. ; the
   palette lists the same commands plus flows and checkouts. Later: a `MenuBarExtra` with live runs and proposals.
 - **In a window:** a two-column `NavigationSplitView`. The sidebar lists the project's places (Overview, Flows, Runs,
-  Heal inbox, Environments) above its live sessions, each with a status dot (as Conductor lists workspaces). The
+  Heal inbox, Environments), then a Settings section (Agents, and each agent program with a dot once it can sign in),
+  above its live sessions, each with a status dot (as Conductor lists workspaces). The
   detail has its own `NavigationStack` (Flows → flow → step). The `.inspector` holds context: the live device, a
   step's evidence, a session's cost. The selection is a `Route` on the window's model, restored with
   `@SceneStorage`.

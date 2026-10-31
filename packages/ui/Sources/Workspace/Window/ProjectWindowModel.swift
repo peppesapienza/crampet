@@ -25,7 +25,7 @@ public final class ProjectWindowModel {
   }
 
   /// An agent program's page on the Agents screen: one per program (Codex joins with #198).
-  public enum AgentPage: Hashable, Sendable {
+  public enum AgentPage: Hashable, Sendable, CaseIterable {
     case claudeCode
   }
 
