@@ -49,6 +49,31 @@ public struct AgentTool: Sendable {
     }
   }
 
+  /// The arguments' JSON Schema, as pretty-printed JSON text.
+  public var inputSchemaText: String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    return (try? String(data: encoder.encode(inputSchema), encoding: .utf8)) ?? "{}"
+  }
+
+  /// Calls the tool with `arguments`, a JSON object as text (empty means `{}`), the way an MCP
+  /// client's call does, for hosts that aren't one (`crampet device`).
+  ///
+  /// - Throws: `INVALID_ARGS` when `arguments` isn't a JSON object. Everything else, a tool's
+  ///   refusals included, comes back as the output.
+  public func call(arguments text: String) async throws -> ToolOutput {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return await self([:]) }
+    guard let arguments = try? JSONDecoder().decode(Value.self, from: Data(trimmed.utf8)),
+      let object = arguments.objectValue
+    else {
+      throw CrampetError(
+        code: .invalidArguments, message: "The arguments of `\(name)` aren't a JSON object",
+        hint: #"Write them as {"ref":"e3"}, or leave them out"#)
+    }
+    return await self(object)
+  }
+
   var definition: Tool {
     Tool(name: name, description: description, inputSchema: inputSchema)
   }

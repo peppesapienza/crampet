@@ -134,8 +134,13 @@ extension DeviceSpec {
   /// - Throws: `CONFIG_INVALID` when the config pins no model and the request names no simulator,
   ///   or when its locale or runtime isn't one.
   fileprivate init(running request: RunRequest, config: ProjectConfig.Device) throws {
-    let locale = try request.locale ?? DeviceLocale(config)
-    if let id = request.device {
+    try self.init(simulator: request.device, locale: request.locale, config: config)
+  }
+
+  /// The same for any use case that boots one: `id` if given, else the pinned model.
+  init(simulator id: DeviceID?, locale: DeviceLocale?, config: ProjectConfig.Device) throws {
+    let locale = try locale ?? DeviceLocale(config)
+    if let id {
       self.init(id: id, locale: locale)
     } else if let pinned = try DeviceSpec(iOS: config), let model = pinned.model {
       self.init(model: model, osVersion: pinned.osVersion, locale: locale)
