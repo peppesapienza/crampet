@@ -91,9 +91,13 @@ Delivered so far:
   lookup finds it, `doctor` checks its Xcode and `scripts/build-driver-products.sh` builds it (#138). Shipping it is
   M5 with the packaging (#58, #59), after the cross-Xcode run (#145).
 - `crampet run` over `Engine.startRun` (2026-10-19; #18).
+- Exit check (2026-11-01; #21): `scripts/soak-fixture.sh` ran the fixture's six flows through `crampet run --env local`
+  20 times on a fresh simulator, with the `local` values from `.crampet/env/local.env`: 20/20 green. Per run, with
+  the app and driver built: min 122 s, median 125 s, max 222 s (the first, which booted the simulator). The only
+  failures on the way were load on the Mac (a 60 s `simctl boot` timeout, driver snapshot timeouts), none in the
+  flows. Without `--device-id`, a run reuses any simulator of the pinned model, so two sessions can share one.
 
-Still to do: the exit check (#21), the required commit checks (#82) and creating the simulator a project needs
-when none exists (#199).
+Still to do: the required commit checks (#82), blocked on the repository's plan.
 
 ## M2 — Authoring (engine + CLI)
 
