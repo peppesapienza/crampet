@@ -17,7 +17,7 @@ private let fullConfig = """
       bundleId: com.example.app.staging
   device:
     locale: de_DE
-    ios: { model: iPhone 17 Pro, runtime: "27.0" }
+    ios: { model: iPhone 17 Pro, os: "27.0" }
   environments:
     local: {}
     staging: { vars: [TEST_USER_EMAIL], secrets: [TEST_USER_PASSWORD, CARD_PIN] }
@@ -69,8 +69,9 @@ private let refusals: [(yaml: String, message: String)] = [
   // Strictness (D17)
   (minimalConfig + "timeout: 5", "crampet.yaml:9:1: Unknown key `timeout` in the config"),
   (
-    minimalConfig + "device:\n  ios: { model: iPhone 17, os: \"27\" }",
-    "crampet.yaml:10:28: Unknown key `os` in an iOS device"
+    // `os` replaced `runtime` (#199).
+    minimalConfig + "device:\n  ios: { model: iPhone 17, runtime: \"27\" }",
+    "crampet.yaml:10:28: Unknown key `runtime` in an iOS device"
   ),
   (
     minimalConfig.replacing("scheme: App", with: "scheme: App\n    sdk: iphoneos"),
@@ -173,7 +174,7 @@ struct ProjectConfigTests {
     #expect(config.targets.platforms == [.ios])
 
     #expect(config.device.locale == "de_DE")
-    #expect(config.device.ios == ProjectConfig.IOSDevice(model: "iPhone 17 Pro", runtime: "27.0"))
+    #expect(config.device.ios == ProjectConfig.IOSDevice(model: "iPhone 17 Pro", os: "27.0"))
 
     #expect(config.environments["local"]?.secrets == [])
     #expect(config.environments["staging"]?.vars == ["TEST_USER_EMAIL"])

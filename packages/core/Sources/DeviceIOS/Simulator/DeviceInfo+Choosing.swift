@@ -8,7 +8,7 @@ extension [DeviceInfo] {
   /// mustn't depend on what happens to be running.
   public func newest(model: String? = nil) -> DeviceInfo? {
     filter { device in
-      device.isAvailable && (model.map { device.name == $0 } ?? device.isIPhone)
+      device.isAvailable && (model.map { device.model == $0 } ?? device.isIPhone)
     }
     .min { $0.ranks(before: $1) }
   }
@@ -16,10 +16,17 @@ extension [DeviceInfo] {
   /// The `DEVICE_NOT_FOUND` hint: the available simulators, or how to get one.
   public var availableHint: String {
     let names = Set(filter(\.isAvailable).map { "\($0.name) (\($0.osName) \($0.osVersion))" })
-    guard !names.isEmpty else {
-      return "Install an iOS runtime in Xcode › Settings › Components."
-    }
+    guard !names.isEmpty else { return Self.installHint() }
     return "Available: " + names.sorted().joined(separator: ", ")
+  }
+}
+
+extension [DeviceInfo] {
+  /// How to install the iOS runtime `osVersion` names, or any.
+  static func installHint(_ osVersion: OSVersion? = nil) -> String {
+    let command =
+      "xcodebuild -downloadPlatform iOS" + (osVersion.map { " -buildVersion \($0)" } ?? "")
+    return "Install an iOS runtime in Xcode › Settings › Components, or with `\(command)`."
   }
 }
 
@@ -39,16 +46,16 @@ extension DeviceLifecycle {
 }
 
 extension DeviceInfo {
-  fileprivate var isIPhone: Bool { name.hasPrefix("iPhone") }
+  fileprivate var isIPhone: Bool { model.hasPrefix("iPhone") }
 
   /// Newer OS first, then the newer generation, then the shorter name.
   fileprivate func ranks(before other: DeviceInfo) -> Bool {
     if osVersion != other.osVersion { return osVersion > other.osVersion }
-    return (-generation, name.count, name) < (-other.generation, other.name.count, other.name)
+    return (-generation, model.count, model) < (-other.generation, other.model.count, other.model)
   }
 
   /// The number in `iPhone 17 Pro` or `iPhone 16e`; 0 for a model without one (`iPhone Air`).
   fileprivate var generation: Int {
-    Int(name.dropFirst("iPhone ".count).prefix(while: \.isNumber)) ?? 0
+    Int(model.dropFirst("iPhone ".count).prefix(while: \.isNumber)) ?? 0
   }
 }

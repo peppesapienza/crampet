@@ -26,7 +26,7 @@ enum E2E {
     ProcessInfo.processInfo.environment["CRAMPET_E2E_DEVICE_ID"].map {
       DeviceSpec(id: DeviceID($0))
     }
-    ?? DeviceSpec(name: "iPhone 17")
+    ?? DeviceSpec(model: "iPhone 17")
 
   static let repo = DriverBuild.compiledCheckout
   static let output = repo.appending(path: ".build/e2e", directoryHint: .isDirectory)

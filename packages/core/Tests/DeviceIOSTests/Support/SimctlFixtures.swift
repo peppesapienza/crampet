@@ -5,6 +5,18 @@ enum SimctlFixtures {
 
   static let devices = #"""
     {
+      "devicetypes": [
+        {
+          "name": "iPhone 17",
+          "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+          "productFamily": "iPhone"
+        },
+        {
+          "name": "iPhone 17 Pro",
+          "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+          "productFamily": "iPhone"
+        }
+      ],
       "devices": {
         "com.apple.CoreSimulator.SimRuntime.iOS-27-0": [
           {
@@ -55,6 +67,80 @@ enum SimctlFixtures {
           }
         ]
       }
+    }
+    """#
+
+  /// `simctl list -j runtimes`: iOS 27.0 runs iPhone Air, 17 and 18, iOS 26.5 iPhone Air and 17; the
+  /// watchOS one isn't iOS and the iOS 18.0 one isn't available.
+  static let runtimes = #"""
+    {
+      "runtimes": [
+        {
+          "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+          "version": "26.5",
+          "platform": "iOS",
+          "isAvailable": true,
+          "name": "iOS 26.5",
+          "supportedDeviceTypes": [
+            {
+              "name": "iPhone Air",
+              "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Air",
+              "productFamily": "iPhone"
+            },
+            {
+              "name": "iPhone 17",
+              "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+              "productFamily": "iPhone"
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+          "version": "27.0",
+          "platform": "iOS",
+          "isAvailable": true,
+          "name": "iOS 27.0",
+          "supportedDeviceTypes": [
+            {
+              "name": "iPhone Air",
+              "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Air",
+              "productFamily": "iPhone"
+            },
+            {
+              "name": "iPhone 17",
+              "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+              "productFamily": "iPhone"
+            },
+            {
+              "name": "iPhone 18",
+              "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18",
+              "productFamily": "iPhone"
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-11-0",
+          "version": "11.0",
+          "platform": "watchOS",
+          "isAvailable": true,
+          "name": "watchOS 11.0",
+          "supportedDeviceTypes": []
+        },
+        {
+          "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-18-0",
+          "version": "18.0",
+          "platform": "iOS",
+          "isAvailable": false,
+          "name": "iOS 18.0",
+          "supportedDeviceTypes": [
+            {
+              "name": "iPhone 16",
+              "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16",
+              "productFamily": "iPhone"
+            }
+          ]
+        }
+      ]
     }
     """#
 }

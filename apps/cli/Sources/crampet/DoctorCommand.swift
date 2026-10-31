@@ -13,7 +13,17 @@ struct DoctorCommand: AsyncParsableCommand {
       only matter to `crampet author` and healing, so their failures don't change it either.
       """)
 
+  @Flag(help: "Delete the simulators runs created when a model and OS had none, then check.")
+  var clean = false
+
   func run() async throws {
+    if clean {
+      let deleted = try await Engine().deleteCreatedSimulators()
+      print(
+        deleted.isEmpty
+          ? "No simulators Crampet created.\n"
+          : "Deleted \(deleted.map(\.name).joined(separator: ", ")).\n")
+    }
     print("Checking this Mac; the first run from sources builds CrampetDriver…\n")
     let report = await Engine().doctor().report()
     let width = DoctorReport.Check.Item.allCases.map(\.title.count).max() ?? 0

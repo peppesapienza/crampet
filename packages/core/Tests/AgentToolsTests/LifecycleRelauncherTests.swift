@@ -62,6 +62,7 @@ private final class RecordingLifecycle: DeviceLifecycle {
 
   func list() async throws -> [DeviceInfo] { throw unused() }
   func boot(_ spec: DeviceSpec) async throws -> DeviceInfo { throw unused() }
+  func deleteCreated() async throws -> [DeviceInfo] { throw unused() }
   func shutdown(_ id: DeviceID) async throws { throw unused() }
   func terminate(_ appID: String, on id: DeviceID) async throws { throw unused() }
   func openURL(_ url: URL, on id: DeviceID) async throws { throw unused() }

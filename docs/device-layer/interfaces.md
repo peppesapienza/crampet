@@ -8,7 +8,8 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 protocol DeviceLifecycle: Sendable {           // iOS: simctl · Android (future): adb/emulator
   associatedtype Recording: DeviceRecording    // a screen recording in progress: file + stop()
   func list() async throws -> [DeviceInfo]
-  func boot(_ spec: DeviceSpec) async throws -> DeviceInfo // also pins spec.locale (D29), rebooting when it differs
+  func boot(_ spec: DeviceSpec) async throws -> DeviceInfo // creates the model when none matches (D66); pins spec.locale (D29), rebooting when it differs
+  func deleteCreated() async throws -> [DeviceInfo]        // the devices boot created: `crampet doctor --clean`
   func shutdown(_ id: DeviceID) async throws
   func prepare(_ id: DeviceID, settings: DeviceSettings) async throws   // appearance, status bar, system prompts (D28)
   func install(_ artifact: URL, on: DeviceID) async throws

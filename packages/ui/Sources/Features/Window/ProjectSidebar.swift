@@ -129,7 +129,7 @@ private struct SidebarFooter: View {
           .frame(width: Space.lg)
         VStack(alignment: .leading, spacing: Stroke.hairline) {
           Text(device?.model ?? "No device").foregroundStyle(.inkMuted)
-          Text(device?.runtime.map { "iOS \($0)" } ?? "Newest iOS")
+          Text(device?.os.map { "iOS \($0)" } ?? "Newest iOS")
             .font(.caption)
             .foregroundStyle(.inkSubtle)
         }

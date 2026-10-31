@@ -40,7 +40,7 @@ extension SimctlLifecycle {
     try await shutdown(id)
     let clock = ContinuousClock()
     let deadline = clock.now + .seconds(30)
-    while try await list().first(where: { $0.id == id })?.state != .shutdown {
+    while try await list(models: false).first(where: { $0.id == id })?.state != .shutdown {
       guard clock.now < deadline else {
         throw CrampetError(
           code: .deviceUnavailable, message: "\(id) didn't shut down within 30 seconds")

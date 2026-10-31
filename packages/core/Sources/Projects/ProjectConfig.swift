@@ -137,16 +137,16 @@ extension ProjectConfig {
     }
   }
 
-  /// A simulator model and, optionally, the OS runtime it must run.
+  /// The model runs need and, optionally, its OS: a simulator to find, or to create (#199).
   public struct IOSDevice: Sendable, Hashable {
     /// The model's name, as `simctl` lists it: `iPhone 17`.
     public let model: String
-    /// The OS version, `27` or `27.0`; the newest installed one when `nil`.
-    public let runtime: String?
+    /// The OS version, `27` (any 27.x) or `27.0`; the newest installed one when `nil`.
+    public let os: String?
 
-    public init(model: String, runtime: String? = nil) {
+    public init(model: String, os: String? = nil) {
       self.model = model
-      self.runtime = runtime
+      self.os = os
     }
   }
 }

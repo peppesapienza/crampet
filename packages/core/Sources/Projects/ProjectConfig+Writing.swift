@@ -83,7 +83,7 @@ private struct ConfigWriter: YAMLWriting {
     typealias IOSKey = ProjectConfig.IOSDevice.CodingKeys
     let ios = device.ios.map { ios in
       let pairs: [Pair?] = [
-        (IOSKey.model, flowPlain(ios.model)), ios.runtime.map { (IOSKey.runtime, flowPlain($0)) },
+        (IOSKey.model, flowPlain(ios.model)), ios.os.map { (IOSKey.os, flowPlain($0)) },
       ]
       return (DeviceKey.ios, map(pairs.compactMap { $0 })) as Pair
     }

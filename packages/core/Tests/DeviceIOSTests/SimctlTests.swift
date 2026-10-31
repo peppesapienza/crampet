@@ -25,6 +25,18 @@ struct SimctlTests {
     #expect(!devices.contains { $0.name.hasPrefix("Apple Watch") })
   }
 
+  @Test func aDevicesModelIsItsDeviceTypesName() throws {
+    // Only the device's name ends its line; the device type's is followed by a comma.
+    let json = SimctlFixtures.devices.replacing(
+      "\"name\": \"iPhone 17 Pro\"\n", with: "\"name\": \"My phone\"\n")
+    let devices = try [DeviceInfo](simctlList: Data(json.utf8))
+    let renamed = try #require(devices.first { $0.name == "My phone" })
+    #expect(renamed.model == "iPhone 17 Pro")
+    // A type the list doesn't name keeps the device's own name as its model.
+    let unknown = try #require(devices.first { $0.name == "iPhone 16" })
+    #expect(unknown.model == "iPhone 16")
+  }
+
   @Test func mapsSimctlStates() {
     #expect(DeviceInfo.State(simctl: "Booted") == .booted)
     #expect(DeviceInfo.State(simctl: "Booting") == .booting)
@@ -168,19 +180,22 @@ struct SimctlTests {
       try await SimctlLifecycle(runner: runner).available()
     }
     #expect(error?.code == .deviceNotFound)
-    #expect(error?.hint == "Install an iOS runtime in Xcode › Settings › Components.")
+    #expect(
+      error?.hint
+        == "Install an iOS runtime in Xcode › Settings › Components, or with `xcodebuild -downloadPlatform iOS`."
+    )
   }
 
   @Test func bootPrefersTheBootedDeviceAndOnlyWaits() async throws {
     let runner = Self.listingRunner()
     let device = try await SimctlLifecycle(runner: runner).boot(
-      DeviceSpec(name: "iPhone 17"))
+      DeviceSpec(model: "iPhone 17"))
 
     #expect(device.id == DeviceID(SimctlFixtures.bootedIPhone17))
     #expect(device.state == .booted)
     #expect(
       runner.xcrunArguments == [
-        ["simctl", "list", "devices", "-j"],
+        ["simctl", "list", "-j", "devicetypes", "devices"],
         ["simctl", "bootstatus", SimctlFixtures.bootedIPhone17, "-b"],
       ] + Self.localeReads(SimctlFixtures.bootedIPhone17))
   }
@@ -204,10 +219,11 @@ struct SimctlTests {
       return Self.locale(command, "en_AU") ?? .init()
     }
     _ = try await SimctlLifecycle(runner: runner).boot(
-      DeviceSpec(name: "iPhone 17", locale: DeviceLocale(rawValue: "de-DE")!))
+      DeviceSpec(model: "iPhone 17", locale: DeviceLocale(rawValue: "de-DE")!))
 
     let defaults = ["simctl", "spawn", id, "defaults"]
-    let list = ["simctl", "list", "devices", "-j"]
+    // Waiting for the shutdown reads only the devices.
+    let list = ["simctl", "list", "-j", "devices"]
     #expect(
       Array(runner.xcrunArguments.dropFirst(4)) == [
         defaults + ["write", "-g", "AppleLanguages", "-array", "de-DE"],
@@ -223,7 +239,7 @@ struct SimctlTests {
         ? .init(stdout: SimctlFixtures.devices) : Self.locale(command, "en_AU") ?? .init()
     }
     _ = try await SimctlLifecycle(runner: settled).boot(
-      DeviceSpec(name: "iPhone 17", locale: DeviceLocale(rawValue: "en_AU")!))
+      DeviceSpec(model: "iPhone 17", locale: DeviceLocale(rawValue: "en_AU")!))
     #expect(settled.xcrunArguments.count == 4)
   }
 
@@ -242,7 +258,7 @@ struct SimctlTests {
   @Test func bootHonoursTheOSVersionAndBootsAShutDownDevice() async throws {
     let runner = Self.listingRunner()
     let device = try await SimctlLifecycle(runner: runner).boot(
-      DeviceSpec(name: "iPhone 17", osVersion: OSVersion("26")))
+      DeviceSpec(model: "iPhone 17", osVersion: OSVersion("26")))
 
     #expect(device.id == DeviceID(SimctlFixtures.iPhone17OnIOS26))
     #expect(device.state == .booted)
@@ -254,13 +270,98 @@ struct SimctlTests {
       ] + Self.localeReads(SimctlFixtures.iPhone17OnIOS26))
   }
 
-  @Test func bootWithoutAMatchIsDeviceNotFound() async throws {
+  @Test func bootAnIDNoSimulatorHasIsDeviceNotFound() async throws {
     let lifecycle = SimctlLifecycle(runner: Self.listingRunner())
     let error = await #expect(throws: CrampetError.self) {
-      try await lifecycle.boot(DeviceSpec(name: "iPhone 16"))  // exists, but unavailable
+      try await lifecycle.boot(DeviceSpec(id: DeviceID("5478ACAC-F153-4E6F-B206-C5D46A505ADB")))
     }
     #expect(error?.code == .deviceNotFound)
     #expect(error?.hint?.contains("iPhone 17 (iOS 27.0)") == true)
+  }
+
+  // MARK: Creating
+
+  @Test func bootCreatesTheModelOnTheNewestMatchingRuntime() async throws {
+    let runner = Self.creatingRunner()
+    let device = try await SimctlLifecycle(runner: runner).boot(DeviceSpec(model: "iPhone 18"))
+
+    #expect(device.id == DeviceID("NEW"))
+    #expect(device.name == "Crampet iPhone 18 (iOS 27.0)")
+    #expect(device.model == "iPhone 18")
+    #expect(device.state == .booted)
+    #expect(
+      Array(runner.xcrunArguments.prefix(4)) == [
+        ["simctl", "list", "-j", "devicetypes", "devices"],
+        ["simctl", "list", "-j", "runtimes"],
+        [
+          "simctl", "create", "Crampet iPhone 18 (iOS 27.0)",
+          "com.apple.CoreSimulator.SimDeviceType.iPhone-18",
+          "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+        ],
+        ["simctl", "boot", "NEW"],
+      ])
+  }
+
+  @Test func bootCreatesTheModelOnTheRuntimeTheOSVersionNames() async throws {
+    let runner = Self.creatingRunner()
+    // iOS 27.0 runs it too, and is newer, but isn't the OS asked for.
+    _ = try await SimctlLifecycle(runner: runner).boot(
+      DeviceSpec(model: "iPhone Air", osVersion: OSVersion("26")))
+    let create = try #require(runner.xcrunArguments.first { $0.dropFirst().first == "create" })
+    #expect(create.last == "com.apple.CoreSimulator.SimRuntime.iOS-26-5")
+  }
+
+  @Test func aMissingRuntimeSaysHowToInstallIt() async throws {
+    let error = await #expect(throws: CrampetError.self) {
+      try await SimctlLifecycle(runner: Self.creatingRunner()).boot(
+        DeviceSpec(model: "iPhone 18", osVersion: OSVersion("28")))
+    }
+    #expect(error?.code == .deviceNotFound)
+    #expect(error?.message == "No iOS 28 simulator runtime is installed")
+    #expect(error?.hint?.contains("xcodebuild -downloadPlatform iOS -buildVersion 28") == true)
+  }
+
+  @Test func aModelNoRuntimeRunsListsTheModels() async throws {
+    let error = await #expect(throws: CrampetError.self) {
+      try await SimctlLifecycle(runner: Self.creatingRunner()).boot(
+        DeviceSpec(model: "iPhone 18", osVersion: OSVersion("26")))
+    }
+    #expect(error?.code == .deviceNotFound)
+    #expect(error?.message == #"Xcode has no "iPhone 18" simulator for iOS 26"#)
+    #expect(error?.hint == "Models: iPhone Air, iPhone 17")
+  }
+
+  @Test func deleteCreatedLeavesTheUsersSimulators() async throws {
+    // Only the first is named as Crampet names the simulators it creates.
+    let listing = SimctlFixtures.devices.replacing(
+      "\"name\": \"iPhone 17 Pro\"\n", with: "\"name\": \"Crampet iPhone 17 Pro (iOS 27.0)\"\n"
+    ).replacing(
+      "\"state\": \"Booted\",\n        \"name\": \"iPhone 17\"",
+      with: "\"state\": \"Booted\",\n        \"name\": \"Crampet 157\"")
+    let runner = FakeProcessRunner { command in
+      command.arguments.starts(with: ["simctl", "list"]) ? .init(stdout: listing) : .init()
+    }
+    #expect(listing.contains("Crampet 157"))
+    let deleted = try await SimctlLifecycle(runner: runner).deleteCreated()
+
+    let id = "866227F1-511D-4B77-88E5-98BC6C7F6461"
+    #expect(deleted.map(\.id) == [DeviceID(id)])
+    #expect(
+      // Listed shut down, so it's deleted without a shutdown first.
+      Array(runner.xcrunArguments.dropFirst()) == [["simctl", "delete", id]])
+  }
+
+  /// Lists the fixture devices and runtimes, creates `NEW`, and runs each device in `en_US`.
+  static func creatingRunner() -> FakeProcessRunner {
+    FakeProcessRunner { command in
+      switch Array(command.arguments.prefix(4)) {
+      case ["simctl", "list", "-j", "runtimes"]: .init(stdout: SimctlFixtures.runtimes)
+      case ["simctl", "list", "-j", "devicetypes"]: .init(stdout: SimctlFixtures.devices)
+      default:
+        command.arguments.dropFirst().first == "create"
+          ? .init(stdout: "NEW\n") : locale(command, "en_US") ?? .init()
+      }
+    }
   }
 
   /// Lists the fixture devices, each running in `en_US`.

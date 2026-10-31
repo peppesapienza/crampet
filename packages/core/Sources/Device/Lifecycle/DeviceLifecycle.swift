@@ -10,10 +10,14 @@ public protocol DeviceLifecycle: Sendable {
 
   func list() async throws -> [DeviceInfo]
 
-  /// Selects a device for `spec` (see `DeviceSpec.select(from:)`), boots it unless it already is,
-  /// sets its locale to `spec.locale` (rebooting when that changes it), and returns it, booted,
-  /// once it has finished booting. Throws `DEVICE_NOT_FOUND` when nothing matches.
+  /// Selects a device for `spec` (see `DeviceSpec.select(from:)`), creating one of its model when
+  /// none matches, boots it unless it already is, sets its locale to `spec.locale` (rebooting
+  /// when that changes it), and returns it, booted, once it has finished booting. Throws
+  /// `DEVICE_NOT_FOUND` when nothing matches and the platform can't create the model.
   func boot(_ spec: DeviceSpec) async throws -> DeviceInfo
+
+  /// Deletes the devices `boot(_:)` created and returns them.
+  func deleteCreated() async throws -> [DeviceInfo]
 
   /// Does nothing when the device is already shut down.
   func shutdown(_ id: DeviceID) async throws
