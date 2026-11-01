@@ -203,23 +203,28 @@ struct EngineRunTests {
 
   // MARK: Ended sessions (#121)
 
-  @Test(.timeLimit(.minutes(1)))
-  func anEndedSessionIsLetGoWithItsSecrets() async throws {
+  @Test func anEndedSessionIsLetGoWithItsSecrets() async throws {
     let (engine, platform, project) = try await Self.setUp(
       gated: true, staging: "SECRET_PIN=4321\n")
     let handle = try await engine.startRun(
       project, RunRequest(flows: ["d.staging"], environment: "staging", device: FakeLifecycle.id))
     // The build waits, so the session is still running here.
-    weak var session = await engine.sessions[handle.session]
+    weak var session = await engine.started.running(handle.session)
     #expect(session != nil)
 
     platform.builds.release()
     _ = try await Self.collect(engine.events(handle.session))
 
     // Its stream ends once the engine has let go; the session's own task lets go just after.
-    #expect(await engine.sessions[handle.session] == nil)
-    #expect(await engine.endedSessions[handle.session]?.events == handle.folder.events)
-    while session != nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(await engine.started.running(handle.session) == nil)
+    guard case .ended(let folder) = await engine.started[handle.session] else {
+      Issue.record("The session isn't ended")
+      return
+    }
+    #expect(folder.events == handle.folder.events)
+    // The session's task lets go of it once its work returns, a moment after the stream ends.
+    for _ in 0..<200 where session != nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(session == nil)
   }
 
   @Test func theEngineKeepsOnlyTheLastEndedSessionsFolders() async throws {
@@ -227,7 +232,7 @@ struct EngineRunTests {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     var ids: [SessionID] = []
-    for _ in 0...Engine.endedSessionLimit {
+    for _ in 0...Engine.StartedSessions.endedLimit {
       let id = SessionID()
       let folder = SessionFolder(url: root.appending(path: id.description))
       try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
@@ -235,9 +240,9 @@ struct EngineRunTests {
       ids.append(id)
     }
 
-    #expect(await engine.endedSessions.count == Engine.endedSessionLimit)
-    #expect(await engine.endedSessions[ids[0]] == nil)
-    #expect(await engine.endedSessions[ids[ids.count - 1]] != nil)
+    #expect(await engine.started.endedCount == Engine.StartedSessions.endedLimit)
+    #expect(await engine.started[ids[0]] == nil)
+    #expect(await engine.started[ids[ids.count - 1]] != nil)
   }
 
   @Test func anEndedSessionsEventsAreReplayedFromItsLog() async throws {
@@ -246,7 +251,7 @@ struct EngineRunTests {
     let (engine, _, project) = try await Self.setUp(buildFailure: failure)
     let handle = try await engine.startRun(project, RunRequest(device: FakeLifecycle.id))
     let live = try await Self.collect(engine.events(handle.session))
-    #expect(await engine.sessions.isEmpty)
+    #expect(await !engine.started.isRunningAny)
 
     let replayed = try await Self.collect(engine.events(handle.session))
     let fromThird = try await Self.collect(engine.events(handle.session, from: 3))
@@ -289,7 +294,7 @@ struct EngineRunTests {
       project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
     let entries = try await Self.collect(engine.events(handle.session))
 
-    #expect(await engine.sessions.isEmpty)
+    #expect(await !engine.started.isRunningAny)
 
     await engine.cancel(handle.session)
 

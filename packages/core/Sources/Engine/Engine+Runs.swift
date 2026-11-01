@@ -76,7 +76,7 @@ extension Engine {
       try await session.record(
         .log(level: .info, message: "Skipped `\(restriction.flow)`: \(restriction)"))
     }
-    sessions[id] = session
+    started.start(session)
     let pipeline = RunPipeline(
       run: run, project: project, request: request, library: library, flows: selection.flows,
       texts: Dictionary(
@@ -98,19 +98,16 @@ extension Engine {
   public func events(_ session: SessionID, from seq: Int = 1) async
     -> AsyncThrowingStream<SessionEntry, any Error>
   {
-    guard let running = sessions[session] else { return await pastEvents(session, from: seq) }
+    guard let running = started.running(session) else {
+      return await pastEvents(session, from: seq)
+    }
     return await running.events(from: seq)
   }
 
   /// Lets go of `session` once its terminal entry is in its log, keeping only its folder: an
   /// engine kept open across many runs (the app) holds neither the sessions nor their secrets.
   func drop(_ session: RunSession) {
-    sessions[session.id] = nil
-    endedSessions[session.id] = session.folder
-    endedOrder.append(session.id)
-    if endedOrder.count > Self.endedSessionLimit {
-      endedSessions[endedOrder.removeFirst()] = nil
-    }
+    started.end(session)
   }
 
   /// The entries of a session from its folder on disk, from number `seq`: a past session, one
@@ -134,7 +131,7 @@ extension Engine {
   /// Stops a session and returns once it has ended `cancelled`, its driver and every process it
   /// started stopped. Does nothing for a session that has ended or that this engine didn't start.
   public func cancel(_ session: SessionID) async {
-    await sessions[session]?.cancel()
+    await started.running(session)?.cancel()
   }
 }
 
