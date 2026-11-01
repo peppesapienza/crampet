@@ -158,6 +158,11 @@ docs/                            design docs + ADRs (docs/adr/)
   Xcode file headers (`//  Foo.swift  Created by …`).
 - Long strings (messages, hints, help text) are one `"""` literal with a trailing `\` on each continued line, not
   literals joined with `+`; `+` is for adding a value that isn't a literal.
+- The Mac app's look follows the design prototype, the
+  [Crampet for Mac](https://claude.ai/artifact/523RPnAv3RCSfPe5gXnWMZ) artifact ("the prototype" in code comments).
+  Compare a screen with it before changing its layout or spacing.
+- UI spacing uses one `Space` step as it is (Tailwind's 4 pt scale). A value between steps rounds to the nearest
+  step; never add two.
 - Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
   `DriverRouter`, whose handlers drive XCTest on the main thread).
 - `let` by default; `var` only when mutation is actually needed. Wire types and other value types use `public let`;
@@ -249,6 +254,10 @@ swift format lint -r --strict packages/core/Package.swift packages/core/Sources 
 ```
 
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).
+
+To look at the app, build with `-derivedDataPath .build/xcode` and open
+`.build/xcode/Build/Products/Debug/Crampet.app`. A copy run from Xcode shares the bundle id and, when paused in the
+debugger, blocks screen captures of the app: quit it first.
 
 CI (`.github/workflows/ci.yml`, triggered by hand while the `xcode-27` runner's credits are out; its PR and `main` triggers
 are commented in place, and skip docs-only changes) runs the macOS commands above on that runner. E2E tests and the Linux checks below are not run in CI. A second workflow, `commits.yml`, checks
