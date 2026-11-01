@@ -34,3 +34,5 @@ xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac -destinat
 ```
 
 Requires Xcode 27 on macOS 27.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
