@@ -107,6 +107,10 @@ extension Engine {
   func drop(_ session: RunSession) {
     sessions[session.id] = nil
     endedSessions[session.id] = session.folder
+    endedOrder.append(session.id)
+    if endedOrder.count > Self.endedSessionLimit {
+      endedSessions[endedOrder.removeFirst()] = nil
+    }
   }
 
   /// The entries of a session from its folder on disk, from number `seq`: a past session, one

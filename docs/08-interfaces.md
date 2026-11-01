@@ -182,8 +182,9 @@ itself:
 `events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
 session has, its index rows written, so a caller can read the results as soon as it ends. A session this engine
 started is followed live until it ends; the engine then lets go of the session, and of the secret values its log
-redacted, keeping only its folder, so `events` replays its log from there and ends, even one the index doesn't have
-(#121). Any other is a session of the index: the index finds its run, and the stream serves the log
+redacted, keeping only its folder (for its last 256 sessions), so `events` replays its log from there and ends, even
+one the index doesn't have (#121). A session whose terminal entry couldn't be written is kept, so its replay ends
+rather than reading as abandoned. Any other is a session of the index: the index finds its run, and the stream serves the log
 from the session's folder in the store, polling it while the session is still running (a `crampet run` in another
 process) and ending after the terminal entry. A session in neither ends the stream with `INVALID_ARGS`, and so does
 the app's `SessionReplay` for an id it has no folder for. A run is indexed from `runStarted`, so `sessions(of:)` lists
