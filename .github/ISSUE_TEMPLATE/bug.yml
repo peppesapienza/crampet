@@ -1,0 +1,48 @@
+name: Bug
+description: Something behaves wrongly
+labels: [bug]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Becomes the issue's `area:` label. Set a milestone too.
+      # The `area:` labels; keep in step with task.yml.
+      options:
+        - execution
+        - flows
+        - authoring
+        - healing
+        - projects
+        - device
+        - agents
+        - device-ios
+        - agent-tools
+        - persistence
+        - secrets
+        - cli
+        - engine
+        - app
+        - fixture
+        - evals
+        - android
+        - distribution
+        - repo
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: Steps to reproduce, expected and actual behaviour, logs.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Checklist of observable outcomes.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
