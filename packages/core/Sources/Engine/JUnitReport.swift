@@ -39,8 +39,8 @@ public struct JUnitReport: Sendable, Hashable {
     let time =
       progress.duration
       ?? cases.reduce(.zero) { $0 + ($1.duration ?? .zero) }
-    // The strict JUnit XSD takes a UTC timestamp without a zone, and requires `hostname`, `id` and
-    // `package` on a suite in `testsuites`.
+    // The strict JUnit XSD takes a UTC timestamp without a zone, no attributes on `testsuites`, and
+    // requires `hostname`, `id`, `package`, `system-out` and `system-err` on a suite in it.
     let timestamp = progress.startedAt.map {
       " timestamp=\"\($0.formatted(Self.timestamp))\""
     }
@@ -48,7 +48,7 @@ public struct JUnitReport: Sendable, Hashable {
     let host = " hostname=\"\(hostname.attributeEscaped)\" id=\"0\" package=\"crampet\""
     var lines = [
       #"<?xml version="1.0" encoding="UTF-8"?>"#,
-      "<testsuites \(suite)>",
+      "<testsuites>",
       "  <testsuite \(suite)\(timestamp ?? "")\(host)>",
       "    <properties>",
     ]
@@ -57,9 +57,12 @@ public struct JUnitReport: Sendable, Hashable {
     }
     lines.append("    </properties>")
     lines += cases.flatMap(\.lines)
+    lines.append("    <system-out/>")
     if progress.state == .error, let error = progress.error {
       lines.append(
         "    <system-err>\(error.lines.joined(separator: "\n").textEscaped)</system-err>")
+    } else {
+      lines.append("    <system-err/>")
     }
     lines += ["  </testsuite>", "</testsuites>", ""]
     return lines.joined(separator: "\n")
