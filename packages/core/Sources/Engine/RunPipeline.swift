@@ -144,8 +144,9 @@ struct RunPipeline: Sendable {
       failure = error
     }
     // Before the streams end, so a caller that has seen its stream end finds the session dropped;
-    // `events` replays the log in between, which has its last entry.
-    await engine.drop(session)
+    // `events` replays the log in between, which has its last entry. A log without one stays with
+    // its session, whose replay just ends: read from the folder, it would look abandoned.
+    if failure == nil { await engine.drop(session) }
     await session.end(failure)
   }
 

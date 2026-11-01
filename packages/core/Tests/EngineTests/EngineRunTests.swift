@@ -222,6 +222,24 @@ struct EngineRunTests {
     while session != nil { try await Task.sleep(for: .milliseconds(10)) }
   }
 
+  @Test func theEngineKeepsOnlyTheLastEndedSessionsFolders() async throws {
+    let (engine, _, _) = try await Self.setUp()
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    var ids: [SessionID] = []
+    for _ in 0...Engine.endedSessionLimit {
+      let id = SessionID()
+      let folder = SessionFolder(url: root.appending(path: id.description))
+      try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+      await engine.drop(try RunSession(id: id, folder: folder, secrets: [:]))
+      ids.append(id)
+    }
+
+    #expect(await engine.endedSessions.count == Engine.endedSessionLimit)
+    #expect(await engine.endedSessions[ids[0]] == nil)
+    #expect(await engine.endedSessions[ids[ids.count - 1]] != nil)
+  }
+
   @Test func anEndedSessionsEventsAreReplayedFromItsLog() async throws {
     // A build that fails leaves no run in the index: the replay can't come from there.
     let failure = CrampetError(code: .buildFailed, message: "App didn't build")
