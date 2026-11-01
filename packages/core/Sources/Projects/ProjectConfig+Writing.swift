@@ -13,6 +13,16 @@ extension ProjectConfig {
   }
 }
 
+extension ProjectConfig.Agents {
+  /// The `agents:` section as `ProjectConfig.yaml` writes it, for showing what a change saves;
+  /// empty when every role is the default.
+  public var yaml: String {
+    var writer = ConfigWriter()
+    writer.write(self)
+    return writer.lines.isEmpty ? "" : writer.text
+  }
+}
+
 private struct ConfigWriter: YAMLWriting {
   private typealias Key = ProjectConfig.CodingKeys
   /// A key and its value as written.
@@ -136,7 +146,7 @@ private struct ConfigWriter: YAMLWriting {
     line(2, InterruptionKey.press, quoted(interruption.press))
   }
 
-  private mutating func write(_ agents: ProjectConfig.Agents) {
+  mutating func write(_ agents: ProjectConfig.Agents) {
     typealias AgentKey = ProjectConfig.Agent.CodingKeys
     typealias BudgetKey = ProjectConfig.Budget.CodingKeys
     let changed = ProjectConfig.AgentRole.allCases.filter { agents[$0] != $0.defaultAgent }

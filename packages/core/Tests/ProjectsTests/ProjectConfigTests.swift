@@ -343,4 +343,11 @@ struct AgentsSettingTests {
     let reset = changed.setting(.planner, program: nil, model: nil)
     #expect(reset[.planner] == ProjectConfig.AgentRole.planner.defaultAgent)
   }
+
+  @Test func yamlIsTheAgentsSectionAlone() {
+    #expect(ProjectConfig.Agents().yaml.isEmpty)
+
+    let agents = ProjectConfig.Agents().setting(.triage, program: nil, model: "opus")
+    #expect(agents.yaml == "agents:\n  triage:\n    model: opus\n")
+  }
 }
