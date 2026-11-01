@@ -317,6 +317,12 @@ start, ended `error` or didn't end, or a flow couldn't go on (`RunResult.Status.
 else `0`. A failure wins over an error, so a driver crash after a failed flow doesn't hide the failure. Skipped
 flows don't count.
 
+`--junit <path>` also writes the run as JUnit XML (#19) once the session ends, whether it completed, was cancelled
+or ended `error`; not when the run couldn't start. It comes from the same fold as the summary (Engine's
+`JUnitReport`, whose doc comments describe the file), one testcase per flow. Flows the run didn't get to are
+`skipped` when it was cancelled and `error`s otherwise, so a failed build doesn't read as green in CI. A report that
+can't be written turns a run that passed into exit `2`; any other exit code stays.
+
 Ctrl-C stops any command: `main` runs it as a task the first Ctrl-C cancels, so it stops its child processes in
 order (`ProcessRunner` starts each in a process group of its own, which a terminal's SIGINT doesn't reach), and
 exits `130`. A second Ctrl-C quits at once, leaving what's still running.

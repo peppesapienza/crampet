@@ -169,6 +169,17 @@ struct RunReportTests {
     #expect(summary.hasSuffix("Session: /tmp/sessions/S1/"), "\(summary)")
   }
 
+  /// `--junit` reads the same fold as the summary: the flows, with the summary's evidence.
+  @Test
+  func theJUnitReportIsTheSummarys() {
+    let xml = Self.report(
+      Self.flow("a", .failed) + [.stateChanged(state: .cancelled, error: nil)]
+    ).junit.xml
+    #expect(xml.contains(#"<testcase name="a" classname="crampet" time="12.000">"#), "\(xml)")
+    #expect(xml.contains("/tmp/sessions/S1/artifacts/a/divergence.png"), "\(xml)")
+    #expect(xml.contains(#"<skipped message="not run: the run was cancelled"/>"#), "\(xml)")
+  }
+
   // MARK: - Support
 
   static func report(_ events: [SessionEvent]) -> RunReport {

@@ -61,6 +61,19 @@ struct RunCommandTests {
   }
 
   @Test
+  func junitTakesAPathAgainstTheCurrentDirectory() throws {
+    #expect(try RunCommand.parse([]).junitFile == nil)
+    #expect(
+      try RunCommand.parse(["--junit", "reports/crampet.xml"]).junitFile
+        == URL(filePath: FileManager.default.currentDirectoryPath, directoryHint: .isDirectory)
+        .appending(path: "reports/crampet.xml"))
+    #expect(
+      try RunCommand.parse(["--junit", "/tmp/crampet.xml"]).junitFile
+        == URL(filePath: "/tmp/crampet.xml"))
+    #expect(throws: (any Error).self) { _ = try RunCommand.parse(["--junit"]) }
+  }
+
+  @Test
   func aMalformedVarSaysWhy() {
     let message = RunCommand.message(
       for: catchError { _ = try RunCommand.parse(["--var", "1A=x"]) })

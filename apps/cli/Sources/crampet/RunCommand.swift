@@ -17,7 +17,8 @@ struct RunCommand: AsyncParsableCommand {
       locale, then runs each flow from a fresh launch and prints its steps as they finish. The \
       events and evidence (screenshots, snapshots, crash reports) are in the session's folder, \
       which the summary names. Ctrl-C cancels the run and stops the driver; a second Ctrl-C \
-      quits at once.
+      quits at once. --junit also writes the results as JUnit XML once the run ends, \
+      cancelled or not.
 
       Exit codes: 0 every flow passed; 1 a flow failed; 2 the run couldn't start or go on (the \
       project, an environment, the build, the simulator, the driver); 130 cancelled.
@@ -76,6 +77,13 @@ struct RunCommand: AsyncParsableCommand {
     completion: .directory)
   var artifactsDirectory: String?
 
+  @Option(
+    name: .customLong("junit"),
+    help: ArgumentHelp(
+      "Also write the run's results here as JUnit XML, one testcase per flow.", valueName: "path"),
+    completion: .file(extensions: ["xml"]))
+  var junit: String?
+
   @OptionGroup var project: ProjectOption
 
   var request: RunRequest {
@@ -86,6 +94,11 @@ struct RunCommand: AsyncParsableCommand {
       artifactsDirectory: artifactsDirectory.map {
         URL(filePath: $0, directoryHint: .isDirectory).absoluteURL
       })
+  }
+
+  /// Where `--junit` writes, resolved against the current directory as it is when parsed.
+  var junitFile: URL? {
+    junit.map { URL(filePath: $0, directoryHint: .notDirectory).absoluteURL }
   }
 
   func run() async throws {
@@ -106,6 +119,15 @@ struct RunCommand: AsyncParsableCommand {
     print(report.summary)
     if let error = report.error { StandardError.report(error) }
     if let failure { StandardError.report(failure) }
+    if let junitFile {
+      do {
+        try report.junit.write(to: junitFile)
+      } catch {
+        // CI would read a missing report as no tests: a run that passed fails without it.
+        StandardError.report(error)
+        throw report.exitCode == .success ? ExitCode(2) : report.exitCode
+      }
+    }
     if report.exitCode != .success { throw report.exitCode }
   }
 }
