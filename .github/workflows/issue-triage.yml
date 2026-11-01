@@ -25,6 +25,8 @@ jobs:
             const label = 'needs-triage';
 
             const { data: issue } = await github.rest.issues.get({ owner, repo, issue_number: number });
+            // A closed issue is done with: editing it shouldn't flag it.
+            if (issue.state === 'closed') return;
             const names = issue.labels.map((l) => (typeof l === 'string' ? l : l.name));
 
             // An issue form renders the dropdown as "### Area" followed by the choice.
@@ -67,11 +69,11 @@ jobs:
             });
             if (comments.some((c) => c.body?.includes(marker))) return;
 
-            const missing = [
-              ...(hasArea ? [] : ['an `area:` label']),
-              ...(hasMilestone ? [] : ['a milestone']),
-            ].join(' and ');
+            // An issue form can't set a milestone, so a reporter is asked only for the area.
+            const body = hasArea
+              ? 'Thanks! A maintainer will give this issue a milestone.'
+              : `This issue needs an \`area:\` label${hasMilestone ? '' : ' and a milestone'}.`;
             await github.rest.issues.createComment({
               owner, repo, issue_number: number,
-              body: `${marker}\nThis issue is missing ${missing}. Add them and \`${label}\` is removed automatically.`,
+              body: `${marker}\n${body} \`${label}\` is removed once both are set.`,
             });
