@@ -38,16 +38,16 @@ extension Engine {
     }
   }
 
-  /// A past session's entries from number `seq`, read from its folder in the store. The stream
+  /// An ended or past session's entries from number `seq`, read from its folder. The stream
   /// follows the log while its session is still running, as when `crampet run` started it, and
-  /// ends after the terminal entry, or throws `INVALID_ARGS` for a session the index doesn't know.
+  /// ends after the terminal entry, or throws `INVALID_ARGS` for a session it can't find.
   /// A session whose process died ends it with a `stateChanged(abandoned)` entry numbered after
   /// the log's last, which is not in the log.
   func pastEvents(_ session: SessionID, from seq: Int) async
     -> AsyncThrowingStream<SessionEntry, any Error>
   {
     do {
-      let folder = try await indexedFolder(of: session)
+      let folder = try await folder(of: session)
       let (stream, continuation) = AsyncThrowingStream.makeStream(of: SessionEntry.self)
       // The caller reads the stream after this returns, and cancelling it stops the polling.
       let task = Task {

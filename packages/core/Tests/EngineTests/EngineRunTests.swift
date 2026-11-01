@@ -201,6 +201,46 @@ struct EngineRunTests {
     #expect(first.last?.event == .stateChanged(state: .completed, error: nil))
   }
 
+  // MARK: Ended sessions (#121)
+
+  @Test(.timeLimit(.minutes(1)))
+  func anEndedSessionIsLetGoWithItsSecrets() async throws {
+    let (engine, platform, project) = try await Self.setUp(
+      gated: true, staging: "SECRET_PIN=4321\n")
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["d.staging"], environment: "staging", device: FakeLifecycle.id))
+    // The build waits, so the session is still running here.
+    weak var session = await engine.sessions[handle.session]
+    #expect(session != nil)
+
+    platform.builds.release()
+    _ = try await Self.collect(engine.events(handle.session))
+
+    // Its stream ends once the engine has let go; the session's own task lets go just after.
+    #expect(await engine.sessions[handle.session] == nil)
+    #expect(await engine.endedSessions[handle.session]?.events == handle.folder.events)
+    while session != nil { try await Task.sleep(for: .milliseconds(10)) }
+  }
+
+  @Test func anEndedSessionsEventsAreReplayedFromItsLog() async throws {
+    // A build that fails leaves no run in the index: the replay can't come from there.
+    let failure = CrampetError(code: .buildFailed, message: "App didn't build")
+    let (engine, _, project) = try await Self.setUp(buildFailure: failure)
+    let handle = try await engine.startRun(project, RunRequest(device: FakeLifecycle.id))
+    let live = try await Self.collect(engine.events(handle.session))
+    #expect(await engine.sessions.isEmpty)
+
+    let replayed = try await Self.collect(engine.events(handle.session))
+    let fromThird = try await Self.collect(engine.events(handle.session, from: 3))
+
+    #expect(replayed == live)
+    #expect(replayed == (try EventLog<SessionEvent>.entries(at: handle.folder.events)))
+    #expect(replayed.last?.event == .stateChanged(state: .error, error: failure))
+    #expect(fromThird == Array(live.dropFirst(2)))
+    // Not in the index either, so only the engine knows its folder.
+    _ = try await engine.evidence(of: handle.session)
+  }
+
   // MARK: Cancelling
 
   @Test(.timeLimit(.minutes(1)))
@@ -230,6 +270,8 @@ struct EngineRunTests {
     let handle = try await engine.startRun(
       project, RunRequest(flows: ["b.next"], device: FakeLifecycle.id))
     let entries = try await Self.collect(engine.events(handle.session))
+
+    #expect(await engine.sessions.isEmpty)
 
     await engine.cancel(handle.session)
 

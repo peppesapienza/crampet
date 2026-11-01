@@ -135,13 +135,18 @@ struct RunPipeline: Sendable {
   /// Logs the terminal state and, when the run is in the index, its end at the same time; then
   /// ends the session's streams, with the error when either couldn't be written.
   private func finish(_ state: SessionState, _ error: CrampetError?, recorded: Bool) async {
+    let failure: (any Error)?
     do {
       let entry = try await record(.stateChanged(state: state, error: error))
       if recorded { try await runs.finish(run, status: Run.Status(state), at: entry.at) }
-      await session.end()
+      failure = nil
     } catch {
-      await session.end(error)
+      failure = error
     }
+    // Before the streams end, so a caller that has seen its stream end finds the session dropped;
+    // `events` replays the log in between, which has its last entry.
+    await engine.drop(session)
+    await session.end(failure)
   }
 
   @discardableResult

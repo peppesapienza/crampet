@@ -16,8 +16,11 @@ public actor Engine {
   public nonisolated let configuration: EngineConfiguration
   nonisolated let adapters: Adapters
   private var openedIndex: IndexStore?
-  /// The sessions this engine started, running or ended, for `events` and `cancel`.
+  /// The sessions this engine started that are still running, for `events` and `cancel`.
   var sessions: [SessionID: RunSession] = [:]
+  /// The folders of those that have ended, so `events` replays them even when the index doesn't
+  /// know them; the session, and the secret values its log redacted, are let go (#121).
+  var endedSessions: [SessionID: SessionFolder] = [:]
 
   public init(configuration: EngineConfiguration = EngineConfiguration()) {
     self.init(configuration: configuration, adapters: .live(configuration))

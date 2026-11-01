@@ -181,7 +181,9 @@ itself:
 
 `events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
 session has, its index rows written, so a caller can read the results as soon as it ends. A session this engine
-started is followed live. Any other is a session of the index: the index finds its run, and the stream serves the log
+started is followed live until it ends; the engine then lets go of the session, and of the secret values its log
+redacted, keeping only its folder, so `events` replays its log from there and ends, even one the index doesn't have
+(#121). Any other is a session of the index: the index finds its run, and the stream serves the log
 from the session's folder in the store, polling it while the session is still running (a `crampet run` in another
 process) and ending after the terminal entry. A session in neither ends the stream with `INVALID_ARGS`, and so does
 the app's `SessionReplay` for an id it has no folder for. A run is indexed from `runStarted`, so `sessions(of:)` lists
@@ -191,7 +193,8 @@ the index's row `running`; its writer's lock (`session.lock`, ADR-0016) is then 
 `abandoned` (`endedAt` is the log's last write) and a followed `events` stream ends with a last `stateChanged(abandoned)`
 entry numbered after the log's, which is never written. A session folder without a lock (older than the lock) is
 abandoned once its log hasn't been written to for an hour. `cancel` stops the work and returns when the session has ended `cancelled`: the
-flow that was running has no result, those before it keep theirs.
+flow that was running has no result, those before it keep theirs. On a session that has ended, or one this engine
+didn't start, it does nothing.
 
 **Device frames (D62).** `screenFrames(of:rate:scale:)` is how the app follows a session's device: an
 `AsyncSequence` of `DeviceFrame`s (JPEG, pixel size, capture time), the session's `ScreenFrames`
