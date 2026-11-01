@@ -25,13 +25,14 @@ struct JUnitReportTests {
 
     let suites = try #require(document.rootElement())
     #expect(suites.name == "testsuites")
+    #expect(suites.attributes?.isEmpty ?? true)
     let suite = try #require(suites.elements(forName: "testsuite").first)
-    for element in [suites, suite] {
-      #expect(element.attribute(forName: "tests")?.stringValue == "4")
-      #expect(element.attribute(forName: "failures")?.stringValue == "1")
-      #expect(element.attribute(forName: "errors")?.stringValue == "1")
-      #expect(element.attribute(forName: "skipped")?.stringValue == "1")
-    }
+    #expect(suite.attribute(forName: "tests")?.stringValue == "4")
+    #expect(suite.attribute(forName: "failures")?.stringValue == "1")
+    #expect(suite.attribute(forName: "errors")?.stringValue == "1")
+    #expect(suite.attribute(forName: "skipped")?.stringValue == "1")
+    #expect(suite.elements(forName: "system-out").count == 1)
+    #expect(suite.elements(forName: "system-err").count == 1)
     #expect(suite.attribute(forName: "timestamp")?.stringValue == "2001-01-01T00:00:00")
     #expect(suite.attribute(forName: "id")?.stringValue == "0")
     #expect(suite.attribute(forName: "package")?.stringValue == "crampet")
