@@ -22,6 +22,12 @@ extension FlowLibrary {
     /// `restrictedBy`'s `env`.
     public let environments: [String]
 
+    public init(flow: FlowID, restrictedBy: FlowID, environments: [String]) {
+      self.flow = flow
+      self.restrictedBy = restrictedBy
+      self.environments = environments
+    }
+
     /// `it runs only in staging`, `it calls auth.login, which runs only in staging`.
     public var description: String {
       let only = "runs only in \(environments.map { "`\($0)`" }.listed)"

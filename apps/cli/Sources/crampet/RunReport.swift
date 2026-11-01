@@ -106,7 +106,7 @@ struct RunReport: Sendable {
       guard let result = flow.result, result.status != .passed else { continue }
       lines.append("")
       lines += result.summary(
-        intent: result.stoppedAt.flatMap(flow.intent(at:)), evidence: evidence(of: flow))
+        intent: result.stoppedAt.flatMap(flow.intent(at:)), evidence: flow.evidence(in: folder))
     }
     if let running {
       let step =
@@ -136,14 +136,9 @@ struct RunReport: Sendable {
     }
   }
 
-  /// Full paths of the files a flow left where it stopped (the screen, the snapshot, the crash
-  /// report), then of its folder when its steps left files of their own.
-  private func evidence(of flow: RunProgress.Flow) -> [String] {
-    let stopped = flow.artifacts.filter { EvidenceFile.Kind(path: $0) != .step }
-    let steps = stopped.count < flow.artifacts.count ? [flow.id.evidenceFolder + "/"] : []
-    return (stopped + steps).map {
-      folder.artifacts.appending(path: $0).path(percentEncoded: false)
-    }
+  /// The JUnit XML of the run so far (`--junit`), from the same fold as the summary.
+  var junit: JUnitReport {
+    JUnitReport(progress, flows: flows, skipped: skipped, folder: folder)
   }
 }
 
