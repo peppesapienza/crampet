@@ -45,7 +45,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   the "Ready" column of the [project board](https://github.com/users/peppesapienza/projects/3).
 - **Tracking:** work is GitHub issues, not checklists in `docs/`. Reference the issue in commits and PRs
   (`Closes #N`) and move it across the board; new work gets an issue with a milestone and an `area:` label. Design
-  changes still go in the docs and ADRs.
+  changes still go in the docs and ADRs. `.github/workflows/issue-triage.yml` labels `needs-triage` an issue that
+  lacks either and comments once; the issue forms in `.github/ISSUE_TEMPLATE/` set the area.
 
 ## Architecture in one paragraph
 
