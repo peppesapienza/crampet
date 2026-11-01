@@ -16,7 +16,7 @@ struct JUnitReportTests {
 
   @Test
   func oneTestcasePerFlowWithTheCounts() throws {
-    let restriction = FlowLibrary.Restriction(flow: "d", restrictedBy: "d", environments: ["qa"])
+    let restriction = SessionEvent.SkippedFlow(flowID: "d", restrictedBy: "d", environments: ["qa"])
     let document = try Self.document(
       [.stateChanged(state: .executing, error: nil), Self.setup] + Self.flow("a", .passed)
         + Self.flow("b", .failed) + Self.flow("c", .error)
@@ -130,7 +130,9 @@ struct JUnitReportTests {
       failure.attribute(forName: "message")?.stringValue
         == "at s1: Expected \"<Hello & 'welcome'>\"\nbut saw ]]> \u{FFFD}[31mred\u{FFFD}")
     #expect(failure.stringValue?.hasPrefix("s1: Greets <you> & \"me\"\n") == true)
-    let xml = JUnitReport(Self.progress([]), flows: ["a&b"], folder: Self.folder).xml
+    let xml = JUnitReport(
+      Self.progress([.runSelected(flows: ["a&b"], skipped: [])]), folder: Self.folder
+    ).xml
     #expect(xml.contains(#"<testcase name="a&amp;b" classname="crampet">"#), "\(xml)")
   }
 
@@ -140,8 +142,7 @@ struct JUnitReportTests {
       .appending(path: "junit-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { try? FileManager.default.removeItem(at: folder) }
     let file = folder.appending(path: "reports/crampet.xml")
-    let report = JUnitReport(
-      Self.progress(Self.flow("a", .passed)), flows: ["a"], folder: Self.folder)
+    let report = JUnitReport(Self.progress(Self.flow("a", .passed)), folder: Self.folder)
 
     try report.write(to: file)
     #expect(try String(contentsOf: file, encoding: .utf8) == report.xml)
@@ -157,10 +158,12 @@ struct JUnitReportTests {
       environment: nil, healMode: .off),
     flows: [])
 
+  /// The report of a run that selected `flows` and skipped `skipped`, then logged `events`.
   static func document(
-    _ events: [SessionEvent], flows: [FlowID], skipped: [FlowLibrary.Restriction] = []
+    _ events: [SessionEvent], flows: [FlowID], skipped: [SessionEvent.SkippedFlow] = []
   ) throws -> XMLDocument {
-    let xml = JUnitReport(Self.progress(events), flows: flows, skipped: skipped, folder: folder).xml
+    let selected = SessionEvent.runSelected(flows: flows, skipped: skipped)
+    let xml = JUnitReport(Self.progress([selected] + events), folder: folder).xml
     return try XMLDocument(xmlString: xml)
   }
 

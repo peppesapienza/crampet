@@ -23,6 +23,10 @@ public enum SessionEvent: LoggedEvent, Hashable {
   /// The session moved to `state`. A terminal state ends it, at the entry's time; `error` is why
   /// it's `error`.
   case stateChanged(state: SessionState, error: CrampetError?)
+  /// What a run session runs, logged right after `queued`: the flows its selection picked, in the
+  /// order it runs them, and those it skips because they can't run in its environment (D41). A
+  /// view of a past session reads from it the flows the run never got to.
+  case runSelected(flows: [FlowID], skipped: [SkippedFlow])
   /// A run session's run: its id, project and setup (the index's `runs` row), and the canonical
   /// text (`Flow.yaml`) of every flow its selection can reach, each once, so the version of every
   /// flow that runs can be rebuilt (D23, D37). The entry's time is when it started.
@@ -88,6 +92,26 @@ extension SessionEvent {
 
     public init(_ flow: Flow) {
       self.init(id: flow.id, text: flow.yaml)
+    }
+  }
+
+  /// A flow the run skips (`FlowLibrary.Restriction`): the flow whose `env` leaves the run's
+  /// environment out, `flowID` itself or one it calls, and that flow's `env`.
+  public struct SkippedFlow: Codable, Sendable, Hashable {
+    public let flowID: FlowID
+    public let restrictedBy: FlowID
+    public let environments: [String]
+
+    public init(flowID: FlowID, restrictedBy: FlowID, environments: [String]) {
+      self.flowID = flowID
+      self.restrictedBy = restrictedBy
+      self.environments = environments
+    }
+
+    public init(_ restriction: FlowLibrary.Restriction) {
+      self.init(
+        flowID: restriction.flow, restrictedBy: restriction.restrictedBy,
+        environments: restriction.environments)
     }
   }
 
@@ -162,8 +186,9 @@ extension SessionEvent {
 extension SessionEvent {
   /// The event with each secret's value shown as `${secrets.NAME}` in its free text: error
   /// messages and hints, the texts of the alerts a step answered, and log lines. Ids, paths,
-  /// states, a step's intent and a flow's text come from Crampet or the flow files, never from a
-  /// secret's value, and are left alone, so a flow's text stays its version (D23).
+  /// states, environment names, a step's intent and a flow's text come from Crampet or the flow
+  /// files, never from a secret's value, and are left alone, so a flow's text stays its version
+  /// (D23).
   public func redactingSecrets(_ secrets: [String: String]) -> SessionEvent {
     let redaction = SecretRedaction(secrets)
     guard !redaction.isEmpty else { return self }
@@ -176,7 +201,7 @@ extension SessionEvent {
       .runFlowFinished(result: result.redacting(redaction))
     case .log(let level, let message):
       .log(level: level, message: redaction.redacting(message))
-    case .runStarted, .runFlowStarted, .runStepStarted, .artifactCreated:
+    case .runSelected, .runStarted, .runFlowStarted, .runStepStarted, .artifactCreated:
       self
     }
   }

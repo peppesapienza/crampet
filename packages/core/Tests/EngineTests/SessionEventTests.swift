@@ -93,6 +93,26 @@ struct SessionEventTests {
     #expect(lines[5].contains(#""path":"s1/s3""#))
   }
 
+  @Test func aRunsSelectionReadsBackInTheDocumentedFormat() async throws {
+    let url = try TestProjects.folder().appending(path: "events.ndjson")
+    let log = try Log(at: url)
+    let selected = SessionEvent.runSelected(
+      flows: ["home.open"],
+      skipped: [
+        SessionEvent.SkippedFlow(
+          flowID: "billing.pay", restrictedBy: "auth.sign-in", environments: ["staging"])
+      ])
+    try await log.append(selected, at: Self.start)
+    try await log.close()
+
+    #expect(
+      try String(contentsOf: url, encoding: .utf8)
+        == #"{"seq":1,"at":"2026-10-14T09:12:00Z","event":{"runSelected":{"flows":["home.open"],"#
+        + #""skipped":[{"environments":["staging"],"flowID":"billing.pay","#
+        + #""restrictedBy":"auth.sign-in"}]}}}"# + "\n")
+    #expect(try Log.entries(at: url).map(\.event) == [selected])
+  }
+
   @Test func secretsAreRedactedFromFreeTextOnly() async throws {
     let url = try TestProjects.folder().appending(path: "events.ndjson")
     let log = try Log(at: url, redacting: ["TEST_USER_PASSWORD": Self.password])

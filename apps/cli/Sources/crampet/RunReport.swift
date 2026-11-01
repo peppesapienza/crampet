@@ -8,19 +8,22 @@ import Foundation
 /// What `crampet run` prints as a run session goes, and its exit code: lines for each event over
 /// `RunProgress`, the fold the app shows too (D51), so it says only what the log says.
 struct RunReport: Sendable {
-  let flows: [FlowID]
-  let skipped: [FlowLibrary.Restriction]
   let folder: SessionFiles
   private(set) var progress = RunProgress()
 
-  init(flows: [FlowID], skipped: [FlowLibrary.Restriction] = [], folder: SessionFiles) {
-    self.flows = flows
-    self.skipped = skipped
+  init(folder: SessionFiles) {
     self.folder = folder
   }
 
   init(_ handle: RunHandle) {
-    self.init(flows: handle.flows, skipped: handle.skipped, folder: handle.folder)
+    self.init(folder: handle.folder)
+  }
+
+  /// `Running 3 flows: a, b and c`, printed before the session's events are read.
+  static func header(_ handle: RunHandle) -> String {
+    let flows = handle.flows
+    return "Running \(flows.count) flow\(flows.count == 1 ? "" : "s"): "
+      + flows.map(\.rawValue).listed
   }
 
   /// Records `entries` to their end, printing each one's lines; returns the report and why the
@@ -39,10 +42,6 @@ struct RunReport: Sendable {
     }
   }
 
-  var header: String {
-    "Running \(flows.count) flow\(flows.count == 1 ? "" : "s"): " + flows.map(\.rawValue).listed
-  }
-
   /// Why the session ended `error`.
   var error: CrampetError? { progress.error }
   var results: [SessionEvent.FlowRecord] { progress.results }
@@ -57,6 +56,9 @@ struct RunReport: Sendable {
       case .preparingDevice: ["Preparing the simulator…"]
       case .queued, .executing, .completed, .error, .cancelled, .abandoned: []
       }
+    case .runSelected:
+      // The header named the flows; the summary names those skipped and not run.
+      return []
     case .runStarted(_, _, let setup, _):
       let app = setup.build.map { ", app \($0.prefix(12))" } ?? ""
       return [
@@ -73,7 +75,7 @@ struct RunReport: Sendable {
     case .runFlowFinished(let result):
       return result.lines
     case .log(let level, let message):
-      // Info lines (the skipped flows, for now) are the summary's; the log keeps them all.
+      // Only warnings and errors print; the log keeps every line.
       return level == .warning || level == .error ? ["\(level): \(message)"] : []
     }
   }
@@ -81,12 +83,23 @@ struct RunReport: Sendable {
   /// How the run ended: the counts, then each flow that didn't pass with its evidence, those
   /// skipped and those it didn't get to, and the session's folder.
   var summary: String {
-    let started = Set(progress.flows.map(\.id))
-    let notRun = flows.filter { !started.contains($0) }
-    let running = progress.running
+    var didntPass: [(RunProgress.Flow, SessionEvent.FlowRecord)] = []
+    var stopped: [RunProgress.Flow] = []
+    var skipped: [FlowLibrary.Restriction] = []
+    var notRun: [FlowID] = []
+    var passed = 0
+    for verdict in progress.verdicts {
+      switch verdict {
+      case .finished(_, let result) where result.status == .passed: passed += 1
+      case .finished(let flow, let result): didntPass.append((flow, result))
+      case .stopped(let flow): stopped.append(flow)
+      case .skipped(let restriction): skipped.append(restriction)
+      case .notRun(let id): notRun.append(id)
+      }
+    }
     let counts = [
-      (progress.count(.passed), "passed"), (progress.count(.failed), "failed"),
-      (progress.count(.error), "errored"), (running == nil ? 0 : 1, "stopped"),
+      (passed, "passed"), (didntPass.count { $0.1.status == .failed }, "failed"),
+      (didntPass.count { $0.1.status == .error }, "errored"), (stopped.count, "stopped"),
       (skipped.count, "skipped"), (notRun.count, "not run"),
     ].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
     let ending =
@@ -102,21 +115,19 @@ struct RunReport: Sendable {
       "\(ending)\(progress.duration.map { " in \($0.shown)" } ?? ""): "
         + (counts.isEmpty ? "nothing ran" : counts.joined(separator: ", ")),
     ]
-    for flow in progress.flows {
-      guard let result = flow.result, result.status != .passed else { continue }
+    for (flow, result) in didntPass {
       lines.append("")
       lines += result.summary(
         intent: result.stoppedAt.flatMap(flow.intent(at:)), evidence: flow.evidence(in: folder))
     }
-    if let running {
-      let step =
-        running.steps.last.map { " at \($0.path): \($0.intent)" } ?? ""
-      lines += ["", "- \(running.id) stopped\(step), before it finished"]
+    for flow in stopped {
+      let step = flow.steps.last.map { " at \($0.path): \($0.intent)" } ?? ""
+      lines += ["", "- \(flow.id) stopped\(step), before it finished"]
     }
     if !skipped.isEmpty {
       lines += ["", "Skipped:"] + skipped.map { "  \($0.flow): \($0)" }
     }
-    if !notRun.isEmpty, progress.state != .completed {
+    if !notRun.isEmpty {
       lines += ["", "Not run:"] + notRun.map { "  \($0)" }
     }
     lines += ["", "Session: \(folder.url.path(percentEncoded: false))"]
@@ -136,9 +147,9 @@ struct RunReport: Sendable {
     }
   }
 
-  /// The JUnit XML of the run so far (`--junit`), from the same fold as the summary.
+  /// The JUnit XML of the run so far (`--junit`), from the same verdicts as the summary.
   var junit: JUnitReport {
-    JUnitReport(progress, flows: flows, skipped: skipped, folder: folder)
+    JUnitReport(progress, folder: folder)
   }
 }
 
@@ -174,10 +185,7 @@ extension SessionEvent.FlowRecord {
   fileprivate func summary(intent: String?, evidence: [String]) -> [String] {
     let step = stoppedAt.map { " at \($0)" + (intent.map { ": \($0)" } ?? "") } ?? ""
     var lines = ["✗ \(flowID) \(outcome)\(step)"]
-    if let error {
-      lines.append("  \(error.line)")
-      if let hint = error.hint { lines.append("  hint: \(hint)") }
-    }
+    lines += error?.lines.map { "  \($0)" } ?? []
     if let appState, appState != .foreground { lines.append("  app: \(appState.rawValue)") }
     for (index, path) in evidence.enumerated() {
       lines.append((index == 0 ? "  evidence  " : "            ") + path)
@@ -192,11 +200,6 @@ extension SessionEvent.FlowRecord {
     case .error: "couldn't go on"
     }
   }
-}
-
-extension CrampetError {
-  /// `TARGET_NOT_FOUND: Nothing on screen matches …`.
-  fileprivate var line: String { "\(code.rawValue): \(message)" }
 }
 
 extension StepResult.Warning {

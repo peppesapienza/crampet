@@ -22,6 +22,7 @@ extension FlowLibrary {
     /// `restrictedBy`'s `env`.
     public let environments: [String]
 
+    /// One as a run's log recorded it (`SessionEvent.runSelected`).
     public init(flow: FlowID, restrictedBy: FlowID, environments: [String]) {
       self.flow = flow
       self.restrictedBy = restrictedBy

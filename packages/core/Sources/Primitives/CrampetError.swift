@@ -59,7 +59,14 @@ public struct CrampetError: Error, Codable, Sendable, Hashable {
 
 extension CrampetError: CustomStringConvertible {
   public var description: String {
-    guard let hint else { return "\(code.rawValue): \(message)" }
-    return "\(code.rawValue): \(message) (hint: \(hint))"
+    line + (hint.map { " (hint: \($0))" } ?? "")
+  }
+
+  /// `TARGET_NOT_FOUND: Nothing on screen matches …`, without the hint.
+  public var line: String { "\(code.rawValue): \(message)" }
+
+  /// `line`, then `hint: …` as a line of its own: for a report with room for the hint.
+  public var lines: [String] {
+    [line] + (hint.map { ["hint: \($0)"] } ?? [])
   }
 }

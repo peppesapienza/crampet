@@ -25,7 +25,7 @@ struct EngineRunTests {
     #expect(
       entries.map(\.event.summary) == [
         "state queued",
-        "info Skipped `d.staging`: it runs only in `staging`",
+        "selected [a.home, b.next, c.missing] skipped [d.staging (staging)]",
         "state building",
         "state preparingDevice",
         "artifact driver.log",
@@ -402,6 +402,11 @@ extension SessionEvent {
       """
       runStarted \(setup.deviceName) \(setup.osName) \(setup.osVersion) \(setup.locale) \
       \(setup.build ?? "-") [\(flows.map(\.id.rawValue).joined(separator: ", "))]
+      """
+    case .runSelected(let flows, let skipped):
+      """
+      selected [\(flows.map(\.rawValue).joined(separator: ", "))] \
+      skipped [\(skipped.map { "\($0.flowID) (\($0.environments.listed))" }.joined(separator: ", "))]
       """
     case .runFlowStarted(let id): "flow \(id)"
     case .runStepStarted(let path, let flowID, _): "step \(flowID) \(path)"

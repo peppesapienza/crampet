@@ -3,25 +3,20 @@ import CrampetFlows
 import CrampetPrimitives
 import Foundation
 
-/// A run session as JUnit XML, which CI systems read: one testcase per flow the run selected,
-/// from the same fold as `crampet run`'s summary and the app (D51), so it says only what the log
-/// says. Behaviour: docs/08-interfaces.md §4.
+/// A run session as JUnit XML, which CI systems read: one testcase per flow the run selected or
+/// skipped, rendered from `RunProgress.verdicts` like `crampet run`'s summary (D51), so it says
+/// only what the log says and can be written again for a past session. Behaviour:
+/// docs/08-interfaces.md §4.
 public struct JUnitReport: Sendable, Hashable {
   public let progress: RunProgress
-  /// The flows the run selected, in order (`RunHandle.flows`).
-  public let flows: [FlowID]
-  public let skipped: [FlowLibrary.Restriction]
   /// Where the evidence paths point.
   public let folder: SessionFiles
   public let hostname: String
 
   public init(
-    _ progress: RunProgress, flows: [FlowID], skipped: [FlowLibrary.Restriction] = [],
-    folder: SessionFiles, hostname: String = JUnitReport.localHostname
+    _ progress: RunProgress, folder: SessionFiles, hostname: String = JUnitReport.localHostname
   ) {
     self.progress = progress
-    self.flows = flows
-    self.skipped = skipped
     self.folder = folder
     self.hostname = hostname
   }
@@ -63,7 +58,8 @@ public struct JUnitReport: Sendable, Hashable {
     lines.append("    </properties>")
     lines += cases.flatMap(\.lines)
     if progress.state == .error, let error = progress.error {
-      lines.append("    <system-err>\(error.details.textEscaped)</system-err>")
+      lines.append(
+        "    <system-err>\(error.lines.joined(separator: "\n").textEscaped)</system-err>")
     }
     lines += ["  </testsuite>", "</testsuites>", ""]
     return lines.joined(separator: "\n")
@@ -102,27 +98,31 @@ public struct JUnitReport: Sendable, Hashable {
   }
 
   private var testCases: [TestCase] {
-    let started = Dictionary(progress.flows.map { ($0.id, $0) }) { $1 }
-    return flows.map { id in
-      guard let flow = started[id] else { return TestCase(name: id.rawValue, verdict: notRun) }
-      return testCase(flow)
-    } + skipped.map { TestCase(name: $0.flow.rawValue, verdict: .skipped("\($0)")) }
+    progress.verdicts.map { verdict in
+      switch verdict {
+      case .finished(let flow, let result): testCase(flow, result)
+      case .stopped(let flow): stopped(flow)
+      case .skipped(let restriction):
+        TestCase(name: restriction.flow.rawValue, verdict: .skipped("\(restriction)"))
+      case .notRun(let id): TestCase(name: id.rawValue, verdict: notRun)
+      }
+    }
   }
 
-  private func testCase(_ flow: RunProgress.Flow) -> TestCase {
-    let evidence = flow.evidence(in: folder)
-    guard let result = flow.result else {
-      // Stopped midway by a cancel or the session's error.
-      let step = flow.steps.last
-      let at = step.map { " at \($0.path)" } ?? ""
-      var details = step.map { ["\($0.path): \($0.intent)"] } ?? []
-      if let error = progress.error { details.append(error.details) }
-      return TestCase(
-        name: flow.id.rawValue, duration: nil,
-        verdict: .problem(
-          .error, type: sessionEnding, message: "stopped\(at) before it finished",
-          details: (details + Self.lines(evidence: evidence)).joined(separator: "\n")))
-    }
+  private func stopped(_ flow: RunProgress.Flow) -> TestCase {
+    let step = flow.steps.last
+    let at = step.map { " at \($0.path)" } ?? ""
+    var details = step.map { ["\($0.path): \($0.intent)"] } ?? []
+    if let error = progress.error { details += error.lines }
+    return TestCase(
+      name: flow.id.rawValue, duration: nil,
+      verdict: .problem(
+        .error, type: sessionEnding, message: "stopped\(at) before it finished",
+        details: (details + Self.lines(evidence: flow.evidence(in: folder))).joined(
+          separator: "\n")))
+  }
+
+  private func testCase(_ flow: RunProgress.Flow, _ result: SessionEvent.FlowRecord) -> TestCase {
     let duration = Duration.milliseconds(result.durationMs)
     guard result.status != .passed else {
       return TestCase(name: flow.id.rawValue, duration: duration, verdict: .passed)
@@ -132,11 +132,11 @@ public struct JUnitReport: Sendable, Hashable {
     if let path = result.stoppedAt {
       details.append("\(path)" + (flow.intent(at: path).map { ": \($0)" } ?? ""))
     }
-    if let error = result.error { details.append(error.details) }
+    if let error = result.error { details += error.lines }
     if let appState = result.appState, appState != .foreground {
       details.append("app: \(appState.rawValue)")
     }
-    details += Self.lines(evidence: evidence)
+    details += Self.lines(evidence: flow.evidence(in: folder))
     let type = result.error?.code.rawValue ?? result.status.rawValue
     let message = [at, result.error?.message].compactMap(\.self).joined(separator: ": ")
     let body = details.joined(separator: "\n")
@@ -149,20 +149,14 @@ public struct JUnitReport: Sendable, Hashable {
           .error, type: type, message: message.isEmpty ? "couldn't go on" : message, details: body))
   }
 
-  /// A flow the run didn't get to: an error when the run couldn't go on, so CI doesn't read a
-  /// broken build as a green run; skipped when someone cancelled it.
+  /// A flow the run didn't get to: skipped when someone cancelled the run, else an error, so CI
+  /// doesn't read a broken build as a green run.
   private var notRun: TestCase.Verdict {
-    switch progress.state {
-    case .cancelled:
-      return .skipped("not run: the run was cancelled")
-    case .completed:
-      return .skipped("not run: the run was over")
-    case .error, .abandoned, .queued, .building, .preparingDevice, .executing, nil:
-      return .problem(
-        .error, type: sessionEnding,
-        message: "not run: " + (progress.error?.message ?? "the run ended early"),
-        details: progress.error?.details ?? "")
-    }
+    guard progress.state != .cancelled else { return .skipped("not run: the run was cancelled") }
+    return .problem(
+      .error, type: sessionEnding,
+      message: "not run: " + (progress.error?.message ?? "the run ended early"),
+      details: progress.error?.lines.joined(separator: "\n") ?? "")
   }
 
   /// The type of a stopped or unrun flow's error: the session's error code, else how it ended.
@@ -222,13 +216,6 @@ extension JUnitReport {
         ]
       }
     }
-  }
-}
-
-extension CrampetError {
-  /// `TARGET_NOT_FOUND: Nothing on screen matches …`, then its hint on a line of its own.
-  fileprivate var details: String {
-    "\(code.rawValue): \(message)" + (hint.map { "\nhint: \($0)" } ?? "")
   }
 }
 

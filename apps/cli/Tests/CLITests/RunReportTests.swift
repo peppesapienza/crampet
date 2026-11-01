@@ -88,12 +88,23 @@ struct RunReportTests {
 
   @Test
   func onlyWarningsAndErrorsOfTheLogPrint() {
-    var report = RunReport(flows: ["a"], folder: Self.folder)
+    var report = RunReport(folder: Self.folder)
     let lines = [
       SessionEvent.log(level: .info, message: "Skipped `b`: it runs only in `staging`"),
       .log(level: .debug, message: "noise"), .log(level: .warning, message: "slow simulator"),
     ].flatMap { report.record(Self.entry($0)) }
     #expect(lines == ["warning: slow simulator"])
+  }
+
+  @Test
+  func theSelectionPrintsNothingAndTheSummaryNamesWhatDidntRun() {
+    var report = RunReport(folder: Self.folder)
+    let skipped = SessionEvent.SkippedFlow(flowID: "b", restrictedBy: "b", environments: ["qa"])
+    #expect(report.record(Self.entry(.runSelected(flows: ["a"], skipped: [skipped]))).isEmpty)
+    _ = report.record(Self.entry(.stateChanged(state: .error, error: nil)))
+    let summary = report.summary
+    #expect(summary.contains(": 1 skipped, 1 not run"), "\(summary)")
+    #expect(summary.contains("Skipped:\n  b: it runs only in `qa`\n\nNot run:\n  a\n"))
   }
 
   /// A log that can't be read ends the stream early: the report keeps what it saw, and a failed
@@ -104,7 +115,7 @@ struct RunReportTests {
     for event in Self.flow("a", .failed) { continuation.yield(Self.entry(event)) }
     continuation.finish(throwing: CrampetError(code: .storageFailed, message: "Disk full"))
 
-    let (report, failure) = await RunReport(flows: ["a", "b"], folder: Self.folder)
+    let (report, failure) = await RunReport(folder: Self.folder)
       .following(stream)
     #expect((failure as? CrampetError)?.code == .storageFailed)
     #expect(report.results.map(\.flowID) == ["a"])
@@ -114,7 +125,7 @@ struct RunReportTests {
 
   @Test
   func aClockThatStepsBackShowsNoNegativeDuration() {
-    var report = RunReport(flows: ["a"], folder: Self.folder)
+    var report = RunReport(folder: Self.folder)
     _ = report.record(
       SessionEntry(
         seq: 1, at: Date(timeIntervalSinceReferenceDate: 10),
@@ -128,7 +139,7 @@ struct RunReportTests {
 
   @Test
   func stepsShowTheirIntentStatusAndError() {
-    var report = RunReport(flows: ["a"], folder: Self.folder)
+    var report = RunReport(folder: Self.folder)
     let lines = Self.flow("a", .failed).flatMap { report.record(Self.entry($0)) }
     #expect(
       lines == [
@@ -144,7 +155,7 @@ struct RunReportTests {
     (0, "0.0 s"), (449, "0.4 s"), (59_960, "1 min 0.0 s"), (83_400, "1 min 23.4 s"),
   ])
   func durationsReadTheSameInEveryLocale(_ milliseconds: Int, _ shown: String) {
-    var report = RunReport(flows: ["a"], folder: Self.folder)
+    var report = RunReport(folder: Self.folder)
     let lines = report.record(
       Self.entry(
         .runFlowFinished(
@@ -182,9 +193,11 @@ struct RunReportTests {
 
   // MARK: - Support
 
+  /// The report of a run that selected `a` and `b`.
   static func report(_ events: [SessionEvent]) -> RunReport {
-    var report = RunReport(flows: ["a", "b"], folder: folder)
-    for event in events { _ = report.record(entry(event)) }
+    var report = RunReport(folder: folder)
+    let selected = SessionEvent.runSelected(flows: ["a", "b"], skipped: [])
+    for event in [selected] + events { _ = report.record(entry(event)) }
     return report
   }
 
