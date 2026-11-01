@@ -4,12 +4,25 @@ import CrampetWorkspace
 import SwiftUI
 
 /// The window's context column, chosen by the route: a session's device and chosen evidence file,
-/// the runs' summary, the checkout, and on Flows the selector debt. A session's cost comes later.
+/// the runs' summary, on Flows the selector debt, the agents' roles or sign-in, then the checkout.
+/// A session's cost comes later.
 struct WindowInspector: View {
   let model: ProjectWindowModel
 
   var body: some View {
-    Form {
+    ScrollView {
+      sections
+        .padding(Space.lg)
+    }
+    // The column starts under the toolbar: the canvas runs on behind the bar, so the bar reads as
+    // one across the window, as the prototype's does.
+    .background(.sidebar, ignoresSafeAreaEdges: [])
+    .toolbarEdge()
+  }
+
+  // Flat sections on the sidebar, as the prototype's, not a grouped form's boxes.
+  private var sections: some View {
+    VStack(alignment: .leading, spacing: Space.lg) {
       if case .session(let id) = model.route {
         if model.sessionTab == .evidence, let evidence = model.evidence {
           EvidenceInspectorSection(model: evidence)
@@ -19,14 +32,11 @@ struct WindowInspector: View {
       if model.route == .runs {
         RunsSummarySection(sessions: model.sessions.sessions)
       }
-      Section("Checkout") {
-        LabeledContent("Folder") {
-          CopyableValue(
-            model.checkout.folder.path(percentEncoded: false),
-            shown: model.checkout.folder.abbreviatingWithTildeInPath, truncation: .head)
-        }
-        if let project = model.project {
-          LabeledContent("Project ID") { CopyableValue(project.id.description) }
+      if model.route == .agents, let project = model.project {
+        if model.agentPage == .claudeCode {
+          ClaudeCodeInspectorSections(agents: project.config.agents, signIn: model.agents.state)
+        } else {
+          AgentsInspectorSections(agents: project.config.agents, signIn: model.agents.state)
         }
       }
       if model.route == .flows, let flows = model.flows, case .loaded = flows.phase {
@@ -36,10 +46,22 @@ struct WindowInspector: View {
           FlowGradesSection(model: flows)
         }
       }
+      // The checkout is the same on every route, so it comes after what the route is about.
+      if model.route != .agents { checkout }
     }
-    .formStyle(.grouped)
-    .scrollContentBackground(.hidden)
-    .background(.sidebar)
+  }
+
+  private var checkout: some View {
+    InspectorSection("Checkout") {
+      LabeledContent("Folder") {
+        CopyableValue(
+          model.checkout.folder.path(percentEncoded: false),
+          shown: model.checkout.folder.abbreviatingWithTildeInPath, truncation: .head)
+      }
+      if let project = model.project {
+        LabeledContent("Project ID") { CopyableValue(project.id.description) }
+      }
+    }
   }
 }
 
@@ -53,7 +75,7 @@ private struct DeviceSection: View {
   private static let scale = 0.33
 
   var body: some View {
-    Section("Device") {
+    InspectorSection("Device") {
       LiveDeviceMirror(
         devices: model.devices, session: session, scale: Self.scale,
         isSessionOver: isOver, isPaused: isFocusPresented

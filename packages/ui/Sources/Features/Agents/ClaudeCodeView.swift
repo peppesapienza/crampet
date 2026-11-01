@@ -16,19 +16,16 @@ struct ClaudeCodeView: View {
   }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: Space.lg) {
-        header
-        TabPicker(
-          selection: $tab,
-          tabs: [(.signIn, "Sign-in"), (.variables, "Environment variables")])
-        switch tab {
-        case .signIn: SignInTab(model: model, showVariables: { tab = .variables })
-        case .variables: VariablesTab(model: model)
-        }
+    Page {
+      header
+    } content: {
+      TabPicker(
+        selection: $tab,
+        tabs: [(.signIn, "Sign-in"), (.variables, "Environment variables")])
+      switch tab {
+      case .signIn: SignInTab(model: model, showVariables: { tab = .variables })
+      case .variables: VariablesTab(model: model)
       }
-      .padding(Space.xl)
-      .frame(maxWidth: .infinity, alignment: .leading)
     }
     // The sidebar or the Agents screen read it first; "Check Again" reads it all again.
     .task { if model.state == nil { await model.refresh() } }
@@ -43,19 +40,17 @@ struct ClaudeCodeView: View {
   }
 
   private var header: some View {
-    HStack(alignment: .top, spacing: Space.lg) {
-      VStack(alignment: .leading, spacing: Space.xxs) {
-        HStack(spacing: Space.sm) {
-          Text("Claude Code").font(.title2.weight(.semibold))
-          CredentialBadge(credential: model.state?.credential)
-        }
-        Text(programLine)
-          .font(.code)
-          .foregroundStyle(.inkSubtle)
-          .lineLimit(1)
-          .truncationMode(.middle)
+    PageHeader {
+      HStack(spacing: Space.sm) {
+        Text("Claude Code")
+        CredentialBadge(credential: model.state?.credential)
       }
-      Spacer(minLength: Space.md)
+    } subtitle: {
+      Text(programLine)
+        .font(.code)
+        .lineLimit(1)
+        .truncationMode(.middle)
+    } actions: {
       VStack(alignment: .trailing, spacing: Space.xs) {
         HStack(spacing: Space.sm) {
           if model.isTesting { ProgressView().controlSize(.small) }
@@ -73,7 +68,7 @@ struct ClaudeCodeView: View {
   private var programLine: String {
     switch model.state?.claude {
     case .success(let claude):
-      "claude \(claude.version ?? "") · \(claude.executable.path(percentEncoded: false))"
+      "claude \(claude.version ?? "") · \(claude.executable.abbreviatingWithTildeInPath)"
     case .failure(let error): error.message
     case nil: "Checking…"
     }
@@ -93,7 +88,9 @@ private struct SignInTab: View {
   var body: some View {
     let state = model.state
     let rank = state?.credential.rank
-    AgentsSection("Sign-in order", detail: "The first one set up is used") {
+    Panel(Text("Sign-in order")) {
+      Text("The first one set up is used")
+    } content: {
       OrderRow(rank: 1, inUse: rank) {
         Text("Environment variables")
       } detail: {
@@ -138,10 +135,12 @@ private struct SignInTab: View {
     }
     LoginDirectorySection(model: model)
     if let command = model.loginCommand {
-      AgentsSection("From Terminal", detail: "Crampet notices a sign-in made there") {
+      Panel(Text("From Terminal")) {
+        Text("Crampet notices a sign-in made there")
+      } content: {
         HStack(spacing: Space.md) {
           Image(systemName: "terminal").foregroundStyle(.inkSubtle)
-          CopyableValue(command, truncation: .head)
+          CopyableValue(command, truncation: .head, alignment: .leading)
             .font(.code)
         }
         .padding(.horizontal, Space.lg)
@@ -190,7 +189,7 @@ private struct OrderRow<Title: View, Detail: View, Actions: View>: View {
       Text("\(rank)")
         .font(.caption.monospaced().weight(.semibold))
         .foregroundStyle(isInUse ? .pass : .inkSubtle)
-        .frame(width: Space.lg + Space.xs, height: Space.lg + Space.xs)
+        .frame(width: 20, height: 20)
         .background(
           isInUse ? Color.pass.opacity(0.14) : .raised,
           in: RoundedRectangle(cornerRadius: Radius.badge, style: .continuous))
@@ -219,7 +218,9 @@ private struct LoginDirectorySection: View {
 
   var body: some View {
     let directory = model.state?.configDirectory
-    AgentsSection("Claude login", detail: "CLAUDE_CONFIG_DIR") {
+    Panel(Text("Claude login")) {
+      Text("CLAUDE_CONFIG_DIR").font(.code)
+    } content: {
       DirectoryChoice(isSelected: directory == nil) {
         run { await model.setConfigDirectory(nil) }
       } title: {
@@ -304,7 +305,7 @@ private struct ClaudeProgramSection: View {
   @Bindable var model: AgentSignInModel
 
   var body: some View {
-    AgentsSection("Program") {
+    Panel(Text("Program")) {
       HStack(spacing: Space.md) {
         Text(
           model.state?.claudePath?.path(percentEncoded: false) ?? "The claude found on PATH"
@@ -362,7 +363,9 @@ private struct VariablesTab: View {
           .foregroundStyle(.inkMuted)
       }
     }
-    AgentsSection("Variables", detail: "Passed to Claude Code for every agent turn") {
+    Panel(Text("Variables")) {
+      Text("Passed to Claude Code for every agent turn")
+    } content: {
       if variables.isEmpty {
         Text(
           "None yet. Your login shell's ANTHROPIC_API_KEY, Bedrock and Vertex variables show up here."
@@ -481,7 +484,7 @@ private struct VariableRow: View {
     }
     .controlSize(.small)
     .padding(.horizontal, Space.lg)
-    .padding(.vertical, Space.sm + Space.xxs)
+    .padding(.vertical, Space.sm)
   }
 }
 

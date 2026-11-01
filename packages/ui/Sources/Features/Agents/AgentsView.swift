@@ -21,52 +21,46 @@ struct AgentsView: View {
   }
 
   private var list: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: Space.xl) {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-          Text("Agents").font(.title2.weight(.semibold))
-          Text("The coding agents that author and heal flows. Runs never use one.")
-            .font(.callout)
-            .foregroundStyle(.inkSubtle)
+    Page {
+      PageHeader(
+        Text("Agents"),
+        subtitle: Text("The coding agents that author and heal flows. Runs never use one."))
+    } content: {
+      Panel(Text("Agent programs")) {
+        Button {
+          model.agentPage = .claudeCode
+        } label: {
+          ProgramRow(state: model.agents.state)
         }
-        AgentsSection("Agent programs") {
-          Button {
-            model.agentPage = .claudeCode
-          } label: {
-            ProgramRow(state: model.agents.state)
-          }
-          .buttonStyle(TableRowButtonStyle())
-          HairlineDivider()
-          LaterProgramsRow()
-        }
-        if let project = model.project {
-          AgentsSection(
-            "By role", detail: "Saved to crampet.yaml, shared with your team and CI"
-          ) {
-            RoleHeaderRow()
-            ForEach(ProjectConfig.AgentRole.allCases, id: \.self) { role in
-              HairlineDivider()
-              RoleRow(role: role, agent: project.config.agents[role]) { model in
-                // A picker's action is synchronous, and saving reads and writes a file.
-                Task {
-                  await self.model.setAgent(
-                    role, program: project.config.agents[role].program, model: model)
-                }
+        .buttonStyle(TableRowButtonStyle())
+        HairlineDivider()
+        LaterProgramsRow()
+      }
+      if let project = model.project {
+        Panel(Text("By role")) {
+          Text("Saved to crampet.yaml, shared with your team and CI")
+        } content: {
+          RoleHeaderRow()
+          ForEach(ProjectConfig.AgentRole.allCases, id: \.self) { role in
+            HairlineDivider()
+            RoleRow(role: role, agent: project.config.agents[role]) { model in
+              // A picker's action is synchronous, and saving reads and writes a file.
+              Task {
+                await self.model.setAgent(
+                  role, program: project.config.agents[role].program, model: model)
               }
             }
           }
-          Text(
-            """
-            "Latest" follows new releases of the family (D12); each session's log records the \
-            exact model. Saving rewrites crampet.yaml in canonical form, without its comments.
-            """
-          )
-          .font(.caption)
-          .foregroundStyle(.inkSubtle)
         }
+        Text(
+          """
+          "Latest" follows new releases of the family (D12); each session's log records the \
+          exact model. Saving rewrites crampet.yaml in canonical form, without its comments.
+          """
+        )
+        .font(.caption)
+        .foregroundStyle(.inkSubtle)
       }
-      .padding(Space.xl)
-      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .task { await model.agents.refresh() }
     .alert(
@@ -81,39 +75,6 @@ struct AgentsView: View {
   private var isShowingFailure: Binding<Bool> {
     Binding(
       get: { model.agentRoleFailure != nil }, set: { if !$0 { model.agentRoleFailure = nil } })
-  }
-}
-
-/// A titled table of rows on a surface, as the prototype's panels.
-struct AgentsSection<Content: View>: View {
-  private let title: LocalizedStringKey
-  private let detail: LocalizedStringKey?
-  private let content: Content
-
-  init(
-    _ title: LocalizedStringKey, detail: LocalizedStringKey? = nil,
-    @ViewBuilder content: () -> Content
-  ) {
-    self.title = title
-    self.detail = detail
-    self.content = content()
-  }
-
-  var body: some View {
-    VStack(spacing: 0) {
-      HStack(spacing: Space.md) {
-        Text(title).font(.headline)
-        Spacer(minLength: Space.md)
-        if let detail {
-          Text(detail).font(.caption).foregroundStyle(.inkSubtle)
-        }
-      }
-      .padding(.horizontal, Space.lg)
-      .padding(.vertical, Space.md)
-      HairlineDivider()
-      content
-    }
-    .tableSurface()
   }
 }
 
@@ -189,7 +150,7 @@ private struct ProgramTile: View {
     Text(initial)
       .font(.headline)
       .foregroundStyle(.ink)
-      .frame(width: Space.xl + Space.xs, height: Space.xl + Space.xs)
+      .frame(width: 28, height: 28)
       .background(.raised, in: tile)
       .overlay { tile.strokeBorder(.hairlineStrong, lineWidth: Stroke.hairline) }
   }
@@ -321,6 +282,116 @@ extension ProjectConfig.AgentRole {
     case .synthesizer: "Reviews the flow made from a recording"
     case .triage: "Explains why a run failed"
     case .healer: "Proposes a verified fix"
+    }
+  }
+}
+
+/// The Agents screen's inspector, as the prototype's: who runs the roles, the `agents:` section a
+/// change saves, and what differs between agents.
+struct AgentsInspectorSections: View {
+  let agents: ProjectConfig.Agents
+  let signIn: AgentSignIn?
+
+  var body: some View {
+    InspectorSection("Agents") {
+      LabeledContent("Default", value: agents.defaultProgram.title)
+      LabeledContent("Roles changed") { Text("\(changedRoles)").monospacedDigit() }
+      LabeledContent("Ready") {
+        Text("\(readyCount) of \(ProjectConfig.AgentProgram.allCases.count)").monospacedDigit()
+      }
+    }
+    InspectorSection("crampet.yaml") {
+      let shape = RoundedRectangle(cornerRadius: Radius.group, style: .continuous)
+      Text(yaml)
+        .font(.caption.monospaced())
+        .foregroundStyle(.inkMuted)
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.md)
+        .padding(.vertical, Space.sm)
+        .background(.canvas, in: shape)
+        .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+    } footer: {
+      Text("Only what differs from the defaults is written. Commit it like any other change.")
+    }
+    InspectorSection("How They Differ") {
+      Group {
+        Text(
+          """
+          Every agent drives the device through the same Crampet tools and gets the same \
+          prompts. Only the program, its sign-in and its variables differ.
+          """
+        )
+        Text(
+          "A role whose agent isn't signed in can't start: its sessions say which agent to set up."
+        )
+      }
+      .foregroundStyle(.inkSubtle)
+    }
+  }
+
+  private var changedRoles: Int {
+    ProjectConfig.AgentRole.allCases.count { agents[$0] != $0.defaultAgent }
+  }
+
+  /// Claude Code is the only agent until #198.
+  private var readyCount: Int {
+    guard let signIn, signIn.credential != .missing else { return 0 }
+    return 1
+  }
+
+  private var yaml: String {
+    let section = agents.yaml.trimmingCharacters(in: .newlines)
+    return section.isEmpty
+      ? "# no agents: section\n# every role uses Claude Code\n# on sonnet (latest)" : section
+  }
+}
+
+/// The Claude Code page's inspector, as the prototype's: what agents would sign in with now, and
+/// which roles run on it.
+struct ClaudeCodeInspectorSections: View {
+  let agents: ProjectConfig.Agents
+  let signIn: AgentSignIn?
+
+  var body: some View {
+    InspectorSection("In Use") {
+      if let signIn {
+        LabeledContent("Method", value: method(signIn.credential))
+        if signIn.credential == .claudeLogin, case .signedIn(let account) = signIn.login {
+          if let email = account.email {
+            LabeledContent("Account") { Text(email).lineLimit(1).truncationMode(.middle) }
+          }
+          if let plan = account.plan { LabeledContent("Plan", value: plan) }
+        }
+        LabeledContent("Directory") { Text(signIn.configDirectoryName).font(.code) }
+      } else {
+        Text("Checking…").foregroundStyle(.inkSubtle)
+      }
+      LabeledContent("Runs roles", value: roles)
+    }
+  }
+
+  private func method(_ credential: AgentSignIn.Credential) -> String {
+    switch credential {
+    case .claudeLogin: "Claude account"
+    case .apiKey(.environment): "API key (environment)"
+    case .apiKey(.keychain): "API key (Keychain)"
+    case .cloudProvider(let name): name
+    case .missing: "Not signed in"
+    }
+  }
+
+  private var roles: String {
+    let all = ProjectConfig.AgentRole.allCases
+    let count = all.count { agents.program(for: $0) == .claude }
+    return count == all.count ? "all" : count == 0 ? "none" : "\(count) of \(all.count)"
+  }
+}
+
+extension ProjectConfig.AgentProgram {
+  fileprivate var title: String {
+    switch self {
+    case .claude: "Claude Code"
     }
   }
 }

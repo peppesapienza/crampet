@@ -38,11 +38,9 @@ public struct Gallery: View {
     }
 
     var body: some View {
-      Panel {
-        VStack(alignment: .leading, spacing: Space.md) {
-          Text(title).font(.headline)
-          content
-        }
+      Panel(Text(title)) {
+        VStack(alignment: .leading, spacing: Space.md) { content }
+          .padding(Space.lg)
       }
     }
   }

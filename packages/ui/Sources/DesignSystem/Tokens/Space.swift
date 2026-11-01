@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// Spacing on a 4 pt grid; `xxs` is the one half step, for gaps inside a control.
+/// Spacing on Tailwind's 4 pt scale, which shadcn uses (`0.5`, `1`, `2`, `3`, `4`, `6`, `8`). Use a
+/// step as it is: a value between steps rounds to the nearest one rather than adding two.
 public enum Space {
   public static let xxs: CGFloat = 2
   public static let xs: CGFloat = 4

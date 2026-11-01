@@ -27,10 +27,7 @@ struct ProjectDetail: View {
     // Native chrome, flat content (D56): the detail sits on the canvas.
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.canvas)
-    // The toolbar's edge, which a hidden toolbar background doesn't draw.
-    .overlay(alignment: .top) {
-      Rectangle().fill(.hairline).frame(height: Stroke.hairline)
-    }
+    .toolbarEdge()
     .runStartFailure(model.runSetup)
   }
 
@@ -58,6 +55,20 @@ struct ProjectDetail: View {
       )
       // Another session starts from an empty state.
       .id(id)
+    }
+  }
+}
+
+extension View {
+  /// The toolbar's edge as the prototype draws it: a hairline under a bar of canvas, which a hidden
+  /// toolbar background doesn't draw (D56), so scrolled content passes under the bar, not through
+  /// its breadcrumbs.
+  func toolbarEdge() -> some View {
+    overlay(alignment: .top) {
+      Rectangle()
+        .fill(.hairline)
+        .frame(height: Stroke.hairline)
+        .background(alignment: .bottom) { Rectangle().fill(.canvas).ignoresSafeArea(edges: .top) }
     }
   }
 }

@@ -59,18 +59,13 @@ struct ProjectSidebar: View {
             .buttonStyle(
               SidebarRowStyle(isSelected: model.route == .agents && model.agentPage == page))
           }
-          HStack {
-            SidebarSectionLabel("Sessions")
-            Spacer()
+          SidebarSectionLabel("Sessions") {
             // Disabled until the app can start authoring sessions (#41); runs start from the toolbar.
             Button("New Session", systemImage: "plus") {}
               .labelStyle(.iconOnly)
               .buttonStyle(.plain)
               .imageScale(.small)
               .foregroundStyle(.inkSubtle)
-              .padding(.top, Space.md + Space.xxs)
-              .padding(.bottom, Space.xs + Space.xxs)
-              .padding(.trailing, Space.sm)
               .disabled(true)
           }
           if let failure = model.sessions.failure {
@@ -107,7 +102,7 @@ struct ProjectSidebar: View {
             }
           }
         }
-        .padding(.horizontal, Space.sm + Space.xxs)
+        .padding(.horizontal, Space.sm)
         .padding(.bottom, Space.sm)
       }
       .scrollEdgeEffectHidden()
@@ -156,7 +151,7 @@ private struct AgentRow: View {
   let state: AgentSignIn?
 
   var body: some View {
-    HStack(spacing: Space.sm + Stroke.hairline) {
+    HStack(spacing: Space.sm) {
       StatusDot(isReady ? .pass : .neutral)
         .frame(width: Space.lg)
       Text(title)
@@ -184,7 +179,7 @@ private struct SidebarFooter: View {
   var body: some View {
     VStack(spacing: 0) {
       Rectangle().fill(.hairline).frame(height: Stroke.hairline)
-      HStack(spacing: Space.sm + Space.xxs) {
+      HStack(spacing: Space.sm) {
         Image(systemName: "iphone")
           .foregroundStyle(.inkMuted)
           .frame(width: Space.lg)
@@ -204,7 +199,7 @@ private struct SidebarFooter: View {
         .help("Settings (⌘,)")
       }
       .padding(.horizontal, Space.md)
-      .padding(.vertical, Space.sm + Space.xxs)
+      .padding(.vertical, Space.sm)
     }
   }
 }
@@ -215,7 +210,7 @@ private struct CheckoutHeader: View {
   @State private var isFolderHovered = false
 
   var body: some View {
-    HStack(spacing: Space.sm + Space.xxs) {
+    HStack(spacing: Space.sm) {
       let tile = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
       Text(checkout.name.prefix(1).uppercased())
         .font(.headline)
@@ -295,7 +290,7 @@ private struct SessionRow: View {
   let now: Date
 
   var body: some View {
-    HStack(alignment: .top, spacing: Space.sm + Stroke.hairline) {
+    HStack(alignment: .top, spacing: Space.sm) {
       StatusDot(session.tone)
         // Centred on the title's line, as the label's icons are.
         .frame(width: Space.lg, height: Space.lg)
@@ -320,23 +315,25 @@ private struct SessionRow: View {
   }
 }
 
-private struct SidebarSectionLabel: View {
+/// A section's label, inset as the rows' text is, with an optional control on the trailing edge.
+private struct SidebarSectionLabel<Accessory: View>: View {
   let title: LocalizedStringKey
+  let accessory: Accessory
 
-  init(_ title: LocalizedStringKey) {
+  init(_ title: LocalizedStringKey, @ViewBuilder accessory: () -> Accessory = { EmptyView() }) {
     self.title = title
+    self.accessory = accessory()
   }
 
   var body: some View {
-    Text(title)
-      .font(.caption.weight(.medium))
-      .textCase(.uppercase)
-      .tracking(0.7)
-      .foregroundStyle(.inkSubtle)
-      .padding(.horizontal, Space.sm)
-      .padding(.top, Space.md + Space.xxs)
-      .padding(.bottom, Space.xs + Space.xxs)
-      .accessibilityAddTraits(.isHeader)
+    HStack(spacing: Space.sm) {
+      SectionLabel(title)
+      Spacer(minLength: Space.sm)
+      accessory
+    }
+    .padding(.horizontal, Space.sm)
+    .padding(.top, Space.lg)
+    .padding(.bottom, Space.xs)
   }
 }
 
@@ -364,7 +361,7 @@ private struct SidebarRowStyle: ButtonStyle {
         .foregroundStyle(isSelected || isHovered ? .ink : .inkMuted)
         .padding(.horizontal, Space.sm)
         // A two-line session row grows past the height; a place's row stays at it.
-        .padding(.vertical, Space.xs + Space.xxs)
+        .padding(.vertical, Space.sm)
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .background(
           isSelected || isHovered || configuration.isPressed ? .raised : .clear, in: shape
@@ -378,7 +375,7 @@ private struct SidebarRowStyle: ButtonStyle {
 
   private struct RowLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-      HStack(spacing: Space.sm + Stroke.hairline) {
+      HStack(spacing: Space.sm) {
         configuration.icon
           .frame(width: Space.lg)
         configuration.title

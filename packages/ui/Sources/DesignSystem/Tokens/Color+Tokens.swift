@@ -18,6 +18,10 @@ extension ShapeStyle where Self == Color {
   public static var inkSubtle: Color { Color("inkSubtle", bundle: .module) }
   /// The one accent: focus, links and agent activity, never status.
   public static var glacier: Color { Color("glacier", bundle: .module) }
+  /// The primary button: ink on light, a dark fill lit by the accent on dark, so the one main
+  /// action stands out without a white block in the dark chrome.
+  public static var primaryAction: Color { Color("primaryAction", bundle: .module) }
+  public static var primaryActionInk: Color { Color("primaryActionInk", bundle: .module) }
   public static var pass: Color { Color("pass", bundle: .module) }
   /// Failed, and destructive actions.
   public static var fail: Color { Color("fail", bundle: .module) }

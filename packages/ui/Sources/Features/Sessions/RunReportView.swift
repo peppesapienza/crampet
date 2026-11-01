@@ -19,29 +19,26 @@ struct RunReportView: View {
 
   var body: some View {
     let state = run.state
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: Space.lg) {
-        RunHeader(state: state, title: title, caption: caption, onCancel: onCancel)
-        PhaseStepper(state: state)
-        if let evidence {
-          TabPicker(
-            selection: evidence.tab,
-            tabs: [(.run, "Run"), (.evidence, "Evidence \(evidence.model.count)")]
-          )
-          // Here rather than on the tab, so its count is right before it's opened. A flow's
-          // files appear when it finishes, and its stop with them.
-          .task(id: EvidenceProgress(model: evidence.model, run: state)) {
-            await evidence.model.load(in: state)
-          }
-        }
-        if let evidence, evidence.tab.wrappedValue == .evidence {
-          EvidenceTab(model: evidence.model, run: state)
-        } else {
-          runContent(state)
+    Page {
+      RunHeader(state: state, title: title, caption: caption, onCancel: onCancel)
+    } content: {
+      PhaseStepper(state: state)
+      if let evidence {
+        TabPicker(
+          selection: evidence.tab,
+          tabs: [(.run, "Run"), (.evidence, "Evidence \(evidence.model.count)")]
+        )
+        // Here rather than on the tab, so its count is right before it's opened. A flow's
+        // files appear when it finishes, and its stop with them.
+        .task(id: EvidenceProgress(model: evidence.model, run: state)) {
+          await evidence.model.load(in: state)
         }
       }
-      .padding(Space.xl)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      if let evidence, evidence.tab.wrappedValue == .evidence {
+        EvidenceTab(model: evidence.model, run: state)
+      } else {
+        runContent(state)
+      }
     }
     .background(.canvas)
     .frame(minWidth: 560, minHeight: 420)
@@ -81,29 +78,23 @@ private struct RunHeader: View {
   let onCancel: (() -> Void)?
 
   var body: some View {
-    HStack(alignment: .top, spacing: Space.lg) {
-      VStack(alignment: .leading, spacing: Space.xxs) {
-        Text(state.title ?? title)
-          .font(.title2.weight(.semibold))
-          .foregroundStyle(.ink)
-        Text(state.setupLine)
-          .font(.callout)
-          .foregroundStyle(.inkSubtle)
-        if let caption {
-          Text(caption)
-            .font(.caption.monospaced())
-            .foregroundStyle(.inkSubtle)
-            .truncationMode(.head)
-            .textSelection(.enabled)
-        }
+    PageHeader {
+      Text(state.title ?? title).lineLimit(1)
+    } subtitle: {
+      Text(state.setupLine).lineLimit(1)
+      if let caption {
+        Text(caption)
+          .font(.caption.monospaced())
+          .lineLimit(1)
+          .truncationMode(.head)
+          .textSelection(.enabled)
       }
-      .lineLimit(1)
-      Spacer(minLength: Space.md)
+    } actions: {
       StatusBadge(state.statusTitle, tone: state.statusTone)
       RunClock(state: state)
       if let onCancel, !state.phase.isTerminal {
         Button(action: onCancel) {
-          HStack(spacing: Space.xs + Space.xxs) {
+          HStack(spacing: Space.sm) {
             Label("Cancel", systemImage: "xmark")
             KeyHint(.cancelAction)
           }
@@ -160,7 +151,7 @@ private struct PhaseMark: View {
   private static let diameter: CGFloat = 18
 
   var body: some View {
-    HStack(spacing: Space.xs + Space.xxs) {
+    HStack(spacing: Space.sm) {
       ZStack {
         Circle().fill(fill)
         Circle().strokeBorder(stroke, lineWidth: 1.5)
@@ -205,7 +196,7 @@ private struct FlowsPanel: View {
   let choose: (FlowID) -> Void
 
   var body: some View {
-    TitledPanel(title: Text("Flows")) {
+    Panel(Text("Flows")) {
       HStack(spacing: Space.xs) {
         Text("\(state.flows.count) \(state.flows.count == 1 ? "flow" : "flows")")
         if let duration = state.duration {
@@ -258,8 +249,8 @@ private struct FlowLine: View {
           tone: flow.tone)
       }
     }
-    .padding(.horizontal, Space.md + Space.xxs)
-    .padding(.vertical, Space.sm + Space.xxs)
+    .padding(.horizontal, Space.lg)
+    .padding(.vertical, Space.sm)
     .background(background)
     .contentShape(.rect)
     .onHover { isHovered = $0 }
@@ -285,7 +276,7 @@ private struct StepsPanel: View {
   let state: RunViewState
 
   var body: some View {
-    TitledPanel(title: Text(state.name(of: flow.id) ?? flow.id.rawValue)) {
+    Panel(Text(state.name(of: flow.id) ?? flow.id.rawValue)) {
       Text(flow.id.rawValue).font(.code)
     } content: {
       if let error = flow.result?.error {
@@ -294,8 +285,8 @@ private struct StepsPanel: View {
           .foregroundStyle(.fail)
           .textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, Space.md + Space.xxs)
-          .padding(.vertical, Space.sm + Space.xxs)
+          .padding(.horizontal, Space.lg)
+          .padding(.vertical, Space.sm)
           .background(.fail.wash)
         HairlineDivider()
       }
@@ -343,8 +334,8 @@ private struct StepLine: View {
       result
     }
     .padding(.leading, isCalled ? Space.lg : 0)
-    .padding(.horizontal, Space.md + Space.xxs)
-    .padding(.vertical, Space.sm + Space.xxs)
+    .padding(.horizontal, Space.lg)
+    .padding(.vertical, Space.sm)
     .background(background)
   }
 
@@ -382,7 +373,7 @@ private struct EvidencePanel: View {
   let paths: [String]
 
   var body: some View {
-    TitledPanel(title: Text("Evidence")) {
+    Panel(Text("Evidence")) {
       Text("\(paths.count) \(paths.count == 1 ? "file" : "files")").monospacedDigit()
     } content: {
       // One Text, so a selection can span lines (docs/09, SwiftUI notes).
@@ -392,8 +383,8 @@ private struct EvidencePanel: View {
         .lineSpacing(Space.xxs)
         .textSelection(.enabled)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Space.md + Space.xxs)
-        .padding(.vertical, Space.sm + Space.xxs)
+        .padding(.horizontal, Space.lg)
+        .padding(.vertical, Space.sm)
     }
   }
 }
@@ -403,7 +394,7 @@ private struct LogPanel: View {
   let lines: [RunViewState.LogLine]
 
   var body: some View {
-    TitledPanel(title: Text("\(Image(systemName: "terminal")) Log")) {
+    Panel(Text("\(Image(systemName: "terminal")) Log")) {
       Text("\(lines.count) \(lines.count == 1 ? "line" : "lines")").monospacedDigit()
     } content: {
       // One Text, so a selection can span lines (docs/09, SwiftUI notes).
@@ -417,8 +408,8 @@ private struct LogPanel: View {
       .lineSpacing(Space.xxs)
       .textSelection(.enabled)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, Space.md + Space.xxs)
-      .padding(.vertical, Space.sm + Space.xxs)
+      .padding(.horizontal, Space.lg)
+      .padding(.vertical, Space.sm)
       .background(.canvas)
     }
   }

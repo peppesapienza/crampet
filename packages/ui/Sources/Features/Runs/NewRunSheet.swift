@@ -81,7 +81,7 @@ struct NewRunSheet: View {
         }
       }
     }
-    .tableSurface()
+    .panelSurface()
   }
 
   private var chosen: Set<FlowID> { Set(flows.rows.map(\.id)).subtracting(dropped) }

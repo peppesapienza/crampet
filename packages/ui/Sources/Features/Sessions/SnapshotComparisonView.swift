@@ -11,12 +11,9 @@ struct SnapshotComparisonView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.lg) {
-      VStack(alignment: .leading, spacing: Space.xxs) {
-        Text("\(name) · \(comparison.step.description)").font(.title2.weight(.semibold))
-        Text("This run against the last one that passed the flow")
-          .font(.callout)
-          .foregroundStyle(.inkSubtle)
-      }
+      PageHeader(
+        Text("\(name) · \(comparison.step.description)"),
+        subtitle: Text("This run against the last one that passed the flow"))
       HStack(alignment: .top, spacing: Space.xl) {
         screen(
           comparison.green,

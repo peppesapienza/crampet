@@ -9,7 +9,7 @@ struct EvidenceInspectorSection: View {
   let model: EvidenceModel
 
   var body: some View {
-    Section("Evidence") {
+    InspectorSection("Evidence") {
       if let item = model.selected {
         VStack(alignment: .leading, spacing: Space.xxs) {
           if let intent = item.intent { Text(intent).foregroundStyle(.ink) }

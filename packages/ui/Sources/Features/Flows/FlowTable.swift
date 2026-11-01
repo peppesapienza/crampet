@@ -15,41 +15,34 @@ struct FlowTable: View {
 
   var body: some View {
     let visible = model.visibleRows
-    ScrollView {
-      VStack(alignment: .leading, spacing: Space.lg) {
-        header
-        if model.rows.isEmpty {
-          ContentUnavailableView(
-            "No Flows Yet", systemImage: "list.bullet.rectangle",
-            description: Text(
-              "Describe a journey in New Flow, or add a .flow.yaml to .crampet/flows."))
+    Page {
+      header
+    } content: {
+      if model.rows.isEmpty {
+        ContentUnavailableView(
+          "No Flows Yet", systemImage: "list.bullet.rectangle",
+          description: Text(
+            "Describe a journey in New Flow, or add a .flow.yaml to .crampet/flows."))
+      } else {
+        filters(shown: visible.count)
+        if visible.isEmpty {
+          ContentUnavailableView.search(text: model.searchText)
         } else {
-          filters(shown: visible.count)
-          if visible.isEmpty {
-            ContentUnavailableView.search(text: model.searchText)
-          } else {
-            table(visible, columns: FlowColumns(width: width))
-          }
+          table(visible, columns: FlowColumns(width: width))
         }
       }
-      .padding(Space.xl)
-      .onGeometryChange(for: CGFloat.self) {
-        $0.size.width
-      } action: {
-        width = $0
-      }
+    }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      width = $0
     }
   }
 
   private var header: some View {
-    HStack(alignment: .top, spacing: Space.lg) {
-      VStack(alignment: .leading, spacing: Space.xxs) {
-        Text("Flows").font(.title2.weight(.semibold))
-        Text(".crampet/flows · read fresh from disk on every visit")
-          .font(.callout)
-          .foregroundStyle(.inkSubtle)
-      }
-      Spacer(minLength: Space.md)
+    PageHeader(
+      Text("Flows"), subtitle: Text(".crampet/flows · read fresh from disk on every visit")
+    ) {
       Button("Reveal in Finder", systemImage: "folder") {
         NSWorkspace.shared.activateFileViewerSelecting([model.folder])
       }
@@ -93,7 +86,7 @@ struct FlowTable: View {
         .accessibilityHint("Opens the flow")
       }
     }
-    .tableSurface()
+    .panelSurface()
   }
 }
 
@@ -232,7 +225,7 @@ struct FlowGradesSection: View {
   let model: FlowsModel
 
   var body: some View {
-    Section("Weakest Selector") {
+    InspectorSection("Weakest Selector") {
       ForEach(ElementSelector.Grade.allCases, id: \.self) { grade in
         LabeledContent {
           Text("\(model.flowCount(weakestGrade: grade))").monospacedDigit()
@@ -252,7 +245,7 @@ struct FlowInspectorSections: View {
   let row: FlowRow
 
   var body: some View {
-    Section("Last Run") {
+    InspectorSection("Last Run") {
       if let result = row.lastResult {
         LabeledContent("Result") {
           StatusBadge(result.status.title, tone: result.status.tone)
@@ -268,7 +261,7 @@ struct FlowInspectorSections: View {
         Text("Never run").foregroundStyle(.inkSubtle)
       }
     }
-    Section("Needs") {
+    InspectorSection("Needs") {
       LabeledContent("Variables") { names(row.flow.valueNames) }
       LabeledContent("Secrets") { names(row.flow.secretNames) }
       LabeledContent("Environments") {

@@ -56,8 +56,8 @@ private struct StopPanel: View {
   let run: RunViewState
 
   var body: some View {
-    TitledPanel(
-      title: Text(
+    Panel(
+      Text(
         "\(Image(systemName: "xmark.octagon")) Where It Stopped · \(run.name(of: stop.flowID) ?? stop.flowID.rawValue)"
       )
     ) {
@@ -130,7 +130,7 @@ private struct StopPanel: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .padding(Space.md + Space.xxs)
+      .padding(Space.lg)
     }
   }
 }
@@ -143,7 +143,7 @@ private struct FilesPanel: View {
 
   var body: some View {
     let groups = model.groups(in: run)
-    TitledPanel(title: Text("Files")) {
+    Panel(Text("Files")) {
       FileTally(count: model.count, bytes: model.bytes)
     } content: {
       HStack(spacing: Space.md) {
@@ -153,14 +153,14 @@ private struct FilesPanel: View {
           .textFieldStyle(.crampet)
           .frame(maxWidth: 220)
       }
-      .padding(.horizontal, Space.md + Space.xxs)
+      .padding(.horizontal, Space.lg)
       .padding(.vertical, Space.sm)
       HairlineDivider()
       if groups.isEmpty {
         Text(model.count == 0 ? "The session hasn't written any evidence yet." : "No file matches.")
           .font(.callout)
           .foregroundStyle(.inkSubtle)
-          .padding(Space.md + Space.xxs)
+          .padding(Space.lg)
       }
       VStack(spacing: 0) {
         ForEach(groups) { group in
@@ -231,7 +231,7 @@ private struct GroupLine: View {
           .foregroundStyle(.inkSubtle)
       }
       .lineLimit(1)
-      .padding(.horizontal, Space.md + Space.xxs)
+      .padding(.horizontal, Space.lg)
       .padding(.vertical, Space.sm)
       .background(.raised)
       .contentShape(.rect)
@@ -271,9 +271,9 @@ private struct FileLine: View {
     }
     .lineLimit(1)
     .truncationMode(.middle)
-    .padding(.leading, Space.xl + Space.md)
-    .padding(.trailing, Space.md + Space.xxs)
-    .padding(.vertical, Space.xs + Space.xxs)
+    .padding(.leading, Space.xxl)
+    .padding(.trailing, Space.lg)
+    .padding(.vertical, Space.sm)
     .background(isSelected ? Color.glacier.wash : isHovered ? .raised.opacity(0.6) : .clear)
     .overlay(alignment: .leading) {
       if isSelected { Rectangle().fill(.glacier).frame(width: 2) }
