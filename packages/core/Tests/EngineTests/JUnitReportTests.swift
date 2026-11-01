@@ -110,6 +110,27 @@ struct JUnitReportTests {
         == "not run: the run was cancelled")
   }
 
+  /// The strict Ant/Jenkins JUnit XSD, which a real run's report was validated against: no
+  /// attributes on `testsuites`, and a suite of properties, testcases, `system-out`, `system-err`.
+  @Test(arguments: runs)
+  func everyRunMatchesTheStrictSchemasShape(_ events: [SessionEvent]) throws {
+    let restriction = SessionEvent.SkippedFlow(flowID: "d", restrictedBy: "d", environments: ["qa"])
+    let document = try Self.document(
+      [Self.setup] + events, flows: ["a", "b", "c"], skipped: [restriction])
+    let suites = try #require(document.rootElement())
+
+    #expect(suites.attributes?.isEmpty ?? true)
+    let suite = try #require(suites.elements(forName: "testsuite").first)
+    for name in ["name", "tests", "failures", "errors", "time", "hostname", "id", "package"] {
+      #expect(suite.attribute(forName: name) != nil, "\(name)")
+    }
+    let children = (suite.children ?? []).compactMap(\.name)
+    #expect(
+      children == ["properties"] + Array(repeating: "testcase", count: 4) + [
+        "system-out", "system-err",
+      ])
+  }
+
   @Test
   func textAndAttributesAreEscaped() throws {
     let nasty = CrampetError(
@@ -150,6 +171,17 @@ struct JUnitReportTests {
   }
 
   // MARK: - Support
+
+  /// A run that completed with every verdict, one whose build failed, and one cancelled.
+  static let runs: [[SessionEvent]] = {
+    let completed: [SessionEvent] =
+      flow("a", .passed) + flow("b", .failed) + flow("c", .error)
+      + [.stateChanged(state: .completed, error: nil)]
+    let failed = CrampetError(code: .buildFailed, message: "No build")
+    let cancelled: [SessionEvent] =
+      flow("a", .passed) + [.stateChanged(state: .cancelled, error: nil)]
+    return [completed, [.stateChanged(state: .error, error: failed)], cancelled]
+  }()
 
   static let setup = SessionEvent.runStarted(
     runID: RunID(), projectID: ProjectID(rawValue: "p1"),
