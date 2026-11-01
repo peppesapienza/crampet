@@ -13,15 +13,24 @@ public struct JUnitReport: Sendable, Hashable {
   public let skipped: [FlowLibrary.Restriction]
   /// Where the evidence paths point.
   public let folder: SessionFiles
+  public let hostname: String
 
   public init(
     _ progress: RunProgress, flows: [FlowID], skipped: [FlowLibrary.Restriction] = [],
-    folder: SessionFiles
+    folder: SessionFiles, hostname: String = JUnitReport.localHostname
   ) {
     self.progress = progress
     self.flows = flows
     self.skipped = skipped
     self.folder = folder
+    self.hostname = hostname
+  }
+
+  /// This Mac's name, from `gethostname`: `ProcessInfo.hostName` can wait seconds on DNS.
+  public static var localHostname: String {
+    var name = [CChar](repeating: 0, count: 256)
+    guard gethostname(&name, name.count) == 0 else { return "localhost" }
+    return name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
   }
 
   public var xml: String {
@@ -35,14 +44,17 @@ public struct JUnitReport: Sendable, Hashable {
     let time =
       progress.duration
       ?? cases.reduce(.zero) { $0 + ($1.duration ?? .zero) }
+    // The strict JUnit XSD takes a UTC timestamp without a zone, and requires `hostname`, `id` and
+    // `package` on a suite in `testsuites`.
     let timestamp = progress.startedAt.map {
-      " timestamp=\"\($0.formatted(.iso8601))\""
+      " timestamp=\"\($0.formatted(Self.timestamp))\""
     }
     let suite = "name=\"crampet\"\(counts) time=\"\(time.junitSeconds)\""
+    let host = " hostname=\"\(hostname.attributeEscaped)\" id=\"0\" package=\"crampet\""
     var lines = [
       #"<?xml version="1.0" encoding="UTF-8"?>"#,
       "<testsuites \(suite)>",
-      "  <testsuite \(suite)\(timestamp ?? "")>",
+      "  <testsuite \(suite)\(timestamp ?? "")\(host)>",
       "    <properties>",
     ]
     lines += properties.map {
@@ -56,6 +68,9 @@ public struct JUnitReport: Sendable, Hashable {
     lines += ["  </testsuite>", "</testsuites>", ""]
     return lines.joined(separator: "\n")
   }
+
+  private static let timestamp = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
+    .dateTimeSeparator(.standard).time(includingFractionalSeconds: false)
 
   /// Writes `xml` to `file`, creating its folder.
   public func write(to file: URL) throws {
