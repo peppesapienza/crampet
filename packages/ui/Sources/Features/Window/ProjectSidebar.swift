@@ -12,6 +12,9 @@ struct ProjectSidebar: View {
   @Bindable var model: ProjectWindowModel
   @Environment(\.scenePhase) private var scenePhase
 
+  /// The rest are on the Runs page.
+  private static let sessionLimit = 6
+
   var body: some View {
     VStack(spacing: 0) {
       ScrollView {
@@ -84,7 +87,7 @@ struct ProjectSidebar: View {
           // Ages tick with the clock, not only when the list is read again.
           TimelineView(.everyMinute) { context in
             VStack(spacing: Stroke.hairline) {
-              ForEach(model.sessions.sessions) { session in
+              ForEach(model.sessions.sessions.prefix(Self.sessionLimit)) { session in
                 let place = Route.session(session.id)
                 Button {
                   model.route = place
@@ -92,6 +95,14 @@ struct ProjectSidebar: View {
                   SessionRow(session: session, now: context.date)
                 }
                 .buttonStyle(SidebarRowStyle(isSelected: model.route == place))
+              }
+              if model.sessions.sessions.count > Self.sessionLimit {
+                Button {
+                  model.route = .runs
+                } label: {
+                  Label("See more", systemImage: "ellipsis")
+                }
+                .buttonStyle(SidebarRowStyle(isSelected: false))
               }
             }
           }

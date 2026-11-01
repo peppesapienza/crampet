@@ -8,6 +8,7 @@ import SwiftUI
 struct RunsView: View {
   let model: ProjectWindowModel
   @State private var isChoosingFlows = false
+  @State private var page = 0
 
   var body: some View {
     let sessions = model.sessions.sessions
@@ -46,10 +47,15 @@ struct RunsView: View {
     }
   }
 
+  private static let pageSize = 25
+
   private func table(_ sessions: [SessionSummary]) -> some View {
-    VStack(spacing: 0) {
+    let pageCount = (sessions.count + Self.pageSize - 1) / Self.pageSize
+    let current = min(page, pageCount - 1)
+    let visible = sessions.dropFirst(current * Self.pageSize).prefix(Self.pageSize)
+    return VStack(spacing: 0) {
       RunsHeaderRow()
-      ForEach(sessions) { session in
+      ForEach(visible) { session in
         HairlineDivider()
         Button {
           model.route = .session(session.id)
@@ -58,6 +64,26 @@ struct RunsView: View {
         }
         .buttonStyle(TableRowButtonStyle())
         .accessibilityHint("Opens the run")
+      }
+      if pageCount > 1 {
+        HairlineDivider()
+        HStack(spacing: Space.md) {
+          Text(
+            "\(current * Self.pageSize + 1)–\(current * Self.pageSize + visible.count) of \(sessions.count)"
+          )
+          .font(.caption)
+          .foregroundStyle(.inkSubtle)
+          .monospacedDigit()
+          Spacer()
+          Button("Previous", systemImage: "chevron.left") { page = current - 1 }
+            .disabled(current == 0)
+          Button("Next", systemImage: "chevron.right") { page = current + 1 }
+            .disabled(current >= pageCount - 1)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.crampet(.ghost, iconOnly: true))
+        .padding(.horizontal, Space.md)
+        .padding(.vertical, Space.sm)
       }
     }
     .tableSurface()
