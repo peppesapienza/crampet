@@ -12,18 +12,16 @@ struct RunsView: View {
 
   var body: some View {
     let sessions = model.sessions.sessions
-    ScrollView {
-      VStack(alignment: .leading, spacing: Space.lg) {
-        header
-        if sessions.isEmpty {
-          ContentUnavailableView(
-            "No Runs Yet", systemImage: "play.square",
-            description: Text("Run the project's flows, here or with `crampet run`."))
-        } else {
-          table(sessions)
-        }
+    Page {
+      header
+    } content: {
+      if sessions.isEmpty {
+        ContentUnavailableView(
+          "No Runs Yet", systemImage: "play.square",
+          description: Text("Run the project's flows, here or with `crampet run`."))
+      } else {
+        table(sessions)
       }
-      .padding(Space.xl)
     }
     .sheet(isPresented: $isChoosingFlows) {
       if let flows = model.flows {
@@ -33,14 +31,7 @@ struct RunsView: View {
   }
 
   private var header: some View {
-    HStack(alignment: .top, spacing: Space.lg) {
-      VStack(alignment: .leading, spacing: Space.xxs) {
-        Text("Runs").font(.title2.weight(.semibold))
-        Text("Every run of this project, newest first")
-          .font(.callout)
-          .foregroundStyle(.inkSubtle)
-      }
-      Spacer(minLength: Space.md)
+    PageHeader(Text("Runs"), subtitle: Text("Every run of this project, newest first")) {
       Button("New Run", systemImage: "play.fill") { isChoosingFlows = true }
         .buttonStyle(.crampet(.primary))
         .disabled(model.flows == nil || model.runSetup.isStarting)
@@ -86,7 +77,7 @@ struct RunsView: View {
         .padding(.vertical, Space.sm)
       }
     }
-    .tableSurface()
+    .panelSurface()
   }
 }
 
@@ -160,7 +151,7 @@ struct RunsSummarySection: View {
   let sessions: [SessionSummary]
 
   var body: some View {
-    Section("Runs") {
+    InspectorSection("Runs") {
       LabeledContent("Total") { Text("\(sessions.count)").monospacedDigit() }
       LabeledContent("Running") { Text("\(count(.running))").monospacedDigit() }
       LabeledContent("Passed") { Text("\(count(.pass))").monospacedDigit() }

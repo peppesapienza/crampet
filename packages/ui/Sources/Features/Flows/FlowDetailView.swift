@@ -12,8 +12,10 @@ struct FlowDetailView: View {
   @State private var tab = Tab.steps
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Space.lg) {
+    // The steps scroll in their panel and the editor on its own, under the header and tabs.
+    Page(scrolls: false) {
       FlowHeader(row: row)
+    } content: {
       HStack(spacing: Space.sm) {
         TabPicker(selection: $tab, tabs: [(.steps, "Steps"), (.yaml, "YAML")])
         Spacer(minLength: Space.md)
@@ -32,8 +34,6 @@ struct FlowDetailView: View {
         FlowYAMLEditor(editor: editor)
       }
     }
-    .padding(Space.xl)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
@@ -42,14 +42,10 @@ private struct FlowHeader: View {
   let row: FlowRow
 
   var body: some View {
-    HStack(alignment: .top, spacing: Space.lg) {
-      VStack(alignment: .leading, spacing: Space.xxs) {
-        Text(row.flow.name).font(.title2.weight(.semibold))
-        Text("\(Text(row.id.rawValue).font(.code))  ·  \(row.flow.intent)")
-          .font(.callout)
-          .foregroundStyle(.inkSubtle)
-      }
-      Spacer(minLength: Space.md)
+    PageHeader(
+      Text(row.flow.name),
+      subtitle: Text("\(Text(row.id.rawValue).font(.code))  ·  \(row.flow.intent)")
+    ) {
       // Disabled: the Maestro exporter doesn't exist yet, and Run Flow isn't wired to the window's
       // run (`ProjectWindowModel.startRun(flows:)`) yet.
       HStack(spacing: Space.sm) {
@@ -68,17 +64,13 @@ private struct StepList: View {
   let steps: [StepRow]
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
     VStack(spacing: 0) {
       ForEach(steps) { step in
-        if step.id != steps.first?.id {
-          Rectangle().fill(.hairline).frame(height: Stroke.hairline)
-        }
+        if step.id != steps.first?.id { HairlineDivider() }
         StepRowView(step: step)
       }
     }
-    .background(.surface, in: shape)
-    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+    .panelSurface()
   }
 }
 
@@ -141,7 +133,7 @@ struct CodeChip: View {
       .foregroundStyle(isValue ? .glacier : .inkMuted)
       .lineLimit(1)
       .truncationMode(.middle)
-      .padding(.horizontal, Space.xs + Space.xxs)
+      .padding(.horizontal, Space.sm)
       .background(.canvas, in: shape)
       .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
   }
@@ -156,7 +148,6 @@ private struct FlowYAMLEditor: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.sm) {
-      let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
       TextEditor(text: $highlighted)
         .font(.code)
         .foregroundStyle(.inkMuted)
@@ -164,8 +155,7 @@ private struct FlowYAMLEditor: View {
         .scrollContentBackground(.hidden)
         .disabled(editor.isSaving)
         .padding(Space.sm)
-        .background(.surface, in: shape)
-        .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+        .panelSurface()
         .onChange(of: editor.text, initial: true) { _, text in
           if String(highlighted.characters) != text {
             highlighted = YAMLSyntax.highlighted(text)

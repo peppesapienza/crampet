@@ -20,7 +20,7 @@ public struct KeyHint: View {
       .monospacedDigit()
       // Hierarchical styles, so a cap inside a primary button takes the button's ink.
       .foregroundStyle(.secondary)
-      .padding(.horizontal, Space.xs + Space.xxs / 2)
+      .padding(.horizontal, Space.xs)
       .background(.quinary, in: shape)
       .overlay { shape.strokeBorder(.quaternary, lineWidth: Stroke.hairline) }
       .overlay(alignment: .bottom) {

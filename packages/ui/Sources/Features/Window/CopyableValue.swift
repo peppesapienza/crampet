@@ -8,14 +8,20 @@ struct CopyableValue: View {
   private let value: String
   private let shown: String
   private let truncation: Text.TruncationMode
+  private let alignment: Alignment
   @State private var copies = 0
   @State private var isCopied = false
 
   /// - Parameter shown: what the row shows, when shorter than what it copies (`~/…`).
-  init(_ value: String, shown: String? = nil, truncation: Text.TruncationMode = .middle) {
+  /// - Parameter alignment: `.trailing` for a value in a row; `.leading` for one on its own line.
+  init(
+    _ value: String, shown: String? = nil, truncation: Text.TruncationMode = .middle,
+    alignment: Alignment = .trailing
+  ) {
     self.value = value
     self.shown = shown ?? value
     self.truncation = truncation
+    self.alignment = alignment
   }
 
   var body: some View {
@@ -32,7 +38,7 @@ struct CopyableValue: View {
         }
       }
       .lineLimit(1)
-      .frame(maxWidth: .infinity, alignment: .trailing)
+      .frame(maxWidth: .infinity, alignment: alignment)
       .contentShape(.rect)
     }
     .buttonStyle(.plain)

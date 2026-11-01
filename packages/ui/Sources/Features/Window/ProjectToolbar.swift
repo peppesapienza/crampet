@@ -91,7 +91,7 @@ struct ProjectToolbar: ToolbarContent {
         Task { await model.startRun() }
       } label: {
         // One view: the style's modifiers would otherwise apply to each, as two buttons.
-        HStack(spacing: Space.xs + Space.xxs) {
+        HStack(spacing: Space.sm) {
           Label("Run", systemImage: "play.fill")
           KeyHint(KeyboardShortcut("r"))
         }

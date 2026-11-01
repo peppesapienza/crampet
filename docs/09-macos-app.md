@@ -94,14 +94,17 @@ needs.
 `CrampetDesignSystem` holds every value a view uses; no view writes a literal color, size or radius. The values are
 in `Sources/DesignSystem/Tokens/` and the asset catalog (`Sources/DesignSystem/Resources/Colors.xcassets`), whose doc
 comments say what each token is for.
-- **Color**: slightly cool neutrals with hairline borders instead of shadows, a near-white primary button, one accent
+- **Color**: slightly cool neutrals with hairline borders instead of shadows, a primary button that's ink on light and a dark, accent-lit fill on dark, one accent
   (glacier teal: focus, links, agent activity, never status), and a separate semantic set (pass, fail or
   destructive, running, needs input). Each token has a designed dark and light value (D57), checked in both themes in
   the gallery, and is a `ShapeStyle` member, so call sites read like the system's (`.background(.surface)`).
 - **Type** (D58): SF Pro and SF Mono through the system's `Font.TextStyle`s as they are, so the chrome's typeface
   applies everywhere; ids, selectors, YAML and logs are the same styles monospaced.
-- **Space and shape:** a 4 pt grid, a few named radii and capsules, 1 pt hairline borders. Shadows only on floating
-  layers (palette, toasts, popovers).
+- **Space and shape:** Tailwind's 4 pt spacing scale (2, 4, 8, 12, 16, 24, 32), each step used as it is, a few
+  named radii and capsules, 1 pt hairline borders. Shadows only on floating layers (palette, toasts, popovers).
+- **Layout:** every page of the content column is a `Page` with a `PageHeader` (`Page.swift`), its groups are
+  `Panel`s, titled or not (`Panel.swift`), and the sidebar and inspector label their groups with one `SectionLabel`,
+  so a change to any of them reaches every screen.
 - **Domain-free:** DesignSystem can't see the domain, so badges take its own status tone and selector grade, and
   Features maps session, run and step states to them; a run's verdict comes from Engine's `RunOutcome`, so the app
   and `crampet run` agree. Rows that need the domain live in Features. Tables are hand-built on a flat table

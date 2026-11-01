@@ -52,14 +52,14 @@ private struct PickerPill<Choices: View>: View {
     Menu {
       choices
     } label: {
-      HStack(spacing: Space.xs + Space.xxs) {
+      HStack(spacing: Space.sm) {
         Text(label).foregroundStyle(.inkSubtle)
         Text(value).foregroundStyle(.inkMuted)
         Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(.inkSubtle)
       }
       .font(.callout)
       .lineLimit(1)
-      .padding(.horizontal, Space.sm + Space.xxs)
+      .padding(.horizontal, Space.md)
       .frame(height: 28)
       .background(.surface, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
       .overlay {

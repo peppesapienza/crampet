@@ -3,7 +3,7 @@ import SwiftUI
 /// Crampet's buttons: `.buttonStyle(.crampet(.primary))`. Height follows `controlSize`.
 public struct CrampetButtonStyle: ButtonStyle {
   public enum Kind: Sendable, Hashable, CaseIterable {
-    /// The near-white button: the one main action of a screen.
+    /// The one main action of a screen: ink on light, accent-lit dark on dark.
     case primary
     case secondary
     /// Toolbar and row actions, and Cancel.
@@ -78,7 +78,8 @@ public struct CrampetButtonStyle: ButtonStyle {
 
     private var foreground: Color {
       switch kind {
-      case .primary, .agent: .canvas
+      case .primary: .primaryActionInk
+      case .agent: .canvas
       case .secondary: .ink
       case .ghost: isActive ? .ink : .inkMuted
       case .destructive: .fail
@@ -87,7 +88,7 @@ public struct CrampetButtonStyle: ButtonStyle {
 
     private var fill: Color {
       switch kind {
-      case .primary: configuration.isPressed ? .ink.opacity(0.85) : .ink
+      case .primary: configuration.isPressed ? .primaryAction.opacity(0.85) : .primaryAction
       case .agent: configuration.isPressed ? .glacier.opacity(0.85) : .glacier
       case .secondary: isActive ? .raised : .surface
       case .ghost: isActive ? .raised : .clear
@@ -97,9 +98,10 @@ public struct CrampetButtonStyle: ButtonStyle {
 
     private var border: Color {
       switch kind {
+      case .primary: .primaryActionInk.opacity(0.3)
       case .secondary: .hairlineStrong
       case .destructive: .fail.opacity(0.3)
-      case .primary, .ghost, .agent: .clear
+      case .ghost, .agent: .clear
       }
     }
   }
@@ -113,7 +115,7 @@ public struct CrampetButtonStyle: ButtonStyle {
         // The system's style, which keeps the title as the accessibility label.
         SwiftUI.Label(configuration).labelStyle(.iconOnly)
       } else {
-        HStack(spacing: Space.xs + Space.xxs) {
+        HStack(spacing: Space.sm) {
           configuration.icon
           configuration.title
         }

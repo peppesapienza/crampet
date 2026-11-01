@@ -30,7 +30,7 @@ public struct CrampetTextFieldStyle: TextFieldStyle {
         .foregroundStyle(.ink)
         .focused($isFocused)
         .focusEffectDisabled()
-        .padding(.horizontal, Space.sm + Space.xxs)
+        .padding(.horizontal, Space.md)
         .frame(minHeight: CrampetTextFieldStyle.height)
         .background(.canvas, in: shape)
         .overlay {
