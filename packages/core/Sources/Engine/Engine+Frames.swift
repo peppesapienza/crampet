@@ -13,10 +13,17 @@ extension Engine {
     of session: SessionID, rate: Double = ScreenFrames.defaultRate,
     scale: Double = ScreenFrames.defaultScale
   ) throws -> ScreenFrames {
-    guard let running = sessions[session] else {
+    if let running = sessions[session] {
+      // Weak, so a mirror left open doesn't keep the session alive once it has ended (#121).
+      return try ScreenFrames(rate: rate, scale: scale) { [weak running] in
+        try await running?.waitForDevice()
+      }
+    }
+    // Its driver has stopped with it.
+    guard endedSessions[session] != nil else {
       throw CrampetError(
         code: .invalidArguments, message: "This engine didn't start the session \(session)")
     }
-    return try ScreenFrames(rate: rate, scale: scale) { try await running.waitForDevice() }
+    return try ScreenFrames(rate: rate, scale: scale) { nil }
   }
 }

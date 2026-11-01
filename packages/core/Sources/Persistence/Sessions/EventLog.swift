@@ -33,8 +33,8 @@ public actor EventLog<Event: LoggedEvent> {
   }
 
   public nonisolated let url: URL
-  /// Values to redact from every event, by secret name.
-  private let secrets: [String: String]
+  /// Values to redact from every event, by secret name; let go of on `close`.
+  private var secrets: [String: String]
   private var handle: FileHandle?
   private var seq: Int
   /// Where the next line starts: a failed append is cut back to it.
@@ -116,6 +116,7 @@ public actor EventLog<Event: LoggedEvent> {
   public func close() throws {
     guard let handle else { return }
     self.handle = nil
+    secrets = [:]
     try Self.storing("close", url) {
       try handle.synchronize()
       try handle.close()
