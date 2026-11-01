@@ -82,6 +82,49 @@ struct RunProgressTests {
   }
 
   @Test
+  func eachSelectedFlowThenEachSkippedHasAVerdict() throws {
+    let skipped = SessionEvent.SkippedFlow(
+      flowID: "d", restrictedBy: "auth.login", environments: ["staging"])
+    let progress = Self.progress([
+      .stateChanged(state: .queued, error: nil),
+      .runSelected(flows: ["a", "b", "c"], skipped: [skipped]),
+      .runFlowStarted(flowID: "a"),
+      .runFlowFinished(result: Self.result("a", .failed)),
+      .runFlowStarted(flowID: "b"),
+      .runStepStarted(path: Self.s1, flowID: "b", intent: "Open the screen"),
+      .stateChanged(state: .cancelled, error: nil),
+    ])
+
+    #expect(progress.selected == ["a", "b", "c"])
+    #expect(progress.verdicts.map(\.flowID) == ["a", "b", "c", "d"])
+    guard case .finished(_, let result) = progress.verdicts[0],
+      case .stopped(let stopped) = progress.verdicts[1],
+      case .notRun = progress.verdicts[2],
+      case .skipped(let restriction) = progress.verdicts[3]
+    else {
+      Issue.record("\(progress.verdicts)")
+      return
+    }
+    #expect(result.status == .failed)
+    #expect(stopped.steps.last?.path == Self.s1)
+    #expect("\(restriction)" == "it calls `auth.login`, which runs only in `staging`")
+  }
+
+  /// A log written before `runSelected` still folds: its selection is the flows that started.
+  @Test
+  func aLogWithoutItsSelectionHasAVerdictPerStartedFlow() {
+    let progress = Self.progress([
+      .runFlowStarted(flowID: "a"),
+      .runFlowFinished(result: Self.result("a", .passed)),
+      .runFlowStarted(flowID: "b"),
+      .stateChanged(state: .error, error: nil),
+    ])
+
+    #expect(progress.selected == nil)
+    #expect(progress.verdicts.map(\.flowID) == ["a", "b"])
+  }
+
+  @Test
   func recordedEventsReadASessionFolder() throws {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "RunProgressTests-\(UUID())", directoryHint: .isDirectory)

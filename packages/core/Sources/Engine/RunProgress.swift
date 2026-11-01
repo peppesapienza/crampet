@@ -11,6 +11,11 @@ public struct RunProgress: Sendable, Hashable {
   public private(set) var state: SessionState?
   /// Why the session is `error`.
   public private(set) var error: CrampetError?
+  /// The flows the run selected, in order (`runSelected`); `nil` for a log written before that
+  /// event, whose selection is the flows that started.
+  public private(set) var selected: [FlowID]?
+  /// The flows the selection left out for the run's environment (D41).
+  public private(set) var skipped: [FlowLibrary.Restriction] = []
   /// Set once the device is ready (`runStarted`): a session whose build fails has none.
   public private(set) var run: Started?
   /// The flows the run has started, in order.
@@ -105,6 +110,9 @@ public struct RunProgress: Sendable, Hashable {
         endedAt = entry.at
         stopUnfinishedWork()
       }
+    case .runSelected(let flows, let skipped):
+      selected = flows
+      self.skipped = skipped.map(FlowLibrary.Restriction.init)
     case .runStarted(let runID, _, let setup, _):
       run = Started(id: runID, setup: setup)
     case .runFlowStarted(let flowID):
@@ -144,5 +152,12 @@ public struct RunProgress: Sendable, Hashable {
 
   private var runningIndex: Int? {
     flows.indices.last.flatMap { flows[$0].isRunning ? $0 : nil }
+  }
+}
+
+extension FlowLibrary.Restriction {
+  fileprivate init(_ skipped: SessionEvent.SkippedFlow) {
+    self.init(
+      flow: skipped.flowID, restrictedBy: skipped.restrictedBy, environments: skipped.environments)
   }
 }

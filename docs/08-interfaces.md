@@ -162,8 +162,8 @@ it redacts. `abandoned` is never logged: a reader derives it (ADR-0016).
 
 **Run sessions (D51).** `startRun` checks what it's asked for before anything starts, and throws without leaving a
 session (its doc comment lists the errors). It then opens the session's log, redacting the value of every secret
-the run's environment has, logs `queued` and a `log` line per skipped flow, and returns while the session goes on by
-itself:
+the run's environment has, logs `queued` and `runSelected` (the flows it runs, in order, and those it skips because
+they can't run in its environment, with why, D41), and returns while the session goes on by itself:
 
 1. `building`: the app, through `build` (D47), and the driver, side by side. The driver is built from the sources
    `doctor` reports (`DriverBuild.locateSources()`, D55), through Device's
@@ -209,7 +209,10 @@ they are not events, and they are not recorded (the session's video is #135).
 
 The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the
 `runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of
-every flow that ran. Authoring and heal sessions add their own events.
+every flow that ran. `RunProgress` folds them, `runSelected` included, into a verdict per flow (finished, stopped
+midway, skipped, not run) that the CLI's summary and JUnit render, so either can be rebuilt for a past session too.
+A log older than `runSelected` folds as if it selected the flows that started. Authoring and heal sessions add
+their own events.
 
 ## 4. CLI (`crampet`)
 
@@ -300,12 +303,11 @@ is CI's default then, Q5); the run needs no API key and never calls an agent (bo
 
 It prints a line as the session builds and prepares the simulator, the device, OS, locale and app fingerprint once
 the run has started, then each flow's steps as they finish (status, path, intent, duration, then warnings or the
-error) and how the flow ended; of the log's lines, only warnings and errors (info lines, such as a skipped flow,
-are the summary's). The summary gives the counts (passed, failed, errored, stopped, skipped, not run), each flow that
+error) and how the flow ended; of the log's lines, only warnings and errors. The summary gives the counts (passed, failed, errored, stopped, skipped, not run), each flow that
 didn't pass with the step it stopped at, its error and the full paths of the evidence where it stopped
 (`divergence.png`, `divergence.snapshot.json`, `crash.ips`, D30, told apart by `EvidenceFile.Kind`) and its folder
 of step snapshots, the flow a cancel or an error stopped midway and its step, the skipped flows with why
-(`RunHandle.skipped`), the flows a cancelled or failed run didn't get to, and the session's folder. A session that
+(from `runSelected`), the flows a cancelled or failed run didn't get to, and the session's folder. A session that
 ended `error` (a build, the simulator, the driver) also prints its error and hint on stderr, and so does a log that
 couldn't be read to its end, after the summary of what was read. Output is line-buffered, so a CI log shows each
 line as it's printed. Ctrl-C cancels the run through `Engine.cancel`, which stops the driver (with its shutdown
@@ -318,8 +320,8 @@ else `0`. A failure wins over an error, so a driver crash after a failed flow do
 flows don't count.
 
 `--junit <path>` also writes the run as JUnit XML (#19) once the session ends, whether it completed, was cancelled
-or ended `error`; not when the run couldn't start. It comes from the same fold as the summary (Engine's
-`JUnitReport`, whose doc comments describe the file), one testcase per flow. Flows the run didn't get to are
+or ended `error`; not when the run couldn't start. It renders the same verdicts as the summary (Engine's
+`JUnitReport`, whose doc comments describe the file), one testcase per flow selected or skipped. Flows the run didn't get to are
 `skipped` when it was cancelled and `error`s otherwise, so a failed build doesn't read as green in CI. A report that
 can't be written turns a run that passed into exit `2`; any other exit code stays.
 

@@ -72,10 +72,11 @@ extension Engine {
     let session = try RunSession(
       id: id, folder: store.folder(for: id, of: project.id), secrets: secrets)
     try await session.record(.stateChanged(state: .queued, error: nil))
-    for restriction in selection.skipped {
-      try await session.record(
-        .log(level: .info, message: "Skipped `\(restriction.flow)`: \(restriction)"))
-    }
+    try await session.record(
+      .runSelected(
+        flows: selection.flows.map(\.id),
+        skipped: selection.skipped.map(SessionEvent.SkippedFlow.init)
+      ))
     started.start(session)
     let pipeline = RunPipeline(
       run: run, project: project, request: request, library: library, flows: selection.flows,

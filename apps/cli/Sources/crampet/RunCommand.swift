@@ -106,7 +106,7 @@ struct RunCommand: AsyncParsableCommand {
     setvbuf(stdout, nil, _IOLBF, 0)
     let engine = Engine()
     let handle = try await engine.startRun(project.open(with: engine), request)
-    print(RunReport(handle).header)
+    print(RunReport.header(handle))
     // A task of its own: Ctrl-C cancels this command (`CrampetCommand.main`), and the events
     // must still be read to the cancelled session's end for the summary.
     let following = Task { await RunReport(handle).following(engine.events(handle.session)) }
