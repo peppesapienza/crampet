@@ -32,7 +32,10 @@ struct JUnitReportTests {
       #expect(element.attribute(forName: "errors")?.stringValue == "1")
       #expect(element.attribute(forName: "skipped")?.stringValue == "1")
     }
-    #expect(suite.attribute(forName: "timestamp")?.stringValue == "2001-01-01T00:00:00Z")
+    #expect(suite.attribute(forName: "timestamp")?.stringValue == "2001-01-01T00:00:00")
+    #expect(suite.attribute(forName: "id")?.stringValue == "0")
+    #expect(suite.attribute(forName: "package")?.stringValue == "crampet")
+    #expect(suite.attribute(forName: "hostname")?.stringValue?.isEmpty == false)
     let cases = suite.elements(forName: "testcase")
     #expect(cases.map { $0.attribute(forName: "name")?.stringValue } == ["a", "b", "c", "d"])
     #expect(cases[0].attribute(forName: "time")?.stringValue == "12.000")
