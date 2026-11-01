@@ -16,15 +16,7 @@ public actor Engine {
   public nonisolated let configuration: EngineConfiguration
   nonisolated let adapters: Adapters
   private var openedIndex: IndexStore?
-  /// The sessions this engine started that are still running, for `events` and `cancel`.
-  var sessions: [SessionID: RunSession] = [:]
-  /// The folders of those that have ended, so `events` replays them even when the index doesn't
-  /// know them; the session, and the secret values its log redacted, are let go (#121).
-  var endedSessions: [SessionID: SessionFolder] = [:]
-  /// `endedSessions`' ids, oldest first, so it keeps only the last `endedSessionLimit`.
-  var endedOrder: [SessionID] = []
-  /// Older ones are still found through the index, unless it never had them (a failed build).
-  static let endedSessionLimit = 256
+  var started = StartedSessions()
 
   public init(configuration: EngineConfiguration = EngineConfiguration()) {
     self.init(configuration: configuration, adapters: .live(configuration))

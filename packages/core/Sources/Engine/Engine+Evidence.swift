@@ -113,9 +113,11 @@ extension Engine {
 
   /// The folder of a session this engine started, else of one the index knows.
   func folder(of session: SessionID) async throws -> SessionFolder {
-    if let running = sessions[session] { return running.folder }
-    if let ended = endedSessions[session] { return ended }
-    return try await indexedFolder(of: session)
+    switch started[session] {
+    case .running(let running): running.folder
+    case .ended(let folder): folder
+    case nil: try await indexedFolder(of: session)
+    }
   }
 
   /// The folder of a session the index knows.
