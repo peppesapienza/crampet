@@ -153,6 +153,7 @@ let package = Package(
     .moduleTests("Device", dependencies: [.primitives, .device, .deviceTestSupport]),
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
     .moduleTests("Authoring", dependencies: [.primitives, .flows, .device, .authoring]),
+    .moduleTests("Healing", dependencies: [.primitives, .flows, .healing]),
     .moduleTests("Projects", dependencies: [.primitives, .projects]),
     .moduleTests(
       "Engine",

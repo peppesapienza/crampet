@@ -26,11 +26,14 @@ agent-driven and verified, and it produces a **proposal**, not a rewrite. See [A
 4. **Heal (drift only).** The Healer gets the live session positioned at the failing step. If the session was lost, it
    is re-positioned by deterministically replaying the earlier steps. The Healer also gets the **step intent**. It must
    achieve the same intent, leave the app where the *next* step expects it, and return a JSON Patch via `propose_patch`.
-5. **Invariant checks on the patch (code, no LLM)**
-   - It must not modify or remove `locked` steps or any assertion step's expectation.
-   - It must not reduce the number of assertions.
+5. **Invariant checks on the patch (code, no LLM; `Sources/Healing/HealPatch.swift`)**
+   - It must not modify or remove `locked` steps or assertion steps, not even an assertion's selector, so the number
+     of assertions can't fall.
    - Allowed changes: selectors and fallbacks, platform overrides, adding `waitFor`, adding an `optional` dismissal
      step, inserting steps that reach the same intent (e.g. a new intermediate screen), and changing scroll direction or count.
+   - Everything else is refused: the flow's own fields, and an existing step's intent, action, `optional`,
+     `timeoutMs`, `locked` or `note`. So is removing or reordering steps, or inserting a `locked` one (only a person
+     locks a step).
    - Size limit (default ≤ 5 ops). Anything larger is escalated to `NeedsHuman` as "journey changed".
 6. **Verification.** The patched flow runs N times from clean state (default 3), and all runs must pass.
 7. **Proposal.** Patch, YAML diff, before/after screenshots, video, triage rationale and cost.

@@ -253,7 +253,8 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
 
 ## Healing
 
-**Planned (M4).** `Sources/Healing/` is an empty shell; the design is [07-healing](07-healing.md). Triage classes a
+**Planned (M4).** `Sources/Healing/` holds the patch invariants (`HealPatch`) so far; the design is
+[07-healing](07-healing.md). Triage classes a
 failure as `drift`, `regression`, `flaky`, `environment` or `unknown`. A `HealProposal` (the aggregate) carries its run
 and flow, the canonical text of the flow it patches, the triage with its confidence and rationale, the patch (by step
 id, reviewed as a YAML diff), before/after evidence, the verification runs and its cost; its status is `pending`,
