@@ -36,7 +36,8 @@ mkdir -p "$logs"
 # The paths swift format covers (AGENTS.md, Commands).
 format_paths=(packages/core/Package.swift packages/core/Sources packages/core/Tests
   packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift
-  apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app)
+  apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app
+  scripts/generate-tokens.swift)
 
 # Committed changes since the merge base, plus staged, unstaged and untracked ones.
 changed="$( {
@@ -57,6 +58,9 @@ touches '^packages/core/' && checks+=(core)
 touches "$linux_pattern" && checks+=(linux-imports)
 touches '^packages/(core|ui)/' && checks+=(ui)
 touches '^(packages/core|apps/cli)/' && checks+=(cli)
+# The design tokens' two sides (ADR-0018).
+touches '^(packages/ui/Tokens/|scripts/generate-tokens\.swift|packages/ui/Sources/DesignSystem/(Resources/Colors\.xcassets/|Tokens/Tokens\+Generated\.swift)|apps/prototype/src/styles/tokens\.css)' \
+  && checks+=(tokens)
 touches '^(packages/(core|ui)|apps/macos)/' && checks+=(app)
 touches '^(drivers/ios|packages/core/Sources/Driver)/' && checks+=(driver)
 touches '^fixtures/sample-ios-app/' && checks+=(fixture)
@@ -86,6 +90,7 @@ run_check() {
     linux-imports) scripts/check-linux-imports.sh ;;
     ui) swift test --package-path packages/ui ;;
     cli) swift test --package-path apps/cli ;;
+    tokens) swift scripts/generate-tokens.swift --check ;;
     app)
       xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac \
         -destination 'platform=macOS' "${xcodebuild_flags[@]}" build
