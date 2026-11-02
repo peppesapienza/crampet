@@ -91,15 +91,23 @@ needs.
   model once per view lifetime.
 
 ## Design system
-`CrampetDesignSystem` holds every value a view uses; no view writes a literal color, size or radius. The values are
-in `Sources/DesignSystem/Tokens/` and the asset catalog (`Sources/DesignSystem/Resources/Colors.xcassets`), whose doc
-comments say what each token is for.
+`CrampetDesignSystem` holds every value a view uses; no view writes a literal color, size or radius. The values come
+from `Tokens/tokens.json`, whose descriptions say what each token is for: `scripts/generate-tokens.swift` writes them
+into the asset catalog (`Sources/DesignSystem/Resources/Colors.xcassets`), `Sources/DesignSystem/Tokens/Tokens+Generated.swift`
+and the prototype's `tokens.css`, and `--check` fails when a side drifts (ADR-0018). Edit the JSON, never a generated
+file.
+- **The prototype** is `apps/prototype` (ADR-0018), a web app on the same tokens that renders the recorded sessions
+  in `Fixtures/sessions` as the app projects them (`projected.json`, written by `PrototypeExportTests`), a route per
+  screen inside the window's layout. It's published
+  as the [Crampet for Mac](https://claude.ai/artifact/523RPnAv3RCSfPe5gXnWMZ) artifact. A screen's design is tried
+  there before it's built here.
 - **Color**: slightly cool neutrals with hairline borders instead of shadows, a primary button that's ink on light and a dark, accent-lit fill on dark, one accent
   (glacier teal: focus, links, agent activity, never status), and a separate semantic set (pass, fail or
   destructive, running, needs input). Each token has a designed dark and light value (D57), checked in both themes in
   the gallery, and is a `ShapeStyle` member, so call sites read like the system's (`.background(.surface)`).
 - **Type** (D58): SF Pro and SF Mono through the system's `Font.TextStyle`s as they are, so the chrome's typeface
-  applies everywhere; ids, selectors, YAML and logs are the same styles monospaced.
+  applies everywhere; ids, selectors, YAML and logs are the same styles monospaced. `tokens.json` gives the styles'
+  macOS sizes to the prototype, and `TypeTokensTests` checks them against the system's.
 - **Space and shape:** Tailwind's 4 pt spacing scale (2, 4, 8, 12, 16, 24, 32), each step used as it is, a few
   named radii and capsules, 1 pt hairline borders. Shadows only on floating layers (palette, toasts, popovers).
 - **Layout:** every page of the content column is a `Page` with a `PageHeader` (`Page.swift`), its groups are

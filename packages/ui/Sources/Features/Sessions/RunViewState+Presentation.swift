@@ -50,10 +50,15 @@ extension RunViewState {
 
   /// `From the CLI · env local · iPhone 17 · iOS 27.0 · en_US · heal off`, once the device is
   /// ready; what's known before then.
-  var setupLine: String {
+  var setupLine: String { setupLine(timeZone: .current, locale: .current) }
+
+  /// The setup line with its start time in `timeZone` and `locale`: the prototype's export fixes
+  /// them, so it reads the same on every Mac.
+  func setupLine(timeZone: TimeZone, locale: Locale) -> String {
     guard let setup = self.run?.setup else {
-      return self.startedAt.map { "Started \($0.formatted(date: .abbreviated, time: .shortened))" }
-        ?? "Waiting for the log"
+      let style = Date.FormatStyle(
+        date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone)
+      return self.startedAt.map { "Started \($0.formatted(style))" } ?? "Waiting for the log"
     }
     let trigger =
       switch setup.trigger {

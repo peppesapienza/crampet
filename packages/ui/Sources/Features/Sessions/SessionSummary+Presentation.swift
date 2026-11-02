@@ -5,9 +5,14 @@ import Foundation
 extension SessionSummary {
   /// What ran, as the prototype names a session: the flow, or how many; the start time before
   /// any has finished.
-  var title: String {
+  var title: String { title(timeZone: .current, locale: .current) }
+
+  /// The title with a start time in `timeZone` and `locale`, as the prototype's export fixes them.
+  func title(timeZone: TimeZone, locale: Locale) -> String {
     switch flows.count {
-    case 0: startedAt.formatted(date: .abbreviated, time: .shortened)
+    case 0:
+      startedAt.formatted(
+        Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone))
     case 1: flows[0].id.rawValue
     case let count: "\(count) flows"
     }
@@ -52,14 +57,15 @@ extension SessionSummary {
 
 extension Date {
   /// `now`, `4m`, `2h`, `3d`, then the date: a sidebar row's age, as the prototype writes it.
-  func age(at now: Date) -> String {
+  func age(at now: Date, timeZone: TimeZone = .current, locale: Locale = .current) -> String {
     let seconds = max(0, now.timeIntervalSince(self))
     return switch seconds {
     case ..<60: "now"
     case ..<3600: "\(Int(seconds / 60))m"
     case ..<86_400: "\(Int(seconds / 3600))h"
     case ..<(7 * 86_400): "\(Int(seconds / 86_400))d"
-    default: formatted(.dateTime.day().month(.abbreviated))
+    default:
+      formatted(Date.FormatStyle(timeZone: timeZone).day().month(.abbreviated).locale(locale))
     }
   }
 }

@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* The window's theme toggle sets .light or .dark on the root; it starts dark, as the app is by
+   default (D57). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The app's type is the system's (D58): SF Pro and SF Mono on a Mac. */
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* shadcn/ui's names for the same tokens, so its components take Crampet's look when they're
+   added (`pnpm dlx shadcn@4.22.1 add …`). */
+@theme inline {
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--primary-action);
+  --color-primary-foreground: var(--primary-action-ink);
+  --color-secondary: var(--surface);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--raised);
+  --color-muted-foreground: var(--ink-muted);
+  --color-accent: var(--raised);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--fail);
+  --color-border: var(--hairline);
+  --color-input: var(--hairline-strong);
+  --color-ring: var(--glacier);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-hairline);
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: var(--stroke-hairline) solid var(--glacier);
+    outline-offset: var(--spacing-xxs);
+  }
+}
+
+@keyframes pulse-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}

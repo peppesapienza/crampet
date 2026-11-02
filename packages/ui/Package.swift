@@ -58,6 +58,18 @@ let package = Package(
       ],
       path: "Tests/WorkspaceTests"
     ),
+    // Writes the recorded sessions as the screens project them, for apps/prototype (ADR-0018).
+    .testTarget(
+      name: "CrampetFeaturesTests",
+      dependencies: [
+        "CrampetFeatures",
+        "CrampetWorkspace",
+        .product(name: "CrampetEngine", package: "core"),
+        .product(name: "CrampetPrimitives", package: "core"),
+        .product(name: "CrampetProjects", package: "core"),
+      ],
+      path: "Tests/FeaturesTests"
+    ),
   ],
   swiftLanguageModes: [.v6]
 )

@@ -1,0 +1,127 @@
+{
+  "now" : "2026-10-27T10:51:01Z",
+  "project" : {
+    "device" : "iPhone 17",
+    "environments" : 1,
+    "flows" : 6,
+    "folder" : "fixtures/sample-ios-app",
+    "id" : "DDA1AF22-EE29-4753-8EE9-9C27C5640389",
+    "name" : "sample-ios-app",
+    "os" : "Newest iOS"
+  },
+  "sessions" : [
+    {
+      "age" : "1m",
+      "durationSeconds" : 102,
+      "flows" : [
+        {
+          "id" : "auth.otp",
+          "name" : "Sign in with a one-time code",
+          "steps" : 4,
+          "tone" : "neutral"
+        }
+      ],
+      "id" : "orphaned-run",
+      "phase" : "abandoned",
+      "setupLine" : "From the CLI · env local · crampet-143 · iOS 27.0 · en_US · heal off",
+      "startedAt" : "2026-10-27T10:49:19Z",
+      "statusLine" : "Run · Abandoned",
+      "title" : "Oct 27, 2026 at 10:49 AM",
+      "tone" : "attention"
+    },
+    {
+      "age" : "Oct 19",
+      "durationSeconds" : 247,
+      "flows" : [
+
+      ],
+      "id" : "boot-timeout",
+      "phase" : "error",
+      "setupLine" : "Started Oct 19, 2026 at 9:16 AM",
+      "startedAt" : "2026-10-19T09:16:10Z",
+      "statusLine" : "Run · Error",
+      "title" : "Oct 19, 2026 at 9:16 AM",
+      "tone" : "fail"
+    },
+    {
+      "age" : "Oct 17",
+      "durationSeconds" : 9,
+      "flows" : [
+        {
+          "id" : "auth.otp",
+          "name" : "Sign in with a one-time code",
+          "steps" : 1,
+          "tone" : "neutral"
+        }
+      ],
+      "id" : "cancelled-run",
+      "phase" : "cancelled",
+      "setupLine" : "From the CLI · env local · Crampet run-sessions · iOS 27.0 · en_US · heal off",
+      "startedAt" : "2026-10-17T10:25:17Z",
+      "statusLine" : "Run · Cancelled",
+      "title" : "Oct 17, 2026 at 10:25 AM",
+      "tone" : "neutral"
+    },
+    {
+      "age" : "Oct 17",
+      "durationSeconds" : 134,
+      "flows" : [
+        {
+          "durationMs" : 19358,
+          "id" : "auth.otp",
+          "name" : "Sign in with a one-time code",
+          "status" : "passed",
+          "steps" : 11,
+          "tone" : "pass"
+        },
+        {
+          "durationMs" : 10474,
+          "id" : "auth.sign-in",
+          "name" : "Sign in",
+          "status" : "passed",
+          "steps" : 5,
+          "tone" : "pass"
+        },
+        {
+          "durationMs" : 14979,
+          "id" : "auth.sign-in-open-settings",
+          "name" : "Sign in and open Settings",
+          "status" : "passed",
+          "steps" : 6,
+          "tone" : "pass"
+        },
+        {
+          "durationMs" : 9139,
+          "id" : "home.details-sheet",
+          "name" : "Open and close the details sheet",
+          "status" : "passed",
+          "steps" : 7,
+          "tone" : "pass"
+        },
+        {
+          "durationMs" : 36253,
+          "id" : "pay.delete-card",
+          "name" : "Delete a single-use card",
+          "status" : "passed",
+          "steps" : 26,
+          "tone" : "pass"
+        },
+        {
+          "durationMs" : 28347,
+          "id" : "pay.single-use-card",
+          "name" : "Generate a single-use card",
+          "status" : "passed",
+          "steps" : 16,
+          "tone" : "pass"
+        }
+      ],
+      "id" : "fixture-flows",
+      "phase" : "completed",
+      "setupLine" : "From the CLI · env local · Crampet run-sessions · iOS 27.0 · en_US · heal off",
+      "startedAt" : "2026-10-17T10:23:02Z",
+      "statusLine" : "Run · 6 passed",
+      "title" : "6 flows",
+      "tone" : "pass"
+    }
+  ]
+}

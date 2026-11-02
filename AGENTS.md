@@ -32,7 +32,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   device mirror (#143) and Agents, where agents sign in (variables, a Keychain key or the user's own Claude login,
   ADR-0017) and each role picks its model (#197). Author (#41) is the big one left; Overview, Heal and Environments
   are placeholders. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142), and
-  `Engine.sessions(of:)` lists a project's sessions, which `events` follows past or live (#150).
+  `Engine.sessions(of:)` lists a project's sessions, which `events` follows past or live (#150). The design
+  prototype is `apps/prototype` (ADR-0018, #220): a route per screen in the window's layout, rendering the recorded sessions; the screens are ported next.
 - **Fixture:** `fixtures/sample-ios-app` with hand-written flows in `.crampet/flows/` that use every M1 action;
   `FixtureFlowsE2ETests` and `EngineRunE2ETests` run them on a simulator.
 - **CI:** `ci.yml` and `commits.yml` run by hand only (the macOS runner's credits ran out), so run the checks under
@@ -50,7 +51,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Architecture in one paragraph
 
-Everything is Swift. The root SwiftPM package (`Crampet`) holds **all** behaviour, split into DDD bounded contexts:
+Everything is Swift, but for `apps/prototype`, a design tool that nothing links or ships (ADR-0018). The root SwiftPM
+package (`Crampet`) holds **all** behaviour, split into DDD bounded contexts:
 a shared primitives, pure domain contexts (`Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`), adapters
 that implement the contexts' ports (`DeviceIOS`, `Agents`, `AgentTools`, `Persistence`, `Secrets`), and an application
 layer (`Engine`) that composes them. The SwiftUI app and the `crampet` CLI both link `Engine` in-process, so the CLI
@@ -101,9 +103,11 @@ packages/core/                   SwiftPM package `Crampet` (ADR-0015): every mod
   Tests/                         Tests/<Folder>Tests (target Crampet<Folder>Tests); E2E gated by CRAMPET_E2E=1
                                  fakes shared by test targets: Tests/<Folder>TestSupport (target Crampet<Folder>TestSupport)
 packages/ui/                     SwiftPM package `CrampetUI`, the Mac app's UI (ADR-0014): design system, Workspace
-                                 (reducers over recorded logs), features; recorded sessions in Fixtures/
+                                 (reducers over recorded logs), features; recorded sessions in Fixtures/; the design
+                                 tokens in Tokens/tokens.json, generated into both sides (ADR-0018)
 apps/macos/                      the Mac app (scheme CrampetMac, product Crampet.app): its composition root
 apps/cli/                        SwiftPM package `CrampetCLI`: the `crampet` executable (swift-argument-parser) + its tests
+apps/prototype/                  the design prototype (ADR-0018): Next.js, Tailwind, shadcn/ui; a design tool, never shipped
 drivers/ios/                     CrampetDriver: a host app + UI-test bundle serving the driver HTTP API
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
 spikes/                          throwaway spike code (findings go to docs/spikes/)
@@ -158,9 +162,10 @@ docs/                            design docs + ADRs (docs/adr/)
   Xcode file headers (`//  Foo.swift  Created by …`).
 - Long strings (messages, hints, help text) are one `"""` literal with a trailing `\` on each continued line, not
   literals joined with `+`; `+` is for adding a value that isn't a literal.
-- The Mac app's look follows the design prototype, the
-  [Crampet for Mac](https://claude.ai/artifact/523RPnAv3RCSfPe5gXnWMZ) artifact ("the prototype" in code comments).
-  Compare a screen with it before changing its layout or spacing.
+- The Mac app's look follows the design prototype, `apps/prototype` ("the prototype" in code comments, ADR-0018),
+  published as the [Crampet for Mac](https://claude.ai/artifact/523RPnAv3RCSfPe5gXnWMZ) artifact. Compare a screen
+  with it before changing its layout or spacing. A colour, space, radius or type size changes in
+  `packages/ui/Tokens/tokens.json` and `swift scripts/generate-tokens.swift`, never in a generated file.
 - UI spacing uses one `Space` step as it is (Tailwind's 4 pt scale). A value between steps rounds to the nearest
   step; never add two.
 - Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
@@ -198,7 +203,7 @@ docs/                            design docs + ADRs (docs/adr/)
   `ClaudeCodeCLI.Configuration.Authentication`). Secrets never enter model context either (boundary 7).
 - An unstructured `Task {}` needs a comment saying why structured concurrency doesn't fit (e.g. reading has to
   outlive the caller's cancellation). Stop child processes with `RunningProcess.stopEscalating`, not by hand.
-- Dependencies are deliberately few: swift-argument-parser, Yams (`YAML` only), GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR.
+- Dependencies are deliberately few: swift-argument-parser, Yams (`YAML` only), GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR. `apps/prototype`'s JS dependencies are in ADR-0018.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
   - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).
@@ -249,8 +254,21 @@ xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleAp
 git config core.hooksPath .githooks
 
 # formatting
-swift format -i -r packages/core/Package.swift packages/core/Sources packages/core/Tests packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app
-swift format lint -r --strict packages/core/Package.swift packages/core/Sources packages/core/Tests packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app
+swift format -i -r packages/core/Package.swift packages/core/Sources packages/core/Tests packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app scripts/generate-tokens.swift
+swift format lint -r --strict packages/core/Package.swift packages/core/Sources packages/core/Tests packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app scripts/generate-tokens.swift
+
+# design tokens (ADR-0018): write both sides from packages/ui/Tokens/tokens.json; --check fails on drift
+swift scripts/generate-tokens.swift
+swift scripts/generate-tokens.swift --check
+# the recorded sessions as the app projects them, for the prototype, after a reducer or wording change
+CRAMPET_RECORD_PROJECTION=1 swift test --package-path packages/ui --filter PrototypeExportTests
+
+# the design prototype (Node from apps/prototype/.nvmrc; pnpm runs the version package.json pins); build writes
+# the static export to apps/prototype/out, which is published to the artifact's URL by hand
+cd apps/prototype && pnpm install --frozen-lockfile
+pnpm dev                                           # http://localhost:3000
+pnpm format                                        # Biome: format and fix
+pnpm lint && pnpm typecheck && pnpm build
 ```
 
 Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).

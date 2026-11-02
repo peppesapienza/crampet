@@ -6,7 +6,7 @@
 #   scripts/check.sh                 # changes since origin/main, committed or not
 #   scripts/check.sh --base <ref>    # since another base
 #   scripts/check.sh --all           # every check, whatever changed
-#   scripts/check.sh --fix           # `swift format -i` first
+#   scripts/check.sh --fix           # `swift format -i` first (and Biome, for the prototype)
 #   scripts/check.sh --e2e           # also the simulator suites (set CRAMPET_E2E_DEVICE_ID to your own)
 #   scripts/check.sh --list          # print the checks it would run, run nothing
 set -uo pipefail
@@ -56,11 +56,12 @@ checks=()
 touches '\.swift$' && checks+=(format)
 touches '^packages/core/' && checks+=(core)
 touches "$linux_pattern" && checks+=(linux-imports)
-touches '^packages/(core|ui)/' && checks+=(ui)
+touches '^(packages/(core|ui)/|fixtures/sample-ios-app/\.crampet/)' && checks+=(ui)
 touches '^(packages/core|apps/cli)/' && checks+=(cli)
-# The design tokens' two sides (ADR-0018).
+# The design tokens' two sides, and the prototype that reads them and the recorded sessions (ADR-0018).
 touches '^(packages/ui/Tokens/|scripts/generate-tokens\.swift|packages/ui/Sources/DesignSystem/(Resources/Colors\.xcassets/|Tokens/Tokens\+Generated\.swift)|apps/prototype/src/styles/tokens\.css)' \
   && checks+=(tokens)
+touches '^(apps/prototype/|packages/ui/(Tokens/|Fixtures/sessions/projected\.json))' && checks+=(prototype)
 touches '^(packages/(core|ui)|apps/macos)/' && checks+=(app)
 touches '^(drivers/ios|packages/core/Sources/Driver)/' && checks+=(driver)
 touches '^fixtures/sample-ios-app/' && checks+=(fixture)
@@ -79,6 +80,10 @@ fi
 if $fix; then
   echo "▸ swift format -i"
   swift format -i -r "${format_paths[@]}"
+  if [[ " ${checks[*]} " == *" prototype "* ]]; then
+    echo "▸ biome check --write (apps/prototype)"
+    (cd apps/prototype && pnpm install --frozen-lockfile >/dev/null && pnpm format)
+  fi
 fi
 
 xcodebuild_flags=(-quiet CODE_SIGNING_ALLOWED=NO)
@@ -91,6 +96,10 @@ run_check() {
     ui) swift test --package-path packages/ui ;;
     cli) swift test --package-path apps/cli ;;
     tokens) swift scripts/generate-tokens.swift --check ;;
+    prototype)
+      (cd apps/prototype && pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck \
+        && pnpm build)
+      ;;
     app)
       xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac \
         -destination 'platform=macOS' "${xcodebuild_flags[@]}" build
