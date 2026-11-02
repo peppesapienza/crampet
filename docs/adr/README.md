@@ -22,6 +22,7 @@ one and set the old one's status to `Superseded by NNNN`.
 | [0015](0015-packages-and-apps-layout.md) | Packages and apps: the repo's layout | Accepted |
 | [0016](0016-session-lock-for-orphaned-sessions.md) | A lock the session's writer holds tells an orphaned session from a live one | Accepted |
 | [0017](0017-own-claude-login-by-default.md) | Agents use the user's own Claude Code login by default, and their own variables | Accepted |
+| [0018](0018-web-design-prototype.md) | The Mac app's design prototype is a web app in the repo | Accepted |
 
 "Accepted" = owner decision (see [../11-decisions.md](../11-decisions.md)). M0 spikes may still surface technical
 facts that require a superseding ADR. "Proposed" = technical default awaiting M0/M1 validation.
