@@ -19,7 +19,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 - **Phase:** M1 in progress (M0 done 2026-10-05); M2 started 2026-10-17, M3 2026-10-19 (App-0 done 2026-10-20).
   Milestones and exit criteria: [docs/10-roadmap.md](docs/10-roadmap.md).
-- **Built:** every module but `Healing` (an empty shell until M4). `crampet` has `init`, `inspect`, `build`, `run`,
+- **Built:** every module; of `Healing` (M4), only the patch invariants (#49). `crampet` has `init`, `inspect`, `build`, `run`,
   `env`, `auth` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds
   the app and CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event
   (`events.ndjson`, D46, D51). `Authoring` has the session's state machine and plan. Of M2, the Planner

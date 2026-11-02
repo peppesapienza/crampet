@@ -1,4 +1,3 @@
-// Healing context (module CrampetHealing, core domain): empty until M4. It will hold the
-// `HealProposal` aggregate, triage, `HealPolicy` and patch invariants (never touch locked or
-// assertion steps), and define the `Triager`, `Healer` and `ProposalRepository` ports. See
-// docs/07-healing.md.
+// Healing context (module CrampetHealing, core domain, M4): the patch invariants (`HealPatch`)
+// so far. The `HealProposal` aggregate, triage, `HealPolicy` and the `Triager`, `Healer` and
+// `ProposalRepository` ports come next. See docs/07-healing.md.
