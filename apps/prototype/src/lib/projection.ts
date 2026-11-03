@@ -32,6 +32,10 @@ export type Session = {
   setupLine: string;
   phase: string;
   durationSeconds?: number;
+  /** The Runs table's Result, Flows and Duration columns, as the app words them. */
+  resultTitle: string;
+  flowsText: string;
+  duration?: string;
   flows: {
     id: string;
     name?: string;

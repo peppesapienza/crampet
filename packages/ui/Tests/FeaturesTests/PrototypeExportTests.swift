@@ -12,7 +12,8 @@ import Testing
 /// against `Fixtures/sessions/projected.json`, which apps/prototype reads. Run it with
 /// `CRAMPET_RECORD_PROJECTION=1` to write the file again after a reducer or wording change.
 struct PrototypeExportTests {
-  /// What the prototype's shell shows of a session: the sidebar row, the page header, its flows.
+  /// What the prototype shows of a session: the sidebar row, the Runs row, the page header, its
+  /// flows.
   struct Projection: Encodable, Equatable {
     struct Session: Encodable, Equatable {
       let id: String
@@ -24,6 +25,10 @@ struct PrototypeExportTests {
       let setupLine: String
       let phase: String
       let durationSeconds: Double?
+      /// The Runs table's Result, Flows and Duration columns.
+      let resultTitle: String
+      let flowsText: String
+      let duration: String?
       let flows: [Flow]
     }
     struct Flow: Encodable, Equatable {
@@ -84,6 +89,8 @@ struct PrototypeExportTests {
         setupLine: state.setupLine(timeZone: Self.timeZone, locale: Self.locale),
         phase: state.phase.rawValue,
         durationSeconds: state.duration.map { Double($0.components.seconds) },
+        resultTitle: summary.resultTitle, flowsText: summary.flowsText,
+        duration: summary.duration?.brief,
         flows: state.flows.map { flow in
           Projection.Flow(
             id: flow.id.rawValue, name: state.name(of: flow.id),

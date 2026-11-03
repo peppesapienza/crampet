@@ -12,6 +12,7 @@
   "sessions" : [
     {
       "age" : "1m",
+      "duration" : "1m 42.0s",
       "durationSeconds" : 102,
       "flows" : [
         {
@@ -21,8 +22,10 @@
           "tone" : "neutral"
         }
       ],
+      "flowsText" : "–",
       "id" : "orphaned-run",
       "phase" : "abandoned",
+      "resultTitle" : "Abandoned",
       "setupLine" : "From the CLI · env local · crampet-143 · iOS 27.0 · en_US · heal off",
       "startedAt" : "2026-10-27T10:49:19Z",
       "statusLine" : "Run · Abandoned",
@@ -31,12 +34,15 @@
     },
     {
       "age" : "Oct 19",
+      "duration" : "4m 7.0s",
       "durationSeconds" : 247,
       "flows" : [
 
       ],
+      "flowsText" : "–",
       "id" : "boot-timeout",
       "phase" : "error",
+      "resultTitle" : "Error",
       "setupLine" : "Started Oct 19, 2026 at 9:16 AM",
       "startedAt" : "2026-10-19T09:16:10Z",
       "statusLine" : "Run · Error",
@@ -45,6 +51,7 @@
     },
     {
       "age" : "Oct 17",
+      "duration" : "9.0s",
       "durationSeconds" : 9,
       "flows" : [
         {
@@ -54,8 +61,10 @@
           "tone" : "neutral"
         }
       ],
+      "flowsText" : "–",
       "id" : "cancelled-run",
       "phase" : "cancelled",
+      "resultTitle" : "Cancelled",
       "setupLine" : "From the CLI · env local · Crampet run-sessions · iOS 27.0 · en_US · heal off",
       "startedAt" : "2026-10-17T10:25:17Z",
       "statusLine" : "Run · Cancelled",
@@ -64,6 +73,7 @@
     },
     {
       "age" : "Oct 17",
+      "duration" : "2m 14.0s",
       "durationSeconds" : 134,
       "flows" : [
         {
@@ -115,8 +125,10 @@
           "tone" : "pass"
         }
       ],
+      "flowsText" : "6/6",
       "id" : "fixture-flows",
       "phase" : "completed",
+      "resultTitle" : "Passed",
       "setupLine" : "From the CLI · env local · Crampet run-sessions · iOS 27.0 · en_US · heal off",
       "startedAt" : "2026-10-17T10:23:02Z",
       "statusLine" : "Run · 6 passed",
