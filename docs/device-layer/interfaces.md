@@ -105,8 +105,9 @@ Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()
 
 ### 1.2 Element fingerprints
 
-An `ElementFingerprint` records what an element is and where it sits, in selector vocabulary. `InteractionTrace` (M2)
-keeps one for the target of every tool call, and synthesis picks selectors from it ([06 §1](../06-agents.md#1-roles)).
+An `ElementFingerprint` records what an element is and where it sits, in selector vocabulary. `InteractionTrace` keeps
+one for the target of every tool call, with the screen it was on (D69), and synthesis picks selectors from it
+([06 §1](../06-agents.md#1-roles)).
 `Snapshot.fingerprint(of: ref)` builds one (`nil` for a ref that isn't in the snapshot). `DeviceSession.fingerprint(of:)`
 does the same against the latest screen, with `element(_:)`'s stale-ref errors; it also accepts system surfaces,
 because describing an element isn't acting on it.

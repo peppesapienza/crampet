@@ -27,8 +27,8 @@ public enum ExplorationOutcome: Hashable, Sendable {
 /// What the agent's `finish` call says about the recording, for the human's review.
 public struct ExplorationReport: Hashable, Sendable {
   public let summary: String
-  /// Checks the agent suggests ending the flow with, in words; synthesis (#32) turns them into
-  /// assertion steps.
+  /// Checks the agent suggests ending the flow with, in words, for review. Synthesis reads them
+  /// from the trace's `finish` entry, where each has its element (D68).
   public let proposedAssertions: [String]
 
   public init(summary: String, proposedAssertions: [String] = []) {

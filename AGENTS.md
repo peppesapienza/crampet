@@ -23,8 +23,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   `env`, `auth` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds
   the app and CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event
   (`events.ndjson`, D46, D51). `Authoring` has the session's state machine and plan. Of M2, the Planner
-  (`PlannerAgent`, #28), the navigation and interaction tools (#23) and `fill_secret` (#24) are built; the Explorer
-  (#29), SynthesisReviewer (#30) and synthesis (#32) are next.
+  (`PlannerAgent`, #28), the navigation and interaction tools (#23), `fill_secret` (#24) and deterministic synthesis
+  from an `InteractionTrace` (#32) are built; recording the trace (#27), the Explorer (#29) and SynthesisReviewer (#30)
+  are next.
 - **M1 exit check:** `scripts/soak-fixture.sh` ran the fixture's flows 20/20 green from the CLI (median 125 s a run;
   numbers in [docs/10-roadmap.md](docs/10-roadmap.md) M1). Needs `.crampet/env/local.env` in the fixture.
 - **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the

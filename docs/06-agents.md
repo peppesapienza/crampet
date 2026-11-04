@@ -43,11 +43,14 @@ scratch directory it's given, so Claude Code's transcripts of its calls land in 
 - The port returns only the `Plan`, so the call's cost isn't recorded.
 
 ### Synthesis is deterministic first, LLM second
-1. Code in the Authoring context (`Synthesizer`) does the following without a model:
-   - Collapse the trace into steps using `stepBoundary` entries, and drop dead-end branches.
-   - Choose selectors from each `ElementFingerprint` with the ranking ladder: `id` → unique role+label → text scoped
-     by ancestor → index → point (flagged).
-   - Insert `waitFor` where the trace shows late appearance, and map typed secrets back to `${secrets.X}`.
+1. Code in the Authoring context (`Synthesizer`) writes the draft without a model
+   ([03 Authoring](03-domain-model.md#authoring) has the rules):
+   - One step per traced action, grouped under the `stepBoundary` intents; refused actions leave none.
+   - Selectors from each `ElementFingerprint` by the ranking ladder, each checked unique on the screen it was picked
+     from: `id` → role+label → the same scoped by an ancestor → position (`index`) → point (`tapOn` only, flagged).
+   - Implicit waits (D14): a `waitFor` only where no action on the element follows, a `timeoutMs` where the trace
+     waited long; typed secrets become `${secrets.X}`, a variable's value `${vars.X}`.
+   - `finish`'s proposed assertions (D68) become the assertion steps.
 2. The **Synthesiser pass** then polishes names and intents, proposes final assertions, and flags likely-optional
    steps. Its output is a patch on the draft, so every LLM change is reviewable.
 
@@ -55,8 +58,8 @@ scratch directory it's given, so Claude Code's transcripts of its calls land in 
 
 The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`Sources/AgentTools/Tools/`), whose
 tool descriptions and input schemas are the reference for parameters. Planned (M2): `mark_step`, `ask_user`,
-`propose_patch`, `observe`'s `scope`, `finish`'s proposed assertions, and recording every call to the Trace with the
-resolved `ElementFingerprint`.
+`propose_patch`, `observe`'s `scope`, `finish`'s proposed assertions (each a ref and a check, D68), and recording
+every call to the `InteractionTrace` with the resolved `ElementFingerprint` and its screen (#27).
 
 **Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
 `handle_alert` wait until the screen settles (it changed and two snapshots agree, or ~3 s pass), then return "The

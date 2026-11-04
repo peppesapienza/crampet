@@ -162,7 +162,7 @@ domain-to-Primitives edges are drawn.
   selector onto a Device `Snapshot`; `Device` only knows elements and exact identity queries (`ElementQuery`).
 - **Agents doesn't import AgentTools.** `Engine` opens a tool session in `AgentTools` and passes its URL + token to
   `Agents`.
-- **One trace type** (planned, M2): `Device`'s `InteractionTrace`, recorded by `AgentTools` and consumed by Authoring
+- **One trace type**: `Device`'s `InteractionTrace`, recorded by `AgentTools` (#27) and consumed by Authoring
   (synthesis) and Healing (evidence).
 
 External runtime dependencies:
