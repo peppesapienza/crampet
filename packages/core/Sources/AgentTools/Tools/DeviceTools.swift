@@ -10,7 +10,8 @@ import Synchronization
 /// agent needn't `observe` after each one; refusals (a stale ref, `TARGET_NOT_FOUND`…) come back as
 /// error results the agent can recover from.
 public final class DeviceTools: Sendable {
-  public let session: DeviceSession
+  /// Not public: its snapshots hold what was typed, a secret included. Read `latest` instead.
+  let session: DeviceSession
   private let summary = Mutex<String?>(nil)
   let relauncher: (any AppRelauncher)?
   let secrets: (any SecretProvider)?
@@ -29,6 +30,12 @@ public final class DeviceTools: Sendable {
     self.relauncher = relauncher
     self.secrets = secrets
     self.scope = scope
+  }
+
+  /// The session's latest screen, redacted through `scope`: what the trace recorder (#27) and the
+  /// authoring event log read, never the session's own snapshot (boundary 7).
+  public var latest: Snapshot? {
+    get async { await session.latest?.redactingSecrets(scope.resolved) }
   }
 
   /// What the agent passed to `finish`, once it has.

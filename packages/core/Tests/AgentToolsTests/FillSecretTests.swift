@@ -26,18 +26,32 @@ struct FillSecretTests {
     }
   }
 
-  /// A sign-in screen whose password field shows what was typed, as an unmasked field does; with
-  /// `failing`, typing is refused with an error that quotes the text, as a driver might.
+  /// A sign-in screen whose password field shows what was typed, as an unmasked field does, or
+  /// bullets when `masked`; with `failing`, typing is refused with an error that quotes the text,
+  /// as a driver might. Each picture records what the field held when it was taken.
   final class EchoDriver: ScreenOnlyDriver {
     private let typed = Mutex<[String]>([])
     private let failing: Bool
+    private let masked: Bool
+    private let captures = Mutex<[String?]>([])
+    /// Set to make the app quit: snapshots are then `APP_NOT_RUNNING`.
+    let gone = Mutex(false)
 
-    init(failing: Bool = false) { self.failing = failing }
+    init(failing: Bool = false, masked: Bool = false) {
+      self.failing = failing
+      self.masked = masked
+    }
 
     var typedTexts: [String] { typed.withLock { $0 } }
+    var screenshotsTaken: Int { captures.withLock { $0.count } }
+    var fieldInPictures: [String?] { captures.withLock { $0 } }
 
     func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
-      let shown = typed.withLock { $0.last }
+      if gone.withLock({ $0 }) {
+        throw CrampetError(code: .appNotRunning, message: "The app isn't running")
+      }
+      let typed = typed.withLock { $0.last }
+      let shown = masked ? typed.map { String(repeating: "•", count: $0.count) } : typed
       return Snapshot(
         stacking: [
           .init(.textField, "TextField", identifier: "signIn.password", label: shown),
@@ -61,16 +75,24 @@ struct FillSecretTests {
     }
 
     func hideKeyboard(in appID: String) async throws {}
+
+    func screenFrame(scale: Double) async throws -> DeviceFrame {
+      let field = typed.withLock { $0.last }
+      captures.withLock { $0.append(field) }
+      return DeviceFrame(
+        jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9]), size: Size(width: 200, height: 400),
+        capturedAt: .now)
+    }
   }
 
   /// - Parameter others: Tools served on the same session that `DeviceTools` didn't build.
   private func connect(
     _ driver: EchoDriver, secrets: (any SecretProvider)? = Secrets(), others: [AgentTool] = []
-  ) async throws -> (client: Client, server: AgentToolServer, scope: SecretScope) {
+  ) async throws -> (client: Client, server: AgentToolServer, tools: DeviceTools) {
     let tools = DeviceTools(session: DeviceSession(driver), secrets: secrets)
     let server = AgentToolServer()
     let endpoint = try await server.openSession(try tools.tools() + others, scope: tools.scope)
-    return (try await Client.connected(to: endpoint), server, tools.scope)
+    return (try await Client.connected(to: endpoint), server, tools)
   }
 
   struct Shout: Decodable, Sendable { let text: String }
@@ -225,7 +247,8 @@ struct FillSecretTests {
   }
 
   @Test func printingTheScopeShowsNamesNotValues() async throws {
-    let (client, server, scope) = try await connect(EchoDriver())
+    let (client, server, tools) = try await connect(EchoDriver())
+    let scope = tools.scope
     defer { Task { await server.stop() } }
     _ = try await client.callTool(name: "observe", arguments: [:])
     _ = try await client.callTool(
@@ -244,5 +267,101 @@ struct FillSecretTests {
       #expect(!text.contains(Self.value))
       #expect(text.contains("PASSWORD"))
     }
+  }
+
+  @Test func aScreenshotIsRefusedWhileASecretIsOnScreen() async throws {
+    let driver = EchoDriver()
+    let (client, server, _) = try await connect(driver)
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+
+    let before = try await client.callTool(name: "screenshot", arguments: [:])
+    #expect(before.isError != true)
+    #expect(driver.screenshotsTaken == 1)
+
+    _ = try await client.callTool(
+      name: "fill_secret", arguments: ["ref": "e2", "name": "PASSWORD"])
+    let refused = try await client.callTool(name: "screenshot", arguments: [:])
+    #expect(refused.isError == true)
+    #expect(refused.content.text.contains("${secrets.PASSWORD} is on the screen"))
+    #expect(refused.content.text.contains("Use `observe`"))
+    #expect(refused.content.images.isEmpty)
+    #expect(driver.screenshotsTaken == 1)
+
+    // Once the field shows something else, pictures are back.
+    _ = try await client.callTool(name: "fill", arguments: ["ref": "e2", "text": "plain"])
+    let after = try await client.callTool(name: "screenshot", arguments: [:])
+    #expect(after.isError != true)
+    #expect(driver.screenshotsTaken == 2)
+  }
+
+  @Test func aMaskedFieldDoesntStopAScreenshot() async throws {
+    let driver = EchoDriver(masked: true)
+    let (client, server, _) = try await connect(driver)
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+    _ = try await client.callTool(
+      name: "fill_secret", arguments: ["ref": "e2", "name": "PASSWORD"])
+
+    let result = try await client.callTool(name: "screenshot", arguments: [:])
+    #expect(result.isError != true)
+    #expect(driver.screenshotsTaken == 1)
+  }
+
+  @Test func theLatestScreenIsReadRedacted() async throws {
+    let (client, server, tools) = try await connect(EchoDriver())
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+    _ = try await client.callTool(
+      name: "fill_secret", arguments: ["ref": "e2", "name": "PASSWORD"])
+
+    let latest = try #require(await tools.latest)
+    #expect(latest.secretsShown(["PASSWORD": Self.value]).isEmpty)
+    #expect(latest.agentView().description.contains("${secrets.PASSWORD}"))
+  }
+
+  @Test func aScreenshotSentWithAFillSecretNeverShowsTheValue() async throws {
+    let driver = EchoDriver()
+    let (client, server, _) = try await connect(driver)
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+
+    // Batched, in either order: the picture is taken before the value is typed, or refused.
+    for _ in 0..<10 {
+      async let filled = client.callTool(
+        name: "fill_secret", arguments: ["ref": "e2", "name": "PASSWORD"])
+      async let pictured = client.callTool(name: "screenshot", arguments: [:])
+      _ = try await (filled, pictured)
+      _ = try await client.callTool(name: "fill", arguments: ["ref": "e2", "text": "plain"])
+    }
+    #expect(!driver.fieldInPictures.contains(Self.value))
+  }
+
+  @Test func aScreenshotLeavesRefsAndTheLatestScreenAlone() async throws {
+    let (client, server, tools) = try await connect(EchoDriver())
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+    _ = try await client.callTool(
+      name: "fill_secret", arguments: ["ref": "e2", "name": "PIN"])
+    _ = try await client.callTool(name: "fill", arguments: ["ref": "e2", "text": "plain"])
+    let before = try #require(await tools.latest).generation
+
+    let pictured = try await client.callTool(name: "screenshot", arguments: [:])
+    #expect(pictured.isError != true)
+    #expect(try #require(await tools.latest).generation == before)
+  }
+
+  @Test func aScreenshotOfAnAppThatQuitIsTaken() async throws {
+    let driver = EchoDriver()
+    let (client, server, _) = try await connect(driver)
+    defer { Task { await server.stop() } }
+    _ = try await client.callTool(name: "observe", arguments: [:])
+    _ = try await client.callTool(
+      name: "fill_secret", arguments: ["ref": "e2", "name": "PASSWORD"])
+    driver.gone.withLock { $0 = true }
+
+    let pictured = try await client.callTool(name: "screenshot", arguments: [:])
+    #expect(pictured.isError != true)
+    #expect(driver.screenshotsTaken == 1)
   }
 }

@@ -87,9 +87,15 @@ screen changed:" or "Nothing visible changed." with the new agent view and its r
 `fill`. It only ever says `${secrets.NAME}`: every result of every tool on the session, errors included, is
 redacted of the secrets resolved so far (the session's one `SecretScope`), so a field that echoes what was typed shows the placeholder
 on later `observe`s too, and a driver error that quotes the text can't leak it. The value is recorded for redaction
-before the device is touched. Whatever else records a tool session (the trace recorder, #27; the authoring event
-log) must redact through the same scope. An unknown name is a `SECRET_NOT_FOUND` error result naming it. A `screenshot` is an
-image and can't be redacted: an app that doesn't mask a secret field shows it there.
+before the device is touched, and stays there if the fill then fails: a failed fill may have typed some of it, or
+a driver error may quote it, so a short value over-redacting unrelated text is the accepted cost. Whatever else
+records a tool session (the trace recorder, #27; the authoring event log) must redact through the same scope: the
+`DeviceSession` stays inside `DeviceTools`, which hands out its latest screen redacted. An unknown name is a
+`SECRET_NOT_FOUND` error result naming it. A `screenshot` is an image and can't be redacted, so it is refused (an
+error result naming the secrets and pointing at `observe`) while the screen's element tree shows a resolved secret;
+a field the app masks shows bullets and doesn't stop it. The check and the capture are one device turn, so a batched
+`fill_secret` can't land between them, and the check's snapshot doesn't move refs. It sees only the tree: text the
+app draws without exposing it (a web view, a custom-drawn field) can still show in a picture.
 
 Guards live in the tool layer, not the prompt:
 - Refs must name an element of the latest screen. Refs belong to the session: an element keeps its ref while it's
@@ -100,8 +106,8 @@ Guards live in the tool layer, not the prompt:
   alerts (SwiftUI `.alert`) are in the app's tree, so their buttons have refs like any other element
   ([S1](spikes/01-driver.md#in-app-alerts-2026-10-05)).
 - Inputs are schema-validated; what a schema can't say (`wait_for` takes one of `text` and `ref`) is checked in the tool.
-- `screenshot` shows the screen as it is: secrets typed into a field the app doesn't mask would show, which `observe`
-  redacts. Prefer `observe`.
+- `screenshot` shows the screen as it is, so it is refused while the element tree shows a secret the session typed
+  (`observe` redacts it). Prefer `observe`.
 - `ask_user` and `finish` end the turn instead of blocking a tool call, which avoids MCP tool timeouts while a human is
   away.
 - Planned (M2): taps on elements matching `dangerousLabels` are refused and the agent is told to `ask_user`; budgets

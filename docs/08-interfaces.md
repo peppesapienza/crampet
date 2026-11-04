@@ -129,7 +129,7 @@ Device context.
   [06-agents](06-agents.md#2-device-tools-served-by-agenttools). Names are snake_case and schemas are strict
   (`additionalProperties: false`). `fill_secret` takes a name, never a value, and results are redacted of the secrets
   resolved (boundary 7). Results are compact text (actions include the settled screen), plus an image content block
-  for `screenshot`. A refused action (stale ref, `TARGET_*`, system surface) is an error result (`isError`), not a
+  for `screenshot`, which is refused while the element tree shows a resolved secret. A refused action (stale ref, `TARGET_*`, system surface) is an error result (`isError`), not a
   protocol error.
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
   in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405).

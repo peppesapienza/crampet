@@ -26,5 +26,11 @@ struct SnapshotRedactionTests {
     #expect(redacted.system[0].label == "Wrong PIN ${secrets.LONG_PIN}")
     #expect(redacted.generation == 7)
     #expect(snapshot.redactingSecrets([:]) == snapshot)
+
+    // Both appear, the alert's in a system surface; empty and absent values never match.
+    #expect(
+      snapshot.secretsShown(["LONG_PIN": "12345", "PIN": "1234", "EMPTY": "", "OTHER": "999"])
+        == ["LONG_PIN", "PIN"])
+    #expect(redacted.secretsShown(["PIN": "1234", "LONG_PIN": "12345"]).isEmpty)
   }
 }
