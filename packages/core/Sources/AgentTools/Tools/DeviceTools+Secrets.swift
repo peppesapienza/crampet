@@ -13,6 +13,27 @@ extension DeviceTools {
   /// is never in the arguments, a result or an error the agent sees (boundary 7): the session
   /// redacts it through `scope`, where it is added before the device is touched so a driver error
   /// that quotes what was typed is covered too.
+  /// How every tool here takes a picture. An image can't be redacted (boundary 7), so it's refused
+  /// while the screen's tree shows a resolved secret (a masked field shows bullets). The scope is
+  /// read in the device's turn, so a secret typed by a call queued before this one counts.
+  ///
+  /// - Throws: `UNSUPPORTED` naming the secrets on screen.
+  func screenshot(scale: Double) async throws -> DeviceFrame {
+    let scope = scope
+    return try await session.screenshot(scale: scale) { snapshot in
+      let shown = snapshot.secretsShown(scope.resolved)
+      guard shown.isEmpty else {
+        throw CrampetError(
+          code: .unsupported,
+          message: """
+            \(shown.map { "${secrets.\($0)}" }.joined(separator: ", ")) is on the screen, and \
+            a picture can't hide it
+            """,
+          hint: "Use `observe`, which shows it redacted, or clear the field first")
+      }
+    }
+  }
+
   func fillSecretTool() throws -> AgentTool? {
     guard let secrets else { return nil }
     return try AgentTool(

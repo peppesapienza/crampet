@@ -95,8 +95,8 @@ extension DeviceTools {
           layout). Costs far more than `observe`: look there first.
           """,
         inputSchema: Self.noArguments, arguments: Empty.self
-      ) { _ in
-        let frame = try await session.screenshot(scale: 0.5)
+      ) { [self] _ in
+        let frame = try await screenshot(scale: 0.5)
         return ToolOutput(
           text: "Screenshot, \(Int(frame.size.width))×\(Int(frame.size.height)) pixels.",
           image: .init(data: frame.jpeg, mimeType: "image/jpeg"))

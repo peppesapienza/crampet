@@ -12,6 +12,17 @@ extension Snapshot {
       generation: generation, appID: appID, root: root.mappingStrings(redact),
       system: system.map { $0.mappingStrings(redact) }, screen: screen, takenAt: takenAt)
   }
+
+  /// The names of `secrets` whose values appear in it, where `redactingSecrets` would replace them,
+  /// sorted.
+  public func secretsShown(_ secrets: [String: String]) -> [String] {
+    secrets.filter { !$0.value.isEmpty && shows($0.value) }.keys.sorted()
+  }
+
+  private func shows(_ text: String) -> Bool {
+    root.containsString { $0.contains(text) }
+      || system.contains { $0.containsString { $0.contains(text) } }
+  }
 }
 
 extension ElementNode {
@@ -22,5 +33,12 @@ extension ElementNode {
       label: label.map(transform), text: text.map(transform), value: value.map(transform),
       placeholder: placeholder.map(transform), frame: frame, traits: traits,
       children: children.map { $0.mappingStrings(transform) })
+  }
+
+  /// Whether a string attribute of this node or a descendant (those `mappingStrings` maps)
+  /// satisfies `predicate`, stopping at the first.
+  fileprivate func containsString(where predicate: (String) -> Bool) -> Bool {
+    [identifier, label, text, value, placeholder].contains { $0.map(predicate) ?? false }
+      || children.contains { $0.containsString(where: predicate) }
   }
 }

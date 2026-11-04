@@ -248,11 +248,27 @@ public actor DeviceSession {
     }
   }
 
-  /// A picture of the screen as a JPEG, `scale` (in (0, 1]) of its pixels.
+  /// A picture of the screen as a JPEG, `scale` (in (0, 1]) of its pixels. `check` refuses it by
+  /// throwing, given a snapshot taken in the same turn, so no action lands between the two. That
+  /// snapshot doesn't become `latest`, so refs stay as they were; an app that isn't running has
+  /// none, and nothing of it to check.
   ///
-  /// - Throws: `UNSUPPORTED` when the driver can't capture the screen.
-  public func screenshot(scale: Double) async throws -> DeviceFrame {
-    try await inTurn { try await self.driver.screenFrame(scale: scale) }
+  /// - Throws: what `check` throws; `UNSUPPORTED` when the driver can't capture the screen.
+  public func screenshot(
+    scale: Double, checking check: (@Sendable (Snapshot) throws -> Void)? = nil
+  ) async throws -> DeviceFrame {
+    try await inTurn {
+      if let check {
+        let snapshot: Snapshot?
+        do {
+          snapshot = try await driver.snapshot(of: appID, generation: generation + 1)
+        } catch let error as CrampetError where error.code == .appNotRunning {
+          snapshot = nil
+        }
+        try snapshot.map(check)
+      }
+      return try await driver.screenFrame(scale: scale)
+    }
   }
 
   /// The node `ref` names in the latest snapshot.
