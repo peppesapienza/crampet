@@ -6,7 +6,7 @@ import SwiftUI
 
 extension ElementSelector.Grade {
   /// What a selector of this grade finds an element by (docs/04-flow-format.md, Selectors).
-  var basis: LocalizedStringKey {
+  var basis: String {
     switch self {
     case .a: "identifier"
     case .b: "role + label"

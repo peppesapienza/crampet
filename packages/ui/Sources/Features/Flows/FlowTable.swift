@@ -208,7 +208,7 @@ struct LastResultCell: View {
   var body: some View {
     if let result {
       HStack(spacing: Space.sm) {
-        StatusBadge(result.status.title, tone: result.status.tone)
+        StatusBadge(LocalizedStringKey(result.status.title), tone: result.status.tone)
         Text(result.finishedAt, format: .relative(presentation: .named, unitsStyle: .abbreviated))
           .font(.caption)
           .foregroundStyle(.inkSubtle)
@@ -232,7 +232,7 @@ struct FlowGradesSection: View {
         } label: {
           HStack(spacing: Space.sm) {
             SelectorGradeBadge(grade.badge)
-            Text(grade.basis)
+            Text(LocalizedStringKey(grade.basis))
           }
         }
       }
@@ -248,7 +248,7 @@ struct FlowInspectorSections: View {
     InspectorSection("Last Run") {
       if let result = row.lastResult {
         LabeledContent("Result") {
-          StatusBadge(result.status.title, tone: result.status.tone)
+          StatusBadge(LocalizedStringKey(result.status.title), tone: result.status.tone)
         }
         LabeledContent("Finished") {
           Text(result.finishedAt, format: .relative(presentation: .named, unitsStyle: .abbreviated))

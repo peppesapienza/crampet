@@ -48,8 +48,19 @@ export function StatusDot({ tone, className }: { tone: Tone; className?: string 
   );
 }
 
-/** `StatusBadge`: a status in words on its tone's wash; a neutral one is outlined instead. */
-export function StatusBadge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+/**
+ * `StatusBadge`: a status in words on its tone's wash; a neutral one is outlined instead. An icon
+ * takes the dot's place.
+ */
+export function StatusBadge({
+  tone,
+  icon,
+  children,
+}: {
+  tone: Tone;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <span
       className={cn(
@@ -59,7 +70,7 @@ export function StatusBadge({ tone, children }: { tone: Tone; children: React.Re
           : [text[tone], wash[tone]],
       )}
     >
-      <StatusDot tone={tone} />
+      {icon ?? <StatusDot tone={tone} />}
       {children}
     </span>
   );

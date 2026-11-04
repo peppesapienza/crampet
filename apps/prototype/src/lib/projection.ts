@@ -18,8 +18,48 @@ export type Projection = {
     flows: number;
     environments: number;
   };
+  flows: FlowFile[];
+  grades: { grade: Grade; basis: string }[];
   now: string;
   sessions: Session[];
+};
+
+/** A selector's grade, A (best) to F, as `ElementSelector.Grade` letters it. */
+export type Grade = "A" | "B" | "C" | "D" | "F";
+
+/** A flow file as the Flows table and a flow's page show it, steps worded as `StepRow`. */
+export type FlowFile = {
+  id: string;
+  name: string;
+  intent: string;
+  tags: string[];
+  environments: string[];
+  valueNames: string[];
+  secretNames: string[];
+  grade?: Grade;
+  steps: Step[];
+  lastResult?: {
+    title: string;
+    tone: Tone;
+    finished: string;
+    duration: string;
+    stoppedAt?: string;
+  };
+  /** The canonical YAML in runs, each coloured as the app's editor colours it. */
+  yaml: { text: string; kind?: "key" | "string" | "value" | "comment" }[];
+};
+
+export type Step = {
+  id: string;
+  intent: string;
+  action: string;
+  detail?: string;
+  selector?: string;
+  fallbacks: string[];
+  grade?: Grade;
+  isLocked: boolean;
+  isOptional: boolean;
+  note?: string;
 };
 
 export type Session = {

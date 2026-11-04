@@ -72,7 +72,13 @@ export function InspectorSection({
 }
 
 /** An inspector row: the name subtle on the leading edge, the value on the trailing one. */
-export function InspectorRow({ label, children }: { label: string; children: React.ReactNode }) {
+export function InspectorRow({
+  label,
+  children,
+}: {
+  label: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex items-baseline gap-md">
       <dt className="text-ink-subtle">{label}</dt>

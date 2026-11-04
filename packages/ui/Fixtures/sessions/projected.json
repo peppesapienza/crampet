@@ -1,4 +1,4758 @@
 {
+  "flows" : [
+    {
+      "environments" : [
+
+      ],
+      "grade" : "B",
+      "id" : "auth.otp",
+      "intent" : "Sign in without the test-mode bypass, get the one-time code wrong once, then right",
+      "lastResult" : {
+        "duration" : "19.4s",
+        "finished" : "last wk.",
+        "title" : "Passed",
+        "tone" : "pass"
+      },
+      "name" : "Sign in with a one-time code",
+      "secretNames" : [
+        "TEST_USER_PASSWORD"
+      ],
+      "steps" : [
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s1",
+          "intent" : "Open the sign-in screen",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"welcome.signIn\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"${vars.TEST_USER_EMAIL}\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s2",
+          "intent" : "Enter the test user's email",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"signIn.email\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"${secrets.TEST_USER_PASSWORD}\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s3",
+          "intent" : "Enter the test user's password",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"signIn.password\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s4",
+          "intent" : "Submit the sign-in form",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ role: button, label: \"Continue\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"000000\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s5",
+          "intent" : "Enter a wrong one-time code",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"otp.code\" }"
+        },
+        {
+          "action" : "hideKeyboard",
+          "fallbacks" : [
+
+          ],
+          "id" : "s6",
+          "intent" : "Hide the number pad, which has no return key",
+          "isLocked" : false,
+          "isOptional" : false
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s7",
+          "intent" : "Submit the wrong code",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"otp.verify\" }"
+        },
+        {
+          "action" : "assertText",
+          "detail" : "\"Invalid code\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s8",
+          "intent" : "The wrong code is refused",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"otp.error\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"123456\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s9",
+          "intent" : "Replace it with the right code",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"otp.code\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s10",
+          "intent" : "Submit the right code",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"otp.verify\" }"
+        },
+        {
+          "action" : "assertVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s11",
+          "intent" : "Home greets the signed-in user",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"home.greeting\" }"
+        }
+      ],
+      "tags" : [
+        "auth"
+      ],
+      "valueNames" : [
+        "TEST_USER_EMAIL"
+      ],
+      "yaml" : [
+        {
+          "kind" : "key",
+          "text" : "crampet"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "0"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "auth.otp"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "name"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Sign in with a one-time code"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Sign in without the test-mode bypass, get the one-time code wrong once, then right"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "tags"
+        },
+        {
+          "text" : ": [auth]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "preconditions"
+        },
+        {
+          "text" : ":\n  "
+        },
+        {
+          "kind" : "key",
+          "text" : "launchApp"
+        },
+        {
+          "text" : ":\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "clearState"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "arguments"
+        },
+        {
+          "text" : ": ["
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetDisableAnimations\""
+        },
+        {
+          "text" : "]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "steps"
+        },
+        {
+          "text" : ":\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s1"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the sign-in screen"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"welcome.signIn\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s2"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Enter the test user's email"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"signIn.email\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"${vars.TEST_USER_EMAIL}\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s3"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Enter the test user's password"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"signIn.password\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"${secrets.TEST_USER_PASSWORD}\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s4"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Submit the sign-in form"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Continue\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s5"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Enter a wrong one-time code"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"otp.code\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"000000\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s6"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Hide the number pad, which has no return key"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "hideKeyboard"
+        },
+        {
+          "text" : ": {}\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s7"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Submit the wrong code"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"otp.verify\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s8"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The wrong code is refused"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"otp.error\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "equals"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Invalid code\""
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s9"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Replace it with the right code"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"otp.code\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"123456\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s10"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Submit the right code"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"otp.verify\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s11"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Home greets the signed-in user"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"home.greeting\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n"
+        }
+      ]
+    },
+    {
+      "environments" : [
+
+      ],
+      "grade" : "B",
+      "id" : "auth.sign-in",
+      "intent" : "Sign in with the test user from a fresh install and land on the Home tab",
+      "lastResult" : {
+        "duration" : "10.5s",
+        "finished" : "last wk.",
+        "title" : "Passed",
+        "tone" : "pass"
+      },
+      "name" : "Sign in",
+      "secretNames" : [
+        "TEST_USER_PASSWORD"
+      ],
+      "steps" : [
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+            "{ role: button, label: \"Sign in\" }"
+          ],
+          "grade" : "A",
+          "id" : "s1",
+          "intent" : "Open the sign-in screen",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"welcome.signIn\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"${vars.TEST_USER_EMAIL}\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s2",
+          "intent" : "Enter the test user's email",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"signIn.email\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"${secrets.TEST_USER_PASSWORD}\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s3",
+          "intent" : "Enter the test user's password in the secure field",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"signIn.password\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s4",
+          "intent" : "Submit the sign-in form",
+          "isLocked" : false,
+          "isOptional" : false,
+          "note" : "Grade B: the Continue button has no accessibilityIdentifier yet",
+          "selector" : "{ role: button, label: \"Continue\" }"
+        },
+        {
+          "action" : "assertVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s5",
+          "intent" : "Home greets the signed-in user",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"home.greeting\" }"
+        }
+      ],
+      "tags" : [
+        "auth"
+      ],
+      "valueNames" : [
+        "TEST_USER_EMAIL"
+      ],
+      "yaml" : [
+        {
+          "kind" : "key",
+          "text" : "crampet"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "0"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "auth.sign-in"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "name"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Sign in"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Sign in with the test user from a fresh install and land on the Home tab"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "tags"
+        },
+        {
+          "text" : ": [auth]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "preconditions"
+        },
+        {
+          "text" : ":\n  "
+        },
+        {
+          "kind" : "key",
+          "text" : "launchApp"
+        },
+        {
+          "text" : ":\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "clearState"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "arguments"
+        },
+        {
+          "text" : ": ["
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetTestMode\""
+        },
+        {
+          "text" : ", "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetDisableAnimations\""
+        },
+        {
+          "text" : "]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "steps"
+        },
+        {
+          "text" : ":\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s1"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the sign-in screen"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"welcome.signIn\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "fallbacks"
+        },
+        {
+          "text" : ": [{ "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Sign in\""
+        },
+        {
+          "text" : " }]\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s2"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Enter the test user's email"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"signIn.email\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"${vars.TEST_USER_EMAIL}\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s3"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Enter the test user's password in the secure field"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"signIn.password\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"${secrets.TEST_USER_PASSWORD}\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s4"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Submit the sign-in form"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Continue\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "note"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Grade B: the Continue button has no accessibilityIdentifier yet\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s5"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Home greets the signed-in user"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"home.greeting\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n"
+        }
+      ]
+    },
+    {
+      "environments" : [
+
+      ],
+      "grade" : "B",
+      "id" : "auth.sign-in-open-settings",
+      "intent" : "Sign in with the test user, then open the Settings tab",
+      "lastResult" : {
+        "duration" : "15.0s",
+        "finished" : "last wk.",
+        "title" : "Passed",
+        "tone" : "pass"
+      },
+      "name" : "Sign in and open Settings",
+      "secretNames" : [
+        "TEST_USER_PASSWORD"
+      ],
+      "steps" : [
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+            "{ role: button, label: \"Sign in\" }"
+          ],
+          "grade" : "A",
+          "id" : "s1",
+          "intent" : "Open the sign-in screen",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"welcome.signIn\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"${vars.TEST_USER_EMAIL}\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s2",
+          "intent" : "Enter the test user's email",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"signIn.email\" }"
+        },
+        {
+          "action" : "inputText",
+          "detail" : "\"${secrets.TEST_USER_PASSWORD}\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s3",
+          "intent" : "Enter the test user's password",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"signIn.password\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s4",
+          "intent" : "Submit the sign-in form",
+          "isLocked" : false,
+          "isOptional" : false,
+          "note" : "Grade B: the Continue button has no accessibilityIdentifier yet",
+          "selector" : "{ role: button, label: \"Continue\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s5",
+          "intent" : "Open the Settings tab",
+          "isLocked" : false,
+          "isOptional" : false,
+          "note" : "A tab-bar item's identifier is its SF Symbol's name (gear); tab.settings is on the tab's content",
+          "selector" : "{ role: tab, label: \"Settings\" }"
+        },
+        {
+          "action" : "assertVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s6",
+          "intent" : "Settings is shown for the signed-in user",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"settings.signOut\" }"
+        }
+      ],
+      "tags" : [
+        "smoke",
+        "auth"
+      ],
+      "valueNames" : [
+        "TEST_USER_EMAIL"
+      ],
+      "yaml" : [
+        {
+          "kind" : "key",
+          "text" : "crampet"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "0"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "auth.sign-in-open-settings"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "name"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Sign in and open Settings"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Sign in with the test user, then open the Settings tab"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "tags"
+        },
+        {
+          "text" : ": [smoke, auth]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "preconditions"
+        },
+        {
+          "text" : ":\n  "
+        },
+        {
+          "kind" : "key",
+          "text" : "launchApp"
+        },
+        {
+          "text" : ":\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "clearState"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "arguments"
+        },
+        {
+          "text" : ": ["
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetTestMode\""
+        },
+        {
+          "text" : ", "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetDisableAnimations\""
+        },
+        {
+          "text" : "]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "steps"
+        },
+        {
+          "text" : ":\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s1"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the sign-in screen"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"welcome.signIn\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "fallbacks"
+        },
+        {
+          "text" : ": [{ "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Sign in\""
+        },
+        {
+          "text" : " }]\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s2"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Enter the test user's email"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"signIn.email\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"${vars.TEST_USER_EMAIL}\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s3"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Enter the test user's password"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "inputText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"signIn.password\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "text"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"${secrets.TEST_USER_PASSWORD}\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s4"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Submit the sign-in form"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Continue\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "note"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Grade B: the Continue button has no accessibilityIdentifier yet\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s5"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the Settings tab"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": tab, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Settings\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "note"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"A tab-bar item's identifier is its SF Symbol's name (gear); tab.settings is on the tab's content\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s6"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Settings is shown for the signed-in user"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"settings.signOut\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n"
+        }
+      ]
+    },
+    {
+      "environments" : [
+
+      ],
+      "grade" : "C",
+      "id" : "home.details-sheet",
+      "intent" : "Open the account details sheet from Home, close it, and check it stays closed after a relaunch",
+      "lastResult" : {
+        "duration" : "9.1s",
+        "finished" : "last wk.",
+        "title" : "Passed",
+        "tone" : "pass"
+      },
+      "name" : "Open and close the details sheet",
+      "secretNames" : [
+
+      ],
+      "steps" : [
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s1",
+          "intent" : "Open the details sheet",
+          "isLocked" : false,
+          "isOptional" : false,
+          "note" : "Grade B: the Show details button has no accessibilityIdentifier",
+          "selector" : "{ role: button, label: \"Show details\" }"
+        },
+        {
+          "action" : "assertText",
+          "detail" : "{ contains: \"good standing\" }",
+          "fallbacks" : [
+
+          ],
+          "grade" : "C",
+          "id" : "s2",
+          "intent" : "The sheet shows the account's standing",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ role: staticText, label: { contains: \"Your account\" } }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s3",
+          "intent" : "Close the sheet",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"details.close\" }"
+        },
+        {
+          "action" : "assertNotVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s4",
+          "intent" : "The sheet is gone",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"details.close\" }"
+        },
+        {
+          "action" : "launchApp",
+          "detail" : "-crampetSkipLogin -crampetDisableAnimations",
+          "fallbacks" : [
+
+          ],
+          "id" : "s5",
+          "intent" : "Relaunch the app, still signed in",
+          "isLocked" : false,
+          "isOptional" : false
+        },
+        {
+          "action" : "assertText",
+          "detail" : "\"Welcome back\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s6",
+          "intent" : "Home shows without the sheet",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"home.greeting\" }"
+        },
+        {
+          "action" : "assertNotVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s7",
+          "intent" : "The sheet didn't come back",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"details.close\" }"
+        }
+      ],
+      "tags" : [
+        "home"
+      ],
+      "valueNames" : [
+
+      ],
+      "yaml" : [
+        {
+          "kind" : "key",
+          "text" : "crampet"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "0"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "home.details-sheet"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "name"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open and close the details sheet"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the account details sheet from Home, close it, and check it stays closed after a relaunch"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "tags"
+        },
+        {
+          "text" : ": [home]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "preconditions"
+        },
+        {
+          "text" : ":\n  "
+        },
+        {
+          "kind" : "key",
+          "text" : "launchApp"
+        },
+        {
+          "text" : ":\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "clearState"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "arguments"
+        },
+        {
+          "text" : ": ["
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetSkipLogin\""
+        },
+        {
+          "text" : ", "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetDisableAnimations\""
+        },
+        {
+          "text" : "]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "steps"
+        },
+        {
+          "text" : ":\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s1"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the details sheet"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Show details\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "note"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Grade B: the Show details button has no accessibilityIdentifier\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s2"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The sheet shows the account's standing"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": staticText, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "contains"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Your account\""
+        },
+        {
+          "text" : " } }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "contains"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"good standing\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s3"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Close the sheet"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"details.close\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s4"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The sheet is gone"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertNotVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"details.close\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s5"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Relaunch the app, still signed in"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "launchApp"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "arguments"
+        },
+        {
+          "text" : ": ["
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetSkipLogin\""
+        },
+        {
+          "text" : ", "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"-crampetDisableAnimations\""
+        },
+        {
+          "text" : "]\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s6"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Home shows without the sheet"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"home.greeting\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "equals"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Welcome back\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s7"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The sheet didn't come back"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertNotVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"details.close\""
+        },
+        {
+          "text" : " }\n"
+        }
+      ]
+    },
+    {
+      "environments" : [
+
+      ],
+      "grade" : "B",
+      "id" : "pay.delete-card",
+      "intent" : "Generate a single-use card, back out of deleting it once, then delete it",
+      "lastResult" : {
+        "duration" : "36.3s",
+        "finished" : "last wk.",
+        "title" : "Passed",
+        "tone" : "pass"
+      },
+      "name" : "Delete a single-use card",
+      "secretNames" : [
+
+      ],
+      "steps" : [
+        {
+          "action" : "runFlow",
+          "detail" : "pay.single-use-card",
+          "fallbacks" : [
+
+          ],
+          "id" : "s1",
+          "intent" : "Have generated a card before, and be on the Pay list",
+          "isLocked" : false,
+          "isOptional" : false
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s2",
+          "intent" : "Open the single-use card screen again (no explainer the second time)",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ role: button, label: \"Single-use card\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s3",
+          "intent" : "Generate a card",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.generate\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s4",
+          "intent" : "Ask to delete the card",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.delete\" }"
+        },
+        {
+          "action" : "handleAlert",
+          "detail" : "dismiss",
+          "fallbacks" : [
+
+          ],
+          "id" : "s5",
+          "intent" : "Cancel deleting the card in the alert",
+          "isLocked" : false,
+          "isOptional" : false
+        },
+        {
+          "action" : "assertVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s6",
+          "intent" : "The card is still there",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.cardNumber\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s7",
+          "intent" : "Ask to delete the card again",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.delete\" }"
+        },
+        {
+          "action" : "handleAlert",
+          "detail" : "tap \"Delete\"",
+          "fallbacks" : [
+
+          ],
+          "id" : "s8",
+          "intent" : "Confirm deleting the card in the alert",
+          "isLocked" : false,
+          "isOptional" : false
+        },
+        {
+          "action" : "assertVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s9",
+          "intent" : "The card is replaced by a deleted notice",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.deleted\" }"
+        },
+        {
+          "action" : "assertNotVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s10",
+          "intent" : "The card number is gone",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.cardNumber\" }"
+        }
+      ],
+      "tags" : [
+        "pay"
+      ],
+      "valueNames" : [
+
+      ],
+      "yaml" : [
+        {
+          "kind" : "key",
+          "text" : "crampet"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "0"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "pay.delete-card"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "name"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Delete a single-use card"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Generate a single-use card, back out of deleting it once, then delete it"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "tags"
+        },
+        {
+          "text" : ": [pay]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "steps"
+        },
+        {
+          "text" : ":\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s1"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Have generated a card before, and be on the Pay list"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "runFlow"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "ref"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "pay.single-use-card"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s2"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the single-use card screen again (no explainer the second time)"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Single-use card\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s3"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Generate a card"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.generate\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s4"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Ask to delete the card"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.delete\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "timeoutMs"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "5000"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s5"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Cancel deleting the card in the alert"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "handleAlert"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "action"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "dismiss"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s6"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The card is still there"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.cardNumber\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s7"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Ask to delete the card again"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.delete\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s8"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Confirm deleting the card in the alert"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "handleAlert"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "action"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "tap"
+        },
+        {
+          "text" : "\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "button"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Delete\""
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s9"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The card is replaced by a deleted notice"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.deleted\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s10"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The card number is gone"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertNotVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.cardNumber\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n"
+        }
+      ]
+    },
+    {
+      "environments" : [
+
+      ],
+      "grade" : "B",
+      "id" : "pay.single-use-card",
+      "intent" : "Sign in, find the single-use card at the bottom of the Pay list, generate a card and close it",
+      "lastResult" : {
+        "duration" : "28.3s",
+        "finished" : "last wk.",
+        "title" : "Passed",
+        "tone" : "pass"
+      },
+      "name" : "Generate a single-use card",
+      "secretNames" : [
+
+      ],
+      "steps" : [
+        {
+          "action" : "runFlow",
+          "detail" : "auth.sign-in TEST_USER_EMAIL=pay@example.com",
+          "fallbacks" : [
+
+          ],
+          "id" : "s1",
+          "intent" : "Be signed in",
+          "isLocked" : false,
+          "isOptional" : false
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s2",
+          "intent" : "Open the Pay tab",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ role: tab, label: \"Pay\" }"
+        },
+        {
+          "action" : "scrollUntilVisible",
+          "detail" : "down, at most 10 times",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s3",
+          "intent" : "Scroll the Pay list to the single-use card row",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ role: button, label: \"Single-use card\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s4",
+          "intent" : "Open the single-use card screen",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ role: button, label: \"Single-use card\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s5",
+          "intent" : "Dismiss the one-time explainer if it shows",
+          "isLocked" : false,
+          "isOptional" : true,
+          "selector" : "{ role: button, label: \"Got it\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s6",
+          "intent" : "Generate a card",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.generate\" }"
+        },
+        {
+          "action" : "assertText",
+          "detail" : "\"•••• •••• •••• 4242\"",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s7",
+          "intent" : "The card shows its masked number",
+          "isLocked" : true,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.cardNumber\" }"
+        },
+        {
+          "action" : "waitFor",
+          "detail" : "visible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s8",
+          "intent" : "The Card created toast shows over Done",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"toast.message\" }"
+        },
+        {
+          "action" : "waitFor",
+          "detail" : "absent",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s9",
+          "intent" : "Wait for the toast to go, so it doesn't swallow the tap",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"toast.message\" }"
+        },
+        {
+          "action" : "tapOn",
+          "fallbacks" : [
+
+          ],
+          "grade" : "A",
+          "id" : "s10",
+          "intent" : "Close the card screen",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ id: \"suc.done\" }"
+        },
+        {
+          "action" : "assertVisible",
+          "fallbacks" : [
+
+          ],
+          "grade" : "B",
+          "id" : "s11",
+          "intent" : "Back on the Pay list",
+          "isLocked" : false,
+          "isOptional" : false,
+          "selector" : "{ role: button, label: \"Single-use card\" }"
+        }
+      ],
+      "tags" : [
+        "smoke",
+        "pay"
+      ],
+      "valueNames" : [
+
+      ],
+      "yaml" : [
+        {
+          "kind" : "key",
+          "text" : "crampet"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "0"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "pay.single-use-card"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "name"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Generate a single-use card"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Sign in, find the single-use card at the bottom of the Pay list, generate a card and close it"
+        },
+        {
+          "text" : "\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "tags"
+        },
+        {
+          "text" : ": [smoke, pay]\n"
+        },
+        {
+          "kind" : "key",
+          "text" : "steps"
+        },
+        {
+          "text" : ":\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s1"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Be signed in"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "runFlow"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "ref"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "auth.sign-in"
+        },
+        {
+          "text" : "\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "vars"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "TEST_USER_EMAIL"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"pay@example.com\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s2"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the Pay tab"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": tab, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Pay\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s3"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Scroll the Pay list to the single-use card row"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "scrollUntilVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Single-use card\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s4"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Open the single-use card screen"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Single-use card\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s5"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Dismiss the one-time explainer if it shows"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Got it\""
+        },
+        {
+          "text" : " }\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "optional"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "timeoutMs"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "3000"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s6"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Generate a card"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.generate\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s7"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The card shows its masked number"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertText"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.cardNumber\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "equals"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"•••• •••• •••• 4242\""
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "timeoutMs"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "5000"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "locked"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "value",
+          "text" : "true"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s8"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "The Card created toast shows over Done"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "waitFor"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"toast.message\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s9"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Wait for the toast to go, so it doesn't swallow the tap"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "waitFor"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"toast.message\""
+        },
+        {
+          "text" : " }\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "state"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "absent"
+        },
+        {
+          "text" : "\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s10"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Close the card screen"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "tapOn"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"suc.done\""
+        },
+        {
+          "text" : " }\n  - "
+        },
+        {
+          "kind" : "key",
+          "text" : "id"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "s11"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "intent"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "Back on the Pay list"
+        },
+        {
+          "text" : "\n    "
+        },
+        {
+          "kind" : "key",
+          "text" : "assertVisible"
+        },
+        {
+          "text" : ":\n      "
+        },
+        {
+          "kind" : "key",
+          "text" : "selector"
+        },
+        {
+          "text" : ": { "
+        },
+        {
+          "kind" : "key",
+          "text" : "role"
+        },
+        {
+          "text" : ": button, "
+        },
+        {
+          "kind" : "key",
+          "text" : "label"
+        },
+        {
+          "text" : ": "
+        },
+        {
+          "kind" : "string",
+          "text" : "\"Single-use card\""
+        },
+        {
+          "text" : " }\n"
+        }
+      ]
+    }
+  ],
+  "grades" : [
+    {
+      "basis" : "identifier",
+      "grade" : "A"
+    },
+    {
+      "basis" : "role + label",
+      "grade" : "B"
+    },
+    {
+      "basis" : "text only",
+      "grade" : "C"
+    },
+    {
+      "basis" : "position",
+      "grade" : "D"
+    },
+    {
+      "basis" : "coordinates",
+      "grade" : "F"
+    }
+  ],
   "now" : "2026-10-27T10:51:01Z",
   "project" : {
     "device" : "iPhone 17",

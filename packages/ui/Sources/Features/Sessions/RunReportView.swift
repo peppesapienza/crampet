@@ -238,7 +238,7 @@ private struct FlowLine: View {
       .lineLimit(1)
       Spacer(minLength: Space.md)
       if let result = flow.result {
-        StatusBadge(result.status.title, tone: result.status.tone)
+        StatusBadge(LocalizedStringKey(result.status.title), tone: result.status.tone)
         Text(result.duration.brief)
           .font(.code)
           .foregroundStyle(.inkSubtle)

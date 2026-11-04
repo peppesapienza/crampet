@@ -62,9 +62,12 @@ let package = Package(
     .testTarget(
       name: "CrampetFeaturesTests",
       dependencies: [
+        "CrampetDesignSystem",
         "CrampetFeatures",
         "CrampetWorkspace",
         .product(name: "CrampetEngine", package: "core"),
+        .product(name: "CrampetExecution", package: "core"),
+        .product(name: "CrampetFlows", package: "core"),
         .product(name: "CrampetPrimitives", package: "core"),
         .product(name: "CrampetProjects", package: "core"),
       ],

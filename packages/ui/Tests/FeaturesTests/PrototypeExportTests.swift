@@ -1,4 +1,7 @@
+import CrampetDesignSystem
 import CrampetEngine
+import CrampetExecution
+import CrampetFlows
 import CrampetPrimitives
 import CrampetProjects
 import CrampetWorkspace
@@ -51,7 +54,55 @@ struct PrototypeExportTests {
       let environments: Int
     }
 
+    /// The fixture app's flows as the Flows table and a flow's page show them.
+    struct FlowFile: Encodable, Equatable {
+      struct Step: Encodable, Equatable {
+        let id: String
+        let intent: String
+        let action: String
+        let detail: String?
+        let selector: String?
+        let fallbacks: [String]
+        let grade: String?
+        let isLocked: Bool
+        let isOptional: Bool
+        let note: String?
+      }
+      /// The flow's newest result among the recorded sessions, as `LastResultCell` words it.
+      struct LastResult: Encodable, Equatable {
+        let title: String
+        let tone: String
+        let finished: String
+        let duration: String
+        let stoppedAt: String?
+      }
+      /// A run of the canonical YAML, coloured as the app's editor colours it (`YAMLSyntax`).
+      struct Span: Encodable, Equatable {
+        let text: String
+        let kind: String?
+      }
+
+      let id: String
+      let name: String
+      let intent: String
+      let tags: [String]
+      let environments: [String]
+      let valueNames: [String]
+      let secretNames: [String]
+      let grade: String?
+      let steps: [Step]
+      let lastResult: LastResult?
+      let yaml: [Span]
+    }
+    /// Each grade's letter and what it finds an element by, for the selector-debt summary.
+    struct Grade: Encodable, Equatable {
+      let grade: String
+      let basis: String
+    }
+
     let project: Project
+    let flows: [FlowFile]
+    let grades: [Grade]
     /// When the newest recording ended: ages are as old as they'd read then, so the file is the
     /// same on every run.
     let now: Date
@@ -118,11 +169,23 @@ struct PrototypeExportTests {
       flows: flowFiles.count { $0.hasSuffix(".yaml") },
       environments: config.environments.count)
 
+    let flows = try await Engine().allFlows(
+      Project(root: repo.appending(path: "fixtures/sample-ios-app"), config: config)
+    )
+    .map { flow in
+      Projection.FlowFile(
+        flow, lastResult: Self.lastResult(of: flow.id, in: states.map(\.state), now: now))
+    }
+    let grades = ElementSelector.Grade.allCases.map {
+      Projection.Grade(grade: $0.rawValue, basis: $0.basis)
+    }
+
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     encoder.dateEncodingStrategy = .iso8601
     let json =
-      try encoder.encode(Projection(project: project, now: now, sessions: sessions))
+      try encoder.encode(
+        Projection(project: project, flows: flows, grades: grades, now: now, sessions: sessions))
       + Data("\n".utf8)
 
     if ProcessInfo.processInfo.environment["CRAMPET_RECORD_PROJECTION"] == "1" {
@@ -136,5 +199,59 @@ struct PrototypeExportTests {
       `CRAMPET_RECORD_PROJECTION=1 swift test --package-path packages/ui \
       --filter PrototypeExportTests`
       """)
+  }
+
+  /// The newest recorded result of `flow`: what the run index would hold had these sessions run here.
+  static func lastResult(
+    of flow: FlowID, in states: [RunViewState], now: Date
+  ) -> Projection.FlowFile.LastResult? {
+    let runs = states.filter { $0.endedAt != nil }.sorted { $0.endedAt! > $1.endedAt! }
+    for state in runs {
+      guard let record = state.results.first(where: { $0.flowID == flow }) else { continue }
+      // `LastResultCell` formats the time `.relative(presentation: .named, unitsStyle:
+      // .abbreviated)` against the clock; this is that style against the projection's `now`.
+      let relative = RelativeDateTimeFormatter()
+      relative.dateTimeStyle = .named
+      relative.unitsStyle = .abbreviated
+      relative.locale = locale
+      relative.calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+      }()
+      return .init(
+        title: record.status.title, tone: "\(record.status.tone)",
+        finished: relative.localizedString(for: state.endedAt!, relativeTo: now),
+        duration: record.duration.brief, stoppedAt: record.stoppedAt?.description)
+    }
+    return nil
+  }
+}
+
+extension PrototypeExportTests.Projection.FlowFile {
+  init(_ flow: Flow, lastResult: LastResult?) {
+    let row = FlowRow(flow: flow)
+    let yaml = flow.yaml
+    var spans: [Span] = []
+    var cursor = yaml.startIndex
+    for token in YAMLSyntax.tokens(in: yaml) {
+      if cursor < token.range.lowerBound {
+        spans.append(Span(text: String(yaml[cursor..<token.range.lowerBound]), kind: nil))
+      }
+      spans.append(Span(text: String(yaml[token.range]), kind: "\(token.kind)"))
+      cursor = token.range.upperBound
+    }
+    if cursor < yaml.endIndex { spans.append(Span(text: String(yaml[cursor...]), kind: nil)) }
+    self.init(
+      id: flow.id.rawValue, name: flow.name, intent: flow.intent, tags: flow.tags,
+      environments: flow.environments, valueNames: flow.valueNames, secretNames: flow.secretNames,
+      grade: row.worstGrade?.rawValue,
+      steps: row.steps.map { step in
+        Step(
+          id: step.id.rawValue, intent: step.intent, action: step.action, detail: step.detail,
+          selector: step.selector, fallbacks: step.fallbacks, grade: step.grade?.rawValue,
+          isLocked: step.isLocked, isOptional: step.isOptional, note: step.note)
+      },
+      lastResult: lastResult, yaml: spans)
   }
 }

@@ -1,5 +1,6 @@
-import { Unported } from "@/components/window/unported";
+import { FlowTable } from "@/components/flows/flow-table";
+import { loadProjection } from "@/lib/projection";
 
 export default function Flows() {
-  return <Unported title="Flows" summary="The flows table, a flow's steps and its YAML." />;
+  return <FlowTable flows={loadProjection().flows} />;
 }

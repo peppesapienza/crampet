@@ -124,7 +124,7 @@ extension SessionEvent.LogLevel {
 
 extension RunViewState.FlowProgress {
   var statusTitle: LocalizedStringKey {
-    result?.status.title ?? (isStopped ? "Stopped" : "Running")
+    LocalizedStringKey(result?.status.title ?? (isStopped ? "Stopped" : "Running"))
   }
 
   var tone: StatusTone { result?.status.tone ?? (isStopped ? .neutral : .running) }

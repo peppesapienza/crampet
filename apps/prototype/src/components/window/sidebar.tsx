@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { KeyHint } from "@/components/ui/key-hint";
 import { SectionLabel } from "@/components/ui/section-label";
 import { StatusDot } from "@/components/ui/status";
-import { normalized, places, sessionHref } from "@/components/window/routes";
+import { isAt, normalized, places, sessionHref } from "@/components/window/routes";
 import type { Projection } from "@/lib/projection";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,7 @@ export function Sidebar({ projection: { project, sessions } }: { projection: Pro
           <KeyHint keys="⌘K" />
         </button>
         {places.map((place) => (
-          <Row key={place.href} href={place.href} isSelected={path === place.href}>
+          <Row key={place.href} href={place.href} isSelected={isAt(place.href, path)}>
             <place.icon className="size-4 shrink-0" />
             <span className="flex-1 truncate text-left">{place.title}</span>
             {place.count && project[place.count] > 0 && (

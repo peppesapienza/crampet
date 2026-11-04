@@ -3,7 +3,7 @@ import CrampetExecution
 import SwiftUI
 
 extension RunResult.Status {
-  var title: LocalizedStringKey {
+  var title: String {
     switch self {
     case .passed: "Passed"
     case .failed: "Failed"

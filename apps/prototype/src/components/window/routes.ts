@@ -7,7 +7,7 @@ import {
   Workflow,
 } from "lucide-react";
 
-import type { Projection, Session } from "@/lib/projection";
+import type { FlowFile, Projection, Session } from "@/lib/projection";
 
 /** The sidebar's places, as the app's `Route` lists them; Overview is the project's home. */
 export const places: {
@@ -28,6 +28,17 @@ export const sessionHref = (session: Session) => `/runs/${session.id}`;
 /** The pathname without the trailing slash the export's folders give it. */
 export const normalized = (pathname: string) => pathname.replace(/(.)\/$/, "$1");
 
+/** Whether a place's row is selected: Flows stays selected on a flow's page, as in the app. */
+export function isAt(place: string, pathname: string): boolean {
+  const path = normalized(pathname);
+  return path === place || (place === "/flows" && path.startsWith("/flows/"));
+}
+
+/** The flow a pathname shows, if it's a flow's page. */
+export function flowAt(pathname: string, flows: FlowFile[]): FlowFile | undefined {
+  return flows.find((flow) => `/flows/${flow.id}` === normalized(pathname));
+}
+
 /** The session a pathname shows, if it's a session's page. */
 export function sessionAt(pathname: string, sessions: Session[]): Session | undefined {
   return sessions.find((session) => sessionHref(session) === normalized(pathname));
@@ -36,13 +47,15 @@ export function sessionAt(pathname: string, sessions: Session[]): Session | unde
 /** The toolbar's crumbs: a session is one of the runs, Claude Code one of the agents. */
 export function crumbs(
   pathname: string,
-  { project, sessions }: Projection,
+  { project, flows, sessions }: Projection,
 ): { href: string; title: string }[] {
   const path = normalized(pathname);
   const home = { href: "/", title: project.name };
   const session = sessionAt(path, sessions);
   if (session)
     return [home, { href: "/runs", title: "Runs" }, { href: path, title: session.title }];
+  const flow = flowAt(path, flows);
+  if (flow) return [home, { href: "/flows", title: "Flows" }, { href: path, title: flow.name }];
   if (path.startsWith("/agents")) {
     const agents = { href: "/agents", title: "Agents" };
     return path === "/agents/claude-code"
