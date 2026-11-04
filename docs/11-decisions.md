@@ -95,6 +95,8 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D65 | Evidence snapshot files | [Runs and projects](decisions/runs-and-projects.md) |
 | D66 | A pinned model no simulator has | [Runs and projects](decisions/runs-and-projects.md) |
 | D67 | Where the app's design is decided | [Mac app](decisions/app.md) |
+| D68 | What `finish`'s proposed assertions are | [Agents](decisions/agents.md) |
+| D69 | How the trace gives synthesis the screen | [Agents](decisions/agents.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

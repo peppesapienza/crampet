@@ -152,7 +152,7 @@ let package = Package(
     .moduleTests("Driver", dependencies: [.primitives, .http, .driver]),
     .moduleTests("Device", dependencies: [.primitives, .device, .deviceTestSupport]),
     .moduleTests("Flows", dependencies: [.primitives, .flows]),
-    .moduleTests("Authoring", dependencies: [.primitives, .flows, .authoring]),
+    .moduleTests("Authoring", dependencies: [.primitives, .flows, .device, .authoring]),
     .moduleTests("Projects", dependencies: [.primitives, .projects]),
     .moduleTests(
       "Engine",

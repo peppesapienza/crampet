@@ -175,24 +175,19 @@ the keyboard), and a ref is valid only for its generation. Rules the types don't
 `ElementQuery`, the `DeviceLifecycle` / `UIDriver` ports and `DeviceSession` are in
 [05-device-layer §1](device-layer/interfaces.md#1-interfaces).
 
-**Planned (M2): `InteractionTrace`.** An append-only record of an agent's session, written by AgentTools to the session
-folder and read by Authoring (synthesis) and Healing. Design sketch, not built:
+**`InteractionTrace`** (`Sources/Device/Trace/`) is the record of what an agent did on the device, in order.
+AgentTools appends it to the session's folder (#27, not built yet), redacted through the session's secret scope
+(boundary 7); Authoring synthesises from it and Healing reads it as evidence. Its entries are the device actions (the
+tool, the element as the screen showed it before the action, and whether the screen changed, the wait timed out or
+the tool refused), the agent's step boundaries (`mark_step`), `finish` with its proposed assertions, the agent's notes
+and the human's replies.
+- An element is its `ElementFingerprint` together with the redacted snapshot it was picked from (D69), so the trace
+  reads on its own and synthesis can check a selector against the screen it was written for.
+- A proposed assertion is structured (D68): an intent in words, a check (visible, or text equals) and an element of the
+  final screen.
 
-```swift
-struct InteractionTrace {
-  var entries: [Entry]
-  enum Entry {
-    case observe(at: Date, snapshot: ArtifactRef, screenshot: ArtifactRef?)
-    case action(at: Date, tool: String, input: JSONValue, target: ElementFingerprint?, result: ActionResult)
-    case stepBoundary(at: Date, intent: String)        // the Operator declares "step done"
-    case note(at: Date, text: String)                  // narration shown in the UI
-    case user(at: Date, text: String)                  // the human's feedback and answers
-  }
-}
-```
-
-An `ArtifactRef` names a file in a session's artifacts directory (a screenshot, a snapshot's JSON, a video); it and
-`Cost` (USD, tokens, turns, wall-clock) join Primitives with the first context that needs them.
+An `ArtifactRef` (a file in a session's artifacts directory: a screenshot, a video) and `Cost` (USD, tokens, turns,
+wall-clock) join Primitives with the first context that needs them.
 
 ## Execution
 
@@ -218,13 +213,43 @@ environment and heal mode. The device name is the simulator's own, so on one a r
 `Sources/Authoring/`. The `Plan` is what the Planner proposes and the human edits and approves; `Plan.swift` holds its
 invariants, and approval waits until every open question is answered (D52). `AuthoringSession` is a value type Engine
 holds, with pure transitions (D50, below). It keeps the project's flows at the start, which are what a plan may reuse,
-and doesn't hold the trace: AgentTools records it in the session folder.
+and doesn't hold the trace, which is in the session folder.
 
 The agent ports, implemented by `Agents`: `Planner`, `Explorer` (one agent conversation per session, resumed turn by
 turn; a turn ends with `finish` or `ask_user`) and `SynthesisReviewer` (planned with #30).
 
-**Planned (#32): the synthesizer.** Deterministic, no LLM: it turns the trace and the plan into a flow draft
-([06-agents §1](06-agents.md#1-roles)).
+**The `Synthesizer`** turns the trace and the plan into a flow draft with no model (boundary 4); the Synthesiser pass
+(#30) only refines it, as a patch ([06-agents §1](06-agents.md#1-roles)). Engine gives it the flow's id, name and
+intent, how it launched the app (the draft's `preconditions.launchApp`) and the values of the plan's variables.
+- **Steps.** The plan's reused flows come first, as `runFlow`. Each traced action is a step; a refused one, a `wait_for`
+  that timed out, and a `scroll` or `hide_keyboard` that changed nothing leave none. `relaunch` is `launchApp` with
+  the launch's arguments, and `clearState` if the tool cleared the app's data; `back` taps the back button it recorded. `long_press` and `swipe` are
+  `UNSUPPORTED` until flows can say them.
+- **Intents.** The actions before a step boundary take its intent: one action as it is, several as
+  `<intent>: <what it does>`. Actions after the last boundary say what they do (`Tap “Continue”`).
+- **Text.** `fill_secret` types `${secrets.NAME}`. Typed text, a label or text in a selector, or an asserted text that
+  is exactly a plan variable's value is that `${vars.NAME}`, so the flow doesn't mix the variable with its recorded
+  value; identifiers stay literal. A selector never uses a string that redaction marked, which the run can't match; an
+  asserted text holding one becomes `assertVisible` with a `note`.
+- **Selectors.** The best that finds the element alone on its screen, checked with `SelectorMatcher` as a run would,
+  the match having the recorded fingerprint (D33): its identifier, then role and label (or text), each alone and then
+  inside one of its ancestors, nearest first (`childOf`, which keeps the grade); then by position (`role` alone, then an
+  `index`); a `point` last, only for `tapOn`, the one step that can run it (an element that needs one anywhere else, or
+  after a scroll, is refused). An identifier gets the best role-and-label selector as its
+  fallback; a grade D or F selector gets a `note` saying so. An element on a system surface is refused: flows answer
+  those with `handleAlert`.
+- **Waiting (D14).** Steps wait implicitly, and no step sleeps. A `wait_for` an action on the same element follows
+  within the same plan step is dropped; otherwise it's a `waitFor` (`gone` is `state: absent`). `gone` by text with no
+  element is a `waitFor` on that `text`. A wait no step can say (on a system surface, or `visible` by text with no
+  element) leaves none. A wait that took more than half the project's default timeout gives its step, the action that
+  replaced it, or the next step if it left none, a `timeoutMs` of twice what it took, in whole seconds.
+- **Scrolling.** Scrolls that changed the screen become a `scrollUntilVisible` for the next element a step finds, in
+  the last direction, with `maxScrolls` at least twice their count. If a plan step ended first, that step keeps its
+  intent; a `relaunch` drops them, and so does the end of the trace.
+- **Assertions.** The last `finish`'s proposed assertions (a rejected recording's earlier `finish` doesn't count) end
+  the flow as `assertVisible` or `assertText`, without fallbacks.
+- Not done yet: pruning dead-end branches and loosening a selector to `contains`/`matches` when the trace saw an
+  element's text change.
 
 ## Healing
 
