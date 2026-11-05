@@ -49,7 +49,6 @@ private let checkout = """
         contains: "Order"
   """
 
-
 /// One JSON Patch operation; `value` is JSON text.
 private func op(_ name: String, _ path: String, _ value: String? = nil) -> String {
   let value = value.map { ", \"value\": \($0)" } ?? ""
@@ -159,11 +158,26 @@ struct HealPatchTests {
     #expect(healed.patched.steps.count { $0.action.isAssertion } == 3)
   }
 
+  @Test func removesAllFallbacksByTheirKey() throws {
+    let healed = try heal(op("remove", "/steps/{id=s1}/tapOn/fallbacks"))
+    #expect(healed.changes == [.fallback])
+  }
+
+  @Test func removingTheLastFallbackByIndexLeavesAnEmptyListAndDoesNotApply() {
+    guard
+      case .doesNotApply(let error) = violation(op("remove", "/steps/{id=s1}/tapOn/fallbacks/0"))
+    else {
+      Issue.record("Expected doesNotApply")
+      return
+    }
+    #expect(error.message.contains("`fallbacks` is empty"))
+  }
+
   @Test func collectsEveryChangeUpToTheLimit() throws {
     let healed = try heal(
       op("test", "/steps/{id=s1}/intent", #""Open the first product""#),
       op("replace", "/steps/{id=s1}/tapOn/selector/id", #""product.0""#),
-      op("remove", "/steps/{id=s1}/tapOn/fallbacks/0"),
+      op("replace", "/steps/{id=s1}/tapOn/fallbacks/0", #"{ "text": "Mug" }"#),
       op("add", "/steps/{id=s3}/scrollUntilVisible/direction", #""up""#),
       waitStep)
     #expect(healed.changes == [.selector, .fallback, .scroll, .waitFor])
