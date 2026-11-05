@@ -11,7 +11,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 - [Flows](decisions/flows.md): the flow format, selectors, waiting, interruptions, versions, loading a project's flows
 - [Device](decisions/device.md): element identity, input, the UIDriver port, visibility, fingerprints, shared UI vocabulary
 - [Runs and projects](decisions/runs-and-projects.md): test data, secrets, environments, run history, evidence, event logs, project identity, the Engine, builds, where the driver is
-- [Mac app](decisions/app.md): window chrome, appearance, typefaces, the UI package, windows, previews, the device mirror and replay
+- [Mac app](decisions/app.md): window chrome, appearance, typefaces, the UI package, windows, previews, the device mirror and replay, where the design is decided
 
 | # | Question | Group |
 |---|---|---|
@@ -94,6 +94,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D64 | What an element's `label`, `text` and `value` mean | [Device](decisions/device.md) |
 | D65 | Evidence snapshot files | [Runs and projects](decisions/runs-and-projects.md) |
 | D66 | A pinned model no simulator has | [Runs and projects](decisions/runs-and-projects.md) |
+| D67 | Where the app's design is decided | [Mac app](decisions/app.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

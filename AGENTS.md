@@ -158,9 +158,9 @@ docs/                            design docs + ADRs (docs/adr/)
   Xcode file headers (`//  Foo.swift  Created by …`).
 - Long strings (messages, hints, help text) are one `"""` literal with a trailing `\` on each continued line, not
   literals joined with `+`; `+` is for adding a value that isn't a literal.
-- The Mac app's look follows the design prototype, the
-  [Crampet for Mac](https://claude.ai/artifact/523RPnAv3RCSfPe5gXnWMZ) artifact ("the prototype" in code comments).
-  Compare a screen with it before changing its layout or spacing.
+- The app is its own design reference (D67): check a screen's layout and spacing in its previews over the recorded
+  sessions. "The prototype" in older comments is the [Crampet for Mac](https://claude.ai/artifact/523RPnAv3RCSfPe5gXnWMZ)
+  artifact the window was ported from, which isn't kept in step.
 - UI spacing uses one `Space` step as it is (Tailwind's 4 pt scale). A value between steps rounds to the nearest
   step; never add two.
 - Swift 6 language mode, strict concurrency. The app uses `@Observable` with default MainActor isolation; library code is `Sendable`, actor-isolated where stateful, and never MainActor by default (the one exception is
