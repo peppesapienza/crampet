@@ -20,12 +20,13 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Phase:** M1 in progress (M0 done 2026-10-05); M2 started 2026-10-17, M3 2026-10-19 (App-0 done 2026-10-20).
   Milestones and exit criteria: [docs/10-roadmap.md](docs/10-roadmap.md).
 - **Built:** every module but `Healing` (an empty shell until M4). `crampet` has `init`, `inspect`, `build`, `run`,
-  `env`, `auth` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds
+  `device`, `env`, `auth` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds
   the app and CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event
-  (`events.ndjson`, D46, D51). `Authoring` has the session's state machine and plan. Of M2, the Planner
-  (`PlannerAgent`, #28), the navigation and interaction tools (#23), `fill_secret` (#24) and deterministic synthesis
-  from an `InteractionTrace` (#32) are built; recording the trace (#27), the Explorer (#29) and SynthesisReviewer (#30)
-  are next.
+  (`events.ndjson`, D46, D51). `Authoring` has the session's state machine and plan, but `Engine` doesn't
+  drive it yet, so there's no `crampet author`. Of M2, the Planner (`PlannerAgent`, #28), the navigation and
+  interaction tools (#23), `fill_secret` (#24) and deterministic synthesis from an `InteractionTrace` (#32) are
+  built; recording the trace (#27), the Operator (behind the `Explorer` port, #29) and SynthesisReviewer (#30) are
+  next.
 - **M1 exit check:** `scripts/soak-fixture.sh` ran the fixture's flows 20/20 green from the CLI (median 125 s a run;
   numbers in [docs/10-roadmap.md](docs/10-roadmap.md) M1). Needs `.crampet/env/local.env` in the fixture.
 - **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the

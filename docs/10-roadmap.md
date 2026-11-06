@@ -101,7 +101,7 @@ Still to do: the required commit checks (#82), blocked on the repository's plan.
 
 ## M2 — Authoring (engine + CLI)
 
-`crampet author "<intent>"` in the terminal: the Planner and Explorer drive the device through the remaining
+`crampet author "<intent>"` in the terminal: the Planner and Operator drive the device through the remaining
 `AgentTools`, Authoring synthesises the trace deterministically, a reviewer pass refines it and a verification loop
 makes it golden. Eval harness v1 measures success, determinism and cost.
 
