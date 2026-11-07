@@ -23,9 +23,10 @@ public struct ElementQuery: Codable, Sendable, Hashable, CustomStringConvertible
   public var description: String {
     [
       elementType.map { "type=\($0)" },
-      identifier.map { "identifier=\"\($0)\"" },
-      label.map { "label=\"\($0)\"" },
-      text.map { "text=\"\($0)\"" },
+      // Escaped: the app's text mustn't break the line it's quoted in (an agent's error result).
+      identifier.map { "identifier=\($0.debugDescription)" },
+      label.map { "label=\($0.debugDescription)" },
+      text.map { "text=\($0.debugDescription)" },
       index.map { "index=\($0)" },
     ]
     .compactMap { $0 }

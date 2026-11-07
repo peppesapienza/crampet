@@ -15,6 +15,8 @@ public final class DeviceTools: Sendable {
   private let summary = Mutex<String?>(nil)
   let relauncher: (any AppRelauncher)?
   let secrets: (any SecretProvider)?
+  /// What `tap`, `long_press` and `handle_alert` refuse until the user confirms.
+  public let dangerousLabels: DangerousLabels
   /// Where `fill_secret` records what it resolves: serve `tools()` on a session with it.
   public let scope: SecretScope
 
@@ -24,12 +26,14 @@ public final class DeviceTools: Sendable {
   ///   - scope: The tool session's, when the session serves other tools too.
   public init(
     session: DeviceSession, relauncher: (any AppRelauncher)? = nil,
-    secrets: (any SecretProvider)? = nil, scope: SecretScope = SecretScope()
+    secrets: (any SecretProvider)? = nil, scope: SecretScope = SecretScope(),
+    dangerousLabels: DangerousLabels = DangerousLabels()
   ) {
     self.session = session
     self.relauncher = relauncher
     self.secrets = secrets
     self.scope = scope
+    self.dangerousLabels = dangerousLabels
   }
 
   /// The session's latest screen, redacted through `scope`: what the trace recorder (#27) and the
@@ -56,7 +60,7 @@ public final class DeviceTools: Sendable {
   }
 
   private func deviceTools() throws -> [AgentTool] {
-    let session = session
+    let (session, dangerous) = (session, dangerousLabels)
     return [
       try AgentTool(
         name: "observe",
@@ -67,7 +71,7 @@ public final class DeviceTools: Sendable {
         inputSchema: Self.noArguments,
         arguments: Empty.self
       ) { _ in
-        .text(try await session.observe().agentView().description)
+        .text(Self.screen(try await session.observe()))
       },
       try AgentTool(
         name: "tap",
@@ -78,7 +82,10 @@ public final class DeviceTools: Sendable {
         inputSchema: Self.refSchema(extra: ""), arguments: Ref.self
       ) { arguments in
         let ref = ElementRef(rawValue: arguments.ref)
-        return .text("Tapped \(ref). " + Self.describe(try await session.tap(ref)))
+        let report = try await dangerous.attempt("tap \(ref)") { attempt in
+          try await session.tap(ref) { try attempt.check($0) }
+        }
+        return .text("Tapped \(ref). " + Self.describe(report))
       },
       try AgentTool(
         name: "fill",
@@ -111,7 +118,7 @@ public final class DeviceTools: Sendable {
           {"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"],
            "additionalProperties":false}
           """#,
-        arguments: Finish.self
+        arguments: Finish.self, endsTurn: true
       ) { [self] arguments in
         summary.withLock { $0 = arguments.summary }
         return .text("Recorded. End your turn now.")
@@ -120,10 +127,21 @@ public final class DeviceTools: Sendable {
   }
 
   static func describe(_ report: DeviceSession.ActionReport) -> String {
-    let view = report.snapshot.agentView().description
+    let view = screen(report.snapshot)
     return report.changed
       ? "The screen changed:\n\(view)"
       : "Nothing visible changed. The screen is:\n\(view)"
+  }
+
+  /// The agent's view of `snapshot`, between tags that say it's untrusted (docs/02-architecture.md,
+  /// Security of agent actions). Screen text can't close them early: the view escapes newlines in
+  /// it, so each line starts with a ref, `(+n offscreen)` or `system:`.
+  static func screen(_ snapshot: Snapshot) -> String {
+    """
+    <untrusted-screen>
+    \(snapshot.agentView().description)
+    </untrusted-screen>
+    """
   }
 
   static let refProperty = #"{"type":"string","pattern":"^e[0-9]+$"}"#

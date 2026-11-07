@@ -28,6 +28,8 @@ public struct CrampetError: Error, Codable, Sendable, Hashable {
     case alertNotFound = "ALERT_NOT_FOUND"
     case xctestException = "XCTEST_EXCEPTION"
     case budgetExceeded = "BUDGET_EXCEEDED"
+    /// An agent's action on a `dangerousLabels` element, refused until the user confirms it.
+    case confirmationRequired = "CONFIRMATION_REQUIRED"
     case agentBackendUnavailable = "AGENT_BACKEND_UNAVAILABLE"
     /// An agent answered, but not with what its role needs (a plan that breaks the plan's rules).
     case agentOutputInvalid = "AGENT_OUTPUT_INVALID"

@@ -50,12 +50,13 @@ struct SystemActions {
     // the query finds both; the outer one comes first. Two separate buttons with one label refuse.
     guard info.buttons.count(where: { $0 == label }) <= 1 else {
       throw DriverError(
-        code: .targetAmbiguous, message: "The alert has more than one \"\(label)\" button")
+        code: .targetAmbiguous,
+        message: "The alert has more than one \(label.debugDescription) button")
     }
     let button = alert.buttons[label].firstMatch
     guard button.exists else {
       throw DriverError(
-        code: .targetNotFound, message: "The alert has no \"\(label)\" button",
+        code: .targetNotFound, message: "The alert has no \(label.debugDescription) button",
         hint: "Buttons: \(info.buttons.joined(separator: ", "))")
     }
     try catching { button.tap() }
@@ -65,12 +66,14 @@ struct SystemActions {
     // the tap is never touched.
     if let same = await stillShowing(tapped, in: payload.appId) {
       guard let frame = same.promptButtonFrame(label) else {
-        throw DriverError(code: .targetNotFound, message: "The prompt lost its \"\(label)\" button")
+        throw DriverError(
+          code: .targetNotFound, message: "The prompt lost its \(label.debugDescription) button")
       }
       try catching { springboard.coordinate(at: frame.center).tap() }
       if await stillShowing(tapped, in: payload.appId) != nil {
         throw DriverError(
-          code: .xctestException, message: "The \"\(label)\" tap didn't dismiss the prompt",
+          code: .xctestException,
+          message: "The \(label.debugDescription) tap didn't dismiss the prompt",
           hint: info.title)
       }
     }

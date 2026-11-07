@@ -133,7 +133,7 @@ agents:                           # planner | operator | synthesizer | triage | 
     budget: { maxTurns: 80, maxUsd: 5, maxMinutes: 20 }    # the authoring session's (Q10)
   healer:
     budget: { maxTurns: 40, maxUsd: 2, maxMinutes: 10 }    # the heal session's (Q10)
-dangerousLabels: []               # agents ask before tapping these (06-agents)
+dangerousLabels: []               # agents ask before tapping these; whole label, any case or accents (06-agents §2)
 ```
 
 - `agent` names the coding agent (`claude` until Codex, #198); `model` names that agent's models, so the app clears it

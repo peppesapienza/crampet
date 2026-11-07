@@ -86,8 +86,8 @@ extension DeviceTools {
   /// The tools that move around the app and look at it beyond `observe`; `relaunch` only when the
   /// host can launch the app.
   func navigationTools() throws -> [AgentTool] {
-    let session = session
-    var tools = [
+    let (session, dangerous) = (session, dangerousLabels)
+    var tools: [AgentTool] = [
       try AgentTool(
         name: "screenshot",
         description: """
@@ -118,8 +118,10 @@ extension DeviceTools {
         let ref = ElementRef(rawValue: arguments.ref)
         let held = try Self.duration(
           arguments.durationMs ?? Self.holdMs.standard, in: Self.holdMs.range)
-        return .text(
-          "Long-pressed \(ref). " + Self.describe(try await session.longPress(ref, for: held)))
+        let report = try await dangerous.attempt("long-press \(ref)") { attempt in
+          try await session.longPress(ref, for: held) { try attempt.check($0) }
+        }
+        return .text("Long-pressed \(ref). " + Self.describe(report))
       },
       try AgentTool(
         name: "scroll",
@@ -171,9 +173,13 @@ extension DeviceTools {
           """,
         arguments: Alert.self
       ) { arguments in
-        let report = try await session.handleAlert(
-          arguments.deviceAction(), timeout: Self.alertWait)
-        return .text("Answered the alert (\(arguments.action.rawValue)). " + Self.describe(report))
+        let action = try arguments.deviceAction()
+        let answer = arguments.action.rawValue
+        let report = try await dangerous.attempt("answer the alert (\(answer))") {
+          try await session.handleAlert(
+            action, timeout: Self.alertWait, checking: try $0.check(answering: action))
+        }
+        return .text("Answered the alert (\(answer)). " + Self.describe(report))
       },
       try AgentTool(
         name: "wait_for",
@@ -201,7 +207,7 @@ extension DeviceTools {
           report.held
           ? "\(subject) is \(now)."
           : "Timed out after \(timeoutMs) ms: \(subject) is still \(other)."
-        return .text("\(outcome) The screen is:\n\(report.snapshot.agentView().description)")
+        return .text("\(outcome) The screen is:\n\(Self.screen(report.snapshot))")
       },
     ]
     if let relauncher { tools.append(try relaunchTool(relauncher)) }
@@ -226,7 +232,7 @@ extension DeviceTools {
       let clearState = arguments.clearState ?? false
       try await relauncher.relaunch(clearState: clearState)
       try await session.waitUntilForeground(timeout: Self.relaunchWait)
-      let screen = try await session.observe().agentView().description
+      let screen = Self.screen(try await session.observe())
       return .text(
         "Relaunched\(clearState ? " with a clean state" : ""). The screen is:\n\(screen)")
     }

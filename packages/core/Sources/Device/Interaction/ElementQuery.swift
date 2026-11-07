@@ -44,8 +44,9 @@ public struct ElementQuery: Codable, Sendable, Hashable, CustomStringConvertible
   /// e.g. `type=button label="Pay" index=1`.
   public var description: String {
     [
-      nativeType.map { "type=\($0)" }, identifier.map { "identifier=\"\($0)\"" },
-      label.map { "label=\"\($0)\"" }, text.map { "text=\"\($0)\"" }, index.map { "index=\($0)" },
+      nativeType.map { "type=\($0)" }, identifier.map { "identifier=\($0.debugDescription)" },
+      label.map { "label=\($0.debugDescription)" }, text.map { "text=\($0.debugDescription)" },
+      index.map { "index=\($0)" },
     ]
     .compactMap(\.self).joined(separator: " ")
   }

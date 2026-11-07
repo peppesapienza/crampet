@@ -129,12 +129,14 @@ Device context.
   [06-agents](06-agents.md#2-device-tools-served-by-agenttools). Names are snake_case and schemas are strict
   (`additionalProperties: false`). `fill_secret` takes a name, never a value, and results are redacted of the secrets
   resolved (boundary 7). Results are compact text (actions include the settled screen), plus an image content block
-  for `screenshot`, which is refused while the element tree shows a resolved secret. A refused action (stale ref, `TARGET_*`, system surface) is an error result (`isError`), not a
-  protocol error.
+  for `screenshot`, which is refused while the element tree shows a resolved secret. A refused action (stale ref, `TARGET_*`, system surface, a dangerous label's
+  `CONFIRMATION_REQUIRED`, a spent budget's `BUDGET_EXCEEDED`) is an error result (`isError`), not a protocol error.
+  Screens come wrapped in `<untrusted-screen>` lines ([06 §2](06-agents.md#2-device-tools-served-by-agenttools)).
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
   in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405).
 - A tool session is bound to one `DeviceSession` and one `SecretScope` (`DeviceTools(session:relauncher:secrets:)`,
-  served by `AgentToolServer.openSession(_:scope:)`, which redacts every tool's result through the scope). Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
+  served by `AgentToolServer.openSession(_:scope:budget:)`, which redacts every tool's result through the scope
+  and, given a `ToolBudget`, refuses calls past it). Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
 
 ## 3. Engine public API
 
