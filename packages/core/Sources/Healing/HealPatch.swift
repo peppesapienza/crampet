@@ -34,7 +34,7 @@ public struct HealPatch: Hashable, Sendable {
     }
     guard patched != base else { throw .changesNothing }
     guard (try? base.replacingSteps(patched.steps)) == patched else {
-      throw .changesFlow(base.differingField(from: patched))
+      throw .changesFlow(base.firstDifference(from: patched))
     }
 
     var changes = Set<Change>()
@@ -147,25 +147,12 @@ extension Step {
   /// What a heal changes between it and `healed`, the step with the same id in the patched flow.
   fileprivate func changes(to healed: Step) throws(HealPatch.Violation) -> Set<HealPatch.Change> {
     guard (try? replacingAction(healed.action)) == healed else {
-      throw .changesStep(id, differingField(from: healed))
+      throw .changesStep(id, firstDifference(from: healed))
     }
     guard let changes = action.changes(to: healed.action) else {
       throw .changesStep(id, action.kind.rawValue)
     }
     return changes
-  }
-
-  /// The key of the first field besides `action` that differs, for the error message. The check
-  /// is the comparison above, so a field this list misses is still refused, as `action`.
-  private func differingField(from healed: Step) -> String {
-    let fields: [(String, Bool)] = [
-      ("intent", intent == healed.intent),
-      ("optional", isOptional == healed.isOptional),
-      ("timeoutMs", timeout == healed.timeout),
-      ("locked", isLocked == healed.isLocked),
-      ("note", note == healed.note),
-    ]
-    return fields.first { !$0.1 }?.0 ?? action.kind.rawValue
   }
 }
 
@@ -204,21 +191,5 @@ extension Step.Target {
     if selector != healed.selector { changes.insert(.selector) }
     if fallbacks != healed.fallbacks { changes.insert(.fallback) }
     return changes
-  }
-}
-
-extension Flow {
-  /// The key of the first of its own fields that differs in `patched`, for the error message. The
-  /// check is `replacingSteps`, so a field this list misses is still refused, as `steps`.
-  fileprivate func differingField(from patched: Flow) -> String {
-    let fields: [(String, Bool)] = [
-      ("id", id == patched.id),
-      ("name", name == patched.name),
-      ("intent", intent == patched.intent),
-      ("tags", tags == patched.tags),
-      ("env", environments == patched.environments),
-      ("preconditions", preconditions == patched.preconditions),
-    ]
-    return fields.first { !$0.1 }?.0 ?? "steps"
   }
 }

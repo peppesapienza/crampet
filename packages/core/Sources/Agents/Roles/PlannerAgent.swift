@@ -29,17 +29,11 @@ public struct PlannerAgent: Planner {
   ///   `BUDGET_EXCEEDED` when Claude Code's caps stop it, `AGENT_OUTPUT_INVALID` when the answer isn't a
   ///   plan the project can use, and `CancellationError` when cancelled.
   public func plan(_ request: PlanRequest) async throws -> Plan {
-    let turn = ClaudeCodeCLI.Turn(
-      prompt: request.prompt,
-      model: model,
-      systemPrompt: .replacing(try AgentRole.planner.systemPrompt()),
-      outputSchema: try AgentRole.planner.outputSchema(),
-      maxBudgetUSD: maxBudgetUSD,
-      workingDirectory: scratchDirectory.appending(path: "planner", directoryHint: .isDirectory))
-    let result = try await backend.run(turn)
-    // A cancelled turn still reports a result, which isn't an answer.
-    try Task.checkCancellation()
-    return try Answer(decoding: result.structuredAnswer()).plan(for: request)
+    let answer = try await backend.structuredAnswer(
+      of: .planner, named: "The Planner", prompt: request.prompt, model: model,
+      maxBudgetUSD: maxBudgetUSD, scratchDirectory: scratchDirectory,
+      malformed: CrampetError.malformed)
+    return try Answer(decoding: answer).plan(for: request)
   }
 }
 
@@ -82,26 +76,6 @@ extension PlannerAgent {
   }
 }
 
-extension ClaudeCodeResult {
-  /// The JSON answer of a turn that succeeded.
-  fileprivate func structuredAnswer() throws -> Data {
-    if let subtype, subtype == .errorMaxBudgetUSD || subtype == .errorMaxTurns {
-      throw CrampetError(
-        code: .budgetExceeded, message: "The Planner stopped before it answered (\(subtype))")
-    }
-    guard !isError else {
-      throw CrampetError(
-        code: .agentBackendUnavailable,
-        message: "The Planner's turn failed: \(text ?? "no reason given")",
-        hint: "Check the agent sign-in in Settings, or run `crampet doctor`")
-    }
-    guard let structuredOutput else {
-      throw CrampetError.malformed("It answered without the structured plan.")
-    }
-    return structuredOutput
-  }
-}
-
 // MARK: - The prompt
 
 extension PlanRequest {
@@ -110,23 +84,19 @@ extension PlanRequest {
   /// project wrote sits in a tag, as data.
   var prompt: String {
     var sections = [
-      Self.section("intent", [intent]),
-      Self.section("flows", flows.map { "\($0.id): \($0.name) — \($0.intent)" }),
-      Self.section("vars", vars),
-      Self.section("secrets", secrets),
+      [intent].section("intent"),
+      flows.map { "\($0.id): \($0.name) — \($0.intent)" }.section("flows"),
+      vars.section("vars"),
+      secrets.section("secrets"),
     ]
     if let revision {
       sections += [
-        Self.section("previous_plan", [revision.plan.promptText]),
-        Self.section("feedback", [revision.feedback]),
+        [revision.plan.promptText].section("previous_plan"),
+        [revision.feedback].section("feedback"),
         "Revise the previous plan as the feedback asks.",
       ]
     }
     return sections.joined(separator: "\n")
-  }
-
-  private static func section(_ tag: String, _ lines: [String]) -> String {
-    "<\(tag)>\n\(lines.isEmpty ? "(none)" : lines.joined(separator: "\n"))\n</\(tag)>"
   }
 }
 

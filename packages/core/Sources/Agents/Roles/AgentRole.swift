@@ -10,12 +10,16 @@ public enum AgentRole: String, Sendable, CaseIterable {
   /// Drives the app through the device tools to complete a task.
   case `operator`
 
+  /// The Synthesiser pass: polishes the deterministic draft as a patch. One structured call, no
+  /// tools.
+  case synthesizer
+
   /// The model a role runs on unless the project's config says otherwise (docs/06-agents.md §4): the
   /// latest Sonnet, which in spike S5 completed the Operator task as reliably as Haiku, faster and
   /// for less. An alias, so it follows new Sonnet releases.
   public var defaultModel: ClaudeModel {
     switch self {
-    case .planner, .operator: .sonnet
+    case .planner, .operator, .synthesizer: .sonnet
     }
   }
 
@@ -28,7 +32,7 @@ public enum AgentRole: String, Sendable, CaseIterable {
   /// ends through a tool.
   public func outputSchema() throws -> String? {
     switch self {
-    case .planner: try resource("\(rawValue).schema", "json")
+    case .planner, .synthesizer: try resource("\(rawValue).schema", "json")
     case .operator: nil
     }
   }

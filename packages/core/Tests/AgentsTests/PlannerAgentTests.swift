@@ -2,7 +2,6 @@ import CrampetAuthoring
 import CrampetFlows
 import CrampetPrimitives
 import Foundation
-import Synchronization
 import Testing
 
 @testable import CrampetAgents
@@ -214,6 +213,7 @@ struct PlannerAgentTests {
     let backend = FakeBackend(result: .make(text: "Here is a plan: …"))
     let error = await failure(of: backend)
     #expect(error?.code == .agentOutputInvalid)
+    #expect(error?.hint == "Try again, or reword the intent")
   }
 
   // MARK: - Failures from below
@@ -295,41 +295,5 @@ final class PlannerAgentCLITests {
     #expect(arguments.contains("--tools"))
     #expect(!arguments.contains("--mcp-config"))
     #expect(!arguments.contains("--allowedTools"))
-  }
-}
-
-// MARK: - Fakes
-
-private final class FakeBackend: AgentBackend {
-  private let outcome: Result<ClaudeCodeResult, any Error>
-  private let recorded = Mutex<[ClaudeCodeCLI.Turn]>([])
-
-  init(result: ClaudeCodeResult) { outcome = .success(result) }
-  init(error: any Error) { outcome = .failure(error) }
-
-  /// A backend whose turn ends with `answer` as its structured output.
-  static func answering(_ answer: String) -> FakeBackend {
-    FakeBackend(result: .make(structuredOutput: Data(answer.utf8)))
-  }
-
-  var turns: [ClaudeCodeCLI.Turn] { recorded.withLock { $0 } }
-
-  func run(_ turn: ClaudeCodeCLI.Turn) async throws -> ClaudeCodeResult {
-    recorded.withLock { $0.append(turn) }
-    return try outcome.get()
-  }
-}
-
-extension ClaudeCodeResult {
-  fileprivate static func make(
-    subtype: Subtype = .success, isError: Bool = false, text: String? = nil,
-    structuredOutput: Data? = nil
-  ) -> ClaudeCodeResult {
-    ClaudeCodeResult(
-      sessionID: "abc", subtype: subtype, isError: isError, text: text,
-      structuredOutput: structuredOutput, costUSD: 0.01, turns: 2, duration: .seconds(3),
-      usage: .init(
-        inputTokens: 1, outputTokens: 1, cacheCreationInputTokens: 0, cacheReadInputTokens: 0),
-      terminalReason: .completed, permissionDenials: 0)
   }
 }

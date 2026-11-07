@@ -42,6 +42,27 @@ scratch directory it's given, so Claude Code's transcripts of its calls land in 
   result, which isn't an answer.
 - The port returns only the `Plan`, so the call's cost isn't recorded.
 
+### The Synthesiser pass
+`SynthesisReviewerAgent` (`Sources/Agents/Roles`, #30) implements the Authoring `SynthesisReviewer` port the same way:
+one toolless structured turn on `AgentRole.synthesizer` (`Prompts/synthesizer.md`, `Prompts/synthesizer.schema.json`),
+in a fixed `synthesizer` directory under the scratch directory. Its failures are the Planner's.
+- **Input** (`ReviewRequest.prompt`): the draft's canonical YAML, the approved plan's steps and the Operator's last
+  `finish` summary with its proposed checks in words, each in a tag, as data. A closing tag inside the data is broken
+  up, for every role, since screen text reaches the summary.
+- **Output** is `{ operations: [...] }`, a `FlowPatch`, which the port returns as a `ReviewPatch`: the patch checked
+  against the draft in code, whatever the prompt said (boundary 6). A review may reword the flow's name and intent and
+  any step's intent, add a note where there's none (the draft's notes are the Synthesizer's warnings and stay), flag an
+  action `optional`, promote or drop one of an action's own fallbacks (it can't see the screen, so never a new
+  selector), remove an unlocked tap, typing, scroll or keyboard hide to prune a detour the Operator took (a reused
+  flow, a launch, an alert's answer and a wait stay: they shape what the next steps meet), and add assertion steps with
+  new ids. No action before a check that passes when something is gone (`assertNotVisible`, a `waitFor` absent) may
+  be removed or made optional, since the check would then pass because the action didn't run. It may not reorder or add actions, change
+  what one does (its text, scrolling, what it waits for, timeout), change an assertion's check, selector or timeout,
+  touch a `locked` step, or lock one. A patch that breaks any rule is
+  refused whole with `AGENT_OUTPUT_INVALID` naming the step, as is one that doesn't apply; nothing is stripped or
+  retried. An empty patch is a draft that reads well.
+- Not checked in code: that the flow still reaches its end without a pruned step. Verification runs the reviewed flow.
+
 ### Synthesis is deterministic first, LLM second
 1. Code in the Authoring context (`Synthesizer`) writes the draft without a model
    ([03 Authoring](03-domain-model.md#authoring) has the rules):
@@ -216,7 +237,7 @@ Planned (M5): `crampet mcp` (stdio) runs a standalone engine exposing the same d
 Per-role config in `crampet.yaml` (`agents.<role>.agent / model / budget`, roles `planner`, `operator`,
 `synthesizer`, `triage`, `healer`, and `agents.default.agent` for the roles that don't say;
 [03 `crampet.yaml`](03-domain-model.md#crampetyaml)). Planned: `crampet author`/`heal --model` override it for one
-session, and prompts and defaults for the roles past `planner` and `operator`. Budgets live there only (D38): the
+session, and prompts and defaults for the roles past `planner`, `operator` and `synthesizer`. Budgets live there only (D38): the
 operator's is the authoring session's, the healer's the heal session's; single-call roles have none. Defaults:
 
 | Role | Model | Budget default |

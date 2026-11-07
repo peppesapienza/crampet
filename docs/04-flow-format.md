@@ -403,7 +403,8 @@ and a heal's diff shows only what changed:
   text and the patched flow's `yaml`. `unified(path:)` spells it as a `git apply`-able unified diff, which is
   how CI writes a proposal's `.patch` file.
 - What a heal may change (no weakening `locked` or assertion steps, size limits) is Healing's rule, not the patch's
-  ([07 Pipeline](07-healing.md#pipeline)). To check it, an op's `path` and `from` are `Pointer`s that name their
+  ([07 Pipeline](07-healing.md#pipeline)), and what an authoring review may change is Authoring's (`ReviewPatch`,
+  [06 §1](06-agents.md#the-synthesiser-pass)). To check it, an op's `path` and `from` are `Pointer`s that name their
   `step` and their `tokensInStep`.
 
 ## Maestro export (lossy points)

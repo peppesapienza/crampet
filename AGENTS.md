@@ -22,7 +22,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   CrampetDriver, boots the project's simulator (creating it when none exists, D66) and runs flows with `Runner`,
   logging every event (`events.ndjson`, D46, D51).
 - **M2:** built are the Planner (#28), the navigation and interaction tools (#23), `fill_secret` (#24) and
-  deterministic synthesis from an `InteractionTrace` (#32). `Engine` doesn't drive authoring yet, so there's no
+  deterministic synthesis from an `InteractionTrace` (#32) and the Synthesiser pass over it (#30). `Engine` doesn't drive authoring yet, so there's no
   `crampet author`.
 - **Mac app (M3):** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the
   screens: Welcome/Projects, Flows, Runs with the Evidence tab and the live device mirror, and
@@ -111,7 +111,7 @@ docs/                            design docs + ADRs (docs/adr/)
 1. **The app and CLI contain no business logic.** They call the `Engine` actor (module `CrampetEngine`). If it would be needed in CI, it goes in `packages/core`.
 2. **Only `DeviceIOS` knows about simctl, xcodebuild-for-driver or the driver's HTTP API** on the host side (`Driver`
    holds the shared wire types and the server that runs inside the driver). Everything else uses the `Device` context: its ports (`DeviceLifecycle`, `UIDriver`), `DeviceSession` and the platform-neutral `ElementNode` model.
-3. **Only `Agents` spawns `claude` or talks to an LLM.** Authoring and Healing own the agent ports (`Planner`, `Explorer`; `SynthesisReviewer`, `Triager`, `Healer` to come); `Agents` implements them behind `AgentBackend`. `Engine` passes the `AgentTools` endpoint (URL + token) to `Agents`, which never imports `AgentTools`.
+3. **Only `Agents` spawns `claude` or talks to an LLM.** Authoring and Healing own the agent ports (`Planner`, `Explorer`, `SynthesisReviewer`; `Triager`, `Healer` to come); `Agents` implements them behind `AgentBackend`. `Engine` passes the `AgentTools` endpoint (URL + token) to `Agents`, which never imports `AgentTools`.
 4. **No LLM call is ever on the deterministic run path.** `crampet run --heal off` must work with no API key.
 5. **Healing never silently rewrites a flow.** It produces a `HealProposal` (patch + evidence + verification runs), and applying it is a separate, policy-gated action. See [ADR-0005](docs/adr/0005-healing-produces-proposals.md).
 6. **Heals must not weaken assertions.** A heal cannot remove or loosen steps marked `locked` or assertion steps; such cases are escalated as suspected regressions.
