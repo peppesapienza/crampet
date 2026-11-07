@@ -4,5 +4,5 @@
 //   (ADR-0007, ADR-0012).
 // - AgentBackend: what a role runs a turn on (`ClaudeCodeCLI`; tests use a fake).
 // - Roles/: `AgentRole`, each role's default model, system prompt and output schema (`Prompts/`),
-//   and the role implementations (`PlannerAgent`).
+//   and the role implementations (`PlannerAgent`, `SynthesisReviewerAgent`).
 // See docs/06-agents.md.

@@ -216,7 +216,7 @@ holds, with pure transitions (D50, below). It keeps the project's flows at the s
 and doesn't hold the trace, which is in the session folder.
 
 The agent ports, implemented by `Agents`: `Planner`, `Explorer` (one agent conversation per session, resumed turn by
-turn; a turn ends with `finish` or `ask_user`) and `SynthesisReviewer` (planned with #30).
+turn; a turn ends with `finish` or `ask_user`) and `SynthesisReviewer`, which returns a `ReviewPatch`: a `FlowPatch` on the draft that `ReviewPatch.swift` checks only prunes or polishes actions and never drops or loosens an assertion ([06-agents §1](06-agents.md#the-synthesiser-pass)).
 
 **The `Synthesizer`** turns the trace and the plan into a flow draft with no model (boundary 4); the Synthesiser pass
 (#30) only refines it, as a patch ([06-agents §1](06-agents.md#1-roles)). Engine gives it the flow's id, name and
@@ -248,8 +248,8 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
   intent; a `relaunch` drops them, and so does the end of the trace.
 - **Assertions.** The last `finish`'s proposed assertions (a rejected recording's earlier `finish` doesn't count) end
   the flow as `assertVisible` or `assertText`, without fallbacks.
-- Not done yet: pruning dead-end branches and loosening a selector to `contains`/`matches` when the trace saw an
-  element's text change.
+- Not done yet: loosening a selector to `contains`/`matches` when the trace saw an element's text change. Dead-end
+  branches stay in the draft; the Synthesiser pass prunes them.
 
 ## Healing
 
