@@ -3,7 +3,8 @@
 Describe a user journey in plain English. Crampet explores your iOS app on a simulator, records a flow you approve,
 and turns it into a deterministic e2e test. When a test breaks, it works out why and proposes a verified fix.
 
-> Status: early development. The design is done and the monorepo is scaffolded (everything builds); nothing is usable yet. See [docs/](docs/README.md) for the architecture and
+> Status: early development (milestone M1). Deterministic runs work end to end: `crampet run` builds the app, boots a
+> simulator and runs flows without any AI. Agent-driven authoring and self-healing are still being built. See [docs/](docs/README.md) for the architecture and
 > the [project board](https://github.com/users/peppesapienza/projects/3) for what comes next.
 
 - Native macOS app + `crampet` CLI, written in Swift
@@ -31,6 +32,7 @@ and turns it into a deterministic e2e test. When a test breaks, it works out why
 swift test --package-path packages/core
 scripts/crampet --help
 xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac -destination 'platform=macOS' build
+scripts/check.sh --list   # the checks your change needs before pushing
 ```
 
 Requires Xcode 27 on macOS 27.
