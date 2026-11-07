@@ -17,35 +17,28 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Current state (keep this short: history is in git, the issues and docs/decisions/)
 
-- **Phase:** M1 in progress (M0 done 2026-10-05); M2 started 2026-10-17, M3 2026-10-19 (App-0 done 2026-10-20).
-  Milestones and exit criteria: [docs/10-roadmap.md](docs/10-roadmap.md).
-- **Built:** every module; of `Healing` (M4), only the patch invariants (#49). `crampet` has `init`, `inspect`, `build`, `run`,
-  `device`, `env`, `auth` and `doctor`, all through `Engine`. Deterministic runs work end to end: `Engine.startRun` builds
-  the app and CrampetDriver, boots a pinned simulator and runs flows with `Runner`, logging every event
-  (`events.ndjson`, D46, D51). `Authoring` has the session's state machine and plan, but `Engine` doesn't
-  drive it yet, so there's no `crampet author`. Of M2, the Planner (`PlannerAgent`, #28), the navigation and
-  interaction tools (#23), `fill_secret` (#24) and deterministic synthesis from an `InteractionTrace` (#32) are
-  built; recording the trace (#27), the Operator (behind the `Explorer` port, #29) and SynthesisReviewer (#30) are
-  next.
-- **M1 exit check:** `scripts/soak-fixture.sh` ran the fixture's flows 20/20 green from the CLI (median 125 s a run;
-  numbers in [docs/10-roadmap.md](docs/10-roadmap.md) M1). Needs `.crampet/env/local.env` in the fixture.
-- **Mac app:** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the
-  screens: Welcome/Projects (#40), Flows (#42), Runs (#43, mostly built) with the Evidence tab (#193), the live
-  device mirror (#143) and Agents, where agents sign in (variables, a Keychain key or the user's own Claude login,
-  ADR-0017) and each role picks its model (#197). Author (#41) is the big one left; Overview, Heal and Environments
-  are placeholders. `Engine.screenFrames(of:)` streams a session's device for the live mirror (D62, #142), and
-  `Engine.sessions(of:)` lists a project's sessions, which `events` follows past or live (#150).
-- **Fixture:** `fixtures/sample-ios-app` with hand-written flows in `.crampet/flows/` that use every M1 action;
-  `FixtureFlowsE2ETests` and `EngineRunE2ETests` run them on a simulator.
+- **Built:** every module; of `Healing` (M4), only the patch invariants (#49). `crampet` has `init`, `inspect`,
+  `build`, `run`, `device`, `env`, `auth` and `doctor`, all through `Engine`. `Engine.startRun` builds the app and
+  CrampetDriver, boots the project's simulator (creating it when none exists, D66) and runs flows with `Runner`,
+  logging every event (`events.ndjson`, D46, D51).
+- **M2:** built are the Planner (#28), the navigation and interaction tools (#23), `fill_secret` (#24) and
+  deterministic synthesis from an `InteractionTrace` (#32). `Engine` doesn't drive authoring yet, so there's no
+  `crampet author`.
+- **Mac app (M3):** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the
+  screens: Welcome/Projects, Flows, Runs with the Evidence tab and the live device mirror, and
+  Agents, where agents sign in (ADR-0017) and each role picks its model. Overview, Heal and Environments are placeholders,
+  and Author is disabled until authoring reaches the app.
+- **Fixture:** `fixtures/sample-ios-app`, with hand-written flows in `.crampet/flows/` that use every M1 action; the
+  E2E suites and the soak need `.crampet/env/local.env` in it.
 - **CI:** `ci.yml` and `commits.yml` run by hand only (the macOS runner's credits ran out), so run the checks under
   Commands yourself before pushing. E2E and the Linux checks are never run in CI.
 - **Android:** not started (M7, #67); the seams and what's still iOS-only are in
   [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-- **Next:** the rest of [M1](https://github.com/peppesapienza/crampet/milestone/1) (exit check #21, required
-  commit checks #82, creating a missing simulator #199); M3's screens can go alongside. Pick from the milestone or
-  the "Ready" column of the [project board](https://github.com/users/peppesapienza/projects/3).
-- **Tracking:** work is GitHub issues, not checklists in `docs/`. Reference the issue in commits and PRs
+- **Tracking:** work is GitHub issues, not checklists in `docs/`. What's in progress and what's next live only in the
+  [milestones](https://github.com/peppesapienza/crampet/milestones) and the
+  [project board](https://github.com/users/peppesapienza/projects/3) (pick from its "Ready" column); don't record
+  them here. Exit criteria are in [docs/10-roadmap.md](docs/10-roadmap.md). Reference the issue in commits and PRs
   (`Closes #N`) and move it across the board; new work gets an issue with a milestone and an `area:` label. Design
   changes still go in the docs and ADRs. `.github/workflows/issue-triage.yml` labels `needs-triage` an issue that
   lacks either and comments once; the issue forms in `.github/ISSUE_TEMPLATE/` set the area.
