@@ -18,7 +18,7 @@ Keychain key come first when set (§3, Auth).
 | Role | Used in | Input | Output | Tools |
 |---|---|---|---|---|
 | **Planner** | authoring | user intent, project summary, existing flows (id + intent) | step outline (intents), reused flow refs, required vars/secrets, open questions | none, single structured call |
-| **Operator** | authoring | approved plan, vars/secret *names*; starts on the right screen because reused flows (e.g. login) already ran deterministically | Trace (+ `finish` summary, proposed assertions) | Crampet device tools |
+| **Operator** (port `Explorer`) | authoring | approved plan, vars/secret *names*; starts on the right screen because reused flows (e.g. login) already ran deterministically | Trace (+ `finish` summary, proposed assertions) | Crampet device tools |
 | **Synthesiser pass** | authoring | deterministic flow draft + trace summary | JSON Patch on the draft: names, intents, assertions, `optional` flags | none, structured call |
 | **Triage** | heal | flow, divergence, rerun result, evidence (snapshot, screenshot, crash/log excerpt), last-green evidence of the step | `{ class, confidence, rationale }` | none, structured call |
 | **Healer** | heal | flow, failing step id + intent, **live device session at the failing step** | JSON Patch (+ Trace) | Crampet device tools + `propose_patch` |

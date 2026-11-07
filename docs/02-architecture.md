@@ -221,7 +221,7 @@ sequenceDiagram
   participant R as CrampetDriver (simulator)
   E->>M: open tool session (token, budget, secrets scope)
   E->>A: Explorer.explore(plan, mcpURL+token)
-  A->>C: spawn --bare -p … --mcp-config … --output-format stream-json
+  A->>C: spawn -p … --mcp-config … --output-format stream-json (--bare for a key or cloud provider)
   C->>M: tools/call observe
   M->>D: observe()
   D->>I: snapshot()
