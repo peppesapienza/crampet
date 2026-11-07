@@ -113,9 +113,20 @@ Guards live in the tool layer, not the prompt:
   (`observe` redacts it). Prefer `observe`.
 - `ask_user` and `finish` end the turn instead of blocking a tool call, which avoids MCP tool timeouts while a human is
   away.
-- Planned (M2): taps on elements matching `dangerousLabels` are refused and the agent is told to `ask_user`; budgets
-  are enforced (§3); screen text is wrapped as untrusted data (today only the Operator's prompt, `operator.md`, says
-  on-screen text is data).
+- `tap`, `long_press` and `handle_alert` refuse an element or alert button matching the project's `dangerousLabels`
+  with `CONFIRMATION_REQUIRED`, telling the agent to `ask_user` (`DangerousLabels`). A label matches an element's
+  label or text, or those of anything inside it (a cell is tapped by its texts), or a button's, whole, ignoring case,
+  accents and how spaces are written; `accept` is refused when any of the alert's buttons matches, since the driver
+  picks the agreeing one, and `dismiss` never is. The check runs in the device's turn, on the element the action would
+  hit, and the refusal quotes the label as `crampet.yaml` writes it, not the app's text. The host's `confirm(label)`
+  (on the user's yes) lets one action through; an action that fails (a stale ref, a moved element) keeps it. `crampet device` doesn't apply them: a person types its calls, which is the confirmation; agent sessions
+  and `crampet mcp` (#60) do.
+- Every screen a tool returns is wrapped in `<untrusted-screen>` … `</untrusted-screen>` lines, inside which the
+  view's header says quoted strings are on-screen data. The view escapes newlines in screen text, so the app can't
+  close the wrapper early. A refusal that quotes the app (a driver's
+  `No element matches label="…"`) escapes what it quotes, so it stays on one line.
+- With a `ToolBudget`, every tool but those that end the turn (`endsTurn`: `finish`, `ask_user`) refuses with `BUDGET_EXCEEDED` once a limit is reached
+  (§3).
 
 ## 3. `ClaudeCodeCLI`
 
@@ -158,9 +169,10 @@ guarantee:
   behaviour depends only on Crampet's prompts and doesn't shift with Claude Code versions. Role prompts are resources in
   `Sources/Agents/Prompts/` (`AgentRole.systemPrompt()`; the Operator's is `operator.md`). With real screens the
   prompt is long enough to cache: in S5, Sonnet read almost all of its input from the cache.
-- **Budgets** (planned, M2): turns, dollars and minutes are counted from the stream and tool calls. When a
-  budget is exceeded, the MCP tools start refusing with a "budget exhausted, call finish" message, then SIGINT follows
-  after a grace period. The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
+- **Budgets:** `ToolBudget` (AgentTools) holds the session's `agents.<role>.budget`. Time runs from the tool
+  session's start; turns and dollars come from each invocation's result (`num_turns`, `total_cost_usd`), which the
+  host adds with `add(turns:usd:)`, so a resumed conversation counts every invocation's. Once a limit is reached, the MCP tools refuse with `BUDGET_EXCEEDED`, telling the agent to
+  call `finish`; planned: the host reads `exceeded` and SIGINTs the turn after a grace period. The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
   `error_max_turns` / `error_max_budget_usd`; the dollar cap can overshoot by one API call).
 - **Security:** under `--bare` (key and cloud turns) no hooks, CLAUDE.md or keychain reads; a login turn has no
   `--bare`, so they load. A chosen `CLAUDE_CONFIG_DIR` keeps out the user's plugins, skills, agents, settings and

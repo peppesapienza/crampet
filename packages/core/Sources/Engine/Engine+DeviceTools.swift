@@ -53,6 +53,7 @@ extension Engine {
       let relauncher = LifecycleRelauncher(
         lifecycle: adapters.devices, device: info.id, appID: target.appID, build: build.artifact,
         arguments: request.launchArguments)
+      // No `dangerousLabels`: a person types these calls, which is the confirmation they ask for.
       let tools = DeviceTools(session: session, relauncher: relauncher, secrets: provider)
       return DeviceWorkbench(
         device: info, appID: target.appID, driver: driver, driverLog: log,

@@ -7,12 +7,16 @@ import MCP
 public struct AgentTool: Sendable {
   public let name: String
   public let description: String
+  /// Ends the agent's turn (`finish`, `ask_user`): still served once the budget is spent, so the
+  /// agent can wrap up.
+  public let endsTurn: Bool
   let inputSchema: Value
   private let call: @Sendable ([String: Value]) async -> ToolOutput
 
   /// - Parameters:
   ///   - inputSchema: JSON Schema of the arguments object, as JSON text. Use
   ///     `"additionalProperties": false` so the model gets told about typos.
+  ///   - endsTurn: Whether calling it ends the agent's turn.
   ///   - run: Gets the arguments decoded as `Arguments`. A thrown error becomes an error result
   ///     the agent sees, not a protocol error.
   /// - Throws: `INVALID_ARGS` when `inputSchema` isn't a JSON object.
@@ -21,6 +25,7 @@ public struct AgentTool: Sendable {
     description: String,
     inputSchema: String,
     arguments: Arguments.Type = Arguments.self,
+    endsTurn: Bool = false,
     run: @escaping @Sendable (Arguments) async throws -> ToolOutput
   ) throws {
     guard let schema = try? JSONDecoder().decode(Value.self, from: Data(inputSchema.utf8)),
@@ -31,6 +36,7 @@ public struct AgentTool: Sendable {
     }
     self.name = name
     self.description = description
+    self.endsTurn = endsTurn
     self.inputSchema = schema
     self.call = { values in
       let arguments: Arguments
@@ -41,8 +47,6 @@ public struct AgentTool: Sendable {
       }
       do {
         return try await run(arguments)
-      } catch let error as CrampetError {
-        return .error(error.description)
       } catch {
         return .error("\(error)")
       }

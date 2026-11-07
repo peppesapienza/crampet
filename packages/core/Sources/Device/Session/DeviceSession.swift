@@ -13,6 +13,10 @@ import Foundation
 ///   UI preview) can't interleave snapshots and refs. A queued action resolves its ref against the
 ///   screen at its turn; cancelling a waiting call removes it from the queue.
 public actor DeviceSession {
+  /// Refuses an action by throwing, given the element it would act on.
+  public typealias ElementCheck = @Sendable (ElementNode) throws -> Void
+  public typealias AlertCheck = @Sendable (DeviceAlert) throws -> Void
+
   /// What an action did, and the screen after it.
   public struct ActionReport: Sendable {
     public let outcome: ActionOutcome?
@@ -87,12 +91,19 @@ public actor DeviceSession {
     try await inTurn { try await self.takeAndCommit() }
   }
 
-  public func tap(_ ref: ElementRef) async throws -> ActionReport {
-    try await inTurn { try await self.act(.tap, on: ref) }
+  /// - Parameter check: Refuses the tap by throwing, given the element `ref` names at the call's
+  ///   turn, so the element checked is the one acted on.
+  public func tap(_ ref: ElementRef, checking check: ElementCheck? = nil) async throws
+    -> ActionReport
+  {
+    try await inTurn { try await self.act(.tap, on: ref, checking: check) }
   }
 
-  public func longPress(_ ref: ElementRef, for duration: Duration) async throws -> ActionReport {
-    try await inTurn { try await self.act(.longPress(duration), on: ref) }
+  /// - Parameter check: As `tap`'s.
+  public func longPress(
+    _ ref: ElementRef, for duration: Duration, checking check: ElementCheck? = nil
+  ) async throws -> ActionReport {
+    try await inTurn { try await self.act(.longPress(duration), on: ref, checking: check) }
   }
 
   public func fill(_ ref: ElementRef, with text: String) async throws -> ActionReport {
@@ -121,16 +132,24 @@ public actor DeviceSession {
     try await inTurn { try await self.driver.alert(in: self.appID, timeout: .zero) }
   }
 
-  /// Answers the prompt showing, waiting up to `timeout` for one, then settles.
+  /// Answers the prompt showing, waiting up to `timeout` for one, then settles. `check` refuses
+  /// the answer by throwing, given the prompt found in the same turn.
   ///
-  /// - Throws: `ALERT_NOT_FOUND` when none shows in time.
+  /// - Throws: what `check` throws; `ALERT_NOT_FOUND` when none shows in time.
   @discardableResult
-  public func handleAlert(_ action: DeviceAlert.Action, timeout: Duration) async throws
-    -> ActionReport
-  {
+  public func handleAlert(
+    _ action: DeviceAlert.Action, timeout: Duration,
+    checking check: AlertCheck? = nil
+  ) async throws -> ActionReport {
     try await inTurn {
       let before = try await self.current()
-      _ = try await self.driver.handleAlert(action, in: self.appID, timeout: timeout)
+      if let check {
+        try await self.driver.alert(in: self.appID, timeout: timeout).map(check)
+      }
+      // A check waited already, but the prompt it saw may still be animating in: wait long enough
+      // for its buttons, and no longer, so another prompt hardly gets the unchecked answer.
+      let wait = check == nil ? timeout : min(timeout, Self.checkedAlertWait)
+      _ = try await self.driver.handleAlert(action, in: self.appID, timeout: wait)
       return try await self.settle(after: before, outcome: nil)
     }
   }
@@ -311,8 +330,13 @@ public actor DeviceSession {
     return path
   }
 
-  private func act(_ action: ElementAction, on ref: ElementRef) async throws -> ActionReport {
+  private static let checkedAlertWait = Duration.seconds(1)
+
+  private func act(
+    _ action: ElementAction, on ref: ElementRef, checking check: ElementCheck? = nil
+  ) async throws -> ActionReport {
     let node = try element(ref)
+    try check?(node)
     guard let before = latest, let query = before.query(for: node) else {
       throw CrampetError(
         code: .unsupported,
