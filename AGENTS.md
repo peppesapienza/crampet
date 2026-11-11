@@ -18,12 +18,12 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 ## Current state (keep this short: history is in git, the issues and docs/decisions/)
 
 - **Built:** every module; of `Healing` (M4), only the patch invariants (#49). `crampet` has `init`, `inspect`,
-  `build`, `run`, `device`, `env`, `auth` and `doctor`, all through `Engine`. `Engine.startRun` builds the app and
+  `build`, `run`, `device`, `env`, `auth`, `doctor` and `author`, all through `Engine`. `Engine.startRun` builds the app and
   CrampetDriver, boots the project's simulator (creating it when none exists, D66) and runs flows with `Runner`,
   logging every event (`events.ndjson`, D46, D51).
-- **M2:** built are the Planner (#28), the navigation and interaction tools (#23), `fill_secret` (#24) and
-  deterministic synthesis from an `InteractionTrace` (#32) and the Synthesiser pass over it (#30). `Engine` doesn't drive authoring yet, so there's no
-  `crampet author`.
+- **M2:** `Engine.startAuthoring`/`reply` (#34) run a whole authoring session (Planner, Operator on the device tools,
+  deterministic synthesis and the Synthesiser pass, one verification run, save), and `crampet author` (#35) drives it
+  at a prompt. Not yet: N consecutive verification runs (#33), authoring in the app.
 - **Mac app (M3):** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the
   screens: Welcome/Projects, Flows, Runs with the Evidence tab and the live device mirror, and
   Agents, where agents sign in (ADR-0017) and each role picks its model. Overview, Heal and Environments are placeholders,

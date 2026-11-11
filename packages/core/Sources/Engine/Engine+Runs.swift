@@ -69,7 +69,7 @@ extension Engine {
     let store =
       request.artifactsDirectory.map(SessionStore.init(redirectedTo:))
       ?? SessionStore(location: configuration.store)
-    let session = try RunSession(
+    let session = try LiveSession(
       id: id, folder: store.folder(for: id, of: project.id), secrets: secrets)
     try await session.record(.stateChanged(state: .queued, error: nil))
     try await session.record(
@@ -105,10 +105,13 @@ extension Engine {
     return await running.events(from: seq)
   }
 
-  /// Lets go of `session` once its terminal entry is in its log, keeping only its folder: an
-  /// engine kept open across many runs (the app) holds neither the sessions nor their secrets.
-  func drop(_ session: RunSession) {
-    started.end(session)
+  /// Lets go of a session that ended, which then takes no more replies. Once its terminal entry
+  /// is in its log (`ended`) only its folder is kept: an engine kept open across many runs (the
+  /// app) holds neither the sessions nor their secrets. A log without one stays with its session,
+  /// whose replay just ends; read from the folder, it would look abandoned.
+  func drop(_ session: LiveSession, ended: Bool = true) {
+    authoring[session.id] = nil
+    if ended { started.end(session) }
   }
 
   /// The entries of a session from its folder on disk, from number `seq`: a past session, one
@@ -164,7 +167,7 @@ extension DeviceSpec {
 extension FormatStyle where Self == Date.ISO8601FormatStyle {
   /// `${run.timestamp}`: `20261017T091200Z`, UTC, to the second, without separators so it fits in
   /// an email address or a name.
-  fileprivate static var runTimestamp: Date.ISO8601FormatStyle {
+  static var runTimestamp: Date.ISO8601FormatStyle {
     .iso8601.year().month().day().dateSeparator(.omitted).time(includingFractionalSeconds: false)
       .timeSeparator(.omitted)
   }

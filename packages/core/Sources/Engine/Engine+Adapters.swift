@@ -16,18 +16,22 @@ extension Engine {
     let apiKeys: any APIKeyStore
     let agentSecrets: any AgentSecretStore
     let loginShell: any LoginShellReading
+    /// What agents run on; `nil` for `claude` as `ClaudeSetup` finds it. Tests script one.
+    let agents: (any AgentBackend)?
 
     /// iOS's adapters, the only platform v1 runs.
     init(
       builds: some BuildStrategy, devices: some DeviceLifecycle, xcode: some XcodeProjectReader,
       drivers: some DriverLauncher, apiKeys: some APIKeyStore,
-      agentSecrets: some AgentSecretStore, loginShell: some LoginShellReading
+      agentSecrets: some AgentSecretStore, loginShell: some LoginShellReading,
+      agents: (any AgentBackend)? = nil
     ) {
       platforms = [.ios: PlatformAdapters(builds: builds, devices: devices, drivers: drivers)]
       self.xcode = xcode
       self.apiKeys = apiKeys
       self.agentSecrets = agentSecrets
       self.loginShell = loginShell
+      self.agents = agents
     }
 
     /// - Throws: `UNSUPPORTED` for a platform Crampet can't run apps on yet.

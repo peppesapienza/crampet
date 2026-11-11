@@ -204,4 +204,59 @@ struct SessionEventTests {
       ]
       .filter(\.isTerminal) == [.completed, .error, .cancelled])
   }
+
+  // MARK: Authoring
+
+  /// An authoring session's events, each kind once, as the pipeline writes them.
+  static let authoring: [SessionEvent] = [
+    .authoringStarted(
+      projectID: "3F2504E0-4F89-41D3-9A0C-0305E82C3301", intent: "Sign in as \(password)",
+      flowID: "authored.sign-in", environment: "staging"),
+    .authoringStateChanged(state: .planning, error: nil),
+    .planProposed(
+      plan: .init(
+        intents: ["Type \(password)"], reusedFlows: ["auth.welcome"], vars: ["EMAIL"],
+        secrets: ["PASSWORD"], questions: [.init(text: "Which user?", answer: password)])),
+    .planRevisionRequested(feedback: "Not \(password)"),
+    .agentStarted(role: "operator", model: "claude-sonnet-5-5"),
+    .agentSaid(role: "operator", text: "I typed \(password)"),
+    .agentSpent(role: "operator", turns: 3, costUSD: 0.02),
+    .questionAsked(question: "Delete \(password)?", confirms: ["Delete"]),
+    .questionAnswered(answer: "Yes", confirmed: ["Delete"]),
+    .traceAction(
+      action: .init(
+        tool: "fill", target: "#signIn.email", detail: "“\(password)”", outcome: .failed,
+        message: "No \(password)")),
+    .traceStepMarked(intent: "Sign in"),
+    .traceFinished(summary: "Signed in", assertions: ["Home shows"]),
+    .explorationFinished(summary: "Signed in", assertions: ["Home shows"]),
+    .recordingRejected(feedback: "Again"),
+    .recordingApproved,
+    .draftSynthesized(attempt: 1, flow: .init(id: "authored.sign-in", text: "crampet: 0\n…")),
+    .flowSaved(flowID: "authored.sign-in", path: "authored/sign-in.flow.yaml"),
+    .authoringStateChanged(state: .failed, error: failure),
+  ]
+
+  @Test func anAuthoringSessionReadsBackAsItWasWrittenWithoutItsSecrets() async throws {
+    let url = try TestProjects.folder().appending(path: "events.ndjson")
+    let log = try Log(at: url, redacting: ["PASSWORD": Self.password])
+    for event in Self.authoring { _ = try await log.append(event) }
+    try await log.close()
+
+    let text = try String(contentsOf: url, encoding: .utf8)
+    #expect(!text.contains(Self.password))
+    let read = try Log.entries(at: url).map(\.event)
+    #expect(read == Self.authoring.map { $0.redactingSecrets(["PASSWORD": Self.password]) })
+    #expect(read.filter(\.isEnd) == [read.last])
+    #expect(text.contains(#"{"recordingApproved":{}}"#))
+  }
+
+  @Test func onlyTerminalAuthoringStatesEndASession() {
+    #expect(
+      SessionEvent.AuthoringState.allCases.filter(\.isTerminal) == [.done, .failed, .cancelled])
+    #expect(
+      SessionEvent.AuthoringState.allCases.filter(\.awaitsReply) == [
+        .awaitingPlanReview, .needsInput, .awaitingReview, .awaitingSave,
+      ])
+  }
 }

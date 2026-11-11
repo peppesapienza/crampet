@@ -246,8 +246,10 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
 - **Scrolling.** Scrolls that changed the screen become a `scrollUntilVisible` for the next element a step finds, in
   the last direction, with `maxScrolls` at least twice their count. If a plan step ended first, that step keeps its
   intent; a `relaunch` drops them, and so does the end of the trace.
-- **Assertions.** The last `finish`'s proposed assertions (a rejected recording's earlier `finish` doesn't count) end
-  the flow as `assertVisible` or `assertText`, without fallbacks.
+- **Assertions.** The last `finish`'s proposed assertions end the flow as `assertVisible` or `assertText`, without
+  fallbacks.
+- **A rejected recording** isn't in the trace: the Engine relaunches the app where the reused flows leave it and
+  starts the trace over, so the draft is the walk the human approved (the log keeps the rejected one's entries).
 - Not done yet: loosening a selector to `contains`/`matches` when the trace saw an element's text change. Dead-end
   branches stay in the draft; the Synthesiser pass prunes them.
 
@@ -265,8 +267,8 @@ heal policy is 07's. Ports: `Triager` and `Healer` (Agents), `ProposalRepository
 
 A session is an `Engine` concept: a long-running, event-logged use case with an id, a state machine and a cost. Each
 kind wraps its context's model: `AuthoringSession` (Authoring), `Run` (Execution), `HealSession` (Healing), and
-code repair (phase 2). A run session's states are `SessionState` (`Engine/SessionEvent.swift`); authoring and heal
-states join it with their sessions.
+code repair (phase 2). A run session's states are `SessionState` (`Engine/SessionEvent.swift`); an authoring
+session's are `SessionEvent.AuthoringState`, logged as `authoringStateChanged`, and heal states join with heal sessions.
 
 ## State machines
 
@@ -285,7 +287,7 @@ stateDiagram-v2
   Exploring --> NeedsInput: asked (ask_user / dangerous action refused)
   NeedsInput --> Exploring: answer (claude --resume)
   Exploring --> AwaitingReview: explored (agent calls finish)
-  AwaitingReview --> Exploring: rejectRecording(feedback) (claude --resume)
+  AwaitingReview --> Exploring: rejectRecording(feedback) (relaunched, trace restarted, claude --resume)
   AwaitingReview --> Synthesizing: approveRecording
   Synthesizing --> Verifying: synthesized(draft)
   Verifying --> Synthesizing: verificationFailed, attempts left
@@ -322,7 +324,15 @@ device, an agent) goes to `failed` and `cancel` to `cancelled`; the diagram leav
 The plan is reviewed whole (D52): an edit replaces it, and a plan, the Planner's or the human's, is refused when it
 breaks `Plan`'s invariants or reuses a flow the project didn't have when the session started. While it's replanned the
 session keeps the old plan, which Engine sends back to the Planner with the feedback (`PlanRequest.Revision`). Feedback,
-questions and answers can't be empty. Engine writes the events to the session's log in its own types (#34).
+questions and answers can't be empty.
+
+Engine runs it (#34, [08 §3](08-interfaces.md#3-engine-public-api)): `AuthoringPipeline` acts in each state and feeds
+the result in, and `reply` feeds the human's. `preparing` is a run's build and device, then the app's clean launch and
+the plan's reused flows with `Runner`; a reused flow that fails fails the session. A `CONFIRMATION_REQUIRED` refusal
+makes the Operator ask, and an answer that confirms allows each refused label once. `verifying` is one run of the draft
+from its clean launch (N consecutive runs are #33). Synthesis can't change between attempts without a new trace, so a
+failed verification retries only the deterministic draft, when the Synthesiser pass had changed it, and otherwise
+fails.
 
 ### Run session (Engine, over Execution's `Run`)
 ```mermaid

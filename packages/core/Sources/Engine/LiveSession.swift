@@ -1,14 +1,16 @@
 import CrampetDevice
+import CrampetExecution
 import CrampetPersistence
 import CrampetPrimitives
 import Foundation
 
-/// A run session's event log and its followers: every event is appended to `events.ndjson`, then
-/// handed to each live stream. A stream replays the file from where it asks, then follows, and
-/// ends once the session has: after the terminal `stateChanged`, and the index written.
+/// A session this engine runs, a run or an authoring one: its event log and its followers. Every
+/// event is appended to `events.ndjson`, then handed to each live stream. A stream replays the
+/// file from where it asks, then follows, and ends once the session has: after its terminal state
+/// change, and a run's index written.
 ///
 /// One writer: the session's pipeline records its events one after another, then calls `end`.
-actor RunSession {
+actor LiveSession {
   nonisolated let id: SessionID
   nonisolated let folder: SessionFolder
   private let log: EventLog<SessionEvent>
@@ -47,6 +49,13 @@ actor RunSession {
   ///
   /// - Throws: `STORAGE_FAILED` when the log can't be written.
   @discardableResult
+  /// Writes a run's evidence to the session's folder and logs each file (D30).
+  func recordEvidence(of result: RunResult) async throws {
+    let evidence = result.evidenceFiles
+    try folder.write(evidence)
+    for file in evidence { try await record(.artifactCreated(path: file.path)) }
+  }
+
   func record(_ event: SessionEvent) async throws -> SessionEntry {
     let entry = try await log.append(event)
     for (id, follower) in followers ?? [:] where entry.seq >= follower.next {
@@ -122,8 +131,8 @@ actor RunSession {
 
   /// Runs `pipeline` as the session's work, which `cancel` stops.
   func start(_ pipeline: @escaping @Sendable () async -> Void) {
-    // The run outlives `startRun`, which returns as soon as it's queued: the caller follows it with
-    // `events` and stops it with `cancel`.
+    // The session outlives `startRun` and `startAuthoring`, which return as soon as it's started:
+    // the caller follows it with `events` and stops it with `cancel`.
     task = Task { await pipeline() }
   }
 

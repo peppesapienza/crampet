@@ -22,7 +22,7 @@ What the answer has to survive:
 ## Decision
 **The session's writer holds an exclusive `flock` on `<session>/session.lock` for as long as it can write the log; a
 reader probes it.**
-- `RunSession` creates the file and takes `LOCK_EX | LOCK_NB` before it opens the log (`O_CLOEXEC`, so the child
+- `LiveSession` creates the file and takes `LOCK_EX | LOCK_NB` before it opens the log (`O_CLOEXEC`, so the child
   processes it starts, `xcodebuild`, `simctl` and `claude`, don't inherit the lock and outlive it), and lets go in
   `end()`, after the terminal event and the index are written. The kernel drops the lock when the process dies, however
   it dies.
@@ -69,7 +69,7 @@ reader probes it.**
   sessions explicitly (below) is the place, where an operator asks for the write.
 
 ## Consequences
-- `Persistence` gets `SessionLock` (hold and probe); `SessionFolder.lock` names the file. `RunSession` holds the lock.
+- `Persistence` gets `SessionLock` (hold and probe); `SessionFolder.lock` names the file. `LiveSession` holds the lock.
   `Engine` decides (`SessionLiveness`, a pure function of the probe, the log's last write and the clock) and reports
   it. `SessionState.abandoned` is the only change to the domain-facing vocabulary; the logs' format and the index are
   unchanged. `SessionState` can decode `abandoned` from a log, but nothing writes it.

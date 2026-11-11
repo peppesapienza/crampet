@@ -236,7 +236,7 @@ struct EngineRunTests {
       let id = SessionID()
       let folder = SessionFolder(url: root.appending(path: id.description))
       try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
-      await engine.drop(try RunSession(id: id, folder: folder, secrets: [:]))
+      await engine.drop(try LiveSession(id: id, folder: folder, secrets: [:]))
       ids.append(id)
     }
 
@@ -414,6 +414,7 @@ extension SessionEvent {
     case .artifactCreated(let path): "artifact \(path)"
     case .runFlowFinished(let result): "finished \(result.flowID) \(result.status.rawValue)"
     case .log(let level, let message): "\(level.rawValue) \(message)"
+    default: "\(self)"
     }
   }
 }

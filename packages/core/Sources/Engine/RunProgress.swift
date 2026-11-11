@@ -138,6 +138,13 @@ public struct RunProgress: Sendable, Hashable {
       flows[flow].result = result
     case .log(let level, let message):
       log.append(LogLine(at: entry.at, level: level, message: message))
+    // An authoring session's: a run's progress has none.
+    case .authoringStarted, .authoringStateChanged, .planProposed, .planEdited,
+      .planRevisionRequested, .planApproved, .agentStarted, .agentSaid, .agentSpent, .questionAsked,
+      .questionAnswered,
+      .traceAction, .traceStepMarked, .traceFinished, .explorationFinished, .recordingRejected,
+      .recordingApproved, .draftSynthesized, .draftVerified, .flowSaved:
+      break
     }
   }
 

@@ -17,6 +17,8 @@ public actor Engine {
   nonisolated let adapters: Adapters
   private var openedIndex: IndexStore?
   var started = StartedSessions()
+  /// The authoring sessions this engine is running, for `reply`.
+  var authoring: [SessionID: AuthoringControl] = [:]
 
   public init(configuration: EngineConfiguration = EngineConfiguration()) {
     self.init(configuration: configuration, adapters: .live(configuration))

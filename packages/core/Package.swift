@@ -162,7 +162,7 @@ let package = Package(
       "Engine",
       dependencies: [
         .primitives, .projects, .device, .deviceTestSupport, .flows, .execution, .deviceIOS,
-        .agents, .persistence, .engine,
+        .agents, .persistence, .engine, .authoring, .agentTools, .mcpSDK,
       ]),
     .moduleTests(
       "Execution", dependencies: [.primitives, .flows, .device, .execution, .projects, .secrets]),

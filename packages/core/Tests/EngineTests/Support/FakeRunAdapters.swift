@@ -1,3 +1,4 @@
+import CrampetAgents
 import CrampetDevice
 import CrampetPrimitives
 import CrampetProjects
@@ -24,11 +25,14 @@ final class FakePlatform: Sendable {
     drivers = FakeDrivers(ui: ui, log: calls, typed: typed)
   }
 
-  var adapters: Engine.Adapters {
+  var adapters: Engine.Adapters { adapters(agents: nil) }
+
+  /// With agents on `agents`, a scripted backend.
+  func adapters(agents: (any AgentBackend)?) -> Engine.Adapters {
     Engine.Adapters(
       builds: builds, devices: device, xcode: FakeXcode(apps: [:]), drivers: drivers,
       apiKeys: MemoryAPIKeyStore(), agentSecrets: MemoryAgentSecretStore(),
-      loginShell: FakeLoginShell())
+      loginShell: FakeLoginShell(), agents: agents)
   }
 
   /// The driver's and the device's calls that change something, in order.

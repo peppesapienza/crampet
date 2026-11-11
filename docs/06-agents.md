@@ -60,6 +60,11 @@ every `ClaudeCodeEvent` for the narration and the event log (`system/init` names
   that finished and then hit a cap still finished. A turn that ends with neither comes back as `.asked` with the
   agent's last words, so the person decides how it goes on and the conversation can still resume, rather than an
   unfinished recording passing for a finished one.
+- **In a session** (`AuthoringPipeline`): one tool session per authoring session, opened once the reused flows ran,
+  with the session's `TraceRecorder`, the project's `dangerousLabels` and a `ToolBudget` of `agents.operator.budget`;
+  Claude Code's own caps are set 20% (dollars) and 10 turns past it, so the agent can still call `finish`. Every
+  `claude` invocation is a new MCP client, so the tool server starts a fresh MCP server on the same endpoint at each
+  `initialize`. A turn that asks after the budget is spent fails the session `BUDGET_EXCEEDED`.
 - **Failures** are the Planner's (`BUDGET_EXCEEDED`, `AGENT_BACKEND_UNAVAILABLE`, `CancellationError`), plus
   `AGENT_BACKEND_UNAVAILABLE` when `system/init` says Crampet's server didn't connect. Spend is reported first, for
   failed and cancelled invocations too. Claude Code's caps are the session's: each invocation gets what's left, and a
@@ -85,6 +90,8 @@ in a fixed `synthesizer` directory under the scratch directory. Its failures are
   refused whole with `AGENT_OUTPUT_INVALID` naming the step, as is one that doesn't apply; nothing is stripped or
   retried. An empty patch is a draft that reads well.
 - Not checked in code: that the flow still reaches its end without a pruned step. Verification runs the reviewed flow.
+- **In a session**, a pass that fails leaves the deterministic draft, with a `log` warning: the draft is a flow
+  already.
 
 ### Synthesis is deterministic first, LLM second
 1. Code in the Authoring context (`Synthesizer`) writes the draft without a model
@@ -288,8 +295,8 @@ Planned (M5): `crampet mcp` (stdio) runs a standalone engine exposing the same d
 
 Per-role config in `crampet.yaml` (`agents.<role>.agent / model / budget`, roles `planner`, `operator`,
 `synthesizer`, `triage`, `healer`, and `agents.default.agent` for the roles that don't say;
-[03 `crampet.yaml`](03-domain-model.md#crampetyaml)). Planned: `crampet author`/`heal --model` override it for one
-session, and prompts and defaults for the roles past `planner`, `operator` and `synthesizer`. Budgets live there only (D38): the
+[03 `crampet.yaml`](03-domain-model.md#crampetyaml)). `crampet author --model` overrides it for one session
+(`AuthoringRequest.models`). Planned: `heal --model`, and prompts and defaults for the roles past `planner`, `operator` and `synthesizer`. Budgets live there only (D38): the
 operator's is the authoring session's, the healer's the heal session's; single-call roles have none. Defaults:
 
 | Role | Model | Budget default |
