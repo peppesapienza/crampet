@@ -42,6 +42,29 @@ scratch directory it's given, so Claude Code's transcripts of its calls land in 
   result, which isn't an answer.
 - The port returns only the `Plan`, so the call's cost isn't recorded.
 
+### The Operator
+`OperatorAgent` (`Sources/Agents/Roles`, #29) implements the Authoring `Explorer` port: one `claude` invocation per
+turn on the role's model, with `Prompts/operator.md`, no built-in tools and the session's MCP tool endpoint as its only
+tools (boundary 8). Engine makes one per authoring session and gives it what only Engine sees, as closures
+(`OperatorAgent.Host`): how the turn ended as the tools recorded it, each invocation's spend for the `ToolBudget`, and
+every `ClaudeCodeEvent` for the narration and the event log (`system/init` names the resolved model, D12).
+- **Input:** the first turn's message holds the approved plan: its steps, the reused flows that already ran, the open
+  questions' answers, the plan's `${vars}` with their values, and its secrets by name only, for `fill_secret`
+  (boundary 7); each in a tag, as data. A plan variable with no value is refused (`INVALID_ARGS`) before any turn. An
+  answer or rejection feedback is a short message in a tag; feedback also says the recording starts over, since the
+  Engine has relaunched the app and run the reused flows again.
+- **Resuming:** each `.start` begins a new conversation with a fresh id, kept per session once `claude` reports a
+  result, so a retried start never collides with one Claude Code saved; `.answer` and `.feedback` `--resume` it, and
+  are refused (`INVALID_ARGS`) when there's none.
+- **Output** is what the tools recorded (`finish` or `ask_user`), which wins over how the invocation ended: an agent
+  that finished and then hit a cap still finished. A turn that ends with neither comes back as `.asked` with the
+  agent's last words, so the person decides how it goes on and the conversation can still resume, rather than an
+  unfinished recording passing for a finished one.
+- **Failures** are the Planner's (`BUDGET_EXCEEDED`, `AGENT_BACKEND_UNAVAILABLE`, `CancellationError`), plus
+  `AGENT_BACKEND_UNAVAILABLE` when `system/init` says Crampet's server didn't connect. Spend is reported first, for
+  failed and cancelled invocations too. Claude Code's caps are the session's: each invocation gets what's left, and a
+  turn is refused with `BUDGET_EXCEEDED` once one is spent.
+
 ### The Synthesiser pass
 `SynthesisReviewerAgent` (`Sources/Agents/Roles`, #30) implements the Authoring `SynthesisReviewer` port the same way:
 one toolless structured turn on `AgentRole.synthesizer` (`Prompts/synthesizer.md`, `Prompts/synthesizer.schema.json`),
