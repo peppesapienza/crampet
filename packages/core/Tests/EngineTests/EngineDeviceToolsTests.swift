@@ -110,7 +110,7 @@ struct EngineDeviceToolsTests {
 }
 
 /// A scripted driver whose app is always in the foreground, as a launched one is.
-private final class ForegroundDriver: ScreenOnlyDriver {
+final class ForegroundDriver: ScreenOnlyDriver {
   private let scripted: ScriptedDriver
 
   init(_ scripted: ScriptedDriver) {

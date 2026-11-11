@@ -18,7 +18,9 @@ import Foundation
 /// {"runFlowStarted":{"flowID":"auth.sign-in-open-settings"}}
 /// ```
 ///
-/// Run sessions only, for now; authoring and heal events are added with those sessions.
+/// Run and authoring sessions' events; heal events are added with heal sessions. An authoring
+/// session's are `authoring…`, the plan's, the agents', the trace's and the draft's
+/// (`SessionEvent+Authoring.swift` holds their payloads).
 public enum SessionEvent: LoggedEvent, Hashable {
   /// The session moved to `state`. A terminal state ends it, at the entry's time; `error` is why
   /// it's `error`.
@@ -39,6 +41,47 @@ public enum SessionEvent: LoggedEvent, Hashable {
   /// A flow's run ended, after the results of its steps. The entry's time is when.
   case runFlowFinished(result: FlowRecord)
   case log(level: LogLevel, message: String)
+
+  // MARK: Authoring sessions (docs/03-domain-model.md, Authoring session)
+
+  /// What an authoring session was asked for, logged first: the flow it saves is `flowID`.
+  case authoringStarted(
+    projectID: ProjectID, intent: String, flowID: FlowID, environment: String?)
+  /// The authoring session moved to `state`; a terminal one ends it, and `error` is why it
+  /// `failed`.
+  case authoringStateChanged(state: AuthoringState, error: CrampetError?)
+  case planProposed(plan: PlanRecord)
+  /// The human's plan, replacing the last one (D52).
+  case planEdited(plan: PlanRecord)
+  case planRevisionRequested(feedback: String)
+  case planApproved(plan: PlanRecord)
+  /// An agent role's `claude` started on `model`, the id its alias resolved to (D12).
+  case agentStarted(role: String, model: String)
+  /// What an agent said between its tool calls: the session's narration.
+  case agentSaid(role: String, text: String)
+  /// What one `claude` invocation of a role spent.
+  case agentSpent(role: String, turns: Int, costUSD: Double)
+  /// The Operator asked the human; `confirms` are the dangerous labels the tools refused in that
+  /// turn, which an answer can allow once each.
+  case questionAsked(question: String, confirms: [String])
+  /// `confirmed` are the dangerous labels the answer allowed.
+  case questionAnswered(answer: String, confirmed: [String])
+  /// A device tool call the trace recorded, as it was recorded; `trace.json` has it in full.
+  case traceAction(action: TraceAction)
+  /// The Operator declared a plan step done (`mark_step`).
+  case traceStepMarked(intent: String)
+  /// The Operator called `finish`; its turn ends right after.
+  case traceFinished(summary: String, assertions: [String])
+  /// The recording is ready for review: the summary and the checks proposed in words.
+  case explorationFinished(summary: String, assertions: [String])
+  case recordingRejected(feedback: String)
+  case recordingApproved
+  /// A draft of the flow, `attempt` counting from 1, in canonical text.
+  case draftSynthesized(attempt: Int, flow: FlowText)
+  /// How the draft's verification run went.
+  case draftVerified(attempt: Int, result: FlowRecord)
+  /// The verified draft was written to the project's flows, at `path` under `.crampet/flows`.
+  case flowSaved(flowID: FlowID, path: String)
 }
 
 /// Where a session is in its state machine (docs/03-domain-model.md, State machines); run
@@ -66,7 +109,11 @@ public enum SessionState: String, Codable, Sendable, Hashable {
 extension SessionEvent {
   /// Whether it records the session's end.
   public var isEnd: Bool {
-    if case .stateChanged(let state, _) = self { state.isTerminal } else { false }
+    switch self {
+    case .stateChanged(let state, _): state.isTerminal
+    case .authoringStateChanged(let state, _): state.isTerminal
+    default: false
+    }
   }
 }
 
@@ -185,7 +232,9 @@ extension SessionEvent {
 
 extension SessionEvent {
   /// The event with each secret's value shown as `${secrets.NAME}` in its free text: error
-  /// messages and hints, the texts of the alerts a step answered, and log lines. Ids, paths,
+  /// messages and hints, the texts of the alerts a step answered, log lines, and an authoring
+  /// session's words (intent, plans, feedback, questions, answers, narration, the trace's texts).
+  /// Ids, paths,
   /// states, environment names, a step's intent and a flow's text come from Crampet or the flow
   /// files, never from a secret's value, and are left alone, so a flow's text stays its version
   /// (D23).
@@ -201,7 +250,37 @@ extension SessionEvent {
       .runFlowFinished(result: result.redacting(redaction))
     case .log(let level, let message):
       .log(level: level, message: redaction.redacting(message))
-    case .runSelected, .runStarted, .runFlowStarted, .runStepStarted, .artifactCreated:
+    case .authoringStarted(let projectID, let intent, let flowID, let environment):
+      .authoringStarted(
+        projectID: projectID, intent: redaction.redacting(intent), flowID: flowID,
+        environment: environment)
+    case .authoringStateChanged(let state, let error):
+      .authoringStateChanged(state: state, error: error?.redacting(redaction))
+    case .planProposed(let plan): .planProposed(plan: plan.redacting(redaction))
+    case .planEdited(let plan): .planEdited(plan: plan.redacting(redaction))
+    case .planApproved(let plan): .planApproved(plan: plan.redacting(redaction))
+    case .planRevisionRequested(let feedback):
+      .planRevisionRequested(feedback: redaction.redacting(feedback))
+    case .agentSaid(let role, let text): .agentSaid(role: role, text: redaction.redacting(text))
+    case .questionAsked(let question, let confirms):
+      .questionAsked(question: redaction.redacting(question), confirms: confirms)
+    case .questionAnswered(let answer, let confirmed):
+      .questionAnswered(answer: redaction.redacting(answer), confirmed: confirmed)
+    case .traceAction(let action): .traceAction(action: action.redacting(redaction))
+    case .traceStepMarked(let intent): .traceStepMarked(intent: redaction.redacting(intent))
+    case .traceFinished(let summary, let assertions):
+      .traceFinished(
+        summary: redaction.redacting(summary), assertions: assertions.map(redaction.redacting))
+    case .explorationFinished(let summary, let assertions):
+      .explorationFinished(
+        summary: redaction.redacting(summary), assertions: assertions.map(redaction.redacting))
+    case .recordingRejected(let feedback):
+      .recordingRejected(feedback: redaction.redacting(feedback))
+    case .draftVerified(let attempt, let result):
+      .draftVerified(attempt: attempt, result: result.redacting(redaction))
+    // A draft's text is built from the redacted trace, and is the flow's version (D23).
+    case .runSelected, .runStarted, .runFlowStarted, .runStepStarted, .artifactCreated,
+      .agentStarted, .agentSpent, .recordingApproved, .draftSynthesized, .flowSaved:
       self
     }
   }

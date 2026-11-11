@@ -200,6 +200,27 @@ abandoned once its log hasn't been written to for an hour. `cancel` stops the wo
 flow that was running has no result, those before it keep theirs. On a session that has ended, or one this engine
 didn't start, it does nothing.
 
+**Authoring sessions (D50, #34).** `startAuthoring` checks what it's asked for first, as `startRun` does (an empty
+intent, an unknown environment, a flow id that's malformed or taken, no `claude`: its doc comment lists them), opens
+the session's log redacting the environment's secrets, logs `authoringStarted` and `planning`, and returns while the
+session goes on by itself through the states of [03](03-domain-model.md#authoring-session-authoring--authoringsession),
+each an `authoringStateChanged`. The saved flow's id is the request's, or `authored.<the intent's first words>`,
+numbered past the project's ids; the session never replaces a flow. In the four states that wait
+(`AuthoringState.awaitsReply`), the session does nothing until `reply`, which returns once the reply is logged (`save`
+once the flow is written) and throws `INVALID_ARGS`, changing nothing, for a reply the state doesn't take, an edited
+plan that breaks `Plan`'s invariants or a confirmation with nothing to confirm. The log has the plan whole at each
+proposal and edit (D52), the Operator's model as `system/init` resolved it (`agentStarted`, D12), its words
+(`agentSaid`) and spend, the trace as it's recorded (`traceAction`, `traceStepMarked`, `traceFinished`; the whole trace,
+screens included, is the session folder's `trace.json`), the question with the dangerous labels its own turn was refused
+(`questionAsked.confirms`), each draft's canonical text, the verification run's result and evidence, and where the
+flow was saved. The device, the driver's log and `screenFrames` are a run's. An agent's, the device's or the
+verification's failure ends the session `failed`, its error on the state change; `cancel` ends it `cancelled`. Either
+way the driver and the tool server are stopped and the end is logged, ignoring the cancellation; a cancel during
+`save` waits for it, so a written flow always ends the session `done`. Rejecting the recording relaunches the app
+where the reused flows leave it and records the walk again. The index doesn't
+list authoring sessions yet: `sessions(of:)` shows runs only, and an ended authoring session is replayed from its
+folder through `events` while this engine remembers it.
+
 **Device frames (D62).** `screenFrames(of:rate:scale:)` is how the app follows a session's device: an
 `AsyncSequence` of `DeviceFrame`s (JPEG, pixel size, capture time), the session's `ScreenFrames`
 ([05 §1.3](device-layer/interfaces.md#13-screen-frames)) behind a lookup. It throws `INVALID_ARGS` for a session this
@@ -214,8 +235,8 @@ The index's rows for a run can be rebuilt from these alone: `runStarted` and the
 `runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of
 every flow that ran. `RunProgress` folds them, `runSelected` included, into a verdict per flow (finished, stopped
 midway, skipped, not run) that the CLI's summary and JUnit render, so either can be rebuilt for a past session too.
-A log older than `runSelected` folds as if it selected the flows that started. Authoring and heal sessions add
-their own events.
+A log older than `runSelected` folds as if it selected the flows that started. Authoring sessions' events are above;
+heal sessions will add theirs.
 
 ## 4. CLI (`crampet`)
 

@@ -113,6 +113,9 @@ Started 2026-10-17. Delivered so far:
 - The Planner role (#28): `PlannerAgent` over `AgentBackend`, one structured call with no tools. Run for real on five
   fixture intents it gave usable plans, reusing `auth.sign-in` where it fits.
 - `AgentTools`' navigation and interaction tools (#23) and `fill_secret` (#24) (2026-10-28).
+- Authoring end to end (2026-11-11): `Engine.startAuthoring`/`reply` (#34) and `crampet author` (#35). On the
+  fixture, "Open the account details sheet from Home, then close it" gave, after one plan revision, a four-step
+  flow that verified and then passed under `crampet run`, for $0.04 of Operator spend.
 
 ## M3 — Mac app v1
 

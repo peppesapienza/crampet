@@ -30,7 +30,7 @@ struct RunPipeline: Sendable {
   let adapters: Engine.PlatformAdapters
   let engine: Engine
   let runs: any RunRepository
-  let session: RunSession
+  let session: LiveSession
 
   /// Runs the session to its end, whatever happens; cancelling the task ends it `cancelled`.
   func execute() async {
@@ -106,9 +106,7 @@ struct RunPipeline: Sendable {
     let result = try await loggingSteps { events in
       try await runner.run(flow, on: deviceSession, variables: variables, events: events)
     }
-    let evidence = result.evidenceFiles
-    try session.folder.write(evidence)
-    for file in evidence { try await record(.artifactCreated(path: file.path)) }
+    try await session.recordEvidence(of: result)
     let finished = try await record(.runFlowFinished(result: SessionEvent.FlowRecord(result)))
     try await runs.append(result, flows: texts, finishedAt: finished.at, to: run)
   }
@@ -144,9 +142,8 @@ struct RunPipeline: Sendable {
       failure = error
     }
     // Before the streams end, so a caller that has seen its stream end finds the session dropped;
-    // `events` replays the log in between, which has its last entry. A log without one stays with
-    // its session, whose replay just ends: read from the folder, it would look abandoned.
-    if failure == nil { await engine.drop(session) }
+    // `events` replays the log in between, which has its last entry.
+    await engine.drop(session, ended: failure == nil)
     await session.end(failure)
   }
 

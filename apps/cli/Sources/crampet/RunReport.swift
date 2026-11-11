@@ -77,6 +77,12 @@ struct RunReport: Sendable {
     case .log(let level, let message):
       // Only warnings and errors print; the log keeps every line.
       return level == .warning || level == .error ? ["\(level): \(message)"] : []
+    case .authoringStarted, .authoringStateChanged, .planProposed, .planEdited,
+      .planRevisionRequested, .planApproved, .agentStarted, .agentSaid, .agentSpent, .questionAsked,
+      .questionAnswered,
+      .traceAction, .traceStepMarked, .traceFinished, .explorationFinished, .recordingRejected,
+      .recordingApproved, .draftSynthesized, .draftVerified, .flowSaved:
+      return []
     }
   }
 
