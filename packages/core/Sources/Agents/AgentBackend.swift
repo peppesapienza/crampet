@@ -4,6 +4,21 @@
 public protocol AgentBackend: Sendable {
   /// - Returns: The turn's result, failed turns included (`ClaudeCodeResult.isError`).
   func run(_ turn: ClaudeCodeCLI.Turn) async throws -> ClaudeCodeResult
+
+  /// Runs `turn`, passing each event to `onEvent` as it arrives: what a tool-using role (the
+  /// Operator) narrates and reads `system/init` from.
+  func run(
+    _ turn: ClaudeCodeCLI.Turn, onEvent: @escaping @Sendable (ClaudeCodeEvent) async -> Void
+  ) async throws -> ClaudeCodeResult
+}
+
+extension AgentBackend {
+  /// A backend with no event stream (a test fake) reports none.
+  public func run(
+    _ turn: ClaudeCodeCLI.Turn, onEvent: @escaping @Sendable (ClaudeCodeEvent) async -> Void
+  ) async throws -> ClaudeCodeResult {
+    try await run(turn)
+  }
 }
 
 extension ClaudeCodeCLI: AgentBackend {

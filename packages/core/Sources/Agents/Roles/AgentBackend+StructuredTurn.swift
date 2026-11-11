@@ -28,9 +28,10 @@ extension AgentBackend {
 }
 
 extension ClaudeCodeResult {
-  fileprivate func structuredAnswer(
-    of name: String, malformed: (String) -> CrampetError
-  ) throws -> Data {
+  /// Throws when the turn didn't run to its end: `BUDGET_EXCEEDED` when Claude Code's caps stopped
+  /// it, `AGENT_BACKEND_UNAVAILABLE` when it failed (a bad key, an API error).
+  /// - Parameter name: Who ran the turn, as error messages name it ("The Planner").
+  func checkCompleted(by name: String) throws {
     if let subtype, subtype == .errorMaxBudgetUSD || subtype == .errorMaxTurns {
       throw CrampetError(
         code: .budgetExceeded, message: "\(name) stopped before it answered (\(subtype))")
@@ -41,6 +42,12 @@ extension ClaudeCodeResult {
         message: "\(name)'s turn failed: \(text ?? "no reason given")",
         hint: "Check the agent sign-in in Settings, or run `crampet doctor`")
     }
+  }
+
+  fileprivate func structuredAnswer(
+    of name: String, malformed: (String) -> CrampetError
+  ) throws -> Data {
+    try checkCompleted(by: name)
     guard let structuredOutput else {
       throw malformed("It answered without the structured answer.")
     }
