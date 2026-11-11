@@ -50,17 +50,23 @@ extension Snapshot {
   }
 
   /// The navigation bar's back button, as the platform tagged it.
-  var backButton: ElementNode? {
+  public var backButton: ElementNode? {
     root.first { $0.traits.contains(.goesBack) }
   }
 
   /// Whether an element on screen, the app's or a system surface's, has `text` as one of the texts
   /// an agent reads off it (`ElementNode.texts`).
   public func shows(text: String) -> Bool {
+    element(showing: text) != nil
+  }
+
+  /// The first element, in pre-order and the app's before a system surface's, that `shows(text:)`
+  /// finds `text` on.
+  public func element(showing text: String) -> ElementNode? {
     let screen = Rect(size: screen)
-    return ([root] + system).contains {
-      $0.first { $0.texts.contains(text) && $0.frame.intersects(screen) } != nil
-    }
+    return ([root] + system).lazy.compactMap {
+      $0.first { $0.texts.contains(text) && $0.frame.intersects(screen) }
+    }.first
   }
 
   /// Whether the element `ref` names is on the screen: in the snapshot and not scrolled out of

@@ -96,6 +96,19 @@ struct AgentToolServerTests {
     #expect(try await Self.post(to: second.url, token: second.token) == 200)
   }
 
+  @Test func aClientCanInitializeASessionAgain() async throws {
+    // Each `claude` invocation of a resumed Operator connects anew to the same endpoint.
+    let server = AgentToolServer()
+    defer { Task { await server.stop() } }
+    let endpoint = try await server.openSession([Self.echo], scope: SecretScope())
+    for text in ["first", "second"] {
+      let client = try await Client.connected(to: endpoint)
+      let echoed = try await client.callTool(name: "echo", arguments: ["text": .string(text)])
+      #expect(echoed.content == [.text(text: text, annotations: nil, _meta: nil)])
+      await client.disconnect()
+    }
+  }
+
   @Test func printingAnEndpointNeverShowsItsToken() async throws {
     let server = AgentToolServer()
     defer { Task { await server.stop() } }

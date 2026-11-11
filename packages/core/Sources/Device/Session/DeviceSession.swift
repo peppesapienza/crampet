@@ -27,6 +27,9 @@ public actor DeviceSession {
     public let changed: Bool
     /// The settled screen; also the session's latest snapshot.
     public let snapshot: Snapshot
+    /// The screen the action started from, which its ref was resolved on: what a trace records
+    /// the target on, since a queued call's screen is only known at its turn.
+    public let before: Snapshot
   }
 
   /// How a wait ended, and the screen it ended on.
@@ -35,6 +38,8 @@ public actor DeviceSession {
     public let held: Bool
     /// The last screen polled; also the session's latest snapshot.
     public let snapshot: Snapshot
+    /// The latest snapshot when the wait began, at its turn; `nil` before the first.
+    public let before: Snapshot?
   }
 
   /// Which way content comes into view: `down` reveals what's below, towards the end of a list.
@@ -170,12 +175,13 @@ public actor DeviceSession {
     timeout: Duration, _ condition: @Sendable (Snapshot) throws -> Bool
   ) async throws -> WaitReport {
     try await inTurn {
+      let before = self.latest
       let ((snapshot, memory), held) = try await self.poll(timeout: timeout) {
         let taken = try await self.takeSnapshot()
         return (taken, try condition(taken.0))
       }
       try self.commit(snapshot, memory)
-      return WaitReport(held: held, snapshot: snapshot)
+      return WaitReport(held: held, snapshot: snapshot, before: before)
     }
   }
 
@@ -363,7 +369,7 @@ public actor DeviceSession {
       let settled = previous.map { snapshot.sameContent(as: $0) } ?? false
       if (changed && settled) || clock.now >= deadline {
         try commit(snapshot, memory)
-        return ActionReport(outcome: outcome, changed: changed, snapshot: snapshot)
+        return ActionReport(outcome: outcome, changed: changed, snapshot: snapshot, before: before)
       }
       previous = snapshot
       try await Task.sleep(for: pollInterval)

@@ -17,8 +17,12 @@ public struct ToolEndpoint: Hashable, Sendable {
 public actor AgentToolServer {
   private struct Session {
     let token: String
-    let server: Server
-    let transport: StatelessHTTPServerTransport
+    var server: Server
+    var transport: StatelessHTTPServerTransport
+    /// Whether a client has initialized `server`, which then refuses another `initialize`.
+    var isInitialized = false
+    /// A new MCP server on the session's tools.
+    let serve: @Sendable () async throws -> (Server, StatelessHTTPServerTransport)
   }
 
   private let name: String
@@ -50,25 +54,30 @@ public actor AgentToolServer {
     let id = UUID().uuidString.lowercased()
     let token = String.randomToken()
 
-    let server = Server(
-      name: name, version: version, capabilities: .init(tools: .init(listChanged: false)))
-    await server.withMethodHandler(ListTools.self) { _ in
-      ListTools.Result(tools: tools.map(\.definition))
-    }
-    await server.withMethodHandler(CallTool.self) { call in
-      guard let tool = byName[call.name] else {
-        return ToolOutput.error("Unknown tool `\(call.name)`").result
+    let (name, version) = (name, version)
+    let serve: @Sendable () async throws -> (Server, StatelessHTTPServerTransport) = {
+      let server = Server(
+        name: name, version: version, capabilities: .init(tools: .init(listChanged: false)))
+      await server.withMethodHandler(ListTools.self) { _ in
+        ListTools.Result(tools: tools.map(\.definition))
       }
-      if !tool.endsTurn, let refusal = budget?.refusal {
-        return ToolOutput.error(refusal.description).result
+      await server.withMethodHandler(CallTool.self) { call in
+        guard let tool = byName[call.name] else {
+          return ToolOutput.error("Unknown tool `\(call.name)`").result
+        }
+        if !tool.endsTurn, let refusal = budget?.refusal {
+          return ToolOutput.error(refusal.description).result
+        }
+        let output = await tool(call.arguments ?? [:])
+        // Read after the call: `fill_secret` adds to the scope while it runs.
+        return output.redacting(scope.redaction).result
       }
-      let output = await tool(call.arguments ?? [:])
-      // Read after the call: `fill_secret` adds to the scope while it runs.
-      return output.redacting(scope.redaction).result
+      let transport = StatelessHTTPServerTransport()
+      try await server.start(transport: transport)
+      return (server, transport)
     }
-    let transport = StatelessHTTPServerTransport()
-    try await server.start(transport: transport)
-    sessions[id] = Session(token: token, server: server, transport: transport)
+    let (server, transport) = try await serve()
+    sessions[id] = Session(token: token, server: server, transport: transport, serve: serve)
 
     return ToolEndpoint(
       sessionID: id, url: URL(string: "http://127.0.0.1:\(http.port)/mcp/\(id)")!, token: token)
@@ -106,11 +115,49 @@ public actor AgentToolServer {
     guard request.headers["authorization"] == "Bearer \(session.token)" else {
       return HTTPResponse(status: 401)
     }
-    let response = await session.transport.handleRequest(
+    let id = String(parts[1])
+    var transport = session.transport
+    if request.isInitialize {
+      // Each `claude` invocation is a client of its own: a resumed Operator turn (`--resume`)
+      // initializes again, which the SDK's server refuses once it's initialized. It gets a new
+      // server on the same tools, path and token; the session's state is in the tools.
+      if session.isInitialized {
+        let fresh: (server: Server, transport: StatelessHTTPServerTransport)
+        do {
+          fresh = try await session.serve()
+        } catch {
+          return HTTPResponse(status: 500)
+        }
+        // Read again after the suspension: `closeSession`, or another client's initialize, may
+        // have run meanwhile. Whichever server is there now is the one replaced.
+        guard var current = sessions[id] else {
+          await fresh.server.stop()
+          return HTTPResponse(status: 404)
+        }
+        let replaced = current.server
+        (current.server, current.transport) = fresh
+        sessions[id] = current
+        transport = fresh.transport
+        await replaced.stop()
+      } else {
+        sessions[id]?.isInitialized = true
+      }
+    }
+    let response = await transport.handleRequest(
       MCP.HTTPRequest(
         method: request.method, headers: request.headers, body: request.body, path: request.path))
     return HTTPResponse(
       status: response.statusCode, headers: response.headers, body: response.bodyData ?? Data())
+  }
+}
+
+extension CrampetHTTP.HTTPRequest {
+  /// Whether it's an MCP `initialize` request: a client starting.
+  fileprivate var isInitialize: Bool {
+    guard method == "POST",
+      let message = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+    else { return false }
+    return message["method"] as? String == Initialize.name
   }
 }
 

@@ -176,8 +176,8 @@ the keyboard), and a ref is valid only for its generation. Rules the types don't
 [05-device-layer §1](device-layer/interfaces.md#1-interfaces).
 
 **`InteractionTrace`** (`Sources/Device/Trace/`) is the record of what an agent did on the device, in order.
-AgentTools appends it to the session's folder (#27, not built yet), redacted through the session's secret scope
-(boundary 7); Authoring synthesises from it and Healing reads it as evidence. Its entries are the device actions (the
+AgentTools records it, redacted through the session's secret scope (boundary 7), and Engine keeps it in the session's
+folder; Authoring synthesises from it and Healing reads it as evidence. Its entries are the device actions (the
 tool, the element as the screen showed it before the action, and whether the screen changed, the wait timed out or
 the tool refused), the agent's step boundaries (`mark_step`), `finish` with its proposed assertions, the agent's notes
 and the human's replies.
