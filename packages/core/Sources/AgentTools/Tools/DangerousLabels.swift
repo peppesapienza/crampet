@@ -14,6 +14,8 @@ public final class DangerousLabels: Sendable {
   private let labels: [String: String]
   /// Folded labels the user allowed, each for one action.
   private let confirmed = Mutex<Set<String>>([])
+  /// Labels refused since the host last took them, as `crampet.yaml` writes them.
+  private let refused = Mutex<Set<String>>([])
 
   public init(_ labels: [String] = []) {
     self.labels = Dictionary(
@@ -22,9 +24,18 @@ public final class DangerousLabels: Sendable {
   }
 
   /// Lets the next action on `label` through, once: what the host calls when the user says yes to
-  /// the agent's `ask_user` (#25).
+  /// the agent's `ask_user`.
   public func confirm(_ label: String) {
     confirmed.withLock { _ = $0.insert(label.folded) }
+  }
+
+  /// The labels refused since the last call, sorted, and forgets them: what the host asks the user
+  /// to confirm when the agent's turn ends on a question about them.
+  public func takeRefused() -> [String] {
+    refused.withLock { refused in
+      defer { refused = [] }
+      return refused.sorted()
+    }
   }
 
   /// Runs `body`, an action checked through the attempt it gets. A confirmation the check used is
@@ -90,10 +101,12 @@ public final class DangerousLabels: Sendable {
         if missing.isEmpty { confirmed.subtract(matches) }
         return missing
       }
-      guard let missing = unconfirmed.compactMap({ dangerous.labels[$0] }).min() else {
+      let labels = unconfirmed.compactMap { dangerous.labels[$0] }
+      guard let missing = labels.min() else {
         held.withLock { $0.formUnion(matches) }
         return
       }
+      dangerous.refused.withLock { $0.formUnion(labels) }
       throw CrampetError(
         code: .confirmationRequired,
         message: """

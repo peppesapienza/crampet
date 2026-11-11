@@ -134,9 +134,10 @@ Device context.
   Screens come wrapped in `<untrusted-screen>` lines ([06 §2](06-agents.md#2-device-tools-served-by-agenttools)).
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
   in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405).
-- A tool session is bound to one `DeviceSession` and one `SecretScope` (`DeviceTools(session:relauncher:secrets:)`,
-  served by `AgentToolServer.openSession(_:scope:budget:)`, which redacts every tool's result through the scope
-  and, given a `ToolBudget`, refuses calls past it). Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
+- A tool session is bound to one `DeviceSession` and one `SecretScope` (`DeviceTools`, optionally with a
+  `TraceRecorder` on that scope, served by `AgentToolServer.openSession(_:scope:budget:)`, which redacts every
+  tool's result through the scope and, given a `ToolBudget`, refuses calls past it). `ask_user` and `finish` end the
+  turn: the host reads how with `DeviceTools.takeTurnEnd()`. Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
 
 ## 3. Engine public API
 

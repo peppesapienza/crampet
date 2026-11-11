@@ -1,10 +1,10 @@
 import CrampetPrimitives
 import Foundation
 
-/// What an agent did on the device in one session, in order: AgentTools appends it to the
-/// session's folder (#27); Authoring's `Synthesizer` turns it into a flow draft, and Healing reads
-/// it as evidence (ADR-0010). Its strings are redacted through the session's secret scope before
-/// they're recorded (boundary 7).
+/// What an agent did on the device in one session, in order: AgentTools records it
+/// (`TraceRecorder`) and Engine keeps it in the session's folder; Authoring's `Synthesizer` turns it
+/// into a flow draft, and Healing reads it as evidence (ADR-0010). Its strings are redacted through
+/// the session's secret scope before they're recorded (boundary 7).
 public struct InteractionTrace: Hashable, Sendable, Codable {
   public private(set) var entries: [Entry]
 

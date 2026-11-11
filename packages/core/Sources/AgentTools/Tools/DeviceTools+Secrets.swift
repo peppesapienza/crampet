@@ -51,9 +51,10 @@ extension DeviceTools {
       let ref = ElementRef(rawValue: arguments.ref)
       let value = try await secrets.secret(arguments.name)
       scope.add(value, named: arguments.name)
-      return .text(
-        "Filled \(ref) with ${secrets.\(arguments.name)}. "
-          + Self.describe(try await session.fill(ref, with: value)))
+      let report = try await traced(.fillSecret(name: arguments.name), on: ref) {
+        try await session.fill(ref, with: value)
+      }
+      return .text("Filled \(ref) with ${secrets.\(arguments.name)}. " + Self.describe(report))
     }
   }
 }

@@ -22,8 +22,8 @@ struct DeviceToolsTests {
     #expect(
       try await client.listTools().tools.map(\.name)
         == [
-          "observe", "tap", "fill", "hide_keyboard", "finish", "screenshot", "long_press", "scroll",
-          "swipe", "back", "handle_alert", "wait_for",
+          "observe", "tap", "fill", "hide_keyboard", "ask_user", "finish", "screenshot",
+          "long_press", "scroll", "swipe", "back", "handle_alert", "wait_for",
         ])
 
     let welcome = try await client.callTool(name: "observe", arguments: [:])
@@ -43,6 +43,6 @@ struct DeviceToolsTests {
     #expect(filled.isError != true)
 
     _ = try await client.callTool(name: "finish", arguments: ["summary": "Signed in."])
-    #expect(tools.finishSummary == "Signed in.")
+    #expect(tools.takeTurnEnd() == .finished(summary: "Signed in.", assertions: []))
   }
 }

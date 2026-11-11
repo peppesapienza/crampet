@@ -78,9 +78,8 @@ in a fixed `synthesizer` directory under the scratch directory. Its failures are
 ## 2. Device tools (served by `AgentTools`)
 
 The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`Sources/AgentTools/Tools/`), whose
-tool descriptions and input schemas are the reference for parameters. Planned (M2): `mark_step`, `ask_user`,
-`propose_patch`, `observe`'s `scope`, `finish`'s proposed assertions (each a ref and a check, D68), and recording
-every call to the `InteractionTrace` with the resolved `ElementFingerprint` and its screen (#27).
+tool descriptions and input schemas are the reference for parameters. Planned: `propose_patch` (M4) and `observe`'s
+`scope`.
 
 **Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
 `handle_alert` wait until the screen settles (it changed and two snapshots agree, or ~3 s pass), then return "The
@@ -102,9 +101,9 @@ screen changed:" or "Nothing visible changed." with the new agent view and its r
 | `handle_alert` | Accepts, dismisses or taps a labelled button of a system prompt or an app's alert, waiting ~3 s for one |
 | `wait_for` | Waits for exactly one of a text (as shown on screen) or a ref to be visible or gone, up to 30 s; returns the screen and says when it timed out |
 | `relaunch` | Quits and starts the app again (reinstalled first to clear its state) and returns its first screen. Listed only when the host gives the tools a relauncher (`LifecycleRelauncher`: reinstall, then launch with the run's arguments) |
-| `finish` | Ends exploration → `AwaitingReview` |
-| `mark_step` (planned) | Declares a step boundary (drives synthesis and the UI checklist) |
-| `ask_user` (planned) | Records the question and **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
+| `finish` | A summary and, optionally, proposed assertions (D68): each an intent, a ref on the latest screen and a check (`visible`, or `text` with the exact text). The tool resolves each ref to its element and screen; a ref it can't resolve (stale, or on a system surface) or a `text` check without text is an error result, and nothing is recorded until a `finish` succeeds. **Tells the agent to end its turn**; engine → `AwaitingReview` |
+| `mark_step` | Declares the plan step done (drives synthesis and the UI checklist). Listed only when the tools record a trace |
+| `ask_user` | Records the question and **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
 | `propose_patch` (planned) | Healer only; invariants checked immediately, violations returned as tool errors |
 
 `fill_secret` asks the `SecretProvider` the tools were built with and types the value like
@@ -113,7 +112,7 @@ redacted of the secrets resolved so far (the session's one `SecretScope`), so a 
 on later `observe`s too, and a driver error that quotes the text can't leak it. The value is recorded for redaction
 before the device is touched, and stays there if the fill then fails: a failed fill may have typed some of it, or
 a driver error may quote it, so a short value over-redacting unrelated text is the accepted cost. Whatever else
-records a tool session (the trace recorder, #27; the authoring event log) must redact through the same scope: the
+records a tool session (the trace recorder, below; the authoring event log) must redact through the same scope: the
 `DeviceSession` stays inside `DeviceTools`, which hands out its latest screen redacted. An unknown name is a
 `SECRET_NOT_FOUND` error result naming it. A `screenshot` is an image and can't be redacted, so it is refused (an
 error result naming the secrets and pointing at `observe`) while the screen's element tree shows a resolved secret;
@@ -148,6 +147,24 @@ Guards live in the tool layer, not the prompt:
   `No element matches label="…"`) escapes what it quotes, so it stays on one line.
 - With a `ToolBudget`, every tool but those that end the turn (`endsTurn`: `finish`, `ask_user`) refuses with `BUDGET_EXCEEDED` once a limit is reached
   (§3).
+
+**The trace.** Given a `TraceRecorder` (on the session's `SecretScope`), the tools record the session's
+`InteractionTrace` ([03 Device](03-domain-model.md#device-platform-neutral)) in memory; the host persists it and logs
+each new entry after every tool call (`crampet device` records none). What's recorded:
+- Every call that acts or waits (`observe` and `screenshot` don't), with its element resolved on the screen the call
+  started from in the device's turn, so a batched call's screen is the one its ref was resolved on, and how it ended.
+- A call that throws is `failed` with its message, its element resolved on the screen before it, so a refusal on an
+  element (a dangerous label, `TARGET_NOT_FOUND`) shows in review. A stale ref names no element and leaves no entry,
+  nor do invalid arguments or a spent budget: nothing was tried on the device.
+- `mark_step`'s boundary, `finish` with its resolved assertions (synthesis reads the last), and `ask_user`'s question
+  as a note, so the human's reply (which the host records) follows it. A rejected recording's trace is forgotten
+  (`TraceRecorder.restart`) and the walk recorded again from a clean launch.
+- Every string is redacted through the scope as it's recorded, the screens included (boundary 7).
+
+How a turn ended is the last `finish` or `ask_user` it called, which the host takes once per turn
+(`DeviceTools.takeTurnEnd`) and maps to the `Explorer` port's outcome: the Operator in Agents can't see the tools
+(boundary 3). The host starts each turn with `DeviceTools.beginTurn`, which forgets the end and the refused labels an
+earlier turn that threw or was cancelled left behind.
 
 ## 3. `ClaudeCodeCLI`
 

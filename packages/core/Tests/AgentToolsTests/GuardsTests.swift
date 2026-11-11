@@ -44,6 +44,9 @@ struct GuardsTests {
         #expect(refused.content.text.contains("`ask_user`"))
       }
       #expect(driver.calls.isEmpty)
+      // What the host asks the user to confirm, as crampet.yaml writes it, once.
+      #expect(dangerous.takeRefused() == ["delete account"])
+      #expect(dangerous.takeRefused().isEmpty)
 
       let other = try await client.callTool(name: "tap", arguments: ["ref": "e3"])
       #expect(other.isError != true)
@@ -138,7 +141,7 @@ struct GuardsTests {
     }
   }
 
-  @Test func refusesEveryToolButFinishOnceTheBudgetIsSpent() async throws {
+  @Test func refusesEveryToolButTheTurnsEndsOnceTheBudgetIsSpent() async throws {
     let budget = try ProjectConfig.Budget(maxTurns: 10, maxUSD: 1, maxTime: .seconds(60))
     // Each spent by two invocations of a resumed conversation, which report only their own.
     let (turns, dollars) = (ToolBudget(budget), ToolBudget(budget))
@@ -160,6 +163,9 @@ struct GuardsTests {
         let finished = try await client.callTool(
           name: "finish", arguments: ["summary": "Out of budget."])
         #expect(finished.isError != true)
+        let asked = try await client.callTool(
+          name: "ask_user", arguments: ["question": "Raise the budget?"])
+        #expect(asked.isError != true)
       }
     }
     let fresh = ToolBudget(budget)

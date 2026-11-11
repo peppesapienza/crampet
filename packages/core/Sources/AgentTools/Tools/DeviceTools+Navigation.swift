@@ -114,12 +114,14 @@ extension DeviceTools {
             "maximum":\(Self.holdMs.range.upperBound)}
             """),
         arguments: LongPress.self
-      ) { arguments in
+      ) { [self] arguments in
         let ref = ElementRef(rawValue: arguments.ref)
         let held = try Self.duration(
           arguments.durationMs ?? Self.holdMs.standard, in: Self.holdMs.range)
-        let report = try await dangerous.attempt("long-press \(ref)") { attempt in
-          try await session.longPress(ref, for: held) { try attempt.check($0) }
+        let report = try await traced(.longPress, on: ref) {
+          try await dangerous.attempt("long-press \(ref)") { attempt in
+            try await session.longPress(ref, for: held) { try attempt.check($0) }
+          }
         }
         return .text("Long-pressed \(ref). " + Self.describe(report))
       },
@@ -131,8 +133,12 @@ extension DeviceTools {
           screen once it settles; "nothing visible changed" means the content ended.
           """,
         inputSchema: Self.gestureSchema, arguments: Gesture.self
-      ) { arguments in
-        let report = try await session.scroll(arguments.direction, in: arguments.element)
+      ) { [self] arguments in
+        let report = try await traced(
+          .scroll(direction: arguments.direction), on: arguments.element
+        ) {
+          try await session.scroll(arguments.direction, in: arguments.element)
+        }
         return .text("Scrolled \(arguments.direction.rawValue). " + Self.describe(report))
       },
       try AgentTool(
@@ -143,8 +149,11 @@ extension DeviceTools {
           read further down a list use `scroll`. Returns the screen once it settles.
           """,
         inputSchema: Self.gestureSchema, arguments: Gesture.self
-      ) { arguments in
-        let report = try await session.swipe(arguments.direction, in: arguments.element)
+      ) { [self] arguments in
+        let report = try await traced(.swipe(direction: arguments.direction), on: arguments.element)
+        {
+          try await session.swipe(arguments.direction, in: arguments.element)
+        }
         return .text("Swiped \(arguments.direction.rawValue). " + Self.describe(report))
       },
       try AgentTool(
@@ -155,8 +164,11 @@ extension DeviceTools {
           its own button.
           """,
         inputSchema: Self.noArguments, arguments: Empty.self
-      ) { _ in
-        .text("Went back. " + Self.describe(try await session.back()))
+      ) { [self] _ in
+        let report = try await traced({ _ in .back }, on: { $0.backButton?.ref }) {
+          try await session.back()
+        }
+        return .text("Went back. " + Self.describe(report))
       },
       try AgentTool(
         name: "handle_alert",
@@ -172,12 +184,14 @@ extension DeviceTools {
           "additionalProperties":false}
           """,
         arguments: Alert.self
-      ) { arguments in
+      ) { [self] arguments in
         let action = try arguments.deviceAction()
         let answer = arguments.action.rawValue
-        let report = try await dangerous.attempt("answer the alert (\(answer))") {
-          try await session.handleAlert(
-            action, timeout: Self.alertWait, checking: try $0.check(answering: action))
+        let report = try await traced(.handleAlert(response: .init(action))) {
+          try await dangerous.attempt("answer the alert (\(answer))") {
+            try await session.handleAlert(
+              action, timeout: Self.alertWait, checking: try $0.check(answering: action))
+          }
         }
         return .text("Answered the alert (\(answer)). " + Self.describe(report))
       },
@@ -196,13 +210,18 @@ extension DeviceTools {
           "maximum":\(Self.waitMs.range.upperBound)}},"additionalProperties":false}
           """,
         arguments: WaitFor.self
-      ) { arguments in
+      ) { [self] arguments in
         let timeoutMs = arguments.timeoutMs ?? Self.waitMs.standard
         let timeout = try Self.duration(timeoutMs, in: Self.waitMs.range)
         let (subject, isShown) = try arguments.condition()
         let gone = arguments.state == .gone
         let (now, other) = gone ? ("gone", "visible") : ("visible", "not visible")
-        let report = try await session.waitUntil(timeout: timeout) { isShown($0) != gone }
+        let state: InteractionTrace.Action.WaitState = gone ? .gone : .visible
+        let report = try await traced(
+          { .waitFor(state: state, text: arguments.text, waited: $0) }, on: arguments.target
+        ) {
+          try await session.waitUntil(timeout: timeout) { isShown($0) != gone }
+        }
         let outcome =
           report.held
           ? "\(subject) is \(now)."
@@ -215,8 +234,7 @@ extension DeviceTools {
   }
 
   private func relaunchTool(_ relauncher: any AppRelauncher) throws -> AgentTool {
-    let session = session
-    return try AgentTool(
+    try AgentTool(
       name: "relaunch",
       description: """
         Quits the app and starts it again from its first screen. With `clear_state` it is \
@@ -228,10 +246,13 @@ extension DeviceTools {
         "additionalProperties":false}
         """,
       arguments: Relaunch.self
-    ) { arguments in
+    ) { [self] arguments in
       let clearState = arguments.clearState ?? false
-      try await relauncher.relaunch(clearState: clearState)
-      try await session.waitUntilForeground(timeout: Self.relaunchWait)
+      try await traced(.relaunch(clearState: clearState)) {
+        try await relauncher.relaunch(clearState: clearState)
+        try await session.waitUntilForeground(timeout: Self.relaunchWait)
+        return Relaunched()
+      }
       let screen = Self.screen(try await session.observe())
       return .text(
         "Relaunched\(clearState ? " with a clean state" : ""). The screen is:\n\(screen)")
@@ -261,6 +282,15 @@ extension DeviceTools {
 }
 
 extension DeviceTools.WaitFor {
+  /// The element waited for on a screen: `ref`'s, else the first that shows `text`.
+  fileprivate func target(on screen: Snapshot) -> ElementRef? {
+    if let ref {
+      ElementRef(rawValue: ref)
+    } else {
+      text.flatMap { screen.element(showing: $0)?.ref }
+    }
+  }
+
   /// What is waited for, named for the report, and whether a screen shows it.
   ///
   /// - Throws: `INVALID_ARGS` unless exactly one of `text` and `ref` is given.
@@ -276,5 +306,16 @@ extension DeviceTools.WaitFor {
         code: .invalidArguments, message: "Pass exactly one of `text` and `ref`",
         hint: "Use `text` to wait for something that isn't on the screen yet")
     }
+  }
+}
+
+extension InteractionTrace.Action.AlertResponse {
+  fileprivate init(_ action: DeviceAlert.Action) {
+    self =
+      switch action {
+      case .accept: .accept
+      case .dismiss: .dismiss
+      case .tapButton(let label): .tap(button: label)
+      }
   }
 }

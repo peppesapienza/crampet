@@ -5,16 +5,19 @@ import Foundation
 import Synchronization
 
 /// The device tools an agent drives an app with (docs/06-agents.md §2), on one `DeviceSession`:
-/// `observe`, `tap`, `fill`, `hide_keyboard` and `finish`, the navigation tools of
-/// `DeviceTools+Navigation`, and `fill_secret` when given a `SecretProvider`. Actions return the screen they settled on, with fresh refs, so the
-/// agent needn't `observe` after each one; refusals (a stale ref, `TARGET_NOT_FOUND`…) come back as
-/// error results the agent can recover from.
+/// `observe`, `tap`, `fill`, `hide_keyboard`, the turn's ends `ask_user` and `finish`, the
+/// navigation tools of `DeviceTools+Navigation`, `fill_secret` when given a `SecretProvider` and
+/// `mark_step` when given a `TraceRecorder`. Actions return the screen they settled on, with fresh
+/// refs, so the agent needn't `observe` after each one; refusals (a stale ref, `TARGET_NOT_FOUND`…)
+/// come back as error results the agent can recover from.
 public final class DeviceTools: Sendable {
   /// Not public: its snapshots hold what was typed, a secret included. Read `latest` instead.
   let session: DeviceSession
-  private let summary = Mutex<String?>(nil)
+  private let turnEnd = Mutex<TurnEnd?>(nil)
   let relauncher: (any AppRelauncher)?
   let secrets: (any SecretProvider)?
+  /// Where the calls that act or wait are recorded, with `mark_step` and `finish`.
+  let recorder: TraceRecorder?
   /// What `tap`, `long_press` and `handle_alert` refuse until the user confirms.
   public let dangerousLabels: DangerousLabels
   /// Where `fill_secret` records what it resolves: serve `tools()` on a session with it.
@@ -24,26 +27,58 @@ public final class DeviceTools: Sendable {
   ///   - relauncher: How the host launches the app again; without one there is no `relaunch` tool.
   ///   - secrets: Where `fill_secret` resolves a name; without one there is no `fill_secret` tool.
   ///   - scope: The tool session's, when the session serves other tools too.
+  ///   - recorder: Where the session's trace goes, on the same `scope`; without one nothing is
+  ///     recorded and there is no `mark_step` tool (`crampet device`).
   public init(
     session: DeviceSession, relauncher: (any AppRelauncher)? = nil,
     secrets: (any SecretProvider)? = nil, scope: SecretScope = SecretScope(),
-    dangerousLabels: DangerousLabels = DangerousLabels()
+    recorder: TraceRecorder? = nil, dangerousLabels: DangerousLabels = DangerousLabels()
   ) {
+    // Two scopes would leave the trace unredacted of what `fill_secret` typed (boundary 7).
+    precondition(recorder.map { $0.scope === scope } ?? true, "The recorder's scope isn't `scope`")
     self.session = session
     self.relauncher = relauncher
     self.secrets = secrets
     self.scope = scope
+    self.recorder = recorder
     self.dangerousLabels = dangerousLabels
   }
 
-  /// The session's latest screen, redacted through `scope`: what the trace recorder (#27) and the
-  /// authoring event log read, never the session's own snapshot (boundary 7).
+  /// The session's latest screen, redacted through `scope`: what the authoring event log reads,
+  /// never the session's own snapshot (boundary 7).
   public var latest: Snapshot? {
     get async { await session.latest?.redactingSecrets(scope.resolved) }
   }
 
-  /// What the agent passed to `finish`, once it has.
-  public var finishSummary: String? { summary.withLock { $0 } }
+  /// How the agent ended its turn, redacted: the last `finish` or `ask_user` it called.
+  public enum TurnEnd: Hashable, Sendable {
+    /// `assertions` are the proposed assertions' intents, for review; the trace's `finish` entry
+    /// has them with their elements (D68).
+    case finished(summary: String, assertions: [String])
+    case asked(question: String)
+  }
+
+  /// How the agent ended the turn that just ended, and forgets it for the next one; `nil` when it
+  /// called neither `finish` nor `ask_user`.
+  public func takeTurnEnd() -> TurnEnd? {
+    turnEnd.withLock { end in
+      defer { end = nil }
+      return end
+    }
+  }
+
+  /// Forgets what an earlier turn left unread, its end and the labels it was refused, so this
+  /// turn's end and its question's confirmations are its own: a turn that threw or was cancelled
+  /// after `finish` or `ask_user` leaves them behind.
+  public func beginTurn() {
+    turnEnd.withLock { $0 = nil }
+    _ = dangerousLabels.takeRefused()
+  }
+
+  /// What `finish` and `ask_user` call: the last one of a turn counts.
+  func end(_ turn: TurnEnd) {
+    turnEnd.withLock { $0 = turn }
+  }
 
   struct Empty: Decodable, Sendable {}
   struct Ref: Decodable, Sendable { let ref: String }
@@ -51,12 +86,24 @@ public final class DeviceTools: Sendable {
     let ref: String
     let text: String
   }
-  struct Finish: Decodable, Sendable { let summary: String }
+  struct MarkStep: Decodable, Sendable { let intent: String }
+  struct AskUser: Decodable, Sendable { let question: String }
+  struct Finish: Decodable, Sendable {
+    struct Assertion: Decodable, Sendable {
+      enum Check: String, Decodable, Sendable { case visible, text }
+      let intent: String
+      let ref: String
+      let check: Check
+      let text: String?
+    }
+    let summary: String
+    let assertions: [Assertion]?
+  }
 
   /// Not redacted themselves: a field shows what was typed into it, so serve them with
   /// `openSession(_:scope:)` and `scope`, which redacts every result (boundary 7).
   public func tools() throws -> [AgentTool] {
-    try deviceTools() + [try fillSecretTool()].compactMap(\.self)
+    try deviceTools() + [try fillSecretTool(), try markStepTool()].compactMap(\.self)
   }
 
   private func deviceTools() throws -> [AgentTool] {
@@ -80,10 +127,12 @@ public final class DeviceTools: Sendable {
           settles, or says nothing changed.
           """,
         inputSchema: Self.refSchema(extra: ""), arguments: Ref.self
-      ) { arguments in
+      ) { [self] arguments in
         let ref = ElementRef(rawValue: arguments.ref)
-        let report = try await dangerous.attempt("tap \(ref)") { attempt in
-          try await session.tap(ref) { try attempt.check($0) }
+        let report = try await traced(.tap, on: ref) {
+          try await dangerous.attempt("tap \(ref)") { attempt in
+            try await session.tap(ref) { try attempt.check($0) }
+          }
         }
         return .text("Tapped \(ref). " + Self.describe(report))
       },
@@ -95,34 +144,24 @@ public final class DeviceTools: Sendable {
           """,
         inputSchema: Self.refSchema(extra: #","text":{"type":"string"}"#, required: "text"),
         arguments: Fill.self
-      ) { arguments in
+      ) { [self] arguments in
         let ref = ElementRef(rawValue: arguments.ref)
-        return .text(
-          "Filled \(ref). " + Self.describe(try await session.fill(ref, with: arguments.text)))
+        let report = try await traced(.fill(text: arguments.text), on: ref) {
+          try await session.fill(ref, with: arguments.text)
+        }
+        return .text("Filled \(ref). " + Self.describe(report))
       },
       try AgentTool(
         name: "hide_keyboard",
         description: "Hides the on-screen keyboard. Returns the screen once it settles.",
         inputSchema: Self.noArguments,
         arguments: Empty.self
-      ) { _ in
-        .text("Hid the keyboard. " + Self.describe(try await session.hideKeyboard()))
+      ) { [self] _ in
+        let report = try await traced(.hideKeyboard) { try await session.hideKeyboard() }
+        return .text("Hid the keyboard. " + Self.describe(report))
       },
-      try AgentTool(
-        name: "finish",
-        description: """
-          Ends the task with a one-sentence summary of what you did and what the screen shows \
-          now, or of what blocked you. End your turn right after.
-          """,
-        inputSchema: #"""
-          {"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"],
-           "additionalProperties":false}
-          """#,
-        arguments: Finish.self, endsTurn: true
-      ) { [self] arguments in
-        summary.withLock { $0 = arguments.summary }
-        return .text("Recorded. End your turn now.")
-      },
+      try askUserTool(),
+      try finishTool(),
     ] + (try navigationTools())
   }
 
