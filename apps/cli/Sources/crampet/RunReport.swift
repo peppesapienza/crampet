@@ -75,8 +75,7 @@ struct RunReport: Sendable {
     case .runFlowFinished(let result):
       return result.lines
     case .log(let level, let message):
-      // Only warnings and errors print; the log keeps every line.
-      return level == .warning || level == .error ? ["\(level): \(message)"] : []
+      return SessionEvent.printed(level, message)
     case .authoringStarted, .authoringStateChanged, .planProposed, .planEdited,
       .planRevisionRequested, .planApproved, .agentStarted, .agentSaid, .agentSpent, .questionAsked,
       .questionAnswered,
@@ -217,5 +216,13 @@ extension StepResult.Warning {
     case .interruption(let alert, let pressed):
       "answered “\(alert.title ?? alert.message ?? "a system prompt")” with \(pressed)"
     }
+  }
+}
+
+extension SessionEvent {
+  /// A `log` entry as `crampet` prints it: only warnings and errors print; the log keeps every
+  /// line.
+  static func printed(_ level: LogLevel, _ message: String) -> [String] {
+    level == .warning || level == .error ? ["\(level): \(message)"] : []
   }
 }

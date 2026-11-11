@@ -260,6 +260,18 @@ valid. A prompt keeps them in the process that owns the device, needs nothing el
 makes). Ctrl-C stops the driver and exits 130; the simulator stays booted, as after a run. Exit codes: `0` quit,
 `2` the session couldn't start.
 
+`author` (#35) runs an authoring session in the project `--project` is in: `startAuthoring` with the intent and the
+options (each one of `AuthoringRequest`'s; `--model` sets every authoring role, or one as `role=model`), then the
+session's events as `events` streams them, with a prompt at each state that waits: the plan's open questions one by
+one (sent back as an edit of the whole plan), then its approval or what to change; the Operator's question, where `y`
+allows a refused dangerous label once; the recording's approval or what to do differently; the draft's YAML with its
+verification, and whether to save. `q`, a `no` to saving or the end of input cancels the session. A reply the session
+refuses is printed and asked again. Piped input works, one reply per line. Ctrl-C cancels the session, which stops
+its driver, and exits 130. Exit codes: `0` the flow was saved, `1` the session failed or ended without saving, `2` it
+couldn't start.
+*Why a prompt in one process:* the session lives in the engine that started it, and `reply` reaches only that
+engine's sessions, so the human's side runs where the session does, as `device`'s does.
+
 `auth` shows and changes what the app's Agents screen does (ADR-0017). Agents use the first that's set up: the agent
 variables (Bedrock or Vertex, else `ANTHROPIC_API_KEY`), the Keychain's API key, then the Claude login. `auth env`
 lists each variable with where it comes from (login shell, set in Crampet, this command's environment) and never a
