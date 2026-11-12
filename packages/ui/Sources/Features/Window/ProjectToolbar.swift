@@ -78,11 +78,11 @@ struct ProjectToolbar: ToolbarContent {
       DevicePicker(setup: model.runSetup)
     }
     .sharedBackgroundVisibility(.hidden)
-    // Disabled until authoring reaches the app (#41).
     ToolbarItem(placement: .primaryAction) {
-      Button("New Flow", systemImage: "sparkles") {}
+      Button("New Flow", systemImage: "sparkles") { model.newFlow() }
         .buttonStyle(.crampet(.secondary))
-        .disabled(true)
+        .disabled(model.project == nil)
+        .help("Author a flow from a journey in words (⌘N)")
     }
     .sharedBackgroundVisibility(.hidden)
     ToolbarItem(placement: .primaryAction) {

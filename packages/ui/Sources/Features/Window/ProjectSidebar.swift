@@ -60,13 +60,14 @@ struct ProjectSidebar: View {
               SidebarRowStyle(isSelected: model.route == .agents && model.agentPage == page))
           }
           SidebarSectionLabel("Sessions") {
-            // Disabled until the app can start authoring sessions (#41); runs start from the toolbar.
-            Button("New Session", systemImage: "plus") {}
+            // An authoring session; runs start from the toolbar.
+            Button("New Flow", systemImage: "plus") { model.newFlow() }
               .labelStyle(.iconOnly)
               .buttonStyle(.plain)
               .imageScale(.small)
               .foregroundStyle(.inkSubtle)
-              .disabled(true)
+              .disabled(model.project == nil)
+              .help("Author a flow from a journey in words (⌘N)")
           }
           if let failure = model.sessions.failure {
             Text("Can't list sessions: \(failure.message)")

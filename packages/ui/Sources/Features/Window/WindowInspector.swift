@@ -27,7 +27,13 @@ struct WindowInspector: View {
         if model.sessionTab == .evidence, let evidence = model.evidence {
           EvidenceInspectorSection(model: evidence)
         }
-        DeviceSection(model: model, session: id)
+        DeviceSection(
+          model: model, session: id,
+          isOver: model.sessions.sessions.first { $0.id == id }?.state.isTerminal ?? false)
+      }
+      if model.route == .author, let session = model.authoring.session {
+        AuthoringInspectorSection(state: model.authoring.state)
+        DeviceSection(model: model, session: session, isOver: model.authoring.state.isOver)
       }
       if model.route == .runs {
         RunsSummarySection(sessions: model.sessions.sessions)
@@ -69,6 +75,8 @@ struct WindowInspector: View {
 private struct DeviceSection: View {
   let model: ProjectWindowModel
   let session: SessionID
+  /// There is no device to wait for.
+  let isOver: Bool
   @State private var isFocusPresented = false
 
   /// Readable at the inspector's width (spike #134).
@@ -95,9 +103,5 @@ private struct DeviceSection: View {
         DeviceFocusView(devices: model.devices, session: session)
       }
     }
-  }
-
-  private var isOver: Bool {
-    model.sessions.sessions.first { $0.id == session }?.state.isTerminal ?? false
   }
 }
