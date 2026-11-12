@@ -54,17 +54,17 @@ in `packages/ui/Fixtures/sessions/` (see Previews & tests). The root `Crampet.xc
   the one in use marked), the login's directory (`~/.claude` by default, or another with a login of its own), the
   terminal command, the `claude` path, a test request, and the agent variables (the login shell's read-only, the
   ones set here, secrets in the Keychain, presets for Bedrock, Vertex and a base URL).
-- **Commands:** Run ⌘R, Inspector ⌥⌘I, Cancel session ⌘. ; New flow ⌘N and Command palette ⌘K are in the menus
-  but disabled until authoring (#41) and the palette exist. Planned: Run again ⇧⌘R, the palette listing the same
+- **Commands:** Run ⌘R, Inspector ⌥⌘I, Cancel session ⌘. , New flow ⌘N; Command palette ⌘K is in the menus
+  but disabled until the palette exists. Planned: Run again ⇧⌘R, the palette listing the same
   commands plus flows and checkouts, and a `MenuBarExtra` with live runs and proposals.
 - **In a window:** a two-column `NavigationSplitView`. The sidebar shows the checkout and the palette's search field
-  (disabled), then the project's places (Overview, Flows, Runs, Heal Inbox, Environments), then a Settings section
+  (disabled), then the project's places (Overview, Author, Flows, Runs, Heal Inbox, Environments), then a Settings section
   (Agents, and each agent program with a dot once it can sign in), above its sessions, each with a status dot (as
   Conductor lists workspaces). The detail has its own `NavigationStack` (Flows → flow → step). The `.inspector`
   holds context: the live device, a step's evidence, a session's cost. The selection is a `Route` on the window's
   model, restored with `@SceneStorage`.
 - **Toolbar** (unified, the system's, flat over the columns: D56): breadcrumbs in place of the title, the
-  environment and device pickers, New flow (disabled until #41), Run, the inspector toggle. Planned:
+  environment and device pickers, New flow, Run, the inspector toggle. Planned:
   `visibilityPriority` deciding what overflows first.
 
 ## State & the Engine seam
@@ -118,12 +118,19 @@ comments say what each token is for.
    shows the kind, the evidence, and the schemes with their bundle ids.
 2. **Overview.** Planned (a placeholder now): the project's flows, recent pass rate, selector debt and pending
    proposals; what needs attention (an agent's question, a proposal, weak selectors); recent runs.
-3. **Author.** Planned (#41; Engine's `startAuthoring` and `reply` come with it). A thread, as in Conductor:
-   - intent and environment → an editable plan checklist (reorderable) → approve;
-   - live: the agent's narration and tool calls with a thumbnail each, the session's state as a rail, questions
-     inline with quick replies and a composer; the live mirror in the inspector;
-   - review: the recording replayed (see below) → Approve / Reject with feedback;
-   - synthesis diff → verification progress → Save.
+3. **Author** (#41, first half). New Flow (the toolbar, the sidebar's +, ⌘N) opens it. A start form takes the
+   intent and an environment; the device is the toolbar's. `Engine.startAuthoring` starts the session, which the
+   window keeps while other places are on screen. The page is a thread folded from the session's
+   events (`AuthoringViewState`), the ones `crampet author` prints: the stage rail, the plan, the timeline
+   (narration, tool calls, marked steps, questions and answers, the model and spend), then a card for what it
+   waits on, each button the `reply` the CLI's prompt sends:
+   - plan review: edit, reorder, add or remove steps and answer its questions (sent as `editPlan`), Send Back with
+     words (`revisePlan`), Approve;
+   - a question inline, with Allow Once for the dangerous labels it names (`answer(confirming:)`);
+   - the recording's summary, marked steps and proposed checks → Approve / Reject with feedback;
+   - the verification's verdict and the draft's text → Save / Discard; then the saved path and Show in Flows.
+   Cancel (⌘.) stops it; the inspector shows the live mirror and each agent's model and spend. Planned (the second
+   half): thumbnails and the recording replayed in the timeline, the synthesis diff, richer plan editing.
 4. **Flows** (#42). A table (tags, steps, worst selector grade, last result, duration, with filters); a flow's Steps
    (intent, action, selector, grade, lock) and YAML tabs. The YAML editor checks the flow as it's typed and saves it
    in canonical form (no comments kept, O4); a flow's id can't be edited there. Drafts survive a visit to another
@@ -186,8 +193,9 @@ comments say what each token is for.
   mirror), a cancelled run, a session that ends in `error` before its run starts, and a run whose process died
   mid-step (no end in its log, so replay ends it `abandoned`). `fixture-flows` is copied from an E2E run of
   2026-10-17; recording it again is #151.
-- `swift test --package-path packages/ui` runs the reducers. Authoring and heal logs are hand-written until those
-  sessions exist; record them again when `SessionEvent` changes (D46).
+- `swift test --package-path packages/ui` runs the reducers. `authored-flow` is an authoring session recorded
+  from Engine's scripted authoring test (fake device, scripted agents); heal logs are hand-written until those
+  sessions exist. Record them again when `SessionEvent` changes (D46).
 - The design system's gallery previews the tokens, styles and components in both themes.
 
 ## SwiftUI notes for macOS 27
