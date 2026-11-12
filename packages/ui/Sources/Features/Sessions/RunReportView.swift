@@ -144,7 +144,7 @@ private struct PhaseStepper: View {
   }
 }
 
-private struct PhaseMark: View {
+struct PhaseMark: View {
   let title: LocalizedStringKey
   let mark: RunViewState.PhaseMark
 

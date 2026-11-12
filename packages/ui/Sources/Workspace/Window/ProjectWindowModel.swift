@@ -5,7 +5,8 @@ import Observation
 
 /// What a project window needs from Engine: opening the checkout, its flows and its sessions.
 public typealias ProjectServices = ProjectOpening & FlowCatalog & SessionListing & SessionEvents
-  & DeviceStreaming & RunLauncher & EvidenceReading & AgentAccess & AgentConfiguring
+  & DeviceStreaming & RunLauncher & AuthoringSessions & EvidenceReading & AgentAccess
+  & AgentConfiguring
 
 /// One project window's state (D60): its checkout, the project once open, the selection and the
 /// inspector. Views bind to it and send it intents.
@@ -49,6 +50,8 @@ public final class ProjectWindowModel {
   public let sessions: SessionListModel
   /// The environment and device runs use, and starting them.
   public let runSetup: RunSetupModel
+  /// The Author screen's session, kept while the window lives so it goes on behind other places.
+  public let authoring: AuthoringModel
   /// Serves the events of the sessions the sidebar lists.
   public let sessionEvents: any SessionEvents
   /// Serves the live mirror of the sessions the sidebar lists.
@@ -75,6 +78,7 @@ public final class ProjectWindowModel {
     catalog = services
     sessions = SessionListModel(listing: services)
     runSetup = RunSetupModel(launcher: services)
+    authoring = AuthoringModel(control: services, sessions: services)
     sessionEvents = services
     devices = services
     evidenceReader = services
@@ -106,6 +110,7 @@ public final class ProjectWindowModel {
       let flows = FlowsModel(project: project, catalog: catalog)
       self.flows = flows
       phase = .opened(project)
+      authoring.open(project)
       // For the sidebar's count, the flows; the Flows screen reads them again when it shows. The
       // three share nothing, and the simulator list behind `runSetup` takes a process.
       async let listed: Void = sessions.open(project)
@@ -154,17 +159,51 @@ public final class ProjectWindowModel {
     await sessions.refresh()
   }
 
-  /// Whether the session on screen is one of this window's runs, which `cancelRun` can stop.
-  public var canCancel: Bool {
-    guard case .session(let id) = route else { return false }
-    return startedHere.contains(id)
+  /// Shows the Author screen, with a new start form once the last session has ended.
+  public func newFlow() {
+    route = .author
+    if authoring.state.isOver { authoring.reset() }
   }
 
-  /// Stops the session on screen, if it is one of this window's runs.
+  /// Starts authoring the Author screen's intent on the toolbar's device.
+  public func startAuthoring() async {
+    await authoring.start(device: runSetup.device)
+  }
+
+  /// The authoring session saved its flow: the Flows screen lists it.
+  public func authoredFlowSaved() async {
+    await flows?.load()
+  }
+
+  /// Opens the flow the authoring session saved on the Flows screen.
+  public func showAuthoredFlow() async {
+    guard let saved = authoring.state.saved, let flows else { return }
+    await flows.load()
+    route = .flows
+    flows.openedFlow = saved.flowID
+  }
+
+  /// Whether the session on screen is one this window started, which `cancelRun` can stop: one of
+  /// its runs, or the Author screen's session.
+  public var canCancel: Bool {
+    switch route {
+    case .session(let id): startedHere.contains(id)
+    case .author: authoring.canCancel
+    default: false
+    }
+  }
+
+  /// Stops the session on screen, if this window started it.
   public func cancelRun() async {
-    guard case .session(let id) = route, startedHere.contains(id) else { return }
-    await runSetup.cancel(id)
-    await sessions.refresh()
+    switch route {
+    case .session(let id) where startedHere.contains(id):
+      await runSetup.cancel(id)
+      await sessions.refresh()
+    case .author:
+      await authoring.cancel()
+    default:
+      break
+    }
   }
 
   public func toggleInspector() {

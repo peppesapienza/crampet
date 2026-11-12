@@ -12,9 +12,9 @@ public struct ProjectCommands: Commands {
     SidebarCommands()
     // Replaces New Window: a project window only opens for a checkout (D60).
     CommandGroup(replacing: .newItem) {
-      Button("New Flow") {}
+      Button("New Flow") { window?.newFlow() }
         .keyboardShortcut("n")
-        .disabled(true)
+        .disabled(window?.project == nil)
     }
     CommandGroup(after: .sidebar) {
       Button("Toggle Inspector") { window?.toggleInspector() }

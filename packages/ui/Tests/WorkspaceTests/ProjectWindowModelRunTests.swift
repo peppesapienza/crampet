@@ -52,6 +52,24 @@ struct ProjectWindowModelRunTests {
     #expect(await services.cancelled.isEmpty)
   }
 
+  @Test func theAuthorScreensSessionStartsOnTheToolbarsDeviceAndMayBeCancelled() async throws {
+    let services = FakeServices()
+    let model = ProjectWindowModel(checkout: .fake, services: services)
+    await model.open()
+    #expect(model.authoring.environment == "local")
+
+    model.newFlow()
+    #expect(model.route == .author)
+    #expect(!model.canCancel)
+    model.authoring.intent = "Tap Continue"
+    await model.startAuthoring()
+
+    #expect(model.authoring.session == services.session)
+    #expect(model.canCancel)
+    await model.cancelRun()
+    #expect(await services.cancelled == [services.session])
+  }
+
   @Test func theEvidenceFollowsTheSessionOnScreen() async throws {
     let model = ProjectWindowModel(checkout: .fake, services: FakeServices())
     let first = SessionID()
@@ -140,6 +158,12 @@ private actor FakeServices: ProjectServices {
   }
 
   func cancel(_ session: SessionID) async { cancelled.append(session) }
+
+  func startAuthoringSession(_ project: Project, _ request: AuthoringRequest) async throws
+    -> SessionID
+  { session }
+
+  func reply(_ session: SessionID, _ reply: AuthoringReply) async throws {}
   func simulators() async throws -> [DeviceInfo] { [] }
 
   func sessions(of project: Project, limit: Int) async throws -> [SessionSummary] {
