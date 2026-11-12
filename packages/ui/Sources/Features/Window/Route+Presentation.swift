@@ -5,6 +5,7 @@ extension Route {
   var title: LocalizedStringKey {
     switch self {
     case .overview: "Overview"
+    case .author: "Author"
     case .flows: "Flows"
     case .runs: "Runs"
     case .healInbox: "Heal Inbox"
@@ -17,6 +18,7 @@ extension Route {
   var systemImage: String {
     switch self {
     case .overview: "square.grid.2x2"
+    case .author: "sparkles.rectangle.stack"
     case .flows: "point.3.connected.trianglepath.dotted"
     case .runs: "play.circle"
     case .healInbox: "bandage"
