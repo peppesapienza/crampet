@@ -127,13 +127,17 @@ struct AuthoringSessionView: View {
         Panel { FailureMessage(title: "Can't Read the Log", text: failure.message) }
       }
       if let plan = state.plan { planPanel(plan, state: state) }
-      let exploration = state.timeline.filter(\.isExploration)
-      if !exploration.isEmpty { TimelinePanel(timeline: exploration) }
-      card(state)
+      let thread = state.timeline.thread
+      if !thread.isEmpty { TimelinePanel(timeline: thread) }
       if let draft = state.draft {
         DraftPanel(text: draft.text, attempt: state.draftAttempt)
       }
+      // The thread ends with what the session waits on, or what it's doing.
+      card(state)
     }
+    // A live thread is read from its end, where the card that waits for the human is.
+    .defaultScrollAnchor(.bottom, for: .initialOffset)
+    .defaultScrollAnchor(.bottom, for: .sizeChanges)
     .background(.canvas)
     .frame(minWidth: 560, minHeight: 420)
   }
@@ -200,7 +204,16 @@ struct AuthoringSessionView: View {
       } actions: {
         Button("New Flow", systemImage: "sparkles", action: newFlow).buttonStyle(.crampet(.agent))
       }
-    case nil, .planning, .awaitingPlanReview, .preparing, .exploring, .synthesizing, .verifying:
+    case nil, .planning:
+      WorkingRow(
+        text: state.plan == nil
+          ? "The Planner is drafting a plan" : "The Planner is revising the plan")
+    case .preparing: WorkingRow(text: "Building the app and preparing the simulator")
+    case .exploring: WorkingRow(text: "The Operator is walking the plan on the device")
+    case .synthesizing: WorkingRow(text: "Writing the flow from the recording")
+    case .verifying: WorkingRow(text: "Verifying the draft from a clean launch")
+    case .awaitingPlanReview:
+      // The plan's panel holds its review.
       EmptyView()
     }
   }
@@ -216,13 +229,44 @@ struct AuthoringSessionView: View {
   }
 }
 
-extension AuthoringViewState.Entry {
-  /// From the approved plan on: the plan's own panel shows what came before.
-  fileprivate var isExploration: Bool {
-    switch item {
-    case .planProposed, .planRevisionRequested: false
-    default: true
+extension [AuthoringViewState.Entry] {
+  /// The timeline as the thread shows it:
+  /// - from the approved plan on, since the plan's panel shows what came before;
+  /// - an agent's model only when it changes, since each turn starts the agent again;
+  /// - no line for how the session ended, since its end card says it;
+  /// - no phase divider with nothing under it before the next one.
+  fileprivate var thread: [AuthoringViewState.Entry] {
+    var models: [String: String] = [:]
+    let kept = filter { entry in
+      switch entry.item {
+      case .planProposed, .planRevisionRequested, .phase(.done), .phase(.failed),
+        .phase(.cancelled):
+        return false
+      case .agentStarted(let role, let model):
+        defer { models[role] = model }
+        return models[role] != model
+      default:
+        return true
+      }
     }
+    return kept.indices.compactMap { index in
+      let next = kept.indices.contains(index + 1) ? kept[index + 1] : nil
+      if case .phase = kept[index].item, case .phase = next?.item { return nil }
+      return kept[index]
+    }
+  }
+}
+
+/// What the session is doing while nothing waits for the human.
+private struct WorkingRow: View {
+  let text: LocalizedStringKey
+
+  var body: some View {
+    HStack(spacing: Space.sm) {
+      ProgressView().controlSize(.small)
+      Text(text).foregroundStyle(.inkSubtle)
+    }
+    .padding(.horizontal, Space.lg)
   }
 }
 

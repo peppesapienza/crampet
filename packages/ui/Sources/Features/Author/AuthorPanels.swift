@@ -18,6 +18,8 @@ struct PlanPanel: View {
   @State private var steps: [EditedStep] = []
   @State private var answers: [String: String] = [:]
   @State private var feedback = ""
+  /// Once approved, the plan shrinks to its steps: the thread below it is what's live.
+  @State private var showsDetails = false
 
   struct EditedStep: Identifiable, Equatable {
     let id = UUID()
@@ -27,32 +29,58 @@ struct PlanPanel: View {
   var body: some View {
     Panel(Text("\(Image(systemName: "list.number")) Plan")) {
       if isApproved {
-        Text("Approved")
+        if hasDetails {
+          Button(showsDetails ? "Approved · Hide Details" : "Approved · Show Details") {
+            showsDetails.toggle()
+          }
+          .buttonStyle(.plain)
+          .help("The flows it runs first, the values it needs and the answers")
+        } else {
+          Text("Approved")
+        }
       } else if isReviewing {
         Text("Waiting for you")
       }
     } content: {
       VStack(alignment: .leading, spacing: Space.md) {
-        if !plan.reusedFlows.isEmpty {
-          HStack(spacing: Space.sm) {
-            Text("First runs").foregroundStyle(.inkSubtle)
-            ForEach(plan.reusedFlows, id: \.self) { flow in
-              StatusBadge(flow.rawValue, tone: .neutral)
-            }
-          }
-          .font(.callout)
-        }
+        if !isApproved || showsDetails { details }
         stepList
-        names("Variables", plan.vars)
-        names("Secrets", plan.secrets)
-        if !plan.questions.isEmpty { questions }
-        if isReviewing { reviewControls }
+        if !isApproved || showsDetails {
+          if !plan.questions.isEmpty { questions }
+        }
+        if isReviewing {
+          ReviewControls(
+            placeholder: "What to change", feedback: $feedback, isBusy: isBusy,
+            sendBack: "Send Back",
+            sendBackHelp: "Ask the Planner for another plan, with what to change",
+            approveHelp: canApprove ? "Walk this plan on the device" : "Answer the questions first",
+            canApprove: canApprove, sendBackAction: revise, approve: { approve(edited) })
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(Space.lg)
     }
     .onAppear { reset() }
     .onChange(of: plan) { reset() }
+  }
+
+  private var hasDetails: Bool {
+    !plan.reusedFlows.isEmpty || !plan.vars.isEmpty || !plan.secrets.isEmpty
+      || !plan.questions.isEmpty
+  }
+
+  @ViewBuilder private var details: some View {
+    if !plan.reusedFlows.isEmpty {
+      HStack(spacing: Space.sm) {
+        Text("First runs").foregroundStyle(.inkSubtle)
+        ForEach(plan.reusedFlows, id: \.self) { flow in
+          StatusBadge(flow.rawValue, tone: .neutral)
+        }
+      }
+      .font(.callout)
+    }
+    names("Variables", plan.vars)
+    names("Secrets", plan.secrets)
   }
 
   @ViewBuilder private var stepList: some View {
@@ -64,9 +92,8 @@ struct PlanPanel: View {
             .foregroundStyle(.inkSubtle)
             .frame(minWidth: Space.lg, alignment: .trailing)
           if isReviewing {
-            TextField("Step", text: $steps[index].text, axis: .vertical)
-              .textFieldStyle(.plain)
-              .foregroundStyle(.ink)
+            TextField("What the step does", text: $steps[index].text, axis: .vertical)
+              .textFieldStyle(.crampet)
             Button("Move Up", systemImage: "arrow.up") { move(index, by: -1) }
               .disabled(index == 0)
             Button("Remove Step", systemImage: "minus.circle") { steps.remove(at: index) }
@@ -105,31 +132,15 @@ struct PlanPanel: View {
             TextField("Your answer", text: answer(to: question.text))
               .textFieldStyle(.crampet)
           } else {
-            Text(question.answer ?? "Unanswered").foregroundStyle(.inkMuted)
+            Label {
+              Text(question.answer ?? "Unanswered").foregroundStyle(.inkMuted)
+            } icon: {
+              Image(systemName: "arrow.turn.down.right").foregroundStyle(.inkSubtle)
+            }
           }
         }
       }
     }
-  }
-
-  private var reviewControls: some View {
-    VStack(alignment: .leading, spacing: Space.sm) {
-      HairlineDivider()
-      HStack(spacing: Space.sm) {
-        TextField("What to change", text: $feedback)
-          .textFieldStyle(.crampet)
-          .onSubmit(sendBack)
-        Button("Send Back", action: sendBack)
-          .buttonStyle(.crampet(.secondary))
-          .disabled(isBusy || trimmed(feedback).isEmpty)
-          .help("Ask the Planner for another plan, with what to change")
-        Button("Approve", systemImage: "checkmark") { approve(edited) }
-          .buttonStyle(.crampet(.primary))
-          .disabled(isBusy || !canApprove)
-          .help(canApprove ? "Walk this plan on the device" : "Answer the questions first")
-      }
-    }
-    .padding(.top, Space.xs)
   }
 
   private var edited: AuthoringViewState.Plan {
@@ -155,13 +166,6 @@ struct PlanPanel: View {
     let target = index + offset
     guard steps.indices.contains(target) else { return }
     steps.swapAt(index, target)
-  }
-
-  private func sendBack() {
-    let words = trimmed(feedback)
-    guard !words.isEmpty, !isBusy else { return }
-    revise(words)
-    feedback = ""
   }
 
   private func reset() {
@@ -198,9 +202,13 @@ private struct TimelineRow: View {
   var body: some View {
     switch item {
     case .phase(let phase):
-      row("circle.dashed", .inkSubtle) {
-        Text(phase.timelineTitle).foregroundStyle(.inkSubtle)
+      // A phase opens a stretch of the thread, as the rail's stage.
+      HStack(spacing: Space.sm) {
+        Text(phase.timelineTitle).font(.caption.weight(.semibold)).foregroundStyle(.inkSubtle)
+          .textCase(.uppercase)
+        Rectangle().fill(.hairline).frame(height: Stroke.hairline)
       }
+      .padding(.top, Space.xs)
     case .planProposed(let plan):
       row("list.number", .inkSubtle) {
         Text("The Planner proposed ^[\(plan.intents.count) step](inflect: true)").foregroundStyle(
@@ -225,7 +233,8 @@ private struct TimelineRow: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
           Text(action.words).font(.code).foregroundStyle(.inkMuted)
           if let note = action.outcomeNote {
-            Text(note).font(.callout).foregroundStyle(action.color).lineLimit(2)
+            Text(note).font(.callout).foregroundStyle(action.color).lineLimit(1)
+              .help(action.message ?? note)
           }
         }
         .textSelection(.enabled)
@@ -271,8 +280,9 @@ private struct TimelineRow: View {
       }
     case .log(let level, let message):
       row("terminal", level.color) {
-        Text(message).font(.callout).foregroundStyle(.inkMuted).lineLimit(4)
+        Text(message).font(.callout).foregroundStyle(.inkMuted).lineLimit(2)
           .textSelection(.enabled)
+          .help(message)
       }
     }
   }
@@ -331,6 +341,7 @@ struct QuestionCard: View {
           answer($0, false)
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(Space.lg)
     }
   }
@@ -352,17 +363,14 @@ struct RecordingReviewCard: View {
         list("Steps marked", recording.steps, symbol: "checkmark.circle.fill", color: .pass)
         list(
           "Proposed checks", recording.assertions, symbol: "eye", color: .glacier)
-        HStack(spacing: Space.sm) {
-          Button("Approve", systemImage: "checkmark", action: approve)
-            .buttonStyle(.crampet(.primary))
-            .disabled(isBusy)
-            .help("Write the flow from this walk")
-          Spacer()
-        }
-        Composer(
-          placeholder: "What to do differently", text: $feedback, isBusy: isBusy, action: "Reject",
-          send: reject)
+        ReviewControls(
+          placeholder: "What to do differently", feedback: $feedback, isBusy: isBusy,
+          sendBack: "Reject",
+          sendBackHelp: "Walk it again from a clean launch, with what to change",
+          approveHelp: "Write the flow from this walk", canApprove: true, sendBackAction: reject,
+          approve: approve)
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(Space.lg)
     }
   }
@@ -404,22 +412,75 @@ struct SaveCard: View {
           }
         }
         if let flowID {
-          Text("It's saved to the project's flows as \(Text(flowID).font(.code)).")
+          Text("Saving adds it to the project's flows as \(Text(flowID).font(.code)).")
             .font(.callout)
             .foregroundStyle(.inkMuted)
         }
         HStack(spacing: Space.sm) {
-          Button("Save", systemImage: "tray.and.arrow.down", action: save)
-            .buttonStyle(.crampet(.primary))
-            .disabled(isBusy)
+          Button(action: save) {
+            HStack(spacing: Space.sm) {
+              Label("Save", systemImage: "tray.and.arrow.down")
+              KeyHint(KeyboardShortcut(.return))
+            }
+          }
+          .buttonStyle(.crampet(.primary))
+          .keyboardShortcut(.return, modifiers: .command)
+          .disabled(isBusy)
+          .help("Add the flow to the project (⌘↩)")
           Button("Discard", action: discard)
             .buttonStyle(.crampet(.ghost))
             .disabled(isBusy)
             .help("End the session without saving")
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(Space.lg)
     }
+  }
+}
+
+/// A review's last row: words to send it back with, and the approval, on ⌘↩ as the start form's.
+private struct ReviewControls: View {
+  let placeholder: LocalizedStringKey
+  @Binding var feedback: String
+  let isBusy: Bool
+  let sendBack: LocalizedStringKey
+  let sendBackHelp: LocalizedStringKey
+  let approveHelp: LocalizedStringKey
+  let canApprove: Bool
+  let sendBackAction: (String) -> Void
+  let approve: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Space.md) {
+      HairlineDivider()
+      HStack(spacing: Space.sm) {
+        TextField(placeholder, text: $feedback)
+          .textFieldStyle(.crampet)
+          .onSubmit(submit)
+        Button(sendBack, action: submit)
+          .buttonStyle(.crampet(.secondary))
+          .disabled(isBusy || trimmed(feedback).isEmpty)
+          .help(sendBackHelp)
+        Button(action: approve) {
+          HStack(spacing: Space.sm) {
+            Label("Approve", systemImage: "checkmark")
+            KeyHint(KeyboardShortcut(.return))
+          }
+        }
+        .buttonStyle(.crampet(.primary))
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(isBusy || !canApprove)
+        .help(approveHelp)
+      }
+    }
+  }
+
+  private func submit() {
+    let words = trimmed(feedback)
+    guard !words.isEmpty, !isBusy else { return }
+    sendBackAction(words)
+    feedback = ""
   }
 }
 
