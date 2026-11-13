@@ -189,11 +189,10 @@ struct AuthoringSessionView: View {
     }
     AuthorCard(
       state: state, planEdit: $planEdit, isBusy: authoring.isReplying,
-      allowOnce: { send(.answer("Yes, go ahead.", confirming: true)) },
+      allowOnce: { send(.allowOnce) },
       dontAllow: {
-        // What the person typed is the reason, so the Operator can find another way.
-        let words = reply.trimmed
-        send(.answer(words.isEmpty ? "No, don't do that." : "No. \(words)", confirming: false))
+        // What the person typed is the reason.
+        send(.decline(reason: reply))
         reply = ""
       },
       showFlow: showFlow, runFlow: runFlow)

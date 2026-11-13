@@ -62,3 +62,15 @@ public enum AuthoringReply: Sendable, Hashable {
   /// Writes the verified draft to the project's flows.
   case save
 }
+
+extension AuthoringReply {
+  /// Allows the dangerous labels the Operator's question named, once each. The app and the CLI
+  /// both send these words, so the Operator hears the same answer from either.
+  public static let allowOnce = AuthoringReply.answer("Yes, go ahead.", confirming: true)
+
+  /// Refuses the dangerous action; a reason, when given, lets the Operator find another way.
+  public static func decline(reason: String? = nil) -> AuthoringReply {
+    let reason = reason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return .answer(reason.isEmpty ? "No, don't do that." : "No. \(reason)", confirming: false)
+  }
+}

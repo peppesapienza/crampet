@@ -227,8 +227,7 @@ struct AuthoringPrompter {
           let answer = try await text(
             "\(labels) is dangerous: y allows it once, or type your answer (q quits): ")
         else { return nil }
-        return answer.isYes
-          ? .answer("Yes, go ahead.", confirming: true) : .answer(answer)
+        return answer.isYes ? .allowOnce : .answer(answer)
       }
       guard let answer = try await text("Your answer (q quits): ") else { return nil }
       return .answer(answer)
