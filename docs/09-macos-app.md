@@ -122,8 +122,9 @@ comments say what each token is for.
    intent and an environment; the device is the toolbar's. `Engine.startAuthoring` starts the session, which the
    window keeps while other places are on screen. The page is a thread folded from the session's
    events (`AuthoringViewState`), the ones `crampet author` prints: the stage rail, the plan, the timeline
-   (narration, tool calls, marked steps, questions and answers, the model and spend), then a card for what it
-   waits on, each button the `reply` the CLI's prompt sends:
+   (narration, tool calls, marked steps, questions and answers, split by phase), the draft, then what it's doing
+   or a card for what it waits on, each button the `reply` the CLI's prompt sends. The page stays scrolled to
+   that end; an approved plan folds to its steps. Approve and Save take ⌘↩:
    - plan review: edit, reorder, add or remove steps and answer its questions (sent as `editPlan`), Send Back with
      words (`revisePlan`), Approve;
    - a question inline, with Allow Once for the dangerous labels it names (`answer(confirming:)`);

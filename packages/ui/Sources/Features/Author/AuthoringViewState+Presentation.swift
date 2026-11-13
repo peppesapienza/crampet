@@ -32,10 +32,11 @@ extension AuthoringViewState {
     }
   }
 
-  /// `authored.sign-in · env staging · claude-sonnet-5-5 · $0.02`: what's known so far.
+  /// `authored.sign-in · env staging · $0.02`: what's known so far; the models are the
+  /// inspector's and the timeline's.
   var setupLine: String {
     let cost = costUSD > 0 ? costUSD.dollars : nil
-    let parts = [flowID?.rawValue, environment.map { "env \($0)" }, currentModel, cost]
+    let parts = [flowID?.rawValue, environment.map { "env \($0)" }, cost]
     let line = parts.compactMap(\.self).joined(separator: " · ")
     return line.isEmpty ? "Waiting for the log" : line
   }
@@ -67,16 +68,16 @@ extension AuthoringViewState {
 }
 
 extension AuthoringViewState.Phase {
-  /// The timeline's line when the session reaches the phase.
+  /// The divider that opens the phase's stretch of the timeline, named as the rail names it.
   var timelineTitle: LocalizedStringKey {
     switch self {
-    case .preparing: "Building the app and preparing the simulator"
-    case .exploring: "Exploring"
-    case .synthesizing: "Writing the flow from the recording"
-    case .verifying: "Verifying the draft from a clean launch"
+    case .preparing: "Prepare"
+    case .exploring: "Explore"
+    case .synthesizing: "Write"
+    case .verifying: "Verify"
     case .done: "Done"
-    case .failed: "The session failed"
-    case .cancelled: "Cancelled; nothing was saved"
+    case .failed: "Failed"
+    case .cancelled: "Cancelled"
     case .planning, .awaitingPlanReview, .needsInput, .awaitingReview, .awaitingSave: ""
     }
   }
