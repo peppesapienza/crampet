@@ -12,29 +12,56 @@ extension FlowExecution {
   /// match is recorded as drift. Returns the element and the screen it was found on.
   ///
   /// `reusingLatest` looks first at the screen the session committed a moment ago (the last
-  /// action's settled one), which saves a snapshot per step. Only a match on it counts, and
-  /// `reused` says so: the element may have gone since, so the driver may refuse an action on it.
-  /// Anything else is looked for on new snapshots.
+  /// action's), which saves a snapshot per step. Only a match on it counts, and `reused` says so:
+  /// the element may have gone since, so the driver may refuse an action on it. Anything else is
+  /// looked for on new snapshots.
+  ///
+  /// When the latest screen was committed before it was quiet (`Settling.firstChange`), the target
+  /// must hold the same frame on two snapshots in a row, that screen counting as the first only
+  /// while it's recent, so neither an action nor an assertion lands on an element of the outgoing
+  /// screen mid-transition (#245). A screen committed settled needs one sighting.
   func find(
     _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool = false,
-    reusingLatest: Bool = true, timeout: Duration, warnings: inout [StepResult.Warning]
+    reusingLatest: Bool = true, timeout: Duration,
+    warnings: inout [StepResult.Warning]
   ) async throws -> (node: ElementNode, snapshot: Snapshot, reused: Bool) {
-    if reusingLatest, let recent = try await session.latestIfRecent() {
+    let committed = try await session.latestCommitted()
+    var mustHoldStill = committed?.isSettled == false
+    var firstSighting: Snapshot?
+    if reusingLatest, let recent = committed?.recent {
       let (node, _) = try locate(
         target, matcher, onScreen: onScreen, in: recent, warnings: &warnings)
-      if let node { return (node, recent, true) }
+      if let node {
+        if !mustHoldStill { return (node, recent, true) }
+        firstSighting = recent
+      }
     }
     let deadline = clock.now + timeout
     var interruptions = 0
     while true {
       let remaining = max(deadline - clock.now, .zero)
-      let report = try await session.waitUntil(timeout: remaining) { snapshot in
-        let (match, _) = try matcher.match(target, in: snapshot)
-        return match.shown(onScreen: onScreen, in: snapshot).isOne || snapshot.showsPrompt
+      let confirms = mustHoldStill
+      let report = try await session.waitUntil(timeout: remaining, comparedWith: firstSighting) {
+        snapshot, previous in
+        guard let found = try snapshot.shownTarget(target, matcher, onScreen: onScreen) else {
+          return snapshot.showsPrompt
+        }
+        guard confirms else { return true }
+        return try previous?.shownTarget(target, matcher, onScreen: onScreen)?.frame == found.frame
       }
       let (node, shown) = try locate(
         target, matcher, onScreen: onScreen, in: report.snapshot, warnings: &warnings)
-      if let node { return (node, report.snapshot, false) }
+      if let node {
+        guard report.held || !confirms else {
+          throw CrampetError(
+            code: .targetNotFound,
+            message: "\(target.selector) matched, but kept moving for \(timeout)",
+            hint: "The screen never settled long enough to rely on where it is")
+        }
+        return (node, report.snapshot, false)
+      }
+      // Whatever was committed before is settled by now: an answered prompt needs one sighting.
+      (mustHoldStill, firstSighting) = (false, nil)
       if report.snapshot.showsPrompt, interruptions < Self.maxInterruptions {
         interruptions += 1
         try await answerInterruption(warnings: &warnings)
@@ -220,6 +247,17 @@ extension SelectorMatcher.Match {
 }
 
 extension Snapshot {
+  /// The one element `target` shows here (on screen, when `onScreen`) that no prompt covers.
+  fileprivate func shownTarget(
+    _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool
+  ) throws -> ElementNode? {
+    guard
+      case .one(let node) = try matcher.match(target, in: self).match.shown(
+        onScreen: onScreen, in: self), !prompt(covers: node)
+    else { return nil }
+    return node
+  }
+
   /// Whether a prompt is showing: a system one, or an alert or sheet in the app's tree. iOS 27
   /// puts its "Save Password?" sheet in the app's tree, and the rest of the app leaves the tree
   /// while it shows (measured 2026-10-12).

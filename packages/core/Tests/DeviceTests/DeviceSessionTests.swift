@@ -203,16 +203,16 @@ struct DeviceSessionTests {
     let session = DeviceSession(
       appID: "app", driver: driver, pollInterval: .milliseconds(10),
       reuseWindow: .milliseconds(300))
-    #expect(try await session.latestIfRecent() == nil, "no screen yet")
+    #expect(try await session.latestCommitted()?.recent == nil, "no screen yet")
 
     let welcome = try await session.observe()
-    #expect(try await session.latestIfRecent() == welcome)
+    #expect(try await session.latestCommitted()?.recent == welcome)
     let report = try await session.tap(welcome.root.children[1].ref)
-    #expect(try await session.latestIfRecent() == report.snapshot)
+    #expect(try await session.latestCommitted()?.recent == report.snapshot)
     let asked = driver.snapshots.count
 
     try await Task.sleep(for: .milliseconds(400))
-    #expect(try await session.latestIfRecent() == nil)
+    #expect(try await session.latestCommitted()?.recent == nil)
     #expect(await session.latest == report.snapshot)
     #expect(driver.snapshots.count == asked, "it never asks the driver")
   }
@@ -221,7 +221,7 @@ struct DeviceSessionTests {
     let session = DeviceSession(
       appID: "app", driver: ScriptedDriver(screens: [Self.welcome]), reuseWindow: .zero)
     try await session.observe()
-    #expect(try await session.latestIfRecent() == nil)
+    #expect(try await session.latestCommitted()?.recent == nil)
   }
 
   @Test func fillReplacesTheText() async throws {

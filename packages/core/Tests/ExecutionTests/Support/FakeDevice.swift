@@ -16,6 +16,9 @@ struct FakeElement: Sendable {
   var crashes = false
   /// Scrolls with its screen's list: placed by its position in the list, not stacked.
   var inList = false
+  /// Slides 10 points further down with each snapshot asked for, until this many have been, as a
+  /// view that is still settling after a transition.
+  var movesUntilSnapshot = 0
 
   static func button(_ label: String, id: String? = nil, next: String? = nil) -> Self {
     FakeElement(role: .button, identifier: id, label: label, next: next)
@@ -58,6 +61,8 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
     var log: [String] = []
     /// How many snapshots were asked for; the fake's own look at the screen in `act` isn't one.
     var snapshots = 0
+    /// The frame each tap expected its element to have.
+    var tappedFrames: [Rect] = []
 
     /// Whether the system prompts that can be prevented are (`prepare`).
     var preventsPrompts = false
@@ -95,6 +100,7 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
   var log: [String] { state.withLock { $0.log } }
   var screen: String { state.withLock { $0.screen } }
   var snapshots: Int { state.withLock { $0.snapshots } }
+  var tappedFrames: [Rect] { state.withLock { $0.tappedFrames } }
   func value(of identifier: String) -> String? { state.withLock { $0.values[identifier] } }
 
   // MARK: UIDriver
@@ -135,7 +141,7 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
           y = 100 + listed * 60 - state.scrollOffset
           listed += 1
         } else {
-          y = 100 + stacked * 60
+          y = 100 + stacked * 60 + 10 * Double(min(state.snapshots, element.movesUntilSnapshot))
           stacked += 1
         }
         return ElementNode(
@@ -173,7 +179,7 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
   {
     let snapshot = try shown(of: appID, generation: 0)
     return try state.withLock { state in
-      guard case .element(let query, _) = target else {
+      guard case .element(let query, let expected) = target else {
         state.log.append("\(action) \(target)")
         return ActionOutcome(method: .point, resolvedFrame: nil, matches: 1)
       }
@@ -193,6 +199,7 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
           throw CrampetError(code: .targetNotHittable, message: "Covered")
         }
         state.log.append("tap \(query)")
+        if let expected { state.tappedFrames.append(expected) }
         if let prompt = element.prompt, state.spent.insert(key).inserted {
           state.prompt = prompt
           return ActionOutcome(method: .element, resolvedFrame: node.frame, matches: 1)
