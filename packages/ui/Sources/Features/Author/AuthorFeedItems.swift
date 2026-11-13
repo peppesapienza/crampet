@@ -8,6 +8,8 @@ import SwiftUI
 struct AuthorFeedItem: View {
   let item: AuthoringViewState.FeedItem
   let state: AuthoringViewState
+  /// The Operator's turn number, which its header shows after the model.
+  let turn: Int?
   let live: LiveWork?
   /// The feed's last item, whose last block the card that waits may show instead.
   let isLastItem: Bool
@@ -19,7 +21,7 @@ struct AuthorFeedItem: View {
     case .note(let note):
       UserNote(note.text)
     case .turn(let turn):
-      AgentMessage(AgentIdentity(role: turn.role), detail: turn.model.map { Text($0) }) {
+      AgentMessage(AgentIdentity(role: turn.role), detail: detail(turn)) {
         ForEach(Array(turn.blocks.enumerated()), id: \.offset) { index, block in
           let isLast = index == turn.blocks.count - 1
           BlockView(
@@ -42,6 +44,14 @@ struct AuthorFeedItem: View {
         }
       }
     }
+  }
+}
+
+extension AuthorFeedItem {
+  /// `sonnet-5-5 · turn 2`.
+  fileprivate func detail(_ turn: AuthoringViewState.Turn) -> Text? {
+    let parts = [turn.model?.shortModel, self.turn.map { "turn \($0)" }].compactMap(\.self)
+    return parts.isEmpty ? nil : Text(parts.joined(separator: " · "))
   }
 }
 
@@ -69,7 +79,7 @@ private struct BlockView: View {
   let block: AuthoringViewState.Block
   let state: AuthoringViewState
   let isRunning: Bool
-  /// The card below shows this block: the plan in review, the question, the walk.
+  /// The card below shows this block: the plan in review, the question.
   let awaitsCard: Bool
 
   var body: some View {
@@ -79,7 +89,8 @@ private struct BlockView: View {
     case .question(let question):
       if !awaitsCard { Text(question.text).fontWeight(.medium) }
     case .recording(let summary):
-      if !awaitsCard { Text(summary) }
+      // The walk's card lists its steps and checks, not what the Operator said of it.
+      Text(summary)
     case .plan(let plan, let isRevision):
       let title = isRevision ? Text("Revised the plan") : Text("Proposed a plan")
       let steps = Text("^[\(plan.intents.count) step](inflect: true)")
@@ -101,7 +112,7 @@ private struct BlockView: View {
       }
     case .steps(let steps, let from, let to):
       Trace {
-        if steps.count < 3 && !isRunning {
+        if steps.count < 2 && !isRunning {
           ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
             StepLine(step: step, state: state)
           }
@@ -120,7 +131,7 @@ private struct BlockView: View {
     }
   }
 
-  /// `Worked for 9s · 4 actions · 1 refused`, or `Working` while it runs.
+  /// `Worked for 9s · 4 actions · 1 blocked`, or `Working` while it runs.
   private func summary(_ steps: [AuthoringViewState.Step], from: Date, to: Date) -> some View {
     let actions = steps.compactMap { step in
       if case .action(let action) = step { action } else { nil }
@@ -128,11 +139,12 @@ private struct BlockView: View {
     let refused = actions.count { $0.outcome == .failed }
     let counts =
       Text("^[\(actions.count) action](inflect: true)")
-      + Text(refused > 0 ? " · \(refused) refused" : "")
+      + Text(refused > 0 ? " · \(refused) blocked" : "")
+    let seconds = to.timeIntervalSince(from)
     return TraceLine(
       isRunning
         ? Text("Working")
-        : Text("Worked for \(Duration.seconds(to.timeIntervalSince(from)).brief)"),
+        : seconds < 1 ? Text("Worked") : Text("Worked for \(Duration.seconds(seconds).brief)"),
       systemImage: "wrench.adjustable", detail: counts, status: isRunning ? .running : .done)
   }
 }
@@ -231,15 +243,18 @@ extension AuthoringViewState.Note {
     switch self {
     case .planSentBack(let feedback): Text("You sent the plan back: \(feedback)")
     case .planApproved(let steps, let answers):
-      answers > 0
-        ? Text("You answered ^[\(answers) question](inflect: true) and approved the plan")
-        : Text("You approved the plan, ^[\(steps) step](inflect: true)")
+      switch answers.count {
+      case 0: Text("You approved the plan, ^[\(steps) step](inflect: true)")
+      case 1: Text("You answered “\(answers[0])” and approved the plan")
+      default: Text("You answered \(answers.count) questions and approved the plan")
+      }
     case .answered(let answer, let confirmed):
       confirmed.isEmpty
         ? Text("You answered: \(answer)")
         : Text("You allowed \(confirmed.map { "“\($0)”" }.joined(separator: ", ")) once")
     case .recordingApproved: Text("You approved the walk")
     case .recordingRejected(let feedback): Text("You sent the walk back: \(feedback)")
+    case .saved: Text("You saved the flow")
     }
   }
 }

@@ -30,9 +30,11 @@ struct AuthoringFeedTests {
     #expect(
       shape == [
         "turn planner 1", "note planSentBack(\"Say what the step taps\")", "turn planner 1",
-        "note planApproved(steps: 1, answers: 1)", "marker exploring", "turn operator 3",
+        "note planApproved(steps: 1, answers: [\"The default one\"])", "marker exploring",
+        "turn operator 3",
         "note answered(\"Yes, go ahead\", confirmed: [\"Continue\"])", "turn operator 3",
         "note recordingApproved", "marker synthesizing", "work 2", "marker verifying", "work 1",
+        "note saved",
       ])
   }
 
