@@ -1,11 +1,12 @@
+import CrampetAgentFeed
 import CrampetDesignSystem
 import CrampetEngine
 import CrampetWorkspace
 import SwiftUI
 
-/// The Author screen (#41): a journey in words and an environment, then the session as a thread,
-/// as `crampet author` prints it. Each review is a card at the thread's end whose buttons are the
-/// `reply` the CLI's prompts send. The device runs on the toolbar's pick.
+/// The Author screen (#41): a journey in words, then the session as a feed of the agents' turns
+/// and the person's decisions, over one composer whose buttons are the `reply` `crampet author`'s
+/// prompts send. The device runs on the toolbar's pick and shows in the inspector.
 struct AuthorView: View {
   let model: ProjectWindowModel
 
@@ -13,11 +14,17 @@ struct AuthorView: View {
     let authoring = model.authoring
     Group {
       if authoring.session == nil {
-        AuthorStartForm(model: model)
+        AuthorStart(model: model)
       } else {
         AuthoringSessionView(
-          authoring: authoring, newFlow: { model.newFlow() },
-          showFlow: { Task { await model.showAuthoredFlow() } })
+          authoring: authoring,
+          showFlow: { Task { await model.showAuthoredFlow() } },
+          startAnother: { intent in
+            model.newFlow()
+            model.authoring.intent = intent
+            // The composer's action is synchronous, and the session goes on after it returns.
+            Task { await model.startAuthoring() }
+          })
       }
     }
     // Leaving the screen stops following, not the session; coming back resumes after the last
@@ -43,103 +50,135 @@ struct AuthorView: View {
   }
 }
 
-/// The intent and the environment; the device is the toolbar's, as a run's.
-struct AuthorStartForm: View {
+/// A new flow: the journey in the composer, the environment beside it; the device is the
+/// toolbar's, as a run's.
+struct AuthorStart: View {
   let model: ProjectWindowModel
 
   var body: some View {
     @Bindable var authoring = model.authoring
-    Page {
-      PageHeader(
-        Text("New Flow"),
-        subtitle: Text(
+    VStack(alignment: .leading, spacing: Space.lg) {
+      Spacer()
+      VStack(alignment: .leading, spacing: Space.sm) {
+        Text("What should the flow do?").font(.title2.weight(.semibold)).foregroundStyle(.ink)
+        Text(
           """
-          Describe a journey: an agent walks it on the simulator, you review the walk, and \
-          Crampet writes the flow from it.
-          """))
-    } content: {
-      Panel {
-        VStack(alignment: .leading, spacing: Space.lg) {
-          VStack(alignment: .leading, spacing: Space.sm) {
-            SectionLabel("Journey")
-            TextField(
-              "Sign in with the test account and open Settings", text: $authoring.intent,
-              axis: .vertical
-            )
-            .lineLimit(3...8)
-            .textFieldStyle(.plain)
-            .font(.body)
-            .padding(Space.sm)
-            .background(.canvas, in: .rect(cornerRadius: Radius.control))
-            .overlay {
-              RoundedRectangle(cornerRadius: Radius.control)
-                .strokeBorder(.hairline, lineWidth: Stroke.hairline)
+          Describe a journey. The Planner turns it into steps, the Operator walks them on the \
+          simulator while you watch, and Crampet writes the flow from the walk you approve.
+          """
+        )
+        .foregroundStyle(.inkMuted)
+      }
+      FeedComposer(
+        text: $authoring.intent,
+        prompt: Text("Sign in with the test account and open Settings")
+      ) {
+        HStack(spacing: Space.md) {
+          Picker("Environment", selection: $authoring.environment) {
+            Text("No environment").tag(String?.none)
+            ForEach(authoring.environments, id: \.self) { name in
+              Text("Env \(name)").tag(String?.some(name))
             }
-            .accessibilityLabel("Journey")
           }
-          HStack(spacing: Space.lg) {
-            Picker("Environment", selection: $authoring.environment) {
-              Text("None").tag(String?.none)
-              ForEach(authoring.environments, id: \.self) { name in
-                Text(name).tag(String?.some(name))
-              }
-            }
-            .fixedSize()
-            Text("On \(model.runSetup.deviceTitle)")
-              .font(.callout)
-              .foregroundStyle(.inkSubtle)
-            Spacer()
-            Button {
-              // The button's action is synchronous, and the session goes on after it returns.
-              Task { await model.startAuthoring() }
-            } label: {
-              HStack(spacing: Space.sm) {
-                Label("Author", systemImage: "sparkles")
-                KeyHint(KeyboardShortcut(.return))
-              }
-            }
-            .buttonStyle(.crampet(.agent))
-            .keyboardShortcut(.return, modifiers: .command)
-            .disabled(!authoring.canStart)
-            .help("Plan the journey, then walk it on the device (⌘↩)")
+          .labelsHidden()
+          .pickerStyle(.menu)
+          .buttonStyle(.borderless)
+          .fixedSize()
+          Text("On \(model.runSetup.deviceTitle)")
+        }
+      } actions: {
+        Button(action: start) {
+          HStack(spacing: Space.sm) {
+            Label("Author", systemImage: "sparkles")
+            KeyHint(KeyboardShortcut(.return))
           }
         }
+        .buttonStyle(.crampet(.agent))
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(!authoring.canStart)
+        .help("Plan the journey, then walk it on the device (⌘↩)")
       }
-      .frame(maxWidth: 720)
+      .onSubmit(start)
+      Spacer()
+      Spacer()
     }
+    .frame(maxWidth: Feed<EmptyView, EmptyView>.columnWidth)
+    .padding(.horizontal, Space.xl)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.canvas)
+  }
+
+  private func start() {
+    // The composer's action is synchronous, and the session goes on after it returns.
+    Task { await model.startAuthoring() }
   }
 }
 
-/// A session, from its plan to its saved flow.
+/// A session as a feed: the header, the plan as a checklist once approved, the agents' turns and
+/// the card that waits, over the composer.
 struct AuthoringSessionView: View {
   let authoring: AuthoringModel
-  let newFlow: () -> Void
   let showFlow: () -> Void
+  let startAnother: (String) -> Void
+
+  @State private var reply = ""
+  @State private var planEdit = PlanEdit()
 
   var body: some View {
     let state = authoring.state
-    Page {
+    VStack(spacing: 0) {
       AuthoringHeader(state: state, cancel: cancelAction)
-    } content: {
-      StageRail(state: state)
-      if let failure = authoring.streamFailure {
-        Panel { FailureMessage(title: "Can't Read the Log", text: failure.message) }
+      HairlineDivider()
+      let checklist = state.checklist
+      if !checklist.isEmpty {
+        Checklist(Text("Plan"), sections: checklist)
+        HairlineDivider()
       }
-      if let plan = state.plan { planPanel(plan, state: state) }
-      let thread = state.timeline.thread
-      if !thread.isEmpty { TimelinePanel(timeline: thread) }
-      if let draft = state.draft {
-        DraftPanel(text: draft.text, attempt: state.draftAttempt)
+      Feed {
+        thread(state)
+      } composer: {
+        composer(state)
       }
-      // The thread ends with what the session waits on, or what it's doing.
-      card(state)
     }
-    // A live thread is read from its end, where the card that waits for the human is.
-    .defaultScrollAnchor(.bottom, for: .initialOffset)
-    .defaultScrollAnchor(.bottom, for: .sizeChanges)
     .background(.canvas)
     .frame(minWidth: 560, minHeight: 420)
+    .onChange(of: state.plan, initial: true) {
+      planEdit = state.plan.map(PlanEdit.init) ?? PlanEdit()
+    }
+  }
+
+  private func composer(_ state: AuthoringViewState) -> some View {
+    AuthorComposer(
+      state: state, text: $reply, planEdit: planEdit, isBusy: authoring.isReplying,
+      reply: { send($0) },
+      approvePlan: { plan in
+        // A button's action is synchronous, and the replies are logged after it returns.
+        Task { await authoring.approve(plan) }
+      },
+      cancel: { cancel() }, startAnother: startAnother)
+  }
+
+  @ViewBuilder private func thread(_ state: AuthoringViewState) -> some View {
+    let feed = state.feed
+    let live = state.live
+    if let intent = state.intent { UserMessage(intent) }
+    if let failure = authoring.streamFailure {
+      ReviewCard(Text("Can't read the log"), systemImage: "exclamationmark.triangle", tone: .fail) {
+        Text(failure.message)
+      }
+    }
+    ForEach(feed) { item in
+      let isLast = item.id == feed.last?.id
+      AuthorFeedItem(item: item, state: state, live: isLast ? live : nil, isLastItem: isLast)
+    }
+    if let live, !live.inTurn {
+      AgentMessage(live.agent) {
+        Trace { TraceLine(Text(live.title), systemImage: "ellipsis", status: .running) }
+      }
+    }
+    AuthorCard(
+      state: state, planEdit: $planEdit, isBusy: authoring.isReplying,
+      allowOnce: { send(.answer("Yes, go ahead.", confirming: true)) }, showFlow: showFlow)
   }
 
   private var cancelAction: (() -> Void)? {
@@ -147,78 +186,7 @@ struct AuthoringSessionView: View {
     return { cancel() }
   }
 
-  private func planPanel(_ plan: AuthoringViewState.Plan, state: AuthoringViewState)
-    -> some View
-  {
-    PlanPanel(
-      plan: plan, isReviewing: state.phase == .awaitingPlanReview,
-      isApproved: state.isPlanApproved, isBusy: authoring.isReplying,
-      approve: { edited in
-        // A button's action is synchronous, and the replies are logged after it returns.
-        Task { await authoring.approve(edited) }
-      },
-      revise: { feedback in reply(.revisePlan(feedback: feedback)) })
-  }
-
-  /// What the session waits on, or how it ended.
-  @ViewBuilder private func card(_ state: AuthoringViewState) -> some View {
-    switch state.phase {
-    case .needsInput:
-      if let question = state.question {
-        QuestionCard(question: question, isBusy: authoring.isReplying) { answer, confirming in
-          reply(.answer(answer, confirming: confirming))
-        }
-      }
-    case .awaitingReview:
-      if let recording = state.recording {
-        RecordingReviewCard(
-          recording: recording, isBusy: authoring.isReplying,
-          approve: { reply(.approveRecording) },
-          reject: { feedback in reply(.rejectRecording(feedback: feedback)) })
-      }
-    case .awaitingSave:
-      SaveCard(
-        flowID: state.flowID?.rawValue, verification: state.verification,
-        isBusy: authoring.isReplying, save: { reply(.save) }, discard: cancel)
-    case .done:
-      if let saved = state.saved {
-        EndCard(tone: .pass, title: "Saved \(saved.flowID.rawValue)") {
-          Text(".crampet/flows/\(saved.path)").font(.code).textSelection(.enabled)
-        } actions: {
-          Button("Show in Flows", action: showFlow).buttonStyle(.crampet(.secondary))
-          Button("New Flow", systemImage: "sparkles", action: newFlow)
-            .buttonStyle(.crampet(.agent))
-        }
-      }
-    case .failed:
-      EndCard(tone: .fail, title: "The Session Failed") {
-        Text(state.error?.message ?? "It stopped without saying why.")
-          .foregroundStyle(.inkMuted).textSelection(.enabled)
-        if let hint = state.error?.hint { Text(hint).foregroundStyle(.inkSubtle) }
-      } actions: {
-        Button("New Flow", systemImage: "sparkles", action: newFlow).buttonStyle(.crampet(.agent))
-      }
-    case .cancelled:
-      EndCard(tone: .neutral, title: "Cancelled") {
-        Text("Nothing was saved.").foregroundStyle(.inkMuted)
-      } actions: {
-        Button("New Flow", systemImage: "sparkles", action: newFlow).buttonStyle(.crampet(.agent))
-      }
-    case nil, .planning:
-      WorkingRow(
-        text: state.plan == nil
-          ? "The Planner is drafting a plan" : "The Planner is revising the plan")
-    case .preparing: WorkingRow(text: "Building the app and preparing the simulator")
-    case .exploring: WorkingRow(text: "The Operator is walking the plan on the device")
-    case .synthesizing: WorkingRow(text: "Writing the flow from the recording")
-    case .verifying: WorkingRow(text: "Verifying the draft from a clean launch")
-    case .awaitingPlanReview:
-      // The plan's panel holds its review.
-      EmptyView()
-    }
-  }
-
-  private func reply(_ reply: AuthoringReply) {
+  private func send(_ reply: AuthoringReply) {
     // A button's action is synchronous, and the reply is logged after it returns.
     Task { await authoring.reply(reply) }
   }
@@ -229,125 +197,39 @@ struct AuthoringSessionView: View {
   }
 }
 
-extension [AuthoringViewState.Entry] {
-  /// The timeline as the thread shows it:
-  /// - from the approved plan on, since the plan's panel shows what came before;
-  /// - an agent's model only when it changes, since each turn starts the agent again;
-  /// - no line for how the session ended, since its end card says it;
-  /// - no phase divider with nothing under it before the next one.
-  fileprivate var thread: [AuthoringViewState.Entry] {
-    var models: [String: String] = [:]
-    let kept = filter { entry in
-      switch entry.item {
-      case .planProposed, .planRevisionRequested, .phase(.done), .phase(.failed),
-        .phase(.cancelled):
-        return false
-      case .agentStarted(let role, let model):
-        defer { models[role] = model }
-        return models[role] != model
-      default:
-        return true
-      }
-    }
-    return kept.indices.compactMap { index in
-      let next = kept.indices.contains(index + 1) ? kept[index + 1] : nil
-      if case .phase = kept[index].item, case .phase = next?.item { return nil }
-      return kept[index]
-    }
-  }
-}
-
-/// What the session is doing while nothing waits for the human.
-private struct WorkingRow: View {
-  let text: LocalizedStringKey
-
-  var body: some View {
-    HStack(spacing: Space.sm) {
-      ProgressView().controlSize(.small)
-      Text(text).foregroundStyle(.inkSubtle)
-    }
-    .padding(.horizontal, Space.lg)
-  }
-}
-
-/// The intent above what's known of the session: the flow's id, the environment, the model and
-/// the spend.
+/// The journey above what's known of the session: its flow and environment, its status, the
+/// model at work and the spend, and how long it's taken.
 private struct AuthoringHeader: View {
   let state: AuthoringViewState
   let cancel: (() -> Void)?
 
   var body: some View {
-    PageHeader {
-      Text(state.intent ?? "New Flow").lineLimit(2)
-    } subtitle: {
-      Text(state.setupLine).lineLimit(1)
-    } actions: {
+    HStack(spacing: Space.md) {
+      VStack(alignment: .leading, spacing: Space.xxs) {
+        Text(state.intent ?? "New Flow").font(.headline).foregroundStyle(.ink).lineLimit(1)
+        Text(state.setupLine).font(.callout).foregroundStyle(.inkSubtle).lineLimit(1)
+      }
+      Spacer(minLength: Space.md)
       StatusBadge(state.statusTitle, tone: state.statusTone)
+      if let context = state.contextLine { ContextChip(Text(context)) }
       Group {
         if let startedAt = state.startedAt, !state.isOver {
           ElapsedTime(since: startedAt)
         } else if let startedAt = state.startedAt, let endedAt = state.endedAt {
-          Text(startedAt.duration(to: endedAt).brief)
+          Text(Duration.seconds(endedAt.timeIntervalSince(startedAt)).brief)
         }
       }
       .font(.code)
       .foregroundStyle(.inkSubtle)
       .monospacedDigit()
       if let cancel {
-        Button(action: cancel) {
-          HStack(spacing: Space.sm) {
-            Label("Cancel", systemImage: "xmark")
-            KeyHint(.cancelAction)
-          }
-        }
-        .buttonStyle(.crampet(.destructive))
-        .help("Stop the session and shut its driver down; nothing is saved (⌘.)")
+        Button("Cancel", systemImage: "xmark", action: cancel)
+          .labelStyle(.iconOnly)
+          .buttonStyle(.crampet(.ghost, iconOnly: true))
+          .help("Stop the session; nothing is saved (⌘.)")
       }
     }
+    .padding(.horizontal, Space.xl)
+    .padding(.vertical, Space.md)
   }
-}
-
-/// Plan → Prepare → Explore → Review → Write → Verify → Save, as a run's rail.
-private struct StageRail: View {
-  let state: AuthoringViewState
-
-  var body: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: Space.sm) {
-        ForEach(Array(state.stageMarks.enumerated()), id: \.offset) { index, stage in
-          if index > 0 {
-            Rectangle().fill(.hairlineStrong).frame(width: Space.lg, height: Stroke.hairline)
-          }
-          PhaseMark(title: stage.title, mark: stage.mark)
-        }
-      }
-    }
-    .scrollIndicators(.never)
-  }
-}
-
-/// A card that ends the thread: how the session ended and what to do next.
-private struct EndCard<Content: View, Actions: View>: View {
-  let tone: StatusTone
-  let title: String
-  @ViewBuilder let content: Content
-  @ViewBuilder let actions: Actions
-
-  var body: some View {
-    Panel {
-      HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-        StatusDot(tone)
-        VStack(alignment: .leading, spacing: Space.sm) {
-          Text(title).font(.headline).foregroundStyle(.ink)
-          content.font(.callout)
-          HStack(spacing: Space.sm) { actions }
-            .padding(.top, Space.xs)
-        }
-      }
-    }
-  }
-}
-
-extension Date {
-  fileprivate func duration(to end: Date) -> Duration { .seconds(end.timeIntervalSince(self)) }
 }

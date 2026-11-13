@@ -1,0 +1,253 @@
+import CrampetAgentFeed
+import CrampetDesignSystem
+import CrampetWorkspace
+import SwiftUI
+
+/// One item of the session's feed, as the agent feed's components draw it. `live` is what's under
+/// way at the feed's end, drawn in the last item when it belongs there.
+struct AuthorFeedItem: View {
+  let item: AuthoringViewState.FeedItem
+  let state: AuthoringViewState
+  let live: LiveWork?
+  /// The feed's last item, whose last block the card that waits may show instead.
+  let isLastItem: Bool
+
+  var body: some View {
+    switch item.kind {
+    case .marker(let phase, let at):
+      FeedMarker(Text(phase.markerTitle), detail: state.startedAt.map { Text(at.clock(since: $0)) })
+    case .note(let note):
+      UserNote(note.text)
+    case .turn(let turn):
+      AgentMessage(AgentIdentity(role: turn.role), detail: turn.model.map { Text($0) }) {
+        ForEach(Array(turn.blocks.enumerated()), id: \.offset) { index, block in
+          let isLast = index == turn.blocks.count - 1
+          BlockView(
+            block: block, state: state, isRunning: isLast && live?.inTurn == true,
+            awaitsCard: isLast && isLastItem && state.awaitsReply)
+        }
+        if let live, live.inTurn, !turn.endsInSteps {
+          Trace { TraceLine(Text(live.title), systemImage: "ellipsis", status: .running) }
+        }
+      }
+    case .work(let steps):
+      AgentMessage(.crampet) {
+        Trace {
+          ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+            StepLine(step: step, state: state)
+          }
+          if let live, live.inTurn {
+            TraceLine(Text(live.title), systemImage: "ellipsis", status: .running)
+          }
+        }
+      }
+    }
+  }
+}
+
+/// What's under way while nothing waits for the person, and who's doing it.
+struct LiveWork {
+  let agent: AgentIdentity
+  let title: LocalizedStringKey
+  /// Drawn inside the last item, the agent's own turn or Crampet's work, rather than as its own.
+  let inTurn: Bool
+
+  init(agent: AgentIdentity, title: LocalizedStringKey, inTurn: Bool = false) {
+    self.agent = agent
+    self.title = title
+    self.inTurn = inTurn
+  }
+}
+
+extension AuthoringViewState.Turn {
+  fileprivate var endsInSteps: Bool {
+    if case .steps = blocks.last { true } else { false }
+  }
+}
+
+private struct BlockView: View {
+  let block: AuthoringViewState.Block
+  let state: AuthoringViewState
+  let isRunning: Bool
+  /// The card below shows this block: the plan in review, the question, the walk.
+  let awaitsCard: Bool
+
+  var body: some View {
+    switch block {
+    case .text(let text):
+      Text(text)
+    case .question(let question):
+      if !awaitsCard { Text(question.text).fontWeight(.medium) }
+    case .recording(let summary):
+      if !awaitsCard { Text(summary) }
+    case .plan(let plan, let isRevision):
+      let title = isRevision ? Text("Revised the plan") : Text("Proposed a plan")
+      let steps = Text("^[\(plan.intents.count) step](inflect: true)")
+      Trace {
+        if awaitsCard {
+          TraceLine(title, systemImage: "list.number", detail: steps)
+        } else {
+          TraceDisclosure {
+            TraceLine(title, systemImage: "list.number", detail: steps)
+          } content: {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+              ForEach(Array(plan.intents.enumerated()), id: \.offset) { index, intent in
+                Text("\(index + 1). \(intent)").font(.callout).foregroundStyle(.inkMuted)
+              }
+            }
+            .padding(.bottom, Space.xs)
+          }
+        }
+      }
+    case .steps(let steps, let from, let to):
+      Trace {
+        if steps.count < 3 && !isRunning {
+          ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+            StepLine(step: step, state: state)
+          }
+        } else {
+          TraceDisclosure(isRunning: isRunning) {
+            summary(steps, from: from, to: to)
+          } content: {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+              ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                StepLine(step: step, state: state)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /// `Worked for 9s · 4 actions · 1 refused`, or `Working` while it runs.
+  private func summary(_ steps: [AuthoringViewState.Step], from: Date, to: Date) -> some View {
+    let actions = steps.compactMap { step in
+      if case .action(let action) = step { action } else { nil }
+    }
+    let refused = actions.count { $0.outcome == .failed }
+    let counts =
+      Text("^[\(actions.count) action](inflect: true)")
+      + Text(refused > 0 ? " · \(refused) refused" : "")
+    return TraceLine(
+      isRunning
+        ? Text("Working")
+        : Text("Worked for \(Duration.seconds(to.timeIntervalSince(from)).brief)"),
+      systemImage: "wrench.adjustable", detail: counts, status: isRunning ? .running : .done)
+  }
+}
+
+/// One step, as a trace line; one with more to read opens to it.
+private struct StepLine: View {
+  let step: AuthoringViewState.Step
+  let state: AuthoringViewState
+
+  var body: some View {
+    switch step {
+    case .action(let action):
+      if action.outcome == .failed, let message = action.message {
+        TraceDisclosure {
+          TraceLine(
+            action.title, systemImage: action.systemImage, detail: action.note,
+            status: action.status)
+        } content: {
+          TraceDetail { Text(message) }
+        }
+      } else {
+        TraceLine(
+          action.title, systemImage: action.systemImage, detail: action.note,
+          status: action.status)
+      }
+    case .stepMarked(let intent):
+      TraceLine(
+        Text("Marked a step done"), systemImage: "checkmark.circle.fill", detail: Text(intent),
+        tint: .pass)
+    case .log(let level, let message):
+      let lead = message.lead
+      let line = TraceLine(
+        Text(lead.title), systemImage: level.systemImage, status: level.status)
+      if lead.isCut {
+        TraceDisclosure {
+          line
+        } content: {
+          TraceDetail { Text(message) }
+        }
+      } else {
+        line
+      }
+    case .draft(let attempt):
+      let line = TraceLine(
+        Text(attempt > 1 ? "Wrote draft \(attempt)" : "Wrote the flow"), systemImage: "doc.text",
+        detail: state.flowID.map { Text($0.rawValue).font(.code) })
+      if attempt == state.draftAttempt, let draft = state.draft {
+        TraceDisclosure {
+          line
+        } content: {
+          TraceDetail {
+            Text(YAMLSyntax.highlighted(draft.text)).frame(maxWidth: .infinity, alignment: .leading)
+          }
+        }
+      } else {
+        line
+      }
+    case .verified(_, let result):
+      if result.status == .passed {
+        TraceLine(
+          Text("Passed from a clean launch"), systemImage: "checkmark.seal.fill",
+          detail: Text(Duration.milliseconds(result.durationMs).brief), tint: .pass)
+      } else {
+        TraceDisclosure {
+          TraceLine(
+            Text("Failed from a clean launch"), systemImage: "xmark.seal.fill",
+            detail: result.stoppedAt.map { Text("at \($0)") }, status: .failed)
+        } content: {
+          TraceDetail { Text(result.verdict) }
+        }
+      }
+    }
+  }
+}
+
+extension AuthoringViewState.LogLevel {
+  fileprivate var status: TraceStatus {
+    switch self {
+    case .warning: .warning
+    case .error: .failed
+    default: .done
+    }
+  }
+
+  fileprivate var systemImage: String {
+    switch self {
+    case .warning: "exclamationmark.triangle"
+    case .error: "xmark.octagon"
+    default: "info.circle"
+    }
+  }
+}
+
+extension AuthoringViewState.Note {
+  var text: Text {
+    switch self {
+    case .planSentBack(let feedback): Text("You sent the plan back: \(feedback)")
+    case .planApproved(let steps, let answers):
+      answers > 0
+        ? Text("You answered ^[\(answers) question](inflect: true) and approved the plan")
+        : Text("You approved the plan, ^[\(steps) step](inflect: true)")
+    case .answered(let answer, let confirmed):
+      confirmed.isEmpty
+        ? Text("You answered: \(answer)")
+        : Text("You allowed \(confirmed.map { "“\($0)”" }.joined(separator: ", ")) once")
+    case .recordingApproved: Text("You approved the walk")
+    case .recordingRejected(let feedback): Text("You sent the walk back: \(feedback)")
+    }
+  }
+}
+
+extension Date {
+  /// `01:42`: how far into the session this is.
+  fileprivate func clock(since start: Date) -> String {
+    let seconds = max(0, Int(timeIntervalSince(start)))
+    return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+  }
+}

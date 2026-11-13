@@ -49,7 +49,8 @@ public struct Gallery: View {
     private static let tokens: [(String, Color)] = [
       ("canvas", .canvas), ("sidebar", .sidebar), ("surface", .surface), ("raised", .raised),
       ("hairline", .hairline), ("hairlineStrong", .hairlineStrong), ("ink", .ink),
-      ("inkMuted", .inkMuted), ("inkSubtle", .inkSubtle), ("glacier", .glacier), ("pass", .pass),
+      ("inkMuted", .inkMuted), ("inkSubtle", .inkSubtle), ("glacier", .glacier), ("iris", .iris),
+      ("ember", .ember), ("pass", .pass),
       ("fail", .fail), ("running", .running), ("attention", .attention),
       ("syntaxKey", .syntaxKey), ("syntaxString", .syntaxString), ("syntaxValue", .syntaxValue),
     ]
