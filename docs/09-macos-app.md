@@ -26,11 +26,13 @@ Sandbox off and hardened runtime are build settings, so the app has no entitleme
 The app project is `apps/macos/CrampetMac.xcodeproj` (target and scheme `CrampetMac`, product `Crampet.app`,
 [ADR-0015](adr/0015-packages-and-apps-layout.md)); its `CrampetMac/` folder is only the composition root, which
 builds the `Engine`, declares the scenes and commands, and hands the live services to the models. The UI lives in
-the local package `packages/ui` (`CrampetUI`, [ADR-0014](adr/0014-macos-ui-package.md), D59), in three modules:
+the local package `packages/ui` (`CrampetUI`, [ADR-0014](adr/0014-macos-ui-package.md), D59), in four modules:
 **DesignSystem** holds the tokens, styles and domain-free components, with a gallery that previews them;
-**Workspace** holds no views, only the window and session models, their pure reducers and the narrow service
-protocols `Engine` conforms to; **Features** holds the screens, one folder each. Features → Workspace and
-DesignSystem → `packages/core`. DesignSystem never imports `Engine` or a domain module; only the composition root
+**AgentFeed** holds the domain-free components of an agent session's feed (messages, traces, review cards, the
+checklist, the docked composer; `AgentFeedGallery` previews them), for the Author screen now and the Heal screens
+later; **Workspace** holds no views, only the window and session models, their pure reducers and the narrow service
+protocols `Engine` conforms to; **Features** holds the screens, one folder each. Features → AgentFeed, Workspace
+and DesignSystem → `packages/core`. DesignSystem and AgentFeed never import `Engine` or a domain module; only the composition root
 and Workspace's conformances name `Engine`. The package's tests are in `packages/ui/Tests` and its recorded sessions
 in `packages/ui/Fixtures/sessions/` (see Previews & tests). The root `Crampet.xcworkspace` opens this project with
 `packages/core`, `packages/ui`, the CLI, the driver and the sample app in one window (#154).
@@ -119,19 +121,23 @@ comments say what each token is for.
 2. **Overview.** Planned (a placeholder now): the project's flows, recent pass rate, selector debt and pending
    proposals; what needs attention (an agent's question, a proposal, weak selectors); recent runs.
 3. **Author** (#41, first half). New Flow (the toolbar, the sidebar's +, ⌘N) opens it. A start form takes the
-   intent and an environment; the device is the toolbar's. `Engine.startAuthoring` starts the session, which the
-   window keeps while other places are on screen. The page is a thread folded from the session's
-   events (`AuthoringViewState`), the ones `crampet author` prints: the stage rail, the plan, the timeline
-   (narration, tool calls, marked steps, questions and answers, split by phase), the draft, then what it's doing
-   or a card for what it waits on, each button the `reply` the CLI's prompt sends. The page stays scrolled to
-   that end; an approved plan folds to its steps. Approve and Save take ⌘↩:
-   - plan review: edit, reorder, add or remove steps and answer its questions (sent as `editPlan`), Send Back with
-     words (`revisePlan`), Approve;
-   - a question inline, with Allow Once for the dangerous labels it names (`answer(confirming:)`);
-   - the recording's summary, marked steps and proposed checks → Approve / Reject with feedback;
-   - the verification's verdict and the draft's text → Save / Discard; then the saved path and Show in Flows.
+   intent in a composer, with an environment beside it; the device is the toolbar's. `Engine.startAuthoring`
+   starts the session, which the window keeps while other places are on screen. The session is an agent feed
+   (the AgentFeed module) folded from its events (`AuthoringViewState.feed`): your intent, then each agent's turn
+   under its name (Planner, Operator, Synthesiser; Crampet for its own steps), with its steps folded into a trace
+   that opens while it runs; your decisions as one-line notes; a divider per phase. The approved plan is a
+   checklist pinned above the feed, with the stages after the walk. The feed ends with what the session is doing
+   or a card for what it waits on, and one docked composer replies, each button the `reply` the CLI's prompt
+   sends (Approve and Save on ⌘↩; Stop while an agent works):
+   - plan review: the card edits, reorders, adds or removes steps and answers questions (sent as `editPlan`); the
+     composer sends it back with words (`revisePlan`) or approves it;
+   - a question: the composer answers; the card's Allow Once allows the dangerous labels it names
+     (`answer(confirming:)`);
+   - the walk's summary, marked steps and proposed checks → Approve, or Send Back with feedback;
+   - the verification's verdict → Save / Discard; then the saved path, Show in Flows, and the composer starts the
+     next flow.
    Cancel (⌘.) stops it; the inspector shows the live mirror and each agent's model and spend. Planned (the second
-   half): thumbnails and the recording replayed in the timeline, the synthesis diff, richer plan editing.
+   half): screenshots per step beside the trace, the synthesis diff, streamed agent text.
 4. **Flows** (#42). A table (tags, steps, worst selector grade, last result, duration, with filters); a flow's Steps
    (intent, action, selector, grade, lock) and YAML tabs. The YAML editor checks the flow as it's typed and saves it
    in canonical form (no comments kept, O4); a flow's id can't be edited there. Drafts survive a visit to another

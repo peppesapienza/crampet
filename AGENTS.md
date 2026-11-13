@@ -24,10 +24,10 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **M2:** `Engine.startAuthoring`/`reply` (#34) run a whole authoring session (Planner, Operator on the device tools,
   deterministic synthesis and the Synthesiser pass, one verification run, save), and `crampet author` (#35) drives it
   at a prompt, and the app's Author screen does the same. Not yet: N consecutive verification runs (#33).
-- **Mac app (M3):** `packages/ui` holds the design system, the Workspace seam (reducers over recorded logs) and the
-  screens: Welcome/Projects, Flows, Runs with the Evidence tab and the live device mirror, and
-  Agents, where agents sign in (ADR-0017) and each role picks its model, and Author (#41's first half: start, plan
-  review, live timeline, questions, recording review, save). Overview, Heal and Environments are placeholders.
+- **Mac app (M3):** `packages/ui` holds the design system, the agent feed components, the Workspace seam (reducers
+  over recorded logs) and the screens: Welcome/Projects, Flows, Runs with the Evidence tab and the live device
+  mirror, and Agents, where agents sign in (ADR-0017) and each role picks its model, and Author (#41's first half:
+  the session as an agent feed, from the plan's review to the save). Overview, Heal and Environments are placeholders.
 - **Fixture:** `fixtures/sample-ios-app`, with hand-written flows in `.crampet/flows/` that use every M1 action; the
   E2E suites and the soak need `.crampet/env/local.env` in it.
 - **CI:** `ci.yml` and `commits.yml` run by hand only (the macOS runner's credits ran out), so run the checks under
@@ -95,8 +95,9 @@ packages/core/                   SwiftPM package `Crampet` (ADR-0015): every mod
   Engine/                        use cases, sessions, orchestration, policies, budgets; the `Engine` façade
   Tests/                         Tests/<Folder>Tests (target Crampet<Folder>Tests); E2E gated by CRAMPET_E2E=1
                                  fakes shared by test targets: Tests/<Folder>TestSupport (target Crampet<Folder>TestSupport)
-packages/ui/                     SwiftPM package `CrampetUI`, the Mac app's UI (ADR-0014): design system, Workspace
-                                 (reducers over recorded logs), features; recorded sessions in Fixtures/
+packages/ui/                     SwiftPM package `CrampetUI`, the Mac app's UI (ADR-0014): design system, agent feed
+                                 components, Workspace (reducers over recorded logs), features; recorded sessions in
+                                 Fixtures/
 apps/macos/                      the Mac app (scheme CrampetMac, product Crampet.app): its composition root
 apps/cli/                        SwiftPM package `CrampetCLI`: the `crampet` executable (swift-argument-parser) + its tests
 drivers/ios/                     CrampetDriver: a host app + UI-test bundle serving the driver HTTP API
