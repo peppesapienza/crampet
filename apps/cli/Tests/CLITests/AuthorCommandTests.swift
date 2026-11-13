@@ -84,7 +84,7 @@ struct AuthorCommandTests {
     #expect(failure == nil)
     #expect(
       replies.withLock(\.self) == [
-        .editPlan(answered), .approvePlan, .answer("Yes, go ahead.", confirming: true),
+        .editPlan(answered), .approvePlan, .allowOnce,
         .rejectRecording(feedback: "Check the title too"), .save,
       ])
     #expect(prompts.withLock { $0.first } == "Which account? ")
