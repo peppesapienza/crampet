@@ -245,7 +245,7 @@ extension AuthoringViewState.Note {
     case .planApproved(let steps, let answers):
       switch answers.count {
       case 0: Text("You approved the plan, ^[\(steps) step](inflect: true)")
-      case 1: Text("You answered “\(answers[0])” and approved the plan")
+      case 1: Text("You answered “\(answers[0].excerpt)” and approved the plan")
       default: Text("You answered \(answers.count) questions and approved the plan")
       }
     case .answered(let answer, let confirmed):

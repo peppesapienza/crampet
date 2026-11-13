@@ -43,8 +43,8 @@ extension AuthoringViewState {
 
   /// `sonnet-5-5 · $0.02`: the model at work and what the session spent.
   var contextLine: String? {
-    guard let currentModel else { return costUSD > 0 ? costUSD.dollars : nil }
-    return "\(currentModel.shortModel) · \(costUSD.dollars)"
+    let parts = [currentModel?.shortModel, costUSD > 0 ? costUSD.dollars : nil].compactMap(\.self)
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
 
   /// Where the plan is before it's approved, in the checklist's place: `Drafting…`.
@@ -269,6 +269,13 @@ extension String {
       return (String(firstLine[..<range.lowerBound]), true)
     }
     return (firstLine, firstLine != self)
+  }
+
+  /// The first line, cut to 60 characters, for quoting in a one-line note.
+  var excerpt: String {
+    let line = trimmed.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+    if line.count > 60 { return String(line.prefix(59)) + "…" }
+    return line == trimmed ? line : line + "…"
   }
 
   /// `sonnet-5-5` from `claude-sonnet-5-5`: every agent is Claude, so the family says it.
