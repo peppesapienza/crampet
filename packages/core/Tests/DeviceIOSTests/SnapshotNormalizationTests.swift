@@ -66,10 +66,14 @@ struct SnapshotNormalizationTests {
         children: [
           node(.button, identifier: "BackButton", label: "Home"),
           node(.button, identifier: "Cancel", label: "Cancel"),
+          node(.button, identifier: "BackButton"),
         ])
     ).root
     #expect(bar.children[0].traits.contains(.goesBack))
     #expect(!bar.children[1].traits.contains(.goesBack))
+    #expect(
+      !bar.children[2].traits.contains(.goesBack),
+      "the unlabelled one iOS leaves in the bar for a moment after a pop")
     #expect(
       !normalize(app: node(.button, identifier: "BackButton")).root.traits.contains(.goesBack),
       "a button outside a navigation bar doesn't go back")
