@@ -10,14 +10,14 @@ extension AuthoringViewState {
   var statusTitle: LocalizedStringKey {
     switch phase {
     case nil, .planning: "Planning"
-    case .awaitingPlanReview: "Review the Plan"
+    case .awaitingPlanReview: "Review the plan"
     case .preparing: "Preparing"
     case .exploring: "Exploring"
-    case .needsInput: "Needs Input"
-    case .awaitingReview: "Review the Walk"
+    case .needsInput: question?.confirms.isEmpty == false ? "Needs your OK" : "Needs an answer"
+    case .awaitingReview: "Review the walk"
     case .synthesizing: "Writing"
     case .verifying: "Verifying"
-    case .awaitingSave: "Ready to Save"
+    case .awaitingSave: "Ready to save"
     case .done: "Saved"
     case .failed: "Failed"
     case .cancelled: "Cancelled"
@@ -34,17 +34,31 @@ extension AuthoringViewState {
     }
   }
 
-  /// `authored.sign-in · env staging`.
+  /// `authored.sign-in · staging`.
   var setupLine: String {
-    let parts = [flowID?.rawValue, environment.map { "env \($0)" }]
+    let parts = [flowID?.rawValue, environment]
     let line = parts.compactMap(\.self).joined(separator: " · ")
     return line.isEmpty ? "Waiting for the log" : line
   }
 
-  /// `claude-sonnet-5-5 · $0.02`: the model at work and what the session spent.
+  /// `sonnet-5-5 · $0.02`: the model at work and what the session spent.
   var contextLine: String? {
-    let parts = [currentModel, costUSD > 0 ? costUSD.dollars : nil].compactMap(\.self)
-    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    guard let currentModel else { return costUSD > 0 ? costUSD.dollars : nil }
+    return "\(currentModel.shortModel) · \(costUSD.dollars)"
+  }
+
+  /// Where the plan is before it's approved, in the checklist's place: `Drafting…`.
+  var planStatus: Text? {
+    guard !isPlanApproved, !isOver else { return nil }
+    switch phase {
+    case nil, .planning:
+      return plan == nil ? Text("Drafting…") : Text("Revising…")
+    case .awaitingPlanReview:
+      guard let plan else { return nil }
+      return Text("^[\(plan.intents.count) step](inflect: true) · waiting for your review")
+    default:
+      return nil
+    }
   }
 
   /// The approved plan's steps, then the stages after the walk, as the checklist ticks them off.
@@ -255,6 +269,11 @@ extension String {
       return (String(firstLine[..<range.lowerBound]), true)
     }
     return (firstLine, firstLine != self)
+  }
+
+  /// `sonnet-5-5` from `claude-sonnet-5-5`: every agent is Claude, so the family says it.
+  var shortModel: String {
+    hasPrefix("claude-") ? String(dropFirst("claude-".count)) : self
   }
 
   /// `operator` as `Operator`, for a role's name in a sentence.

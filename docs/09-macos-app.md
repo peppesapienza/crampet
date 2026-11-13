@@ -125,18 +125,20 @@ comments say what each token is for.
    starts the session, which the window keeps while other places are on screen. The session is an agent feed
    (the AgentFeed module) folded from its events (`AuthoringViewState.feed`): your intent, then each agent's turn
    under its name (Planner, Operator, Synthesiser; Crampet for its own steps), with its steps folded into a trace
-   that opens while it runs; your decisions as one-line notes; a divider per phase. The approved plan is a
-   checklist pinned above the feed, with the stages after the walk. The feed ends with what the session is doing
+   that opens while it runs; your decisions as one-line notes; a divider per phase. One header line holds the
+   intent, the flow and environment, the status and the model with the spend. The plan is a strip pinned above
+   the feed: where it is while it's drafted and reviewed, then a checklist of its steps and the stages after
+   the walk. The feed ends with what the session is doing
    or a card for what it waits on, and one docked composer replies, each button the `reply` the CLI's prompt
    sends (Approve and Save on ⌘↩; Stop while an agent works):
    - plan review: the card edits, reorders, adds or removes steps and answers questions (sent as `editPlan`); the
      composer sends it back with words (`revisePlan`) or approves it;
    - a question: the composer answers; the card's Allow Once allows the dangerous labels it names
-     (`answer(confirming:)`);
-   - the walk's summary, marked steps and proposed checks → Approve, or Send Back with feedback;
-   - the verification's verdict → Save / Discard; then the saved path, Show in Flows, and the composer starts the
-     next flow.
-   Cancel (⌘.) stops it; the inspector shows the live mirror and each agent's model and spend. Planned (the second
+     (`answer(confirming:)`), and Don't Allow answers no;
+   - the walk's marked steps and proposed checks → Approve, or Send Back with feedback;
+   - the verification's verdict → Save / Discard; then the saved path, Show in Flows, Run It Now, and the composer
+     starts the next flow.
+   Stop (⌘.) ends it while an agent works, the header's Cancel while it waits; the inspector shows the live mirror and each agent's model and spend. Planned (the second
    half): screenshots per step beside the trace, the synthesis diff, streamed agent text.
 4. **Flows** (#42). A table (tags, steps, worst selector grade, last result, duration, with filters); a flow's Steps
    (intent, action, selector, grade, lock) and YAML tabs. The YAML editor checks the flow as it's typed and saves it

@@ -32,8 +32,9 @@ struct WindowInspector: View {
           isOver: model.sessions.sessions.first { $0.id == id }?.state.isTerminal ?? false)
       }
       if model.route == .author, let session = model.authoring.session {
-        AuthoringInspectorSection(state: model.authoring.state)
+        // The device first, beside the feed it acts out; the agents' spend under it.
         DeviceSection(model: model, session: session, isOver: model.authoring.state.isOver)
+        AuthoringInspectorSection(state: model.authoring.state)
       }
       if model.route == .runs {
         RunsSummarySection(sessions: model.sessions.sessions)

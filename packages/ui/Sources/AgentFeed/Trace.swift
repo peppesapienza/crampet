@@ -122,11 +122,11 @@ public struct TraceDisclosure<Label: View, Content: View>: View {
       } label: {
         HStack(spacing: Space.sm) {
           label
+          Spacer(minLength: 0)
           Image(systemName: "chevron.right")
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.inkSubtle)
             .rotationEffect(.degrees(isExpanded ? 90 : 0))
-          Spacer(minLength: 0)
         }
         .padding(.horizontal, Space.xs)
         .background(

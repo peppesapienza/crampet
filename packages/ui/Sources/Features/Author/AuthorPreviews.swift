@@ -7,7 +7,8 @@ import SwiftUI
 
   @MainActor private func session(through phase: AuthoringViewState.Phase?) -> some View {
     AuthoringSessionView(
-      authoring: .preview("authored-flow", through: phase), showFlow: {}, startAnother: { _ in }
+      authoring: .preview("authored-flow", through: phase), showFlow: {}, runFlow: { _ in },
+      startAnother: { _ in }
     )
     .frame(width: 820, height: 900)
   }
