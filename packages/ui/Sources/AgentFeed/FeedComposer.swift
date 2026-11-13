@@ -52,11 +52,11 @@ public struct FeedComposer<Accessory: View, Actions: View>: View {
     .padding(.vertical, Space.sm)
     .background(.surface, in: shape)
     .overlay {
-      shape.strokeBorder(
-        isFocused ? Color.glacier.opacity(0.55) : .hairlineStrong, lineWidth: Stroke.hairline)
+      // The text field style's focus, so every field in the app focuses alike.
+      shape.strokeBorder(isFocused ? .glacier : .hairlineStrong, lineWidth: Stroke.hairline)
     }
     .background {
-      if isFocused { shape.stroke(Color.glacier.opacity(0.08), lineWidth: Stroke.focusRing * 2) }
+      if isFocused { shape.stroke(Color.glacier.wash, lineWidth: Stroke.focusRing * 2) }
     }
     .onAppear { if isEditable { isFocused = true } }
     .onChange(of: isEditable) { if isEditable { isFocused = true } }
