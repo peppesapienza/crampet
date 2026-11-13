@@ -24,10 +24,10 @@ extension FlowExecution {
     case .tapOn(let target):
       let changed =
         if let point = target.selector.point {
-          try await session.tap(at: point.onScreen(screen())).changed
+          try await session.tap(at: point.onScreen(screen()), settling: .firstChange).changed
         } else {
           try await act(on: target, matcher, timeout: timeout, warnings: &warnings) {
-            try await self.session.tap($0)
+            try await self.session.tap($0, settling: .firstChange)
           }
         }
       if !changed { warnings.append(.noEffect) }
@@ -37,14 +37,17 @@ extension FlowExecution {
       let changed =
         if let target = input.target {
           try await act(on: target, matcher, timeout: timeout, warnings: &warnings) {
-            try await self.session.type(text, into: $0, replace: replace)
+            try await self.session.type(
+              text, into: $0, replace: replace, settling: .firstChange)
           }
         } else {
-          try await session.type(text, into: focusedField(), replace: replace).changed
+          try await session.type(
+            text, into: focusedField(), replace: replace, settling: .firstChange
+          ).changed
         }
       if !changed { warnings.append(.noEffect) }
     case .hideKeyboard:
-      try await session.hideKeyboard()
+      try await session.hideKeyboard(settling: .firstChange)
     case .scrollUntilVisible(let scroll):
       try await scrollUntilVisible(scroll, matcher, warnings: &warnings)
     case .waitFor(let wait) where wait.state == .visible:

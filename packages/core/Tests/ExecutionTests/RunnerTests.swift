@@ -245,7 +245,7 @@ struct RunnerTests {
     #expect(device.screen == "signIn")
   }
 
-  @Test func aStepAfterAnActionStartsFromTheSettledScreen() async throws {
+  @Test func aStepAfterAnActionStartsFromTheScreenItEndedOn() async throws {
     let flow = try Self.flow(
       #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
       #"- { id: s2, intent: Form, assertVisible: { selector: { label: "Continue" } } }"#)
@@ -261,6 +261,87 @@ struct RunnerTests {
     }
     // s2 finds "Continue" on the screen s1's tap settled on.
     #expect(asked[.seconds(60)] == asked[.zero].map { $0 - 1 })
+  }
+
+  /// The journey with a title on the sign-in screen and its Continue button (at y 280 once still)
+  /// sliding into place over `snapshots` snapshots, 10 points each.
+  private static func journeyWithAMovingButton(until snapshots: Int) -> [String: [FakeElement]] {
+    var screens = journey
+    screens["signIn"] = [.text("Enter your details", id: "signIn.title")] + screens["signIn"]!
+    screens["signIn"]![3].movesUntilSnapshot = snapshots
+    return screens
+  }
+
+  @Test func aTargetThatKeepsMovingIsNotActedOnUntilItHoldsStill() async throws {
+    let device = FakeDevice(screens: Self.journeyWithAMovingButton(until: 5), start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Submit, tapOn: { selector: { label: "Continue" } } }"#)
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .passed)
+    // At rest from the fifth snapshot on: the tap used the frame two snapshots in a row agreed on.
+    #expect(device.tappedFrames.last?.y == 330)
+    #expect(device.screen == "home")
+  }
+
+  @Test func aTargetThatNeverHoldsStillFailsTheStepWithoutBeingTapped() async throws {
+    let device = FakeDevice(
+      screens: Self.journeyWithAMovingButton(until: .max), start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Submit, tapOn: { selector: { label: "Continue" } }, timeoutMs: 300 }"#)
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .failed)
+    #expect(result.divergence?.error.code == .targetNotFound)
+    #expect(device.tappedFrames.count == 1, "only the first tap")
+    #expect(device.screen == "signIn")
+  }
+
+  @Test func aScreenCommittedSettledIsEnoughToActOn() async throws {
+    // assertText polls, so what it commits counts as settled: the tap after it doesn't wait for a
+    // second sighting of the still moving button, and uses the frame that snapshot showed.
+    let device = FakeDevice(screens: Self.journeyWithAMovingButton(until: 50), start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Title, assertText: { selector: { id: signIn.title }, contains: "details" } }"#,
+      #"- { id: s3, intent: Submit, tapOn: { selector: { label: "Continue" } } }"#)
+    let session = DeviceSession(
+      appID: "dev.example.app", driver: device, settleTimeout: .milliseconds(100),
+      pollInterval: .milliseconds(10), reuseWindow: .seconds(60))
+    let result = try await runner(device).run(flow, on: session, variables: Self.variables)
+
+    #expect(result.status == .passed)
+    // Snapshot 1 is s1's find, 2 its tap's first change, 3 s2's: 280 + 3 × 10.
+    #expect(device.tappedFrames.last?.y == 310)
+  }
+
+  @Test func anAssertionAfterAnActionWaitsForItsTargetToHoldStill() async throws {
+    // The tap ends on a screen that's still moving, where an element of the outgoing one could
+    // match too: one sighting isn't enough to pass on.
+    let device = FakeDevice(screens: Self.journeyWithAMovingButton(until: 5), start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Form, assertVisible: { selector: { label: "Continue" } } }"#)
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .passed)
+    // Snapshot 1 is s1's find, 2 its tap's first change; the button is at rest from the fifth.
+    #expect(device.snapshots >= 6)
+  }
+
+  @Test func anAssertionOnATargetThatNeverHoldsStillFails() async throws {
+    let device = FakeDevice(
+      screens: Self.journeyWithAMovingButton(until: .max), start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Form, assertVisible: { selector: { label: "Continue" } }, timeoutMs: 300 }"#
+    )
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .failed)
+    #expect(result.divergence?.error.code == .targetNotFound)
   }
 
   @Test func aSettledScreenNeverStandsForAnAbsence() async throws {

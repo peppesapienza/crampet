@@ -25,11 +25,38 @@ public actor DeviceSession {
     /// the layout under a tap the app ignored (#149). For scrolls, alerts and the keyboard, in
     /// anything.
     public let changed: Bool
-    /// The settled screen; also the session's latest snapshot.
+    /// The screen the action ended on (settled, unless it asked to `Settling.firstChange`); also
+    /// the session's latest snapshot.
     public let snapshot: Snapshot
     /// The screen the action started from, which its ref was resolved on: what a trace records
     /// the target on, since a queued call's screen is only known at its turn.
     public let before: Snapshot
+  }
+
+  /// When an action ends.
+  public enum Settling: Sendable {
+    /// Once the screen differs from the one before and two snapshots in a row agree (D9): what an
+    /// agent reads.
+    case quiet
+    /// On the first snapshot that differs, or at the timeout. For the deterministic runner, which
+    /// waits for its next target to hold still rather than for the whole screen (#245): a screen
+    /// that never goes quiet (a spinner, a carousel) costs nothing. The snapshot is committed
+    /// unsettled, so it can start but never complete a target's confirmation.
+    case firstChange
+  }
+
+  /// The latest snapshot and what is known of it.
+  public struct Committed: Sendable {
+    public let snapshot: Snapshot
+    /// Whether it was committed with the screen quiet (or by a snapshot or a wait, which commit
+    /// whatever they see): `false` for the end of a `Settling.firstChange` action, until the next
+    /// commit.
+    public let isSettled: Bool
+    /// Whether it was committed within the reuse window.
+    public let isRecent: Bool
+
+    /// The snapshot, when it's recent.
+    public var recent: Snapshot? { isRecent ? snapshot : nil }
   }
 
   /// How a wait ended, and the screen it ended on.
@@ -71,6 +98,7 @@ public actor DeviceSession {
   /// The snapshot refs are resolved against.
   public private(set) var latest: Snapshot?
   private var latestCommittedAt: ContinuousClock.Instant?
+  private var latestIsSettled = true
   private var generation = 0
   private var refs = SessionRefs()
   /// Whether a call holds the session; calls waiting for it, oldest first.
@@ -102,25 +130,26 @@ public actor DeviceSession {
     try await inTurn { try await self.takeAndCommit() }
   }
 
-  /// `latest` when it was committed within `reuseWindow`: the screen the last action settled on,
-  /// milliseconds ago, saves the step after it a snapshot. What it shows may have gone since, so
-  /// it's only good for finding an element (the driver re-finds it, and refuses when it can't),
-  /// never for telling that something isn't there. `nil` after a launch, until the next snapshot.
-  public func latestIfRecent() async throws -> Snapshot? {
+  /// `latest` with whether it's settled and recent (committed within `reuseWindow`): the screen
+  /// the last action ended on, milliseconds ago, saves the step after it a snapshot. What it shows
+  /// may have gone since, so it's only good for finding an element (the driver re-finds it, and
+  /// refuses when it can't), never for telling that something isn't there. `nil` before the first
+  /// snapshot; not recent after a launch, until the next one.
+  public func latestCommitted() async throws -> Committed? {
     try await inTurn {
-      guard let latest = self.latest, let committedAt = self.latestCommittedAt,
-        ContinuousClock.now - committedAt < self.reuseWindow
-      else { return nil }
-      return latest
+      guard let latest = self.latest else { return nil }
+      let isRecent = self.latestCommittedAt.map { ContinuousClock.now - $0 < self.reuseWindow }
+      return Committed(
+        snapshot: latest, isSettled: self.latestIsSettled, isRecent: isRecent ?? false)
     }
   }
 
   /// - Parameter check: Refuses the tap by throwing, given the element `ref` names at the call's
   ///   turn, so the element checked is the one acted on.
-  public func tap(_ ref: ElementRef, checking check: ElementCheck? = nil) async throws
-    -> ActionReport
-  {
-    try await inTurn { try await self.act(.tap, on: ref, checking: check) }
+  public func tap(
+    _ ref: ElementRef, settling: Settling = .quiet, checking check: ElementCheck? = nil
+  ) async throws -> ActionReport {
+    try await inTurn { try await self.act(.tap, on: ref, settling: settling, checking: check) }
   }
 
   /// - Parameter check: As `tap`'s.
@@ -134,20 +163,23 @@ public actor DeviceSession {
     try await type(text, into: ref, replace: true)
   }
 
-  public func type(_ text: String, into ref: ElementRef, replace: Bool) async throws
-    -> ActionReport
-  {
-    try await inTurn { try await self.act(.typeText(text, replace: replace), on: ref) }
+  public func type(
+    _ text: String, into ref: ElementRef, replace: Bool, settling: Settling = .quiet
+  ) async throws -> ActionReport {
+    try await inTurn {
+      try await self.act(.typeText(text, replace: replace), on: ref, settling: settling)
+    }
   }
 
   /// Taps a point of the screen, in points. Only for a flow's explicit `point` selectors (grade
   /// F): everything else is tapped by identity.
-  public func tap(at point: Point) async throws -> ActionReport {
+  public func tap(at point: Point, settling: Settling = .quiet) async throws -> ActionReport {
     try await inTurn {
       let before = try await self.current()
       let outcome = try await self.driver.act(
         .tap, on: .point(point), in: self.appID, timeout: self.actionTimeout)
-      return try await self.settle(after: before, outcome: outcome, ignoringLayout: true)
+      return try await self.settle(
+        after: before, outcome: outcome, ignoringLayout: true, settling: settling)
     }
   }
 
@@ -179,11 +211,11 @@ public actor DeviceSession {
   }
 
   @discardableResult
-  public func hideKeyboard() async throws -> ActionReport {
+  public func hideKeyboard(settling: Settling = .quiet) async throws -> ActionReport {
     try await inTurn {
       let before = try await self.current()
       try await self.driver.hideKeyboard(in: self.appID)
-      return try await self.settle(after: before, outcome: nil)
+      return try await self.settle(after: before, outcome: nil, settling: settling)
     }
   }
 
@@ -193,11 +225,24 @@ public actor DeviceSession {
   public func waitUntil(
     timeout: Duration, _ condition: @Sendable (Snapshot) throws -> Bool
   ) async throws -> WaitReport {
+    try await waitUntil(timeout: timeout, comparedWith: nil) { snapshot, _ in
+      try condition(snapshot)
+    }
+  }
+
+  /// `waitUntil` whose condition also gets the snapshot polled before it (`first`, for the first
+  /// poll), to tell that something held still between two.
+  public func waitUntil(
+    timeout: Duration, comparedWith first: Snapshot?,
+    _ condition: @Sendable (_ snapshot: Snapshot, _ previous: Snapshot?) throws -> Bool
+  ) async throws -> WaitReport {
     try await inTurn {
       let before = self.latest
+      var previous = first
       let ((snapshot, memory), held) = try await self.poll(timeout: timeout) {
         let taken = try await self.takeSnapshot()
-        return (taken, try condition(taken.0))
+        defer { previous = taken.0 }
+        return (taken, try condition(taken.0, previous))
       }
       try self.commit(snapshot, memory)
       return WaitReport(held: held, snapshot: snapshot, before: before)
@@ -216,6 +261,7 @@ public actor DeviceSession {
     try await inTurn {
       // A launch happens outside the session, and `latest` shows the app from before it.
       self.latestCommittedAt = nil
+      self.latestIsSettled = true
       let (state, held) = try await self.poll(timeout: timeout) {
         let state = try await self.driver.appState(of: self.appID)
         return (state, state == .foreground)
@@ -360,7 +406,8 @@ public actor DeviceSession {
   private static let checkedAlertWait = Duration.seconds(1)
 
   private func act(
-    _ action: ElementAction, on ref: ElementRef, checking check: ElementCheck? = nil
+    _ action: ElementAction, on ref: ElementRef, settling: Settling = .quiet,
+    checking check: ElementCheck? = nil
   ) async throws -> ActionReport {
     let node = try element(ref)
     try check?(node)
@@ -372,11 +419,14 @@ public actor DeviceSession {
     }
     let outcome = try await driver.act(
       action, on: .element(query, expectedFrame: node.frame), in: appID, timeout: actionTimeout)
-    return try await settle(after: before, outcome: outcome, ignoringLayout: true)
+    return try await settle(
+      after: before, outcome: outcome, ignoringLayout: true, settling: settling)
   }
 
   /// Polls until the screen differs from `before` (in what it shows alone, `ignoringLayout`) and
   /// two snapshots in a row agree, or until `settleTimeout`; the last snapshot becomes `latest`.
+  /// With `Settling.firstChange` it ends on the first full snapshot that differs, or at the
+  /// timeout, and commits it unsettled.
   ///
   /// The first poll skips the system surfaces (20–50 ms of a snapshot on iOS): it can't be
   /// committed, as nothing came before it to agree with. Every later one has them, so `latest`
@@ -384,10 +434,25 @@ public actor DeviceSession {
   /// alone, which stands only while the system surfaces are as they were in `before`; when they
   /// changed, a third has to confirm them.
   private func settle(
-    after before: Snapshot, outcome: ActionOutcome?, ignoringLayout: Bool = false
+    after before: Snapshot, outcome: ActionOutcome?, ignoringLayout: Bool = false,
+    settling: Settling = .quiet
   ) async throws -> ActionReport {
     let clock = ContinuousClock()
     let deadline = clock.now + settleTimeout
+    if settling == .firstChange {
+      while true {
+        // Always with the system surfaces: it's committed as soon as it differs.
+        let (snapshot, memory) = try await takeSnapshot()
+        let changed = !snapshot.sameContent(as: before, ignoringLayout: ignoringLayout)
+        let timedOut = clock.now >= deadline
+        if changed || timedOut {
+          try commit(snapshot, memory, settled: false)
+          return ActionReport(
+            outcome: outcome, changed: changed, snapshot: snapshot, before: before)
+        }
+        try await Task.sleep(for: min(pollInterval, deadline - clock.now))
+      }
+    }
     var previous: (snapshot: Snapshot, isFull: Bool)?
     while true {
       let isFull = previous != nil || clock.now >= deadline
@@ -459,7 +524,9 @@ public actor DeviceSession {
   /// Makes `snapshot`, taken with its system surfaces, the screen refs resolve against. Refuses one
   /// older than `latest`: with calls taking turns that can't happen, so this is a backstop against
   /// handing out refs from a stale numbering.
-  private func commit(_ snapshot: Snapshot, _ memory: SessionRefs.Memory) throws {
+  private func commit(
+    _ snapshot: Snapshot, _ memory: SessionRefs.Memory, settled: Bool = true
+  ) throws {
     if let latest, snapshot.generation < latest.generation {
       throw CrampetError(
         code: .internal,
@@ -469,6 +536,7 @@ public actor DeviceSession {
     }
     latest = snapshot
     latestCommittedAt = .now
+    latestIsSettled = settled
     refs.commit(memory)
   }
 
