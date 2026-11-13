@@ -13,6 +13,15 @@ public struct AgentFeedGallery: View {
 
   public var body: some View {
     VStack(spacing: 0) {
+      HStack(spacing: Space.md) {
+        Text("Open Settings").font(.headline).foregroundStyle(.ink)
+        Spacer()
+        StatusChip(Text("Needs your OK"), tone: .attention)
+        ContextChip(Text("sonnet · $0.02"))
+      }
+      .padding(.horizontal, Space.xl)
+      .padding(.vertical, Space.sm)
+      HairlineDivider()
       Checklist(
         Text("Plan"),
         sections: [

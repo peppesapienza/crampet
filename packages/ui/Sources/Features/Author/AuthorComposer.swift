@@ -75,7 +75,7 @@ struct AuthorComposer: View {
       FeedComposer(
         text: $text, prompt: Text("Describe another journey…")
       ) {
-        Text(state.environment.map { "Env \($0)" } ?? "No environment")
+        Text(state.environment.map { "Environment \($0)" } ?? "No environment")
       } actions: {
         Button {
           send(startAnother)

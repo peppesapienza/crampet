@@ -87,7 +87,7 @@ public struct ContextChip: View {
   public var body: some View {
     let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
     text
-      .font(.caption.monospaced())
+      .font(.subheadline.monospaced())
       .monospacedDigit()
       .foregroundStyle(.inkMuted)
       .lineLimit(1)
@@ -95,5 +95,33 @@ public struct ContextChip: View {
       .padding(.vertical, Space.xxs)
       .background(.surface, in: shape)
       .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+  }
+}
+
+/// Where the session stands, as a chip beside the context one: a dot in the tone, the words in
+/// ink, so the header stays quiet while the feed's card carries the color.
+public struct StatusChip: View {
+  private let title: Text
+  private let tone: StatusTone
+
+  public init(_ title: Text, tone: StatusTone) {
+    self.title = title
+    self.tone = tone
+  }
+
+  public var body: some View {
+    let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+    HStack(spacing: Space.xs) {
+      StatusDot(tone)
+      title
+    }
+    .font(.callout.weight(.medium))
+    .foregroundStyle(.inkMuted)
+    .lineLimit(1)
+    .padding(.horizontal, Space.sm)
+    .padding(.vertical, Space.xxs)
+    .background(.surface, in: shape)
+    .overlay { shape.strokeBorder(.hairline, lineWidth: Stroke.hairline) }
+    .accessibilityElement(children: .combine)
   }
 }

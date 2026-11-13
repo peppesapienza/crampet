@@ -48,10 +48,12 @@ extension AuthoringViewState {
   /// The person's decision, as a line in the feed.
   public enum Note: Equatable, Sendable {
     case planSentBack(String)
-    case planApproved(steps: Int, answers: Int)
+    /// `answers` are what the person wrote to the plan's questions.
+    case planApproved(steps: Int, answers: [String])
     case answered(String, confirmed: [String])
     case recordingApproved
     case recordingRejected(String)
+    case saved
   }
 
   /// The timeline as the feed shows it:
@@ -97,7 +99,10 @@ private struct FeedBuilder {
     case .planRevisionRequested(let feedback):
       note(.planSentBack(feedback), entry)
     case .planApproved(let plan):
-      note(.planApproved(steps: plan.intents.count, answers: plan.questions.count), entry)
+      note(
+        .planApproved(
+          steps: plan.intents.count, answers: plan.questions.compactMap(\.answer)),
+        entry)
     case .agentStarted(let role, let model):
       // Each turn starts the agent again; only another agent ends the turn.
       if turn?.value.role != role {
@@ -129,7 +134,7 @@ private struct FeedBuilder {
       step(.log(level, message), entry)
     case .saved:
       // The end card shows where it went.
-      return
+      note(.saved, entry)
     }
   }
 

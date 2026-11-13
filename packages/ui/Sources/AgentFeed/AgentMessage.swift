@@ -19,7 +19,7 @@ public struct AgentIdentity: Hashable, Sendable {
 public struct AgentBadge: View {
   private let identity: AgentIdentity
 
-  private static let size: CGFloat = 20
+  private static let size: CGFloat = 24
 
   public init(_ identity: AgentIdentity) {
     self.identity = identity
@@ -30,7 +30,7 @@ public struct AgentBadge: View {
       .fill(identity.tint)
       .frame(width: Self.size, height: Self.size)
       .overlay {
-        Text(identity.initial).font(.caption.weight(.bold)).foregroundStyle(.canvas)
+        Text(identity.initial).font(.subheadline.weight(.bold)).foregroundStyle(.canvas)
       }
       .accessibilityHidden(true)
   }
@@ -55,11 +55,11 @@ public struct AgentMessage<Content: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
           Text(identity.name).font(.callout.weight(.semibold)).foregroundStyle(.ink)
           if let detail {
-            detail.font(.caption.monospaced()).foregroundStyle(.inkSubtle).lineLimit(1)
+            detail.font(.subheadline.monospaced()).foregroundStyle(.inkSubtle).lineLimit(1)
           }
         }
-        // The badge is 20 pt; the name's line sits on its middle.
-        .frame(minHeight: 20)
+        // The badge is 24 pt; the name's line sits on its middle.
+        .frame(minHeight: 24)
         content
           .font(.body)
           .foregroundStyle(.ink)
