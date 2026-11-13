@@ -14,13 +14,15 @@ import Testing
 struct DriverProcessTests {
   let log = FileManager.default.temporaryDirectory.appending(path: "crampet-driver-\(UUID()).log")
 
-  func makeProcess(_ runner: some ProcessRunning, startTimeout: Duration = .seconds(10))
-    -> DriverProcess
-  {
+  func makeProcess(
+    _ runner: some ProcessRunning, redacting redaction: SecretRedaction = .none,
+    startTimeout: Duration = .seconds(10)
+  ) -> DriverProcess {
     DriverProcess(
       xctestrun: URL(filePath: "/cache/Products/CrampetDriver.xctestrun"),
       device: DeviceID("UDID-1"),
       log: log,
+      redacting: redaction,
       runner: runner,
       startTimeout: startTimeout,
       pollInterval: .milliseconds(50)
@@ -59,6 +61,22 @@ struct DriverProcessTests {
     #expect(await process.health == nil)
     #expect(drivers.last?.shutdowns == 1)
     #expect(drivers.last?.signals == [], "a clean shutdown needs no signal")
+  }
+
+  @Test func theLogShowsSecretsXCTestCutShortByName() async throws {
+    let runner = FakeProcessRunner(starter: { _, _ in
+      let process = FakeRunningProcess()
+      process.exit.finish(65)
+      return process
+    })
+    let process = makeProcess(runner, redacting: SecretRedaction(["P": "0123456789abcdefghij"]))
+    defer { try? FileManager.default.removeItem(at: log) }
+
+    _ = try? await process.start()
+    let redaction = try #require(runner.redactions.first)
+    #expect(
+      redaction.redacting("Type '0123456789abcdefgh...' into TextField")
+        == "Type '${secrets.P}...' into TextField")
   }
 
   @Test func exitBeforeHealthyIsDriverStartFailed() async throws {

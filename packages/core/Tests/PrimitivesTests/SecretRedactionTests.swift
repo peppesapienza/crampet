@@ -60,4 +60,15 @@ struct SecretRedactionTests {
   @Test func matchingIsExactAndCaseSensitive() {
     #expect("Hunter2 hunter2".redactingSecrets(["P": "hunter2"]) == "Hunter2 ${secrets.P}")
   }
+
+  @Test func aTruncatedValueIsShownByNameToo() {
+    let redaction = SecretRedaction(["LONG": "0123456789abcdefghij", "SHORT": "0123"])
+      .matchingTruncations(after: 18, marker: "...")
+    #expect(
+      redaction.redacting("Type '0123456789abcdefgh...' into field")
+        == "Type '${secrets.LONG}...' into field")
+    // The whole value still wins, and a value no longer than the cut isn't matched twice.
+    #expect(redaction.redacting("0123456789abcdefghij") == "${secrets.LONG}")
+    #expect(redaction.redacting("0123...") == "${secrets.SHORT}...")
+  }
 }

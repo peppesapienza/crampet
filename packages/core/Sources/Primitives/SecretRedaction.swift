@@ -14,10 +14,24 @@ public struct SecretRedaction: Sendable {
 
   /// Empty values are skipped: they would match everywhere.
   public init(_ secrets: [String: String]) {
-    replacements = secrets.filter { !$0.value.isEmpty }
-      // Equal lengths sort by name, so the result doesn't depend on dictionary order.
-      .sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }
-      .map { (value: $0.value, shown: "${secrets.\($0.key)}") }
+    self.init(
+      replacements: secrets.filter { !$0.value.isEmpty }
+        .map { (value: $0.value, shown: "${secrets.\($0.key)}") })
+  }
+
+  private init(replacements: [(value: String, shown: String)]) {
+    // Equal lengths sort by name, so the result doesn't depend on dictionary order.
+    self.replacements = replacements.sorted {
+      ($0.value.count, $1.shown) > ($1.value.count, $0.shown)
+    }
+  }
+
+  /// Also matching each value longer than `length` the way a tool prints it cut short: its first
+  /// `length` characters then `marker`, shown as `${secrets.NAME}` then `marker`.
+  public func matchingTruncations(after length: Int, marker: String) -> SecretRedaction {
+    let truncated = replacements.filter { $0.value.count > length }
+      .map { (value: String($0.value.prefix(length)) + marker, shown: $0.shown + marker) }
+    return SecretRedaction(replacements: replacements + truncated)
   }
 
   /// Whether there is nothing to redact, so callers can skip rebuilding what they would map.

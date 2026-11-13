@@ -133,7 +133,9 @@ public actor DriverProcess {
     )
     try FileManager.default.createDirectory(
       at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let child = try await runner.start(command, output: log, redacting: redaction)
+    // XCTest logs typed text as `Type '<its first 18 characters>...'`, which whole values miss.
+    let child = try await runner.start(
+      command, output: log, redacting: redaction.matchingTruncations(after: 18, marker: "..."))
     self.child = child
     // Watches for the exit for as long as the child lives, past this start.
     Task { [weak self] in
