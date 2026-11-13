@@ -1,6 +1,7 @@
 import CrampetAgentFeed
 import CrampetDesignSystem
 import CrampetEngine
+import CrampetPrimitives
 import CrampetWorkspace
 import SwiftUI
 
@@ -19,6 +20,7 @@ struct AuthorView: View {
         AuthoringSessionView(
           authoring: authoring,
           showFlow: { Task { await model.showAuthoredFlow() } },
+          runFlow: { flowID in Task { await model.startRun(flows: [flowID]) } },
           startAnother: { intent in
             model.newFlow()
             model.authoring.intent = intent
@@ -119,6 +121,7 @@ struct AuthorStart: View {
 struct AuthoringSessionView: View {
   let authoring: AuthoringModel
   let showFlow: () -> Void
+  let runFlow: (FlowID) -> Void
   let startAnother: (String) -> Void
 
   @State private var reply = ""
@@ -132,6 +135,9 @@ struct AuthoringSessionView: View {
       let checklist = state.checklist
       if !checklist.isEmpty {
         Checklist(Text("Plan"), sections: checklist)
+        HairlineDivider()
+      } else if let status = state.planStatus {
+        Checklist(Text("Plan"), status: status)
         HairlineDivider()
       }
       Feed {
@@ -161,6 +167,7 @@ struct AuthoringSessionView: View {
   @ViewBuilder private func thread(_ state: AuthoringViewState) -> some View {
     let feed = state.feed
     let live = state.live
+    let turns = feed.operatorTurns
     if let intent = state.intent { UserMessage(intent) }
     if let failure = authoring.streamFailure {
       ReviewCard(Text("Can't read the log"), systemImage: "exclamationmark.triangle", tone: .fail) {
@@ -169,7 +176,9 @@ struct AuthoringSessionView: View {
     }
     ForEach(feed) { item in
       let isLast = item.id == feed.last?.id
-      AuthorFeedItem(item: item, state: state, live: isLast ? live : nil, isLastItem: isLast)
+      AuthorFeedItem(
+        item: item, state: state, turn: turns[item.id], live: isLast ? live : nil,
+        isLastItem: isLast)
     }
     if let live, !live.inTurn {
       AgentMessage(live.agent) {
@@ -178,11 +187,16 @@ struct AuthoringSessionView: View {
     }
     AuthorCard(
       state: state, planEdit: $planEdit, isBusy: authoring.isReplying,
-      allowOnce: { send(.answer("Yes, go ahead.", confirming: true)) }, showFlow: showFlow)
+      allowOnce: { send(.answer("Yes, go ahead.", confirming: true)) },
+      dontAllow: { send(.answer("No, don't do that.", confirming: false)) },
+      showFlow: showFlow, runFlow: runFlow)
   }
 
+  /// While an agent works the composer's Stop ends the session, and Discard while it waits to
+  /// save; the header's Cancel is for the other waits.
   private var cancelAction: (() -> Void)? {
-    guard authoring.canCancel else { return nil }
+    let state = authoring.state
+    guard authoring.canCancel, state.awaitsReply, state.phase != .awaitingSave else { return nil }
     return { cancel() }
   }
 
@@ -197,31 +211,26 @@ struct AuthoringSessionView: View {
   }
 }
 
-/// The journey above what's known of the session: its flow and environment, its status, the
-/// model at work and the spend, and how long it's taken.
+/// The journey on one line with its flow and environment, then the session's status, the model
+/// at work and the spend. The feed's markers say how long each phase took.
 private struct AuthoringHeader: View {
   let state: AuthoringViewState
   let cancel: (() -> Void)?
 
   var body: some View {
     HStack(spacing: Space.md) {
-      VStack(alignment: .leading, spacing: Space.xxs) {
-        Text(state.intent ?? "New Flow").font(.headline).foregroundStyle(.ink).lineLimit(1)
-        Text(state.setupLine).font(.callout).foregroundStyle(.inkSubtle).lineLimit(1)
-      }
+      Text(state.intent ?? "New Flow")
+        .font(.headline)
+        .foregroundStyle(.ink)
+        .lineLimit(1)
+        .layoutPriority(1)
+      Text(state.setupLine)
+        .font(.subheadline.monospaced())
+        .foregroundStyle(.inkSubtle)
+        .lineLimit(1)
       Spacer(minLength: Space.md)
-      StatusBadge(state.statusTitle, tone: state.statusTone)
+      StatusChip(Text(state.statusTitle), tone: state.statusTone)
       if let context = state.contextLine { ContextChip(Text(context)) }
-      Group {
-        if let startedAt = state.startedAt, !state.isOver {
-          ElapsedTime(since: startedAt)
-        } else if let startedAt = state.startedAt, let endedAt = state.endedAt {
-          Text(Duration.seconds(endedAt.timeIntervalSince(startedAt)).brief)
-        }
-      }
-      .font(.code)
-      .foregroundStyle(.inkSubtle)
-      .monospacedDigit()
       if let cancel {
         Button("Cancel", systemImage: "xmark", action: cancel)
           .labelStyle(.iconOnly)
@@ -230,6 +239,21 @@ private struct AuthoringHeader: View {
       }
     }
     .padding(.horizontal, Space.xl)
-    .padding(.vertical, Space.md)
+    .padding(.vertical, Space.sm)
+    .frame(minHeight: 44)
+  }
+}
+
+extension [AuthoringViewState.FeedItem] {
+  /// The Operator walks in turns, with the person's answers between them: each turn's number, by
+  /// its item's id.
+  fileprivate var operatorTurns: [Int: Int] {
+    var numbers: [Int: Int] = [:]
+    for item in self {
+      if case .turn(let turn) = item.kind, turn.role == "operator" {
+        numbers[item.id] = numbers.count + 1
+      }
+    }
+    return numbers
   }
 }

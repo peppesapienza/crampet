@@ -2,7 +2,8 @@ import CrampetDesignSystem
 import SwiftUI
 
 /// What the session waits on, at the feed's end: a question, an action to allow, work to approve
-/// (shadcn's Confirmation). Its tone says whether it waits (`attention`) or tells how it ended.
+/// (shadcn's Confirmation). Its tone says whether it waits (`attention`, washed and outlined in
+/// it) or tells how it ended (only the title in the tone, on a neutral card).
 public struct ReviewCard<Content: View, Actions: View>: View {
   private let title: Text
   private let systemImage: String
@@ -24,6 +25,7 @@ public struct ReviewCard<Content: View, Actions: View>: View {
   public var body: some View {
     let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
     let accent = tone == .neutral ? Color.inkMuted : tone.color
+    let waits = tone == .attention
     VStack(alignment: .leading, spacing: 0) {
       Label {
         title
@@ -32,10 +34,10 @@ public struct ReviewCard<Content: View, Actions: View>: View {
       }
       .font(.callout.weight(.semibold))
       .foregroundStyle(accent)
-      .padding(.horizontal, Space.lg)
+      .padding(.horizontal, Space.md)
       .padding(.vertical, Space.sm)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(tone == .neutral ? Color.raised : accent.opacity(0.06))
+      .background(waits ? accent.opacity(0.06) : Color.raised)
       HairlineDivider()
       VStack(alignment: .leading, spacing: Space.md) {
         content
@@ -45,13 +47,13 @@ public struct ReviewCard<Content: View, Actions: View>: View {
       }
       .font(.body)
       .foregroundStyle(.ink)
-      .padding(Space.lg)
+      .padding(Space.md)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .background(.surface, in: shape)
     .overlay {
       shape.strokeBorder(
-        tone == .neutral ? Color.hairlineStrong : accent.opacity(0.45), lineWidth: Stroke.hairline)
+        waits ? accent.opacity(0.45) : Color.hairlineStrong, lineWidth: Stroke.hairline)
     }
     .clipShape(shape)
     .accessibilityElement(children: .contain)

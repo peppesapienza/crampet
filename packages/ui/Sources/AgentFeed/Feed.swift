@@ -17,7 +17,7 @@ public struct Feed<Content: View, Composer: View>: View {
 
   public var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: Space.lg) { content }
+      VStack(alignment: .leading, spacing: Space.md) { content }
         .frame(maxWidth: Self.columnWidth, alignment: .leading)
         .padding(.horizontal, Space.xl)
         .padding(.vertical, Space.lg)
@@ -26,13 +26,16 @@ public struct Feed<Content: View, Composer: View>: View {
     .defaultScrollAnchor(.bottom, for: .initialOffset)
     .defaultScrollAnchor(.bottom, for: .sizeChanges)
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      composer
-        .frame(maxWidth: Self.columnWidth)
-        .padding(.horizontal, Space.xl)
-        .padding(.top, Space.sm)
-        .padding(.bottom, Space.lg)
-        .frame(maxWidth: .infinity)
-        .background(.canvas)
+      VStack(spacing: 0) {
+        HairlineDivider()
+        composer
+          .frame(maxWidth: Self.columnWidth)
+          .padding(.horizontal, Space.xl)
+          .padding(.top, Space.md)
+          .padding(.bottom, Space.lg)
+          .frame(maxWidth: .infinity)
+      }
+      .background(.canvas)
     }
   }
 }

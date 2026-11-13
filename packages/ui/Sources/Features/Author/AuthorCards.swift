@@ -1,5 +1,6 @@
 import CrampetAgentFeed
 import CrampetDesignSystem
+import CrampetPrimitives
 import CrampetWorkspace
 import SwiftUI
 
@@ -51,19 +52,22 @@ struct AuthorCard: View {
   @Binding var planEdit: PlanEdit
   let isBusy: Bool
   let allowOnce: () -> Void
+  let dontAllow: () -> Void
   let showFlow: () -> Void
+  let runFlow: (FlowID) -> Void
 
   var body: some View {
     switch state.phase {
     case .awaitingPlanReview:
       if let plan = state.plan {
-        ReviewCard(Text("Review the plan"), systemImage: "list.number") {
+        ReviewCard(Text("Plan · waiting for you"), systemImage: "list.number") {
           PlanEditor(plan: plan, edit: $planEdit)
         }
       }
     case .needsInput:
       if let question = state.question {
-        QuestionCard(question: question, isBusy: isBusy, allowOnce: allowOnce)
+        QuestionCard(
+          question: question, isBusy: isBusy, allowOnce: allowOnce, dontAllow: dontAllow)
       }
     case .awaitingReview:
       if let recording = state.recording { WalkReviewCard(recording: recording) }
@@ -77,7 +81,7 @@ struct AuthorCard: View {
           }
         }
         if let flowID = state.flowID {
-          Text("Saving adds it to the project's flows as \(Text(flowID.rawValue).font(.code)).")
+          Text("Saving adds \(Text(flowID.rawValue).font(.code)) to the project's flows.")
             .font(.callout)
             .foregroundStyle(.inkMuted)
         }
@@ -88,6 +92,7 @@ struct AuthorCard: View {
           Text(".crampet/flows/\(saved.path)").font(.code).textSelection(.enabled)
         } actions: {
           Button("Show in Flows", action: showFlow).buttonStyle(.crampet(.secondary))
+          Button("Run It Now") { runFlow(saved.flowID) }.buttonStyle(.crampet(.secondary))
         }
       }
     case .failed:
@@ -113,14 +118,13 @@ private struct PlanEditor: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.md) {
-      let needs = plan.reusedFlows.map(\.rawValue) + plan.vars + plan.secrets
-      if !needs.isEmpty {
-        HStack(alignment: .firstTextBaseline, spacing: Space.lg) {
+      let values = plan.vars + plan.secrets
+      if !plan.reusedFlows.isEmpty || !values.isEmpty {
+        HStack(alignment: .firstTextBaseline, spacing: Space.md) {
           if !plan.reusedFlows.isEmpty {
             names("Runs first", plan.reusedFlows.map(\.rawValue))
           }
-          if !plan.vars.isEmpty { names("Variables", plan.vars) }
-          if !plan.secrets.isEmpty { names("Secrets", plan.secrets) }
+          if !values.isEmpty { names("Needs", values) }
         }
       }
       VStack(alignment: .leading, spacing: Space.sm) {
@@ -176,6 +180,7 @@ private struct QuestionCard: View {
   let question: AuthoringViewState.Question
   let isBusy: Bool
   let allowOnce: () -> Void
+  let dontAllow: () -> Void
 
   var body: some View {
     if question.confirms.isEmpty {
@@ -198,21 +203,38 @@ private struct QuestionCard: View {
         Button("Allow Once", systemImage: "checkmark.shield", action: allowOnce)
           .buttonStyle(.crampet(.primary))
           .disabled(isBusy)
+        Button("Don't Allow", action: dontAllow)
+          .buttonStyle(.crampet(.secondary))
+          .disabled(isBusy)
+          .help("Tell the Operator no; it finds another way or asks again")
       }
     }
   }
 }
 
-/// The walk to approve: what the Operator says it did, the steps it marked, the checks it
-/// proposes.
+/// The walk to approve: the steps the Operator marked and the checks it proposes. What it said
+/// it did is its turn's last line, just above.
 private struct WalkReviewCard: View {
   let recording: AuthoringViewState.Recording
 
   var body: some View {
     ReviewCard(Text("Review the walk"), systemImage: "film") {
-      Text(recording.summary).textSelection(.enabled)
-      list("Steps marked", recording.steps, symbol: "checkmark.circle.fill", color: .pass)
-      list("Proposed checks", recording.assertions, symbol: "eye", color: .glacier)
+      VStack(alignment: .leading, spacing: Space.xs) {
+        ForEach(Array(recording.steps.enumerated()), id: \.offset) { index, step in
+          Label {
+            Text("Step \(index + 1) · \(step)")
+          } icon: {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.pass)
+          }
+        }
+        ForEach(Array(recording.assertions.enumerated()), id: \.offset) { _, check in
+          Label {
+            Text("Check · \(check)")
+          } icon: {
+            Image(systemName: "eye").foregroundStyle(.glacier)
+          }
+        }
+      }
       Text(
         """
         Approving writes the flow from this walk. Sending it back walks again from a clean \
@@ -221,23 +243,6 @@ private struct WalkReviewCard: View {
       )
       .font(.callout)
       .foregroundStyle(.inkSubtle)
-    }
-  }
-
-  @ViewBuilder private func list(
-    _ title: LocalizedStringKey, _ items: [String], symbol: String, color: Color
-  ) -> some View {
-    if !items.isEmpty {
-      VStack(alignment: .leading, spacing: Space.xs) {
-        SectionLabel(title)
-        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-          Label {
-            Text(item)
-          } icon: {
-            Image(systemName: symbol).foregroundStyle(color)
-          }
-        }
-      }
     }
   }
 }
