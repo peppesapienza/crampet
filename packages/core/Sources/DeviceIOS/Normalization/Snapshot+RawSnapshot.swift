@@ -43,7 +43,12 @@ extension ElementNode {
     if raw.hasFocus { traits.insert(.focused) }
     if [.list, .scrollView, .webView].contains(role) { traits.insert(.scrollable) }
     // UIKit and SwiftUI name the bar's back button `BackButton`; its Cancel and Done have other ids.
-    if role == .button, enclosing?.role == .navigationBar, raw.identifier == "BackButton" {
+    // It always has a label (the previous title, or "Back"). After a pop, iOS 27 leaves one without
+    // a label in the root screen's bar for about a second, animations off too (measured
+    // 2026-11-14): not a way back.
+    if role == .button, enclosing?.role == .navigationBar, raw.identifier == "BackButton",
+      raw.label.nonEmpty != nil
+    {
       traits.insert(.goesBack)
     }
 
