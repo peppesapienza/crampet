@@ -245,6 +245,59 @@ struct RunnerTests {
     #expect(device.screen == "signIn")
   }
 
+  @Test func aStepAfterAnActionStartsFromTheSettledScreen() async throws {
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Form, assertVisible: { selector: { label: "Continue" } } }"#)
+    var asked: [Duration: Int] = [:]
+    for reuseWindow in [Duration.zero, .seconds(60)] {
+      let device = FakeDevice(screens: Self.journey, start: "welcome")
+      let session = DeviceSession(
+        appID: "dev.example.app", driver: device, settleTimeout: .milliseconds(100),
+        pollInterval: .milliseconds(10), reuseWindow: reuseWindow)
+      let result = try await runner(device).run(flow, on: session, variables: Self.variables)
+      #expect(result.status == .passed)
+      asked[reuseWindow] = device.snapshots
+    }
+    // s2 finds "Continue" on the screen s1's tap settled on.
+    #expect(asked[.seconds(60)] == asked[.zero].map { $0 - 1 })
+  }
+
+  @Test func aSettledScreenNeverStandsForAnAbsence() async throws {
+    // "Sign in" isn't on the screen the tap settled on, but only a new snapshot can say it's gone.
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Left, assertNotVisible: { selector: { label: "Sign in" } } }"#)
+    var asked: [Duration: Int] = [:]
+    for reuseWindow in [Duration.zero, .seconds(60)] {
+      let device = FakeDevice(screens: Self.journey, start: "welcome")
+      let session = DeviceSession(
+        appID: "dev.example.app", driver: device, settleTimeout: .milliseconds(100),
+        pollInterval: .milliseconds(10), reuseWindow: reuseWindow)
+      let result = try await runner(device).run(flow, on: session, variables: Self.variables)
+      #expect(result.status == .passed)
+      asked[reuseWindow] = device.snapshots
+    }
+    #expect(asked[.seconds(60)] == asked[.zero])
+  }
+
+  @Test func aRefusedTapOnAReusedScreenIsFoundAgainOnANewOne() async throws {
+    var screens = Self.journey
+    screens["signIn"]?[2].refusesOnce = true
+    let device = FakeDevice(screens: screens, start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Submit, tapOn: { selector: { label: "Continue" } } }"#)
+    let session = DeviceSession(
+      appID: "dev.example.app", driver: device, settleTimeout: .milliseconds(100),
+      pollInterval: .milliseconds(10), reuseWindow: .seconds(60))
+    let result = try await runner(device).run(flow, on: session, variables: Self.variables)
+
+    #expect(result.status == .passed)
+    #expect(device.log.suffix(2).map { $0.prefix(6) } == ["refuse", "tap ty"])
+    #expect(device.screen == "home")
+  }
+
   @Test func anUnknownPromptFailsTheWaitingStep() async throws {
     let paste = DeviceAlert(
       title: "“App” would like to paste", message: nil, buttons: ["Don’t Allow", "Allow"])

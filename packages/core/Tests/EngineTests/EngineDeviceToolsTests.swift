@@ -121,8 +121,11 @@ final class ForegroundDriver: ScreenOnlyDriver {
 
   func appState(of appID: String) async throws -> AppState { .foreground }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
-    try await scripted.snapshot(of: appID, generation: generation)
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
+    try await scripted.snapshot(
+      of: appID, generation: generation, includingSystemSurfaces: includingSystemSurfaces)
   }
 
   func act(

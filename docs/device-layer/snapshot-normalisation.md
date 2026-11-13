@@ -79,7 +79,7 @@ sequenceDiagram
     R->>SR: handle(.snapshot) closure, snapshot(payload)
     SR->>X: XCUIApplication.foreground(appId).snapshot()
     X-->>SR: XCUIElementSnapshot tree
-    SR->>X: springboard.alerts[i].snapshot()<br/>(only if includeSystemSurfaces, the default)
+    SR->>X: springboard.alerts[i].snapshot()<br/>(only if includeSystemSurfaces: not on a settle's first poll)
     X-->>SR: system alerts
     SR->>SR: RawSnapshot.Node.init(snapshot, maxDepth:) recursive
     SR-->>R: RawSnapshot (app, system, screen, orientation, durationMs)

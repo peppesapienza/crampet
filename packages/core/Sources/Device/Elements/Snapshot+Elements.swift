@@ -81,7 +81,12 @@ extension Snapshot {
   /// moves the whole layout without the app doing anything (#149).
   public func sameContent(as other: Snapshot, ignoringLayout: Bool = false) -> Bool {
     root.sameContent(as: other.root, ignoringLayout: ignoringLayout)
-      && system.count == other.system.count
+      && sameSystemSurfaces(as: other, ignoringLayout: ignoringLayout)
+  }
+
+  /// `sameContent` for the system surfaces alone, for comparing with a snapshot taken without them.
+  func sameSystemSurfaces(as other: Snapshot, ignoringLayout: Bool = false) -> Bool {
+    system.count == other.system.count
       && zip(system, other.system).allSatisfy {
         $0.sameContent(as: $1, ignoringLayout: ignoringLayout)
       }

@@ -30,23 +30,38 @@ package final class ScriptedDriver: ScreenOnlyDriver {
   private struct State {
     var screen = 0
     var actions: [String] = []
+    var snapshots: [Bool] = []
   }
 
   private let screens: [[Element]]
   private let system: [Element]
+  private let systemFromScreen: Int
   private let state = Mutex(State())
 
-  package init(screens: [[Element]], system: [Element] = []) {
+  /// `system` shows over every screen from `systemFromScreen` on.
+  package init(screens: [[Element]], system: [Element] = [], systemFromScreen: Int = 0) {
     self.screens = screens
     self.system = system
+    self.systemFromScreen = systemFromScreen
   }
 
   /// Each action as `<action> <query> expected <frame>`, in order.
   package var actions: [String] { state.withLock { $0.actions } }
+  /// Whether each snapshot was asked with its system surfaces, in order.
+  package var snapshots: [Bool] { state.withLock { $0.snapshots } }
 
-  package func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
-    let screen = state.withLock { min($0.screen, screens.count - 1) }
-    return Snapshot(stacking: screens[screen], system: system, generation: generation)
+  package func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool)
+    async throws
+    -> Snapshot
+  {
+    let screen = state.withLock { state in
+      state.snapshots.append(includingSystemSurfaces)
+      return min(state.screen, screens.count - 1)
+    }
+    return Snapshot(
+      stacking: screens[screen],
+      system: includingSystemSurfaces && screen >= systemFromScreen ? system : [],
+      generation: generation)
   }
 
   package func act(

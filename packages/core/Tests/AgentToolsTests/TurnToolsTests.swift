@@ -218,7 +218,9 @@ private final class SignInDriver: ScreenOnlyDriver {
   }
   private let state = Mutex(State())
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
     let (typed, signedIn) = state.withLock { ($0.typed, $0.signedIn) }
     func field(_ ref: Int, _ role: Role, _ id: String, _ label: String, y: Double) -> ElementNode {
       ElementNode(

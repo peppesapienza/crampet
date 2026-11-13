@@ -117,7 +117,9 @@ private final class MirroringDriver: ScreenOnlyDriver {
 
   func stop() { state.withLock { $0.stopped = true } }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
     try await Task.sleep(for: .seconds(3600))
     throw CancellationError()
   }

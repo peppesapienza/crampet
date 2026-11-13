@@ -10,10 +10,20 @@ extension FlowExecution {
   /// prompt covers, answering known interruptions meanwhile (D15). A prompt's elements still show in
   /// the app's tree, so one covering the target counts as the target not being there yet. A fallback
   /// match is recorded as drift. Returns the element and the screen it was found on.
+  ///
+  /// `reusingLatest` looks first at the screen the session committed a moment ago (the last
+  /// action's settled one), which saves a snapshot per step. Only a match on it counts, and
+  /// `reused` says so: the element may have gone since, so the driver may refuse an action on it.
+  /// Anything else is looked for on new snapshots.
   func find(
     _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool = false,
-    timeout: Duration, warnings: inout [StepResult.Warning]
-  ) async throws -> (node: ElementNode, snapshot: Snapshot) {
+    reusingLatest: Bool = true, timeout: Duration, warnings: inout [StepResult.Warning]
+  ) async throws -> (node: ElementNode, snapshot: Snapshot, reused: Bool) {
+    if reusingLatest, let recent = try await session.latestIfRecent() {
+      let (node, _) = try locate(
+        target, matcher, onScreen: onScreen, in: recent, warnings: &warnings)
+      if let node { return (node, recent, true) }
+    }
     let deadline = clock.now + timeout
     var interruptions = 0
     while true {
@@ -24,7 +34,7 @@ extension FlowExecution {
       }
       let (node, shown) = try locate(
         target, matcher, onScreen: onScreen, in: report.snapshot, warnings: &warnings)
-      if let node { return (node, report.snapshot) }
+      if let node { return (node, report.snapshot, false) }
       if report.snapshot.showsPrompt, interruptions < Self.maxInterruptions {
         interruptions += 1
         try await answerInterruption(warnings: &warnings)
@@ -36,7 +46,8 @@ extension FlowExecution {
 
   /// Finds `target` and does `action` on it within `timeout`, and returns whether the screen changed.
   /// - When the driver refuses (the element moved, went or is covered since it was found), it finds
-  ///   the element again and retries.
+  ///   the element again on a new snapshot and retries; past the timeout too when the element came
+  ///   from a reused snapshot, whose age is no fault of the app's.
   /// - When a known interruption showed up during the action, it answers it (D15). If the screen is
   ///   then as it was before, the prompt swallowed the action, so it's done again; an action that
   ///   changed anything is never repeated.
@@ -46,13 +57,18 @@ extension FlowExecution {
     _ action: (ElementRef) async throws -> DeviceSession.ActionReport
   ) async throws -> Bool {
     let deadline = clock.now + timeout
+    var wasRefused = false
     while true {
-      let (node, before) = try await find(
-        target, matcher, timeout: max(deadline - clock.now, .zero), warnings: &warnings)
+      let (node, before, reused) = try await find(
+        target, matcher, reusingLatest: !wasRefused, timeout: max(deadline - clock.now, .zero),
+        warnings: &warnings)
       let report: DeviceSession.ActionReport
       do {
         report = try await action(node.ref)
-      } catch let error as CrampetError where error.code.isRefusal && clock.now < deadline {
+      } catch let error as CrampetError
+        where error.code.isRefusal && (reused || clock.now < deadline)
+      {
+        wasRefused = true
         continue
       }
       guard report.snapshot.showsPrompt, let after = try await answerIfKnown(warnings: &warnings)

@@ -42,7 +42,9 @@ final class NavigationDriver: ScreenOnlyDriver {
   var calls: [String] { state.withLock { $0.calls } }
   var swipes: [(start: Point, end: Point)] { state.withLock { $0.swipes } }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
     let screen = state.withLock { state in
       defer { if advancesOnSnapshot { state.screen += 1 } }
       return min(state.screen, screens.count - 1)

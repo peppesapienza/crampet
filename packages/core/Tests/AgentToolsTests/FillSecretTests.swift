@@ -46,7 +46,9 @@ struct FillSecretTests {
     var screenshotsTaken: Int { captures.withLock { $0.count } }
     var fieldInPictures: [String?] { captures.withLock { $0 } }
 
-    func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+    func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+      -> Snapshot
+    {
       if gone.withLock({ $0 }) {
         throw CrampetError(code: .appNotRunning, message: "The app isn't running")
       }

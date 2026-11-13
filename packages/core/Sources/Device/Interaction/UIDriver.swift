@@ -19,8 +19,10 @@ public protocol UIDriver: Sendable {
   func activate(_ appID: String) async throws -> AppState
 
   /// The app's screen, normalised. Its refs are only unique within the snapshot; `DeviceSession`
-  /// renumbers them for the session.
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot
+  /// renumbers them for the session. Without `includingSystemSurfaces` the driver doesn't look for
+  /// them (20–50 ms of a snapshot on iOS) and `system` is empty, whatever shows.
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
 
   /// Re-resolves `target` by identity *now* and acts on it. Throws `TARGET_NOT_FOUND`,
   /// `TARGET_AMBIGUOUS`, `TARGET_MOVED` or `TARGET_NOT_HITTABLE` rather than guess, `NOT_FOCUSED`
@@ -56,6 +58,11 @@ public protocol UIDriver: Sendable {
 }
 
 extension UIDriver {
+  /// The app's screen with its system surfaces.
+  public func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+    try await snapshot(of: appID, generation: generation, includingSystemSurfaces: true)
+  }
+
   public func screenFrame(scale: Double) async throws -> DeviceFrame {
     throw CrampetError(code: .unsupported, message: "This driver can't mirror the screen")
   }
