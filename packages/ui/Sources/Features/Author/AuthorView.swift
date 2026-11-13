@@ -19,6 +19,8 @@ struct AuthorView: View {
       } else {
         AuthoringSessionView(
           authoring: authoring,
+          // The card's buttons are synchronous, and showing or running the flow goes on after
+          // they return.
           showFlow: { Task { await model.showAuthoredFlow() } },
           runFlow: { flowID in Task { await model.startRun(flows: [flowID]) } },
           startAnother: { intent in
@@ -188,7 +190,12 @@ struct AuthoringSessionView: View {
     AuthorCard(
       state: state, planEdit: $planEdit, isBusy: authoring.isReplying,
       allowOnce: { send(.answer("Yes, go ahead.", confirming: true)) },
-      dontAllow: { send(.answer("No, don't do that.", confirming: false)) },
+      dontAllow: {
+        // What the person typed is the reason, so the Operator can find another way.
+        let words = reply.trimmed
+        send(.answer(words.isEmpty ? "No, don't do that." : "No. \(words)", confirming: false))
+        reply = ""
+      },
       showFlow: showFlow, runFlow: runFlow)
   }
 
@@ -247,7 +254,7 @@ private struct AuthoringHeader: View {
 extension [AuthoringViewState.FeedItem] {
   /// The Operator walks in turns, with the person's answers between them: each turn's number, by
   /// its item's id.
-  fileprivate var operatorTurns: [Int: Int] {
+  var operatorTurns: [Int: Int] {
     var numbers: [Int: Int] = [:]
     for item in self {
       if case .turn(let turn) = item.kind, turn.role == "operator" {

@@ -206,7 +206,7 @@ private struct QuestionCard: View {
         Button("Don't Allow", action: dontAllow)
           .buttonStyle(.crampet(.secondary))
           .disabled(isBusy)
-          .help("Tell the Operator no; it finds another way or asks again")
+          .help("Tell the Operator no, with what you typed as the reason")
       }
     }
   }
@@ -219,6 +219,9 @@ private struct WalkReviewCard: View {
 
   var body: some View {
     ReviewCard(Text("Review the walk"), systemImage: "film") {
+      if recording.steps.isEmpty && recording.assertions.isEmpty {
+        Text("The Operator marked no steps and proposed no checks.").foregroundStyle(.inkMuted)
+      }
       VStack(alignment: .leading, spacing: Space.xs) {
         ForEach(Array(recording.steps.enumerated()), id: \.offset) { index, step in
           Label {
