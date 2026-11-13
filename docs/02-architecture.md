@@ -332,8 +332,8 @@ A session's folder is `projects/<projectId>/sessions/<sessionId>/` under the sto
 - **Redaction (D43, boundary 7).** The log is opened with the session's secret values and redacts every event before
   encoding it, so `${secrets.NAME}` is all that reaches the file; each event decides which of its strings are free
   text. The driver's output, `artifacts/driver.log`, is redacted with the same values line by line as it's written:
-  XCTest logs every text it types (`Type '…' into Application`), and
-  CI uploads the session's folder (#128).
+  XCTest logs every text it types (`Type '…' into Application`), cutting one longer than 18 characters to its first
+  18 and `...`, which is redacted too (#242), and CI uploads the session's folder (#128).
 - **Owner lock.** `session.lock` sits beside the log. The session's writer holds an exclusive `flock` on it (opened
   `O_CLOEXEC`, taken before the log is opened, released after the terminal event and the index are written), and the
   kernel drops it if the process dies. A reader probes with a shared, non-blocking one: refused means the writer is

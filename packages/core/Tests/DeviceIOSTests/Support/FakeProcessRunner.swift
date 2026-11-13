@@ -17,6 +17,7 @@ final class FakeProcessRunner: ProcessRunning {
   typealias Starter = @Sendable (ProcessCommand, URL?) throws -> any RunningProcess
 
   private let recorded = Mutex<[ProcessCommand]>([])
+  private let recordedRedactions = Mutex<[SecretRedaction]>([])
   private let responder: Responder
   private let starter: Starter?
 
@@ -31,6 +32,8 @@ final class FakeProcessRunner: ProcessRunning {
   }
 
   var commands: [ProcessCommand] { recorded.withLock { $0 } }
+  /// What each `start` was asked to redact from its output.
+  var redactions: [SecretRedaction] { recordedRedactions.withLock { $0 } }
 
   /// Arguments after `xcrun`, e.g. `["simctl", "boot", "…"]`.
   var xcrunArguments: [[String]] { commands.map(\.arguments) }
@@ -51,6 +54,7 @@ final class FakeProcessRunner: ProcessRunning {
     -> any RunningProcess
   {
     recorded.withLock { $0.append(command) }
+    recordedRedactions.withLock { $0.append(redaction) }
     guard let starter else { throw CrampetError(code: .unsupported, message: "no starter") }
     return try starter(command, output)
   }
