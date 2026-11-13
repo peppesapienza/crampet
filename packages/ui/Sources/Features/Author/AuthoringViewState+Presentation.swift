@@ -49,15 +49,11 @@ extension AuthoringViewState {
 
   /// Where the plan is before it's approved, in the checklist's place: `Drafting…`.
   var planStatus: Text? {
-    guard !isPlanApproved, !isOver else { return nil }
-    switch phase {
-    case nil, .planning:
-      return plan == nil ? Text("Drafting…") : Text("Revising…")
-    case .awaitingPlanReview:
-      guard let plan else { return nil }
-      return Text("^[\(plan.intents.count) step](inflect: true) · waiting for your review")
-    default:
-      return nil
+    switch planProgress {
+    case nil: nil
+    case .drafting: Text("Drafting…")
+    case .revising: Text("Revising…")
+    case .inReview(let steps): Text("^[\(steps) step](inflect: true) · waiting for your review")
     }
   }
 
@@ -264,7 +260,6 @@ extension String {
 
   /// A log line's lead, before its first `: `, and whether there's more after it.
   var lead: (title: String, isCut: Bool) {
-    let firstLine = split(whereSeparator: \.isNewline).first.map(String.init) ?? self
     if let range = firstLine.range(of: ": ") {
       return (String(firstLine[..<range.lowerBound]), true)
     }
@@ -273,9 +268,14 @@ extension String {
 
   /// The first line, cut to 60 characters, for quoting in a one-line note.
   var excerpt: String {
-    let line = trimmed.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+    let text = trimmed
+    let line = text.firstLine
     if line.count > 60 { return String(line.prefix(59)) + "…" }
-    return line == trimmed ? line : line + "…"
+    return line == text ? line : line + "…"
+  }
+
+  private var firstLine: String {
+    split(whereSeparator: \.isNewline).first.map(String.init) ?? self
   }
 
   /// `sonnet-5-5` from `claude-sonnet-5-5`: every agent is Claude, so the family says it.
