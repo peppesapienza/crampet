@@ -103,6 +103,19 @@ struct AuthoringFeedTests {
     #expect(roles == ["operator", "synthesiser"])
   }
 
+  @Test func onlyTheOperatorsTurnsAreNumbered() {
+    let feed = state([
+      .agentStarted(role: "operator", model: "m"),
+      .agentSaid(role: "operator", text: "One"),
+      .agentStarted(role: "synthesiser", model: "m"),
+      .agentSaid(role: "synthesiser", text: "Two"),
+      .agentStarted(role: "operator", model: "m"),
+      .agentSaid(role: "operator", text: "Three"),
+    ]).feed
+    let turns = feed.operatorTurns
+    #expect(feed.compactMap { turns[$0.id] } == [1, 2])
+  }
+
   @Test func aDividerWithNothingUnderItGivesWayAndAnEndShowsNone() {
     let state = state([
       .authoringStateChanged(state: .preparing, error: nil),

@@ -61,6 +61,14 @@ struct AuthoringViewStateTests {
     #expect(!state.isPlanApproved)
   }
 
+  @Test func thePlansProgressLeadsUpToItsApproval() {
+    #expect(AuthoringViewState().planProgress == .drafting)
+    #expect(state(through: .planning).planProgress == .drafting)
+    #expect(state(through: .awaitingPlanReview).planProgress == .inReview(steps: 1))
+    #expect(state(through: .planning, occurrence: 2).planProgress == .revising)
+    #expect(state(through: .exploring).planProgress == nil)
+  }
+
   @Test func aRevisedPlanReplacesTheFirst() {
     let state = state(through: .awaitingPlanReview, occurrence: 2)
     #expect(state.plan?.intents == ["Tap Continue"])
