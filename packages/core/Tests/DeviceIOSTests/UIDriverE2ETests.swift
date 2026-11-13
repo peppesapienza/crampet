@@ -177,6 +177,49 @@ extension E2E {
       }
     }
 
+    /// An index among identical matches: the driver counts and locates the target in the app's
+    /// snapshot but taps through `XCUIElementQuery.element(boundBy:)`, so index N must be the
+    /// element the host's snapshot numbers N (`Snapshot.query(for:)`).
+    @Test(.timeLimit(.minutes(30)))
+    func tapByIndexAmongIdenticalMatches() async throws {
+      try await withFixture(arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]) {
+        driver in
+        let snapshot = try await driver.snapshot(of: E2E.appID, generation: 1)
+        let buttons = snapshot.root.preOrder.filter {
+          $0.nativeType == "button" && $0.label == "Pick"
+        }
+        try #require(buttons.count == 2, "The fixture's Home screen has two \"Pick\" buttons")
+        // The host numbers them in tree order, which is also top to bottom here.
+        #expect(buttons[0].frame.y < buttons[1].frame.y)
+        let queries = try buttons.map { try #require(snapshot.query(for: $0)) }
+        let pick = Query(nativeType: "button", label: "Pick")!
+        #expect(queries == [pick.index(0), pick.index(1)])
+
+        let ambiguous = await #expect(throws: CrampetError.self) {
+          try await driver.act(.tap, on: .element(pick, expectedFrame: nil))
+        }
+        #expect(ambiguous?.code == .targetAmbiguous)
+
+        // Each index lands on its own button, whichever was tapped before it.
+        for (index, expected) in [(1, "second"), (0, "first"), (1, "second")] {
+          let outcome = try await driver.act(
+            .tap, on: .element(queries[index], expectedFrame: nil))
+          #expect(outcome.matches == 2)
+          let shown = try await poll(within: .seconds(5)) {
+            let picked = try await driver.snapshot(of: E2E.appID, generation: 2)
+              .node(identifier: "home.picked")
+            return picked?.label == expected ? expected : nil
+          }
+          #expect(shown == expected, "Index \(index) should have picked \"\(expected)\"")
+        }
+
+        let outOfRange = await #expect(throws: CrampetError.self) {
+          try await driver.act(.tap, on: .element(pick.index(2), expectedFrame: nil))
+        }
+        #expect(outOfRange?.code == .targetNotFound)
+      }
+    }
+
     /// A row whose centre is under the tab bar (#126, D63): the tap scrolls it clear and opens it,
     /// rather than landing on the "Pay" tab over it, which would scroll the list back to the top.
     @Test(.timeLimit(.minutes(30)))

@@ -65,8 +65,20 @@ struct ActionPerformer {
     var scrolls = 0
 
     while true {
-      if let (element, matches) = try elements.single(at: query.index, for: query) {
-        let frame = element.frame
+      // One snapshot per attempt answers what took a query each (15–60 ms a round trip, measured):
+      // the matches, the target's frame, the screen's, the bars and what covers the target.
+      let root = try? app.snapshot()
+      let found: (frame: CGRect, matches: Int)? =
+        if let root {
+          try spec.single(in: root, for: query)
+        } else {
+          try elements.single(at: query.index, for: query).map {
+            (frame: $0.element.frame, matches: $0.matches)
+          }
+        }
+      if let (frame, matches) = found {
+        // Not resolved until used: XCTest finds it again for `isHittable` and for the input.
+        let element = elements.element(boundBy: query.index ?? 0)
         // Only the host's snapshot can have moved it: after our own scroll it's meant to.
         if scrolls == 0, let expectedFrame,
           frame.center.distance(to: expectedFrame.cgCenter) > payload.maxFrameDrift
@@ -77,14 +89,15 @@ struct ActionPerformer {
             hint: "Take a new snapshot")
         }
         // XCTest's `isHittable` misses some overlays (a sibling view drawn on top), so our own
-        // check runs before every input, whichever path performs it.
+        // check runs before every input, whichever path performs it. A snapshot can't answer
+        // `isHittable` itself: it has no hit point.
         let hittable = element.isHittable
         let cover: DriverError? =
           if !hittable, !payload.allowCoordinateFallback {
             DriverError(
               code: .targetNotHittable, message: "Element is not hittable",
               hint: "Allow the coordinate fallback, or retry after the UI settles")
-          } else if let occluder = app.occluder(of: frame) {
+          } else if let occluder = occluder(of: frame, in: root) {
             DriverError(
               code: .targetNotHittable, message: "Element is covered by \(occluder)",
               hint: "An overlay or system sheet may be showing; retry after it's gone")
@@ -97,7 +110,7 @@ struct ActionPerformer {
             method: hittable ? .element : .coordinateAtResolvedFrame)
         }
         lastError = cover
-        if scrolls < 4, try app.scrollClear(frame, spec: spec) {
+        if scrolls < 4, let root, try app.scrollClear(frame, spec: spec, root: root) {
           scrolls += 1
           continue
         }
@@ -105,6 +118,16 @@ struct ActionPerformer {
       if clock.now >= deadline { throw lastError }
       try? await Task.sleep(for: .milliseconds(100))
     }
+  }
+
+  /// What covers the element at `frame`, `nil` when nothing does: something in the app
+  /// (`XCUIElementSnapshot.cover(of:)`) or a system alert, or nothing when the app can't be read.
+  /// SpringBoard is another process, so its alerts take their own query, made only once the app
+  /// itself looks clear.
+  private func occluder(of frame: CGRect, in root: (any XCUIElementSnapshot)?) -> String? {
+    guard let root else { return "an unreadable snapshot" }
+    if let cover = root.cover(of: frame) { return cover }
+    return SnapshotReader.springboard.alerts.firstMatch.exists ? "a system alert" : nil
   }
 
   /// Scrolls the container that holds (or most likely holds) the target until `query` resolves
@@ -332,25 +355,51 @@ private struct XCUIQuerySpec {
     let elements = root.descendants(matching: type)
     return predicate.map(elements.matching) ?? elements
   }
+
+  /// The frame of the one element `elements(in:)` resolves to for `query`, read from the app's
+  /// snapshot instead: same refusals as `XCUIElementQuery.single`, without its round trips. The
+  /// input still goes through the query, so both must pick the same element: the same predicate
+  /// runs on each descendant, in tree order (the order XCTest binds indexes in, as the host's
+  /// `Snapshot.query(for:)` assumes too).
+  @MainActor
+  func single(in root: any XCUIElementSnapshot, for query: ElementQuery) throws(DriverError)
+    -> (frame: CGRect, matches: Int)?
+  {
+    let frames = root.descendants.filter(matches).map(\.frame)
+    return try query.position(among: frames.count).map { (frames[$0], frames.count) }
+  }
+
+  /// `predicate` reads `identifier`, `label`, `title` and `elementType`, all `XCUIElementAttributes`
+  /// that XCTest's own queries read off a snapshot the same way.
+  @MainActor
+  private func matches(_ snapshot: any XCUIElementSnapshot) -> Bool {
+    (type == .any || snapshot.elementType == type) && predicate?.evaluate(with: snapshot) != false
+  }
+}
+
+extension ElementQuery {
+  /// Which of `matches` elements the query identifies (`index` picks among several); `nil` when
+  /// there's none (or `index` is out of range). Several matches without an index are
+  /// `TARGET_AMBIGUOUS`: the driver never guesses.
+  fileprivate func position(among matches: Int) throws(DriverError) -> Int? {
+    if matches > 1, index == nil {
+      throw DriverError(
+        code: .targetAmbiguous, message: "\(matches) elements match \(self)",
+        hint: "Add an index or a more specific attribute")
+    }
+    let index = index ?? 0
+    return (0..<matches).contains(index) ? index : nil
+  }
 }
 
 @MainActor
 extension XCUIElementQuery {
-  /// The one element these matches identify (`index` picks among several), with the match
-  /// count; `nil` when there's none (or `index` is out of range). Several matches without an
-  /// index are `TARGET_AMBIGUOUS`: the driver never guesses.
+  /// The one element these matches identify, with the match count (`ElementQuery.position`).
   fileprivate func single(at index: Int?, for query: ElementQuery) throws(DriverError)
     -> (element: XCUIElement, matches: Int)?
   {
     let matches = count
-    if matches > 1, index == nil {
-      throw DriverError(
-        code: .targetAmbiguous, message: "\(matches) elements match \(query)",
-        hint: "Add an index or a more specific attribute")
-    }
-    let index = index ?? 0
-    guard index < matches else { return nil }
-    return (element(boundBy: index), matches)
+    return try query.position(among: matches).map { (element(boundBy: $0), matches) }
   }
 }
 
@@ -391,10 +440,12 @@ extension XCUIApplication {
   /// Drags the scroll view holding the element at `frame` just far enough to bring it between
   /// the bars at the screen's top and bottom edges (navigation bar, tab bar, toolbar), when its
   /// centre is under one of them or off screen; returns whether it dragged. The drag holds at its
-  /// end, so the content doesn't coast on (D63).
-  fileprivate func scrollClear(_ frame: CGRect, spec: XCUIQuerySpec) throws(DriverError) -> Bool {
+  /// end, so the content doesn't coast on (D63). `root` is the app's snapshot `frame` was read from.
+  fileprivate func scrollClear(
+    _ frame: CGRect, spec: XCUIQuerySpec, root: any XCUIElementSnapshot
+  ) throws(DriverError) -> Bool {
     let margin: CGFloat = 8
-    guard let clear = clearBand(for: frame), !(clear.minY...clear.maxY).contains(frame.midY),
+    guard let clear = root.clearBand(for: frame), !(clear.minY...clear.maxY).contains(frame.midY),
       let container = scrollContainer(for: spec)
     else { return false }
     // Positive: the content moves up.
@@ -418,44 +469,6 @@ extension XCUIApplication {
         thenHoldForDuration: 0.3)
     }
     return true
-  }
-
-  /// The part of the screen between the bars at its top and bottom edges; `nil` when the target
-  /// at `target` is in one of them (a tab's button), or the screen can't be read.
-  private func clearBand(for target: CGRect) -> CGRect? {
-    let screen = frame
-    guard let root = try? snapshot() else { return nil }
-    let bars = root.bars(on: screen)
-    guard !bars.contains(where: { $0.holds(target) }) else { return nil }
-    let top = bars.map(\.frame).filter { $0.midY < screen.midY }.map(\.maxY).max() ?? screen.minY
-    let bottom =
-      bars.map(\.frame).filter { $0.midY >= screen.midY }.map(\.minY).min() ?? screen.maxY
-    return CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
-  }
-
-  /// `nil` when nothing but the element (and its content) is at its centre; otherwise what is: a
-  /// toast, sheet, tab bar or system alert over it, or nothing when the snapshot doesn't show it (a
-  /// system sheet such as "Save Password?" can hide the whole app). No input may land on something
-  /// else.
-  ///
-  /// The tree can't say which of two overlapping elements is drawn on top (SwiftUI orders it by
-  /// position, not z-order), so any other element there counts as covering the target: a false
-  /// refusal is recoverable, a wrong tap isn't. Its content is what the tree puts under it, not
-  /// what fits in its frame: a tab's icon fits in a list row scrolled under the tab bar (#126).
-  /// One app snapshot per call; SpringBoard is queried only once the app itself looks clear.
-  fileprivate func occluder(of frame: CGRect) -> String? {
-    guard let root = try? snapshot() else { return "an unreadable snapshot" }
-    let solids = root.solidElements(at: frame.center, target: frame)
-    if solids.isEmpty { return "nothing visible (the app may be hidden by a system sheet)" }
-    // A bar takes touches anywhere in its frame, not only on its buttons.
-    let bar = root.bars(on: self.frame).first {
-      $0.frame.contains(frame.center) && !$0.holds(frame)
-    }
-    if let other = bar ?? solids.first(where: { !$0.isTarget })?.element {
-      return
-        "\(other.elementType.wireType) id=\(other.identifier) label=\(other.label) \(Rect(other.frame))"
-    }
-    return SnapshotReader.springboard.alerts.firstMatch.exists ? "a system alert" : nil
   }
 }
 
@@ -491,6 +504,42 @@ extension XCUIElement {
 
 @MainActor
 extension XCUIElementSnapshot {
+  /// Everything under it, in tree order.
+  fileprivate var descendants: [any XCUIElementSnapshot] {
+    children.flatMap { [$0] + $0.descendants }
+  }
+
+  /// On the app's snapshot: `nil` when nothing but the element at `target` (and its content) is at
+  /// its centre; otherwise what is: a toast, sheet or tab bar over it, or nothing when the snapshot
+  /// doesn't show it (a system sheet such as "Save Password?" can hide the whole app). No input may
+  /// land on something else.
+  ///
+  /// The tree can't say which of two overlapping elements is drawn on top (SwiftUI orders it by
+  /// position, not z-order), so any other element there counts as covering the target: a false
+  /// refusal is recoverable, a wrong tap isn't. Its content is what the tree puts under it, not
+  /// what fits in its frame: a tab's icon fits in a list row scrolled under the tab bar (#126).
+  fileprivate func cover(of target: CGRect) -> String? {
+    let solids = solidElements(at: target.center, target: target)
+    if solids.isEmpty { return "nothing visible (the app may be hidden by a system sheet)" }
+    // A bar takes touches anywhere in its frame, not only on its buttons.
+    let bar = bars(on: frame).first { $0.frame.contains(target.center) && !$0.holds(target) }
+    guard let other = bar ?? solids.first(where: { !$0.isTarget })?.element else { return nil }
+    return
+      "\(other.elementType.wireType) id=\(other.identifier) label=\(other.label) \(Rect(other.frame))"
+  }
+
+  /// On the app's snapshot: the part of the screen between the bars at its top and bottom edges;
+  /// `nil` when the element at `target` is in one of them (a tab's button).
+  fileprivate func clearBand(for target: CGRect) -> CGRect? {
+    let screen = frame
+    let bars = bars(on: screen)
+    guard !bars.contains(where: { $0.holds(target) }) else { return nil }
+    let top = bars.map(\.frame).filter { $0.midY < screen.midY }.map(\.maxY).max() ?? screen.minY
+    let bottom =
+      bars.map(\.frame).filter { $0.midY >= screen.midY }.map(\.minY).min() ?? screen.maxY
+    return CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
+  }
+
   /// The elements that would take a touch at `point` (the centre of `target`), in tree order, and
   /// whether each is the target or inside it: the outermost element with the target's frame and
   /// everything under it. Leaves are solid, and so are controls (a tab's button takes a touch
