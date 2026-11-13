@@ -145,7 +145,8 @@ Every selector step waits for its element implicitly; flows never sleep.
   default timeout is `defaults.timeoutMs` in `crampet.yaml` (10 s unless set); a step's `timeoutMs` overrides it.
 - Still missing at the deadline → `TARGET_NOT_FOUND`; still more than one match → `AMBIGUOUS_SELECTOR`.
 - After the action the session settles as the agents' tools do (D9): until the screen changed and two snapshots agree,
-  or 3 s. Then the next step's wait starts.
+  or 3 s. Then the next step's wait starts, on the settled screen when it's under 300 ms old: an element found there
+  needs no new snapshot, while anything else (a miss, an absence) is read off new ones.
 - `assertVisible` waits up to its timeout for the element; `assertNotVisible` and `waitFor { state: absent }` wait for
   it to go. `waitFor` is for waits not followed by an action on the same element (a spinner going away).
 - An `optional` step that times out is skipped, not failed, and reported as skipped.

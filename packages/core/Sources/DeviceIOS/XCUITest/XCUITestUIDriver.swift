@@ -42,8 +42,11 @@ public struct XCUITestUIDriver: UIDriver {
     AppState(try await client.send(.activate, AppPayload(appId: appID)).state)
   }
 
-  public func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
-    try await client.snapshot(of: appID, generation: generation)
+  public func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool)
+    async throws -> Snapshot
+  {
+    try await client.snapshot(
+      of: appID, generation: generation, includingSystemSurfaces: includingSystemSurfaces)
   }
 
   public func act(

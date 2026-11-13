@@ -56,6 +56,8 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
     /// Elements (by label) whose one-off prompt or refusal has happened.
     var spent: Set<String> = []
     var log: [String] = []
+    /// How many snapshots were asked for; the fake's own look at the screen in `act` isn't one.
+    var snapshots = 0
 
     /// Whether the system prompts that can be prevented are (`prepare`).
     var preventsPrompts = false
@@ -92,6 +94,7 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
 
   var log: [String] { state.withLock { $0.log } }
   var screen: String { state.withLock { $0.screen } }
+  var snapshots: Int { state.withLock { $0.snapshots } }
   func value(of identifier: String) -> String? { state.withLock { $0.values[identifier] } }
 
   // MARK: UIDriver
@@ -105,7 +108,16 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
 
   func activate(_ appID: String) async throws -> AppState { .foreground }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
+    state.withLock { $0.snapshots += 1 }
+    return try shown(of: appID, generation: generation, system: includingSystemSurfaces)
+  }
+
+  private func shown(of appID: String, generation: Int, system includesSystem: Bool = true) throws
+    -> Snapshot
+  {
     try state.withLock { state in
       guard state.appState == .foreground else {
         throw CrampetError(code: .appNotRunning, message: "The app isn't running")
@@ -151,14 +163,15 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
         root: ElementNode(
           ref: ElementRef(1), role: .application, nativeType: "application",
           frame: Rect(size: Self.screenSize), children: nodes),
-        system: system ?? [], screen: Self.screenSize, takenAt: .now)
+        system: includesSystem ? system ?? [] : [], screen: Self.screenSize,
+        takenAt: .now)
     }
   }
 
   func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)
     async throws -> ActionOutcome
   {
-    let snapshot = try await self.snapshot(of: appID, generation: 0)
+    let snapshot = try shown(of: appID, generation: 0)
     return try state.withLock { state in
       guard case .element(let query, _) = target else {
         state.log.append("\(action) \(target)")

@@ -152,6 +152,78 @@ struct DeviceSessionTests {
     #expect(error?.code == .unsupported)
   }
 
+  // MARK: Settling
+
+  @Test func settlingSkipsSystemSurfacesOnItsFirstPollOnly() async throws {
+    let alert = Element(.alert, "Alert", label: "Allow notifications?")
+    let driver = ScriptedDriver(screens: [Self.welcome, Self.signIn], system: [alert])
+    let session = DeviceSession(driver)
+    let screen = try await session.observe()
+
+    let report = try await session.tap(screen.root.children[1].ref)
+    #expect(report.changed)
+    // The observe, then the settle: the app's tree alone, and the screen it commits.
+    #expect(driver.snapshots == [true, false, true])
+    #expect(report.snapshot.system.map(\.label) == ["Allow notifications?"])
+    #expect(await session.latest == report.snapshot)
+  }
+
+  @Test func aSystemSurfaceThatCameUpIsConfirmedByAnotherSnapshot() async throws {
+    // The tap brings up a system prompt over an app that stays as it was: the first poll can't
+    // vouch for the prompt, so the second isn't taken as settled.
+    let alert = Element(.alert, "Alert", label: "Allow notifications?")
+    let driver = ScriptedDriver(
+      screens: [Self.welcome, Self.welcome], system: [alert], systemFromScreen: 1)
+    let session = DeviceSession(driver)
+    let screen = try await session.observe()
+    #expect(screen.system.isEmpty)
+
+    let report = try await session.tap(screen.root.children[1].ref)
+    #expect(report.changed)
+    #expect(driver.snapshots == [true, false, true, true])
+    #expect(report.snapshot.system.map(\.label) == ["Allow notifications?"])
+  }
+
+  @Test func aSettleThatTimesOutStillCommitsTheSystemSurfaces() async throws {
+    let alert = Element(.alert, "Alert", label: "Allow notifications?")
+    let driver = ScriptedDriver(screens: [Self.welcome], system: [alert])
+    let session = DeviceSession(driver, settleTimeout: .zero)
+    let screen = try await session.observe()
+
+    let report = try await session.tap(screen.root.children[2].ref)
+    #expect(!report.changed)
+    #expect(driver.snapshots.last == true)
+    #expect(report.snapshot.system.count == 1)
+  }
+
+  // MARK: The latest snapshot, while it's recent
+
+  @Test func theLatestSnapshotIsRecentWithinTheReuseWindow() async throws {
+    let driver = ScriptedDriver(screens: [Self.welcome, Self.signIn])
+    let session = DeviceSession(
+      appID: "app", driver: driver, pollInterval: .milliseconds(10),
+      reuseWindow: .milliseconds(300))
+    #expect(try await session.latestIfRecent() == nil, "no screen yet")
+
+    let welcome = try await session.observe()
+    #expect(try await session.latestIfRecent() == welcome)
+    let report = try await session.tap(welcome.root.children[1].ref)
+    #expect(try await session.latestIfRecent() == report.snapshot)
+    let asked = driver.snapshots.count
+
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(try await session.latestIfRecent() == nil)
+    #expect(await session.latest == report.snapshot)
+    #expect(driver.snapshots.count == asked, "it never asks the driver")
+  }
+
+  @Test func aZeroReuseWindowNeverReusesTheLatestSnapshot() async throws {
+    let session = DeviceSession(
+      appID: "app", driver: ScriptedDriver(screens: [Self.welcome]), reuseWindow: .zero)
+    try await session.observe()
+    #expect(try await session.latestIfRecent() == nil)
+  }
+
   @Test func fillReplacesTheText() async throws {
     let driver = ScriptedDriver(screens: [Self.signIn])
     let session = DeviceSession(driver, settleTimeout: .milliseconds(50))
@@ -272,7 +344,9 @@ final class GatedDriver: ScreenOnlyDriver {
     }
   }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
     let id = UUID()
     await withTaskCancellationHandler {
       await withCheckedContinuation { (gate: CheckedContinuation<Void, Never>) in
@@ -287,7 +361,8 @@ final class GatedDriver: ScreenOnlyDriver {
     }
     try Task.checkCancellation()
     state.withLock { $0.generations.append(generation) }
-    return try await scripted.snapshot(of: appID, generation: generation)
+    return try await scripted.snapshot(
+      of: appID, generation: generation, includingSystemSurfaces: includingSystemSurfaces)
   }
 
   func act(_ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration)

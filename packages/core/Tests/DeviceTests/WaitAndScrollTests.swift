@@ -26,12 +26,12 @@ struct WaitAndScrollTests {
     #expect(driver.actions == [#"tap type=Button label="Continue""#])
   }
 
-  @Test func aWaitThatTimesOutReportsTheLastScreenAndBacksOff() async throws {
+  @Test func aWaitThatTimesOutReportsTheLastScreenAndKeepsItsPace() async throws {
     let driver = PagedDriver([Self.spinner], turns: .onSnapshot)
     let session = DeviceSession(appID: "app", driver: driver, pollInterval: .milliseconds(10))
     let clock = ContinuousClock()
     let start = clock.now
-    let report = try await session.waitUntil(timeout: .milliseconds(300)) {
+    let report = try await session.waitUntil(timeout: .milliseconds(400)) {
       $0.has(label: "Continue")
     }
 
@@ -39,8 +39,8 @@ struct WaitAndScrollTests {
     #expect(report.snapshot.has(label: "Loading…"))
     #expect(await session.latest == report.snapshot)
     #expect(clock.now - start < .seconds(1))
-    // 10, 20, 40, 80, 160 ms: six polls at most, where a fixed interval would take thirty.
-    #expect(driver.snapshots <= 7)
+    // Up to forty polls 10 ms apart; doubling the interval (10, 20, … 160 ms) would fit seven.
+    #expect(driver.snapshots > 7)
   }
 
   @Test func aThrowingConditionEndsTheWait() async throws {
@@ -99,6 +99,18 @@ struct WaitAndScrollTests {
     try await session.waitUntilForeground(timeout: .seconds(2))
     #expect(driver.asked == 3)
     #expect(try await session.appState() == .foreground)
+  }
+
+  @Test func aLaunchMakesTheLatestSnapshotOld() async throws {
+    let session = DeviceSession(
+      appID: "app", driver: LaunchingDriver([.foreground]), pollInterval: .milliseconds(5),
+      reuseWindow: .seconds(60))
+    let before = try await session.observe()
+    #expect(try await session.latestIfRecent() == before)
+
+    try await session.waitUntilForeground(timeout: .seconds(2))
+    #expect(try await session.latestIfRecent() == nil)
+    #expect(await session.latest == before, "refs still resolve against it")
   }
 
   @Test func anAppThatStaysInTheBackgroundIsNotRunning() async throws {
@@ -200,7 +212,9 @@ private final class PagedDriver: ScreenOnlyDriver {
   var swipes: [Swipe] { state.withLock { $0.swipes } }
   var actions: [String] { state.withLock { $0.actions } }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
     let page = state.withLock { state in
       defer {
         state.snapshots += 1
@@ -247,7 +261,9 @@ private final class LaunchingDriver: ScreenOnlyDriver {
     }
   }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
     Snapshot(stacking: [], generation: generation)
   }
 

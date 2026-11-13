@@ -205,7 +205,9 @@ private final class FrameDriver: ScreenOnlyDriver {
   var inFlight: Int { state.withLock(\.inFlight) }
   var maxInFlight: Int { state.withLock(\.maxInFlight) }
 
-  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
     throw CrampetError(code: .unsupported, message: "Frames only")
   }
 

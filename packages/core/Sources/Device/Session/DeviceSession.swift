@@ -56,7 +56,6 @@ public actor DeviceSession {
     }
   }
 
-  private static let maxPollInterval: Duration = .seconds(1)
   /// A 300-point drag over this long still flings: on the fixture's list the content coasts about
   /// as far again for ~2 s, and `settle` waits for it to stop. Holding before lifting off doesn't
   /// stop the coasting with XCTest's synthesised touches (measured 2026-10-08).
@@ -67,9 +66,11 @@ public actor DeviceSession {
   private let actionTimeout: Duration
   private let settleTimeout: Duration
   private let pollInterval: Duration
+  private let reuseWindow: Duration
 
   /// The snapshot refs are resolved against.
   public private(set) var latest: Snapshot?
+  private var latestCommittedAt: ContinuousClock.Instant?
   private var generation = 0
   private var refs = SessionRefs()
   /// Whether a call holds the session; calls waiting for it, oldest first.
@@ -79,21 +80,39 @@ public actor DeviceSession {
   /// - Parameters:
   ///   - actionTimeout: How long the driver may wait for an element to be actionable.
   ///   - settleTimeout: How long to wait for the screen to change and settle after an action.
+  ///   - pollInterval: The pause between two snapshots of a wait or a settle. A snapshot takes
+  ///     50–110 ms on iOS, so a shorter pause buys little.
+  ///   - reuseWindow: How long `latestIfRecent` stands in for a new snapshot; zero for never.
   public init(
     appID: String, driver: some UIDriver, actionTimeout: Duration = .seconds(3),
-    settleTimeout: Duration = .seconds(3), pollInterval: Duration = .milliseconds(250)
+    settleTimeout: Duration = .seconds(3), pollInterval: Duration = .milliseconds(100),
+    reuseWindow: Duration = .milliseconds(300)
   ) {
     self.appID = appID
     self.driver = driver
     self.actionTimeout = actionTimeout
     self.settleTimeout = settleTimeout
     self.pollInterval = pollInterval
+    self.reuseWindow = reuseWindow
   }
 
   /// Takes a snapshot and makes it the one refs resolve against.
   @discardableResult
   public func observe() async throws -> Snapshot {
     try await inTurn { try await self.takeAndCommit() }
+  }
+
+  /// `latest` when it was committed within `reuseWindow`: the screen the last action settled on,
+  /// milliseconds ago, saves the step after it a snapshot. What it shows may have gone since, so
+  /// it's only good for finding an element (the driver re-finds it, and refuses when it can't),
+  /// never for telling that something isn't there. `nil` after a launch, until the next snapshot.
+  public func latestIfRecent() async throws -> Snapshot? {
+    try await inTurn {
+      guard let latest = self.latest, let committedAt = self.latestCommittedAt,
+        ContinuousClock.now - committedAt < self.reuseWindow
+      else { return nil }
+      return latest
+    }
   }
 
   /// - Parameter check: Refuses the tap by throwing, given the element `ref` names at the call's
@@ -168,9 +187,9 @@ public actor DeviceSession {
     }
   }
 
-  /// Polls the screen until `condition` holds or `timeout` passes, backing off from `pollInterval`
-  /// to a second and never sleeping past the deadline. The last snapshot becomes `latest` whether or
-  /// not the condition held. A throwing `condition` ends the wait.
+  /// Polls the screen until `condition` holds or `timeout` passes, every `pollInterval` and never
+  /// sleeping past the deadline. The last snapshot becomes `latest` whether or not the condition
+  /// held. A throwing `condition` ends the wait.
   public func waitUntil(
     timeout: Duration, _ condition: @Sendable (Snapshot) throws -> Bool
   ) async throws -> WaitReport {
@@ -195,6 +214,8 @@ public actor DeviceSession {
   /// - Throws: `APP_NOT_RUNNING` when it isn't after `timeout`.
   public func waitUntilForeground(timeout: Duration) async throws {
     try await inTurn {
+      // A launch happens outside the session, and `latest` shows the app from before it.
+      self.latestCommittedAt = nil
       let (state, held) = try await self.poll(timeout: timeout) {
         let state = try await self.driver.appState(of: self.appID)
         return (state, state == .foreground)
@@ -356,41 +377,62 @@ public actor DeviceSession {
 
   /// Polls until the screen differs from `before` (in what it shows alone, `ignoringLayout`) and
   /// two snapshots in a row agree, or until `settleTimeout`; the last snapshot becomes `latest`.
+  ///
+  /// The first poll skips the system surfaces (20–50 ms of a snapshot on iOS): it can't be
+  /// committed, as nothing came before it to agree with. Every later one has them, so `latest`
+  /// always does (prompts are found on it). The second agrees with the first on the app's tree
+  /// alone, which stands only while the system surfaces are as they were in `before`; when they
+  /// changed, a third has to confirm them.
   private func settle(
     after before: Snapshot, outcome: ActionOutcome?, ignoringLayout: Bool = false
   ) async throws -> ActionReport {
     let clock = ContinuousClock()
     let deadline = clock.now + settleTimeout
-    var previous: Snapshot?
+    var previous: (snapshot: Snapshot, isFull: Bool)?
     while true {
+      let isFull = previous != nil || clock.now >= deadline
       // Each poll is numbered against the screen the agent saw; only the one returned is kept.
-      let (snapshot, memory) = try await takeSnapshot()
-      let changed = !snapshot.sameContent(as: before, ignoringLayout: ignoringLayout)
-      let settled = previous.map { snapshot.sameContent(as: $0) } ?? false
-      if (changed && settled) || clock.now >= deadline {
-        try commit(snapshot, memory)
-        return ActionReport(outcome: outcome, changed: changed, snapshot: snapshot, before: before)
+      let (snapshot, memory) = try await takeSnapshot(includingSystemSurfaces: isFull)
+      let timedOut = clock.now >= deadline
+      if isFull {
+        let changed = !snapshot.sameContent(as: before, ignoringLayout: ignoringLayout)
+        let settled =
+          if let previous, previous.isFull {
+            snapshot.sameContent(as: previous.snapshot)
+          } else if let previous {
+            snapshot.root.sameContent(as: previous.snapshot.root)
+              && snapshot.sameSystemSurfaces(as: before)
+          } else {
+            false
+          }
+        if (changed && settled) || timedOut {
+          try commit(snapshot, memory)
+          return ActionReport(
+            outcome: outcome, changed: changed, snapshot: snapshot, before: before)
+        }
       }
-      previous = snapshot
-      try await Task.sleep(for: pollInterval)
+      previous = (snapshot, isFull)
+      // A first poll that ran into the deadline is followed at once by the one to commit.
+      if !timedOut { try await Task.sleep(for: pollInterval) }
     }
   }
 
-  /// Calls `probe` until it says it's done or `timeout` passes, every `pollInterval` at first and
-  /// backing off to a second; never sleeps past the deadline. The first call is right away.
-  /// Returns the last value and whether it was done.
+  /// Calls `probe` until it says it's done or `timeout` passes, every `pollInterval`; never sleeps
+  /// past the deadline. The first call is right away. Returns the last value and whether it was
+  /// done.
+  ///
+  /// The interval doesn't back off: doubling it to a second made a wait end up to a second after
+  /// its condition held (steps ended at 2.2 s and 3.3 s in recorded runs, measured 2026-11-12).
   private func poll<Value>(
     timeout: Duration, _ probe: () async throws -> (Value, done: Bool)
   ) async throws -> (Value, done: Bool) {
     let clock = ContinuousClock()
     let deadline = clock.now + timeout
-    var interval = pollInterval
     while true {
       let (value, done) = try await probe()
       let now = clock.now
       if done || now >= deadline { return (value, done) }
-      try await Task.sleep(for: min(interval, deadline - now))
-      interval = min(interval * 2, Self.maxPollInterval)
+      try await Task.sleep(for: min(pollInterval, deadline - now))
     }
   }
 
@@ -405,14 +447,18 @@ public actor DeviceSession {
     return snapshot
   }
 
-  private func takeSnapshot() async throws -> (Snapshot, SessionRefs.Memory) {
+  private func takeSnapshot(includingSystemSurfaces: Bool = true) async throws
+    -> (Snapshot, SessionRefs.Memory)
+  {
     generation += 1
-    return refs.number(try await driver.snapshot(of: appID, generation: generation))
+    return refs.number(
+      try await driver.snapshot(
+        of: appID, generation: generation, includingSystemSurfaces: includingSystemSurfaces))
   }
 
-  /// Makes `snapshot` the screen refs resolve against. Refuses one older than `latest`: with calls
-  /// taking turns that can't happen, so this is a backstop against handing out refs from a stale
-  /// numbering.
+  /// Makes `snapshot`, taken with its system surfaces, the screen refs resolve against. Refuses one
+  /// older than `latest`: with calls taking turns that can't happen, so this is a backstop against
+  /// handing out refs from a stale numbering.
   private func commit(_ snapshot: Snapshot, _ memory: SessionRefs.Memory) throws {
     if let latest, snapshot.generation < latest.generation {
       throw CrampetError(
@@ -422,6 +468,7 @@ public actor DeviceSession {
       )
     }
     latest = snapshot
+    latestCommittedAt = .now
     refs.commit(memory)
   }
 

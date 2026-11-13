@@ -46,8 +46,13 @@ Design rules:
   driver's `TARGET_MOVED` tolerance) of where it was. Anything else gets a new number, and numbers are never reused.
   So agents can batch actions on untouched elements, while a ref whose element changed or left is stale: an error the
   agent recovers from with the screen it was just given, or `observe`.
-- Waits poll `snapshot` (250 ms initially, doubling up to 1 s, never past the deadline) until the condition holds or the
-  timeout expires. There are no sleeps.
+- Waits poll `snapshot` (every 100 ms, never past the deadline) until the condition holds or the timeout expires.
+  There are no sleeps. The interval doesn't back off: a snapshot takes 50–110 ms, and doubling the interval to 1 s
+  made a wait end up to a second after its condition held.
+- A step that follows an action within 300 ms can find its element on the screen that action settled on
+  (`DeviceSession.latestIfRecent`) instead of a new snapshot. Only a match counts: an absence is always read off a new
+  snapshot, and when the driver refuses the action because the screen moved on, the runner finds the element again on
+  a new one. A launch makes the latest snapshot old at once.
 - `scroll` is a raw swipe through the middle of an area, from 70% to 30% of the way across it: a named container, else
   the largest scroll view on screen (one running the way of the scroll first), else the screen. Nothing is aimed at a
   point from the snapshot. The content coasts on after the swipe (~2 s on the fixture's list), and the session settles
@@ -89,11 +94,15 @@ So every element action goes through these steps:
    The fallback rate is tracked per project; a high rate is a diagnostic signal.
 4. **Refuse rather than guess.** No match, several matches, or a resolved frame far from `expectedFrame` returns
    `TARGET_NOT_FOUND` / `TARGET_AMBIGUOUS` / `TARGET_MOVED`. Then:
-   - the runner re-snapshots and retries within the step's timeout;
+   - the runner re-snapshots and retries within the step's timeout (and once past it, when the element came from the
+     reused settled screen);
    - the agent gets a tool error and calls `observe` again.
 5. **Verify the effect (host).** After an action, `DeviceSession` polls until the screen differs from the one before
    and two snapshots in a row agree (or ~3 s pass), and reports `changed` with the settled screen. The agent's tools
-   return that screen (D9). For flows (M1): if nothing changed, record a `noEffect` warning, visible in results and an
+   return that screen (D9). Polls are 100 ms apart. The first is taken without system surfaces, as it can't be the
+   settled screen; every later one has them, so the settled screen always does. The second agrees with the first on
+   the app's tree alone, which is enough only while the system surfaces are as they were before the action: when they
+   changed, a third snapshot confirms them. For flows (M1): if nothing changed, record a `noEffect` warning, visible in results and an
    input to triage.
    - For input (taps, typing) a change is in what the screen shows: elements and their attributes, and whether a
      keyboard shows. Frames and the keyboard's keys don't count, so a layout that only moves isn't an effect. A
