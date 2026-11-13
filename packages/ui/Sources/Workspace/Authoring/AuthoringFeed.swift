@@ -180,3 +180,17 @@ private struct FeedBuilder {
     items.append(.init(id: current.id, kind: .turn(current.value)))
   }
 }
+
+extension [AuthoringViewState.FeedItem] {
+  /// The Operator walks in turns, with the person's answers between them: each turn's number, by
+  /// its item's id.
+  public var operatorTurns: [Int: Int] {
+    var numbers: [Int: Int] = [:]
+    for item in self {
+      if case .turn(let turn) = item.kind, turn.role == "operator" {
+        numbers[item.id] = numbers.count + 1
+      }
+    }
+    return numbers
+  }
+}

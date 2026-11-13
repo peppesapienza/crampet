@@ -113,6 +113,22 @@ public struct AuthoringViewState: Equatable, Sendable {
 
   public var isOver: Bool { phase?.isTerminal ?? false }
 
+  /// Where the plan is before it's approved.
+  public enum PlanProgress: Equatable, Sendable {
+    case drafting, revising
+    case inReview(steps: Int)
+  }
+
+  /// The plan's progress until it's approved; nil once it is, or the session ended.
+  public var planProgress: PlanProgress? {
+    guard !isPlanApproved, !isOver else { return nil }
+    switch phase {
+    case nil, .planning: return plan == nil ? .drafting : .revising
+    case .awaitingPlanReview: return plan.map { .inReview(steps: $0.intents.count) }
+    default: return nil
+    }
+  }
+
   /// Whether the session waits for the human's reply.
   public var awaitsReply: Bool { phase?.awaitsReply ?? false }
 

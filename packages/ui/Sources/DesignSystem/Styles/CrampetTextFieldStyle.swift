@@ -33,14 +33,7 @@ public struct CrampetTextFieldStyle: TextFieldStyle {
         .padding(.horizontal, Space.md)
         .frame(minHeight: CrampetTextFieldStyle.height)
         .background(.canvas, in: shape)
-        .overlay {
-          shape.strokeBorder(isFocused ? .glacier : .hairlineStrong, lineWidth: Stroke.hairline)
-        }
-        .background {
-          if isFocused {
-            shape.stroke(Color.glacier.wash, lineWidth: Stroke.focusRing * 2)
-          }
-        }
+        .focusOutline(shape, isFocused: isFocused)
         .opacity(isEnabled ? 1 : 0.4)
     }
   }
