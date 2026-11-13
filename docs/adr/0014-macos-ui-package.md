@@ -1,5 +1,6 @@
 # 0014 — A local package for the Mac app's UI
-Status: Accepted · Date: 2026-10-19 · Amended 2026-10-20: the package moved from `apps/macos/` into
+Status: Accepted · Date: 2026-10-19 · Amended 2026-11-13: an `AgentFeed` module beside DesignSystem holds the
+domain-free agent feed components, which the Author and Heal screens share · Amended 2026-10-20: the package moved from `apps/macos/` into
 `apps/macos/CrampetMac/`, as Xcode lists no local package that shares the project's folder (#154) · Location and
 name amended by [0015](0015-packages-and-apps-layout.md): `packages/ui`, package `CrampetUI`
 
@@ -23,16 +24,17 @@ which the Xcode project references locally, as it references the root package. M
 |---|---|---|---|
 | `Sources/DesignSystem` | `CrampetDesignSystem` | Tokens (colors with dark and light values, D57; type on `Font.TextStyle`, D58; spacing, radii), styles and domain-free components, a gallery that previews them | SwiftUI |
 | `Sources/Workspace` | `CrampetWorkspace` | Per-window `@Observable` models, view states with pure reducers over session entries, a narrow service protocol per feature with `Engine`'s conformance to it, replay services and fakes for previews (D61). No views | Observation, `CrampetEngine`, the domain modules whose values it shows (read-only) |
-| `Sources/Features` | `CrampetFeatures` | The screens, one folder each | DesignSystem, Workspace |
+| `Sources/AgentFeed` | `CrampetAgentFeed` | Domain-free components of an agent session's feed: messages, traces, review cards, a checklist, a docked composer, with a gallery | DesignSystem |
+| `Sources/Features` | `CrampetFeatures` | The screens, one folder each | DesignSystem, AgentFeed, Workspace |
 
 - **The app target** (`apps/macos/CrampetMac/`) keeps only the composition root: it builds the `Engine`, declares the
   scenes (`WindowGroup(for:)` per checkout, D60; `Welcome`; `Settings`) and the menu commands, and hands the live
   services to the models.
 - **Tests:** `Tests/WorkspaceTests` runs the reducers over recorded `events.ndjson` files in `Fixtures/sessions/`
   with Swift Testing. View tests come later.
-- **Rules:** views render state and send intents, nothing more (no use-case logic: boundary 1). `CrampetDesignSystem`
-  never imports `Engine` or a domain module. Only the composition root and `Workspace`'s conformances name `Engine`
-  itself.
+- **Rules:** views render state and send intents, nothing more (no use-case logic: boundary 1).
+  `CrampetDesignSystem` and `CrampetAgentFeed` never import `Engine` or a domain module. Only the composition root
+  and `Workspace`'s conformances name `Engine` itself.
 
 ## Alternatives considered
 - **Folders in the app target**: simplest, but none of the three costs above go away.

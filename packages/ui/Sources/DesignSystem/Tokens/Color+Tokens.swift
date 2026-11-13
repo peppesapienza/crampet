@@ -18,6 +18,9 @@ extension ShapeStyle where Self == Color {
   public static var inkSubtle: Color { Color("inkSubtle", bundle: .module) }
   /// The one accent: focus, links and agent activity, never status.
   public static var glacier: Color { Color("glacier", bundle: .module) }
+  /// Accents beside glacier that only tell agents apart (an agent's badge), never status.
+  public static var iris: Color { Color("iris", bundle: .module) }
+  public static var ember: Color { Color("ember", bundle: .module) }
   /// The primary button: ink on light, a dark fill lit by the accent on dark, so the one main
   /// action stands out without a white block in the dark chrome.
   public static var primaryAction: Color { Color("primaryAction", bundle: .module) }

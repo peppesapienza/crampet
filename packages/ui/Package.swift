@@ -3,14 +3,15 @@
 import PackageDescription
 
 // The Mac app's UI (docs/adr/0014, docs/adr/0015). Module names are "Crampet" + folder name
-// (docs/adr/0010). Features -> Workspace and DesignSystem -> core; DesignSystem never imports
-// Engine or a domain module.
+// (docs/adr/0010). Features -> AgentFeed, Workspace and DesignSystem -> core; DesignSystem and
+// AgentFeed never import Engine or a domain module.
 
 let package = Package(
   name: "CrampetUI",
   platforms: [.macOS("27.0")],
   products: [
     .library(name: "CrampetDesignSystem", targets: ["CrampetDesignSystem"]),
+    .library(name: "CrampetAgentFeed", targets: ["CrampetAgentFeed"]),
     .library(name: "CrampetWorkspace", targets: ["CrampetWorkspace"]),
     .library(name: "CrampetFeatures", targets: ["CrampetFeatures"]),
   ],
@@ -22,6 +23,11 @@ let package = Package(
       name: "CrampetDesignSystem",
       path: "Sources/DesignSystem",
       resources: [.process("Resources")]
+    ),
+    .target(
+      name: "CrampetAgentFeed",
+      dependencies: ["CrampetDesignSystem"],
+      path: "Sources/AgentFeed"
     ),
     .target(
       name: "CrampetWorkspace",
@@ -37,7 +43,7 @@ let package = Package(
     ),
     .target(
       name: "CrampetFeatures",
-      dependencies: ["CrampetDesignSystem", "CrampetWorkspace"],
+      dependencies: ["CrampetAgentFeed", "CrampetDesignSystem", "CrampetWorkspace"],
       path: "Sources/Features"
     ),
     .testTarget(

@@ -12,7 +12,7 @@ public enum StatusTone: Sendable, Hashable, CaseIterable {
   /// An agent's work: a proposal, a draft.
   case agent
 
-  var color: Color {
+  public var color: Color {
     switch self {
     case .neutral: .inkSubtle
     case .running: .running
