@@ -78,8 +78,10 @@ public enum SessionEvent: LoggedEvent, Hashable {
   case recordingApproved
   /// A draft of the flow, `attempt` counting from 1, in canonical text.
   case draftSynthesized(attempt: Int, flow: FlowText)
-  /// How the draft's verification run went.
-  case draftVerified(attempt: Int, result: FlowRecord)
+  /// How one of the draft's verification runs went: run `run` of the `runs` in a row that make
+  /// it golden (`defaults.verificationRuns`), each from a clean launch. The first failure ends
+  /// the draft's verification.
+  case draftVerified(attempt: Int, run: Int, runs: Int, result: FlowRecord)
   /// The verified draft was written to the project's flows, at `path` under `.crampet/flows`.
   case flowSaved(flowID: FlowID, path: String)
 }
@@ -276,8 +278,8 @@ extension SessionEvent {
         summary: redaction.redacting(summary), assertions: assertions.map(redaction.redacting))
     case .recordingRejected(let feedback):
       .recordingRejected(feedback: redaction.redacting(feedback))
-    case .draftVerified(let attempt, let result):
-      .draftVerified(attempt: attempt, result: result.redacting(redaction))
+    case .draftVerified(let attempt, let run, let runs, let result):
+      .draftVerified(attempt: attempt, run: run, runs: runs, result: result.redacting(redaction))
     // A draft's text is built from the redacted trace, and is the flow's version (D23).
     case .runSelected, .runStarted, .runFlowStarted, .runStepStarted, .artifactCreated,
       .agentStarted, .agentSpent, .recordingApproved, .draftSynthesized, .flowSaved:

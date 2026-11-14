@@ -11,7 +11,6 @@ public struct AuthoringViewState: Equatable, Sendable {
   public typealias Phase = SessionEvent.AuthoringState
   public typealias Plan = SessionEvent.PlanRecord
   public typealias Action = SessionEvent.TraceAction
-  public typealias Verification = SessionEvent.FlowRecord
   public typealias LogLevel = SessionEvent.LogLevel
 
   /// The Operator's question; an answer that confirms allows `confirms`, the dangerous labels the
@@ -94,7 +93,7 @@ public struct AuthoringViewState: Equatable, Sendable {
   public private(set) var recording: Recording?
   public private(set) var draft: SessionEvent.FlowText?
   public private(set) var draftAttempt = 0
-  /// The latest draft's verification.
+  /// The latest draft's latest verification run.
   public private(set) var verification: Verification?
   public private(set) var saved: Saved?
   /// In the order each started.
@@ -214,9 +213,10 @@ public struct AuthoringViewState: Equatable, Sendable {
       draftAttempt = attempt
       verification = nil
       return .draft(attempt: attempt)
-    case .draftVerified(let attempt, let result):
-      verification = result
-      return .verified(attempt: attempt, result)
+    case .draftVerified(let attempt, let run, let runs, let result):
+      let verification = Verification(run: run, runs: runs, result: result)
+      self.verification = verification
+      return .verified(attempt: attempt, verification)
     case .flowSaved(let flowID, let path):
       let saved = Saved(flowID: flowID, path: path)
       self.saved = saved
@@ -227,6 +227,21 @@ public struct AuthoringViewState: Equatable, Sendable {
     case .traceFinished, .artifactCreated, .stateChanged, .runSelected, .runStarted,
       .runFlowStarted, .runStepStarted, .runStepResult, .runFlowFinished:
       return nil
+    }
+  }
+}
+
+extension AuthoringViewState {
+  /// One of a draft's verification runs: run `run` of the `runs` in a row that make it golden.
+  public struct Verification: Equatable, Sendable {
+    public let run: Int
+    public let runs: Int
+    public let result: SessionEvent.FlowRecord
+
+    public init(run: Int, runs: Int, result: SessionEvent.FlowRecord) {
+      self.run = run
+      self.runs = runs
+      self.result = result
     }
   }
 }

@@ -212,7 +212,8 @@ plan that breaks `Plan`'s invariants or a confirmation with nothing to confirm. 
 proposal and edit (D52), the Operator's model as `system/init` resolved it (`agentStarted`, D12), its words
 (`agentSaid`) and spend, the trace as it's recorded (`traceAction`, `traceStepMarked`, `traceFinished`; the whole trace,
 screens included, is the session folder's `trace.json`), the question with the dangerous labels its own turn was refused
-(`questionAsked.confirms`), each draft's canonical text, the verification run's result and evidence, and where the
+(`questionAsked.confirms`), each draft's canonical text, each verification run's result and evidence (`draftVerified`, run `run` of `runs`, the
+first failure the last), and where the
 flow was saved. The device, the driver's log and `screenFrames` are a run's. An agent's, the device's or the
 verification's failure ends the session `failed`, its error on the state change; `cancel` ends it `cancelled`. Either
 way the driver and the tool server are stopped and the end is logged, ignoring the cancellation; a cancel during
@@ -264,8 +265,8 @@ makes). Ctrl-C stops the driver and exits 130; the simulator stays booted, as af
 options (each one of `AuthoringRequest`'s; `--model` sets every authoring role, or one as `role=model`), then the
 session's events as `events` streams them, with a prompt at each state that waits: the plan's open questions one by
 one (sent back as an edit of the whole plan), then its approval or what to change; the Operator's question, where `y`
-allows a refused dangerous label once; the recording's approval or what to do differently; the draft's YAML with its
-verification, and whether to save. `q`, a `no` to saving or the end of input cancels the session. A reply the session
+allows a refused dangerous label once; the recording's approval or what to do differently; each verification run's result
+(`Run 2 of 3 passed`, and `Golden:` once the last passes), the draft's YAML, and whether to save. `q`, a `no` to saving or the end of input cancels the session. A reply the session
 refuses is printed and asked again. Piped input works, one reply per line. Ctrl-C cancels the session, which stops
 its driver, and exits 130. Exit codes: `0` the flow was saved, `1` the session failed or ended without saving, `2` it
 couldn't start.

@@ -156,7 +156,12 @@ struct AuthorCommandTests {
       .traceStepMarked(intent: "Open Settings"),
       .explorationFinished(summary: "Signed out", assertions: ["Welcome shows"]),
       .draftVerified(
-        attempt: 1,
+        attempt: 1, run: 1, runs: 2,
+        result: .init(
+          flowID: "x", status: .passed, durationMs: 900, stoppedAt: nil, error: nil,
+          appState: nil)),
+      .draftVerified(
+        attempt: 1, run: 2, runs: 2,
         result: .init(
           flowID: "x", status: .failed, durationMs: 1200, stoppedAt: StepPath(["s2"]),
           error: CrampetError(code: .targetNotFound, message: "No Sign out"), appState: nil)),
@@ -170,7 +175,27 @@ struct AuthorCommandTests {
         "    tap #settings.tab", "    tap button “Delete” — refused: CONFIRMATION_REQUIRED: no",
         "  ✓ Open Settings", "", "Recording: Signed out", "  Steps marked:",
         "    - Open Settings", "  Proposed checks:", "    - Welcome shows",
-        "The draft failed its verification at s2: No Sign out",
+        "  Run 1 of 2 passed (0.9 s).", "  Run 2 of 2 failed at s2: No Sign out",
+      ])
+  }
+
+  @Test
+  func theLastCleanRunMakesTheDraftGolden() {
+    var report = AuthoringReport()
+    let printed = (1...3).flatMap { run in
+      report.record(
+        SessionEntry(
+          seq: run, at: .now,
+          event: .draftVerified(
+            attempt: 1, run: run, runs: 3,
+            result: .init(
+              flowID: "x", status: .passed, durationMs: 1000, stoppedAt: nil, error: nil,
+              appState: nil))))
+    }
+    #expect(
+      printed == [
+        "  Run 1 of 3 passed (1.0 s).", "  Run 2 of 3 passed (1.0 s).",
+        "  Run 3 of 3 passed (1.0 s).", "Golden: the draft passed 3 runs in a row.",
       ])
   }
 

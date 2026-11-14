@@ -20,7 +20,8 @@ import Foundation
 /// - `exploring`: one Operator turn; its trace is logged as it's recorded and kept in
 ///   `trace.json`.
 /// - `synthesizing`: the `Synthesizer`'s draft, polished by the Synthesiser pass.
-/// - `verifying`: one run of the draft from a clean launch.
+/// - `verifying`: `defaults.verificationRuns` runs of the draft in a row, each from a clean
+///   launch, up to the first that fails.
 ///
 /// The driver and the tool server are stopped at the end, whatever happens.
 struct AuthoringPipeline: Sendable {
@@ -452,17 +453,29 @@ extension AuthoringPipeline {
     }
   }
 
-  /// One run of `draft` from a clean launch (its `launchApp`), and what it says. Golden needs N
-  /// consecutive passes (#33); one is enough to save it for now.
+  /// Runs `draft` `defaults.verificationRuns` times in a row, each from a clean launch (its
+  /// `launchApp`), and logs each run: golden takes them all passing (docs/02-architecture.md,
+  /// Determinism). The first failure is the verification's, so the runs after it don't run.
   func verify(_ draft: Flow, attempt: Int, on exploration: Exploration) async throws
     -> AuthoringSession.Input
   {
-    let result = try await exploration.runner.run(
-      draft, on: exploration.device, variables: variables)
-    try await session.recordEvidence(of: result)
-    try await session.record(
-      .draftVerified(attempt: attempt, result: SessionEvent.FlowRecord(result)))
-    if let divergence = result.divergence { return .verificationFailed(divergence.error) }
+    let runs = project.config.defaults.verificationRuns
+    for run in 1...runs {
+      try Task.checkCancellation()
+      let result = try await exploration.runner.run(
+        draft, on: exploration.device, variables: variables)
+      try await session.recordEvidence(of: result)
+      try await session.record(
+        .draftVerified(
+          attempt: attempt, run: run, runs: runs, result: SessionEvent.FlowRecord(result)))
+      if let divergence = result.divergence {
+        let error = divergence.error
+        return .verificationFailed(
+          CrampetError(
+            code: error.code, message: "Run \(run) of \(runs) failed: \(error.message)",
+            hint: error.hint))
+      }
+    }
     return .verified
   }
 }

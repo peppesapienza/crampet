@@ -329,8 +329,10 @@ questions and answers can't be empty.
 Engine runs it (#34, [08 §3](08-interfaces.md#3-engine-public-api)): `AuthoringPipeline` acts in each state and feeds
 the result in, and `reply` feeds the human's. `preparing` is a run's build and device, then the app's clean launch and
 the plan's reused flows with `Runner`; a reused flow that fails fails the session. A `CONFIRMATION_REQUIRED` refusal
-makes the Operator ask, and an answer that confirms allows each refused label once. `verifying` is one run of the draft
-from its clean launch (N consecutive runs are #33). Synthesis can't change between attempts without a new trace, so a
+makes the Operator ask, and an answer that confirms allows each refused label once. `verifying` runs the draft
+`defaults.verificationRuns` times in a row (3 by default), each from its clean launch, and stops at the first run that
+fails: that run's error, prefixed `Run k of N failed:`, is the `verificationFailed` input, and each run that ran is a
+`draftVerified` in the log. Synthesis can't change between attempts without a new trace, so a
 failed verification retries only the deterministic draft, when the Synthesiser pass had changed it, and otherwise
 fails.
 

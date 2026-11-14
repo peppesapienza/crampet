@@ -288,13 +288,14 @@ extension String {
 }
 
 extension AuthoringViewState.Verification {
+  /// `Passed 3 of 3 runs from a clean launch`, or which run failed, where and why.
   var verdict: String {
-    let duration = Duration.milliseconds(durationMs).brief
-    return switch status {
-    case .passed: "Passed from a clean launch in \(duration)"
+    switch result.status {
+    case .passed: "Passed \(run) of \(runs) runs from a clean launch"
     case .failed, .error:
       """
-      Failed\(stoppedAt.map { " at \($0)" } ?? ""): \(error?.message ?? status.rawValue)
+      Run \(run) of \(runs) failed\(result.stoppedAt.map { " at \($0)" } ?? ""): \
+      \(result.error?.message ?? result.status.rawValue)
       """
     }
   }

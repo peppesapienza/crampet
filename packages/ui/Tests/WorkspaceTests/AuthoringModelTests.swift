@@ -60,7 +60,7 @@ struct AuthoringModelTests {
     await model.start(device: nil)
     await model.follow()
     #expect(model.state.phase == .done)
-    #expect(model.state.lastSeq == 41)
+    #expect(model.state.lastSeq == 49)
     #expect(!model.canCancel)
     #expect(model.streamFailure == nil)
   }
