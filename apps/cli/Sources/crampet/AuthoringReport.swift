@@ -70,9 +70,13 @@ struct AuthoringReport: Sendable {
     case .draftSynthesized(let attempt, let flow):
       draft = flow
       return attempt > 1 ? ["Draft \(attempt), after the last one failed its verification."] : []
-    case .draftVerified(_, let result):
+    case .draftVerified(_, let run, let runs, let result):
       verification = result
-      return [result.verdict]
+      var lines = [result.verdict(run: run, of: runs)]
+      if result.status == .passed, run == runs {
+        lines.append("Golden: the draft passed \(runs) \(runs == 1 ? "run" : "runs in a row").")
+      }
+      return lines
     case .flowSaved(let flowID, let path):
       saved = (flowID, path)
       return ["Saved \(flowID) to .crampet/flows/\(path)"]
@@ -92,7 +96,7 @@ struct AuthoringReport: Sendable {
     case .preparing: ["Building the app and preparing the simulator…"]
     case .exploring: ["Exploring…"]
     case .synthesizing: ["Writing the flow…"]
-    case .verifying: ["Verifying the draft from a clean launch…"]
+    case .verifying: ["Verifying the draft, each run from a clean launch…"]
     case .awaitingSave:
       ["", "The flow:", ""] + (draft?.indented ?? [])
     case .cancelled: ["Cancelled; nothing was saved."]
@@ -159,13 +163,14 @@ extension SessionEvent.TraceAction {
 }
 
 extension SessionEvent.FlowRecord {
-  fileprivate var verdict: String {
+  /// `Run 2 of 3 passed (1.2 s).`, or where and why it failed.
+  fileprivate func verdict(run: Int, of runs: Int) -> String {
     let duration = Duration.milliseconds(durationMs).shown
     return switch status {
-    case .passed: "Verified: the draft passed from a clean launch (\(duration))."
+    case .passed: "  Run \(run) of \(runs) passed (\(duration))."
     case .failed, .error:
       """
-      The draft failed its verification\(stoppedAt.map { " at \($0)" } ?? ""): \
+        Run \(run) of \(runs) failed\(stoppedAt.map { " at \($0)" } ?? ""): \
       \(error?.message ?? status.rawValue)
       """
     }

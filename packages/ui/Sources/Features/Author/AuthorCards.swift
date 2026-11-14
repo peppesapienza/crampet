@@ -77,7 +77,7 @@ struct AuthorCard: View {
           Label {
             Text(verification.verdict)
           } icon: {
-            StatusDot(verification.status == .passed ? .pass : .fail)
+            StatusDot(verification.result.status == .passed ? .pass : .fail)
           }
         }
         if let flowID = state.flowID {

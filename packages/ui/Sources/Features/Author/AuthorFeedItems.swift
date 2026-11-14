@@ -201,18 +201,21 @@ private struct StepLine: View {
       } else {
         line
       }
-    case .verified(_, let result):
+    case .verified(_, let verification):
+      let result = verification.result
       if result.status == .passed {
         TraceLine(
-          Text("Passed from a clean launch"), systemImage: "checkmark.seal.fill",
+          Text("Run \(verification.run) of \(verification.runs) passed from a clean launch"),
+          systemImage: "checkmark.seal.fill",
           detail: Text(Duration.milliseconds(result.durationMs).brief), tint: .pass)
       } else {
         TraceDisclosure {
           TraceLine(
-            Text("Failed from a clean launch"), systemImage: "xmark.seal.fill",
+            Text("Run \(verification.run) of \(verification.runs) failed from a clean launch"),
+            systemImage: "xmark.seal.fill",
             detail: result.stoppedAt.map { Text("at \($0.description)") }, status: .failed)
         } content: {
-          TraceDetail { Text(result.verdict) }
+          TraceDetail { Text(verification.verdict) }
         }
       }
     }

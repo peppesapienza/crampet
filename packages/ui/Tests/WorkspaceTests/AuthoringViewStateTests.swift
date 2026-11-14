@@ -38,7 +38,7 @@ struct AuthoringViewStateTests {
   }
 
   @Test func theFixtureReads() {
-    #expect(Self.entries.count == 41)
+    #expect(Self.entries.count == 49)
   }
 
   @Test func startsWithNothingAwaited() {
@@ -106,7 +106,8 @@ struct AuthoringViewStateTests {
     #expect(draft.id == "authored.continue-past-the-welcome")
     #expect(draft.text.contains("home.continue"))
     #expect(state.draftAttempt == 1)
-    #expect(state.verification?.status == .passed)
+    #expect(state.verification?.result.status == .passed)
+    #expect(state.verification?.run == 3)
     #expect(state.saved == nil)
   }
 
@@ -123,7 +124,7 @@ struct AuthoringViewStateTests {
     #expect(state.agents.map(\.role) == ["operator"])
     #expect(state.agents.first?.turns == 4)
     #expect(abs(state.costUSD - 0.02) < 0.0001)
-    #expect(state.lastSeq == 41)
+    #expect(state.lastSeq == 49)
     #expect(state.endedAt != nil)
     // A state that waits shows as its card, not a line.
     #expect(!state.timeline.contains { $0.item == .phase(.awaitingReview) })
@@ -163,7 +164,7 @@ struct AuthoringViewStateTests {
       flowID: "a.b", status: .failed, durationMs: 10, stoppedAt: nil, error: nil, appState: nil)
     let state = state([
       .draftSynthesized(attempt: 1, flow: flow),
-      .draftVerified(attempt: 1, result: failed),
+      .draftVerified(attempt: 1, run: 1, runs: 3, result: failed),
       .draftSynthesized(attempt: 2, flow: flow),
     ])
     #expect(state.draftAttempt == 2)

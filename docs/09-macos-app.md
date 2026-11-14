@@ -136,8 +136,8 @@ comments say what each token is for.
    - a question: the composer answers; the card's Allow Once allows the dangerous labels it names
      (`answer(confirming:)`), and Don't Allow answers no;
    - the walk's marked steps and proposed checks → Approve, or Send Back with feedback;
-   - the verification's verdict → Save / Discard; then the saved path, Show in Flows, Run It Now, and the composer
-     starts the next flow.
+   - each verification run (`Run 2 of 3 passed`) and the verdict → Save / Discard; then the saved path, Show in Flows,
+     Run It Now, and the composer starts the next flow.
    Stop (⌘.) ends it while an agent works, the header's Cancel while it waits; the inspector shows the live mirror and each agent's model and spend. Planned (the second
    half): screenshots per step beside the trace, the synthesis diff, streamed agent text.
 4. **Flows** (#42). A table (tags, steps, worst selector grade, last result, duration, with filters); a flow's Steps
