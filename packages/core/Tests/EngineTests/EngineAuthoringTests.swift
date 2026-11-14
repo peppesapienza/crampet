@@ -6,6 +6,7 @@ import CrampetPrimitives
 import CrampetProjects
 import Foundation
 import MCP
+import Synchronization
 import Testing
 
 @testable import CrampetEngine
@@ -73,11 +74,15 @@ struct EngineAuthoringTests {
       if case .log(.warning, let message) = event { message } else { nil }
     }
     #expect(warnings.contains { $0.contains("Synthesiser pass") })
-    let verification = try #require(
-      verified.events.compactMap { event in
-        if case .draftVerified(_, let result) = event { result } else { nil }
-      }.first)
-    #expect(verification.status == .passed)
+    // Golden takes `defaults.verificationRuns` (3) clean runs in a row.
+    let runs = verified.events.compactMap { event in
+      if case .draftVerified(let attempt, let run, let runs, let result) = event {
+        "\(attempt) \(run)/\(runs) \(result.status.rawValue)"
+      } else {
+        nil
+      }
+    }
+    #expect(runs == ["1 1/3 passed", "1 2/3 passed", "1 3/3 passed"])
 
     try await engine.reply(handle.session, .save)
     let done = try await log.toEnd()
@@ -102,9 +107,14 @@ struct EngineAuthoringTests {
         "state needsInput", "questionAnswered", "state exploring", "agentStarted", "agentSaid",
         "agentSpent", "traceAction", "traceStepMarked", "traceFinished", "explorationFinished",
         "state awaitingReview", "recordingApproved", "state synthesizing", "log",
-        "draftSynthesized", "state verifying", "artifactCreated", "artifactCreated",
-        "artifactCreated", "draftVerified", "state awaitingSave", "flowSaved", "state done",
-      ])
+        "draftSynthesized", "state verifying",
+      ]
+        + Array(
+          repeating: ["artifactCreated", "artifactCreated", "artifactCreated", "draftVerified"],
+          count: 3
+        ).flatMap(\.self) + [
+          "state awaitingSave", "flowSaved", "state done",
+        ])
 
     // The trace, in the session's folder: the refused tap, the one that went through, the step.
     let trace = try SessionFolder(url: handle.folder.url).readTrace()
@@ -190,6 +200,76 @@ struct EngineAuthoringTests {
     #expect(actions.allSatisfy { $0.target?.fingerprint.identifier == "home.continue" })
     #expect(agents.turns(of: "operator")[1].prompt.contains("launched again"))
     await engine.cancel(handle.session)
+  }
+
+  // MARK: Verifying
+
+  @Test(.timeLimit(.minutes(1)))
+  func theDraftRunsAsManyTimesAsTheProjectSays() async throws {
+    let (engine, _, project) = try await Self.setUp(
+      agents: Self.walkToContinue(), config: "defaults: { verificationRuns: 2 }")
+    let verified = try await Self.authorToVerification(engine, project, until: .awaitingSave)
+    #expect(verified.runs == ["1 1/2 passed", "1 2/2 passed"])
+    await engine.cancel(verified.session)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func aFailedRunEndsTheVerificationAndReportsBack() async throws {
+    // The Operator's tap is the first; each run taps once, so the third tap is run 2's.
+    let driver = ForegroundDriver(ScriptedDriver(screens: [Self.screen]))
+    let ui = FailingDriver(driver, failing: 3)
+    let (engine, _, project) = try await Self.setUp(
+      agents: Self.walkToContinue(), config: "defaults: { verificationRuns: 3 }", ui: ui)
+    let ended = try await Self.authorToVerification(engine, project, until: .failed)
+
+    // Run 3 never runs; with no other draft to try, the session fails with run 2's error.
+    #expect(ended.runs == ["1 1/3 passed", "1 2/3 error"])
+    guard case .authoringStateChanged(.failed, let error?) = ended.read.events.last else {
+      Issue.record("Expected a failure, got \(String(describing: ended.read.events.last))")
+      return
+    }
+    #expect(error.code == .xctestException)
+    #expect(error.message == "Run 2 of 3 failed: The tap threw")
+  }
+
+  /// One Operator turn that taps Continue and finishes, for a project where Continue isn't
+  /// dangerous.
+  static func walkToContinue() -> ScriptedAgents {
+    ScriptedAgents(plans: [Self.plan(intent: "Tap Continue")], operatorTurns: [Self.tapAndFinish])
+  }
+
+  static let tapAndFinish: ScriptedAgents.OperatorTurn = { client in
+    try await client.call("observe")
+    try await client.call("tap", ["ref": "e3"])
+    try await client.call("mark_step", ["intent": "Tap Continue"])
+    try await client.call("finish", ["summary": "Tapped Continue"])
+  }
+
+  /// Approves the plan and the recording, and reads the log up to `state`, with each
+  /// verification run as `<attempt> <run>/<runs> <status>`.
+  private static func authorToVerification(
+    _ engine: Engine, _ project: Project, until state: SessionEvent.AuthoringState
+  ) async throws -> (session: SessionID, read: Follower.Read, runs: [String]) {
+    let handle = try await engine.startAuthoring(
+      project,
+      AuthoringRequest(intent: "Tap Continue", environment: "staging", device: FakeLifecycle.id))
+    var log = Follower(await engine.events(handle.session))
+    let review = try await log.until(.awaitingPlanReview)
+    let plan = try #require(review.plans.last)
+    try await engine.reply(
+      handle.session, .editPlan(plan.answering(["Which account?": "The default one"])))
+    try await engine.reply(handle.session, .approvePlan)
+    _ = try await log.until(.awaitingReview)
+    try await engine.reply(handle.session, .approveRecording)
+    let read = try await log.until(state)
+    let runs = read.events.compactMap { event in
+      if case .draftVerified(let attempt, let run, let runs, let result) = event {
+        "\(attempt) \(run)/\(runs) \(result.status.rawValue)"
+      } else {
+        nil
+      }
+    }
+    return (handle.session, read, runs)
   }
 
   // MARK: Cancelling and refusals
@@ -284,8 +364,12 @@ struct EngineAuthoringTests {
       ])
   }
 
-  static func setUp(agents: ScriptedAgents) async throws -> (Engine, FakePlatform, Project) {
-    let platform = FakePlatform(ui: ForegroundDriver(ScriptedDriver(screens: [screen])))
+  /// A project on the welcome screen, its last line of `crampet.yaml` `config`.
+  static func setUp(
+    agents: ScriptedAgents, config: String = "dangerousLabels: [Continue]",
+    ui: (any UIDriver)? = nil
+  ) async throws -> (Engine, FakePlatform, Project) {
+    let platform = FakePlatform(ui: ui ?? ForegroundDriver(ScriptedDriver(screens: [screen])))
     let engine = try TestProjects.engine(adapters: platform.adapters(agents: agents))
     let root = try TestProjects.folder()
     let directory = root.appending(path: ".crampet")
@@ -302,7 +386,7 @@ struct EngineAuthoringTests {
         ios: { project: App.xcodeproj, scheme: App, bundleId: com.example.app }
       environments:
         staging: { vars: [TEST_USER_EMAIL], secrets: [PIN] }
-      dangerousLabels: [Continue]
+      \(config)
 
       """.utf8
     ).write(to: directory.appending(path: "crampet.yaml"))
@@ -324,6 +408,37 @@ struct EngineAuthoringTests {
     ).write(to: directory.appending(path: "flows/app/home.flow.yaml"))
     return (engine, platform, try await engine.openProject(at: root))
   }
+}
+
+/// A driver whose `failing`-th action throws, as a tap the driver can't do would.
+private final class FailingDriver: ScreenOnlyDriver {
+  private let driver: ForegroundDriver
+  private let failing: Int
+  private let acted = Mutex(0)
+
+  init(_ driver: ForegroundDriver, failing: Int) {
+    self.driver = driver
+    self.failing = failing
+  }
+
+  func appState(of appID: String) async throws -> AppState { .foreground }
+
+  func snapshot(of appID: String, generation: Int) async throws -> Snapshot {
+    try await driver.snapshot(of: appID, generation: generation)
+  }
+
+  func act(
+    _ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration
+  ) async throws -> ActionOutcome {
+    let count = acted.withLock {
+      $0 += 1
+      return $0
+    }
+    if count == failing { throw CrampetError(code: .xctestException, message: "The tap threw") }
+    return try await driver.act(action, on: target, in: appID, timeout: timeout)
+  }
+
+  func hideKeyboard(in appID: String) async throws {}
 }
 
 /// Reads one session's stream a state at a time.

@@ -89,7 +89,8 @@ in a fixed `synthesizer` directory under the scratch directory. Its failures are
   touch a `locked` step, or lock one. A patch that breaks any rule is
   refused whole with `AGENT_OUTPUT_INVALID` naming the step, as is one that doesn't apply; nothing is stripped or
   retried. An empty patch is a draft that reads well.
-- Not checked in code: that the flow still reaches its end without a pruned step. Verification runs the reviewed flow.
+- Not checked in code: that the flow still reaches its end without a pruned step. Verification runs the reviewed flow
+  `defaults.verificationRuns` times.
 - **In a session**, a pass that fails leaves the deterministic draft, with a `log` warning: the draft is a flow
   already.
 
