@@ -45,10 +45,6 @@ actor LiveSession {
     log = try EventLog(at: folder.events, redacting: secrets)
   }
 
-  /// Appends `event` and hands the entry to the followers.
-  ///
-  /// - Throws: `STORAGE_FAILED` when the log can't be written.
-  @discardableResult
   /// Writes a run's evidence to the session's folder and logs each file (D30).
   func recordEvidence(of result: RunResult) async throws {
     let evidence = result.evidenceFiles
@@ -56,6 +52,10 @@ actor LiveSession {
     for file in evidence { try await record(.artifactCreated(path: file.path)) }
   }
 
+  /// Appends `event` and hands the entry to the followers.
+  ///
+  /// - Throws: `STORAGE_FAILED` when the log can't be written.
+  @discardableResult
   func record(_ event: SessionEvent) async throws -> SessionEntry {
     let entry = try await log.append(event)
     for (id, follower) in followers ?? [:] where entry.seq >= follower.next {

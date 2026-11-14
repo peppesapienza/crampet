@@ -232,7 +232,7 @@ extension AuthoringPipeline {
         spent: { [session] _, spend in
           budget.add(turns: spend.turns, usd: spend.usd)
           // Narration: a log that can't be written fails the session at its next event.
-          try? await session.record(
+          _ = try? await session.record(
             .agentSpent(role: "operator", turns: spend.turns, costUSD: spend.usd))
         },
         event: { [session] _, event in
@@ -279,12 +279,12 @@ extension AuthoringPipeline {
     // Narration: a log that can't be written fails the session at its next state change.
     switch event {
     case .started(let info):
-      try? await session.record(
+      _ = try? await session.record(
         .agentStarted(role: "operator", model: (info.model ?? model).rawValue))
     case .assistant(let contents):
       for case .text(let text) in contents
       where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-        try? await session.record(.agentSaid(role: "operator", text: text))
+        _ = try? await session.record(.agentSaid(role: "operator", text: text))
       }
     case .toolResults:
       try? await trace.log()
@@ -441,7 +441,7 @@ extension AuthoringPipeline {
       return try await reviewer.review(ReviewRequest(draft: draft, plan: plan, report: report))
         .reviewed
     } catch {
-      try? await session.record(
+      _ = try? await session.record(
         .log(
           level: .warning,
           message: """
