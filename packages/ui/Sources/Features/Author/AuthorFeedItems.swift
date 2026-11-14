@@ -137,9 +137,8 @@ private struct BlockView: View {
       if case .action(let action) = step { action } else { nil }
     }
     let refused = actions.count { $0.outcome == .failed }
-    let counts =
-      Text("^[\(actions.count) action](inflect: true)")
-      + Text(refused > 0 ? " · \(refused) blocked" : "")
+    let blocked = refused > 0 ? " · \(refused) blocked" : ""
+    let counts = Text("^[\(actions.count) action](inflect: true)\(blocked)")
     let seconds = to.timeIntervalSince(from)
     return TraceLine(
       isRunning
@@ -211,7 +210,7 @@ private struct StepLine: View {
         TraceDisclosure {
           TraceLine(
             Text("Failed from a clean launch"), systemImage: "xmark.seal.fill",
-            detail: result.stoppedAt.map { Text("at \($0)") }, status: .failed)
+            detail: result.stoppedAt.map { Text("at \($0.description)") }, status: .failed)
         } content: {
           TraceDetail { Text(result.verdict) }
         }
