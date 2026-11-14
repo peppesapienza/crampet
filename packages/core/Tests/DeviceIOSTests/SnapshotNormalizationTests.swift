@@ -75,6 +75,14 @@ struct SnapshotNormalizationTests {
       "a button outside a navigation bar doesn't go back")
   }
 
+  @Test func leavesTheUnlabelledBackButtonLeftAfterAPop() {
+    // iOS 27 keeps it in the root screen's bar for about a second after a pop (#253).
+    let bar = normalize(
+      app: node(.navigationBar, children: [node(.button, identifier: "BackButton")])
+    ).root
+    #expect(!bar.children[0].traits.contains(.goesBack))
+  }
+
   @Test func recognisesScrollIndicatorsByShape() {
     // As on the fixture's Pay tab: the list runs under the bars, the indicator only along the
     // content between them.
