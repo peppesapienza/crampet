@@ -80,7 +80,7 @@ struct RunReport: Sendable {
       .planRevisionRequested, .planApproved, .agentStarted, .agentSaid, .agentSpent, .questionAsked,
       .questionAnswered,
       .traceAction, .traceStepMarked, .traceFinished, .explorationFinished, .recordingRejected,
-      .recordingApproved, .draftSynthesized, .draftVerified, .flowSaved:
+      .recordingApproved, .draftReviewed, .draftSynthesized, .draftVerified, .flowSaved:
       return []
     }
   }

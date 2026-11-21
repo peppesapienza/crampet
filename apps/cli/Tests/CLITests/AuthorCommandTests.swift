@@ -61,6 +61,7 @@ struct AuthorCommandTests {
       .traceStepMarked(intent: "Tap Continue"),
       .explorationFinished(summary: "Home shows", assertions: ["The greeting shows"]),
       .authoringStateChanged(state: .awaitingReview, error: nil),
+      .draftReviewed(deterministic: .init(id: "authored.x", text: "crampet: 0\nid: y")),
       .draftSynthesized(attempt: 1, flow: .init(id: "authored.x", text: "crampet: 0\nid: x")),
       .authoringStateChanged(state: .awaitingSave, error: nil),
       .flowSaved(flowID: "authored.x", path: "authored/x.flow.yaml"),
@@ -196,6 +197,30 @@ struct AuthorCommandTests {
       printed == [
         "  Run 1 of 3 passed (1.0 s).", "  Run 2 of 3 passed (1.0 s).",
         "  Run 3 of 3 passed (1.0 s).", "Golden: the draft passed 3 runs in a row.",
+      ])
+  }
+
+  @Test
+  func theSynthesiserPassPrintsAsADiffOfTheDeterministicDraft() {
+    var report = AuthoringReport()
+    let base = "crampet: 0\nid: x\nsteps:\n  - id: s1\n    intent: Tap e3\n"
+    let events: [SessionEvent] = [
+      .draftReviewed(deterministic: .init(id: "x", text: base)),
+      .draftSynthesized(
+        attempt: 1,
+        flow: .init(id: "x", text: base.replacingOccurrences(of: "Tap e3", with: "Tap Next"))),
+      .draftReviewed(deterministic: .init(id: "x", text: base)),
+      .draftSynthesized(attempt: 1, flow: .init(id: "x", text: base)),
+    ]
+    let printed = events.enumerated().flatMap { index, event in
+      report.record(SessionEntry(seq: index + 1, at: .now, event: event))
+    }
+    #expect(
+      printed == [
+        "", "The Synthesiser pass changed the draft:", "  --- a/x.flow.yaml",
+        "  +++ b/x.flow.yaml", "  @@ -2,4 +2,4 @@", "   id: x", "   steps:", "     - id: s1",
+        "  -    intent: Tap e3", "  +    intent: Tap Next",
+        "The Synthesiser pass kept the draft as it was.",
       ])
   }
 

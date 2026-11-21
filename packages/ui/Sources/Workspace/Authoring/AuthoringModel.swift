@@ -26,14 +26,22 @@ public final class AuthoringModel {
   public var failure: CrampetError?
   /// Why following the session's events stopped before its end.
   public private(set) var streamFailure: CrampetError?
+  /// Where each of the state's `screens` is, once its file is found.
+  public private(set) var screens: [String: URL] = [:]
 
   @ObservationIgnored private let control: any AuthoringSessions
   @ObservationIgnored private let sessions: any SessionEvents
+  /// Finds the screens' files; without it, they show as placeholders.
+  @ObservationIgnored private let evidence: (any EvidenceReading)?
   @ObservationIgnored private var project: Project?
 
-  public init(control: some AuthoringSessions, sessions: some SessionEvents) {
+  public init(
+    control: some AuthoringSessions, sessions: some SessionEvents,
+    evidence: (any EvidenceReading)? = nil
+  ) {
     self.control = control
     self.sessions = sessions
+    self.evidence = evidence
   }
 
   /// Reads the project's environments, keeping the picked one if it's still declared.
@@ -62,6 +70,7 @@ public final class AuthoringModel {
       let id = try await control.startAuthoringSession(project, request)
       session = id
       state = AuthoringViewState()
+      screens = [:]
       streamFailure = nil
     } catch is CancellationError {
     } catch {
@@ -86,6 +95,21 @@ public final class AuthoringModel {
     } catch {
       streamFailure = CrampetError(wrapping: error)
     }
+  }
+
+  /// Whether a screen the state has isn't found yet.
+  public var isMissingScreens: Bool { state.screens.contains { screens[$0] == nil } }
+
+  /// Reads the session's files again when the state has a screen not found yet: a screen's file
+  /// is written before it's logged.
+  public func findScreens() async {
+    guard let session, let evidence, isMissingScreens else { return }
+    // A screen not found shows as a placeholder until a later read finds it.
+    guard let files = try? await evidence.evidence(of: session).files,
+      self.session == session
+    else { return }
+    let wanted = Set(state.screens)
+    for file in files where wanted.contains(file.path) { screens[file.path] = file.url }
   }
 
   /// Sends `reply`; a refusal leaves the session as it was and shows as `failure`.
@@ -129,6 +153,7 @@ public final class AuthoringModel {
     guard state.isOver || session == nil else { return }
     session = nil
     state = AuthoringViewState()
+    screens = [:]
     streamFailure = nil
     failure = nil
     intent = ""
@@ -155,6 +180,9 @@ public final class AuthoringModel {
       model.session = SessionID()
       model.state = AuthoringViewState(entries.prefix(end + 1))
       model.intent = model.state.intent ?? ""
+      for path in model.state.screens {
+        model.screens[path] = folder.appending(path: "artifacts/\(path)")
+      }
       return model
     }
   }

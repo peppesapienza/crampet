@@ -60,9 +60,27 @@ struct AuthoringModelTests {
     await model.start(device: nil)
     await model.follow()
     #expect(model.state.phase == .done)
-    #expect(model.state.lastSeq == 49)
+    #expect(model.state.lastSeq == 54)
     #expect(!model.canCancel)
     #expect(model.streamFailure == nil)
+  }
+
+  @Test func theScreensAreFoundAmongTheSessionsFiles() async throws {
+    let folder = URL(filePath: "/sessions/x")
+    let model = AuthoringModel(
+      control: control, sessions: SessionReplay.fixture("authored-flow", as: control.session),
+      evidence: PreviewEvidence(
+        folder: folder, files: [("walk~screens/001.jpg", 10), ("driver.log", 5)]))
+    model.open(try Self.project(environments: ["staging"]))
+    model.intent = "Continue past the welcome"
+    await model.start(device: nil)
+    await model.follow()
+    await model.findScreens()
+    // The second isn't among the files yet: it waits for the next read.
+    #expect(
+      model.screens == [
+        "walk~screens/001.jpg": folder.appending(path: "artifacts/walk~screens/001.jpg")
+      ])
   }
 
   @Test func aPlanTheSessionHasntProposedIsSentAsAnEdit() async throws {

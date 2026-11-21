@@ -66,7 +66,10 @@ public enum SessionEvent: LoggedEvent, Hashable {
   case questionAsked(question: String, confirms: [String])
   /// `confirmed` are the dangerous labels the answer allowed.
   case questionAnswered(answer: String, confirmed: [String])
-  /// A device tool call the trace recorded, as it was recorded; `trace.json` has it in full.
+  /// A device tool call the trace recorded, as it was recorded; `trace.json` has it in full. The
+  /// last of those logged together (after a tool call, or at a turn's end) is followed by the
+  /// `artifactCreated` of the screen it left, `walk~screens/<NNN>.jpg`, unless a later call had
+  /// moved the device on, the device couldn't take a picture or a secret was on the screen.
   case traceAction(action: TraceAction)
   /// The Operator declared a plan step done (`mark_step`).
   case traceStepMarked(intent: String)
@@ -76,6 +79,10 @@ public enum SessionEvent: LoggedEvent, Hashable {
   case explorationFinished(summary: String, assertions: [String])
   case recordingRejected(feedback: String)
   case recordingApproved
+  /// The Synthesiser pass reviewed `deterministic`, the draft written from the trace: the
+  /// `draftSynthesized` after it is the pass's version, the same text when it changed nothing.
+  /// A pass that fails logs a warning instead.
+  case draftReviewed(deterministic: FlowText)
   /// A draft of the flow, `attempt` counting from 1, in canonical text.
   case draftSynthesized(attempt: Int, flow: FlowText)
   /// How one of the draft's verification runs went: run `run` of the `runs` in a row that make
@@ -282,7 +289,8 @@ extension SessionEvent {
       .draftVerified(attempt: attempt, run: run, runs: runs, result: result.redacting(redaction))
     // A draft's text is built from the redacted trace, and is the flow's version (D23).
     case .runSelected, .runStarted, .runFlowStarted, .runStepStarted, .artifactCreated,
-      .agentStarted, .agentSpent, .recordingApproved, .draftSynthesized, .flowSaved:
+      .agentStarted, .agentSpent, .recordingApproved, .draftReviewed, .draftSynthesized,
+      .flowSaved:
       self
     }
   }
@@ -301,5 +309,18 @@ extension SessionEvent.FlowRecord {
     Self(
       flowID: flowID, status: status, durationMs: durationMs, stoppedAt: stoppedAt,
       error: error?.redacting(redaction), appState: appState)
+  }
+}
+
+extension SessionEvent {
+  /// The folder under `artifacts/` of the screens the Operator's actions left: `~` can't be in a
+  /// `FlowID`, so no flow's evidence folder (D30) can take its name.
+  public static let walkScreensFolder = "walk~screens"
+
+  /// The path under `artifacts/` of the walk's `number`th screen.
+  static func walkScreen(_ number: Int) -> String {
+    let digits = String(number)
+    return
+      "\(walkScreensFolder)/\(String(repeating: "0", count: max(3 - digits.count, 0)))\(digits).jpg"
   }
 }

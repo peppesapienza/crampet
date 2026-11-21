@@ -138,8 +138,11 @@ comments say what each token is for.
    - the walk's marked steps and proposed checks → Approve, or Send Back with feedback;
    - each verification run (`Run 2 of 3 passed`) and the verdict → Save / Discard; then the saved path, Show in Flows,
      Run It Now, and the composer starts the next flow.
-   Stop (⌘.) ends it while an agent works, the header's Cancel while it waits; the inspector shows the live mirror and each agent's model and spend. Planned (the second
-   half): screenshots per step beside the trace, the synthesis diff, streamed agent text.
+   Stop (⌘.) ends it while an agent works, the header's Cancel while it waits; the inspector shows the live mirror and each agent's model and spend.
+   Under the Operator's steps, a thumbnail of the screen each left (Engine keeps one per batch of tool calls), which
+   opens larger. Before the draft, the Synthesiser's turn lists what its pass changed in the deterministic draft (steps
+   changed with their old intent, checks added, detours removed) and opens to the flow's text as a diff. Planned
+   (the second half): video replay of the walk (#135), streamed agent text.
 4. **Flows** (#42). A table (tags, steps, worst selector grade, last result, duration, with filters); a flow's Steps
    (intent, action, selector, grade, lock) and YAML tabs. The YAML editor checks the flow as it's typed and saves it
    in canonical form (no comments kept, O4); a flow's id can't be edited there. Drafts survive a visit to another

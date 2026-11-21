@@ -1,10 +1,10 @@
 import CrampetDevice
-import CrampetEngine
 import CrampetPersistence
 import CrampetPrimitives
 import Foundation
 import Testing
 
+@testable import CrampetEngine
 @testable import CrampetExecution
 
 /// What a run session writes to `events.ndjson`, through Persistence's `EventLog` (D42, D43, D46).
@@ -147,6 +147,13 @@ struct SessionEventTests {
     #expect(text.contains("typed ${secrets.TEST_USER_PASSWORD}"))
   }
 
+  @Test func noFlowsEvidenceFolderCanBeTheWalksScreens() {
+    #expect(!FlowID(rawValue: SessionEvent.walkScreensFolder).isWellFormed)
+    #expect(SessionEvent.walkScreen(12) == "walk~screens/012.jpg")
+    // A flow named like the folder's parts keeps its evidence apart.
+    #expect(FlowID(rawValue: "walk").evidenceFolder != SessionEvent.walkScreensFolder)
+  }
+
   @Test func idsPathsAndFlowTextsAreNeverRedacted() {
     // A short secret (a PIN) can appear inside an id or a flow's text; redacting there would
     // corrupt the id or change the flow's version (D23).
@@ -232,6 +239,7 @@ struct SessionEventTests {
     .explorationFinished(summary: "Signed in", assertions: ["Home shows"]),
     .recordingRejected(feedback: "Again"),
     .recordingApproved,
+    .draftReviewed(deterministic: .init(id: "authored.sign-in", text: "crampet: 0\n")),
     .draftSynthesized(attempt: 1, flow: .init(id: "authored.sign-in", text: "crampet: 0\n…")),
     .flowSaved(flowID: "authored.sign-in", path: "authored/sign-in.flow.yaml"),
     .authoringStateChanged(state: .failed, error: failure),

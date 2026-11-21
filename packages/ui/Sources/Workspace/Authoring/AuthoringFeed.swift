@@ -29,6 +29,9 @@ extension AuthoringViewState {
 
   public enum Block: Equatable, Sendable {
     case text(String)
+    /// What the Synthesiser pass changed in the draft; `isDropped` once its draft failed and
+    /// the deterministic one took its place.
+    case review(SynthesisReview, isDropped: Bool)
     /// `isRevision` once the person sent an earlier plan back.
     case plan(Plan, isRevision: Bool)
     /// Steps in a row, between two things the agent said.
@@ -38,7 +41,8 @@ extension AuthoringViewState {
   }
 
   public enum Step: Equatable, Sendable {
-    case action(Action)
+    /// `screen`: the picture of the screen it left, under the session's `artifacts/`.
+    case action(Action, screen: String?)
     case stepMarked(String)
     case log(LogLevel, String)
     case draft(attempt: Int)
@@ -61,7 +65,8 @@ extension AuthoringViewState {
   ///   new phase ends;
   /// - a phase's divider shows once while the session stays in it, and none for how it ended,
   ///   which the end card says;
-  /// - Crampet's steps outside a turn gather into one `work` item.
+  /// - Crampet's steps outside a turn gather into one `work` item;
+  /// - what the Synthesiser pass changed is its own turn, before the draft it made.
   public var feed: [FeedItem] {
     var builder = FeedBuilder(agents: agents)
     for entry in timeline { builder.add(entry) }
@@ -111,8 +116,8 @@ private struct FeedBuilder {
       }
     case .said(let role, let text):
       append(.text(text), as: role, entry: entry)
-    case .action(let action):
-      step(.action(action), entry)
+    case .action(let action, let screen):
+      step(.action(action, screen: screen), entry)
     case .stepMarked(let intent):
       step(.stepMarked(intent), entry)
     case .question(let question):
@@ -126,6 +131,10 @@ private struct FeedBuilder {
       note(.recordingRejected(feedback), entry)
     case .recordingApproved:
       note(.recordingApproved, entry)
+    case .reviewed(let review, let isDropped):
+      flush()
+      append(.review(review, isDropped: isDropped), as: "synthesizer", entry: entry)
+      flush()
     case .draft(let attempt):
       step(.draft(attempt: attempt), entry)
     case .verified(let attempt, let result):

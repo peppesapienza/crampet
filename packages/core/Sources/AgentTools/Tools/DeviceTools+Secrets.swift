@@ -9,10 +9,6 @@ extension DeviceTools {
     let name: String
   }
 
-  /// `fill_secret`: the value is resolved here, in the tool layer, and typed like `fill`'s text. It
-  /// is never in the arguments, a result or an error the agent sees (boundary 7): the session
-  /// redacts it through `scope`, where it is added before the device is touched so a driver error
-  /// that quotes what was typed is covered too.
   /// How every tool here takes a picture. An image can't be redacted (boundary 7), so it's refused
   /// while the screen's tree shows a resolved secret (a masked field shows bullets). The scope is
   /// read in the device's turn, so a secret typed by a call queued before this one counts.
@@ -34,6 +30,10 @@ extension DeviceTools {
     }
   }
 
+  /// `fill_secret`: the value is resolved here, in the tool layer, and typed like `fill`'s text. It
+  /// is never in the arguments, a result or an error the agent sees (boundary 7): the session
+  /// redacts it through `scope`, where it is added before the device is touched so a driver error
+  /// that quotes what was typed is covered too.
   func fillSecretTool() throws -> AgentTool? {
     guard let secrets else { return nil }
     return try AgentTool(

@@ -35,6 +35,23 @@ extension SessionFolder {
     }
   }
 
+  /// Writes `data` as the file at `path` in `artifacts/`, replacing one there.
+  ///
+  /// - Throws: `INVALID_ARGS` for a path outside `artifacts/`; `STORAGE_FAILED` when it can't be
+  ///   written.
+  public func writeArtifact(_ data: Data, at path: String) throws {
+    let destination = try artifact(path)
+    do {
+      try FileManager.default.createDirectory(
+        at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try data.write(to: destination, options: .atomic)
+    } catch {
+      throw CrampetError(
+        code: .storageFailed,
+        message: "Couldn't write the evidence \(path): \(error.localizedDescription)")
+    }
+  }
+
   /// A file in `artifacts/`, by its path there and its size.
   public struct Artifact: Sendable, Hashable {
     /// `auth.login/004-s1~s3.png`, or `driver.log`.

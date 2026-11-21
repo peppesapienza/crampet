@@ -219,7 +219,11 @@ extension AuthoringPipeline {
     let server = AgentToolServer()
     held.tools = server
     let endpoint = try await server.openSession(try tools.tools(), scope: scope, budget: budget)
-    let trace = TraceLog(recorder: recorder, session: session)
+    let trace = TraceLog(recorder: recorder, session: session) { entry in
+      // Half the screen's pixels, as the mirror's focus view: one capture, ~100 ms (spike #134);
+      // the secret check reads the action's own snapshot.
+      await tools.screenshot(scale: 0.5, afterEntry: entry)?.jpeg
+    }
     let model = model(.operator, AgentRole.operator.defaultModel)
     let agent = OperatorAgent(
       backend: backend, model: model,
@@ -341,19 +345,30 @@ struct Exploration: Sendable {
 }
 
 /// Logs a trace's entries as they're recorded, once each and in order, and writes `trace.json`.
-/// The Operator's events log after each tool call; the pipeline saves after each turn.
+/// The Operator's events log after each tool call; the pipeline saves after each turn. After
+/// logging actions it keeps a picture of the screen the last one left in `artifacts/walk~screens/`,
+/// for the human's review of the walk, unless the device has moved on since.
 ///
 /// The only way to the recorder, so restarting it always resets `logged` with it.
 actor TraceLog {
   private let recorder: TraceRecorder
   let session: LiveSession
+  /// A JPEG of the screen the action at the entry left; `nil` when there's none to keep (a later
+  /// call moved the device on, a secret is on screen).
+  private let screen: @Sendable (_ entry: Int) async -> Data?
   private var logged = 0
+  /// Not reset by a restart: a rejected walk's pictures stay with its entries in the log.
+  private var screens = 0
   private var isFlushing = false
   private var isWritePending = false
 
-  init(recorder: TraceRecorder, session: LiveSession) {
+  init(
+    recorder: TraceRecorder, session: LiveSession,
+    screen: @escaping @Sendable (_ entry: Int) async -> Data? = { _ in nil }
+  ) {
     self.recorder = recorder
     self.session = session
+    self.screen = screen
   }
 
   nonisolated var trace: InteractionTrace { recorder.trace }
@@ -376,17 +391,31 @@ actor TraceLog {
     defer { isFlushing = false }
     repeat {
       let trace = recorder.trace
+      // The screen now is the one the last new action left.
+      let lastAction = trace.entries.indices.last { index in
+        if index >= logged, case .action = trace.entries[index] { true } else { false }
+      }
       while logged < trace.entries.count {
-        let entry = trace.entries[logged]
+        let index = logged
         // Counted before it's written: a log that can't be written fails the session anyway.
         logged += 1
-        if let event = SessionEvent(entry) { try await session.record(event) }
+        if let event = SessionEvent(trace.entries[index]) { try await session.record(event) }
+        if index == lastAction { try await keepScreen(after: index) }
       }
       if isWritePending {
         isWritePending = false
         try session.folder.write(trace)
       }
     } while recorder.trace.entries.count > logged || isWritePending
+  }
+
+  /// The screen the action at `entry` left, as `walk~screens/<NNN>.jpg`.
+  private func keepScreen(after entry: Int) async throws {
+    guard let jpeg = await screen(entry) else { return }
+    screens += 1
+    let path = SessionEvent.walkScreen(screens)
+    try session.folder.writeArtifact(jpeg, at: path)
+    try await session.record(.artifactCreated(path: path))
   }
 
   /// Starts the trace over for a new recording; the log keeps the rejected one's entries.
@@ -439,8 +468,13 @@ extension AuthoringPipeline {
       backend: backend, model: model(.synthesizer, AgentRole.synthesizer.defaultModel),
       scratchDirectory: scratch)
     do {
-      return try await reviewer.review(ReviewRequest(draft: draft, plan: plan, report: report))
-        .reviewed
+      let reviewed = try await reviewer.review(
+        ReviewRequest(draft: draft, plan: plan, report: report)
+      ).reviewed
+      // What the human reviews the pass's changes against; a log that can't be written fails
+      // the session at its next state change.
+      _ = try? await session.record(.draftReviewed(deterministic: SessionEvent.FlowText(draft)))
+      return reviewed
     } catch {
       _ = try? await session.record(
         .log(

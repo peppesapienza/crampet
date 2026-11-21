@@ -363,6 +363,21 @@ public actor DeviceSession {
     }
   }
 
+  /// A picture of `screen` as a JPEG, while it's still the latest snapshot: `nil` once a call has
+  /// committed another, so a picture is never taken as one call's when another moved the device
+  /// on. `check` refuses it by throwing, given `screen` itself: no snapshot is taken for it.
+  ///
+  /// - Throws: what `check` throws; `UNSUPPORTED` when the driver can't capture the screen.
+  public func screenshot(
+    scale: Double, ifStill screen: Snapshot, checking check: @Sendable (Snapshot) throws -> Void
+  ) async throws -> DeviceFrame? {
+    try await inTurn {
+      guard latest?.generation == screen.generation else { return nil }
+      try check(screen)
+      return try await driver.screenFrame(scale: scale)
+    }
+  }
+
   /// The node `ref` names in the latest snapshot.
   ///
   /// - Throws: `INVALID_ARGS` when there's no snapshot yet or `ref` isn't in it (stale or made up);
