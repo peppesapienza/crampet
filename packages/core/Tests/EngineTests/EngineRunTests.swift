@@ -26,6 +26,11 @@ struct EngineRunTests {
       entries.map(\.event.summary) == [
         "state queued",
         "selected [a.home, b.next, c.missing] skipped [d.staging (staging)]",
+        // The flow-set checks' warnings (O9).
+        """
+        warning a/home.flow.yaml: Nothing is asserted after `s2`, the last action: the flow \
+        passes whatever it did
+        """,
         "state building",
         "state preparingDevice",
         "artifact driver.log",
@@ -313,6 +318,35 @@ extension EngineRunTests {
     ],
     [.init(.staticText, "StaticText", identifier: "next.title", label: "Next screen")],
   ]
+
+  @Test func aRunWarnsAboutTheFlowsItsFlowsCall() async throws {
+    let (engine, _, project) = try await Self.setUp(extraFlows: [
+      "e/caller.flow.yaml": """
+      crampet: 0
+      id: e.caller
+      name: Caller
+      intent: Go to the next screen through Home
+      steps:
+        - id: s1
+          intent: Go through Home
+          runFlow: { ref: a.home }
+
+      """
+    ])
+
+    let handle = try await engine.startRun(
+      project, RunRequest(flows: ["e.caller"], device: FakeLifecycle.id))
+    let entries = try await Self.collect(engine.events(handle.session))
+
+    // `e.caller` passes the lint by calling `a.home`, so `a.home`'s own warning has to show (O9).
+    #expect(
+      entries.map(\.event.summary).filter { $0.hasPrefix("warning") } == [
+        """
+        warning a/home.flow.yaml: Nothing is asserted after `s2`, the last action: the flow \
+        passes whatever it did
+        """
+      ])
+  }
 
   static let flows = [
     "a/home.flow.yaml": """
