@@ -75,6 +75,25 @@ public struct FlowLibrary: Sendable {
     return reached.values.sorted { $0.id < $1.id }
   }
 
+  /// What the set's checks warn about without refusing it: each flow's assertion coverage (O9).
+  public struct Warning: Hashable, Sendable, CustomStringConvertible {
+    public let flowID: FlowID
+    /// The flow's file under `.crampet/flows/`.
+    public let path: String
+    public let coverage: Flow.CoverageWarning
+
+    public var description: String { "\(path): \(coverage)" }
+  }
+
+  /// Every flow's warnings, in id order.
+  public var warnings: [Warning] {
+    flows.flatMap { flow in
+      flow.coverageWarnings.map {
+        Warning(flowID: flow.id, path: paths[flow.id] ?? flow.id.filePath, coverage: $0)
+      }
+    }
+  }
+
   /// The path of the flow's file under `.crampet/flows/`.
   public func path(of id: FlowID) -> String? { paths[id] }
 

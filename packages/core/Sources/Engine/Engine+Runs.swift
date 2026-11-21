@@ -77,6 +77,11 @@ extension Engine {
         flows: selection.flows.map(\.id),
         skipped: selection.skipped.map(SessionEvent.SkippedFlow.init)
       ))
+    // Called flows too: the lint counts a `runFlow` as a check because its flow is linted (O9).
+    let reached = Set(library.reachable(from: selection.flows).map(\.id))
+    for warning in library.warnings where reached.contains(warning.flowID) {
+      try await session.record(.log(level: .warning, message: "\(warning)"))
+    }
     started.start(session)
     let pipeline = RunPipeline(
       run: run, project: project, request: request, library: library, flows: selection.flows,

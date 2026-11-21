@@ -185,6 +185,12 @@ actor AuthoringControl {
           event, flowID: flowID, projectID: session.projectID, environment: environment)
       }
       if let logged { try await log.record(logged) }
+      // Warnings, not refusals: the human decides at the save (O9).
+      if case .draftSynthesized(let flow, _) = event {
+        for warning in flow.coverageWarnings {
+          try await log.record(.log(level: .warning, message: "The draft: \(warning)"))
+        }
+      }
     }
   }
 }

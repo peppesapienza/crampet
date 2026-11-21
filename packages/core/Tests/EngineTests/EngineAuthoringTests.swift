@@ -214,6 +214,30 @@ struct EngineAuthoringTests {
   }
 
   @Test(.timeLimit(.minutes(1)))
+  func theDraftsCoverageWarningsFollowIt() async throws {
+    // Continue isn't dangerous here, and the Operator proposes no check after tapping it (O9).
+    let (engine, _, project) = try await Self.setUp(
+      agents: Self.walkToContinue(), config: "defaults: { verificationRuns: 1 }")
+    let verified = try await Self.authorToVerification(engine, project, until: .awaitingSave)
+    let kinds = verified.read.events.map(\.kind)
+    let synthesized = try #require(kinds.firstIndex(of: "draftSynthesized"))
+    let draft = try #require(
+      verified.read.events.compactMap { event in
+        if case .draftSynthesized(_, let flow) = event { flow } else { nil }
+      }.last)
+    let last = try #require(try Flow(yaml: draft.text).steps.last?.id)
+    #expect(
+      verified.read.events[synthesized + 1]
+        == .log(
+          level: .warning,
+          message: """
+            The draft: Nothing is asserted after `\(last)`, the last action: the flow passes \
+            whatever it did
+            """))
+    await engine.cancel(verified.session)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
   func aFailedRunEndsTheVerificationAndReportsBack() async throws {
     // The Operator's tap is the first; each run taps once, so the third tap is run 2's.
     let driver = ForegroundDriver(ScriptedDriver(screens: [Self.screen]))
