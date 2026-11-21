@@ -52,7 +52,8 @@ public struct AuthoringViewState: Equatable, Sendable {
     case planApproved(Plan)
     case agentStarted(role: String, model: String)
     case said(role: String, text: String)
-    case action(Action)
+    /// `screen`: the picture of the screen it left, under the session's `artifacts/`.
+    case action(Action, screen: String?)
     case stepMarked(String)
     case question(Question)
     case answer(String, confirmed: [String])
@@ -60,6 +61,10 @@ public struct AuthoringViewState: Equatable, Sendable {
     /// The human rejected the walk.
     case recordingRejected(String)
     case recordingApproved
+    /// What the Synthesiser pass changed in the draft written from the walk, at the review's
+    /// entry, once the draft it made is logged; `isDropped` once that draft failed its
+    /// verification and the deterministic one took its place.
+    case reviewed(SynthesisReview, isDropped: Bool)
     case draft(attempt: Int)
     case verified(attempt: Int, Verification)
     case saved(Saved)
@@ -93,6 +98,11 @@ public struct AuthoringViewState: Equatable, Sendable {
   public private(set) var recording: Recording?
   public private(set) var draft: SessionEvent.FlowText?
   public private(set) var draftAttempt = 0
+  /// What the Synthesiser pass changed in the draft verified now; `nil` when the pass failed, or
+  /// the draft is the deterministic one after the pass's failed its verification.
+  public private(set) var review: SynthesisReview?
+  /// The pictures of the screen the Operator's actions left, under `artifacts/`, in order.
+  public private(set) var screens: [String] = []
   /// The latest draft's latest verification run.
   public private(set) var verification: Verification?
   public private(set) var saved: Saved?
@@ -102,6 +112,14 @@ public struct AuthoringViewState: Equatable, Sendable {
   public private(set) var startedAt: Date?
   public private(set) var endedAt: Date?
   public private(set) var lastSeq = 0
+  /// The draft the Synthesiser pass reviewed and its entry, until the pass's version is logged.
+  private var deterministic: Reviewed?
+
+  private struct Reviewed: Equatable, Sendable {
+    let flow: SessionEvent.FlowText
+    let entry: Int
+    let at: Date
+  }
 
   public init() {}
 
@@ -140,6 +158,9 @@ public struct AuthoringViewState: Equatable, Sendable {
   public mutating func apply(_ entry: SessionEntry) {
     lastSeq = entry.seq
     if startedAt == nil { startedAt = entry.at }
+    if case .draftReviewed(let flow) = entry.event {
+      deterministic = Reviewed(flow: flow, entry: entry.seq, at: entry.at)
+    }
     if let item = item(for: entry.event, at: entry.at) {
       timeline.append(Entry(id: entry.seq, at: entry.at, item: item))
     }
@@ -188,7 +209,10 @@ public struct AuthoringViewState: Equatable, Sendable {
       }
       return nil
     case .traceAction(let action):
-      return .action(action)
+      return .action(action, screen: nil)
+    case .artifactCreated(let path) where path.hasPrefix(Self.screensFolder):
+      attach(screen: path)
+      return nil
     case .traceStepMarked(let intent):
       markedSteps.append(intent)
       return .stepMarked(intent)
@@ -212,6 +236,16 @@ public struct AuthoringViewState: Equatable, Sendable {
       draft = flow
       draftAttempt = attempt
       verification = nil
+      review = deterministic.map { SynthesisReview(from: $0.flow.text, to: flow.text) }
+      if let review, let deterministic {
+        timeline.append(
+          Entry(
+            id: deterministic.entry, at: deterministic.at,
+            item: .reviewed(review, isDropped: false)))
+      } else if attempt > 1 {
+        dropReview()
+      }
+      deterministic = nil
       return .draft(attempt: attempt)
     case .draftVerified(let attempt, let run, let runs, let result):
       let verification = Verification(run: run, runs: runs, result: result)
@@ -223,11 +257,43 @@ public struct AuthoringViewState: Equatable, Sendable {
       return .saved(saved)
     case .log(let level, let message):
       return .log(level, message)
-    // `finish` is the recording's, which `explorationFinished` shows; the rest are a run's.
-    case .traceFinished, .artifactCreated, .stateChanged, .runSelected, .runStarted,
+    // `finish` is the recording's, which `explorationFinished` shows; `apply` keeps the draft
+    // the pass reviewed; the rest are a run's, and the verification's evidence.
+    case .traceFinished, .draftReviewed, .artifactCreated, .stateChanged, .runSelected,
+      .runStarted,
       .runFlowStarted, .runStepStarted, .runStepResult, .runFlowFinished:
       return nil
     }
+  }
+}
+
+extension AuthoringViewState {
+  /// Where Engine keeps the pictures of the screen the Operator's actions left, under the
+  /// session's `artifacts/`; no flow's evidence folder can take its name.
+  static let screensFolder = SessionEvent.walkScreensFolder + "/"
+
+  /// Marks the last review dropped: its draft failed, and the deterministic one is verified now.
+  private mutating func dropReview() {
+    guard
+      let index = timeline.lastIndex(where: {
+        if case .reviewed = $0.item { true } else { false }
+      }),
+      case .reviewed(let review, _) = timeline[index].item
+    else { return }
+    let entry = timeline[index]
+    timeline[index] = Entry(
+      id: entry.id, at: entry.at, item: .reviewed(review, isDropped: true))
+  }
+
+  /// Gives the latest action the picture logged after it.
+  private mutating func attach(screen path: String) {
+    screens.append(path)
+    guard
+      let index = timeline.lastIndex(where: { if case .action = $0.item { true } else { false } }),
+      case .action(let action, _) = timeline[index].item
+    else { return }
+    let entry = timeline[index]
+    timeline[index] = Entry(id: entry.id, at: entry.at, item: .action(action, screen: path))
   }
 }
 

@@ -176,6 +176,35 @@ struct TraceRecordingTests {
     }
   }
 
+  @Test func thePictureAfterAnActionIsOfTheScreenItLeft() async throws {
+    let traced = TracedTools(NavigationDriver(trees: [detail]))
+    let feed = try await traced.screen().ref("feed")
+    try await traced.call("scroll", #"{"ref":"\#(feed)","direction":"down"}"#)
+    let entry = traced.recorder.trace.entries.count - 1
+    #expect(await traced.tools.screenshot(scale: 0.5, afterEntry: entry) != nil)
+    // Only the latest action's screen is kept.
+    #expect(await traced.tools.screenshot(scale: 0.5, afterEntry: entry - 1) == nil)
+  }
+
+  @Test func noPictureOnceAnotherCallMovedTheDeviceOn() async throws {
+    let traced = TracedTools(NavigationDriver(trees: [detail]))
+    let feed = try await traced.screen().ref("feed")
+    try await traced.call("scroll", #"{"ref":"\#(feed)","direction":"down"}"#)
+    let entry = traced.recorder.trace.entries.count - 1
+    // The next call reaches the device before the picture is taken.
+    try await traced.call("observe")
+    #expect(await traced.tools.screenshot(scale: 0.5, afterEntry: entry) == nil)
+  }
+
+  @Test func noPictureWhileASecretIsOnScreen() async throws {
+    let traced = TracedTools(
+      FillSecretTests.EchoDriver(), secrets: FillSecretTests.Secrets())
+    let field = try await traced.screen().ref("signIn.password")
+    try await traced.call("fill_secret", #"{"ref":"\#(field)","name":"PASSWORD"}"#)
+    let entry = traced.recorder.trace.entries.count - 1
+    #expect(await traced.tools.screenshot(scale: 0.5, afterEntry: entry) == nil)
+  }
+
   @Test func recordsNothingWithoutARecorder() async throws {
     let tools = DeviceTools(session: DeviceSession(NavigationDriver(screens: [list, done])))
     #expect(try !tools.tools().map(\.name).contains("mark_step"))

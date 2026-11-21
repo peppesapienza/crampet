@@ -78,7 +78,7 @@ public final class ProjectWindowModel {
     catalog = services
     sessions = SessionListModel(listing: services)
     runSetup = RunSetupModel(launcher: services)
-    authoring = AuthoringModel(control: services, sessions: services)
+    authoring = AuthoringModel(control: services, sessions: services, evidence: services)
     sessionEvents = services
     devices = services
     evidenceReader = services

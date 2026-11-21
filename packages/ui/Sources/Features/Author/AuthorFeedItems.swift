@@ -8,6 +8,8 @@ import SwiftUI
 struct AuthorFeedItem: View {
   let item: AuthoringViewState.FeedItem
   let state: AuthoringViewState
+  /// Where each picture of a screen is, by its path; one not found yet shows as a placeholder.
+  let screens: [String: URL]
   /// The Operator's turn number, which its header shows after the model.
   let turn: Int?
   let live: LiveWork?
@@ -25,7 +27,8 @@ struct AuthorFeedItem: View {
         ForEach(Array(turn.blocks.enumerated()), id: \.offset) { index, block in
           let isLast = index == turn.blocks.count - 1
           BlockView(
-            block: block, state: state, isRunning: isLast && live?.inTurn == true,
+            block: block, state: state, screens: screens,
+            isRunning: isLast && live?.inTurn == true,
             awaitsCard: isLast && isLastItem && state.awaitsReply)
         }
         if let live, live.inTurn, !turn.endsInSteps {
@@ -78,6 +81,7 @@ extension AuthoringViewState.Turn {
 private struct BlockView: View {
   let block: AuthoringViewState.Block
   let state: AuthoringViewState
+  let screens: [String: URL]
   let isRunning: Bool
   /// The card below shows this block: the plan in review, the question.
   let awaitsCard: Bool
@@ -86,6 +90,8 @@ private struct BlockView: View {
     switch block {
     case .text(let text):
       Text(text)
+    case .review(let review, let isDropped):
+      SynthesisReviewView(review: review, isDropped: isDropped)
     case .question(let question):
       if !awaitsCard { Text(question.text).fontWeight(.medium) }
     case .recording(let summary):
@@ -127,6 +133,8 @@ private struct BlockView: View {
             }
           }
         }
+        let pictures = steps.screens(in: screens)
+        if !pictures.isEmpty { ScreenStrip(screens: pictures) }
       }
     }
   }
@@ -134,7 +142,7 @@ private struct BlockView: View {
   /// `Worked for 9s · 4 actions · 1 blocked`, or `Working` while it runs.
   private func summary(_ steps: [AuthoringViewState.Step], from: Date, to: Date) -> some View {
     let actions = steps.compactMap { step in
-      if case .action(let action) = step { action } else { nil }
+      if case .action(let action, _) = step { action } else { nil }
     }
     let refused = actions.count { $0.outcome == .failed }
     let blocked = refused > 0 ? " · \(refused) blocked" : ""
@@ -155,7 +163,7 @@ private struct StepLine: View {
 
   var body: some View {
     switch step {
-    case .action(let action):
+    case .action(let action, _):
       if action.outcome == .failed, let message = action.message {
         TraceDisclosure {
           TraceLine(

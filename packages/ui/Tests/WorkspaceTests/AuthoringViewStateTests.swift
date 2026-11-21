@@ -8,7 +8,8 @@ import Testing
 
 /// The reducer over `authored-flow`, a scripted session recorded from Engine's authoring
 /// pipeline: the plan sent back once, then answered and approved; a dangerous tap allowed once;
-/// the recording approved, verified and saved. Then a few events for what it doesn't show.
+/// the recording approved, polished by the Synthesiser pass, verified and saved. Then a few
+/// events for what it doesn't show.
 struct AuthoringViewStateTests {
   static let entries: [SessionEntry] = {
     (try? Engine.recordedEvents(inSession: SessionReplay.fixtureFolder("authored-flow"))) ?? []
@@ -38,7 +39,7 @@ struct AuthoringViewStateTests {
   }
 
   @Test func theFixtureReads() {
-    #expect(Self.entries.count == 49)
+    #expect(Self.entries.count == 54)
   }
 
   @Test func startsWithNothingAwaited() {
@@ -83,9 +84,87 @@ struct AuthoringViewStateTests {
     #expect(state.question == .init(text: "May I tap Continue?", confirms: ["Continue"]))
     #expect(state.currentModel == "claude-sonnet-5-5")
     let refused = state.timeline.compactMap { entry in
-      if case .action(let action) = entry.item { action } else { nil }
+      if case .action(let action, _) = entry.item { action } else { nil }
     }
     #expect(refused.map(\.outcome) == [.failed])
+  }
+
+  @Test func eachActionHasTheScreenItLeft() {
+    let state = AuthoringViewState(Self.entries)
+    #expect(state.screens == ["walk~screens/001.jpg", "walk~screens/002.jpg"])
+    let screens = state.timeline.compactMap { entry in
+      if case .action(_, let screen) = entry.item { screen } else { nil }
+    }
+    #expect(screens == ["walk~screens/001.jpg", "walk~screens/002.jpg"])
+  }
+
+  @Test func aScreenGoesWithTheLatestActionEvenAfterOtherEntries() {
+    let tap = SessionEvent.TraceAction(tool: "tap", target: "#a", outcome: .changed)
+    let state = state([
+      .traceAction(action: tap),
+      .traceAction(action: tap),
+      .traceStepMarked(intent: "Tap a"),
+      .artifactCreated(path: "walk~screens/001.jpg"),
+      // The verification's evidence isn't a screen of the walk.
+      .artifactCreated(path: "authored.a/001-s1.snapshot.json"),
+    ])
+    #expect(state.screens == ["walk~screens/001.jpg"])
+    let screens = state.timeline.compactMap { entry in
+      if case .action(_, let screen) = entry.item { screen } else { Optional<String?>.none }
+    }
+    #expect(screens == [nil, "walk~screens/001.jpg"])
+  }
+
+  @Test func theSynthesiserPassShowsAsADiffOfTheDeterministicDraft() throws {
+    let state = state(through: .verifying)
+    let review = try #require(state.review)
+    #expect(review.flowFields.isEmpty)
+    #expect(
+      review.changes == [
+        .init(
+          id: "s1", kind: .changed(fields: ["intent"]), intent: "Open the app on its welcome",
+          was: "Run app.home", action: "runFlow"),
+        .init(
+          id: "s2", kind: .changed(fields: ["intent"]), intent: "Continue past the welcome",
+          was: "Tap Continue", action: "tapOn"),
+        .init(
+          id: "a1", kind: .added, intent: "Continue stays on screen", was: nil,
+          action: "assertVisible"),
+      ])
+    #expect(!review.diff.isEmpty)
+    // At the review's own entry, before the draft it made.
+    let items = state.timeline.suffix(3).map(\.item)
+    #expect(items.first == .reviewed(review, isDropped: false))
+    #expect(items.dropFirst().first == .draft(attempt: 1))
+  }
+
+  @Test func aDraftAfterAFailedReviewOrAFallbackHasNoReview() {
+    let base = SessionEvent.FlowText(id: "a.b", text: "crampet: 0\n")
+    let failed = SessionEvent.FlowRecord(
+      flowID: "a.b", status: .failed, durationMs: 10, stoppedAt: nil, error: nil, appState: nil)
+    let state = state([
+      .draftReviewed(deterministic: base),
+      .draftSynthesized(attempt: 1, flow: .init(id: "a.b", text: "crampet: 0\nname: x\n")),
+      .draftVerified(attempt: 1, run: 1, runs: 3, result: failed),
+      .draftSynthesized(attempt: 2, flow: base),
+    ])
+    #expect(state.review == nil)
+    // The pass's draft failed: its changes show as dropped.
+    let reviews = state.timeline.compactMap { entry in
+      if case .reviewed(_, let isDropped) = entry.item { isDropped } else { nil }
+    }
+    #expect(reviews == [true])
+  }
+
+  @Test func aFlowNamedLikeTheScreensFolderKeepsItsEvidenceApart() {
+    let tap = SessionEvent.TraceAction(tool: "tap", target: "#a", outcome: .changed)
+    let state = state([
+      .traceAction(action: tap),
+      // A flow whose id is `trace`, or `walk`: its evidence isn't a screen of the walk.
+      .artifactCreated(path: "trace/001-s1.snapshot.json"),
+      .artifactCreated(path: "walk/001-s1.snapshot.json"),
+    ])
+    #expect(state.screens.isEmpty)
   }
 
   @Test func theRecordingHoldsTheMarkedStepsAndChecks() {
@@ -124,7 +203,7 @@ struct AuthoringViewStateTests {
     #expect(state.agents.map(\.role) == ["operator"])
     #expect(state.agents.first?.turns == 4)
     #expect(abs(state.costUSD - 0.02) < 0.0001)
-    #expect(state.lastSeq == 49)
+    #expect(state.lastSeq == 54)
     #expect(state.endedAt != nil)
     // A state that waits shows as its card, not a line.
     #expect(!state.timeline.contains { $0.item == .phase(.awaitingReview) })

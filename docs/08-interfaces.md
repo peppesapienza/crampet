@@ -211,8 +211,11 @@ once the flow is written) and throws `INVALID_ARGS`, changing nothing, for a rep
 plan that breaks `Plan`'s invariants or a confirmation with nothing to confirm. The log has the plan whole at each
 proposal and edit (D52), the Operator's model as `system/init` resolved it (`agentStarted`, D12), its words
 (`agentSaid`) and spend, the trace as it's recorded (`traceAction`, `traceStepMarked`, `traceFinished`; the whole trace,
-screens included, is the session folder's `trace.json`), the question with the dangerous labels its own turn was refused
-(`questionAsked.confirms`), each draft's canonical text, each verification run's result and evidence (`draftVerified`, run `run` of `runs`, the
+screens included, is the session folder's `trace.json`), after the actions logged together a picture of the screen
+the last one left (`artifactCreated` of `walk~screens/<NNN>.jpg`, a folder no flow's evidence can take; none once a later
+call has moved the device on, or while a secret is on screen), the question with the dangerous labels its own turn was refused
+(`questionAsked.confirms`), the deterministic draft the Synthesiser pass reviewed (`draftReviewed`, not logged when
+the pass fails), each draft's canonical text, each verification run's result and evidence (`draftVerified`, run `run` of `runs`, the
 first failure the last), and where the
 flow was saved. The device, the driver's log and `screenFrames` are a run's. An agent's, the device's or the
 verification's failure ends the session `failed`, its error on the state change; `cancel` ends it `cancelled`. Either

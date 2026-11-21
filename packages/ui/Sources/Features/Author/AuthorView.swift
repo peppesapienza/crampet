@@ -153,6 +153,11 @@ struct AuthoringSessionView: View {
     .onChange(of: state.plan, initial: true) {
       planEdit = state.plan.map(PlanEdit.init) ?? PlanEdit()
     }
+    // Each screen logged is on disk by then; finding it is a read of the session's files, again
+    // with each entry while one isn't found.
+    .task(id: authoring.isMissingScreens ? state.lastSeq : -state.screens.count) {
+      await authoring.findScreens()
+    }
   }
 
   private func composer(_ state: AuthoringViewState) -> some View {
@@ -179,8 +184,8 @@ struct AuthoringSessionView: View {
     ForEach(feed) { item in
       let isLast = item.id == feed.last?.id
       AuthorFeedItem(
-        item: item, state: state, turn: turns[item.id], live: isLast ? live : nil,
-        isLastItem: isLast)
+        item: item, state: state, screens: authoring.screens, turn: turns[item.id],
+        live: isLast ? live : nil, isLastItem: isLast)
     }
     if let live, !live.inTurn {
       AgentMessage(live.agent) {

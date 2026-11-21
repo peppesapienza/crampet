@@ -256,6 +256,54 @@ struct EngineAuthoringTests {
     #expect(error.message == "Run 2 of 3 failed: The tap threw")
   }
 
+  // MARK: What the human reviews
+
+  @Test(.timeLimit(.minutes(1)))
+  func theScreensTheActionsLeftAndThePassesChangesAreLogged() async throws {
+    let agents = ScriptedAgents(
+      plans: [Self.plan(intent: "Tap Continue")], reviews: [Self.review],
+      operatorTurns: [Self.tapAndFinish])
+    let ui = FramingDriver(ForegroundDriver(ScriptedDriver(screens: [Self.screen])))
+    let (engine, _, project) = try await Self.setUp(
+      agents: agents, config: "defaults: { verificationRuns: 1 }", ui: ui)
+    let verified = try await Self.authorToVerification(engine, project, until: .awaitingSave)
+    #expect(verified.runs == ["1 1/1 passed"])
+    await engine.cancel(verified.session)
+    var events: [SessionEvent] = []
+    for try await entry in await engine.events(verified.session) { events.append(entry.event) }
+
+    // The screen after the tap, right after it, in the session's artifacts.
+    let tap = try #require(events.firstIndex { if case .traceAction = $0 { true } else { false } })
+    #expect(events[tap + 1] == .artifactCreated(path: "walk~screens/001.jpg"))
+    let screen = try #require(
+      try await engine.evidence(of: verified.session).files.first {
+        $0.path == "walk~screens/001.jpg"
+      })
+    #expect(try Data(contentsOf: screen.url) == FramingDriver.jpeg)
+
+    // The deterministic draft, then the pass's version of it, which verifies.
+    let reviewed = try #require(
+      events.firstIndex { if case .draftReviewed = $0 { true } else { false } })
+    guard case .draftReviewed(let deterministic) = events[reviewed],
+      case .draftSynthesized(1, let polished) = events[reviewed + 1]
+    else {
+      Issue.record("No review before the draft: \(events)")
+      return
+    }
+    #expect(deterministic.text.contains("intent: Tap Continue"))
+    #expect(!deterministic.text.contains("a1"))
+    #expect(polished.text.contains("intent: Continue past the welcome"))
+    #expect(polished.text.contains("id: a1"))
+  }
+
+  /// Renames the tap and adds a check that the greeting shows.
+  static let review = """
+    {"operations":[\
+    {"op":"replace","path":"/steps/{id=s2}/intent","value":"Continue past the welcome"},\
+    {"op":"add","path":"/steps/-","value":{"id":"a1","intent":"The greeting shows",\
+    "assertVisible":{"selector":{"id":"home.greeting"}}}}]}
+    """
+
   /// One Operator turn that taps Continue and finishes, for a project where Continue isn't
   /// dangerous.
   static func walkToContinue() -> ScriptedAgents {
@@ -466,6 +514,37 @@ private final class FailingDriver: ScreenOnlyDriver {
   }
 
   func hideKeyboard(in appID: String) async throws {}
+}
+
+/// A driver that also takes pictures of the screen, all the same.
+private final class FramingDriver: ScreenOnlyDriver {
+  static let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
+  private let driver: ForegroundDriver
+
+  init(_ driver: ForegroundDriver) {
+    self.driver = driver
+  }
+
+  func appState(of appID: String) async throws -> AppState { .foreground }
+
+  func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
+    -> Snapshot
+  {
+    try await driver.snapshot(
+      of: appID, generation: generation, includingSystemSurfaces: includingSystemSurfaces)
+  }
+
+  func act(
+    _ action: ElementAction, on target: ElementTarget, in appID: String, timeout: Duration
+  ) async throws -> ActionOutcome {
+    try await driver.act(action, on: target, in: appID, timeout: timeout)
+  }
+
+  func hideKeyboard(in appID: String) async throws {}
+
+  func screenFrame(scale: Double) async throws -> DeviceFrame {
+    DeviceFrame(jpeg: Self.jpeg, size: Size(width: 1, height: 2), capturedAt: .now)
+  }
 }
 
 /// Reads one session's stream a state at a time.

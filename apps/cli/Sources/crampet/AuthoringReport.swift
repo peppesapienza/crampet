@@ -14,6 +14,8 @@ struct AuthoringReport: Sendable {
   private(set) var question: (text: String, confirms: [String])?
   private(set) var steps: [String] = []
   private(set) var draft: SessionEvent.FlowText?
+  /// The draft the Synthesiser pass reviewed, which its version is shown against.
+  private var deterministic: SessionEvent.FlowText?
   private(set) var verification: SessionEvent.FlowRecord?
   private(set) var saved: (flowID: FlowID, path: String)?
   private(set) var costUSD = 0.0
@@ -67,9 +69,15 @@ struct AuthoringReport: Sendable {
     case .recordingRejected:
       steps = []
       return []
+    case .draftReviewed(let deterministic):
+      self.deterministic = deterministic
+      return []
     case .draftSynthesized(let attempt, let flow):
       draft = flow
-      return attempt > 1 ? ["Draft \(attempt), after the last one failed its verification."] : []
+      guard attempt == 1 else {
+        return ["Draft \(attempt), after the last one failed its verification."]
+      }
+      return deterministic.map { flow.review(of: $0) } ?? []
     case .draftVerified(_, let run, let runs, let result):
       verification = result
       var lines = [result.verdict(run: run, of: runs)]
@@ -123,6 +131,14 @@ struct AuthoringReport: Sendable {
 }
 
 extension SessionEvent.FlowText {
+  /// What the Synthesiser pass changed in `deterministic` to make this, as a unified diff.
+  fileprivate func review(of deterministic: Self) -> [String] {
+    let diff = FlowDiff(base: deterministic.text, patched: text)
+    guard !diff.isEmpty else { return ["The Synthesiser pass kept the draft as it was."] }
+    let lines = diff.unified(path: "\(id).flow.yaml").split(separator: "\n")
+    return ["", "The Synthesiser pass changed the draft:"] + lines.map { "  \($0)" }
+  }
+
   /// The flow's lines, indented, as the human reviews it before saving.
   fileprivate var indented: [String] {
     text.split(separator: "\n", omittingEmptySubsequences: false).map { "  \($0)" }

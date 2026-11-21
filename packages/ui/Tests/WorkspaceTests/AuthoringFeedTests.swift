@@ -33,9 +33,28 @@ struct AuthoringFeedTests {
         "note planApproved(steps: 1, answers: [\"The default one\"])", "marker exploring",
         "turn operator 3",
         "note answered(\"Yes, go ahead\", confirmed: [\"Continue\"])", "turn operator 3",
-        "note recordingApproved", "marker synthesizing", "work 2", "marker verifying", "work 3",
+        "note recordingApproved", "marker synthesizing", "turn synthesizer 1", "work 1",
+        "marker verifying", "work 3",
         "note saved",
       ])
+  }
+
+  @Test func theSynthesiserReviewsTheDraftBeforeCrampetWritesIt() throws {
+    let feed = State(AuthoringViewStateTests.entries).feed
+    let index = try #require(
+      feed.firstIndex {
+        if case .turn(let turn) = $0.kind { turn.role == "synthesizer" } else { false }
+      })
+    guard case .turn(let turn) = feed[index].kind,
+      case .review(let review, false) = turn.blocks.first,
+      case .work(let steps) = feed[index + 1].kind
+    else {
+      Issue.record("No review then draft: \(feed[index...])")
+      return
+    }
+    #expect(review.changes.count == 3)
+    #expect(steps == [.draft(attempt: 1)])
+    #expect(feed[index].id < feed[index + 1].id)
   }
 
   @Test func theSecondPlanIsARevision() {
