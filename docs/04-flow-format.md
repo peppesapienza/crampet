@@ -359,7 +359,7 @@ port (Flows) loads them as a `FlowLibrary` and saves one; `FlowFiles` (Persisten
   whose id is one of the `--flow`s or that have one of the `--tag`s, in id order; every flow when neither is given. An
   id or a tag no flow has is `INVALID_ARGS`, so a typo can't quietly run fewer flows. Flows that can't run in the
   run's environment are then left out ([Environments](#environments-d40-d41)).
-- **Assertion coverage is linted, not enforced** (O9, `Flow.coverageWarnings`): a flow with nothing asserted after its
+- **Assertion coverage is linted, not enforced** (D70, `Flow.coverageWarnings`): a flow with nothing asserted after its
   last action, or a long run of actions with no assertion between them, reads, runs and saves, with a warning in the
   draft's review and at the start of each run that selects it or a flow that calls it.
 
