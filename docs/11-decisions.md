@@ -97,6 +97,8 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D67 | Where the app's design is decided | [Mac app](decisions/app.md) |
 | D68 | What `finish`'s proposed assertions are | [Agents](decisions/agents.md) |
 | D69 | How the trace gives synthesis the screen | [Agents](decisions/agents.md) |
+| D70 | What the assertion-coverage lint warns about | [Flows](decisions/flows.md) |
+| D71 | The walk's screens while authoring | [Agents](decisions/agents.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)
@@ -111,4 +113,4 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | O6 | Should `crampet mcp` (standalone device tools for any agent) ship in v1? | **Yes, if cheap after M2**; it's good for adoption | M5 |
 | O7 | Where the commercial boundary sits (hosted runners, shared history, team review) | **Undecided**; keep protocols clean | post-v1 |
 | O8 | Telemetry for OSS builds | **None by default**; opt-in only if ever added | M5 |
-| O9 | What the assertion-coverage lint (`Flow.coverageWarnings`, #235) warns about | **Two warnings, never refusals:** no assertion after the last action, and more than **5** acting steps in a row with no assertion between them. Acting: `launchApp`, `tapOn`, `inputText`, `handleAlert`; `scrollUntilVisible`, `waitFor`, `hideKeyboard` neither count nor break a run; `runFlow` counts as a check, and a run warns about the flows it calls too. 5 lets a sign-in (four actions) end on its one check. Rejected: refusing to save or run such a flow, and counting `waitFor` as an assertion (it may be optional, and heals may loosen it). Revisit with the fixture's flows and the M2 drafts | M2 |
+| O9 | What the assertion-coverage lint warns about | **Closed (2026-11-22, D70)** | M2 |
