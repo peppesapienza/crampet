@@ -106,13 +106,14 @@ So every element action goes through these steps:
    input to triage.
    - **The runner doesn't wait for a quiet screen** (#245). Its actions end on the first snapshot, system surfaces
      included, that differs from the one before (or at the timeout), and commit it as not settled. Instead, a step that
-     finds an element, to act on it or to assert it's there, needs it stable: matched with the same frame on two
-     snapshots in a row. A not-settled snapshot can be the first sighting while it's recent, never the confirmation; a
+     finds an element, to act on it or to assert it's there, needs it stable: the same element matched at the same frame
+     on two snapshots in a row. A not-settled snapshot can be the first sighting while it's recent, never the confirmation; a
      settled one (from a wait, an observe or an agent's action) that's recent is enough alone. A target that never
-     holds still within the timeout fails the step (`TARGET_NOT_FOUND`) without being acted on. This keeps a tap, and
-     a passing assertion, off the outgoing screen during a transition without paying 3 s on a screen that never goes
-     quiet. Scrolls compare
-     screens to find the end of the content, so they and every agent tool keep waiting for quiet.
+     holds still within the timeout fails the step (`TARGET_NOT_FOUND`) without being acted on. An absence or a text
+     check must hold on two new snapshots in a row, and a step that reads one screen (a scroll, a `point` tap, the
+     focused field) waits for it to be quiet first, up to 3 s (#264). This keeps a tap, and a passing assertion, off
+     the outgoing screen during a transition; only those few steps pay for a screen that never goes quiet.
+     Scrolls compare screens to find the end of the content, so they and every agent tool keep waiting for quiet.
    - For input (taps, typing) a change is in what the screen shows: elements and their attributes, and whether a
      keyboard shows. Frames and the keyboard's keys don't count, so a layout that only moves isn't an effect. A
      keyboard coming back from minimized lifts the whole form, and a tap the app ignored meanwhile passed with no

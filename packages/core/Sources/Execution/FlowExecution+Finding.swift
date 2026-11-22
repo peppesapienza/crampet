@@ -5,11 +5,15 @@ import CrampetPrimitives
 extension FlowExecution {
   /// How many known interruptions one step may answer before the prompt counts as in the way.
   private static let maxInterruptions = 5
+  /// How long a step that reads one screen waits at most for it to go quiet after an action that
+  /// ended mid-transition: an agent's action waits as long by default (D9).
+  private static let quietTimeout = Duration.seconds(3)
 
   /// Waits until `target` matches exactly one element (on screen, when `onScreen`; D27) that no
   /// prompt covers, answering known interruptions meanwhile (D15). A prompt's elements still show in
   /// the app's tree, so one covering the target counts as the target not being there yet. A fallback
-  /// match is recorded as drift. Returns the element and the screen it was found on.
+  /// match is recorded as drift, from the screen returned alone. Returns the element and the screen
+  /// it was found on.
   ///
   /// `reusingLatest` looks first at the screen the session committed a moment ago (the last
   /// action's), which saves a snapshot per step. Only a match on it counts, and `reused` says so:
@@ -29,10 +33,12 @@ extension FlowExecution {
     var mustHoldStill = committed?.isSettled == false
     var firstSighting: Snapshot?
     if reusingLatest, let recent = committed?.recent {
-      let (node, _) = try locate(
-        target, matcher, onScreen: onScreen, in: recent, warnings: &warnings)
-      if let node {
-        if !mustHoldStill { return (node, recent, true) }
+      let found = try locate(target, matcher, onScreen: onScreen, in: recent)
+      if let node = found.node {
+        if !mustHoldStill {
+          warnings.recordDrift(found.fallback)
+          return (node, recent, true)
+        }
         firstSighting = recent
       }
     }
@@ -47,17 +53,20 @@ extension FlowExecution {
           return snapshot.showsPrompt
         }
         guard confirms else { return true }
-        return try previous?.shownTarget(target, matcher, onScreen: onScreen)?.frame == found.frame
+        // The same element, not only the same frame: the outgoing screen's may sit where the
+        // incoming one's does.
+        return try previous?.shownTarget(target, matcher, onScreen: onScreen)?
+          .holdsStill(as: found) ?? false
       }
-      let (node, shown) = try locate(
-        target, matcher, onScreen: onScreen, in: report.snapshot, warnings: &warnings)
-      if let node {
+      let found = try locate(target, matcher, onScreen: onScreen, in: report.snapshot)
+      if let node = found.node {
         guard report.held || !confirms else {
           throw CrampetError(
             code: .targetNotFound,
             message: "\(target.selector) matched, but kept moving for \(timeout)",
             hint: "The screen never settled long enough to rely on where it is")
         }
+        warnings.recordDrift(found.fallback)
         return (node, report.snapshot, false)
       }
       // Whatever was committed before is settled by now: an answered prompt needs one sighting.
@@ -67,8 +76,53 @@ extension FlowExecution {
         try await answerInterruption(warnings: &warnings)
         continue
       }
-      throw shown.miss(target.selector, onScreen: onScreen, after: timeout)
+      throw found.shown.miss(target.selector, onScreen: onScreen, after: timeout)
     }
+  }
+
+  /// Polls until `condition` holds, on two snapshots in a row after an action that ended
+  /// mid-transition (#245): what one snapshot of a moving screen lacks may still be on its way in.
+  /// After a settled one, a single new snapshot is enough. When the deadline falls between the two
+  /// (a timeout shorter than a snapshot, too), one more poll decides.
+  func waitUntilSteady(
+    timeout: Duration, _ condition: @escaping @Sendable (Snapshot) throws -> Bool
+  ) async throws -> DeviceSession.WaitReport {
+    let confirms = try await session.latestCommitted()?.isSettled == false
+    let steady: @Sendable (Snapshot, Snapshot?) throws -> Bool = { snapshot, previous in
+      guard try condition(snapshot) else { return false }
+      guard confirms else { return true }
+      return try previous.map(condition) ?? false
+    }
+    let report = try await session.waitUntil(timeout: timeout, comparedWith: nil, steady)
+    guard confirms, !report.held, try condition(report.snapshot) else { return report }
+    return try await session.waitUntil(timeout: .zero, comparedWith: report.snapshot, steady)
+  }
+
+  /// A new screen for a step that reads one without waiting for a target to hold still (a scroll,
+  /// the focused field). After an action that ended mid-transition (#245), the first that agrees
+  /// with the one before it, or the last at `quietTimeout` or the step's `timeout`.
+  func settledScreen(within timeout: Duration) async throws -> Snapshot {
+    guard try await session.latestCommitted()?.isSettled == false else {
+      return try await session.observe()
+    }
+    return try await quietScreen(within: timeout)
+  }
+
+  /// The size of the screen, for a `point` tap: off the latest snapshot when it's settled, after
+  /// waiting for a quiet one otherwise, so the tap doesn't land mid-transition.
+  func screen(within timeout: Duration) async throws -> Size {
+    if let committed = try await session.latestCommitted(), committed.isSettled {
+      committed.snapshot.screen
+    } else {
+      try await quietScreen(within: timeout).screen
+    }
+  }
+
+  private func quietScreen(within timeout: Duration) async throws -> Snapshot {
+    try await session.waitUntil(timeout: min(timeout, Self.quietTimeout), comparedWith: nil) {
+      snapshot, previous in
+      previous.map { snapshot.sameContent(as: $0) } ?? false
+    }.snapshot
   }
 
   /// Finds `target` and does `action` on it within `timeout`, and returns whether the screen changed.
@@ -112,12 +166,15 @@ extension FlowExecution {
     _ scroll: Step.ScrollUntilVisible, _ matcher: SelectorMatcher,
     warnings: inout [StepResult.Warning]
   ) async throws {
-    var snapshot = try await session.observe()
+    var snapshot = try await settledScreen(within: Self.quietTimeout)
     var (scrolls, interruptions) = (0, 0)
     while true {
-      let (node, shown) = try locate(
-        scroll.target, matcher, onScreen: true, in: snapshot, warnings: &warnings)
-      if node != nil { return }
+      let (node, shown, fallback) = try locate(
+        scroll.target, matcher, onScreen: true, in: snapshot)
+      if node != nil {
+        warnings.recordDrift(fallback)
+        return
+      }
       if snapshot.showsPrompt, interruptions < Self.maxInterruptions {
         interruptions += 1
         snapshot =
@@ -149,19 +206,19 @@ extension FlowExecution {
   }
 
   /// The one element `target` shows in `snapshot` (on screen, when `onScreen`; D27), unless a
-  /// prompt covers it, with what it showed for the error when there's none. A fallback match is
-  /// recorded as drift.
+  /// prompt covers it, with what it showed for the error when there's none, and the fallback that
+  /// found it, if one did.
   private func locate(
-    _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool, in snapshot: Snapshot,
-    warnings: inout [StepResult.Warning]
-  ) throws -> (node: ElementNode?, shown: SelectorMatcher.Match) {
+    _ target: Step.Target, _ matcher: SelectorMatcher, onScreen: Bool, in snapshot: Snapshot
+  ) throws -> (node: ElementNode?, shown: SelectorMatcher.Match, fallback: Int?) {
     let (match, source) = try matcher.match(target, in: snapshot)
     let shown = match.shown(onScreen: onScreen, in: snapshot)
-    guard case .one(let node) = shown, !snapshot.prompt(covers: node) else { return (nil, shown) }
-    if case .fallback(let index) = source, !warnings.contains(.selectorDrift(fallback: index)) {
-      warnings.append(.selectorDrift(fallback: index))
+    guard case .one(let node) = shown, !snapshot.prompt(covers: node) else {
+      return (nil, shown, nil)
     }
-    return (node, shown)
+    return if case .fallback(let index) = source { (node, shown, index) } else {
+      (node, shown, nil)
+    }
   }
 
   // MARK: Interruptions
@@ -210,11 +267,15 @@ extension FlowExecution {
   }
 }
 
-extension SelectorMatcher.Match {
-  fileprivate var isOne: Bool {
-    if case .one = self { true } else { false }
+extension [StepResult.Warning] {
+  /// Records a fallback match as drift, once per fallback.
+  fileprivate mutating func recordDrift(_ fallback: Int?) {
+    guard let fallback, !contains(.selectorDrift(fallback: fallback)) else { return }
+    append(.selectorDrift(fallback: fallback))
   }
+}
 
+extension SelectorMatcher.Match {
   /// The matches a user could see: on screen when `onScreen` (D27), otherwise all of them.
   func shown(onScreen: Bool, in snapshot: Snapshot) -> Self {
     guard onScreen else { return self }
@@ -243,6 +304,14 @@ extension SelectorMatcher.Match {
     } else {
       CrampetError(code: .targetNotFound, message: "Nothing \(place) matches \(selector) \(when)")
     }
+  }
+}
+
+extension ElementNode {
+  /// Whether `other`, on the next snapshot, is this element where it was.
+  fileprivate func holdsStill(as other: ElementNode) -> Bool {
+    frame == other.frame && role == other.role && identifier == other.identifier
+      && label == other.label && text == other.text
   }
 }
 

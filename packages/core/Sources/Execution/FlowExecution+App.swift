@@ -40,17 +40,9 @@ extension FlowExecution {
     try await runner.lifecycle.reinstall(appID, build: runner.app.build, on: runner.device)
   }
 
-  func screen() async throws -> Size {
-    if let latest = await session.latest {
-      latest.screen
-    } else {
-      try await session.observe().screen
-    }
-  }
-
   /// The field that has keyboard focus, for `inputText` without a selector.
-  func focusedField() async throws -> ElementRef {
-    let snapshot = try await session.observe()
+  func focusedField(within timeout: Duration) async throws -> ElementRef {
+    let snapshot = try await settledScreen(within: timeout)
     guard let field = snapshot.root.preOrder.first(where: { $0.traits.contains(.focused) }) else {
       throw CrampetError(
         code: .notFocused, message: "No field has keyboard focus",

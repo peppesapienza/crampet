@@ -24,7 +24,9 @@ extension FlowExecution {
     case .tapOn(let target):
       let changed =
         if let point = target.selector.point {
-          try await session.tap(at: point.onScreen(screen()), settling: .firstChange).changed
+          try await session.tap(
+            at: point.onScreen(screen(within: timeout)), settling: .firstChange
+          ).changed
         } else {
           try await act(on: target, matcher, timeout: timeout, warnings: &warnings) {
             try await self.session.tap($0, settling: .firstChange)
@@ -42,7 +44,7 @@ extension FlowExecution {
           }
         } else {
           try await session.type(
-            text, into: focusedField(), replace: replace, settling: .firstChange
+            text, into: focusedField(within: timeout), replace: replace, settling: .firstChange
           ).changed
         }
       if !changed { warnings.append(.noEffect) }
@@ -74,7 +76,7 @@ extension FlowExecution {
   private func waitUntilGone(
     _ selector: ElementSelector, _ matcher: SelectorMatcher, timeout: Duration
   ) async throws {
-    let report = try await session.waitUntil(timeout: timeout) { snapshot in
+    let report = try await waitUntilSteady(timeout: timeout) { snapshot in
       try matcher.match(selector, in: snapshot).shown(onScreen: true, in: snapshot) == .none
     }
     guard report.held else {
@@ -86,7 +88,7 @@ extension FlowExecution {
   private func assertText(
     _ assertion: Step.AssertText, _ matcher: SelectorMatcher, timeout: Duration
   ) async throws {
-    let report = try await session.waitUntil(timeout: timeout) { snapshot in
+    let report = try await waitUntilSteady(timeout: timeout) { snapshot in
       let match = try matcher.match(assertion.selector, in: snapshot)
       guard case .one(let node) = match.shown(onScreen: true, in: snapshot) else { return false }
       return try matcher.accepts(node.shownText, assertion.expected)

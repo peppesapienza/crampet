@@ -19,6 +19,11 @@ struct FakeElement: Sendable {
   /// Slides 10 points further down with each snapshot asked for, until this many have been, as a
   /// view that is still settling after a transition.
   var movesUntilSnapshot = 0
+  /// Missing from every snapshot before this one (counting them all), as an element of the next
+  /// screen that isn't in yet mid-transition.
+  var appearsAtSnapshot = 0
+  /// Missing from this snapshot on, as an element of the outgoing screen.
+  var goneAtSnapshot = Int.max
 
   static func button(_ label: String, id: String? = nil, next: String? = nil) -> Self {
     FakeElement(role: .button, identifier: id, label: label, next: next)
@@ -84,13 +89,16 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
   /// Prompts that show when their screen is reached unless system prompts are prevented.
   private let preventable: [String: DeviceAlert]
   private let state: Mutex<State>
+  /// How long each snapshot takes, as a real one does (50–110 ms on iOS).
+  private let snapshotTakes: Duration
   private static let screenSize = Size(width: 400, height: 800)
 
   init(
     screens: [String: [FakeElement]], start: String, prompts: [String: DeviceAlert] = [:],
     preventable: [String: DeviceAlert] = [:],
-    appState: AppState = .foreground
+    appState: AppState = .foreground, snapshotTakes: Duration = .zero
   ) {
+    self.snapshotTakes = snapshotTakes
     self.screens = screens
     self.prompts = prompts
     self.preventable = preventable
@@ -117,6 +125,7 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
   func snapshot(of appID: String, generation: Int, includingSystemSurfaces: Bool) async throws
     -> Snapshot
   {
+    if snapshotTakes > .zero { try await Task.sleep(for: snapshotTakes) }
     state.withLock { $0.snapshots += 1 }
     return try shown(of: appID, generation: generation, system: includingSystemSurfaces)
   }
@@ -135,7 +144,10 @@ final class FakeDevice: UIDriver, DeviceLifecycle {
       }
       var stacked = 0.0
       var listed = 0.0
-      let nodes = (screens[state.screen] ?? []).map { element in
+      let shown = (screens[state.screen] ?? []).filter {
+        ($0.appearsAtSnapshot..<$0.goneAtSnapshot).contains(state.snapshots)
+      }
+      let nodes = shown.map { element in
         let y: Double
         if element.inList {
           y = 100 + listed * 60 - state.scrollOffset
