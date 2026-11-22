@@ -313,8 +313,9 @@ struct RunnerTests {
     let result = try await runner(device).run(flow, on: session, variables: Self.variables)
 
     #expect(result.status == .passed)
-    // Snapshot 1 is s1's find, 2 its tap's first change, 3 s2's: 280 + 3 × 10.
-    #expect(device.tappedFrames.last?.y == 310)
+    // Snapshot 1 is s1's find, 2 its tap's first change, 3 and 4 s2's (a check after a first
+    // change holds on two): 280 + 4 × 10.
+    #expect(device.tappedFrames.last?.y == 320)
   }
 
   @Test func anAssertionAfterAnActionWaitsForItsTargetToHoldStill() async throws {
@@ -360,6 +361,107 @@ struct RunnerTests {
       asked[reuseWindow] = device.snapshots
     }
     #expect(asked[.seconds(60)] == asked[.zero])
+  }
+
+  @Test func anAbsenceAfterAnActionHoldsOnTwoSnapshotsInARow() async throws {
+    // Snapshot 1 is s1's find, 2 its tap's first change; the banner is in from the fourth, so the
+    // third alone would have passed s2.
+    var screens = Self.journey
+    var banner = FakeElement.text("Out of stock", id: "home.outOfStock")
+    banner.appearsAtSnapshot = 4
+    screens["home"]!.append(banner)
+    let device = FakeDevice(screens: screens, start: "signIn")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Submit, tapOn: { selector: { label: "Continue" } } }"#,
+      #"- { id: s2, intent: In stock, assertNotVisible: { selector: { id: home.outOfStock } }, timeoutMs: 300 }"#
+    )
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .failed)
+    #expect(result.divergence?.error.code == .assertionFailed)
+  }
+
+  @Test func aTextCheckAfterAnActionHoldsOnTwoSnapshotsInARow() async throws {
+    // The outgoing total shows on snapshot 3 alone; from the fourth the screen shows the new one.
+    var screens = Self.journey
+    var old = FakeElement.text("10", id: "home.total")
+    old.goneAtSnapshot = 4
+    var new = FakeElement.text("12", id: "home.total")
+    new.appearsAtSnapshot = 4
+    screens["home"]! += [old, new]
+    let device = FakeDevice(screens: screens, start: "signIn")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Submit, tapOn: { selector: { label: "Continue" } } }"#,
+      #"- { id: s2, intent: Total, assertText: { selector: { id: home.total }, equals: "10" }, timeoutMs: 300 }"#
+    )
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .failed)
+    #expect(result.divergence?.error.code == .assertionFailed)
+  }
+
+  @Test func driftIsRecordedOnlyFromTheMatchActedOn() async throws {
+    // On the tap's first change only the fallback matches; the button the selector names is in
+    // from the third snapshot, and that's what the step taps.
+    var screens = Self.journey
+    var submit = FakeElement.button("Submit", id: "signIn.submit", next: "home")
+    submit.appearsAtSnapshot = 3
+    screens["signIn"]!.append(submit)
+    let device = FakeDevice(screens: screens, start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Submit, tapOn: { selector: { id: signIn.submit }, fallbacks: [{ label: "Continue" }] } }"#
+    )
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .passed)
+    #expect(result.steps.last?.warnings == [])
+    #expect(device.tappedFrames.last?.y == 280, "Submit, below Continue")
+  }
+
+  @Test func anotherElementInTheSameSpotDoesNotConfirmATarget() async throws {
+    // Snapshot 2, the tap's first change, has the outgoing Continue (the fallback) where Submit
+    // shows from snapshot 3: the same frame, but not the same element, so a fourth confirms it.
+    var screens = Self.journey
+    screens["signIn"]![2].goneAtSnapshot = 3
+    var submit = FakeElement.button("Submit", id: "signIn.submit", next: "home")
+    submit.appearsAtSnapshot = 3
+    screens["signIn"]!.append(submit)
+    let device = FakeDevice(screens: screens, start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Submit, tapOn: { selector: { id: signIn.submit }, fallbacks: [{ label: "Continue" }] } }"#
+    )
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .passed)
+    // 1 is s1's find, 2 its tap's change, 3 and 4 s2's find, 5 its tap's change.
+    #expect(device.snapshots == 5)
+  }
+
+  @Test func anAbsenceAfterAnActionPassesWithATimeoutShorterThanASnapshot() async throws {
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Left, assertNotVisible: { selector: { label: "Sign in" } }, timeoutMs: 30 }"#
+    )
+    let device = FakeDevice(
+      screens: Self.journey, start: "welcome", snapshotTakes: .milliseconds(50))
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .passed)
+  }
+
+  @Test func aScrollAfterAnActionStartsFromAQuietScreen() async throws {
+    // Snapshot 2 is the tap's first change; the button is at rest from the fifth, and the scroll
+    // reads the screen only once two snapshots agree.
+    let device = FakeDevice(screens: Self.journeyWithAMovingButton(until: 5), start: "welcome")
+    let flow = try Self.flow(
+      #"- { id: s1, intent: Start, tapOn: { selector: { label: "Sign in" } } }"#,
+      #"- { id: s2, intent: Form, scrollUntilVisible: { selector: { label: "Continue" } } }"#)
+    let result = try await run(flow, on: device)
+
+    #expect(result.status == .passed)
+    #expect(device.snapshots >= 6)
   }
 
   @Test func aRefusedTapOnAReusedScreenIsFoundAgainOnANewOne() async throws {

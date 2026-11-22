@@ -148,11 +148,15 @@ Every selector step waits for its element implicitly; flows never sleep.
   quiet as for the agents' tools (D9); that snapshot is not settled (#245). The next step's wait starts on it while it's
   under 300 ms old: an element found there needs no new snapshot, while anything else (a miss, an absence) is read off
   new ones.
-- After such an action, a step needs its target stable, whether it acts on it or asserts it's there: matched with the
-  same frame on two snapshots in a row, so neither a tap nor a passing assertion lands on the outgoing screen's element
-  mid-transition. The not-settled snapshot above may be the first sighting, never the confirmation; a settled recent
+- After such an action, a step needs its target stable, whether it acts on it or asserts it's there: the same element
+  matched at the same frame on two snapshots in a row, so neither a tap nor a passing assertion lands on the outgoing
+  screen's element mid-transition. The not-settled snapshot above may be the first sighting, never the confirmation; a settled recent
   one (after a wait or an assertion) is enough alone. A target that never holds still fails the step with
   `TARGET_NOT_FOUND`.
+- Other checks after such an action hold on two new snapshots in a row: an absence (`assertNotVisible`, `waitFor {
+  state: absent }`), so what isn't in yet doesn't pass it, and `assertText`, so the outgoing screen's text doesn't.
+  Steps that read one screen (`scrollUntilVisible`, a `point` tap, `inputText` without a selector) first wait for
+  two snapshots to agree, up to 3 s or the step's timeout (#264). A selector-drift warning comes from the match the step used.
 - `assertVisible` waits up to its timeout for the element; `assertNotVisible` and `waitFor { state: absent }` wait for
   it to go. `waitFor` is for waits not followed by an action on the same element (a spinner going away).
 - An `optional` step that times out is skipped, not failed, and reported as skipped.
