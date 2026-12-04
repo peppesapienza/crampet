@@ -25,7 +25,9 @@ existing ports (repositories such as `RunRepository`, `AgentBackend`, `SecretPro
 
 ## Goals (v1)
 
-- Native iOS apps (Xcode project/workspace, SwiftUI or UIKit) on the iOS Simulator.
+- Native iOS apps (Xcode project/workspace, SwiftUI or UIKit) on the iOS Simulator, from a macOS host.
+- Native Android apps on the emulator, and React Native apps on both platforms, from macOS, Linux or Windows (D73).
+- The app and the CLI run on macOS, Linux and Windows (D73, [ADR-0018](adr/0018-rust-rebuild-with-gpui.md)).
 - Select a project folder, and Crampet detects its type, schemes and bundle id, then builds and installs it.
 - Author a flow from natural language with a live, reviewable trace (screenshots, video, agent narration).
 - Synthesise deterministic flows with stable selectors, and prove determinism with N verification runs.
@@ -35,8 +37,9 @@ existing ports (repositories such as `RunRepository`, `AgentBackend`, `SecretPro
 
 ## Non-goals (v1)
 
-- Physical devices, Android, React Native, web. The architecture must not block them: detection recognises
-  them and reports "not yet supported", and the device layer is platform-neutral ([05-device-layer](05-device-layer.md)).
+- Physical devices, web apps. The architecture must not block them: detection recognises them and reports "not
+  yet supported", and the device layer is platform-neutral ([05-device-layer](05-device-layer.md)).
+- iOS from Linux or Windows: Apple's simulator and XCUITest need macOS.
 - Replacing unit/snapshot tests. Crampet is for user-journey coverage.
 - Healing that applies itself without review (CI default is `propose`).
 - Importing Maestro flows (export only).

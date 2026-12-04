@@ -255,7 +255,7 @@ driver **re-finds that element by identity and acts on it**
 **Matching runs on the host** (`SelectorMatcher`, in the Execution context) against a normalised `ElementNode` snapshot
 from the Device context. It is one implementation, shared by the runner, the healer's verification and future Android
 support. `Device` never sees selectors, only exact-match `ElementQuery`s.
-The Flows context owns the IR types, `FlowPatch`, the YAML codec + canonical writer and, once built (M5), the Maestro exporter.
+The Flows context owns the IR types, `FlowPatch`, the YAML codec + canonical writer and, once built (M13), the Maestro exporter.
 `id` matches `accessibilityIdentifier` on iOS and `resource-id` / Compose `testTag` on Android. `label` matches
 `accessibilityLabel` / `content-desc`.
 
@@ -423,7 +423,7 @@ and a heal's diff shows only what changed:
 
 ## Maestro export (lossy points)
 
-Not built yet (M5): the mapping the exporter will follow.
+Not built yet (M13): the mapping the exporter will follow.
 
 | IR | Maestro |
 |---|---|

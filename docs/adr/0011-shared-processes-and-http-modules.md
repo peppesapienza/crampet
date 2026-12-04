@@ -1,5 +1,5 @@
 # 0011 — Shared `Processes` and `HTTP` modules; SwiftNIO for HTTP
-Status: Accepted · Date: 2026-10-03
+Status: Accepted · Date: 2026-10-03 · Amended by [ADR-0018](0018-rust-rebuild-with-gpui.md) (2026-12-05): Rust libraries
 
 ## Context
 S4 (Claude Code integration) needs two things that only one module had so far:

@@ -7,6 +7,11 @@
 > - §6 cross-cutting: determinism, test data, auth walls, environments and secrets, security of agent actions, observability and cost, concurrency
 > - §7 extensibility seams (Android, React Native, web)
 
+> **Rebuild under way** ([ADR-0018](adr/0018-rust-rebuild-with-gpui.md), [13-rust-rebuild](13-rust-rebuild.md)): the
+> host side is being rebuilt in Rust for macOS, Linux and Windows, with a GPUI app, and Android and React Native come
+> with it (D73). The shape below carries over (each module becomes a crate, the
+> `Engine` façade stays), but the Swift module and type names in this doc describe the current Swift tree.
+
 ## 1. Shape of the system
 
 ```mermaid
@@ -65,7 +70,7 @@ The package is split into DDD bounded contexts ([ADR-0010](adr/0010-ddd-bounded-
 | Core domain | `Flows` | The flow file: the flow aggregate, its steps and selectors with their grades, templates, patches by step id and their diffs, the YAML codec and canonical writer, Maestro export, and a project's flows checked as a set (D32) | Primitives, YAML |
 | Core domain | `Execution` | Deterministic runs: the run aggregate and its results and divergences, the interpreter, and matching a selector against a snapshot | Primitives, Flows, Device |
 | Core domain | `Authoring` | The authoring session's state machine (D50) and plan (D52), deterministic synthesis of a recording into a flow, and the agent ports it drives | Primitives, Flows, Device, Execution |
-| Core domain | `Healing` | M4, the patch invariants so far: heal proposals, triage, heal policy, the patch invariants, and the agent ports | Primitives, Flows, Device, Execution |
+| Core domain | `Healing` | M11, the patch invariants so far: heal proposals, triage, heal policy, the patch invariants, and the agent ports | Primitives, Flows, Device, Execution |
 | Supporting | `Projects` | The project under test: its descriptor and kind, `crampet.yaml` (strict reader and canonical writer), targets, environments, builds, and detecting what a folder holds (iOS, RN, Expo, Flutter, Android, web) | Primitives, YAML |
 | Supporting | `Device` | A platform-neutral device: the element tree and snapshots (with the agent's view and secret redaction), exact identity queries and actions, the lifecycle and driver ports, and a device session (refs, waits, effect checks, live frames, D62) | Primitives |
 | Published language | `Driver` | `API/`: the driver HTTP API's wire types, shared with the on-device CrampetDriver (and a future Kotlin driver). `Server/`: its router, linked only by `drivers/ios` | Primitives, HTTP |
@@ -415,6 +420,9 @@ Screen text from the app under test is untrusted: server-driven content can carr
 - Engine services are actors.
 
 ## 7. Extensibility seams (Android, React Native, web)
+
+The rebuild builds the Android and React Native seams below ([13-rust-rebuild §1.1](13-rust-rebuild.md#11-platforms)).
+Web apps stay out of scope.
 
 - `ProjectInspector` returns a `ProjectDescriptor` with a `kind` and per-platform `AppTarget`s. Unsupported kinds are reported, not treated as errors. It reads the file tree itself; what only the platform's tools know (an Xcode container's schemes and apps) comes through a port (`XcodeProjectReader`, in `DeviceIOS`), so an Android inspector adds a port and an adapter, not a dependency of `Projects`.
 - `BuildStrategy` (a `Projects` port) is chosen per target (`XcodeBuildStrategy` adapter now; `GradleStrategy`, `ExpoStrategy` later). `Engine.Adapters` keeps each platform's build strategy, lifecycle and driver launcher, and a run takes its platform from the project's target (#166).

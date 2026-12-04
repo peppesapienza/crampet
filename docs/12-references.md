@@ -67,3 +67,14 @@ Docs: https://code.claude.com/docs/en/headless · CLI reference: https://code.cl
 - Yams (YAML), GRDB (SQLite), swift-argument-parser.
 - SwiftNIO: https://github.com/apple/swift-nio (`NIOCore`, `NIOPosix`, `NIOHTTP1`; only in the `HTTP` module)
 - swift-subprocess 1.x: https://github.com/swiftlang/swift-subprocess (process spawning, only in the `Processes` module; no escaping `Execution` handle in 1.0)
+
+## Rust ecosystem (the rebuild, ADR-0018; gathered 2026-12-05, unverified until M4)
+- GPUI: https://gpui.rs, Zed's GPU-accelerated UI framework. It's being split out of the Zed monorepo into its own
+  repository. The last official crates.io release (0.2.x) lagged the repo for about a year, and forks fill the gap
+  (`gpui-ce`, Longbridge's `gpui-kit`/`gpui-base`). M4 picks the source and pins it (R-O3).
+- gpui-component (Longbridge): https://github.com/longbridge/gpui-component, a component library on GPUI with
+  inputs, lists and tables. A candidate for the hard widgets (R-O4).
+- rmcp, the official Rust MCP SDK: https://github.com/modelcontextprotocol/rust-sdk (3.x on docs.rs). Its streamable
+  HTTP server (`transport-streamable-http-server`, `StreamableHttpService`) is a tower service, so it mounts on axum.
+- `serde_yaml` is unmaintained (archived 2024), so the YAML candidates are `saphyr` and `serde-saphyr` (M4).
+- tokio, hyper/axum, reqwest, rusqlite, clap, serde: the usual crates; versions are pinned in the workspace.

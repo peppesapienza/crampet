@@ -14,5 +14,6 @@ Start with [../AGENTS.md](../AGENTS.md) for the summary, boundaries and conventi
 10. [Roadmap](10-roadmap.md): milestones M0–M7 (tasks: [project board](https://github.com/users/peppesapienza/projects/3))
 11. [Decisions](11-decisions.md) (index; groups in `decisions/`): owner decisions + remaining open questions
 12. [References](12-references.md): Claude Code, prior art, Android, Maestro facts
+13. [Rust rebuild](13-rust-rebuild.md): the plan to rebuild the host side in Rust for macOS, Linux and Windows, with a GPUI app (ADR-0018)
 - [ADRs](adr/README.md)
 - Spike findings (M0 and later, archive, not maintained): [S1 driver](spikes/01-driver.md), [S2 simctl](spikes/02-simctl.md), [S3 agent view](spikes/03-agent-view.md), [S4 Claude Code](spikes/04-claude-code.md), [S5 agent loop](spikes/05-agent-loop.md), [S6 frame stream](spikes/06-frame-stream.md)

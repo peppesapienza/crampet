@@ -99,6 +99,9 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D69 | How the trace gives synthesis the screen | [Agents](decisions/agents.md) |
 | D70 | What the assertion-coverage lint warns about | [Flows](decisions/flows.md) |
 | D71 | The walk's screens while authoring | [Agents](decisions/agents.md) |
+| D72 | Implementation language, again (Rust + GPUI) | [Product and stack](decisions/product-and-stack.md) |
+| D73 | Host platforms (macOS, Linux, Windows; Android and React Native) | [Product and stack](decisions/product-and-stack.md) |
+| D74 | The Swift build during the rebuild: migrate first, new features in Rust | [Product and stack](decisions/product-and-stack.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)
@@ -110,7 +113,9 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | O3 | Minimum Claude Code version and feature detection strategy | **Pin a minimum in `doctor`**; feature-detect via `system/init.capabilities` | M2 |
 | O4 | YAML comments in flows are not preserved on rewrite; notes go in `note:` | **Accept** (canonical writer) | M1 |
 | O5 | Name/convention of the test-bypass launch argument | **`-crampetTestMode`**, documented for app teams | M2 |
-| O6 | Should `crampet mcp` (standalone device tools for any agent) ship in v1? | **Yes, if cheap after M2**; it's good for adoption | M5 |
+| O6 | Should `crampet mcp` (standalone device tools for any agent) ship in v1? | **Yes, if cheap after M2**; it's good for adoption | M13 |
 | O7 | Where the commercial boundary sits (hosted runners, shared history, team review) | **Undecided**; keep protocols clean | post-v1 |
-| O8 | Telemetry for OSS builds | **None by default**; opt-in only if ever added | M5 |
+| O8 | Telemetry for OSS builds | **None by default**; opt-in only if ever added | M13 |
 | O9 | What the assertion-coverage lint warns about | **Closed (2026-11-22, D70)** | M2 |
+
+The Rust rebuild's open questions (R-O2–R-O12; R-O1 became D74) are in [13-rust-rebuild §10](13-rust-rebuild.md#10-open-questions).

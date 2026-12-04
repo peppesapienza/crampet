@@ -1,5 +1,5 @@
 # 0010 — DDD bounded contexts; prefixed modules, unprefixed folders
-Status: Accepted · Date: 2026-09-27
+Status: Accepted · Date: 2026-09-27 · Amended by [ADR-0018](0018-rust-rebuild-with-gpui.md) (2026-12-05): the modules become crates
 
 ## Context
 The bootstrap package had a grab-bag `CrampetModel` module that every other module depended on, plus

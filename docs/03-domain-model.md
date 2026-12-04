@@ -255,7 +255,7 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
 
 ## Healing
 
-**Planned (M4).** `Sources/Healing/` holds the patch invariants (`HealPatch`) so far; the design is
+**Planned (M11).** `Sources/Healing/` holds the patch invariants (`HealPatch`) so far; the design is
 [07-healing](07-healing.md). Triage classes a
 failure as `drift`, `regression`, `flaky`, `environment` or `unknown`. A `HealProposal` (the aggregate) carries its run
 and flow, the canonical text of the flow it patches, the triage with its confidence and rationale, the patch (by step
@@ -367,7 +367,7 @@ write; a free lock and a log without a terminal entry mean the writer is gone ([
 It is derived on every read and never logged, so the log and the index stay as the dead process left them.
 
 ### Heal session (Healing · `HealSession`)
-Planned (M4); the steps are [07-healing](07-healing.md).
+Planned (M11); the steps are [07-healing](07-healing.md).
 ```mermaid
 stateDiagram-v2
   [*] --> Reproducing: deterministic checks + rerun

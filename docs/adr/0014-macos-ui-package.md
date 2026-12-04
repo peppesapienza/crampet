@@ -3,6 +3,7 @@ Status: Accepted · Date: 2026-10-19 · Amended 2026-11-13: an `AgentFeed` modul
 domain-free agent feed components, which the Author and Heal screens share · Amended 2026-10-20: the package moved from `apps/macos/` into
 `apps/macos/CrampetMac/`, as Xcode lists no local package that shares the project's folder (#154) · Location and
 name amended by [0015](0015-packages-and-apps-layout.md): `packages/ui`, package `CrampetUI`
+Amended by [ADR-0018](0018-rust-rebuild-with-gpui.md) (2026-12-05): the UI moves to GPUI crates.
 
 ## Context
 The Mac app is a thin SwiftUI front-end over the `Engine` actor (boundary 1). Its screens are projections of

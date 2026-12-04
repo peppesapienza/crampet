@@ -1,5 +1,5 @@
 # 0013 — A shared `YAML` module for Crampet's YAML files
-Status: Accepted · Date: 2026-10-13
+Status: Accepted · Date: 2026-10-13 · Amended by [ADR-0018](0018-rust-rebuild-with-gpui.md) (2026-12-05): the YAML library
 
 ## Context
 Crampet's users write two YAML files by hand and review them like code: flow files (`Flows`, [04](../04-flow-format.md))

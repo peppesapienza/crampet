@@ -1,5 +1,5 @@
 # 0001 — All-Swift core linked in-process by app and CLI
-Status: Accepted · Date: 2026-09-26
+Status: Superseded by [0018](0018-rust-rebuild-with-gpui.md) (2026-12-05) · Date: 2026-09-26
 
 ## Context
 Crampet needs a native macOS UI, a headless CLI for CI, device automation and LLM agents. An earlier draft proposed

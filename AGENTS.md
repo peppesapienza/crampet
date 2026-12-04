@@ -5,8 +5,9 @@ Read this first, then the doc(s) in `docs/` relevant to your task.
 
 ## What Crampet is
 
-An open-source (MIT) macOS app + CLI, written entirely in Swift, that turns natural-language descriptions of
-user journeys into **deterministic, self-healing e2e tests** for mobile apps. Native iOS first; Android later.
+An open-source (MIT) macOS app + CLI that turns natural-language descriptions of
+user journeys into **deterministic, self-healing e2e tests** for mobile apps: iOS, Android and React Native. The
+Swift build is iOS-only and macOS-only; the Rust rebuild runs on macOS, Linux and Windows (D73).
 
 Loop: *describe → an AI agent explores the app on a simulator → a human approves the recording → Crampet
 synthesises a deterministic flow file → flows run without AI → on failure an agent triages and proposes a
@@ -15,9 +16,41 @@ Phase 2: the agent also reads the app's codebase and proposes source changes (e.
 
 Full vision: [docs/01-vision.md](docs/01-vision.md).
 
+## Rust rebuild (in progress, read before any change)
+
+The owner decided on 2026-12-05 (D72, [ADR-0018](docs/adr/0018-rust-rebuild-with-gpui.md)) to rebuild everything
+that runs on the host in **Rust**, with the app on **[GPUI](https://gpui.rs)** instead of SwiftUI. The plan, crate
+map, conventions and parity checks are in [docs/13-rust-rebuild.md](docs/13-rust-rebuild.md); the milestones are in
+[docs/10-roadmap.md](docs/10-roadmap.md).
+- **Migrate first, then build (D74).** The Swift tree is frozen: no new features, only the fixes the migration
+  needs. M4–M8 port what exists to Rust at parity (foundations, run path, authoring, GPUI app, cutover). New features
+  start at M9 and land in Rust only. Don't add a feature to either tree during M4–M8.
+- **Multi-platform from the start (D73).** The app, the CLI and the engine build and are tested on **macOS, Linux and
+  Windows**. iOS targets need a macOS host; **Android** (M10, a Kotlin driver on the same `/v1` API) and **React
+  Native** apps (M12, through the iOS and Android drivers) will work from any host. OS-specific code lives only in adapters
+  behind `#[cfg(target_os = …)]`, never in domain crates. Use `Path`/`PathBuf` and `directories`, never POSIX
+  string paths, and don't assume signals or `~/Library`.
+- **Until the cutover (M8), the Swift tree is the reference.** The rest of this file describes it, and its
+  boundaries and conventions still apply to Swift code. The Rust form of each convention is in
+  [13 §5](docs/13-rust-rebuild.md#5-conventions-swift--rust).
+- **What isn't Rust:** CrampetDriver (`drivers/ios`, Swift, because XCUITest needs it), `fixtures/sample-ios-app`
+  (SwiftUI), and the Android driver (`drivers/android`, Kotlin).
+- **What can't change:** the flow file, `crampet.yaml`, `.crampet/`, the sqlite schema, `events.ndjson`, the driver
+  API `/v1`, the MCP tools and the CLI's surface. The port is checked against the existing fixtures and recorded
+  sessions ([13 §2, §8](docs/13-rust-rebuild.md#2-what-must-not-change)).
+- **Rust layout:** a Cargo workspace at the root, with one crate per bounded context in `crates/<folder>`, named
+  `crampet-<folder>` (`crates/flows` → `crampet-flows`). The dependency rule and the hard boundaries below hold for
+  crates as they do for modules.
+- **Port, don't redesign.** A behaviour change the port uncovers gets its own issue. The open questions R-O2–R-O12
+  ([13 §10](docs/13-rust-rebuild.md#10-open-questions)) are owner calls: follow their working assumption and don't
+  settle them yourself.
+- Rust commands, once the workspace exists: `cargo build`, `cargo nextest run` (or `cargo test`),
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`. They're added to `scripts/check.sh` with the
+  workspace (M4).
+
 ## Current state (keep this short: history is in git, the issues and docs/decisions/)
 
-- **Built:** every module; of `Healing` (M4), only the patch invariants (#49). `crampet` has `init`, `inspect`,
+- **Built:** every module; of `Healing` (M11), only the patch invariants (#49). `crampet` has `init`, `inspect`,
   `build`, `run`, `device`, `env`, `auth`, `doctor` and `author`, all through `Engine`. `Engine.startRun` builds the app and
   CrampetDriver, boots the project's simulator (creating it when none exists, D66) and runs flows with `Runner`,
   logging every event (`events.ndjson`, D46, D51).
@@ -32,7 +65,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   E2E suites and the soak need `.crampet/env/local.env` in it.
 - **CI:** `ci.yml` and `commits.yml` run by hand only (the macOS runner's credits ran out), so run the checks under
   Commands yourself before pushing. E2E and the Linux checks are never run in CI.
-- **Android:** not started (M7, #67); the seams and what's still iOS-only are in
+- **Rust rebuild:** planning (D72–D74, ADR-0018); no Rust code yet, and the Swift tree is frozen. The plan and its open
+  questions are in [docs/13-rust-rebuild.md](docs/13-rust-rebuild.md).
+- **Android:** not started; it's M10, in Rust after the migration (D73, D74; #67); the seams and what's still iOS-only are in
   [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
 - **Tracking:** work is GitHub issues, not checklists in `docs/`. What's in progress and what's next live only in the
@@ -45,7 +80,7 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Architecture in one paragraph
 
-Everything is Swift. The root SwiftPM package (`Crampet`) holds **all** behaviour, split into DDD bounded contexts:
+Everything on the host is Swift today, and is being rebuilt in Rust (see above). The root SwiftPM package (`Crampet`) holds **all** behaviour, split into DDD bounded contexts:
 a shared primitives, pure domain contexts (`Flows`, `Execution`, `Authoring`, `Healing`, `Projects`, `Device`), adapters
 that implement the contexts' ports (`DeviceIOS`, `Agents`, `AgentTools`, `Persistence`, `Secrets`), and an application
 layer (`Engine`) that composes them. The SwiftUI app and the `crampet` CLI both link `Engine` in-process, so the CLI
@@ -77,7 +112,7 @@ packages/core/                   SwiftPM package `Crampet` (ADR-0015): every mod
   Flows/                         the flow file: steps, selectors + grades, patches, YAML codec, Maestro export
   Execution/                     deterministic runs: the interpreter, selector matching, results, divergences
   Authoring/                     authoring session, plan, deterministic synthesis; agent ports
-  Healing/                       (M4) heal proposals, triage, heal policy, patch invariants; agent ports
+  Healing/                       (M11) heal proposals, triage, heal policy, patch invariants; agent ports
   # supporting domain (pure, Linux-buildable)
   Projects/                      the project under test: crampet.yaml, targets, environments; build/secret ports
   Device/                        a platform-neutral device: element tree, snapshots, identity queries; ports
@@ -194,7 +229,7 @@ docs/                            design docs + ADRs (docs/adr/)
   `ClaudeCodeCLI.Configuration.Authentication`). Secrets never enter model context either (boundary 7).
 - An unstructured `Task {}` needs a comment saying why structured concurrency doesn't fit (e.g. reading has to
   outlive the caller's cancellation). Stop child processes with `RunningProcess.stopEscalating`, not by hand.
-- Dependencies are deliberately few: swift-argument-parser, Yams (`YAML` only), GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR.
+- Dependencies are deliberately few: swift-argument-parser, Yams (`YAML` only), GRDB, the official MCP Swift SDK, swift-subprocess (`Processes` only), SwiftNIO (`HTTP` only). Any new dependency needs a line in the relevant ADR. The Rust rebuild's dependencies are listed in ADR-0018; adding one beyond that list needs a line there too.
 - Module naming ([ADR-0010](docs/adr/0010-ddd-bounded-contexts.md)):
   - The module name is always `Crampet` + folder name, set with `path:` in `Package.swift` (`Sources/Flows` → `import CrampetFlows`). The prefix keeps module names from colliding with SDK or Apple modules. In prose, refer to a module by its folder name.
   - Folders for contexts use plural or activity names (`Flows`, `Projects`, `Execution`); types inside use domain nouns (`Flow`, `Project`, `Run`). Name the domain concept, not the technology (`AgentTools`, not `MCP`).
@@ -286,6 +321,7 @@ needs Swift 6.4, like macOS; 6.2 doesn't compile `Driver`.
 | [10-roadmap](docs/10-roadmap.md) | Milestone goals and exit criteria (tasks live in [GitHub issues](https://github.com/users/peppesapienza/projects/3)) |
 | [11-decisions](docs/11-decisions.md) | Before making a call that belongs to the owner |
 | [12-references](docs/12-references.md) | External tools, prior art, verified facts |
+| [13-rust-rebuild](docs/13-rust-rebuild.md) | Anything in the Rust rebuild: crates, conventions, GPUI app, phases |
 | [adr/](docs/adr/README.md) | Why things are the way they are |
 
 The big docs (02, 03, 04, 06, 08) open with a **Map** of their sections: read the section you need, not the whole file.

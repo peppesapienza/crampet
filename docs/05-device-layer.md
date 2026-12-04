@@ -18,4 +18,4 @@ Read the part you need, not all of them.
   fingerprints, screen frames
 - [iOS: simctl and CrampetDriver](device-layer/ios.md): simulator lifecycle, the driver's build and launch, the app under test, API, snapshot, input, hard problems
 - [Snapshot normalisation](device-layer/snapshot-normalisation.md): raw snapshot to `ElementNode`, the call chain to the agent view, where each type is built
-- [Android plan](device-layer/android.md): planned (M7); the seams that exist now and how a raw snapshot would map
+- [Android plan](device-layer/android.md): planned (M10); the seams that exist now and how a raw snapshot would map

@@ -1,5 +1,5 @@
 # 0015 — Packages and apps: the repo's layout
-Status: Accepted · Date: 2026-10-21 · Amends the location and name of [ADR-0014](0014-macos-ui-package.md)'s package
+Status: Accepted · Date: 2026-10-21 · Amends the location and name of [ADR-0014](0014-macos-ui-package.md)'s package · Amended by [ADR-0018](0018-rust-rebuild-with-gpui.md) (2026-12-05): the Rust layout
 
 ## Context
 The repo root is the core SwiftPM package (`Package.swift`, `Sources/`, `Tests/`), and everything else lives

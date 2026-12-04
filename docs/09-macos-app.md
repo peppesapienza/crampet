@@ -5,6 +5,10 @@
 >   seam · Design system · Screens (v1) · Seeing the device · Previews & tests · SwiftUI notes for macOS 27 ·
 >   Distribution
 
+> **Rebuild under way**: the app is being rebuilt with [GPUI](https://gpui.rs) ([ADR-0018](adr/0018-rust-rebuild-with-gpui.md)).
+> The principles and screens below carry over; what changes (previews, chrome, type, video, packaging) is in
+> [13-rust-rebuild §6](13-rust-rebuild.md#6-the-gpui-app). The SwiftUI specifics describe the current app.
+
 ## Principles
 - A thin SwiftUI front-end over the `Engine` actor (module `CrampetEngine`), linked in-process. If logic would be needed in CI, it belongs in `packages/core`.
 - Every screen is a projection of engine events. The app can quit and reopen a session from its event log.
@@ -157,7 +161,7 @@ comments say what each token is for.
    that started a session can stop it. The sidebar and the table list again whenever the session on screen changes
    phase, as the one read after launching runs before the session is indexed. Heal stays off until healing exists.
    A run whose process died shows as Abandoned (#186: Engine tells it from a live one by its session lock).
-   Planned: JUnit export (M5), replay of a finished run (#136), and a progress bar (needs a run's flow count in its
+   Planned: JUnit export (M13), replay of a finished run (#136), and a progress bar (needs a run's flow count in its
    log).
    - **Evidence** (#193): a `Run | Evidence` tab picker under a session's header, kept from one session to the next.
      The session's files (`Engine.evidence(of:)`) are read again whenever another flow finishes, as a flow's files
@@ -172,7 +176,7 @@ comments say what each token is for.
      nearest elements, marked) and its tree, a screenshot, a log's last 200 lines.
    - The nearest elements are the app's only: the runner's `TARGET_NOT_FOUND` message doesn't list them yet. The
      Debug menu's Recorded Session window keeps the plain list of paths.
-6. **Heal inbox.** Planned (M4; a placeholder now, Engine's `proposals` / `accept` / `reject` come with it): triage
+6. **Heal inbox.** Planned (M11; a placeholder now, Engine's `proposals` / `accept` / `reject` come with it): triage
    class, confidence and rationale; the patch as a YAML diff with its invariant checks; before and after;
    verification runs; cost → Accept / Reject.
 7. **Environments.** Planned (a placeholder now): each environment's variables and secrets, by name only.

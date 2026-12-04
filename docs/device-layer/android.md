@@ -4,7 +4,8 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 
 ## 5. Android plan
 
-Planned (M7, #67). Nothing below is built except the seams it names: the `Device` ports, the per-platform adapters in
+Planned (M10, was M7; #67), built in Rust after the migration ([13-rust-rebuild](../13-rust-rebuild.md), D73), so
+the Swift names below become crates (`DeviceAndroid` → `crampet-device-android`). Nothing below is built except the seams it names: the `Device` ports, the per-platform adapters in
 `Engine`, and the reserved flow keys.
 
 - **Adapter:** a `DeviceAndroid` module next to `DeviceIOS`, implementing the same `Device` ports.

@@ -109,7 +109,7 @@ in a fixed `synthesizer` directory under the scratch directory. Its failures are
 ## 2. Device tools (served by `AgentTools`)
 
 The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`Sources/AgentTools/Tools/`), whose
-tool descriptions and input schemas are the reference for parameters. Planned: `propose_patch` (M4) and `observe`'s
+tool descriptions and input schemas are the reference for parameters. Planned: `propose_patch` (M11) and `observe`'s
 `scope`.
 
 **Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
@@ -289,7 +289,7 @@ owns the device session, trace and event log, with no extra IPC ([ADR-0011](adr/
 - Each agent session gets its own MCP `Server` + transport, routed by path (`/mcp/<session>`) and guarded by a
   per-session bearer token.
 
-Planned (M5): `crampet mcp` (stdio) runs a standalone engine exposing the same device tools, so any MCP client
+Planned (M13): `crampet mcp` (stdio) runs a standalone engine exposing the same device tools, so any MCP client
 (Claude Code interactively, other agents) can drive a simulator through Crampet.
 
 ## 4. Models & budgets

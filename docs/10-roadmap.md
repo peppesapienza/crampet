@@ -7,6 +7,15 @@ Each milestone ends with something runnable. The order retires the biggest risks
 
 The Mac UI comes after the engine is proven via the CLI.
 
+On 2026-12-05 the owner decided to rebuild in Rust for macOS, Linux and Windows, with a GPUI app (D72, D73,
+[ADR-0018](adr/0018-rust-rebuild-with-gpui.md)), and to migrate what exists before building anything new (D74). So
+M0–M3 are the Swift build's history. M4–M8 migrate it to Rust at parity, and new features start at M9. The plan
+behind the migration (the crate map, conventions and parity checks) is in [13-rust-rebuild](13-rust-rebuild.md).
+
+On GitHub (2026-12-05), M1–M3 are closed with their open issues moved to M9 (or M4, M5, M7 where the migration
+needs them). The old M4 Healing, M5 CI & distribution, M6 Code-aware and M7 Android were renamed M11, M13, M14 and
+M10. Android comes before healing (owner, 2026-12-05).
+
 ## How work is tracked
 
 This doc is the high-level plan: each milestone's goal, its exit criterion and a short record of what was delivered.
@@ -21,14 +30,24 @@ one is completed.
 
 | Milestone | Goal | Status |
 |---|---|---|
+| **Swift build** (frozen 2026-12-05, D74) | | |
 | M0 Spikes | Retire the driver and agent risks | ✅ Done 2026-10-05 |
-| [M1](https://github.com/peppesapienza/crampet/milestone/1) Core & runner | Deterministic runs from the CLI | **In progress** |
-| [M2](https://github.com/peppesapienza/crampet/milestone/2) Authoring | Intents become golden flows | **In progress** (started 2026-10-17) |
-| [M3](https://github.com/peppesapienza/crampet/milestone/3) Mac app v1 | The engine behind a SwiftUI app | **In progress** (App-0 done 2026-10-20) |
-| [M4](https://github.com/peppesapienza/crampet/milestone/4) Healing | Precise, verified heal proposals | Planned |
-| [M5](https://github.com/peppesapienza/crampet/milestone/5) CI & distribution | Usable in CI and installable | Planned |
-| [M6](https://github.com/peppesapienza/crampet/milestone/6) Code-aware | Source changes from the agent | Planned |
-| [M7](https://github.com/peppesapienza/crampet/milestone/7) Android | Second platform | Planned |
+| [M1](https://github.com/peppesapienza/crampet/milestone/1) Core & runner | Deterministic runs from the CLI | ✅ Exit met 2026-11-01; leftovers move to M9 |
+| [M2](https://github.com/peppesapienza/crampet/milestone/2) Authoring | Intents become golden flows | Frozen; built work ported in M6, the rest in M9 |
+| [M3](https://github.com/peppesapienza/crampet/milestone/3) Mac app v1 | The engine behind a SwiftUI app | Frozen; built screens ported in M7, the rest in M9 |
+| **Rust migration**: what the Swift build has, at parity, on macOS, Linux and Windows | | |
+| [M4](https://github.com/peppesapienza/crampet/milestone/8) Foundations | Spikes, the Cargo workspace, three-OS CI, the domain crates | **Next** |
+| [M5](https://github.com/peppesapienza/crampet/milestone/9) Run path | Deterministic runs from the Rust CLI | Planned |
+| [M6](https://github.com/peppesapienza/crampet/milestone/10) Authoring | The authoring session in Rust | Planned |
+| [M7](https://github.com/peppesapienza/crampet/milestone/11) GPUI app | The app's screens in GPUI | Planned |
+| [M8](https://github.com/peppesapienza/crampet/milestone/12) Cutover | No Swift on the host | Planned |
+| **New features**, in Rust only | | |
+| [M9](https://github.com/peppesapienza/crampet/milestone/13) Authoring & app, finished | M2's and M3's exits | Planned |
+| [M10](https://github.com/peppesapienza/crampet/milestone/7) Android | Second platform, from any host | Planned (was M7) |
+| [M11](https://github.com/peppesapienza/crampet/milestone/4) Healing | Precise, verified heal proposals | Planned (was M4) |
+| [M12](https://github.com/peppesapienza/crampet/milestone/14) React Native | RN apps on both platforms | Planned |
+| [M13](https://github.com/peppesapienza/crampet/milestone/5) CI & distribution | Usable in CI and installable on three OSes | Planned (was M5) |
+| [M14](https://github.com/peppesapienza/crampet/milestone/6) Code-aware | Source changes from the agent | Planned (was M6) |
 
 ## M0 — Spikes ✅
 
@@ -137,29 +156,108 @@ and the exit check (#45).
 
 **Exit:** author and run a flow on a real (non-fixture) iOS project end-to-end from the app.
 
-## M4 — Healing
+## The Swift build is frozen (D74)
+
+From 2026-12-05 the Swift tree takes only fixes that the migration needs (a bug the port finds, a recording to
+redo). The open issues of M1–M3 either close by being ported (M5–M7) or move to M9. The Swift tree stays the
+reference for parity until M8 deletes it.
+
+## M4 — Rust foundations
+
+The spikes that retire the rebuild's risks, then the ground the rest stands on: the Cargo workspace, lints and
+formatting, CI on macOS, Linux and Windows, and the domain crates (`primitives`, `yaml`, `flows`, `projects`,
+`device`, `execution`, `authoring`, `healing`, `driver-api`). The `/v1` JSON contract that the Swift driver's tests
+also read. See [13 §7](13-rust-rebuild.md#7-phases).
+
+Spikes, each run on all three OSes: a GPUI window with a long virtual list and the live mirror at the driver's frame
+rate; the tokio ⇄ GPUI bridge; packaging; the YAML library (strict read, canonical write); `rmcp` streamable HTTP
+with `claude -p`; child-process teardown on Windows.
+
+**Exit:** the spike findings are in `docs/spikes/` and ADR-0018's library list is confirmed; every flow and
+`crampet.yaml` in `fixtures/` round-trips through the Rust codec byte for byte; the ported domain tests pass on all
+three OSes.
+
+## M5 — Run path in Rust
+
+`processes`, `http`, `driver-client`, `device-ios`, `persistence`, `secrets` and `engine`'s run sessions, with the
+CLI's `init`, `inspect`, `build`, `run`, `device`, `env` and `doctor`. The CLI builds and runs on Linux and Windows,
+where `doctor` explains why iOS targets need a Mac.
+
+**Exit:** M1's exit check again: the fixture's flows green 20/20 through the Rust `crampet run`; the Swift app opens
+the sessions it writes.
+
+## M6 — Authoring in Rust
+
+`agents`, `agent-tools` (on `rmcp`) and `engine`'s authoring session, with the CLI's `auth` and `author`: what M2
+has built, no more.
+
+**Exit:** the M2 authoring run that already passes in Swift ("Open the account details sheet from Home, then close
+it") passes on the Rust build, at a cost within 20% of the Swift build's.
+
+## M7 — The GPUI app
+
+The UI crates (`workspace`, `design-system`, `agent-feed`, `features`) and the app on all three OSes, to the
+screens M3 has: Projects with the init wizard and doctor, Flows, Runs with Evidence and the live mirror, Agents, and
+Author as far as it's built. The `gallery` binary over the recorded sessions replaces SwiftUI previews (D61, D67).
+
+**Exit:** each screen matches its Swift counterpart over the same recorded sessions; the app runs a fixture flow on
+macOS, and opens projects and replays sessions on Linux and Windows.
+
+## M8 — Cutover
+
+Delete `packages/`, `apps/cli` and `apps/macos`; give the driver its own Swift package; slim `Crampet.xcworkspace`
+to the driver and the fixture; move CI, `scripts/`, `check.sh`, the skills, AGENTS.md and the docs to the Rust tree;
+set the superseded ADRs' status.
+
+**Exit:** nothing on the host side is Swift, and `scripts/check.sh --all` passes on all three OSes.
+
+## M9 — Authoring and the app, finished
+
+The first new work in Rust: what M2 and M3 left open. N consecutive verification runs (#33), the Explorer/Operator
+role (#29), the eval harness and its hermetic and real-app trials (#36, #236, #237), O3 and O5 (#37); the Author and
+Runs screens finished (#41, #43), the checkout switcher and index (#132, #109), crampet.yaml reloads (#112), session
+video and replay (#135, #136); and M1's leftovers (#246, #248).
+
+**Exit:** M2's and M3's exits: 5 intents on the fixture become golden flows without manual edits (#38), and a flow
+is authored and run on a real iOS project from the app (#45).
+
+## M10 — Android
+
+The plan in [device-layer/android](device-layer/android.md): a Kotlin driver serving `/v1`, `device-android`
+(adb, the emulator), `GradleStrategy`, an Android fixture with the iOS fixture's screens and flows, and authoring
+re-synthesised per platform.
+
+**Exit:** the Android fixture's flows green 20/20 through `crampet run` on Linux, Windows and macOS, and an intent
+authored on Android.
+
+## M11 — Healing
 
 The pipeline of [07-healing](07-healing.md): divergence handoff, deterministic checks, triage, the Healer, patch
-invariants, verification, proposals, policy and the Heal inbox. Evaluated on the fixture's drift and bug variants.
+invariants, verification, proposals, policy and the Heal inbox. Evaluated on the fixtures' drift and bug variants,
+iOS and Android.
 
 **Exit:** drift heal precision ≥ 90%, and **zero** passing patches on bug variants.
 
-## M5 — CI & distribution
+## M12 — React Native
 
-`crampet run --ci` with artifacts, `heal-summary.md`, a JUnit report (`--junit`) and exit codes; an example GitHub
-Actions workflow; the Maestro exporter; notarised releases, Homebrew, and `crampet mcp` (stdio).
+RN and Expo project kinds in `ProjectInspector`, `ExpoStrategy`, Metro (start it, wait for the bundle, tell a red box
+from an app failure), and a React Native fixture.
 
-## M6 — Phase 2: code-aware
+**Exit:** the RN fixture's flows pass from one flow file on Android (any host) and iOS (macOS).
 
-A Code surgeon in a git worktree: a selector-debt report with identifier suggestions as diffs, the test-bypass
-suggestion, and regression culprit analysis from git history.
+## M13 — CI & distribution
 
-## M7 — Android
+`crampet run --ci` with artifacts, `heal-summary.md`, a JUnit report (`--junit`) and exit codes; example GitHub
+Actions workflows for iOS (macOS runners) and Android (Linux runners); the Maestro exporter; `crampet mcp` (stdio);
+releases for three OSes: a notarised `.app` with Homebrew, a signed Windows installer, Linux packages (R-O10).
 
-`AdbLifecycle`, a driver implementing `/v1` (Kotlin, or a UiAutomator2 adapter first), `GradleStrategy`, per-platform
-selector overrides, and re-synthesising intents for Android.
+## M14 — Phase 2: code-aware
+
+A Code surgeon in a git worktree: a selector-debt report with identifier suggestions as diffs (`accessibilityIdentifier`
+on iOS, `testTag` or `android:id` on Android), the test-bypass suggestion, and regression culprit analysis from git
+history.
 
 ## Later
 
-React Native (Metro awareness), physical iOS devices (driver already XCUITest-based), parallel devices, shared run
+Web apps, physical iOS devices (driver already XCUITest-based), parallel devices, shared run
 history (commercial candidate), embedded simulator mirror, PR bot, `MessagesAPIBackend`.

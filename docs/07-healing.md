@@ -1,6 +1,6 @@
 # 07 — Self-healing
 
-> **Status:** the design for M4; not built yet (`Healing` is an empty module). Runs today stop at the divergence.
+> **Status:** the design for M11; not built yet (`Healing` is an empty module). Runs today stop at the divergence.
 
 Self-healing is the product's core promise and its biggest risk: **a test that "heals" a real bug into a pass is
 worse than no test.** Every design choice here optimises for heal *precision* over heal *rate*.
@@ -12,7 +12,7 @@ agent-driven and verified, and it produces a **proposal**, not a rewrite. See [A
 ## Pipeline
 
 1. **Divergence.** The runner fails a step and records the step id, the expectation, the error code, a snapshot, a
-   screenshot and a crash report if any (`divergence.snapshot.json`, `divergence.png`, `crash.ips`). Planned (M4): the
+   screenshot and a crash report if any (`divergence.snapshot.json`, `divergence.png`, `crash.ips`). Planned (M11): the
    device log tail, and the `DeviceSession` and driver **kept alive** at that point (today the run moves on).
 2. **Deterministic checks (no LLM)**
    - App not running or a crash report present → `regression`. If the crash is in a known system component → `environment`.
@@ -60,7 +60,7 @@ healing:
   [03 `crampet.yaml`](03-domain-model.md#crampetyaml).
 
 - **Locally (app):** proposals appear in the Heal inbox. Accepting one writes the flow file, and the user commits.
-- **CI (`crampet run --ci`, default `--heal propose`; `--heal` takes only `off` until M4):**
+- **CI (`crampet run --ci`, default `--heal propose`; `--heal` takes only `off` until M11):**
   - The job **fails** for the original failure. Healing never turns red into green in the same run.
   - Verified proposals are written to the artifacts dir as `.patch` files (YAML diffs) plus `heal-summary.md`.
   - Exit codes: `0` passed, `1` failures (with or without proposals), `2` environment error.

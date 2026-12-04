@@ -107,7 +107,7 @@ folder, whether it holds sources or the built driver, and why it was picked ("Dr
 executable, the environment and the checkout are parameters, so the unit tests lay out each install in a temporary
 folder.
 
-**The layout contract for installs (M5: the Homebrew formula #58, the app bundle #59).**
+**The layout contract for installs (M13: the Homebrew formula #58, the app bundle #59).**
 - Where: a formula installs `<prefix>/bin/crampet` and `<prefix>/share/crampet/driver/`. The app has
   `Crampet.app/Contents/Resources/driver/` and its own `crampet` in `Contents/Helpers/`, not `Contents/MacOS/`, where
   the app's executable `Crampet` is the same name on a case-insensitive volume (the default). Its "Install
