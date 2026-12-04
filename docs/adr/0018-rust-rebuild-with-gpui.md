@@ -55,7 +55,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Child processes | swift-subprocess (`Processes`) | `tokio::process`, plus `rustix` for signals |
   | Loopback HTTP server/client | SwiftNIO (`HTTP`) | `hyper` 1.x / `axum` (server), `reqwest` (client) |
   | MCP server | official MCP Swift SDK | `rmcp` (the official Rust SDK), streamable HTTP server feature |
-  | YAML, strict read + canonical write | Yams (`YAML`) | a maintained YAML parser (`saphyr` or `serde-saphyr`, decided in M4) with our own canonical emitter |
+  | YAML, strict read + canonical write | Yams (`YAML`) | **`saphyr-parser`** (confirmed by spike #270, [07-yaml](../spikes/07-yaml.md)): its events, our own composer and strict reader, and our own canonical writer (as in Swift, which doesn't use Yams' emitter) |
   | SQLite | GRDB | `rusqlite` (bundled SQLite) |
   | JSON | `Codable` | `serde`, `serde_json` |
   | UUIDs (`RunID`, `SessionID`) | Foundation `UUID` | `uuid` (`v4`), printed upper-case and hyphenated as Foundation does |
