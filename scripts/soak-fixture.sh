@@ -6,6 +6,8 @@
 #   scripts/soak-fixture.sh                      # 20 runs; Crampet picks or creates the simulator
 #   scripts/soak-fixture.sh --runs 5 --device-id <udid>
 #   scripts/soak-fixture.sh --out <dir>          # logs and runs.tsv (default .build/soak)
+#   scripts/soak-fixture.sh --cli <crampet>      # this CLI binary, such as the Rust build (default:
+#                                                # builds the Swift CLI in apps/cli); see #291
 #
 # Exits 0 only when every run passed.
 set -uo pipefail
@@ -13,12 +15,14 @@ set -uo pipefail
 runs=20
 out=""
 device=()
+crampet=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --runs) runs="${2:?--runs needs a number}"; shift 2 ;;
     --device-id) device=(--device-id "${2:?--device-id needs a udid}"); shift 2 ;;
+    --cli) crampet="${2:?--cli needs a path}"; shift 2 ;;
     --out) out="${2:?--out needs a folder}"; shift 2 ;;
-    -h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "error: unknown option '$1' (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -32,11 +36,16 @@ if [[ ! -f "$fixture/.crampet/env/local.env" ]]; then
 fi
 mkdir -p "$out"
 
-swift build --package-path "$root/apps/cli" --product crampet >"$out/build.log" 2>&1 || {
-  echo "error: the CLI didn't build; see $out/build.log" >&2
+if [[ -z "$crampet" ]]; then
+  swift build --package-path "$root/apps/cli" --product crampet >"$out/build.log" 2>&1 || {
+    echo "error: the CLI didn't build; see $out/build.log" >&2
+    exit 2
+  }
+  crampet="$(swift build --package-path "$root/apps/cli" --show-bin-path)/crampet"
+elif [[ ! -x "$crampet" ]]; then
+  echo "error: --cli $crampet isn't an executable" >&2
   exit 2
-}
-crampet="$(swift build --package-path "$root/apps/cli" --show-bin-path)/crampet"
+fi
 
 : >"$out/runs.tsv"
 passed=0
