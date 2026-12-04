@@ -1,0 +1,19 @@
+[package]
+name = "crampet-yaml"
+description = "Strict reading and canonical writing of Crampet's YAML files (ADR-0013); the only saphyr user"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+crampet-primitives.workspace = true
+saphyr-parser.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
