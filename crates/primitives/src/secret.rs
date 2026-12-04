@@ -1,0 +1,176 @@
+//! Keeping secrets' values out of what leaves the process (boundary 7).
+
+use std::fmt;
+
+use crate::CrampetError;
+
+/// A value that must not be printed: an API key, a bearer token, a secret's value. `Debug` shows
+/// `Secret(<redacted>)` and there is no `Display`, so logging, `{:?}` and a test failure can't
+/// leak it; `expose` is the one way to the value, at the place that needs it.
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
+pub struct Secret<T>(T);
+
+impl<T> Secret<T> {
+    pub fn new(value: T) -> Self {
+        Self(value)
+    }
+
+    pub fn expose(&self) -> &T {
+        &self.0
+    }
+
+    pub fn into_exposed(self) -> T {
+        self.0
+    }
+}
+
+impl<T> From<T> for Secret<T> {
+    fn from(value: T) -> Self {
+        Self(value)
+    }
+}
+
+impl<T> fmt::Debug for Secret<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret(<redacted>)")
+    }
+}
+
+/// Shows each of a set of secrets' values as `${secrets.NAME}` wherever it appears in a string,
+/// so text that may have been typed or echoed can leave the process (boundary 7). The one
+/// implementation: `Snapshot` and every `LoggedEvent` use it.
+///
+/// Build it once, apply it to many strings. Matching is a single left-to-right pass where the
+/// longest value wins, so a secret containing another is replaced whole and a replacement is
+/// never rescanned.
+#[derive(Clone, Default)]
+pub struct SecretRedaction {
+    /// Values longest first, with the text that stands for each.
+    replacements: Vec<Replacement>,
+}
+
+#[derive(Clone)]
+struct Replacement {
+    value: String,
+    shown: String,
+}
+
+impl SecretRedaction {
+    /// Redacting nothing: `redacting` returns its argument.
+    pub fn none() -> Self {
+        Self::default()
+    }
+
+    /// From secrets' names and values. Empty values are skipped: they would match everywhere.
+    pub fn new<K: AsRef<str>, V: AsRef<str>>(secrets: impl IntoIterator<Item = (K, V)>) -> Self {
+        Self::sorted(
+            secrets
+                .into_iter()
+                .filter(|(_, value)| !value.as_ref().is_empty())
+                .map(|(name, value)| Replacement {
+                    value: value.as_ref().to_owned(),
+                    shown: format!("${{secrets.{}}}", name.as_ref()),
+                })
+                .collect(),
+        )
+    }
+
+    fn sorted(mut replacements: Vec<Replacement>) -> Self {
+        // Equal lengths sort by name, so the result doesn't depend on the input's order.
+        replacements.sort_by(|a, b| {
+            b.value
+                .chars()
+                .count()
+                .cmp(&a.value.chars().count())
+                .then_with(|| a.shown.cmp(&b.shown))
+        });
+        Self { replacements }
+    }
+
+    /// Also matching each value longer than `length` the way a tool prints it cut short: its
+    /// first `length` characters then `marker`, shown as `${secrets.NAME}` then `marker`.
+    #[must_use]
+    pub fn matching_truncations(&self, length: usize, marker: &str) -> Self {
+        let truncated = self
+            .replacements
+            .iter()
+            .filter(|replacement| replacement.value.chars().count() > length)
+            .map(|replacement| Replacement {
+                value: replacement.value.chars().take(length).collect::<String>() + marker,
+                shown: replacement.shown.clone() + marker,
+            });
+        Self::sorted(self.replacements.iter().cloned().chain(truncated).collect())
+    }
+
+    /// Whether there is nothing to redact, so callers can skip rebuilding what they would map.
+    pub fn is_empty(&self) -> bool {
+        self.replacements.is_empty()
+    }
+
+    /// `string` with each secret's value replaced by `${secrets.NAME}`.
+    pub fn redacting(&self, string: &str) -> String {
+        if self.replacements.is_empty() {
+            return string.to_owned();
+        }
+        let mut redacted = String::with_capacity(string.len());
+        let mut rest = string;
+        while let Some(first) = rest.chars().next() {
+            if let Some(found) = self
+                .replacements
+                .iter()
+                .find(|r| rest.starts_with(&r.value))
+            {
+                redacted += &found.shown;
+                rest = &rest[found.value.len()..];
+            } else {
+                redacted.push(first);
+                rest = &rest[first.len_utf8()..];
+            }
+        }
+        redacted
+    }
+
+    fn placeholders(&self) -> Vec<&str> {
+        let mut shown: Vec<&str> = self.replacements.iter().map(|r| r.shown.as_str()).collect();
+        shown.sort_unstable();
+        shown
+    }
+}
+
+/// Shows the placeholders, never the values.
+impl fmt::Debug for SecretRedaction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "SecretRedaction({})", self.placeholders().join(", "))
+    }
+}
+
+pub trait RedactingSecrets {
+    /// With the value of each of `secrets` (by name) shown as `${secrets.NAME}`; see
+    /// `SecretRedaction`.
+    fn redacting_secrets<K: AsRef<str>, V: AsRef<str>>(
+        &self,
+        secrets: impl IntoIterator<Item = (K, V)>,
+    ) -> String;
+}
+
+impl RedactingSecrets for str {
+    fn redacting_secrets<K: AsRef<str>, V: AsRef<str>>(
+        &self,
+        secrets: impl IntoIterator<Item = (K, V)>,
+    ) -> String {
+        SecretRedaction::new(secrets).redacting(self)
+    }
+}
+
+impl CrampetError {
+    /// With secrets' values shown as `${secrets.NAME}` in its message and hint, which can quote
+    /// what was typed or shown.
+    #[must_use]
+    pub fn redacting(&self, redaction: &SecretRedaction) -> CrampetError {
+        CrampetError {
+            code: self.code,
+            message: redaction.redacting(&self.message),
+            hint: self.hint.as_deref().map(|hint| redaction.redacting(hint)),
+        }
+    }
+}

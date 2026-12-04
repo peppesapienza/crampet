@@ -58,6 +58,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | YAML, strict read + canonical write | Yams (`YAML`) | a maintained YAML parser (`saphyr` or `serde-saphyr`, decided in M4) with our own canonical emitter |
   | SQLite | GRDB | `rusqlite` (bundled SQLite) |
   | JSON | `Codable` | `serde`, `serde_json` |
+  | UUIDs (`RunID`, `SessionID`) | Foundation `UUID` | `uuid` (`v4`), printed upper-case and hyphenated as Foundation does |
   | CLI parsing | swift-argument-parser | `clap` (derive) |
   | Errors | `CrampetError` | the same shape `{ code, message, hint? }` as a struct with a closed `Code` enum; `thiserror` only inside adapters; no `anyhow` in libraries |
   | Per-OS paths (config, caches, data) | `~/Library/…` | `directories` (`~/Library/Application Support` on macOS, XDG on Linux, `%APPDATA%` on Windows) |
