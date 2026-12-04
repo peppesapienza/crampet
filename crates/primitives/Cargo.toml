@@ -1,0 +1,11 @@
+[package]
+name = "crampet-primitives"
+description = "What every context shares: ids, errors, platform, UI roles, geometry, secret redaction"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

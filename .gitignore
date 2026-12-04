@@ -22,3 +22,6 @@ Package.resolved.bak
 
 # Spike outputs
 spikes/**/output/
+
+# Cargo
+/target/

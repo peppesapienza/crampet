@@ -1,0 +1,31 @@
+# The Rust rebuild (ADR-0018, docs/13-rust-rebuild.md). One crate per bounded context in crates/<folder>,
+# named crampet-<folder>. Shared dependency versions live in [workspace.dependencies]; a crate names them
+# with `dep.workspace = true`. Adding a dependency needs a line in ADR-0018.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/peppesapienza/crampet"
+publish = false
+
+[workspace.dependencies]
+# Keep this table sorted. Crates inside the workspace are listed here by path too.
+crampet-primitives = { path = "crates/primitives" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
