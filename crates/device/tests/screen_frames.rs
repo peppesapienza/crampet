@@ -129,6 +129,10 @@ impl ScreenOnlyDriver for FrameDriver {
     }
 }
 
+// The tests that expect an exact run or count of frames run on tokio's paused clock, which moves
+// only once every task is idle (`start_paused`). On the wall clock, under load, the consumer can
+// read a frame after the next one replaced it (the stream keeps the newest only), or two 2 ms
+// captures can finish out of order (#292; the Swift tests race the same way).
 fn frames_of(driver: &Arc<FrameDriver>, rate: f64) -> ScreenFrames {
     ScreenFrames::of(ui_driver(driver), rate, ScreenFrames::DEFAULT_SCALE).unwrap()
 }
@@ -169,7 +173,7 @@ async fn keeps_two_requests_in_flight() {
     assert_eq!(driver.max_in_flight(), 2);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_failed_frame_is_skipped() {
     let driver = FrameDriver::failing(Duration::from_millis(2), |call| match call {
         1 => Some(CrampetError::new(Code::Timeout, "The driver didn't answer")),
@@ -183,7 +187,7 @@ async fn a_failed_frame_is_skipped() {
     assert_eq!(last_bytes(&taken), [0, 3, 4, 5]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_frame_captured_before_one_already_seen_is_dropped() {
     // Call 0 is the slow one: call 1 is captured later and arrives first.
     let driver = FrameDriver::delayed(
@@ -233,7 +237,7 @@ async fn ends_when_the_consuming_task_is_cancelled() {
     expect_polling_stopped(&driver).await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn ends_when_the_driver_is_gone() {
     let gone = CrampetError::new(Code::DriverUnavailable, "Can't reach the driver");
     // Frames come, then the driver stops answering.
@@ -304,7 +308,7 @@ async fn waits_for_the_device_to_come() {
     assert_eq!(taking.await.unwrap().unwrap().len(), 2);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_driver_gone_on_purpose_ends_the_stream_without_an_error() {
     let gone = CrampetError::new(Code::DriverUnavailable, "Can't reach the driver");
     let driver = FrameDriver::failing(Duration::from_millis(2), move |call| {
