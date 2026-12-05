@@ -14,6 +14,7 @@ pub mod permission;
 mod platform;
 mod role;
 mod secret;
+pub mod wire;
 
 pub use error::CrampetError;
 pub use geometry::{Point, Rect, Size};

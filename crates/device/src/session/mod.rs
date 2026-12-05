@@ -445,7 +445,7 @@ impl DeviceSession {
                     format!(
                         "{} isn't in the foreground after {}: it's {state}",
                         self.app_id,
-                        swift_duration_description(timeout)
+                        crate::wire::swift_duration::description(timeout)
                     ),
                 ));
             }
@@ -805,9 +805,4 @@ impl DeviceSession {
         turn.refs.commit(memory);
         Ok(())
     }
-}
-
-/// A duration as Swift's `Duration.description` writes it: `2.0 seconds`, `0.05 seconds`.
-fn swift_duration_description(duration: Duration) -> String {
-    format!("{:?} seconds", duration.as_secs_f64())
 }
