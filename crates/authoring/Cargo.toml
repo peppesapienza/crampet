@@ -1,0 +1,21 @@
+[package]
+name = "crampet-authoring"
+description = "Authoring: the authoring session, the plan, deterministic synthesis and the agent ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+crampet-device.workspace = true
+crampet-execution.workspace = true
+crampet-flows.workspace = true
+crampet-primitives.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

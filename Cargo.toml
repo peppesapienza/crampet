@@ -15,6 +15,7 @@ publish = false
 [workspace.dependencies]
 # Keep this table sorted. Crates inside the workspace are listed here by path too.
 async-trait = "0.1.92"
+crampet-authoring = { path = "crates/authoring" }
 crampet-driver-api = { path = "crates/driver-api" }
 crampet-device = { path = "crates/device" }
 crampet-device-test-support = { path = "crates/device-test-support" }

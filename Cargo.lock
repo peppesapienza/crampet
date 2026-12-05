@@ -48,6 +48,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-authoring"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "crampet-device",
+ "crampet-execution",
+ "crampet-flows",
+ "crampet-primitives",
+ "serde_json",
+]
+
+[[package]]
 name = "crampet-device"
 version = "0.1.0"
 dependencies = [
