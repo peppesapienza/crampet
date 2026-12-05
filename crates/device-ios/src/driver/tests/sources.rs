@@ -7,7 +7,9 @@ use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 
 use super::make_driver_products;
-use crate::driver::{DriverBuild, DriverProducts, DriverSources, SourcesOrigin};
+use crate::driver::{
+    DriverBuild, DriverProducts, DriverSources, SourcesOrigin, XcuiTestDriverLauncher,
+};
 use crate::test_support::{Temporary, write};
 
 /// `DriverSources::locate` over a temporary folder laid out like each install (D55): a Homebrew
@@ -339,6 +341,21 @@ fn no_candidate_fails_with_where_it_looked_and_a_hint() {
         assert!(error.message.contains(&text(&looked)), "{}", error.message);
     }
     assert!(error.hint.unwrap().contains("Set CRAMPET_DRIVER_SOURCES"));
+}
+
+#[test]
+fn the_launcher_keeps_only_the_override() {
+    let launcher = XcuiTestDriverLauncher::new(
+        "/cache",
+        &HashMap::from([
+            ("CRAMPET_DRIVER_SOURCES".to_owned(), "/src".to_owned()),
+            ("SECRET_PASSWORD".to_owned(), "hunter2".to_owned()),
+        ]),
+    );
+    assert_eq!(
+        launcher.sources_override,
+        HashMap::from([("CRAMPET_DRIVER_SOURCES".to_owned(), "/src".to_owned())])
+    );
 }
 
 /// `cargo test` runs inside this checkout, which has the sources.

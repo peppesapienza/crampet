@@ -6,13 +6,14 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use crampet_device::DeviceId;
-use crampet_driver_api::{HealthInfo, commands, environment};
+use crampet_driver_api::commands::{self, HealthCommand, ShutdownCommand};
+use crampet_driver_api::{EmptyPayload, HealthInfo, environment};
+use crampet_driver_client::DriverClient;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SecretRedaction};
 use crampet_processes::{ProcessRunner, ProcessRunning, RunningProcess, StopGrace};
 use tokio::sync::watch;
 
-use super::{DriverConnection, DriverConnector};
 use crate::swift_duration;
 use crate::toolchain::xcrun;
 
@@ -33,7 +34,6 @@ pub struct DriverProcess {
     pub start_timeout: Duration,
     poll_interval: Duration,
     runner: Arc<dyn ProcessRunning>,
-    connector: Arc<dyn DriverConnector>,
     shared: Arc<Mutex<Shared>>,
     /// Held for the whole of a launch, so a second `start` waits for the first and takes its
     /// outcome, and `stop` waits for a cancelled launch to wind down.
@@ -55,7 +55,7 @@ pub enum DriverProcessState {
 #[derive(Debug)]
 struct Shared {
     state: DriverProcessState,
-    connection: Option<Arc<dyn DriverConnection>>,
+    client: Option<DriverClient>,
     health: Option<HealthInfo>,
     child: Option<Arc<dyn RunningProcess>>,
     generation: u64,
@@ -69,12 +69,7 @@ impl DriverProcess {
     /// The cold start of the spike was 9–12 s (`XCTest` boots the runner app), hence 60 s.
     pub const START_TIMEOUT: Duration = Duration::from_secs(60);
 
-    pub fn new(
-        xctestrun: impl Into<PathBuf>,
-        device: DeviceId,
-        log: impl Into<PathBuf>,
-        connector: Arc<dyn DriverConnector>,
-    ) -> Self {
+    pub fn new(xctestrun: impl Into<PathBuf>, device: DeviceId, log: impl Into<PathBuf>) -> Self {
         Self {
             xctestrun: xctestrun.into(),
             device,
@@ -83,10 +78,9 @@ impl DriverProcess {
             start_timeout: Self::START_TIMEOUT,
             poll_interval: Duration::from_millis(250),
             runner: Arc::new(ProcessRunner::default()),
-            connector,
             shared: Arc::new(Mutex::new(Shared {
                 state: DriverProcessState::Idle,
-                connection: None,
+                client: None,
                 health: None,
                 child: None,
                 generation: 0,
@@ -121,9 +115,9 @@ impl DriverProcess {
         self.shared().state
     }
 
-    /// The running driver's connection; `None` unless `state` is `Ready`.
-    pub fn connection(&self) -> Option<Arc<dyn DriverConnection>> {
-        self.shared().connection.clone()
+    /// The running driver's client; `None` unless `state` is `Ready`.
+    pub fn client(&self) -> Option<DriverClient> {
+        self.shared().client.clone()
     }
 
     /// What the driver answered to `health` when it became ready (including its
@@ -138,29 +132,25 @@ impl DriverProcess {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Starts the driver (or joins a start in progress) and returns its connection once `health`
+    /// Starts the driver (or joins a start in progress) and returns its client once `health`
     /// answers with this host's protocol version; returns the current one when already ready.
     ///
     /// `DRIVER_START_FAILED` when the process exits early, isn't healthy within `start_timeout`
     /// (the hint has the log path and tail) or `stop` cancels the start;
     /// `DRIVER_PROTOCOL_MISMATCH` for another protocol version.
-    pub async fn start(&self) -> Result<Arc<dyn DriverConnection>, CrampetError> {
+    pub async fn start(&self) -> Result<DriverClient, CrampetError> {
         let launches = {
             let shared = self.shared();
-            if let (DriverProcessState::Ready, Some(connection)) =
-                (shared.state, &shared.connection)
-            {
-                return Ok(connection.clone());
+            if let (DriverProcessState::Ready, Some(client)) = (shared.state, &shared.client) {
+                return Ok(client.clone());
             }
             shared.launches
         };
         let _starting = self.starting.lock().await;
         {
             let shared = self.shared();
-            if let (DriverProcessState::Ready, Some(connection)) =
-                (shared.state, &shared.connection)
-            {
-                return Ok(connection.clone());
+            if let (DriverProcessState::Ready, Some(client)) = (shared.state, &shared.client) {
+                return Ok(client.clone());
             }
             if shared.launches != launches
                 && let Some(failure) = &shared.last_failure
@@ -180,17 +170,23 @@ impl DriverProcess {
     pub async fn stop(&self) {
         self.cancel.send_modify(|count| *count += 1);
         let _starting = self.starting.lock().await;
-        let (child, connection) = {
+        let (child, client) = {
             let mut shared = self.shared();
             shared.state = DriverProcessState::Stopped;
             shared.health = None;
-            (shared.child.take(), shared.connection.take())
+            (shared.child.take(), shared.client.take())
         };
         let Some(child) = child.filter(|child| child.is_running()) else {
             return;
         };
-        if let Some(connection) = connection {
-            let _ = connection.shutdown(Duration::from_secs(5)).await;
+        if let Some(client) = client {
+            let _ = client
+                .send(
+                    ShutdownCommand,
+                    EmptyPayload {},
+                    Some(Duration::from_secs(5)),
+                )
+                .await;
             if child
                 .wait_for_exit_timeout(Duration::from_secs(15))
                 .await
@@ -204,20 +200,20 @@ impl DriverProcess {
     }
 
     /// `stop` then `start`.
-    pub async fn restart(&self) -> Result<Arc<dyn DriverConnection>, CrampetError> {
+    pub async fn restart(&self) -> Result<DriverClient, CrampetError> {
         self.stop().await;
         self.start().await
     }
 
     // Launching
 
-    async fn launch(&self) -> Result<Arc<dyn DriverConnection>, CrampetError> {
+    async fn launch(&self) -> Result<DriverClient, CrampetError> {
         let mut cancelled = self.cancel.subscribe();
         let generation = {
             let mut shared = self.shared();
             shared.generation += 1;
             shared.state = DriverProcessState::Starting;
-            shared.connection = None;
+            shared.client = None;
             shared.health = None;
             shared.generation
         };
@@ -262,9 +258,9 @@ impl DriverProcess {
         // A dropped `start` can't await the cleanup below: the guard stops the child instead.
         let mut abandoned = Abandoned(Some((child.clone(), self.shared.clone())));
 
-        let connection = self.connector.connect(port, &token);
+        let client = DriverClient::on_port(port, Some(token));
         let result = self
-            .wait_until_healthy(connection.as_ref(), child.as_ref(), &mut cancelled)
+            .wait_until_healthy(&client, child.as_ref(), &mut cancelled)
             .await
             .and_then(|health| {
                 if health.protocol_version == commands::VERSION {
@@ -286,9 +282,9 @@ impl DriverProcess {
             Ok(health) => {
                 let mut shared = self.shared();
                 shared.state = DriverProcessState::Ready;
-                shared.connection = Some(connection.clone());
+                shared.client = Some(client.clone());
                 shared.health = Some(health);
-                Ok(connection)
+                Ok(client)
             }
             Err(error) => {
                 if child.is_running() {
@@ -315,7 +311,7 @@ impl DriverProcess {
 
     async fn wait_until_healthy(
         &self,
-        connection: &dyn DriverConnection,
+        client: &DriverClient,
         child: &dyn RunningProcess,
         cancelled: &mut watch::Receiver<u64>,
     ) -> Result<HealthInfo, CrampetError> {
@@ -332,7 +328,10 @@ impl DriverProcess {
                 )
                 .with_hint(self.log_hint()));
             }
-            let last_error = match connection.health(Duration::from_secs(2)).await {
+            let last_error = match client
+                .send(HealthCommand, EmptyPayload {}, Some(Duration::from_secs(2)))
+                .await
+            {
                 Ok(health) => return Ok(health),
                 Err(error) if error.code == Code::DriverProtocolMismatch => return Err(error),
                 Err(error) => error,
@@ -382,7 +381,7 @@ fn watch_exit(shared: Weak<Mutex<Shared>>, child: Arc<dyn RunningProcess>, gener
             return;
         }
         shared.child = None;
-        shared.connection = None;
+        shared.client = None;
         shared.health = None;
         if shared.state != DriverProcessState::Stopped {
             shared.state = DriverProcessState::Exited(code);

@@ -103,6 +103,11 @@ impl FakeProcessRunner {
         self.commands.lock().unwrap().clone()
     }
 
+    /// What each `start` was asked to hide from its output.
+    pub(crate) fn redactions(&self) -> Vec<SecretRedaction> {
+        self.redactions.lock().unwrap().clone()
+    }
+
     /// Arguments after `xcrun`, e.g. `["simctl", "boot", "…"]`.
     pub(crate) fn xcrun_arguments(&self) -> Vec<Vec<String>> {
         self.commands()

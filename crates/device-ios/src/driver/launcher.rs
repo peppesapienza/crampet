@@ -4,31 +4,34 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use crampet_device::{DeviceId, DriverLauncher, LaunchedDriver, UIDriver};
+use crampet_driver_client::HttpUIDriver;
 use crampet_primitives::{CrampetError, SecretRedaction};
 
-use super::{
-    DriverBuild, DriverConnection, DriverConnector, DriverProcess, DriverProcessState,
-    DriverSources,
-};
+use super::{DriverBuild, DriverProcess, DriverProcessState, DriverSources};
+use crate::IosRules;
 
 /// The `DriverLauncher` port on `CrampetDriver`: an install's built products, or `DriverBuild`
-/// from sources into `cache_root`, then `DriverProcess` on the device, talked to through the
-/// connector's `UIDriver`.
+/// from sources into `cache_root`, then `DriverProcess` on the device, talked to through
+/// `HttpUIDriver` with iOS's snapshot rules.
 #[derive(Debug, Clone)]
 pub struct XcuiTestDriverLauncher {
     pub cache_root: PathBuf,
     /// Only `CRAMPET_DRIVER_SOURCES` of the environment it's given, which may hold secrets: a
     /// run uses the driver `doctor` reports.
-    sources_override: HashMap<String, String>,
-    connector: Arc<dyn DriverConnector>,
+    pub(crate) sources_override: HashMap<String, String>,
+}
+
+impl Default for XcuiTestDriverLauncher {
+    fn default() -> Self {
+        Self::new(
+            DriverBuild::default_cache_root(),
+            &std::env::vars().collect(),
+        )
+    }
 }
 
 impl XcuiTestDriverLauncher {
-    pub fn new(
-        cache_root: impl Into<PathBuf>,
-        environment: &HashMap<String, String>,
-        connector: Arc<dyn DriverConnector>,
-    ) -> Self {
+    pub fn new(cache_root: impl Into<PathBuf>, environment: &HashMap<String, String>) -> Self {
         Self {
             cache_root: cache_root.into(),
             sources_override: environment
@@ -36,7 +39,6 @@ impl XcuiTestDriverLauncher {
                 .filter(|(key, _)| key.as_str() == DriverSources::VARIABLE)
                 .map(|(key, value)| (key.clone(), value.clone()))
                 .collect(),
-            connector,
         }
     }
 }
@@ -59,14 +61,12 @@ impl DriverLauncher for XcuiTestDriverLauncher {
         log: &Path,
         redaction: &SecretRedaction,
     ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
-        let process = Arc::new(
-            DriverProcess::new(driver, device.clone(), log, self.connector.clone())
-                .redacting(redaction.clone()),
-        );
+        let process =
+            Arc::new(DriverProcess::new(driver, device.clone(), log).redacting(redaction.clone()));
         match process.start().await {
-            Ok(connection) => Ok(Box::new(Launched {
+            Ok(client) => Ok(Box::new(Launched {
                 process,
-                connection,
+                ui: Arc::new(HttpUIDriver::new(client, IosRules)),
             })),
             Err(error) => {
                 process.stop().await;
@@ -79,13 +79,13 @@ impl DriverLauncher for XcuiTestDriverLauncher {
 #[derive(Debug)]
 struct Launched {
     process: Arc<DriverProcess>,
-    connection: Arc<dyn DriverConnection>,
+    ui: Arc<HttpUIDriver>,
 }
 
 #[async_trait]
 impl LaunchedDriver for Launched {
     fn ui(&self) -> Arc<dyn UIDriver> {
-        self.connection.ui()
+        self.ui.clone()
     }
 
     async fn has_exited(&self) -> bool {
