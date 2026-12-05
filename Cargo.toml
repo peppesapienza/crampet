@@ -20,6 +20,7 @@ crampet-device = { path = "crates/device" }
 crampet-device-test-support = { path = "crates/device-test-support" }
 crampet-execution = { path = "crates/execution" }
 crampet-flows = { path = "crates/flows" }
+crampet-healing = { path = "crates/healing" }
 crampet-primitives = { path = "crates/primitives" }
 crampet-projects = { path = "crates/projects" }
 crampet-yaml = { path = "crates/yaml" }

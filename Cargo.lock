@@ -109,6 +109,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-healing"
+version = "0.1.0"
+dependencies = [
+ "crampet-flows",
+ "crampet-primitives",
+ "serde_json",
+]
+
+[[package]]
 name = "crampet-primitives"
 version = "0.1.0"
 dependencies = [
