@@ -1,0 +1,154 @@
+//! The workspace keeps the dependency rule; and the rule catches what it should, on made-up
+//! graphs, so a table edit that loosens it shows up here.
+
+use std::path::Path;
+
+use crampet_architecture::{Dependency, Package, violations, workspace};
+
+#[test]
+fn the_workspace_keeps_the_dependency_rule() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml");
+    let packages = workspace(&manifest);
+    assert!(
+        packages.iter().any(|p| p.name == "crampet-primitives"),
+        "{packages:?}"
+    );
+    let found = violations(&packages);
+    assert!(
+        found.is_empty(),
+        "the crate graph breaks the dependency rule:\n{}",
+        found.join("\n")
+    );
+}
+
+fn package(name: &str, deps: &[&str], dev: &[&str]) -> Package {
+    let dependency = |dev: bool| {
+        move |name: &&str| Dependency {
+            name: (*name).to_owned(),
+            dev,
+        }
+    };
+    Package {
+        name: name.to_owned(),
+        dependencies: deps
+            .iter()
+            .map(dependency(false))
+            .chain(dev.iter().map(dependency(true)))
+            .collect(),
+    }
+}
+
+/// A graph of the planned crates that keeps the rule, plus `extra`.
+fn graph(extra: Package) -> Vec<Package> {
+    vec![
+        package("crampet-primitives", &["serde", "uuid"], &["serde_json"]),
+        package(
+            "crampet-yaml",
+            &["crampet-primitives", "saphyr-parser"],
+            &[],
+        ),
+        package(
+            "crampet-flows",
+            &["crampet-primitives", "crampet-yaml", "serde"],
+            &[],
+        ),
+        package(
+            "crampet-device",
+            &["crampet-primitives"],
+            &["crampet-device-test-support"],
+        ),
+        package("crampet-device-test-support", &["crampet-device"], &[]),
+        package(
+            "crampet-execution",
+            &["crampet-flows", "crampet-device"],
+            &["crampet-projects"],
+        ),
+        package("crampet-projects", &["crampet-yaml"], &[]),
+        package("crampet-persistence", &["crampet-flows", "rusqlite"], &[]),
+        package(
+            "crampet-engine",
+            &["crampet-persistence", "crampet-flows", "tokio"],
+            &[],
+        ),
+        package("crampet-cli", &["crampet-engine", "clap"], &[]),
+        package("crampet-agent-tools", &["crampet-device", "rmcp"], &[]),
+        package(
+            "crampet-device-ios",
+            &["crampet-device", "crampet-projects"],
+            &[],
+        ),
+        extra,
+    ]
+}
+
+fn refused(extra: Package) -> Vec<String> {
+    violations(&graph(extra))
+}
+
+#[track_caller]
+fn assert_refused(extra: Package) {
+    let name = extra.name.clone();
+    assert_eq!(refused(extra).len(), 1, "{name} should break the rule once");
+}
+
+#[test]
+fn a_graph_that_keeps_the_rule_passes() {
+    assert_eq!(
+        refused(package("crampet-secrets", &["crampet-projects"], &[])),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn an_unknown_crate_fails_until_classified() {
+    assert_eq!(refused(package("crampet-gadgets", &[], &[])).len(), 1);
+}
+
+#[test]
+fn primitives_uses_no_workspace_crate() {
+    let packages = [
+        package("crampet-primitives", &["crampet-yaml"], &[]),
+        package("crampet-yaml", &[], &[]),
+    ];
+    assert_eq!(violations(&packages).len(), 1);
+}
+
+#[test]
+fn a_domain_crate_uses_only_its_listed_contexts_and_pure_libraries() {
+    assert_refused(package("crampet-healing", &["crampet-persistence"], &[]));
+    assert_refused(package("crampet-device", &["crampet-yaml"], &[]));
+    assert_refused(package(
+        "crampet-authoring",
+        &["crampet-flows", "reqwest"],
+        &[],
+    ));
+    assert_refused(package("crampet-device", &["crampet-flows"], &[]));
+}
+
+#[test]
+fn only_engine_depends_on_adapters() {
+    assert_refused(package("crampet-cli", &["crampet-persistence"], &[]));
+    assert_refused(package("crampet-agents", &["crampet-agent-tools"], &[]));
+    assert_refused(package("crampet-execution", &["crampet-device-ios"], &[]));
+}
+
+#[test]
+fn a_library_stays_with_the_crate_that_wraps_it() {
+    assert_refused(package("crampet-secrets", &["saphyr-parser"], &[]));
+    assert_refused(package("crampet-engine", &["rusqlite"], &[]));
+}
+
+#[test]
+fn test_support_is_only_a_dev_dependency() {
+    assert_refused(package(
+        "crampet-secrets",
+        &["crampet-device-test-support"],
+        &[],
+    ));
+    let dev_only = package(
+        "crampet-secrets",
+        &["crampet-projects"],
+        &["crampet-device-test-support"],
+    );
+    assert_eq!(refused(dev_only), Vec::<String>::new());
+}
