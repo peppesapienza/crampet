@@ -1,0 +1,40 @@
+# Spike: GPUI Kit (longbridge/gpui-kit) as the app's UI foundation (docs/spikes/13-gpui-kit.md), measured against
+# spikes/rust/gpui (Zed's monorepo GPUI). Its own workspace so the root `crates/*` workspace doesn't see it.
+[workspace]
+
+[package]
+name = "gpui-kit-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# gpui-kit pins its GPUI to the gpui-pre snapshot it was built against (=0.3.15, Zed at a36d485).
+# Without its defaults: GPUI and gpui-base only (`components` adds the rest of the defaults).
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre", "x11"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+smallvec = "1"
+# Only for `bench`: GPUI's own test support (the headless app context and renderer) without
+# gpui-kit's, which wraps every `test_support()` element in an observer (the `observe` feature).
+gpui-pre = { version = "=0.3.15", features = ["test-support"], optional = true }
+gpui-pre-platform = { version = "=0.3.15", features = ["test-support"], optional = true }
+
+[dev-dependencies]
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+
+[features]
+# gpui-kit's defaults: gpui-component and its assets (icons, fonts), for crampet-app's size.
+components = ["gpui-kit/component", "gpui-kit/assets"]
+# frame_bench: GPUI's headless app context and renderer.
+bench = ["dep:gpui-pre", "dep:gpui-pre-platform"]
+# gpui-kit's UI-test support on top, to measure what it costs a frame.
+observe = ["bench", "gpui-kit/test-support"]
+
+[[bin]]
+name = "frame_bench"
+required-features = ["bench"]
+
+[profile.release]
+debug = "line-tables-only"
