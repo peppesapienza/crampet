@@ -1,0 +1,253 @@
+//! `DriverBuildTests.swift`.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use crampet_primitives::error::Code;
+
+use crate::driver::DriverBuild;
+use crate::files::entry_names;
+use crate::test_support::{FakeProcessRunner, Reply, Temporary, argument_after, write};
+use crate::toolchain::Xcode;
+use crate::toolchain::tests::xcode_27;
+
+/// Each test gets fake driver sources and an empty cache in a temporary directory.
+struct Fixture {
+    root: Temporary,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let fixture = Self {
+            root: Temporary::folder("crampet-driver-build"),
+        };
+        for (path, contents) in [
+            ("packages/core/Package.swift", "// package"),
+            ("drivers/ios/CrampetDriver.xcodeproj/project.pbxproj", "{}"),
+            (
+                "drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift",
+                "// driver",
+            ),
+            ("drivers/ios/README.md", "# readme"),
+            (
+                "drivers/ios/CrampetDriver.xcodeproj/xcuserdata/me.xcuserdatad/state",
+                "ui state",
+            ),
+            (
+                "packages/core/Sources/Driver/API/DriverCommand.swift",
+                "// api",
+            ),
+            ("packages/core/Sources/HTTP/HTTPServer.swift", "// http"),
+            (
+                "packages/core/Sources/Primitives/CrampetError.swift",
+                "// primitives",
+            ),
+        ] {
+            fixture.write(contents, path);
+        }
+        fixture
+    }
+
+    fn sources(&self) -> PathBuf {
+        self.root.0.join("repo")
+    }
+
+    fn cache(&self) -> PathBuf {
+        self.root.0.join("cache")
+    }
+
+    fn write(&self, contents: &str, path: &str) {
+        write(&self.sources(), path, contents);
+    }
+
+    fn build(&self, runner: FakeProcessRunner) -> DriverBuild {
+        DriverBuild::with_runner(self.sources(), runner).with_cache_root(self.cache())
+    }
+}
+
+/// Pretends to be `xcodebuild build-for-testing`: writes an .xctestrun into -derivedDataPath.
+fn fake_xcodebuild(exit_code: i32) -> FakeProcessRunner {
+    FakeProcessRunner::replying(move |command| {
+        if exit_code != 0 {
+            return Reply::failure(exit_code, "error: Build input file cannot be found");
+        }
+        let products =
+            Path::new(&argument_after(command, "-derivedDataPath")).join("Build/Products");
+        std::fs::create_dir_all(products.join("Debug-iphonesimulator")).unwrap();
+        std::fs::write(
+            products.join("CrampetDriver_CrampetDriver_iphonesimulator27.0.xctestrun"),
+            "",
+        )
+        .unwrap();
+        Reply::default()
+    })
+}
+
+/// Everything the driver compiles or pins counts (#157); other modules don't.
+#[test]
+fn source_hash_tracks_driver_sources_only() {
+    let fixture = Fixture::new();
+    let build = fixture.build(FakeProcessRunner::default());
+    let original = build.source_hash().unwrap();
+    assert_eq!(original.len(), 64);
+    assert_eq!(build.source_hash().unwrap(), original, "stable");
+
+    fixture.write("# edited", "drivers/ios/README.md");
+    fixture.write(
+        "other",
+        "drivers/ios/CrampetDriver.xcodeproj/xcuserdata/me.xcuserdatad/state",
+    );
+    fixture.write("unrelated", "packages/core/Sources/Flows/Flow.swift");
+    assert_eq!(
+        build.source_hash().unwrap(),
+        original,
+        "docs, user state and other modules don't count"
+    );
+
+    fixture.write(
+        "// api v2",
+        "packages/core/Sources/Driver/API/DriverCommand.swift",
+    );
+    let changed = build.source_hash().unwrap();
+    assert_ne!(changed, original);
+
+    let mut previous = changed;
+    for (path, contents) in [
+        ("packages/core/Sources/HTTP/HTTPServer.swift", "// http v2"),
+        (
+            "packages/core/Sources/Primitives/CrampetError.swift",
+            "// primitives v2",
+        ),
+        (
+            "drivers/ios/CrampetDriver.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+            "{}",
+        ),
+    ] {
+        fixture.write(contents, path);
+        let next = build.source_hash().unwrap();
+        assert_ne!(next, previous, "{path} counts");
+        previous = next;
+    }
+
+    fixture.write(
+        "// driver v2",
+        "drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift",
+    );
+    let latest = build.source_hash().unwrap();
+    assert_ne!(latest, previous);
+    assert_eq!(
+        build.cache_key(&xcode_27()).unwrap(),
+        format!("{}/27A266a/{}", crampet_primitives::VERSION, &latest[..16])
+    );
+}
+
+#[tokio::test]
+async fn builds_once_then_hits_the_cache() {
+    let fixture = Fixture::new();
+    let runner = fake_xcodebuild(0);
+    let build = fixture.build(runner.clone());
+    let xcode = xcode_27();
+
+    let cold = build.build(Some(&xcode)).await.unwrap();
+    assert!(!cold.was_cached);
+    assert_eq!(cold.cache_key, build.cache_key(&xcode).unwrap());
+    assert!(
+        cold.xctestrun
+            .starts_with(fixture.cache().join(&cold.cache_key))
+    );
+    assert!(cold.xctestrun.exists());
+
+    let arguments = &runner.commands()[0].arguments;
+    assert_eq!(
+        arguments[..3],
+        ["xcodebuild", "build-for-testing", "-project"]
+    );
+    let has = |value: &Path| arguments.contains(&value.to_string_lossy().into_owned());
+    assert!(has(&fixture
+        .sources()
+        .join("drivers/ios/CrampetDriver.xcodeproj")));
+    assert!(arguments.contains(&"generic/platform=iOS Simulator".to_owned()));
+    assert!(has(&fixture
+        .cache()
+        .join(crampet_primitives::VERSION)
+        .join("SourcePackages")));
+    assert!(
+        arguments.contains(&"-onlyUsePackageVersionsFromResolvedFile".to_owned()),
+        "the hashed pins only"
+    );
+
+    let entry = fixture.cache().join(&cold.cache_key);
+    assert_eq!(
+        entry_names(entry.parent().unwrap()),
+        [entry.file_name().unwrap().to_string_lossy()],
+        "no staging"
+    );
+    assert_eq!(entry_names(&entry), ["Products"], "intermediates removed");
+
+    let warm = build.build(Some(&xcode)).await.unwrap();
+    assert!(warm.was_cached);
+    assert_eq!(warm.xctestrun, cold.xctestrun);
+    assert_eq!(runner.commands().len(), 1);
+
+    // A new Xcode build is a new key.
+    let new_xcode = Xcode::new(xcode.developer_directory.clone(), "27.1", "27B5");
+    assert!(!build.build(Some(&new_xcode)).await.unwrap().was_cached);
+}
+
+/// The app and the CLI of one version share a build; another version builds its own (D55).
+#[tokio::test]
+async fn a_new_crampet_version_is_a_new_key() {
+    let fixture = Fixture::new();
+    let runner = fake_xcodebuild(0);
+    let xcode = xcode_27();
+    let current = fixture.build(runner.clone());
+    let next = fixture.build(runner.clone()).with_crampet_version("9.9.9");
+    assert!(
+        current
+            .cache_key(&xcode)
+            .unwrap()
+            .starts_with(&format!("{}/", crampet_primitives::VERSION))
+    );
+    assert!(
+        next.cache_key(&xcode)
+            .unwrap()
+            .starts_with("9.9.9/27A266a/")
+    );
+
+    assert!(!current.build(Some(&xcode)).await.unwrap().was_cached);
+    assert!(!next.build(Some(&xcode)).await.unwrap().was_cached);
+    assert!(current.build(Some(&xcode)).await.unwrap().was_cached);
+    assert_eq!(runner.commands().len(), 2);
+    assert_eq!(
+        entry_names(&fixture.cache())
+            .into_iter()
+            .collect::<BTreeSet<_>>(),
+        BTreeSet::from([crampet_primitives::VERSION.to_owned(), "9.9.9".to_owned()])
+    );
+}
+
+#[tokio::test]
+async fn failed_build_is_build_failed_with_the_log() {
+    let fixture = Fixture::new();
+    let build = fixture.build(fake_xcodebuild(65));
+    let xcode = xcode_27();
+
+    let error = build.build(Some(&xcode)).await.unwrap_err();
+    assert_eq!(error.code, Code::BuildFailed);
+    assert!(error.message.contains("Build input file cannot be found"));
+    let log = error.hint.unwrap().replace("Full log: ", "");
+    assert!(log.ends_with(&format!("{}.failed.log", build.cache_key(&xcode).unwrap())));
+    assert!(
+        std::fs::read_to_string(&log)
+            .unwrap()
+            .contains("cannot be found")
+    );
+}
+
+#[test]
+fn missing_sources_are_build_failed() {
+    let fixture = Fixture::new();
+    let build = DriverBuild::new("/nonexistent").with_cache_root(fixture.cache());
+    let error = build.source_hash().unwrap_err();
+    assert_eq!(error.code, Code::BuildFailed);
+}

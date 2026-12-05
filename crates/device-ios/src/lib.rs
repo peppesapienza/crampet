@@ -5,12 +5,14 @@
 //! - `toolchain`: `Xcode` and `XcodebuildProjectReader`.
 //! - `simulator`: `SimctlLifecycle`, with settings, video, app logs and crash reports.
 //! - `build`: `XcodeBuildStrategy` and the per-checkout `DerivedData` it keeps.
+//! - `driver`: `CrampetDriver`'s build, cache, sources, launch and supervision.
 //!
 //! The `/v1` client, the `UIDriver` over it and snapshot normalisation are `driver-client`'s
 //! (#169). iOS needs a Mac, so the crate is empty on other hosts (D73).
 #![cfg(target_os = "macos")]
 
 mod build;
+mod driver;
 mod files;
 mod simulator;
 #[cfg(test)]
@@ -18,6 +20,10 @@ mod test_support;
 mod toolchain;
 
 pub use build::XcodeBuildStrategy;
+pub use driver::{
+    BuiltWith, DriverBuild, DriverBuildProduct, DriverConnection, DriverConnector, DriverProcess,
+    DriverProcessState, DriverProducts, DriverSources, SourcesOrigin, XcuiTestDriverLauncher,
+};
 pub use simulator::{SimctlLifecycle, VideoRecording, available, available_hint, newest};
 pub use toolchain::{Xcode, XcodebuildProjectReader, xcrun};
 

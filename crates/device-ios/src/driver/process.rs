@@ -1,0 +1,460 @@
+use std::collections::BTreeMap;
+use std::fmt::Write;
+use std::net::{Ipv4Addr, TcpListener};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::time::Duration;
+
+use crampet_device::DeviceId;
+use crampet_driver_api::{HealthInfo, commands, environment};
+use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, SecretRedaction};
+use crampet_processes::{ProcessRunner, ProcessRunning, RunningProcess, StopGrace};
+use tokio::sync::watch;
+
+use super::{DriverConnection, DriverConnector};
+use crate::swift_duration;
+use crate::toolchain::xcrun;
+
+/// Launches and supervises one `CrampetDriver` on a booted simulator.
+///
+/// `start` picks a free loopback port and a random token, runs `xcodebuild
+/// test-without-building -xctestrun … -only-testing:…/testServe` with them in
+/// `TEST_RUNNER_CRAMPET_DRIVER_PORT` / `_TOKEN` (xcodebuild strips the prefix), logs its output to
+/// `log` and polls `health` until the driver answers. `state` becomes `Exited(code)` if the
+/// process dies on its own. Concurrent `start`s join one launch; `stop` cancels one in progress.
+#[derive(Debug)]
+pub struct DriverProcess {
+    pub xctestrun: PathBuf,
+    pub device: DeviceId,
+    pub log: PathBuf,
+    /// What the log hides: `XCTest` logs every text it types, secrets included (boundary 7).
+    redaction: SecretRedaction,
+    pub start_timeout: Duration,
+    poll_interval: Duration,
+    runner: Arc<dyn ProcessRunning>,
+    connector: Arc<dyn DriverConnector>,
+    shared: Arc<Mutex<Shared>>,
+    /// Held for the whole of a launch, so a second `start` waits for the first and takes its
+    /// outcome, and `stop` waits for a cancelled launch to wind down.
+    starting: tokio::sync::Mutex<()>,
+    /// Bumped by `stop` to cancel a launch in progress.
+    cancel: watch::Sender<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DriverProcessState {
+    Idle,
+    Starting,
+    Ready,
+    /// The driver exited without being asked to (exit code, or 128 + signal).
+    Exited(i32),
+    Stopped,
+}
+
+#[derive(Debug)]
+struct Shared {
+    state: DriverProcessState,
+    connection: Option<Arc<dyn DriverConnection>>,
+    health: Option<HealthInfo>,
+    child: Option<Arc<dyn RunningProcess>>,
+    generation: u64,
+    /// How many launches have ended, and how the last failed one did: what a `start` that
+    /// waited for another launch answers.
+    launches: u64,
+    last_failure: Option<CrampetError>,
+}
+
+impl DriverProcess {
+    /// The cold start of the spike was 9–12 s (`XCTest` boots the runner app), hence 60 s.
+    pub const START_TIMEOUT: Duration = Duration::from_secs(60);
+
+    pub fn new(
+        xctestrun: impl Into<PathBuf>,
+        device: DeviceId,
+        log: impl Into<PathBuf>,
+        connector: Arc<dyn DriverConnector>,
+    ) -> Self {
+        Self {
+            xctestrun: xctestrun.into(),
+            device,
+            log: log.into(),
+            redaction: SecretRedaction::none(),
+            start_timeout: Self::START_TIMEOUT,
+            poll_interval: Duration::from_millis(250),
+            runner: Arc::new(ProcessRunner::default()),
+            connector,
+            shared: Arc::new(Mutex::new(Shared {
+                state: DriverProcessState::Idle,
+                connection: None,
+                health: None,
+                child: None,
+                generation: 0,
+                launches: 0,
+                last_failure: None,
+            })),
+            starting: tokio::sync::Mutex::new(()),
+            cancel: watch::Sender::new(0),
+        }
+    }
+
+    #[must_use]
+    pub fn redacting(mut self, redaction: SecretRedaction) -> Self {
+        self.redaction = redaction;
+        self
+    }
+
+    #[must_use]
+    pub fn with_runner(mut self, runner: impl ProcessRunning + 'static) -> Self {
+        self.runner = Arc::new(runner);
+        self
+    }
+
+    #[must_use]
+    pub fn with_timing(mut self, start_timeout: Duration, poll_interval: Duration) -> Self {
+        self.start_timeout = start_timeout;
+        self.poll_interval = poll_interval;
+        self
+    }
+
+    pub fn state(&self) -> DriverProcessState {
+        self.shared().state
+    }
+
+    /// The running driver's connection; `None` unless `state` is `Ready`.
+    pub fn connection(&self) -> Option<Arc<dyn DriverConnection>> {
+        self.shared().connection.clone()
+    }
+
+    /// What the driver answered to `health` when it became ready (including its
+    /// `supported_commands`); `None` unless `state` is `Ready`.
+    pub fn health(&self) -> Option<HealthInfo> {
+        self.shared().health.clone()
+    }
+
+    fn shared(&self) -> MutexGuard<'_, Shared> {
+        self.shared
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Starts the driver (or joins a start in progress) and returns its connection once `health`
+    /// answers with this host's protocol version; returns the current one when already ready.
+    ///
+    /// `DRIVER_START_FAILED` when the process exits early, isn't healthy within `start_timeout`
+    /// (the hint has the log path and tail) or `stop` cancels the start;
+    /// `DRIVER_PROTOCOL_MISMATCH` for another protocol version.
+    pub async fn start(&self) -> Result<Arc<dyn DriverConnection>, CrampetError> {
+        let launches = {
+            let shared = self.shared();
+            if let (DriverProcessState::Ready, Some(connection)) =
+                (shared.state, &shared.connection)
+            {
+                return Ok(connection.clone());
+            }
+            shared.launches
+        };
+        let _starting = self.starting.lock().await;
+        {
+            let shared = self.shared();
+            if let (DriverProcessState::Ready, Some(connection)) =
+                (shared.state, &shared.connection)
+            {
+                return Ok(connection.clone());
+            }
+            if shared.launches != launches
+                && let Some(failure) = &shared.last_failure
+            {
+                return Err(failure.clone());
+            }
+        }
+        let result = self.launch().await;
+        let mut shared = self.shared();
+        shared.launches += 1;
+        shared.last_failure = result.as_ref().err().cloned();
+        result
+    }
+
+    /// Asks the driver to shut down (`/v1/shutdown`), then escalates SIGINT → SIGTERM → SIGKILL
+    /// if the process is still alive. Cancels a start in progress. Always ends in `Stopped`.
+    pub async fn stop(&self) {
+        self.cancel.send_modify(|count| *count += 1);
+        let _starting = self.starting.lock().await;
+        let (child, connection) = {
+            let mut shared = self.shared();
+            shared.state = DriverProcessState::Stopped;
+            shared.health = None;
+            (shared.child.take(), shared.connection.take())
+        };
+        let Some(child) = child.filter(|child| child.is_running()) else {
+            return;
+        };
+        if let Some(connection) = connection {
+            let _ = connection.shutdown(Duration::from_secs(5)).await;
+            if child
+                .wait_for_exit_timeout(Duration::from_secs(15))
+                .await
+                .is_some()
+            {
+                return;
+            }
+        }
+        // SIGINT lets xcodebuild wind the test run down.
+        child.stop_escalating(StopGrace::default()).await;
+    }
+
+    /// `stop` then `start`.
+    pub async fn restart(&self) -> Result<Arc<dyn DriverConnection>, CrampetError> {
+        self.stop().await;
+        self.start().await
+    }
+
+    // Launching
+
+    async fn launch(&self) -> Result<Arc<dyn DriverConnection>, CrampetError> {
+        let mut cancelled = self.cancel.subscribe();
+        let generation = {
+            let mut shared = self.shared();
+            shared.generation += 1;
+            shared.state = DriverProcessState::Starting;
+            shared.connection = None;
+            shared.health = None;
+            shared.generation
+        };
+
+        let port = free_loopback_port()?;
+        let token = random_token();
+        let command = xcrun(
+            [
+                "xcodebuild",
+                "test-without-building",
+                "-xctestrun",
+                &self.xctestrun.to_string_lossy(),
+                "-destination",
+                &format!("id={}", self.device),
+                "-only-testing:CrampetDriverUITests/CrampetDriverUITests/testServe",
+            ],
+            BTreeMap::from([
+                (
+                    format!("TEST_RUNNER_{}", environment::PORT),
+                    port.to_string(),
+                ),
+                (format!("TEST_RUNNER_{}", environment::TOKEN), token.clone()),
+            ]),
+        );
+        if let Some(folder) = self.log.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| {
+                CrampetError::new(
+                    Code::Internal,
+                    format!("Can't create {}: {error}", folder.display()),
+                )
+            })?;
+        }
+        // XCTest logs typed text as `Type '<its first 18 characters>...'`, which whole values
+        // miss.
+        let child: Arc<dyn RunningProcess> = Arc::from(self.runner.start(
+            &command,
+            Some(&self.log),
+            &self.redaction.matching_truncations(18, "..."),
+        )?);
+        self.shared().child = Some(child.clone());
+        watch_exit(Arc::downgrade(&self.shared), child.clone(), generation);
+        // A dropped `start` can't await the cleanup below: the guard stops the child instead.
+        let mut abandoned = Abandoned(Some((child.clone(), self.shared.clone())));
+
+        let connection = self.connector.connect(port, &token);
+        let result = self
+            .wait_until_healthy(connection.as_ref(), child.as_ref(), &mut cancelled)
+            .await
+            .and_then(|health| {
+                if health.protocol_version == commands::VERSION {
+                    Ok(health)
+                } else {
+                    Err(CrampetError::new(
+                        Code::DriverProtocolMismatch,
+                        format!(
+                            "The driver speaks protocol v{}; this host needs v{}",
+                            health.protocol_version,
+                            commands::VERSION
+                        ),
+                    )
+                    .with_hint("Rebuild CrampetDriver from the same sources as this Crampet."))
+                }
+            });
+        abandoned.0 = None;
+        match result {
+            Ok(health) => {
+                let mut shared = self.shared();
+                shared.state = DriverProcessState::Ready;
+                shared.connection = Some(connection.clone());
+                shared.health = Some(health);
+                Ok(connection)
+            }
+            Err(error) => {
+                if child.is_running() {
+                    self.shared().state = DriverProcessState::Stopped;
+                    child.stop_escalating(StopGrace::default()).await;
+                } else {
+                    // What the exit watcher records, now, so the caller sees it on return.
+                    let code = child.wait_for_exit().await;
+                    let mut shared = self.shared();
+                    if shared.generation == generation
+                        && shared.state != DriverProcessState::Stopped
+                    {
+                        shared.state = DriverProcessState::Exited(code);
+                    }
+                }
+                let mut shared = self.shared();
+                if shared.generation == generation {
+                    shared.child = None;
+                }
+                Err(error)
+            }
+        }
+    }
+
+    async fn wait_until_healthy(
+        &self,
+        connection: &dyn DriverConnection,
+        child: &dyn RunningProcess,
+        cancelled: &mut watch::Receiver<u64>,
+    ) -> Result<HealthInfo, CrampetError> {
+        let deadline = tokio::time::Instant::now() + self.start_timeout;
+        loop {
+            if cancelled.has_changed().unwrap_or(true) {
+                return Err(self.cancelled());
+            }
+            if !child.is_running() {
+                let code = child.wait_for_exit().await;
+                return Err(CrampetError::new(
+                    Code::DriverStartFailed,
+                    format!("The driver exited with status {code} before it became healthy"),
+                )
+                .with_hint(self.log_hint()));
+            }
+            let last_error = match connection.health(Duration::from_secs(2)).await {
+                Ok(health) => return Ok(health),
+                Err(error) if error.code == Code::DriverProtocolMismatch => return Err(error),
+                Err(error) => error,
+            };
+            if tokio::time::Instant::now() >= deadline {
+                return Err(CrampetError::new(
+                    Code::DriverStartFailed,
+                    format!(
+                        "The driver didn't become healthy within {} (last error: {})",
+                        swift_duration(self.start_timeout),
+                        last_error.message
+                    ),
+                )
+                .with_hint(self.log_hint()));
+            }
+            tokio::select! {
+                () = tokio::time::sleep(self.poll_interval) => {}
+                _ = cancelled.changed() => return Err(self.cancelled()),
+            }
+        }
+    }
+
+    fn cancelled(&self) -> CrampetError {
+        CrampetError::new(
+            Code::DriverStartFailed,
+            format!("The driver's start on {} was cancelled", self.device),
+        )
+    }
+
+    fn log_hint(&self) -> String {
+        log_hint(&self.log)
+    }
+}
+
+/// Watches for the child's exit for as long as it lives, past the launch that started it: a
+/// task of its own, as the driver outlives every call on `DriverProcess`.
+fn watch_exit(shared: Weak<Mutex<Shared>>, child: Arc<dyn RunningProcess>, generation: u64) {
+    tokio::spawn(async move {
+        let code = child.wait_for_exit().await;
+        let Some(shared) = shared.upgrade() else {
+            return;
+        };
+        let mut shared = shared
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if shared.generation != generation {
+            return;
+        }
+        shared.child = None;
+        shared.connection = None;
+        shared.health = None;
+        if shared.state != DriverProcessState::Stopped {
+            shared.state = DriverProcessState::Exited(code);
+        }
+    });
+}
+
+/// Stops the child of a launch whose `start` was dropped before it ended, as Swift's cancelled
+/// start does; disarmed by setting it to `None`.
+struct Abandoned(Option<(Arc<dyn RunningProcess>, SharedState)>);
+
+type SharedState = Arc<Mutex<Shared>>;
+
+impl Drop for Abandoned {
+    fn drop(&mut self) {
+        let Some((child, shared)) = self.0.take() else {
+            return;
+        };
+        if let Ok(mut shared) = shared.lock() {
+            shared.state = DriverProcessState::Stopped;
+            shared.child = None;
+        }
+        // A task of its own: a drop can't await the stop.
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move { child.stop_escalating(StopGrace::default()).await });
+        } else {
+            child.kill();
+        }
+    }
+}
+
+/// The log's path and its last 15 lines, for a failed start's hint.
+pub(crate) fn log_hint(log: &Path) -> String {
+    let data = std::fs::read(log).unwrap_or_default();
+    let tail = String::from_utf8_lossy(&data[data.len().saturating_sub(4000)..]).into_owned();
+    let lines: Vec<&str> = tail
+        .split([
+            '\n', '\r', '\u{0B}', '\u{0C}', '\u{85}', '\u{2028}', '\u{2029}',
+        ])
+        .filter(|line| !line.is_empty())
+        .collect();
+    let last = lines[lines.len().saturating_sub(15)..].join("\n");
+    if last.is_empty() {
+        format!("Driver log: {}", log.display())
+    } else {
+        format!("Driver log: {}\n{last}", log.display())
+    }
+}
+
+/// Four random 64-bit numbers in hex, as Swift spells them (no leading zeros).
+pub(crate) fn random_token() -> String {
+    let bytes: Vec<u8> = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()]
+        .iter()
+        .flat_map(|uuid| *uuid.as_bytes())
+        .collect();
+    let (words, _) = bytes.as_chunks::<8>();
+    words.iter().fold(String::new(), |mut token, word| {
+        let _ = write!(token, "{:x}", u64::from_le_bytes(*word));
+        token
+    })
+}
+
+/// Asks the kernel for an ephemeral port on 127.0.0.1 by binding port 0, then releases it.
+/// Another process could take it in between; the driver start then fails and can be retried.
+pub(crate) fn free_loopback_port() -> Result<u16, CrampetError> {
+    TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .and_then(|listener| listener.local_addr())
+        .map(|address| address.port())
+        .map_err(|error| {
+            CrampetError::new(
+                Code::Internal,
+                format!("Can't find a free loopback port: {error}"),
+            )
+        })
+}
