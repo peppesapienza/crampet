@@ -1,0 +1,837 @@
+flow	step	screen	match	source	nearest
+auth.otp	s1	journey.welcome	one e2	selector	e2:identifier.equal
+auth.otp	s1	journey.signIn	none	selector	-
+auth.otp	s1	journey.home	none	selector	-
+auth.otp	s1	journey.settings	none	selector	-
+auth.otp	s1	journey.pay	none	selector	-
+auth.otp	s1	app.welcome	one e3	selector	e3:identifier.equal
+auth.otp	s1	app.welcome-drifted	none	selector	-
+auth.otp	s1	app.sign-in	none	selector	-
+auth.otp	s1	app.sign-in-two-continue	none	selector	-
+auth.otp	s1	app.otp	none	selector	-
+auth.otp	s1	app.home	none	selector	-
+auth.otp	s1	app.home-tip	none	selector	-
+auth.otp	s1	app.details-sheet	none	selector	-
+auth.otp	s1	app.pay	none	selector	-
+auth.otp	s1	app.single-use-card	none	selector	-
+auth.otp	s1	app.delete-alert	none	selector	-
+auth.otp	s1	app.deleted-toast	none	selector	-
+auth.otp	s1	app.settings-save-password	none	selector	-
+auth.otp	s1	app.unicode	ambiguous e3,e4	selector	e3:identifier.equal e4:identifier.equal
+auth.otp	s2	journey.welcome	none	selector	-
+auth.otp	s2	journey.signIn	one e2	selector	e2:identifier.equal
+auth.otp	s2	journey.home	none	selector	-
+auth.otp	s2	journey.settings	none	selector	-
+auth.otp	s2	journey.pay	none	selector	-
+auth.otp	s2	app.welcome	none	selector	-
+auth.otp	s2	app.welcome-drifted	none	selector	-
+auth.otp	s2	app.sign-in	one e4	selector	e4:identifier.equal
+auth.otp	s2	app.sign-in-two-continue	one e2	selector	e2:identifier.equal
+auth.otp	s2	app.otp	none	selector	-
+auth.otp	s2	app.home	none	selector	-
+auth.otp	s2	app.home-tip	none	selector	-
+auth.otp	s2	app.details-sheet	none	selector	-
+auth.otp	s2	app.pay	none	selector	-
+auth.otp	s2	app.single-use-card	none	selector	-
+auth.otp	s2	app.delete-alert	none	selector	-
+auth.otp	s2	app.deleted-toast	none	selector	-
+auth.otp	s2	app.settings-save-password	none	selector	-
+auth.otp	s2	app.unicode	none	selector	-
+auth.otp	s3	journey.welcome	none	selector	-
+auth.otp	s3	journey.signIn	one e3	selector	e3:identifier.equal
+auth.otp	s3	journey.home	none	selector	-
+auth.otp	s3	journey.settings	none	selector	-
+auth.otp	s3	journey.pay	none	selector	-
+auth.otp	s3	app.welcome	none	selector	-
+auth.otp	s3	app.welcome-drifted	none	selector	-
+auth.otp	s3	app.sign-in	one e5	selector	e5:identifier.equal
+auth.otp	s3	app.sign-in-two-continue	none	selector	-
+auth.otp	s3	app.otp	none	selector	-
+auth.otp	s3	app.home	none	selector	-
+auth.otp	s3	app.home-tip	none	selector	-
+auth.otp	s3	app.details-sheet	none	selector	-
+auth.otp	s3	app.pay	none	selector	-
+auth.otp	s3	app.single-use-card	none	selector	-
+auth.otp	s3	app.delete-alert	none	selector	-
+auth.otp	s3	app.deleted-toast	none	selector	-
+auth.otp	s3	app.settings-save-password	none	selector	-
+auth.otp	s3	app.unicode	none	selector	-
+auth.otp	s4	journey.welcome	none	selector	-
+auth.otp	s4	journey.signIn	one e4	selector	e4:label.equal+role.role
+auth.otp	s4	journey.home	none	selector	-
+auth.otp	s4	journey.settings	none	selector	-
+auth.otp	s4	journey.pay	none	selector	-
+auth.otp	s4	app.welcome	none	selector	-
+auth.otp	s4	app.welcome-drifted	none	selector	-
+auth.otp	s4	app.sign-in	one e6	selector	e6:label.equal+role.role e7:label.equal
+auth.otp	s4	app.sign-in-two-continue	ambiguous e3,e6	selector	e3:label.equal+role.role e6:label.equal+role.role e4:label.equal
+auth.otp	s4	app.otp	none	selector	-
+auth.otp	s4	app.home	none	selector	-
+auth.otp	s4	app.home-tip	none	selector	-
+auth.otp	s4	app.details-sheet	none	selector	-
+auth.otp	s4	app.pay	none	selector	-
+auth.otp	s4	app.single-use-card	none	selector	-
+auth.otp	s4	app.delete-alert	none	selector	-
+auth.otp	s4	app.deleted-toast	none	selector	-
+auth.otp	s4	app.settings-save-password	none	selector	-
+auth.otp	s4	app.unicode	none	selector	-
+auth.otp	s5	journey.welcome	none	selector	-
+auth.otp	s5	journey.signIn	none	selector	-
+auth.otp	s5	journey.home	none	selector	-
+auth.otp	s5	journey.settings	none	selector	-
+auth.otp	s5	journey.pay	none	selector	-
+auth.otp	s5	app.welcome	none	selector	-
+auth.otp	s5	app.welcome-drifted	none	selector	-
+auth.otp	s5	app.sign-in	none	selector	-
+auth.otp	s5	app.sign-in-two-continue	none	selector	-
+auth.otp	s5	app.otp	one e3	selector	e3:identifier.equal
+auth.otp	s5	app.home	none	selector	-
+auth.otp	s5	app.home-tip	none	selector	-
+auth.otp	s5	app.details-sheet	none	selector	-
+auth.otp	s5	app.pay	none	selector	-
+auth.otp	s5	app.single-use-card	none	selector	-
+auth.otp	s5	app.delete-alert	none	selector	-
+auth.otp	s5	app.deleted-toast	none	selector	-
+auth.otp	s5	app.settings-save-password	none	selector	-
+auth.otp	s5	app.unicode	none	selector	-
+auth.otp	s7	journey.welcome	none	selector	-
+auth.otp	s7	journey.signIn	none	selector	-
+auth.otp	s7	journey.home	none	selector	-
+auth.otp	s7	journey.settings	none	selector	-
+auth.otp	s7	journey.pay	none	selector	-
+auth.otp	s7	app.welcome	none	selector	-
+auth.otp	s7	app.welcome-drifted	none	selector	-
+auth.otp	s7	app.sign-in	none	selector	-
+auth.otp	s7	app.sign-in-two-continue	none	selector	-
+auth.otp	s7	app.otp	one e5	selector	e5:identifier.equal
+auth.otp	s7	app.home	none	selector	-
+auth.otp	s7	app.home-tip	none	selector	-
+auth.otp	s7	app.details-sheet	none	selector	-
+auth.otp	s7	app.pay	none	selector	-
+auth.otp	s7	app.single-use-card	none	selector	-
+auth.otp	s7	app.delete-alert	none	selector	-
+auth.otp	s7	app.deleted-toast	none	selector	-
+auth.otp	s7	app.settings-save-password	none	selector	-
+auth.otp	s7	app.unicode	none	selector	-
+auth.otp	s8	journey.welcome	none	selector	-
+auth.otp	s8	journey.signIn	none	selector	-
+auth.otp	s8	journey.home	none	selector	-
+auth.otp	s8	journey.settings	none	selector	-
+auth.otp	s8	journey.pay	none	selector	-
+auth.otp	s8	app.welcome	none	selector	-
+auth.otp	s8	app.welcome-drifted	none	selector	-
+auth.otp	s8	app.sign-in	none	selector	-
+auth.otp	s8	app.sign-in-two-continue	none	selector	-
+auth.otp	s8	app.otp	one e4	selector	e4:identifier.equal
+auth.otp	s8	app.home	none	selector	-
+auth.otp	s8	app.home-tip	none	selector	-
+auth.otp	s8	app.details-sheet	none	selector	-
+auth.otp	s8	app.pay	none	selector	-
+auth.otp	s8	app.single-use-card	none	selector	-
+auth.otp	s8	app.delete-alert	none	selector	-
+auth.otp	s8	app.deleted-toast	none	selector	-
+auth.otp	s8	app.settings-save-password	none	selector	-
+auth.otp	s8	app.unicode	none	selector	-
+auth.otp	s9	journey.welcome	none	selector	-
+auth.otp	s9	journey.signIn	none	selector	-
+auth.otp	s9	journey.home	none	selector	-
+auth.otp	s9	journey.settings	none	selector	-
+auth.otp	s9	journey.pay	none	selector	-
+auth.otp	s9	app.welcome	none	selector	-
+auth.otp	s9	app.welcome-drifted	none	selector	-
+auth.otp	s9	app.sign-in	none	selector	-
+auth.otp	s9	app.sign-in-two-continue	none	selector	-
+auth.otp	s9	app.otp	one e3	selector	e3:identifier.equal
+auth.otp	s9	app.home	none	selector	-
+auth.otp	s9	app.home-tip	none	selector	-
+auth.otp	s9	app.details-sheet	none	selector	-
+auth.otp	s9	app.pay	none	selector	-
+auth.otp	s9	app.single-use-card	none	selector	-
+auth.otp	s9	app.delete-alert	none	selector	-
+auth.otp	s9	app.deleted-toast	none	selector	-
+auth.otp	s9	app.settings-save-password	none	selector	-
+auth.otp	s9	app.unicode	none	selector	-
+auth.otp	s10	journey.welcome	none	selector	-
+auth.otp	s10	journey.signIn	none	selector	-
+auth.otp	s10	journey.home	none	selector	-
+auth.otp	s10	journey.settings	none	selector	-
+auth.otp	s10	journey.pay	none	selector	-
+auth.otp	s10	app.welcome	none	selector	-
+auth.otp	s10	app.welcome-drifted	none	selector	-
+auth.otp	s10	app.sign-in	none	selector	-
+auth.otp	s10	app.sign-in-two-continue	none	selector	-
+auth.otp	s10	app.otp	one e5	selector	e5:identifier.equal
+auth.otp	s10	app.home	none	selector	-
+auth.otp	s10	app.home-tip	none	selector	-
+auth.otp	s10	app.details-sheet	none	selector	-
+auth.otp	s10	app.pay	none	selector	-
+auth.otp	s10	app.single-use-card	none	selector	-
+auth.otp	s10	app.delete-alert	none	selector	-
+auth.otp	s10	app.deleted-toast	none	selector	-
+auth.otp	s10	app.settings-save-password	none	selector	-
+auth.otp	s10	app.unicode	none	selector	-
+auth.otp	s11	journey.welcome	none	selector	-
+auth.otp	s11	journey.signIn	none	selector	-
+auth.otp	s11	journey.home	one e2	selector	e2:identifier.equal
+auth.otp	s11	journey.settings	none	selector	-
+auth.otp	s11	journey.pay	none	selector	-
+auth.otp	s11	app.welcome	none	selector	-
+auth.otp	s11	app.welcome-drifted	none	selector	-
+auth.otp	s11	app.sign-in	none	selector	-
+auth.otp	s11	app.sign-in-two-continue	none	selector	-
+auth.otp	s11	app.otp	none	selector	-
+auth.otp	s11	app.home	one e2	selector	e2:identifier.equal
+auth.otp	s11	app.home-tip	one e2	selector	e2:identifier.equal
+auth.otp	s11	app.details-sheet	none	selector	-
+auth.otp	s11	app.pay	none	selector	-
+auth.otp	s11	app.single-use-card	none	selector	-
+auth.otp	s11	app.delete-alert	none	selector	-
+auth.otp	s11	app.deleted-toast	none	selector	-
+auth.otp	s11	app.settings-save-password	none	selector	-
+auth.otp	s11	app.unicode	none	selector	-
+auth.sign-in-open-settings	s1	journey.welcome	one e2	selector	e2:identifier.equal
+auth.sign-in-open-settings	s1	journey.signIn	none	selector	-
+auth.sign-in-open-settings	s1	journey.home	none	selector	-
+auth.sign-in-open-settings	s1	journey.settings	none	selector	-
+auth.sign-in-open-settings	s1	journey.pay	none	selector	-
+auth.sign-in-open-settings	s1	app.welcome	one e3	selector	e3:identifier.equal
+auth.sign-in-open-settings	s1	app.welcome-drifted	one e2	fallback0	-
+auth.sign-in-open-settings	s1	app.sign-in	none	selector	-
+auth.sign-in-open-settings	s1	app.sign-in-two-continue	none	selector	-
+auth.sign-in-open-settings	s1	app.otp	none	selector	-
+auth.sign-in-open-settings	s1	app.home	none	selector	-
+auth.sign-in-open-settings	s1	app.home-tip	none	selector	-
+auth.sign-in-open-settings	s1	app.details-sheet	none	selector	-
+auth.sign-in-open-settings	s1	app.pay	none	selector	-
+auth.sign-in-open-settings	s1	app.single-use-card	none	selector	-
+auth.sign-in-open-settings	s1	app.delete-alert	none	selector	-
+auth.sign-in-open-settings	s1	app.deleted-toast	none	selector	-
+auth.sign-in-open-settings	s1	app.settings-save-password	none	selector	-
+auth.sign-in-open-settings	s1	app.unicode	ambiguous e3,e4	selector	e3:identifier.equal e4:identifier.equal
+auth.sign-in-open-settings	s2	journey.welcome	none	selector	-
+auth.sign-in-open-settings	s2	journey.signIn	one e2	selector	e2:identifier.equal
+auth.sign-in-open-settings	s2	journey.home	none	selector	-
+auth.sign-in-open-settings	s2	journey.settings	none	selector	-
+auth.sign-in-open-settings	s2	journey.pay	none	selector	-
+auth.sign-in-open-settings	s2	app.welcome	none	selector	-
+auth.sign-in-open-settings	s2	app.welcome-drifted	none	selector	-
+auth.sign-in-open-settings	s2	app.sign-in	one e4	selector	e4:identifier.equal
+auth.sign-in-open-settings	s2	app.sign-in-two-continue	one e2	selector	e2:identifier.equal
+auth.sign-in-open-settings	s2	app.otp	none	selector	-
+auth.sign-in-open-settings	s2	app.home	none	selector	-
+auth.sign-in-open-settings	s2	app.home-tip	none	selector	-
+auth.sign-in-open-settings	s2	app.details-sheet	none	selector	-
+auth.sign-in-open-settings	s2	app.pay	none	selector	-
+auth.sign-in-open-settings	s2	app.single-use-card	none	selector	-
+auth.sign-in-open-settings	s2	app.delete-alert	none	selector	-
+auth.sign-in-open-settings	s2	app.deleted-toast	none	selector	-
+auth.sign-in-open-settings	s2	app.settings-save-password	none	selector	-
+auth.sign-in-open-settings	s2	app.unicode	none	selector	-
+auth.sign-in-open-settings	s3	journey.welcome	none	selector	-
+auth.sign-in-open-settings	s3	journey.signIn	one e3	selector	e3:identifier.equal
+auth.sign-in-open-settings	s3	journey.home	none	selector	-
+auth.sign-in-open-settings	s3	journey.settings	none	selector	-
+auth.sign-in-open-settings	s3	journey.pay	none	selector	-
+auth.sign-in-open-settings	s3	app.welcome	none	selector	-
+auth.sign-in-open-settings	s3	app.welcome-drifted	none	selector	-
+auth.sign-in-open-settings	s3	app.sign-in	one e5	selector	e5:identifier.equal
+auth.sign-in-open-settings	s3	app.sign-in-two-continue	none	selector	-
+auth.sign-in-open-settings	s3	app.otp	none	selector	-
+auth.sign-in-open-settings	s3	app.home	none	selector	-
+auth.sign-in-open-settings	s3	app.home-tip	none	selector	-
+auth.sign-in-open-settings	s3	app.details-sheet	none	selector	-
+auth.sign-in-open-settings	s3	app.pay	none	selector	-
+auth.sign-in-open-settings	s3	app.single-use-card	none	selector	-
+auth.sign-in-open-settings	s3	app.delete-alert	none	selector	-
+auth.sign-in-open-settings	s3	app.deleted-toast	none	selector	-
+auth.sign-in-open-settings	s3	app.settings-save-password	none	selector	-
+auth.sign-in-open-settings	s3	app.unicode	none	selector	-
+auth.sign-in-open-settings	s4	journey.welcome	none	selector	-
+auth.sign-in-open-settings	s4	journey.signIn	one e4	selector	e4:label.equal+role.role
+auth.sign-in-open-settings	s4	journey.home	none	selector	-
+auth.sign-in-open-settings	s4	journey.settings	none	selector	-
+auth.sign-in-open-settings	s4	journey.pay	none	selector	-
+auth.sign-in-open-settings	s4	app.welcome	none	selector	-
+auth.sign-in-open-settings	s4	app.welcome-drifted	none	selector	-
+auth.sign-in-open-settings	s4	app.sign-in	one e6	selector	e6:label.equal+role.role e7:label.equal
+auth.sign-in-open-settings	s4	app.sign-in-two-continue	ambiguous e3,e6	selector	e3:label.equal+role.role e6:label.equal+role.role e4:label.equal
+auth.sign-in-open-settings	s4	app.otp	none	selector	-
+auth.sign-in-open-settings	s4	app.home	none	selector	-
+auth.sign-in-open-settings	s4	app.home-tip	none	selector	-
+auth.sign-in-open-settings	s4	app.details-sheet	none	selector	-
+auth.sign-in-open-settings	s4	app.pay	none	selector	-
+auth.sign-in-open-settings	s4	app.single-use-card	none	selector	-
+auth.sign-in-open-settings	s4	app.delete-alert	none	selector	-
+auth.sign-in-open-settings	s4	app.deleted-toast	none	selector	-
+auth.sign-in-open-settings	s4	app.settings-save-password	none	selector	-
+auth.sign-in-open-settings	s4	app.unicode	none	selector	-
+auth.sign-in-open-settings	s5	journey.welcome	none	selector	-
+auth.sign-in-open-settings	s5	journey.signIn	none	selector	-
+auth.sign-in-open-settings	s5	journey.home	one e3	selector	e3:label.equal+role.role
+auth.sign-in-open-settings	s5	journey.settings	none	selector	-
+auth.sign-in-open-settings	s5	journey.pay	none	selector	-
+auth.sign-in-open-settings	s5	app.welcome	none	selector	-
+auth.sign-in-open-settings	s5	app.welcome-drifted	none	selector	-
+auth.sign-in-open-settings	s5	app.sign-in	none	selector	-
+auth.sign-in-open-settings	s5	app.sign-in-two-continue	none	selector	-
+auth.sign-in-open-settings	s5	app.otp	none	selector	-
+auth.sign-in-open-settings	s5	app.home	one e10	selector	e10:label.equal+role.role
+auth.sign-in-open-settings	s5	app.home-tip	one e11	selector	e11:label.equal+role.role
+auth.sign-in-open-settings	s5	app.details-sheet	none	selector	-
+auth.sign-in-open-settings	s5	app.pay	one e16	selector	e16:label.equal+role.role
+auth.sign-in-open-settings	s5	app.single-use-card	none	selector	-
+auth.sign-in-open-settings	s5	app.delete-alert	none	selector	-
+auth.sign-in-open-settings	s5	app.deleted-toast	none	selector	-
+auth.sign-in-open-settings	s5	app.settings-save-password	one e7	selector	e7:label.equal+role.role
+auth.sign-in-open-settings	s5	app.unicode	none	selector	-
+auth.sign-in-open-settings	s6	journey.welcome	none	selector	-
+auth.sign-in-open-settings	s6	journey.signIn	none	selector	-
+auth.sign-in-open-settings	s6	journey.home	none	selector	-
+auth.sign-in-open-settings	s6	journey.settings	one e2	selector	e2:identifier.equal
+auth.sign-in-open-settings	s6	journey.pay	none	selector	-
+auth.sign-in-open-settings	s6	app.welcome	none	selector	-
+auth.sign-in-open-settings	s6	app.welcome-drifted	none	selector	-
+auth.sign-in-open-settings	s6	app.sign-in	none	selector	-
+auth.sign-in-open-settings	s6	app.sign-in-two-continue	none	selector	-
+auth.sign-in-open-settings	s6	app.otp	none	selector	-
+auth.sign-in-open-settings	s6	app.home	none	selector	-
+auth.sign-in-open-settings	s6	app.home-tip	none	selector	-
+auth.sign-in-open-settings	s6	app.details-sheet	none	selector	-
+auth.sign-in-open-settings	s6	app.pay	none	selector	-
+auth.sign-in-open-settings	s6	app.single-use-card	none	selector	-
+auth.sign-in-open-settings	s6	app.delete-alert	none	selector	-
+auth.sign-in-open-settings	s6	app.deleted-toast	none	selector	-
+auth.sign-in-open-settings	s6	app.settings-save-password	one e2	selector	e2:identifier.equal e10:identifier.equal
+auth.sign-in-open-settings	s6	app.unicode	none	selector	-
+auth.sign-in	s1	journey.welcome	one e2	selector	e2:identifier.equal
+auth.sign-in	s1	journey.signIn	none	selector	-
+auth.sign-in	s1	journey.home	none	selector	-
+auth.sign-in	s1	journey.settings	none	selector	-
+auth.sign-in	s1	journey.pay	none	selector	-
+auth.sign-in	s1	app.welcome	one e3	selector	e3:identifier.equal
+auth.sign-in	s1	app.welcome-drifted	one e2	fallback0	-
+auth.sign-in	s1	app.sign-in	none	selector	-
+auth.sign-in	s1	app.sign-in-two-continue	none	selector	-
+auth.sign-in	s1	app.otp	none	selector	-
+auth.sign-in	s1	app.home	none	selector	-
+auth.sign-in	s1	app.home-tip	none	selector	-
+auth.sign-in	s1	app.details-sheet	none	selector	-
+auth.sign-in	s1	app.pay	none	selector	-
+auth.sign-in	s1	app.single-use-card	none	selector	-
+auth.sign-in	s1	app.delete-alert	none	selector	-
+auth.sign-in	s1	app.deleted-toast	none	selector	-
+auth.sign-in	s1	app.settings-save-password	none	selector	-
+auth.sign-in	s1	app.unicode	ambiguous e3,e4	selector	e3:identifier.equal e4:identifier.equal
+auth.sign-in	s2	journey.welcome	none	selector	-
+auth.sign-in	s2	journey.signIn	one e2	selector	e2:identifier.equal
+auth.sign-in	s2	journey.home	none	selector	-
+auth.sign-in	s2	journey.settings	none	selector	-
+auth.sign-in	s2	journey.pay	none	selector	-
+auth.sign-in	s2	app.welcome	none	selector	-
+auth.sign-in	s2	app.welcome-drifted	none	selector	-
+auth.sign-in	s2	app.sign-in	one e4	selector	e4:identifier.equal
+auth.sign-in	s2	app.sign-in-two-continue	one e2	selector	e2:identifier.equal
+auth.sign-in	s2	app.otp	none	selector	-
+auth.sign-in	s2	app.home	none	selector	-
+auth.sign-in	s2	app.home-tip	none	selector	-
+auth.sign-in	s2	app.details-sheet	none	selector	-
+auth.sign-in	s2	app.pay	none	selector	-
+auth.sign-in	s2	app.single-use-card	none	selector	-
+auth.sign-in	s2	app.delete-alert	none	selector	-
+auth.sign-in	s2	app.deleted-toast	none	selector	-
+auth.sign-in	s2	app.settings-save-password	none	selector	-
+auth.sign-in	s2	app.unicode	none	selector	-
+auth.sign-in	s3	journey.welcome	none	selector	-
+auth.sign-in	s3	journey.signIn	one e3	selector	e3:identifier.equal
+auth.sign-in	s3	journey.home	none	selector	-
+auth.sign-in	s3	journey.settings	none	selector	-
+auth.sign-in	s3	journey.pay	none	selector	-
+auth.sign-in	s3	app.welcome	none	selector	-
+auth.sign-in	s3	app.welcome-drifted	none	selector	-
+auth.sign-in	s3	app.sign-in	one e5	selector	e5:identifier.equal
+auth.sign-in	s3	app.sign-in-two-continue	none	selector	-
+auth.sign-in	s3	app.otp	none	selector	-
+auth.sign-in	s3	app.home	none	selector	-
+auth.sign-in	s3	app.home-tip	none	selector	-
+auth.sign-in	s3	app.details-sheet	none	selector	-
+auth.sign-in	s3	app.pay	none	selector	-
+auth.sign-in	s3	app.single-use-card	none	selector	-
+auth.sign-in	s3	app.delete-alert	none	selector	-
+auth.sign-in	s3	app.deleted-toast	none	selector	-
+auth.sign-in	s3	app.settings-save-password	none	selector	-
+auth.sign-in	s3	app.unicode	none	selector	-
+auth.sign-in	s4	journey.welcome	none	selector	-
+auth.sign-in	s4	journey.signIn	one e4	selector	e4:label.equal+role.role
+auth.sign-in	s4	journey.home	none	selector	-
+auth.sign-in	s4	journey.settings	none	selector	-
+auth.sign-in	s4	journey.pay	none	selector	-
+auth.sign-in	s4	app.welcome	none	selector	-
+auth.sign-in	s4	app.welcome-drifted	none	selector	-
+auth.sign-in	s4	app.sign-in	one e6	selector	e6:label.equal+role.role e7:label.equal
+auth.sign-in	s4	app.sign-in-two-continue	ambiguous e3,e6	selector	e3:label.equal+role.role e6:label.equal+role.role e4:label.equal
+auth.sign-in	s4	app.otp	none	selector	-
+auth.sign-in	s4	app.home	none	selector	-
+auth.sign-in	s4	app.home-tip	none	selector	-
+auth.sign-in	s4	app.details-sheet	none	selector	-
+auth.sign-in	s4	app.pay	none	selector	-
+auth.sign-in	s4	app.single-use-card	none	selector	-
+auth.sign-in	s4	app.delete-alert	none	selector	-
+auth.sign-in	s4	app.deleted-toast	none	selector	-
+auth.sign-in	s4	app.settings-save-password	none	selector	-
+auth.sign-in	s4	app.unicode	none	selector	-
+auth.sign-in	s5	journey.welcome	none	selector	-
+auth.sign-in	s5	journey.signIn	none	selector	-
+auth.sign-in	s5	journey.home	one e2	selector	e2:identifier.equal
+auth.sign-in	s5	journey.settings	none	selector	-
+auth.sign-in	s5	journey.pay	none	selector	-
+auth.sign-in	s5	app.welcome	none	selector	-
+auth.sign-in	s5	app.welcome-drifted	none	selector	-
+auth.sign-in	s5	app.sign-in	none	selector	-
+auth.sign-in	s5	app.sign-in-two-continue	none	selector	-
+auth.sign-in	s5	app.otp	none	selector	-
+auth.sign-in	s5	app.home	one e2	selector	e2:identifier.equal
+auth.sign-in	s5	app.home-tip	one e2	selector	e2:identifier.equal
+auth.sign-in	s5	app.details-sheet	none	selector	-
+auth.sign-in	s5	app.pay	none	selector	-
+auth.sign-in	s5	app.single-use-card	none	selector	-
+auth.sign-in	s5	app.delete-alert	none	selector	-
+auth.sign-in	s5	app.deleted-toast	none	selector	-
+auth.sign-in	s5	app.settings-save-password	none	selector	-
+auth.sign-in	s5	app.unicode	none	selector	-
+home.details-sheet	s1	journey.welcome	none	selector	-
+home.details-sheet	s1	journey.signIn	none	selector	-
+home.details-sheet	s1	journey.home	none	selector	-
+home.details-sheet	s1	journey.settings	none	selector	-
+home.details-sheet	s1	journey.pay	none	selector	-
+home.details-sheet	s1	app.welcome	none	selector	-
+home.details-sheet	s1	app.welcome-drifted	none	selector	-
+home.details-sheet	s1	app.sign-in	none	selector	-
+home.details-sheet	s1	app.sign-in-two-continue	none	selector	-
+home.details-sheet	s1	app.otp	none	selector	-
+home.details-sheet	s1	app.home	one e4	selector	e4:label.equal+role.role e5:label.equal
+home.details-sheet	s1	app.home-tip	none	selector	-
+home.details-sheet	s1	app.details-sheet	none	selector	e2:label.sharesWord
+home.details-sheet	s1	app.pay	none	selector	-
+home.details-sheet	s1	app.single-use-card	none	selector	-
+home.details-sheet	s1	app.delete-alert	none	selector	-
+home.details-sheet	s1	app.deleted-toast	none	selector	-
+home.details-sheet	s1	app.settings-save-password	none	selector	-
+home.details-sheet	s1	app.unicode	none	selector	-
+home.details-sheet	s2	journey.welcome	none	selector	-
+home.details-sheet	s2	journey.signIn	none	selector	-
+home.details-sheet	s2	journey.home	none	selector	-
+home.details-sheet	s2	journey.settings	none	selector	-
+home.details-sheet	s2	journey.pay	none	selector	-
+home.details-sheet	s2	app.welcome	none	selector	-
+home.details-sheet	s2	app.welcome-drifted	none	selector	-
+home.details-sheet	s2	app.sign-in	none	selector	-
+home.details-sheet	s2	app.sign-in-two-continue	none	selector	-
+home.details-sheet	s2	app.otp	none	selector	-
+home.details-sheet	s2	app.home	one e3	selector	e3:label.contains+role.role
+home.details-sheet	s2	app.home-tip	one e4	selector	e4:label.contains+role.role
+home.details-sheet	s2	app.details-sheet	ambiguous e3,e4	selector	e3:label.contains+role.role e4:label.contains+role.role
+home.details-sheet	s2	app.pay	none	selector	-
+home.details-sheet	s2	app.single-use-card	none	selector	-
+home.details-sheet	s2	app.delete-alert	none	selector	-
+home.details-sheet	s2	app.deleted-toast	none	selector	-
+home.details-sheet	s2	app.settings-save-password	none	selector	-
+home.details-sheet	s2	app.unicode	none	selector	-
+home.details-sheet	s3	journey.welcome	none	selector	-
+home.details-sheet	s3	journey.signIn	none	selector	-
+home.details-sheet	s3	journey.home	none	selector	-
+home.details-sheet	s3	journey.settings	none	selector	-
+home.details-sheet	s3	journey.pay	none	selector	-
+home.details-sheet	s3	app.welcome	none	selector	-
+home.details-sheet	s3	app.welcome-drifted	none	selector	-
+home.details-sheet	s3	app.sign-in	none	selector	-
+home.details-sheet	s3	app.sign-in-two-continue	none	selector	-
+home.details-sheet	s3	app.otp	none	selector	-
+home.details-sheet	s3	app.home	none	selector	-
+home.details-sheet	s3	app.home-tip	none	selector	-
+home.details-sheet	s3	app.details-sheet	one e5	selector	e5:identifier.equal e6:identifier.equal
+home.details-sheet	s3	app.pay	none	selector	-
+home.details-sheet	s3	app.single-use-card	none	selector	-
+home.details-sheet	s3	app.delete-alert	none	selector	-
+home.details-sheet	s3	app.deleted-toast	none	selector	-
+home.details-sheet	s3	app.settings-save-password	none	selector	-
+home.details-sheet	s3	app.unicode	none	selector	-
+home.details-sheet	s4	journey.welcome	none	selector	-
+home.details-sheet	s4	journey.signIn	none	selector	-
+home.details-sheet	s4	journey.home	none	selector	-
+home.details-sheet	s4	journey.settings	none	selector	-
+home.details-sheet	s4	journey.pay	none	selector	-
+home.details-sheet	s4	app.welcome	none	selector	-
+home.details-sheet	s4	app.welcome-drifted	none	selector	-
+home.details-sheet	s4	app.sign-in	none	selector	-
+home.details-sheet	s4	app.sign-in-two-continue	none	selector	-
+home.details-sheet	s4	app.otp	none	selector	-
+home.details-sheet	s4	app.home	none	selector	-
+home.details-sheet	s4	app.home-tip	none	selector	-
+home.details-sheet	s4	app.details-sheet	one e5	selector	e5:identifier.equal e6:identifier.equal
+home.details-sheet	s4	app.pay	none	selector	-
+home.details-sheet	s4	app.single-use-card	none	selector	-
+home.details-sheet	s4	app.delete-alert	none	selector	-
+home.details-sheet	s4	app.deleted-toast	none	selector	-
+home.details-sheet	s4	app.settings-save-password	none	selector	-
+home.details-sheet	s4	app.unicode	none	selector	-
+home.details-sheet	s6	journey.welcome	none	selector	-
+home.details-sheet	s6	journey.signIn	none	selector	-
+home.details-sheet	s6	journey.home	one e2	selector	e2:identifier.equal
+home.details-sheet	s6	journey.settings	none	selector	-
+home.details-sheet	s6	journey.pay	none	selector	-
+home.details-sheet	s6	app.welcome	none	selector	-
+home.details-sheet	s6	app.welcome-drifted	none	selector	-
+home.details-sheet	s6	app.sign-in	none	selector	-
+home.details-sheet	s6	app.sign-in-two-continue	none	selector	-
+home.details-sheet	s6	app.otp	none	selector	-
+home.details-sheet	s6	app.home	one e2	selector	e2:identifier.equal
+home.details-sheet	s6	app.home-tip	one e2	selector	e2:identifier.equal
+home.details-sheet	s6	app.details-sheet	none	selector	-
+home.details-sheet	s6	app.pay	none	selector	-
+home.details-sheet	s6	app.single-use-card	none	selector	-
+home.details-sheet	s6	app.delete-alert	none	selector	-
+home.details-sheet	s6	app.deleted-toast	none	selector	-
+home.details-sheet	s6	app.settings-save-password	none	selector	-
+home.details-sheet	s6	app.unicode	none	selector	-
+home.details-sheet	s7	journey.welcome	none	selector	-
+home.details-sheet	s7	journey.signIn	none	selector	-
+home.details-sheet	s7	journey.home	none	selector	-
+home.details-sheet	s7	journey.settings	none	selector	-
+home.details-sheet	s7	journey.pay	none	selector	-
+home.details-sheet	s7	app.welcome	none	selector	-
+home.details-sheet	s7	app.welcome-drifted	none	selector	-
+home.details-sheet	s7	app.sign-in	none	selector	-
+home.details-sheet	s7	app.sign-in-two-continue	none	selector	-
+home.details-sheet	s7	app.otp	none	selector	-
+home.details-sheet	s7	app.home	none	selector	-
+home.details-sheet	s7	app.home-tip	none	selector	-
+home.details-sheet	s7	app.details-sheet	one e5	selector	e5:identifier.equal e6:identifier.equal
+home.details-sheet	s7	app.pay	none	selector	-
+home.details-sheet	s7	app.single-use-card	none	selector	-
+home.details-sheet	s7	app.delete-alert	none	selector	-
+home.details-sheet	s7	app.deleted-toast	none	selector	-
+home.details-sheet	s7	app.settings-save-password	none	selector	-
+home.details-sheet	s7	app.unicode	none	selector	-
+pay.delete-card	s2	journey.welcome	none	selector	-
+pay.delete-card	s2	journey.signIn	none	selector	-
+pay.delete-card	s2	journey.home	none	selector	-
+pay.delete-card	s2	journey.settings	none	selector	-
+pay.delete-card	s2	journey.pay	none	selector	-
+pay.delete-card	s2	app.welcome	none	selector	-
+pay.delete-card	s2	app.welcome-drifted	none	selector	-
+pay.delete-card	s2	app.sign-in	none	selector	-
+pay.delete-card	s2	app.sign-in-two-continue	none	selector	-
+pay.delete-card	s2	app.otp	none	selector	-
+pay.delete-card	s2	app.home	none	selector	-
+pay.delete-card	s2	app.home-tip	none	selector	-
+pay.delete-card	s2	app.details-sheet	none	selector	-
+pay.delete-card	s2	app.pay	one e5	selector	e5:label.equal+role.role e6:label.equal e11:label.contains+role.role
+pay.delete-card	s2	app.single-use-card	none	selector	e2:label.equal e7:label.sharesWord+role.role e8:label.sharesWord
+pay.delete-card	s2	app.delete-alert	none	selector	-
+pay.delete-card	s2	app.deleted-toast	none	selector	e2:label.sharesWord e4:label.sharesWord
+pay.delete-card	s2	app.settings-save-password	none	selector	-
+pay.delete-card	s2	app.unicode	none	selector	-
+pay.delete-card	s3	journey.welcome	none	selector	-
+pay.delete-card	s3	journey.signIn	none	selector	-
+pay.delete-card	s3	journey.home	none	selector	-
+pay.delete-card	s3	journey.settings	none	selector	-
+pay.delete-card	s3	journey.pay	none	selector	-
+pay.delete-card	s3	app.welcome	none	selector	-
+pay.delete-card	s3	app.welcome-drifted	none	selector	-
+pay.delete-card	s3	app.sign-in	none	selector	-
+pay.delete-card	s3	app.sign-in-two-continue	none	selector	-
+pay.delete-card	s3	app.otp	none	selector	-
+pay.delete-card	s3	app.home	none	selector	-
+pay.delete-card	s3	app.home-tip	none	selector	-
+pay.delete-card	s3	app.details-sheet	none	selector	-
+pay.delete-card	s3	app.pay	none	selector	-
+pay.delete-card	s3	app.single-use-card	one e5	selector	e5:identifier.equal
+pay.delete-card	s3	app.delete-alert	none	selector	-
+pay.delete-card	s3	app.deleted-toast	none	selector	-
+pay.delete-card	s3	app.settings-save-password	none	selector	-
+pay.delete-card	s3	app.unicode	none	selector	-
+pay.delete-card	s4	journey.welcome	none	selector	-
+pay.delete-card	s4	journey.signIn	none	selector	-
+pay.delete-card	s4	journey.home	none	selector	-
+pay.delete-card	s4	journey.settings	none	selector	-
+pay.delete-card	s4	journey.pay	none	selector	-
+pay.delete-card	s4	app.welcome	none	selector	-
+pay.delete-card	s4	app.welcome-drifted	none	selector	-
+pay.delete-card	s4	app.sign-in	none	selector	-
+pay.delete-card	s4	app.sign-in-two-continue	none	selector	-
+pay.delete-card	s4	app.otp	none	selector	-
+pay.delete-card	s4	app.home	none	selector	-
+pay.delete-card	s4	app.home-tip	none	selector	-
+pay.delete-card	s4	app.details-sheet	none	selector	-
+pay.delete-card	s4	app.pay	none	selector	-
+pay.delete-card	s4	app.single-use-card	one e7	selector	e7:identifier.equal
+pay.delete-card	s4	app.delete-alert	one e7	selector	e7:identifier.equal e8:identifier.equal e4:identifier.contains
+pay.delete-card	s4	app.deleted-toast	none	selector	e2:identifier.contains
+pay.delete-card	s4	app.settings-save-password	none	selector	-
+pay.delete-card	s4	app.unicode	none	selector	-
+pay.delete-card	s6	journey.welcome	none	selector	-
+pay.delete-card	s6	journey.signIn	none	selector	-
+pay.delete-card	s6	journey.home	none	selector	-
+pay.delete-card	s6	journey.settings	none	selector	-
+pay.delete-card	s6	journey.pay	none	selector	-
+pay.delete-card	s6	app.welcome	none	selector	-
+pay.delete-card	s6	app.welcome-drifted	none	selector	-
+pay.delete-card	s6	app.sign-in	none	selector	-
+pay.delete-card	s6	app.sign-in-two-continue	none	selector	-
+pay.delete-card	s6	app.otp	none	selector	-
+pay.delete-card	s6	app.home	none	selector	-
+pay.delete-card	s6	app.home-tip	none	selector	-
+pay.delete-card	s6	app.details-sheet	none	selector	-
+pay.delete-card	s6	app.pay	none	selector	-
+pay.delete-card	s6	app.single-use-card	one e4	selector	e4:identifier.equal
+pay.delete-card	s6	app.delete-alert	none	selector	-
+pay.delete-card	s6	app.deleted-toast	none	selector	-
+pay.delete-card	s6	app.settings-save-password	none	selector	-
+pay.delete-card	s6	app.unicode	none	selector	-
+pay.delete-card	s7	journey.welcome	none	selector	-
+pay.delete-card	s7	journey.signIn	none	selector	-
+pay.delete-card	s7	journey.home	none	selector	-
+pay.delete-card	s7	journey.settings	none	selector	-
+pay.delete-card	s7	journey.pay	none	selector	-
+pay.delete-card	s7	app.welcome	none	selector	-
+pay.delete-card	s7	app.welcome-drifted	none	selector	-
+pay.delete-card	s7	app.sign-in	none	selector	-
+pay.delete-card	s7	app.sign-in-two-continue	none	selector	-
+pay.delete-card	s7	app.otp	none	selector	-
+pay.delete-card	s7	app.home	none	selector	-
+pay.delete-card	s7	app.home-tip	none	selector	-
+pay.delete-card	s7	app.details-sheet	none	selector	-
+pay.delete-card	s7	app.pay	none	selector	-
+pay.delete-card	s7	app.single-use-card	one e7	selector	e7:identifier.equal
+pay.delete-card	s7	app.delete-alert	one e7	selector	e7:identifier.equal e8:identifier.equal e4:identifier.contains
+pay.delete-card	s7	app.deleted-toast	none	selector	e2:identifier.contains
+pay.delete-card	s7	app.settings-save-password	none	selector	-
+pay.delete-card	s7	app.unicode	none	selector	-
+pay.delete-card	s9	journey.welcome	none	selector	-
+pay.delete-card	s9	journey.signIn	none	selector	-
+pay.delete-card	s9	journey.home	none	selector	-
+pay.delete-card	s9	journey.settings	none	selector	-
+pay.delete-card	s9	journey.pay	none	selector	-
+pay.delete-card	s9	app.welcome	none	selector	-
+pay.delete-card	s9	app.welcome-drifted	none	selector	-
+pay.delete-card	s9	app.sign-in	none	selector	-
+pay.delete-card	s9	app.sign-in-two-continue	none	selector	-
+pay.delete-card	s9	app.otp	none	selector	-
+pay.delete-card	s9	app.home	none	selector	-
+pay.delete-card	s9	app.home-tip	none	selector	-
+pay.delete-card	s9	app.details-sheet	none	selector	-
+pay.delete-card	s9	app.pay	none	selector	-
+pay.delete-card	s9	app.single-use-card	none	selector	e7:identifier.containedIn
+pay.delete-card	s9	app.delete-alert	none	selector	e7:identifier.containedIn e8:identifier.containedIn
+pay.delete-card	s9	app.deleted-toast	one e2	selector	e2:identifier.equal
+pay.delete-card	s9	app.settings-save-password	none	selector	-
+pay.delete-card	s9	app.unicode	none	selector	-
+pay.delete-card	s10	journey.welcome	none	selector	-
+pay.delete-card	s10	journey.signIn	none	selector	-
+pay.delete-card	s10	journey.home	none	selector	-
+pay.delete-card	s10	journey.settings	none	selector	-
+pay.delete-card	s10	journey.pay	none	selector	-
+pay.delete-card	s10	app.welcome	none	selector	-
+pay.delete-card	s10	app.welcome-drifted	none	selector	-
+pay.delete-card	s10	app.sign-in	none	selector	-
+pay.delete-card	s10	app.sign-in-two-continue	none	selector	-
+pay.delete-card	s10	app.otp	none	selector	-
+pay.delete-card	s10	app.home	none	selector	-
+pay.delete-card	s10	app.home-tip	none	selector	-
+pay.delete-card	s10	app.details-sheet	none	selector	-
+pay.delete-card	s10	app.pay	none	selector	-
+pay.delete-card	s10	app.single-use-card	one e4	selector	e4:identifier.equal
+pay.delete-card	s10	app.delete-alert	none	selector	-
+pay.delete-card	s10	app.deleted-toast	none	selector	-
+pay.delete-card	s10	app.settings-save-password	none	selector	-
+pay.delete-card	s10	app.unicode	none	selector	-
+pay.single-use-card	s2	journey.welcome	none	selector	-
+pay.single-use-card	s2	journey.signIn	none	selector	-
+pay.single-use-card	s2	journey.home	none	selector	e4:label.equal
+pay.single-use-card	s2	journey.settings	none	selector	-
+pay.single-use-card	s2	journey.pay	none	selector	-
+pay.single-use-card	s2	app.welcome	none	selector	-
+pay.single-use-card	s2	app.welcome-drifted	none	selector	-
+pay.single-use-card	s2	app.sign-in	none	selector	-
+pay.single-use-card	s2	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s2	app.otp	none	selector	-
+pay.single-use-card	s2	app.home	one e9	selector	e9:label.equal+role.role
+pay.single-use-card	s2	app.home-tip	one e10	selector	e10:label.equal+role.role
+pay.single-use-card	s2	app.details-sheet	none	selector	-
+pay.single-use-card	s2	app.pay	one e15	selector	e15:label.equal+role.role e2:label.equal
+pay.single-use-card	s2	app.single-use-card	none	selector	e3:label.equal
+pay.single-use-card	s2	app.delete-alert	none	selector	-
+pay.single-use-card	s2	app.deleted-toast	none	selector	-
+pay.single-use-card	s2	app.settings-save-password	one e6	selector	e6:label.equal+role.role
+pay.single-use-card	s2	app.unicode	none	selector	-
+pay.single-use-card	s3	journey.welcome	none	selector	-
+pay.single-use-card	s3	journey.signIn	none	selector	-
+pay.single-use-card	s3	journey.home	none	selector	-
+pay.single-use-card	s3	journey.settings	none	selector	-
+pay.single-use-card	s3	journey.pay	none	selector	-
+pay.single-use-card	s3	app.welcome	none	selector	-
+pay.single-use-card	s3	app.welcome-drifted	none	selector	-
+pay.single-use-card	s3	app.sign-in	none	selector	-
+pay.single-use-card	s3	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s3	app.otp	none	selector	-
+pay.single-use-card	s3	app.home	none	selector	-
+pay.single-use-card	s3	app.home-tip	none	selector	-
+pay.single-use-card	s3	app.details-sheet	none	selector	-
+pay.single-use-card	s3	app.pay	one e5	selector	e5:label.equal+role.role e6:label.equal e11:label.contains+role.role
+pay.single-use-card	s3	app.single-use-card	none	selector	e2:label.equal e7:label.sharesWord+role.role e8:label.sharesWord
+pay.single-use-card	s3	app.delete-alert	none	selector	-
+pay.single-use-card	s3	app.deleted-toast	none	selector	e2:label.sharesWord e4:label.sharesWord
+pay.single-use-card	s3	app.settings-save-password	none	selector	-
+pay.single-use-card	s3	app.unicode	none	selector	-
+pay.single-use-card	s4	journey.welcome	none	selector	-
+pay.single-use-card	s4	journey.signIn	none	selector	-
+pay.single-use-card	s4	journey.home	none	selector	-
+pay.single-use-card	s4	journey.settings	none	selector	-
+pay.single-use-card	s4	journey.pay	none	selector	-
+pay.single-use-card	s4	app.welcome	none	selector	-
+pay.single-use-card	s4	app.welcome-drifted	none	selector	-
+pay.single-use-card	s4	app.sign-in	none	selector	-
+pay.single-use-card	s4	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s4	app.otp	none	selector	-
+pay.single-use-card	s4	app.home	none	selector	-
+pay.single-use-card	s4	app.home-tip	none	selector	-
+pay.single-use-card	s4	app.details-sheet	none	selector	-
+pay.single-use-card	s4	app.pay	one e5	selector	e5:label.equal+role.role e6:label.equal e11:label.contains+role.role
+pay.single-use-card	s4	app.single-use-card	none	selector	e2:label.equal e7:label.sharesWord+role.role e8:label.sharesWord
+pay.single-use-card	s4	app.delete-alert	none	selector	-
+pay.single-use-card	s4	app.deleted-toast	none	selector	e2:label.sharesWord e4:label.sharesWord
+pay.single-use-card	s4	app.settings-save-password	none	selector	-
+pay.single-use-card	s4	app.unicode	none	selector	-
+pay.single-use-card	s5	journey.welcome	none	selector	-
+pay.single-use-card	s5	journey.signIn	none	selector	-
+pay.single-use-card	s5	journey.home	none	selector	-
+pay.single-use-card	s5	journey.settings	none	selector	-
+pay.single-use-card	s5	journey.pay	none	selector	-
+pay.single-use-card	s5	app.welcome	none	selector	-
+pay.single-use-card	s5	app.welcome-drifted	none	selector	-
+pay.single-use-card	s5	app.sign-in	none	selector	-
+pay.single-use-card	s5	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s5	app.otp	none	selector	-
+pay.single-use-card	s5	app.home	one e6	selector	e6:label.equal+role.role
+pay.single-use-card	s5	app.home-tip	ambiguous e5,e7	selector	e5:label.equal+role.role e7:label.equal+role.role e6:label.equal
+pay.single-use-card	s5	app.details-sheet	none	selector	-
+pay.single-use-card	s5	app.pay	none	selector	-
+pay.single-use-card	s5	app.single-use-card	none	selector	-
+pay.single-use-card	s5	app.delete-alert	none	selector	-
+pay.single-use-card	s5	app.deleted-toast	none	selector	-
+pay.single-use-card	s5	app.settings-save-password	none	selector	-
+pay.single-use-card	s5	app.unicode	none	selector	-
+pay.single-use-card	s6	journey.welcome	none	selector	-
+pay.single-use-card	s6	journey.signIn	none	selector	-
+pay.single-use-card	s6	journey.home	none	selector	-
+pay.single-use-card	s6	journey.settings	none	selector	-
+pay.single-use-card	s6	journey.pay	none	selector	-
+pay.single-use-card	s6	app.welcome	none	selector	-
+pay.single-use-card	s6	app.welcome-drifted	none	selector	-
+pay.single-use-card	s6	app.sign-in	none	selector	-
+pay.single-use-card	s6	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s6	app.otp	none	selector	-
+pay.single-use-card	s6	app.home	none	selector	-
+pay.single-use-card	s6	app.home-tip	none	selector	-
+pay.single-use-card	s6	app.details-sheet	none	selector	-
+pay.single-use-card	s6	app.pay	none	selector	-
+pay.single-use-card	s6	app.single-use-card	one e5	selector	e5:identifier.equal
+pay.single-use-card	s6	app.delete-alert	none	selector	-
+pay.single-use-card	s6	app.deleted-toast	none	selector	-
+pay.single-use-card	s6	app.settings-save-password	none	selector	-
+pay.single-use-card	s6	app.unicode	none	selector	-
+pay.single-use-card	s7	journey.welcome	none	selector	-
+pay.single-use-card	s7	journey.signIn	none	selector	-
+pay.single-use-card	s7	journey.home	none	selector	-
+pay.single-use-card	s7	journey.settings	none	selector	-
+pay.single-use-card	s7	journey.pay	none	selector	-
+pay.single-use-card	s7	app.welcome	none	selector	-
+pay.single-use-card	s7	app.welcome-drifted	none	selector	-
+pay.single-use-card	s7	app.sign-in	none	selector	-
+pay.single-use-card	s7	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s7	app.otp	none	selector	-
+pay.single-use-card	s7	app.home	none	selector	-
+pay.single-use-card	s7	app.home-tip	none	selector	-
+pay.single-use-card	s7	app.details-sheet	none	selector	-
+pay.single-use-card	s7	app.pay	none	selector	-
+pay.single-use-card	s7	app.single-use-card	one e4	selector	e4:identifier.equal
+pay.single-use-card	s7	app.delete-alert	none	selector	-
+pay.single-use-card	s7	app.deleted-toast	none	selector	-
+pay.single-use-card	s7	app.settings-save-password	none	selector	-
+pay.single-use-card	s7	app.unicode	none	selector	-
+pay.single-use-card	s8	journey.welcome	none	selector	-
+pay.single-use-card	s8	journey.signIn	none	selector	-
+pay.single-use-card	s8	journey.home	none	selector	-
+pay.single-use-card	s8	journey.settings	none	selector	-
+pay.single-use-card	s8	journey.pay	none	selector	-
+pay.single-use-card	s8	app.welcome	none	selector	-
+pay.single-use-card	s8	app.welcome-drifted	none	selector	-
+pay.single-use-card	s8	app.sign-in	none	selector	-
+pay.single-use-card	s8	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s8	app.otp	none	selector	-
+pay.single-use-card	s8	app.home	none	selector	-
+pay.single-use-card	s8	app.home-tip	none	selector	-
+pay.single-use-card	s8	app.details-sheet	none	selector	-
+pay.single-use-card	s8	app.pay	none	selector	-
+pay.single-use-card	s8	app.single-use-card	none	selector	-
+pay.single-use-card	s8	app.delete-alert	none	selector	-
+pay.single-use-card	s8	app.deleted-toast	one e4	selector	e4:identifier.equal e3:identifier.containedIn
+pay.single-use-card	s8	app.settings-save-password	none	selector	-
+pay.single-use-card	s8	app.unicode	none	selector	-
+pay.single-use-card	s9	journey.welcome	none	selector	-
+pay.single-use-card	s9	journey.signIn	none	selector	-
+pay.single-use-card	s9	journey.home	none	selector	-
+pay.single-use-card	s9	journey.settings	none	selector	-
+pay.single-use-card	s9	journey.pay	none	selector	-
+pay.single-use-card	s9	app.welcome	none	selector	-
+pay.single-use-card	s9	app.welcome-drifted	none	selector	-
+pay.single-use-card	s9	app.sign-in	none	selector	-
+pay.single-use-card	s9	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s9	app.otp	none	selector	-
+pay.single-use-card	s9	app.home	none	selector	-
+pay.single-use-card	s9	app.home-tip	none	selector	-
+pay.single-use-card	s9	app.details-sheet	none	selector	-
+pay.single-use-card	s9	app.pay	none	selector	-
+pay.single-use-card	s9	app.single-use-card	none	selector	-
+pay.single-use-card	s9	app.delete-alert	none	selector	-
+pay.single-use-card	s9	app.deleted-toast	one e4	selector	e4:identifier.equal e3:identifier.containedIn
+pay.single-use-card	s9	app.settings-save-password	none	selector	-
+pay.single-use-card	s9	app.unicode	none	selector	-
+pay.single-use-card	s10	journey.welcome	none	selector	-
+pay.single-use-card	s10	journey.signIn	none	selector	-
+pay.single-use-card	s10	journey.home	none	selector	-
+pay.single-use-card	s10	journey.settings	none	selector	-
+pay.single-use-card	s10	journey.pay	none	selector	-
+pay.single-use-card	s10	app.welcome	none	selector	-
+pay.single-use-card	s10	app.welcome-drifted	none	selector	-
+pay.single-use-card	s10	app.sign-in	none	selector	-
+pay.single-use-card	s10	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s10	app.otp	none	selector	-
+pay.single-use-card	s10	app.home	none	selector	-
+pay.single-use-card	s10	app.home-tip	none	selector	-
+pay.single-use-card	s10	app.details-sheet	none	selector	-
+pay.single-use-card	s10	app.pay	none	selector	-
+pay.single-use-card	s10	app.single-use-card	one e9	selector	e9:identifier.equal
+pay.single-use-card	s10	app.delete-alert	none	selector	-
+pay.single-use-card	s10	app.deleted-toast	one e5	selector	e5:identifier.equal
+pay.single-use-card	s10	app.settings-save-password	none	selector	-
+pay.single-use-card	s10	app.unicode	none	selector	-
+pay.single-use-card	s11	journey.welcome	none	selector	-
+pay.single-use-card	s11	journey.signIn	none	selector	-
+pay.single-use-card	s11	journey.home	none	selector	-
+pay.single-use-card	s11	journey.settings	none	selector	-
+pay.single-use-card	s11	journey.pay	none	selector	-
+pay.single-use-card	s11	app.welcome	none	selector	-
+pay.single-use-card	s11	app.welcome-drifted	none	selector	-
+pay.single-use-card	s11	app.sign-in	none	selector	-
+pay.single-use-card	s11	app.sign-in-two-continue	none	selector	-
+pay.single-use-card	s11	app.otp	none	selector	-
+pay.single-use-card	s11	app.home	none	selector	-
+pay.single-use-card	s11	app.home-tip	none	selector	-
+pay.single-use-card	s11	app.details-sheet	none	selector	-
+pay.single-use-card	s11	app.pay	one e5	selector	e5:label.equal+role.role e6:label.equal e11:label.contains+role.role
+pay.single-use-card	s11	app.single-use-card	none	selector	e2:label.equal e7:label.sharesWord+role.role e8:label.sharesWord
+pay.single-use-card	s11	app.delete-alert	none	selector	-
+pay.single-use-card	s11	app.deleted-toast	none	selector	e2:label.sharesWord e4:label.sharesWord
+pay.single-use-card	s11	app.settings-save-password	none	selector	-
+pay.single-use-card	s11	app.unicode	none	selector	-
