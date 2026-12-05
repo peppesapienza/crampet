@@ -1,0 +1,17 @@
+[package]
+name = "crampet-device-test-support"
+description = "Fakes of crampet-device's ports, shared by other crates' tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+crampet-device.workspace = true
+crampet-primitives.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[lints]
+workspace = true

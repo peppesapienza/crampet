@@ -32,19 +32,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "crampet-architecture"
+name = "crampet-device"
 version = "0.1.0"
 dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "crampet-driver-api"
-version = "0.1.0"
-dependencies = [
+ "async-trait",
+ "crampet-device-test-support",
  "crampet-primitives",
  "serde",
  "serde_json",
+ "tokio",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "crampet-device-test-support"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "crampet-device",
+ "crampet-primitives",
+ "tokio",
 ]
 
 [[package]]
@@ -53,19 +60,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "uuid",
-]
-
-[[package]]
-name = "crampet-projects"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "crampet-primitives",
- "crampet-yaml",
- "serde",
- "serde_json",
- "tokio",
  "uuid",
 ]
 
@@ -295,6 +289,12 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
 name = "uuid"
