@@ -288,6 +288,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-engine"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "crampet-device",
+ "crampet-device-test-support",
+ "crampet-execution",
+ "crampet-flows",
+ "crampet-persistence",
+ "crampet-primitives",
+ "crampet-projects",
+ "crampet-secrets",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "crampet-execution"
 version = "0.1.0"
 dependencies = [

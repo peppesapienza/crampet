@@ -1,0 +1,193 @@
+//! `LiveSession.swift`: a session this engine runs, its event log and its followers.
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
+
+use crampet_execution::RunResult;
+use crampet_persistence::{EventLog, SessionFolder, SessionLock};
+use crampet_primitives::{CrampetError, SecretRedaction, SessionId};
+use tokio::sync::{mpsc, watch};
+
+use crate::session_event::{SessionEntry, SessionEvent};
+
+/// A session this engine runs, a run or an authoring one. Every event is appended to
+/// `events.ndjson`, then handed to each live stream. A stream replays the file from where it
+/// asks, then follows, and ends once the session has: after its terminal state change, and a
+/// run's index written.
+///
+/// One writer: the session's pipeline records its events one after another, then calls `end`.
+pub(crate) struct LiveSession {
+    pub(crate) id: SessionId,
+    pub(crate) folder: SessionFolder,
+    log: EventLog<SessionEvent>,
+    /// Appending and handing out happen under it, as on the Swift actor, so a stream that joins
+    /// gets every entry once.
+    state: Mutex<State>,
+    cancel: watch::Sender<bool>,
+    ended: watch::Sender<bool>,
+}
+
+struct State {
+    /// Held until `end`, so a reader can tell this session from one whose process died
+    /// (ADR-0016).
+    lock: SessionLock,
+    /// `None` once the session has ended.
+    followers: Option<Vec<Follower>>,
+}
+
+struct Follower {
+    sender: mpsc::UnboundedSender<Result<SessionEntry, CrampetError>>,
+    /// The number of the next entry it wants: one it already has isn't sent again.
+    next: u64,
+}
+
+/// A session's entries as they come: what `Engine::events` returns. It ends after the session's
+/// terminal entry, or with the error that kept it from reading or recording one. Dropping it
+/// stops following.
+#[derive(Debug)]
+pub struct EventStream {
+    receiver: mpsc::UnboundedReceiver<Result<SessionEntry, CrampetError>>,
+}
+
+impl EventStream {
+    pub(crate) fn new() -> (
+        mpsc::UnboundedSender<Result<SessionEntry, CrampetError>>,
+        Self,
+    ) {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        (sender, Self { receiver })
+    }
+
+    /// One that ends with `error` at once.
+    pub(crate) fn failed(error: CrampetError) -> Self {
+        let (sender, stream) = Self::new();
+        let _ = sender.send(Err(error));
+        stream
+    }
+
+    /// The next entry; `None` once the stream has ended.
+    pub async fn next(&mut self) -> Option<Result<SessionEntry, CrampetError>> {
+        self.receiver.recv().await
+    }
+
+    /// Every entry to the end, or the error that ended it early.
+    pub async fn collect(mut self) -> Result<Vec<SessionEntry>, CrampetError> {
+        let mut entries = Vec::new();
+        while let Some(entry) = self.next().await {
+            entries.push(entry?);
+        }
+        Ok(entries)
+    }
+}
+
+impl LiveSession {
+    /// Takes the session's lock, then opens its log, redacting `redaction`'s secrets from every
+    /// event (D43). `STORAGE_FAILED` when the lock or the log can't be created.
+    pub(crate) fn new(
+        id: SessionId,
+        folder: SessionFolder,
+        redaction: SecretRedaction,
+    ) -> Result<Self, CrampetError> {
+        let lock = SessionLock::take(&folder.lock())?;
+        let log = EventLog::open(folder.events(), redaction)?;
+        Ok(Self {
+            id,
+            folder,
+            log,
+            state: Mutex::new(State {
+                lock,
+                followers: Some(Vec::new()),
+            }),
+            cancel: watch::channel(false).0,
+            ended: watch::channel(false).0,
+        })
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Writes a run's evidence to the session's folder and logs each file (D30).
+    pub(crate) fn record_evidence(&self, result: &RunResult) -> Result<(), CrampetError> {
+        let evidence = result.evidence_files();
+        self.folder.write_evidence(&evidence)?;
+        for file in evidence {
+            self.record(&SessionEvent::ArtifactCreated { path: file.path })?;
+        }
+        Ok(())
+    }
+
+    /// Appends `event` and hands the entry to the followers. `STORAGE_FAILED` when the log can't
+    /// be written.
+    pub(crate) fn record(&self, event: &SessionEvent) -> Result<SessionEntry, CrampetError> {
+        let mut state = self.state();
+        let entry = self.log.append(event, SystemTime::now())?;
+        if let Some(followers) = state.followers.as_mut() {
+            followers.retain_mut(|follower| {
+                if entry.seq < follower.next {
+                    return true;
+                }
+                follower.next = entry.seq + 1;
+                follower.sender.send(Ok(entry.clone())).is_ok()
+            });
+        }
+        Ok(entry)
+    }
+
+    /// Closes the log, lets go of the lock, then ends the followers' streams, with `error` when
+    /// the end couldn't be recorded. A stream that has ended means the lock is free, and the end
+    /// is on disk before the lock is (ADR-0016).
+    pub(crate) fn end(&self, error: Option<&CrampetError>) {
+        let mut state = self.state();
+        let ending = state.followers.take().unwrap_or_default();
+        // A failed sync can lose only what a power cut would.
+        let _ = self.log.close();
+        state.lock.release();
+        drop(state);
+        for follower in ending {
+            if let Some(error) = error {
+                let _ = follower.sender.send(Err(error.clone()));
+            }
+        }
+        self.ended.send_replace(true);
+    }
+
+    /// The session's entries from number `seq` on: those in the log now, then each one as it's
+    /// recorded, until the terminal one.
+    pub(crate) fn events(&self, seq: u64) -> EventStream {
+        let mut state = self.state();
+        let (sender, stream) = EventStream::new();
+        let logged = match EventLog::<SessionEvent>::entries(&self.folder.events(), seq) {
+            Ok(logged) => logged,
+            Err(error) => {
+                let _ = sender.send(Err(error));
+                return stream;
+            }
+        };
+        let next = seq.max(logged.last().map_or(0, |entry| entry.seq) + 1);
+        for entry in logged {
+            let _ = sender.send(Ok(entry));
+        }
+        // An ended session has all its entries in the file: dropping the sender ends the stream.
+        if let Some(followers) = state.followers.as_mut() {
+            followers.push(Follower { sender, next });
+        }
+        stream
+    }
+
+    /// Asks the session's work to stop; `wait_until_ended` waits for it.
+    pub(crate) fn request_cancel(&self) {
+        self.cancel.send_replace(true);
+    }
+
+    /// Resolves once `request_cancel` has been called.
+    pub(crate) fn cancelled(&self) -> watch::Receiver<bool> {
+        self.cancel.subscribe()
+    }
+
+    /// Returns once `end` has run.
+    pub(crate) async fn wait_until_ended(&self) {
+        let mut ended = self.ended.subscribe();
+        let _ = ended.wait_for(|ended| *ended).await;
+    }
+}

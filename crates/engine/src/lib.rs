@@ -1,0 +1,138 @@
+//! Engine (application layer): use cases, sessions as state machines, event logs and the
+//! composition of contexts with adapters. The app and the CLI call only this (boundary 1); it may
+//! depend on every other crate. See docs/08-interfaces.md §3.
+//!
+//! Ported from `packages/core/Sources/Engine` (#298): the façade and the run path (M5). Authoring,
+//! agents' sign-in and the device workbench come with M6. Use cases are grouped by topic in their
+//! own modules, as `Engine+<Topic>.swift` are.
+
+mod adapters;
+mod builds;
+mod configuration;
+mod contexts;
+mod devices;
+pub mod doctor;
+mod environments;
+mod evidence;
+mod junit;
+mod live;
+mod live_session;
+mod outcome;
+mod pipeline;
+pub mod progress;
+mod projects;
+mod request;
+mod runs;
+pub mod session_event;
+mod sessions;
+mod started;
+
+use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::SystemTime;
+
+use crampet_persistence::IndexStore;
+use crampet_projects::{Project, ProjectRepository};
+
+pub use adapters::{Adapters, PlatformAdapters, ios_needs_a_mac};
+pub use configuration::EngineConfiguration;
+pub use doctor::{DoctorReport, DoctorRun};
+pub use environments::{ValueSummary, value_summary};
+pub use evidence::{EvidenceFile, SessionEvidence};
+pub use junit::{JUnitReport, local_hostname};
+pub use live_session::EventStream;
+pub use outcome::RunOutcome;
+pub use progress::RunProgress;
+pub use request::{RunHandle, RunRequest, SessionFiles};
+pub use session_event::{SessionEntry, SessionEvent, SessionState};
+pub use sessions::{SessionKind, SessionSummary, SummaryFlow};
+
+use started::StartedSessions;
+
+/// The application layer's façade: the app and the CLI call only this (boundary 1).
+///
+/// A handle: clones share the index, opened on first use (D44), and the sessions it started. A
+/// project's use cases take the `Project` opening it returned: a checkout, named by its folder,
+/// as the same `ProjectId` is every clone's and worktree's (D45).
+#[derive(Clone)]
+pub struct Engine {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    configuration: EngineConfiguration,
+    adapters: Adapters,
+    index: Mutex<Option<IndexStore>>,
+    started: Mutex<StartedSessions>,
+}
+
+impl Engine {
+    /// An engine on this host's real adapters.
+    pub fn new(configuration: EngineConfiguration) -> Self {
+        let adapters = Adapters::live(&configuration);
+        Self::with_adapters(configuration, adapters)
+    }
+
+    /// An engine on `adapters`; tests pass fakes. Composing the real ones stays `new`'s job (D44).
+    pub fn with_adapters(configuration: EngineConfiguration, adapters: Adapters) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                configuration,
+                adapters,
+                index: Mutex::new(None),
+                started: Mutex::new(StartedSessions::default()),
+            }),
+        }
+    }
+
+    pub fn configuration(&self) -> &EngineConfiguration {
+        &self.inner.configuration
+    }
+
+    pub(crate) fn adapters(&self) -> &Adapters {
+        &self.inner.adapters
+    }
+
+    pub(crate) fn environment(&self) -> &std::collections::BTreeMap<String, String> {
+        &self.inner.configuration.environment
+    }
+
+    /// The index, opened (and migrated) on first use. `STORAGE_FAILED` when it can't be opened.
+    pub fn index(&self) -> Result<IndexStore, crampet_primitives::CrampetError> {
+        let mut opened = self
+            .inner
+            .index
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(index) = opened.as_ref() {
+            return Ok(index.clone());
+        }
+        let index = IndexStore::open(&self.inner.configuration.index())?;
+        *opened = Some(index.clone());
+        Ok(index)
+    }
+
+    pub(crate) fn started(&self) -> std::sync::MutexGuard<'_, StartedSessions> {
+        self.inner
+            .started
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Records in the index that `project` was opened where it is now. Best effort: the index can
+    /// be rebuilt (D37), and a store that can't be written (a read-only home on a CI runner, a
+    /// write that waits out the busy timeout) mustn't stop a project from opening; a use case
+    /// that needs the row, such as a run, records it and fails there.
+    pub(crate) async fn opened(&self, project: &Project) {
+        let Ok(index) = self.index() else { return };
+        let _ = crampet_persistence::SqliteProjectRepository::new(index)
+            .record(project.id(), &project.root, SystemTime::now())
+            .await;
+    }
+}
+
+impl fmt::Debug for Engine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Engine({})", self.inner.configuration)
+    }
+}
