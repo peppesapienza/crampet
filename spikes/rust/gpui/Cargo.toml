@@ -1,0 +1,38 @@
+# Throwaway spike for #267 and #268 (docs/spikes/07-gpui.md, 08-tokio-gpui-bridge.md). Its own workspace so the root
+# `crates/*` workspace and its gates don't see it.
+[workspace]
+
+[package]
+name = "gpui-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# R-O3: Zed's monorepo at a pinned commit (main, 2026-12-04). crates.io's gpui is 0.2.2 (2025-10-22) and
+# zed-industries/gpui holds only a README.
+gpui = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0" }
+# `runtime_shaders`: Xcode 27 ships the Metal Toolchain GPUI needs to precompile its shaders as a separate
+# download; this compiles them at launch instead (docs/spikes/07-gpui.md).
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0", features = ["wayland", "x11", "runtime_shaders"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+smallvec = "1"
+
+[features]
+# GPUI's headless app context and Metal renderer, for `frame_bench`.
+bench = ["gpui/test-support", "gpui_platform/test-support"]
+
+[[bin]]
+name = "frame_bench"
+required-features = ["bench"]
+
+[patch.crates-io]
+# Copied from Zed's root Cargo.toml at the same commit: patches gpui relies on.
+async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
+calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
+
+[profile.release]
+debug = "line-tables-only"
