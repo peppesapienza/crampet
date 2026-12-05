@@ -1,0 +1,75 @@
+crampet: 0
+id: pay.card
+name: "yes"
+intent: "Pay: then check"
+tags: [smoke, "has,comma"]
+env: [staging]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode"]
+    environment: { A: "1", TOKEN: "${secrets.TOKEN}" }
+  permissions: { camera: allow, photos: reset }
+  systemPrompts: show
+steps:
+  - id: s1
+    intent: Find the card
+    scrollUntilVisible:
+      selector: { role: cell, index: 2, childOf: { id: "pay.list" }, below: { text: { contains: "Cards" } } }
+      direction: left
+      maxScrolls: 3
+  - id: s2
+    intent: Tap it
+    tapOn:
+      selector: { point: { x: 0.5, y: 0.82 } }
+    optional: true
+    timeoutMs: 1500
+    note: "Line one\nline \"two\""
+  - id: s3
+    intent: Type the price
+    inputText:
+      text: "$4.99 and $${literal}"
+      mode: append
+  - id: s4
+    intent: Close the keyboard
+    hideKeyboard: {}
+  - id: s5
+    intent: Wait
+    waitFor:
+      selector: { role: indicator }
+      state: absent
+  - id: s6
+    intent: Total
+    assertText:
+      selector: { value: { matches: "x" } }
+      matches: "^\\$\\d+$"
+    locked: true
+  - id: s7
+    intent: Accept
+    handleAlert:
+      action: accept
+  - id: s8
+    intent: Dismiss
+    handleAlert:
+      action: dismiss
+  - id: s9
+    intent: Delete
+    handleAlert:
+      action: tap
+      button: "Delete"
+  - id: s10
+    intent: Sign in
+    runFlow:
+      ref: auth.login
+      vars: { USER: "qa+${run.id}" }
+  - id: s11
+    intent: Relaunch
+    launchApp: {}
+  - id: s12
+    intent: Gone
+    assertNotVisible:
+      selector: { label: "on" }
+  - id: s13
+    intent: Tiny point
+    tapOn:
+      selector: { point: { x: 1e-05, y: 1.0 } }

@@ -18,9 +18,11 @@ async-trait = "0.1.92"
 crampet-driver-api = { path = "crates/driver-api" }
 crampet-device = { path = "crates/device" }
 crampet-device-test-support = { path = "crates/device-test-support" }
+crampet-flows = { path = "crates/flows" }
 crampet-primitives = { path = "crates/primitives" }
 crampet-projects = { path = "crates/projects" }
 crampet-yaml = { path = "crates/yaml" }
+regex = "1.13.1"
 saphyr-parser = "0.4.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

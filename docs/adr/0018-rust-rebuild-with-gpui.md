@@ -60,6 +60,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | YAML, strict read + canonical write | Yams (`YAML`) | **`saphyr-parser`** (confirmed by spike #270, [07-yaml](../spikes/07-yaml.md)): its events, our own composer and strict reader, and our own canonical writer (as in Swift, which doesn't use Yams' emitter) |
   | SQLite | GRDB | `rusqlite` (bundled SQLite) |
   | JSON | `Codable` | `serde`, `serde_json` |
+  | Regular expressions (`matches` text matches, checked when a flow is read) | Swift `Regex` | `regex` (pure Rust; no lookaround or backreferences, which Swift's `Regex` reads: #275) |
   | UUIDs (`RunID`, `SessionID`) | Foundation `UUID` | `uuid` (`v4`), printed upper-case and hyphenated as Foundation does |
   | CLI parsing | swift-argument-parser | `clap` (derive) |
   | Errors | `CrampetError` | the same shape `{ code, message, hint? }` as a struct with a closed `Code` enum; `thiserror` only inside adapters; no `anyhow` in libraries |
