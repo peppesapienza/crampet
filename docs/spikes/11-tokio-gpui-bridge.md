@@ -1,12 +1,12 @@
 # Spike #268 — Engine's tokio streams into GPUI
 
 Date: 2026-12-05 · macOS 27 (Apple silicon) · Rust 1.100.1 · GPUI from Zed at `1a851b9f` (see
-[07-gpui](07-gpui.md) for the source and how it builds).
+[10-gpui](10-gpui.md) for the source and how it builds).
 Reproduce: `cd spikes/rust/gpui && cargo run --release --bin bridge`. It runs six scenarios, one window each, prints
 the table below and quits.
 
 **Read with care.** The Mac was shared with other agents' builds (load average 70–100 during the run) and its
-screen was locked, so GPUI drew no frames ([07](07-gpui.md)): every column but "event → paint" is measured;
+screen was locked, so GPUI drew no frames ([07](10-gpui.md)): every column but "event → paint" is measured;
 that one is still owed.
 
 ## Question

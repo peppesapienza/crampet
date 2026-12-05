@@ -45,6 +45,10 @@ const PURE: &[&str] = &[
     "tokio",
     "async-trait",
     "trait-variant",
+    // Pure text utilities the domain needs for parity (ADR-0018): Swift Regex in flows' text
+    // assertions, grapheme counting for the agent view's cut.
+    "regex",
+    "unicode-segmentation",
 ];
 
 impl Kind {

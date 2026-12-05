@@ -1,4 +1,4 @@
-# Throwaway spike for #267 and #268 (docs/spikes/07-gpui.md, 08-tokio-gpui-bridge.md). Its own workspace so the root
+# Throwaway spike for #267 and #268 (docs/spikes/10-gpui.md, 11-tokio-gpui-bridge.md). Its own workspace so the root
 # `crates/*` workspace and its gates don't see it.
 [workspace]
 
@@ -13,7 +13,7 @@ publish = false
 # zed-industries/gpui holds only a README.
 gpui = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0" }
 # `runtime_shaders`: Xcode 27 ships the Metal Toolchain GPUI needs to precompile its shaders as a separate
-# download; this compiles them at launch instead (docs/spikes/07-gpui.md).
+# download; this compiles them at launch instead (docs/spikes/10-gpui.md).
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0", features = ["wayland", "x11", "runtime_shaders"] }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
 futures = "0.3"
