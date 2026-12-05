@@ -1,0 +1,103 @@
+use std::collections::BTreeMap;
+use std::fmt;
+use std::path::PathBuf;
+
+use crate::error::{Code, CrampetError};
+
+/// A subprocess to run, as `ProcessCommand.swift`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ProcessCommand {
+    pub executable: PathBuf,
+    pub arguments: Vec<String>,
+    /// Merged over this process's environment, or the whole environment when
+    /// `inherits_environment` is false.
+    pub environment: BTreeMap<String, String>,
+    pub inherits_environment: bool,
+    pub current_directory: Option<PathBuf>,
+    /// Starts the child in a session of its own (Unix), with no controlling terminal.
+    pub detaches_from_terminal: bool,
+}
+
+impl ProcessCommand {
+    pub fn new<I, S>(executable: impl Into<PathBuf>, arguments: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        Self {
+            executable: executable.into(),
+            arguments: arguments.into_iter().map(Into::into).collect(),
+            environment: BTreeMap::new(),
+            inherits_environment: true,
+            current_directory: None,
+            detaches_from_terminal: false,
+        }
+    }
+}
+
+/// Shell-like rendering for logs and error messages (not for execution).
+impl fmt::Display for ProcessCommand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = self.executable.file_name().map_or_else(
+            || self.executable.to_string_lossy(),
+            |n| n.to_string_lossy(),
+        );
+        let parts = std::iter::once(name.as_ref()).chain(self.arguments.iter().map(String::as_str));
+        let rendered: Vec<String> = parts
+            .map(|part| {
+                if part.is_empty() || part.chars().any(char::is_whitespace) {
+                    format!("'{part}'")
+                } else {
+                    part.to_owned()
+                }
+            })
+            .collect();
+        f.write_str(&rendered.join(" "))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcessOutput {
+    pub command: ProcessCommand,
+    /// The exit status, or 128 + signal number when the process was killed by a signal.
+    pub exit_code: i32,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+impl ProcessOutput {
+    pub fn succeeded(&self) -> bool {
+        self.exit_code == 0
+    }
+
+    pub fn stdout_text(&self) -> String {
+        String::from_utf8_lossy(&self.stdout).into_owned()
+    }
+
+    pub fn stderr_text(&self) -> String {
+        String::from_utf8_lossy(&self.stderr).into_owned()
+    }
+
+    /// `PROCESS_FAILED` with the command, status and the tail of its output.
+    pub fn failure(&self) -> CrampetError {
+        let bytes = if self.stderr.is_empty() {
+            &self.stdout
+        } else {
+            &self.stderr
+        };
+        let tail = &bytes[bytes.len().saturating_sub(2000)..];
+        let detail = String::from_utf8_lossy(tail).trim().to_owned();
+        let suffix = if detail.is_empty() {
+            String::new()
+        } else {
+            format!(": {detail}")
+        };
+        CrampetError::new(
+            Code::ProcessFailed,
+            format!(
+                "`{}` exited with status {}{suffix}",
+                self.command, self.exit_code
+            ),
+        )
+    }
+}
