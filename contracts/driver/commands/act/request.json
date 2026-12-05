@@ -1,0 +1,1 @@
+{"payload":{"action":{"tap":{}},"allowCoordinateFallback":true,"appId":"dev.crampet.fixtures.sampleapp","maxFrameDrift":24,"target":{"element":{"expectedFrame":{"height":50,"width":342,"x":24,"y":612},"query":{"elementType":"button","identifier":"suc.generate"}}},"timeoutMs":3000}}

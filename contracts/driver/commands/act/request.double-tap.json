@@ -1,0 +1,1 @@
+{"payload":{"action":{"doubleTap":{}},"allowCoordinateFallback":false,"appId":"dev.crampet.fixtures.sampleapp","maxFrameDrift":12.5,"target":{"element":{"query":{"elementType":"button","label":"Pay"}}},"timeoutMs":5000}}

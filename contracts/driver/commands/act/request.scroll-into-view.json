@@ -1,0 +1,1 @@
+{"payload":{"action":{"scrollIntoView":{}},"allowCoordinateFallback":true,"appId":"dev.crampet.fixtures.sampleapp","maxFrameDrift":24,"target":{"element":{"query":{"identifier":"row","index":1,"label":"Single-use card"}}},"timeoutMs":3000}}

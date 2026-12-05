@@ -1,0 +1,1 @@
+{"data":{"deviceName":"iPhone 17","driverVersion":"0.0.1","osVersion":"27.0","platform":"ios","protocolVersion":1,"supportedCommands":["\/v1\/act","\/v1\/alert","\/v1\/app\/activate","\/v1\/app\/state","\/v1\/button","\/v1\/health","\/v1\/keyboard\/hide","\/v1\/screen\/frame","\/v1\/screenshot","\/v1\/shutdown","\/v1\/snapshot","\/v1\/swipe"],"uptimeMs":12034},"ok":true}

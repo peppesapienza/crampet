@@ -1,0 +1,1 @@
+{"payload":{"action":{"typeText":{"replace":true,"text":"a@b.c \/ “ü” \\ \"q\"\t"}},"allowCoordinateFallback":true,"appId":"dev.crampet.fixtures.sampleapp","maxFrameDrift":24,"target":{"element":{"expectedFrame":{"height":44,"width":370,"x":16,"y":244.33333333333334},"query":{"elementType":"textField","identifier":"signIn.email"}}},"timeoutMs":3000}}

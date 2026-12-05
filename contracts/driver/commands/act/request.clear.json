@@ -1,0 +1,1 @@
+{"payload":{"action":{"clear":{}},"allowCoordinateFallback":true,"appId":"dev.crampet.fixtures.sampleapp","maxFrameDrift":24,"target":{"element":{"query":{"index":2,"text":"Total"}}},"timeoutMs":3000}}
