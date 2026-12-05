@@ -275,6 +275,9 @@ sequenceDiagram
         crash.ips
 ```
 In CI, `--artifacts-dir <dir>` redirects session directories into the workspace for upload: `<dir>/<sessionId>/` (§5.2).
+The Rust build keeps the store in the OS's data folder (`directories`: the path above on macOS, so both builds share
+it, `$XDG_DATA_HOME/Crampet` on Linux, `%APPDATA%\Crampet` on Windows), or in `$CRAMPET_STORE` when it's set, so tests
+and the parity harness don't touch the real one (`crates/persistence/src/store.rs`).
 
 Rules:
 - Only Engine writes to SQLite, through `Persistence`'s repositories. The app and the CLI are separate processes that may
