@@ -24,6 +24,7 @@ crampet-flows = { path = "crates/flows" }
 crampet-healing = { path = "crates/healing" }
 crampet-primitives = { path = "crates/primitives" }
 crampet-projects = { path = "crates/projects" }
+crampet-secrets = { path = "crates/secrets" }
 crampet-yaml = { path = "crates/yaml" }
 regex = "1.13.1"
 saphyr-parser = "0.4.1"

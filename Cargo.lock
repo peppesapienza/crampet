@@ -152,6 +152,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-secrets"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "crampet-primitives",
+ "crampet-projects",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "crampet-yaml"
 version = "0.1.0"
 dependencies = [
