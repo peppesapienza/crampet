@@ -141,8 +141,14 @@ What the Swift app uses (counts of uses in `packages/ui/Sources`) against what G
    since `gpui-component` fixes the GPUI source.
 
 ## Left
-- Run `mirror_list` on an unlocked Mac (120 Hz built-in display) and fill in frame intervals, dropped frames,
-  frame → paint latency and RSS with and without `drop_image`; then on Linux (Wayland and X11) and Windows.
+- **The real-window numbers.** Fill in frame intervals, dropped frames (intervals over 1.5× the p50), frame →
+  paint latency and RSS, with and without `drop_image`, from `spikes/rust/gpui`:
+  - macOS, unlocked, window on the 120 Hz built-in display: `cargo run --release --bin mirror_list`, then
+    `SPIKE_DROP=0 cargo run --release --bin mirror_list` (add `SPIKE_SECONDS=30` for a longer run).
+  - Linux, on a desktop session: the packages in "Linux and Windows", then the same two commands, once under
+    Wayland and once under X11 (`WAYLAND_DISPLAY= cargo run …` forces X11).
+  - Windows 11: the same two commands from a Developer Command Prompt (for `fxc.exe` and `rc.exe`). RSS comes from
+    `ps`, which Windows lacks, so read it from Task Manager there.
 - Screen readers on each OS; the ⌘K palette, menus and multiple windows on Linux and Windows.
 - Issues for M7: text input, selectable text, the GPUI source (R-O3) and `gpui-component` (R-O4), the Metal
   Toolchain in the build, video replay (R-O8).

@@ -67,6 +67,6 @@ lines. It comes from the same pinned revision.
    stream; the session ending or failing reaches the view through the closed channel and the `JoinHandle`.
 
 ## Left
-- Event → paint latency on an unlocked screen (the `bridge` binary measures it; it was blank here), and the same
-  run on Linux and Windows.
+- **Event → paint latency**, which needs drawn frames: from `spikes/rust/gpui`, `cargo run --release --bin bridge`
+  on an unlocked Mac, on a Linux desktop session (Wayland and X11) and on Windows 11; the column is blank here.
 - Adding the pattern to [13 §6](../13-rust-rebuild.md#6-the-gpui-app) (outside this spike's files).
