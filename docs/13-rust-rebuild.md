@@ -113,8 +113,9 @@ and Windows, built and tested on each:
 | UI package | see §6 | app | all | |
 
 Domain crates may depend only on `crampet-primitives` and `crampet-yaml` (`Flows`, `Projects`), plus pure-Rust
-utilities that the workspace allows (`serde`, `thiserror`). A `deny.toml` (`cargo-deny`) or a workspace test that
-reads `cargo metadata` enforces the allowed edges, replacing `scripts/check-linux-imports.sh`. The CI matrix runs
+utilities that the workspace allows (`serde`, `thiserror`). `crates/architecture` enforces the allowed edges: its test
+reads `cargo metadata` and checks the crate graph against the tables in `crates/architecture/src/lib.rs`, replacing
+`scripts/check-linux-imports.sh`. A new crate fails it until it's classified there. The CI matrix runs
 `cargo test` on all three OSes, which replaces `scripts/build-linux-modules.sh`.
 
 ## 5. Conventions, Swift → Rust
