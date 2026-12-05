@@ -183,6 +183,8 @@ dependencies = [
  "async-trait",
  "crampet-device",
  "crampet-driver-api",
+ "crampet-driver-client",
+ "crampet-http",
  "crampet-primitives",
  "crampet-processes",
  "crampet-projects",

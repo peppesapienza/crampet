@@ -4,11 +4,9 @@
 //! `contracts/driver/` is the contract both drivers answer to.
 
 mod client;
-pub mod ios;
 pub mod normalization;
 mod ui_driver;
 
 pub use client::DriverClient;
-pub use ios::IosRules;
 pub use normalization::{Enclosing, SnapshotRules};
 pub use ui_driver::HttpUIDriver;

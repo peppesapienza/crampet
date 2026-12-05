@@ -14,13 +14,33 @@ use axum::extract::State;
 use axum::http::{HeaderMap, Method, Response, Uri};
 use crampet_driver_api::{
     DriverCommand, DriverEndpoint, DriverError, DriverErrorCode, DriverRawBody, DriverRawCommand,
-    DriverRequest, DriverResponse, EmptyPayload, HttpMethod, wire,
+    DriverRequest, DriverResponse, EmptyPayload, HttpMethod, RawNode, wire,
 };
-use crampet_driver_client::{DriverClient, HttpUIDriver, IosRules};
+use crampet_driver_client::{DriverClient, Enclosing, HttpUIDriver, SnapshotRules};
+use crampet_primitives::Role;
 use serde::de::DeserializeOwned;
 use tokio::task::JoinHandle;
 
 pub const TOKEN: &str = "secret";
+
+/// Snapshot rules that know no platform: these tests check the transport, and a platform's
+/// rules are its adapter's (`IosRules` is crampet-device-ios's).
+#[derive(Debug, Clone, Copy)]
+pub struct PlainRules;
+
+impl SnapshotRules for PlainRules {
+    fn role(&self, _node: &RawNode, _enclosing: Option<Enclosing>) -> Role {
+        Role::Unknown
+    }
+
+    fn text(&self, _node: &RawNode, _role: Role) -> Option<String> {
+        None
+    }
+
+    fn goes_back(&self, _node: &RawNode, _role: Role, _enclosing: Option<Enclosing>) -> bool {
+        false
+    }
+}
 
 /// An answer, as bytes on the wire.
 #[derive(Debug, Clone, Default)]
@@ -202,7 +222,7 @@ impl Server {
     }
 
     pub fn driver(&self) -> HttpUIDriver {
-        HttpUIDriver::new(self.client(), IosRules)
+        HttpUIDriver::new(self.client(), PlainRules)
     }
 }
 

@@ -11,9 +11,9 @@ use std::time::{Duration, UNIX_EPOCH};
 use crampet_device::{ScreenFrames, UIDriver};
 use crampet_driver_api::commands::ScreenFrameCommand;
 use crampet_driver_api::{FramePayload, ScreenFrame};
-use crampet_driver_client::{DriverClient, HttpUIDriver, IosRules};
+use crampet_driver_client::{DriverClient, HttpUIDriver};
 use crampet_primitives::error::Code;
-use support::{Router, TOKEN, free_port, recorder, serve_router, taken};
+use support::{PlainRules, Router, TOKEN, free_port, recorder, serve_router, taken};
 
 #[tokio::test]
 async fn frames_stream_over_the_client() {
@@ -56,7 +56,7 @@ async fn frames_end_when_the_driver_is_gone() {
     let port = free_port().await;
     let driver: Arc<dyn UIDriver> = Arc::new(HttpUIDriver::new(
         DriverClient::on_port(port, Some(TOKEN.into())),
-        IosRules,
+        PlainRules,
     ));
     let mut frames = ScreenFrames::of(driver, 20.0, 0.5).unwrap().start();
     let error = frames.next().await.unwrap().unwrap_err();

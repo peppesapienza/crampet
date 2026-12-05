@@ -1,9 +1,10 @@
-//! iOS's `SnapshotRules`, over `XCUIElement.ElementType`s (docs/device-layer/snapshot-normalisation.md).
+//! iOS's `SnapshotRules`, over `XCUIElement.ElementType`s (docs/device-layer/snapshot-normalisation.md):
+//! driver-client normalises any platform's tree, this says what iOS's types mean.
 
 use crampet_driver_api::{ElementType, RawNode};
 use crampet_primitives::Role;
 
-use crate::normalization::{Enclosing, SnapshotRules, non_empty};
+use crampet_driver_client::normalization::{Enclosing, SnapshotRules, non_empty};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct IosRules;

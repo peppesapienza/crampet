@@ -11,6 +11,7 @@ publish.workspace = true
 async-trait.workspace = true
 crampet-device.workspace = true
 crampet-driver-api.workspace = true
+crampet-driver-client.workspace = true
 crampet-primitives.workspace = true
 crampet-processes.workspace = true
 crampet-projects.workspace = true
@@ -22,6 +23,7 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 uuid.workspace = true
 
 [dev-dependencies]
+crampet-http.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [lints]

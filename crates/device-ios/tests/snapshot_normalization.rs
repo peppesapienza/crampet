@@ -1,10 +1,12 @@
-//! `SnapshotNormalizationTests`: the generic normalisation with iOS's rules.
+//! `SnapshotNormalizationTests`: driver-client's normalisation with iOS's rules.
+#![cfg(target_os = "macos")]
 
 use std::time::SystemTime;
 
 use crampet_device::{ElementRef, Snapshot, Traits};
+use crampet_device_ios::IosRules;
 use crampet_driver_api::{ElementType, Orientation, RawNode, RawSnapshot};
-use crampet_driver_client::{IosRules, SnapshotRules};
+use crampet_driver_client::SnapshotRules;
 use crampet_primitives::{Rect, Role, Size};
 
 fn normalize(app: RawNode, system: Vec<RawNode>) -> Snapshot {

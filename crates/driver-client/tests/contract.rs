@@ -25,7 +25,7 @@ use crampet_driver_api::{
 };
 use crampet_driver_client::HttpUIDriver;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, Point, Rect, Role, Size};
+use crampet_primitives::{CrampetError, Point, Rect, Size};
 use support::{Recorded, Reply, Router, TOKEN, serve_router};
 
 const APP_ID: &str = "dev.crampet.fixtures.sampleapp";
@@ -406,19 +406,13 @@ async fn frame(file: &str) -> DeviceFrame {
     .1
 }
 
-/// The refs, roles, texts and traits of a snapshot's nodes, in pre-order.
-fn nodes(snapshot: &Snapshot) -> Vec<(String, Role, Option<String>, Traits)> {
+/// The refs and traits of a snapshot's nodes, in pre-order. Their roles and texts are the
+/// platform's rules: `crates/device-ios/tests/snapshot_contract.rs` checks iOS's.
+fn nodes(snapshot: &Snapshot) -> Vec<(String, Traits)> {
     std::iter::once(&snapshot.root)
         .chain(&snapshot.system)
         .flat_map(|surface| surface.pre_order())
-        .map(|node| {
-            (
-                node.r#ref.to_string(),
-                node.role,
-                node.text.clone().or_else(|| node.value.clone()),
-                node.traits,
-            )
-        })
+        .map(|node| (node.r#ref.to_string(), node.traits))
         .collect()
 }
 
@@ -521,35 +515,19 @@ async fn every_response_decodes_into_the_device_value() {
     );
     assert_eq!(signed_in.screen, Size::new(402.0, 874.0));
     let enabled = Traits::ENABLED;
-    let text = |text: &str| Some(text.to_owned());
     assert_eq!(
         nodes(&signed_in),
         [
-            ("e1".into(), Role::Application, None, enabled),
-            ("e2".into(), Role::NavigationBar, None, enabled),
-            ("e3".into(), Role::StaticText, text("Sign in"), enabled),
-            ("e4".into(), Role::TextField, text("a@b.c"), enabled),
-            (
-                "e5".into(),
-                Role::SecureTextField,
-                None,
-                enabled | Traits::FOCUSED
-            ),
-            (
-                "e6".into(),
-                Role::Switch,
-                text("1"),
-                enabled | Traits::SELECTED
-            ),
-            ("e7".into(), Role::Button, text("Sign in"), Traits::NONE),
-            (
-                "e8".into(),
-                Role::StaticText,
-                text("Café — “quoted” / back\\slash\ttab\nnew line\u{1}\u{7f}\u{2028}"),
-                enabled
-            ),
-            ("e9".into(), Role::Keyboard, None, enabled),
-            ("e10".into(), Role::Button, None, enabled),
+            ("e1".into(), enabled),
+            ("e2".into(), enabled),
+            ("e3".into(), enabled),
+            ("e4".into(), enabled),
+            ("e5".into(), enabled | Traits::FOCUSED),
+            ("e6".into(), enabled | Traits::SELECTED),
+            ("e7".into(), Traits::NONE),
+            ("e8".into(), enabled),
+            ("e9".into(), enabled),
+            ("e10".into(), enabled),
         ]
     );
     for (file, screen) in [
@@ -558,25 +536,16 @@ async fn every_response_decodes_into_the_device_value() {
     ] {
         let turned = snapshot(&format!("commands/snapshot/{file}")).await;
         assert_eq!(turned.screen, screen, "{file}");
-        assert_eq!(
-            nodes(&turned),
-            [("e1".into(), Role::Application, None, enabled)],
-            "{file}"
-        );
+        assert_eq!(nodes(&turned), [("e1".into(), enabled)], "{file}");
     }
     let foreign = snapshot("commands/snapshot/response.unknown-element-type.json").await;
     assert_eq!(foreign.screen, Size::new(874.0, 402.0));
-    let kept: Vec<(Role, &str)> = foreign
+    let types: BTreeSet<&str> = foreign
         .root
         .pre_order()
         .into_iter()
-        .map(|node| (node.role, node.native_type.as_str()))
+        .map(|node| node.native_type.as_str())
         .collect();
-    assert!(
-        kept.iter().all(|(role, _)| *role == Role::Unknown),
-        "{kept:?}"
-    );
-    let types: BTreeSet<&str> = kept.iter().map(|(_, native)| *native).collect();
     assert_eq!(
         types,
         BTreeSet::from([

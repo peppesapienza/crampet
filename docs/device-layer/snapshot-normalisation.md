@@ -11,6 +11,11 @@ indicator (an `other`; iOS has no scroll-bar type) is a `scrollBar`, recognised 
 labelled, no identifier, no named descendants, at most 32 pt thick, along the trailing/bottom edge of its list or
 scroll view and at least half its length.
 
+In the Rust rebuild the work is split in two. What every platform shares (refs in pre-order, the traits, empty
+attributes as none) is crampet-driver-client's `normalization.rs`, behind the `SnapshotRules` trait. What a platform
+decides (its role table, the tab and scroll-bar corrections, which button goes back, where a node's text is) is that
+platform's adapter: `IosRules` in crampet-device-ios's `normalization.rs`, which its launcher hands to `HttpUIDriver`.
+
 | ElementNode | iOS (XCUIElementSnapshot) | Android (UiAutomator, future) |
 |---|---|---|
 | `role` | `elementType` → Role table | `className` (+ Compose semantics role) → Role table |
