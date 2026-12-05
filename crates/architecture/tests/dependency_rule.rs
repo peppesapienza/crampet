@@ -152,3 +152,35 @@ fn test_support_is_only_a_dev_dependency() {
     );
     assert_eq!(refused(dev_only), Vec::<String>::new());
 }
+
+/// `extra`'s violations in a graph that has the infrastructure crates, so they're judged as
+/// workspace crates and not as third-party libraries.
+fn refused_with_infrastructure(extra: Package) -> Vec<String> {
+    let mut packages = graph(extra);
+    packages.push(package("crampet-processes", &["tokio"], &[]));
+    packages.push(package("crampet-http", &["axum"], &[]));
+    violations(&packages)
+}
+
+#[test]
+fn only_adapters_and_engine_use_processes_and_http() {
+    for (name, dependency) in [
+        ("crampet-execution", "crampet-processes"),
+        ("crampet-device", "crampet-http"),
+        ("crampet-cli", "crampet-processes"),
+        ("crampet-workspace", "crampet-http"),
+        ("crampet-processes", "crampet-flows"),
+    ] {
+        let found = refused_with_infrastructure(package(name, &[dependency], &[]));
+        assert_eq!(found.len(), 1, "{name} → {dependency}: {found:?}");
+        assert!(found[0].contains("dependency rule"), "{found:?}");
+    }
+    for (name, dependency) in [
+        ("crampet-device-ios", "crampet-processes"),
+        ("crampet-agent-tools", "crampet-http"),
+        ("crampet-engine", "crampet-processes"),
+    ] {
+        let found = refused_with_infrastructure(package(name, &[dependency], &[]));
+        assert_eq!(found, Vec::<String>::new(), "{name} → {dependency}");
+    }
+}
