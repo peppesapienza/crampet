@@ -102,6 +102,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D72 | Implementation language, again (Rust + GPUI) | [Product and stack](decisions/product-and-stack.md) |
 | D73 | Host platforms (macOS, Linux, Windows; Android and React Native) | [Product and stack](decisions/product-and-stack.md) |
 | D74 | The Swift build during the rebuild: migrate first, new features in Rust | [Product and stack](decisions/product-and-stack.md) |
+| D75 | What stopping a child process stops in the Rust build (the whole tree) | [Product and stack](decisions/product-and-stack.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)
