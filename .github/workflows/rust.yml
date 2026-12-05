@@ -2,6 +2,10 @@ name: Rust
 
 # The Rust workspace on the three host platforms (D73, #273). GitHub-hosted runners, so this one runs
 # on every PR that touches Rust, unlike ci.yml.
+#
+# Not here: the Swift side of the driver contract (DriverContractTests over contracts/driver). It
+# needs a macOS runner with Xcode, whose credits are out (ci.yml runs by hand), so
+# `scripts/check.sh` runs it locally when contracts/driver changes.
 on:
   workflow_dispatch:
   pull_request:
@@ -41,6 +45,11 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+  # Every job runs on the runner's VM, not in a `container:`, so PID 1 is systemd (Linux) or launchd
+  # (macOS) and reaps orphans. The dependency-rule and golden-file tests spawn nothing. When the
+  # crampet-processes tests land, any job that moves them into a container needs `options: --init`:
+  # without a reaping PID 1, a killed grandchild stays a zombie and 6 of its 7 tree tests fail
+  # (docs/spikes/08-rust-processes.md, finding 4).
   test:
     strategy:
       fail-fast: false

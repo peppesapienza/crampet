@@ -15,6 +15,11 @@ a future Android driver implements the same JSON, checked by contract tests. The
 (`Sources/Driver/Server`) turns requests into typed handler calls. `Tests/DriverTests` pins the wire format
 (`WireFormatTests`) and the router's transport behaviour (`DriverRouterTests`).
 
+**The contract both sides test against** is [`contracts/driver/`](../contracts/driver/README.md): a request and a
+response for each command, an envelope for each error code and the requests a driver must refuse, as exact bytes.
+The Swift `DriverContractTests` and the Rust `crampet-driver-api` crate (`crates/driver-api/tests/contract.rs`) each
+decode every file and re-encode it to the same bytes; the Android driver (M10) will read the same files.
+
 - **Transport:** HTTP/1.1 + JSON on `127.0.0.1:<CRAMPET_DRIVER_PORT>`. Every request carries
   `Authorization: Bearer <CRAMPET_DRIVER_TOKEN>`. The host injects both at launch; the variable names are
   `DriverEnvironment.port` / `.token` (passed to xcodebuild with the `TEST_RUNNER_` prefix, which it strips).

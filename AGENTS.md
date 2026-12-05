@@ -44,9 +44,11 @@ map, conventions and parity checks are in [docs/13-rust-rebuild.md](docs/13-rust
 - **Port, don't redesign.** A behaviour change the port uncovers gets its own issue. The open questions R-O2–R-O12
   ([13 §10](docs/13-rust-rebuild.md#10-open-questions)) are owner calls: follow their working assumption and don't
   settle them yourself.
-- Rust commands, once the workspace exists: `cargo build`, `cargo nextest run` (or `cargo test`),
-  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`. They're added to `scripts/check.sh` with the
-  workspace (M4).
+- Rust commands are under [Commands](#commands); `scripts/check.sh` runs them when the workspace, `contracts/` or the
+  golden fixtures change.
+- **Measure a port against the Swift baseline** in `contracts/baseline/`: map the Swift target's rows in
+  `tests/<Target>.tsv` to the ported tests, and check the Rust CLI with `scripts/parity/compare.sh --cli
+  target/debug/crampet` ([its README](contracts/baseline/README.md) is the reference).
 
 ## Current state (keep this short: history is in git, the issues and docs/decisions/)
 
@@ -253,7 +255,8 @@ docs/                            design docs + ADRs (docs/adr/)
 
 `scripts/check.sh` is the one-shot gate before pushing: it runs the checks below that the change touches since
 `origin/main` (`--base <ref>` for another base, `--all` for every check, `--fix` to format first, `--e2e` to add the
-simulator suites, `--list` to print the plan) and logs to `.build/checks/`. `.claude/skills/` holds the
+simulator suites, `--parity` to compare the Rust CLI with `contracts/baseline/`, `--list` to print the plan) and logs
+to `.build/checks/`. `.claude/skills/` holds the
 `crampet-checks`, `crampet-ticket` and `crampet-cleanup` skills.
 
 ```bash
@@ -276,6 +279,15 @@ xcodebuild -workspace Crampet.xcworkspace -scheme CrampetMac -destination 'platf
 xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver -destination 'generic/platform=iOS Simulator' build-for-testing
 xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp -destination 'generic/platform=iOS Simulator' build
 
+# the Rust workspace (crates/; toolchain pinned by rust-toolchain.toml; `source ~/.cargo/env` if cargo isn't found)
+cargo build --workspace
+cargo nextest run --workspace                      # every crate's tests, the dependency-rule test included
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+docker run --rm -v "$PWD":/src -w /src rust:1.100 cargo test --workspace   # the Linux run
+swift test --package-path packages/core --filter DriverContractTests        # the Swift side of contracts/driver
+scripts/parity/compare.sh --cli target/debug/crampet   # a CLI against contracts/baseline (--e2e --device-id <udid>: the soak)
+
 # once per clone: enforce conventional commit messages
 git config core.hooksPath .githooks
 
@@ -292,7 +304,9 @@ debugger, blocks screen captures of the app: quit it first.
 
 CI (`.github/workflows/ci.yml`, triggered by hand while the `xcode-27` runner's credits are out; its PR and `main` triggers
 are commented in place, and skip docs-only changes) runs the macOS commands above on that runner. E2E tests and the Linux checks below are not run in CI. A second workflow, `commits.yml`, checks
-commit messages (also manual for now; run `scripts/check-commit-range.sh --check-issues origin/main` locally).
+commit messages (also manual for now; run `scripts/check-commit-range.sh --check-issues origin/main` locally). A third,
+`rust.yml`, runs the Rust commands on GitHub-hosted macOS, Linux and Windows runners for every PR that touches the
+workspace, `contracts/` or the fixtures; the Swift `DriverContractTests` stay local (`scripts/check.sh` runs them).
 
 Boundary 10 (Linux-buildable modules) is enforced by two scripts you run yourself before touching a domain module's imports
 or dependencies:
