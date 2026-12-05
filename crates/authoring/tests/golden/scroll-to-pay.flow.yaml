@@ -1,0 +1,23 @@
+crampet: 0
+id: golden.scroll-to-pay
+name: Golden scroll-to-pay
+intent: "Check synthesis: scroll-to-pay"
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode"]
+steps:
+  - id: s1
+    intent: Run auth.login
+    runFlow:
+      ref: auth.login
+  - id: s2
+    intent: Find the pay button
+    scrollUntilVisible:
+      selector: { role: button, label: "Pay €4.99" }
+      direction: left
+      maxScrolls: 12
+  - id: s3
+    intent: Pay
+    tapOn:
+      selector: { role: button, label: "Pay €4.99" }

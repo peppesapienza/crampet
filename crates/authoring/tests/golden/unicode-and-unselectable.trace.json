@@ -1,0 +1,753 @@
+{
+  "entries" : [
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "tap" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "isSystem" : false,
+              "label" : "Café au lait",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "Café au lait",
+                    "nativeType" : "button",
+                    "ref" : "e2",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "order.total",
+                    "nativeType" : "staticText",
+                    "ref" : "e3",
+                    "role" : "staticText",
+                    "text" : "€4,99",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "  ",
+                    "nativeType" : "button",
+                    "ref" : "e4",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "${secrets.TOKEN}",
+                    "nativeType" : "button",
+                    "ref" : "e5",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "waitFor" : {
+              "state" : "visible",
+              "text" : "€4,99",
+              "waited" : [
+                0,
+                1200000000000000000
+              ]
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "identifier" : "order.total",
+              "isSystem" : false,
+              "role" : "staticText",
+              "text" : "€4,99"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "Café au lait",
+                    "nativeType" : "button",
+                    "ref" : "e2",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "order.total",
+                    "nativeType" : "staticText",
+                    "ref" : "e3",
+                    "role" : "staticText",
+                    "text" : "€4,99",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "  ",
+                    "nativeType" : "button",
+                    "ref" : "e4",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "${secrets.TOKEN}",
+                    "nativeType" : "button",
+                    "ref" : "e5",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "tap" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "isSystem" : false,
+              "label" : "  ",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "Café au lait",
+                    "nativeType" : "button",
+                    "ref" : "e2",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "order.total",
+                    "nativeType" : "staticText",
+                    "ref" : "e3",
+                    "role" : "staticText",
+                    "text" : "€4,99",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "  ",
+                    "nativeType" : "button",
+                    "ref" : "e4",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "${secrets.TOKEN}",
+                    "nativeType" : "button",
+                    "ref" : "e5",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "tap" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "isSystem" : false,
+              "label" : "${secrets.TOKEN}",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "Café au lait",
+                    "nativeType" : "button",
+                    "ref" : "e2",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "order.total",
+                    "nativeType" : "staticText",
+                    "ref" : "e3",
+                    "role" : "staticText",
+                    "text" : "€4,99",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "  ",
+                    "nativeType" : "button",
+                    "ref" : "e4",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "${secrets.TOKEN}",
+                    "nativeType" : "button",
+                    "ref" : "e5",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "finish" : {
+        "_0" : {
+          "assertions" : [
+            {
+              "check" : {
+                "text" : {
+                  "equals" : "€4,99"
+                }
+              },
+              "intent" : "Shows the total",
+              "target" : {
+                "fingerprint" : {
+                  "ancestry" : [
+
+                  ],
+                  "frame" : {
+                    "height" : 44,
+                    "width" : 300,
+                    "x" : 0,
+                    "y" : 100
+                  },
+                  "identifier" : "order.total",
+                  "isSystem" : false,
+                  "role" : "staticText",
+                  "text" : "€4,99"
+                },
+                "screen" : {
+                  "appID" : "app",
+                  "generation" : 1,
+                  "root" : {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Café au lait",
+                        "nativeType" : "button",
+                        "ref" : "e2",
+                        "role" : "button",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "identifier" : "order.total",
+                        "nativeType" : "staticText",
+                        "ref" : "e3",
+                        "role" : "staticText",
+                        "text" : "€4,99",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "  ",
+                        "nativeType" : "button",
+                        "ref" : "e4",
+                        "role" : "button",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "${secrets.TOKEN}",
+                        "nativeType" : "button",
+                        "ref" : "e5",
+                        "role" : "button",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "SampleApp",
+                    "nativeType" : "application",
+                    "ref" : "e1",
+                    "role" : "application",
+                    "traits" : 1
+                  },
+                  "screen" : {
+                    "height" : 800,
+                    "width" : 400
+                  },
+                  "system" : [
+
+                  ],
+                  "takenAt" : "2025-12-05T10:20:00Z"
+                }
+              }
+            },
+            {
+              "check" : {
+                "text" : {
+                  "equals" : "Café au lait"
+                }
+              },
+              "intent" : "Shows the drink",
+              "target" : {
+                "fingerprint" : {
+                  "ancestry" : [
+
+                  ],
+                  "frame" : {
+                    "height" : 44,
+                    "width" : 300,
+                    "x" : 0,
+                    "y" : 100
+                  },
+                  "isSystem" : false,
+                  "label" : "Café au lait",
+                  "role" : "button"
+                },
+                "screen" : {
+                  "appID" : "app",
+                  "generation" : 1,
+                  "root" : {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Café au lait",
+                        "nativeType" : "button",
+                        "ref" : "e2",
+                        "role" : "button",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "identifier" : "order.total",
+                        "nativeType" : "staticText",
+                        "ref" : "e3",
+                        "role" : "staticText",
+                        "text" : "€4,99",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "  ",
+                        "nativeType" : "button",
+                        "ref" : "e4",
+                        "role" : "button",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "${secrets.TOKEN}",
+                        "nativeType" : "button",
+                        "ref" : "e5",
+                        "role" : "button",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "SampleApp",
+                    "nativeType" : "application",
+                    "ref" : "e1",
+                    "role" : "application",
+                    "traits" : 1
+                  },
+                  "screen" : {
+                    "height" : 800,
+                    "width" : 400
+                  },
+                  "system" : [
+
+                  ],
+                  "takenAt" : "2025-12-05T10:20:00Z"
+                }
+              }
+            }
+          ],
+          "at" : "2025-12-05T10:20:00Z",
+          "summary" : "Done"
+        }
+      }
+    }
+  ]
+}

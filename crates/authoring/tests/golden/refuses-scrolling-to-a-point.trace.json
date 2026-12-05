@@ -1,0 +1,223 @@
+{
+  "entries" : [
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "scroll" : {
+              "direction" : "down"
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "tap" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "identifier" : "welcome.signIn",
+              "isSystem" : false,
+              "label" : "Sign in",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Row 1",
+                        "nativeType" : "cell",
+                        "ref" : "e3",
+                        "role" : "cell",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Row 2",
+                        "nativeType" : "cell",
+                        "ref" : "e4",
+                        "role" : "cell",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Row 3",
+                        "nativeType" : "cell",
+                        "ref" : "e5",
+                        "role" : "cell",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Row 4",
+                        "nativeType" : "cell",
+                        "ref" : "e6",
+                        "role" : "cell",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Row 5",
+                        "nativeType" : "cell",
+                        "ref" : "e7",
+                        "role" : "cell",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Row 6",
+                        "nativeType" : "cell",
+                        "ref" : "e8",
+                        "role" : "cell",
+                        "traits" : 1
+                      },
+                      {
+                        "children" : [
+                          {
+                            "children" : [
+
+                            ],
+                            "frame" : {
+                              "height" : 44,
+                              "width" : 300,
+                              "x" : 0,
+                              "y" : 100
+                            },
+                            "label" : "Pay €4.99",
+                            "nativeType" : "button",
+                            "ref" : "e10",
+                            "role" : "button",
+                            "traits" : 1
+                          }
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "nativeType" : "cell",
+                        "ref" : "e9",
+                        "role" : "cell",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "pay.list",
+                    "nativeType" : "scrollView",
+                    "ref" : "e2",
+                    "role" : "scrollView",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

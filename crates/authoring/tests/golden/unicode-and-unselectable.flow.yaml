@@ -1,0 +1,38 @@
+crampet: 0
+id: golden.unicode-and-unselectable
+name: Golden unicode-and-unselectable
+intent: "Check synthesis: unicode-and-unselectable"
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode"]
+steps:
+  - id: s1
+    intent: "Tap “Café au lait”"
+    tapOn:
+      selector: { role: button, label: "${vars.DRINK}" }
+  - id: s2
+    intent: "Wait for “€4,99”"
+    waitFor:
+      selector: { id: "order.total" }
+    timeoutMs: 3000
+  - id: s3
+    intent: Tap the button
+    tapOn:
+      selector: { role: button, index: 1 }
+    note: "Grade D selector: by position, nothing names this element alone"
+  - id: s4
+    intent: "Tap “${secrets.TOKEN}”"
+    tapOn:
+      selector: { role: button, index: 2 }
+    note: "Grade D selector: by position, nothing names this element alone"
+  - id: s5
+    intent: Shows the total
+    assertText:
+      selector: { id: "order.total" }
+      equals: "€4,99"
+  - id: s6
+    intent: Shows the drink
+    assertText:
+      selector: { role: button, label: "${vars.DRINK}" }
+      equals: "${vars.DRINK}"

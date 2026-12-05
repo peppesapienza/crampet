@@ -1,0 +1,19 @@
+crampet: 0
+id: golden.back-and-create-account
+name: Golden back-and-create-account
+intent: "Check synthesis: back-and-create-account"
+steps:
+  - id: s1
+    intent: Go back
+    tapOn:
+      selector: { role: button, label: "Back" }
+  - id: s2
+    intent: "Tap “Create account”"
+    tapOn:
+      selector: { role: button, label: "Create account" }
+  - id: s3
+    intent: "Type “New user” into “Email”"
+    inputText:
+      selector: { id: "signIn.email" }
+      fallbacks: [{ role: textField, label: "Email" }]
+      text: "New user"

@@ -1,0 +1,48 @@
+crampet: 0
+id: golden.sign-in-open-settings
+name: Golden sign-in-open-settings
+intent: "Check synthesis: sign-in-open-settings"
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode"]
+steps:
+  - id: s1
+    intent: Open the sign-in screen
+    tapOn:
+      selector: { id: "welcome.signIn" }
+      fallbacks: [{ role: button, label: "Sign in" }]
+  - id: s2
+    intent: "Sign in: type ${vars.TEST_USER_EMAIL} into “Email”"
+    inputText:
+      selector: { id: "signIn.email" }
+      fallbacks: [{ role: textField, label: "Email" }]
+      text: "${vars.TEST_USER_EMAIL}"
+  - id: s3
+    intent: "Sign in: type ${secrets.TEST_USER_PASSWORD} into “Password”"
+    inputText:
+      selector: { id: "signIn.password" }
+      fallbacks: [{ role: secureTextField, label: "Password" }]
+      text: "${secrets.TEST_USER_PASSWORD}"
+  - id: s4
+    intent: "Sign in: hide the keyboard"
+    hideKeyboard: {}
+  - id: s5
+    intent: "Sign in: tap “Continue”"
+    tapOn:
+      selector: { id: "signIn.submit" }
+      fallbacks: [{ role: button, label: "Continue" }]
+  - id: s6
+    intent: Open Settings
+    tapOn:
+      selector: { role: tab, label: "Settings" }
+    timeoutMs: 13000
+  - id: s7
+    intent: Settings shows the email
+    assertText:
+      selector: { id: "settings.email" }
+      equals: "${vars.TEST_USER_EMAIL}"
+  - id: s8
+    intent: Sign out shows
+    assertVisible:
+      selector: { id: "settings.signOut" }

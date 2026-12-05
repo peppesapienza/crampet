@@ -1,0 +1,401 @@
+{
+  "entries" : [
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "back" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+                {
+                  "label" : "Sign in",
+                  "role" : "navigationBar"
+                }
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "isSystem" : false,
+              "label" : "Back",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Back",
+                        "nativeType" : "button",
+                        "ref" : "e3",
+                        "role" : "button",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "Sign in",
+                    "nativeType" : "navigationBar",
+                    "ref" : "e2",
+                    "role" : "navigationBar",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "signIn.email",
+                    "label" : "Email",
+                    "nativeType" : "textField",
+                    "ref" : "e4",
+                    "role" : "textField",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "signIn.password",
+                    "label" : "Password",
+                    "nativeType" : "secureTextField",
+                    "ref" : "e5",
+                    "role" : "secureTextField",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "signIn.submit",
+                    "label" : "Continue",
+                    "nativeType" : "button",
+                    "ref" : "e6",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "tap" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 360,
+                "x" : 20,
+                "y" : 200
+              },
+              "isSystem" : false,
+              "label" : "Create account",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "nativeType" : "staticText",
+                    "ref" : "e2",
+                    "role" : "staticText",
+                    "text" : "Welcome to SampleApp",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "welcome.signIn",
+                    "label" : "Sign in",
+                    "nativeType" : "button",
+                    "ref" : "e3",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 360,
+                      "x" : 20,
+                      "y" : 200
+                    },
+                    "label" : "Create account",
+                    "nativeType" : "button",
+                    "ref" : "e4",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "fill" : {
+              "text" : "New user"
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "identifier" : "signIn.email",
+              "isSystem" : false,
+              "label" : "Email",
+              "role" : "textField"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Back",
+                        "nativeType" : "button",
+                        "ref" : "e3",
+                        "role" : "button",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "label" : "Sign in",
+                    "nativeType" : "navigationBar",
+                    "ref" : "e2",
+                    "role" : "navigationBar",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "signIn.email",
+                    "label" : "Email",
+                    "nativeType" : "textField",
+                    "ref" : "e4",
+                    "role" : "textField",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "signIn.password",
+                    "label" : "Password",
+                    "nativeType" : "secureTextField",
+                    "ref" : "e5",
+                    "role" : "secureTextField",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "signIn.submit",
+                    "label" : "Continue",
+                    "nativeType" : "button",
+                    "ref" : "e6",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

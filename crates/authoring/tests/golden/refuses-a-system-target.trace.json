@@ -1,0 +1,114 @@
+{
+  "entries" : [
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "tap" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+                {
+                  "label" : "Delete card?",
+                  "role" : "alert"
+                }
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "isSystem" : true,
+              "label" : "Cancel",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+                {
+                  "children" : [
+                    {
+                      "children" : [
+
+                      ],
+                      "frame" : {
+                        "height" : 44,
+                        "width" : 300,
+                        "x" : 0,
+                        "y" : 100
+                      },
+                      "label" : "Cancel",
+                      "nativeType" : "button",
+                      "ref" : "e3",
+                      "role" : "button",
+                      "traits" : 1
+                    },
+                    {
+                      "children" : [
+
+                      ],
+                      "frame" : {
+                        "height" : 44,
+                        "width" : 300,
+                        "x" : 0,
+                        "y" : 100
+                      },
+                      "label" : "Delete",
+                      "nativeType" : "button",
+                      "ref" : "e4",
+                      "role" : "button",
+                      "traits" : 1
+                    }
+                  ],
+                  "frame" : {
+                    "height" : 44,
+                    "width" : 300,
+                    "x" : 0,
+                    "y" : 100
+                  },
+                  "label" : "Delete card?",
+                  "nativeType" : "alert",
+                  "ref" : "e2",
+                  "role" : "alert",
+                  "traits" : 1
+                }
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

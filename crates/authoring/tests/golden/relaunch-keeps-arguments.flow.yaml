@@ -1,0 +1,22 @@
+crampet: 0
+id: golden.relaunch-keeps-arguments
+name: Golden relaunch-keeps-arguments
+intent: "Check synthesis: relaunch-keeps-arguments"
+preconditions:
+  launchApp:
+    arguments: ["-crampetTestMode"]
+steps:
+  - id: s1
+    intent: Relaunch the app
+    launchApp:
+      arguments: ["-crampetTestMode"]
+  - id: s2
+    intent: Relaunch the app with no data
+    launchApp:
+      clearState: true
+      arguments: ["-crampetTestMode"]
+  - id: s3
+    intent: "Tap “Sign in”"
+    tapOn:
+      selector: { id: "welcome.signIn" }
+      fallbacks: [{ role: button, label: "Sign in" }]

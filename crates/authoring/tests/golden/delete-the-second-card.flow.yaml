@@ -1,0 +1,29 @@
+crampet: 0
+id: golden.delete-the-second-card
+name: Golden delete-the-second-card
+intent: "Check synthesis: delete-the-second-card"
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode"]
+steps:
+  - id: s1
+    intent: "Delete Mastercard: tap “Delete”"
+    tapOn:
+      selector: { role: button, label: "Delete", childOf: { role: cell, text: "Mastercard" } }
+  - id: s2
+    intent: "Delete Mastercard: tap “Delete” on the alert"
+    handleAlert:
+      action: tap
+      button: "Delete"
+    timeoutMs: 24000
+  - id: s3
+    intent: "Delete Mastercard: dismiss the alert"
+    handleAlert:
+      action: dismiss
+  - id: s4
+    intent: "Delete Mastercard: wait for “Mastercard” to go"
+    waitFor:
+      selector: { text: "Mastercard" }
+      state: absent
+    timeoutMs: 11000

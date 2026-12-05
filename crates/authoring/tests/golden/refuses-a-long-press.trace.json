@@ -1,0 +1,114 @@
+{
+  "entries" : [
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "longPress" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "identifier" : "welcome.signIn",
+              "isSystem" : false,
+              "label" : "Sign in",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "nativeType" : "staticText",
+                    "ref" : "e2",
+                    "role" : "staticText",
+                    "text" : "Welcome to SampleApp",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "identifier" : "welcome.signIn",
+                    "label" : "Sign in",
+                    "nativeType" : "button",
+                    "ref" : "e3",
+                    "role" : "button",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 360,
+                      "x" : 20,
+                      "y" : 200
+                    },
+                    "label" : "Create account",
+                    "nativeType" : "button",
+                    "ref" : "e4",
+                    "role" : "button",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

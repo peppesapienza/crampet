@@ -1,0 +1,246 @@
+[
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.sign-in-open-settings",
+    "intent" : "Check synthesis: sign-in-open-settings",
+    "intents" : [
+      "Sign in",
+      "Open Settings"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "sign-in-open-settings",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+      "TEST_USER_PASSWORD"
+    ],
+    "title" : "Golden sign-in-open-settings",
+    "variables" : {
+      "TEST_USER_EMAIL" : "qa@example.com"
+    },
+    "vars" : [
+      "TEST_USER_EMAIL"
+    ]
+  },
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.back-and-create-account",
+    "intent" : "Check synthesis: back-and-create-account",
+    "intents" : [
+      "Go back"
+    ],
+    "name" : "back-and-create-account",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden back-and-create-account",
+    "variables" : {
+
+    },
+    "vars" : [
+
+    ]
+  },
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.scroll-to-pay",
+    "intent" : "Check synthesis: scroll-to-pay",
+    "intents" : [
+      "Find the pay button",
+      "Pay"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "scroll-to-pay",
+    "reusedFlows" : [
+      "auth.login"
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden scroll-to-pay",
+    "variables" : {
+
+    },
+    "vars" : [
+
+    ]
+  },
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.delete-the-second-card",
+    "intent" : "Check synthesis: delete-the-second-card",
+    "intents" : [
+      "Delete Mastercard"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "delete-the-second-card",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden delete-the-second-card",
+    "variables" : {
+
+    },
+    "vars" : [
+
+    ]
+  },
+  {
+    "clearState" : false,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.relaunch-keeps-arguments",
+    "intent" : "Check synthesis: relaunch-keeps-arguments",
+    "intents" : [
+      "Relaunch"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "relaunch-keeps-arguments",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden relaunch-keeps-arguments",
+    "variables" : {
+
+    },
+    "vars" : [
+
+    ]
+  },
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 2000,
+    "hasAction" : true,
+    "id" : "golden.unicode-and-unselectable",
+    "intent" : "Check synthesis: unicode-and-unselectable",
+    "intents" : [
+      "Order"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "unicode-and-unselectable",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden unicode-and-unselectable",
+    "variables" : {
+      "DRINK" : "Café au lait",
+      "OTHER" : "Café au lait"
+    },
+    "vars" : [
+      "DRINK",
+      "OTHER"
+    ]
+  },
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.refuses-a-long-press",
+    "intent" : "Check synthesis: refuses-a-long-press",
+    "intents" : [
+      "Hold"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "refuses-a-long-press",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden refuses-a-long-press",
+    "variables" : {
+
+    },
+    "vars" : [
+
+    ]
+  },
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.refuses-a-system-target",
+    "intent" : "Check synthesis: refuses-a-system-target",
+    "intents" : [
+      "Allow"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "refuses-a-system-target",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden refuses-a-system-target",
+    "variables" : {
+
+    },
+    "vars" : [
+
+    ]
+  },
+  {
+    "clearState" : true,
+    "defaultTimeoutMs" : 10000,
+    "hasAction" : true,
+    "id" : "golden.refuses-scrolling-to-a-point",
+    "intent" : "Check synthesis: refuses-scrolling-to-a-point",
+    "intents" : [
+      "Scroll"
+    ],
+    "launchArguments" : [
+      "-crampetTestMode"
+    ],
+    "name" : "refuses-scrolling-to-a-point",
+    "reusedFlows" : [
+
+    ],
+    "secrets" : [
+
+    ],
+    "title" : "Golden refuses-scrolling-to-a-point",
+    "variables" : {
+
+    },
+    "vars" : [
+
+    ]
+  }
+]

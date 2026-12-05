@@ -1,0 +1,342 @@
+{
+  "entries" : [
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "tap" : {
+
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+                {
+                  "role" : "cell",
+                  "text" : "Mastercard"
+                }
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "isSystem" : false,
+              "label" : "Delete",
+              "role" : "button"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+                  {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Delete",
+                        "nativeType" : "button",
+                        "ref" : "e3",
+                        "role" : "button",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "nativeType" : "cell",
+                    "ref" : "e2",
+                    "role" : "cell",
+                    "text" : "Visa",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Delete",
+                        "nativeType" : "button",
+                        "ref" : "e5",
+                        "role" : "button",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "nativeType" : "cell",
+                    "ref" : "e4",
+                    "role" : "cell",
+                    "text" : "Mastercard",
+                    "traits" : 1
+                  },
+                  {
+                    "children" : [
+                      {
+                        "children" : [
+
+                        ],
+                        "frame" : {
+                          "height" : 44,
+                          "width" : 300,
+                          "x" : 0,
+                          "y" : 100
+                        },
+                        "label" : "Delete",
+                        "nativeType" : "button",
+                        "ref" : "e7",
+                        "role" : "button",
+                        "traits" : 1
+                      }
+                    ],
+                    "frame" : {
+                      "height" : 44,
+                      "width" : 300,
+                      "x" : 0,
+                      "y" : 100
+                    },
+                    "nativeType" : "cell",
+                    "ref" : "e6",
+                    "role" : "cell",
+                    "text" : "Amex",
+                    "traits" : 1
+                  }
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "waitFor" : {
+              "state" : "visible",
+              "text" : "Delete card?",
+              "waited" : [
+                0,
+                12000000000000000000
+              ]
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          },
+          "target" : {
+            "fingerprint" : {
+              "ancestry" : [
+
+              ],
+              "frame" : {
+                "height" : 44,
+                "width" : 300,
+                "x" : 0,
+                "y" : 100
+              },
+              "isSystem" : true,
+              "label" : "Delete card?",
+              "role" : "alert"
+            },
+            "screen" : {
+              "appID" : "app",
+              "generation" : 1,
+              "root" : {
+                "children" : [
+
+                ],
+                "frame" : {
+                  "height" : 44,
+                  "width" : 300,
+                  "x" : 0,
+                  "y" : 100
+                },
+                "label" : "SampleApp",
+                "nativeType" : "application",
+                "ref" : "e1",
+                "role" : "application",
+                "traits" : 1
+              },
+              "screen" : {
+                "height" : 800,
+                "width" : 400
+              },
+              "system" : [
+                {
+                  "children" : [
+                    {
+                      "children" : [
+
+                      ],
+                      "frame" : {
+                        "height" : 44,
+                        "width" : 300,
+                        "x" : 0,
+                        "y" : 100
+                      },
+                      "label" : "Cancel",
+                      "nativeType" : "button",
+                      "ref" : "e3",
+                      "role" : "button",
+                      "traits" : 1
+                    },
+                    {
+                      "children" : [
+
+                      ],
+                      "frame" : {
+                        "height" : 44,
+                        "width" : 300,
+                        "x" : 0,
+                        "y" : 100
+                      },
+                      "label" : "Delete",
+                      "nativeType" : "button",
+                      "ref" : "e4",
+                      "role" : "button",
+                      "traits" : 1
+                    }
+                  ],
+                  "frame" : {
+                    "height" : 44,
+                    "width" : 300,
+                    "x" : 0,
+                    "y" : 100
+                  },
+                  "label" : "Delete card?",
+                  "nativeType" : "alert",
+                  "ref" : "e2",
+                  "role" : "alert",
+                  "traits" : 1
+                }
+              ],
+              "takenAt" : "2025-12-05T10:20:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "handleAlert" : {
+              "response" : {
+                "tap" : {
+                  "button" : "Delete"
+                }
+              }
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "handleAlert" : {
+              "response" : {
+                "dismiss" : {
+
+                }
+              }
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          }
+        }
+      }
+    },
+    {
+      "action" : {
+        "_0" : {
+          "at" : "2025-12-05T10:20:00Z",
+          "kind" : {
+            "waitFor" : {
+              "state" : "gone",
+              "text" : "Mastercard",
+              "waited" : [
+                0,
+                5001000000000000000
+              ]
+            }
+          },
+          "outcome" : {
+            "changed" : {
+
+            }
+          }
+        }
+      }
+    },
+    {
+      "stepBoundary" : {
+        "at" : "2025-12-05T10:20:00Z",
+        "intent" : "Delete Mastercard"
+      }
+    }
+  ]
+}
