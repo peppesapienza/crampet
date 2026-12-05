@@ -52,7 +52,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Need | Swift today | Rust (proposed) |
   |---|---|---|
   | Async runtime | Swift concurrency | `tokio` |
-  | Child processes | swift-subprocess (`Processes`) | `tokio::process`, plus `rustix` for signals |
+  | Child processes | swift-subprocess (`Processes`) | `tokio::process`, plus `rustix` 1.1 (`process`) for process-group signals on Unix and `windows-sys` 0.61 for a Job Object on Windows; confirmed on macOS and Linux by [#272](../spikes/07-rust-processes.md) |
   | Loopback HTTP server/client | SwiftNIO (`HTTP`) | `hyper` 1.x / `axum` (server), `reqwest` (client) |
   | MCP server | official MCP Swift SDK | `rmcp` (the official Rust SDK), streamable HTTP server feature |
   | YAML, strict read + canonical write | Yams (`YAML`) | **`saphyr-parser`** (confirmed by spike #270, [07-yaml](../spikes/07-yaml.md)): its events, our own composer and strict reader, and our own canonical writer (as in Swift, which doesn't use Yams' emitter) |
