@@ -18,7 +18,7 @@ pub mod synthesizer;
 pub use event::AuthoringEvent;
 pub use explorer::{ExplorationOutcome, ExplorationReport, ExplorationTurn, Explorer};
 pub use plan::Plan;
-pub use planner::{PlanRequest, Planner};
+pub use planner::{PlanRequest, Planner, Revision};
 pub use review_patch::ReviewPatch;
 pub use reviewer::{ReviewRequest, SynthesisReviewer};
 pub use session::AuthoringSession;
