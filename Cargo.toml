@@ -15,6 +15,7 @@ publish = false
 [workspace.dependencies]
 # Keep this table sorted. Crates inside the workspace are listed here by path too.
 async-trait = "0.1.92"
+axum = { version = "0.8.9", default-features = false }
 crampet-authoring = { path = "crates/authoring" }
 crampet-driver-api = { path = "crates/driver-api" }
 crampet-device = { path = "crates/device" }
@@ -22,12 +23,14 @@ crampet-device-test-support = { path = "crates/device-test-support" }
 crampet-execution = { path = "crates/execution" }
 crampet-flows = { path = "crates/flows" }
 crampet-healing = { path = "crates/healing" }
+crampet-http = { path = "crates/http" }
 crampet-primitives = { path = "crates/primitives" }
 crampet-processes = { path = "crates/processes" }
 crampet-projects = { path = "crates/projects" }
 crampet-secrets = { path = "crates/secrets" }
 crampet-yaml = { path = "crates/yaml" }
 regex = "1.13.1"
+reqwest = { version = "0.13.5", default-features = false }
 rustix = "1.1.6"
 saphyr-parser = "0.4.1"
 serde = { version = "1.0.229", features = ["derive"] }

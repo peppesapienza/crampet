@@ -1,0 +1,21 @@
+[package]
+name = "crampet-http"
+description = "The loopback HTTP/1.1 server under the driver client's tests and the MCP endpoint, on axum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { workspace = true, features = ["http1", "tokio"] }
+crampet-primitives.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "sync"] }
+
+[dev-dependencies]
+axum = { workspace = true, features = ["http1", "tokio"] }
+reqwest.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true
