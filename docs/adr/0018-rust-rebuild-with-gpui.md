@@ -52,9 +52,9 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Need | Swift today | Rust (proposed) |
   |---|---|---|
   | Async runtime | Swift concurrency | `tokio` |
-  | Child processes | swift-subprocess (`Processes`) | `tokio::process`, plus `rustix` 1.1 (`process`) for process-group signals on Unix and `windows-sys` 0.61 for a Job Object on Windows; confirmed on macOS and Linux by [#272](../spikes/07-rust-processes.md) |
+  | Child processes | swift-subprocess (`Processes`) | `tokio::process`, plus `rustix` 1.1 (`process`) for process-group signals on Unix and `windows-sys` 0.61 for a Job Object on Windows; confirmed on macOS and Linux by [#272](../spikes/08-rust-processes.md) |
   | Loopback HTTP server/client | SwiftNIO (`HTTP`) | `hyper` 1.x / `axum` (server), `reqwest` (client) |
-  | MCP server | official MCP Swift SDK | `rmcp` 3.12 (the official Rust SDK; `server`, `transport-streamable-http-server`, stateless JSON mode), with `tokio-util` for its `CancellationToken`; confirmed with `claude -p` on macOS by [#271](../spikes/08-rust-mcp.md) |
+  | MCP server | official MCP Swift SDK | `rmcp` 3.12 (the official Rust SDK; `server`, `transport-streamable-http-server`, stateless JSON mode), with `tokio-util` for its `CancellationToken`; confirmed with `claude -p` on macOS by [#271](../spikes/09-rust-mcp.md) |
   | YAML, strict read + canonical write | Yams (`YAML`) | **`saphyr-parser`** (confirmed by spike #270, [07-yaml](../spikes/07-yaml.md)): its events, our own composer and strict reader, and our own canonical writer (as in Swift, which doesn't use Yams' emitter) |
   | SQLite | GRDB | `rusqlite` (bundled SQLite) |
   | JSON | `Codable` | `serde`, `serde_json` |

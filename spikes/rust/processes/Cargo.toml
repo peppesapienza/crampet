@@ -1,5 +1,5 @@
 # Spike for #272: stopping a child's whole process tree on Unix and Windows. Throwaway: its own
-# workspace, not a member of the root one. Findings: docs/spikes/07-rust-processes.md.
+# workspace, not a member of the root one. Findings: docs/spikes/08-rust-processes.md.
 [workspace]
 
 [package]

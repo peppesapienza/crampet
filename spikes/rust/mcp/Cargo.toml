@@ -1,6 +1,6 @@
 # Spike for #271: rmcp's streamable HTTP server on loopback with a bearer token, called by
 # `claude -p`. Throwaway: its own workspace, not a member of the root one. Findings:
-# docs/spikes/08-rust-mcp.md.
+# docs/spikes/09-rust-mcp.md.
 [workspace]
 
 [package]
