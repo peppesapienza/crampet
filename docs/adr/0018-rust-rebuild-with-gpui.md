@@ -52,6 +52,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Need | Swift today | Rust (proposed) |
   |---|---|---|
   | Async runtime | Swift concurrency | `tokio` |
+  | Ports as async traits behind `dyn` (`BuildStrategy`, `XcodeProjectReader`) | `async` protocol requirements, `any P` | `async-trait`, until native `async fn` in traits is dyn-compatible |
   | Child processes | swift-subprocess (`Processes`) | `tokio::process`, plus `rustix` 1.1 (`process`) for process-group signals on Unix and `windows-sys` 0.61 for a Job Object on Windows; confirmed on macOS and Linux by [#272](../spikes/08-rust-processes.md) |
   | Loopback HTTP server/client | SwiftNIO (`HTTP`) | `hyper` 1.x / `axum` (server), `reqwest` (client) |
   | MCP server | official MCP Swift SDK | `rmcp` 3.12 (the official Rust SDK; `server`, `transport-streamable-http-server`, stateless JSON mode), with `tokio-util` for its `CancellationToken`; confirmed with `claude -p` on macOS by [#271](../spikes/09-rust-mcp.md) |
