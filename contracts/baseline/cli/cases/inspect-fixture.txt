@@ -1,0 +1,12 @@
+$ crampet inspect @FIXTURE
+exit: 0
+--- stdout
+Kind: Native iOS app
+
+Apps:
+  scheme `SampleApp` in SampleApp.xcodeproj: dev.crampet.fixtures.sampleapp (Debug)
+
+Evidence:
+  found `SampleApp.xcodeproj`
+  scheme `SampleApp` builds `SampleApp` (dev.crampet.fixtures.sampleapp, Debug)
+--- stderr

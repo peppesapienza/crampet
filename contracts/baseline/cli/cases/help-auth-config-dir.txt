@@ -1,0 +1,22 @@
+$ crampet auth config-dir --help
+exit: 0
+--- stdout
+OVERVIEW: Show or choose the CLAUDE_CONFIG_DIR agents run with.
+
+By default agents use your own ~/.claude, its login, hooks, CLAUDE.md and
+plugins. Another directory has a login of its own (`crampet auth login`) and
+none of your setup.
+
+USAGE: crampet auth config-dir [<directory>] [--default] [--isolated]
+
+ARGUMENTS:
+  <directory>             The directory to use.
+
+OPTIONS:
+  --default               Go back to your own ~/.claude.
+  --isolated              Use Crampet's own directory, which keeps your setup
+                          out of the agents.
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

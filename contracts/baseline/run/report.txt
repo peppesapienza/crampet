@@ -1,0 +1,98 @@
+Running 6 flows: auth.otp, auth.sign-in, auth.sign-in-open-settings, home.details-sheet, pay.delete-card and pay.single-use-card
+warning: auth/otp.flow.yaml: `s1` to `s7` are 6 actions with no assertion between them (more than 5)
+Building the app and the driver…
+Preparing the simulator…
+Running on <DEVICE>, iOS 27.2, en_US, app <BUILD>
+
+auth.otp
+  ✓ s1  Open the sign-in screen (<DUR>)
+  ✓ s2  Enter the test user's email (<DUR>)
+  ✓ s3  Enter the test user's password (<DUR>)
+  ✓ s4  Submit the sign-in form (<DUR>)
+  ✓ s5  Enter a wrong one-time code (<DUR>)
+  ✓ s6  Hide the number pad, which has no return key (<DUR>)
+  ✓ s7  Submit the wrong code (<DUR>)
+  ✓ s8  The wrong code is refused (<DUR>)
+  ✓ s9  Replace it with the right code (<DUR>)
+  ✓ s10  Submit the right code (<DUR>)
+  ✓ s11  Home greets the signed-in user (<DUR>)
+✓ auth.otp passed in <DUR>
+
+auth.sign-in
+  ✓ s1  Open the sign-in screen (<DUR>)
+  ✓ s2  Enter the test user's email (<DUR>)
+  ✓ s3  Enter the test user's password in the secure field (<DUR>)
+  ✓ s4  Submit the sign-in form (<DUR>)
+  ✓ s5  Home greets the signed-in user (<DUR>)
+✓ auth.sign-in passed in <DUR>
+
+auth.sign-in-open-settings
+  ✓ s1  Open the sign-in screen (<DUR>)
+  ✓ s2  Enter the test user's email (<DUR>)
+  ✓ s3  Enter the test user's password (<DUR>)
+  ✓ s4  Submit the sign-in form (<DUR>)
+  ✓ s5  Open the Settings tab (<DUR>)
+  ✓ s6  Settings is shown for the signed-in user (<DUR>)
+✓ auth.sign-in-open-settings passed in <DUR>
+
+home.details-sheet
+  ✓ s1  Open the details sheet (<DUR>)
+  ✓ s2  The sheet shows the account's standing (<DUR>)
+  ✓ s3  Close the sheet (<DUR>)
+  ✓ s4  The sheet is gone (<DUR>)
+  ✓ s5  Relaunch the app, still signed in (<DUR>)
+  ✓ s6  Home shows without the sheet (<DUR>)
+  ✓ s7  The sheet didn't come back (<DUR>)
+✓ home.details-sheet passed in <DUR>
+
+pay.delete-card
+  ✓ s1/s1/s1  Open the sign-in screen (<DUR>)
+  ✓ s1/s1/s2  Enter the test user's email (<DUR>)
+  ✓ s1/s1/s3  Enter the test user's password in the secure field (<DUR>)
+  ✓ s1/s1/s4  Submit the sign-in form (<DUR>)
+  ✓ s1/s1/s5  Home greets the signed-in user (<DUR>)
+  ✓ s1/s1  Be signed in (<DUR>)
+  ✓ s1/s2  Open the Pay tab (<DUR>)
+  ✓ s1/s3  Scroll the Pay list to the single-use card row (<DUR>)
+  ✓ s1/s4  Open the single-use card screen (<DUR>)
+  ✓ s1/s5  Dismiss the one-time explainer if it shows (<DUR>)
+  ✓ s1/s6  Generate a card (<DUR>)
+  ✓ s1/s7  The card shows its masked number (<DUR>)
+  ✓ s1/s8  The Card created toast shows over Done (<DUR>)
+  ✓ s1/s9  Wait for the toast to go, so it doesn't swallow the tap (<DUR>)
+  ✓ s1/s10  Close the card screen (<DUR>)
+  ✓ s1/s11  Back on the Pay list (<DUR>)
+  ✓ s1  Have generated a card before, and be on the Pay list (<DUR>)
+  ✓ s2  Open the single-use card screen again (no explainer the second time) (<DUR>)
+  ✓ s3  Generate a card (<DUR>)
+  ✓ s4  Ask to delete the card (<DUR>)
+  ✓ s5  Cancel deleting the card in the alert (<DUR>)
+  ✓ s6  The card is still there (<DUR>)
+  ✓ s7  Ask to delete the card again (<DUR>)
+  ✓ s8  Confirm deleting the card in the alert (<DUR>)
+  ✓ s9  The card is replaced by a deleted notice (<DUR>)
+  ✓ s10  The card number is gone (<DUR>)
+✓ pay.delete-card passed in <DUR>
+
+pay.single-use-card
+  ✓ s1/s1  Open the sign-in screen (<DUR>)
+  ✓ s1/s2  Enter the test user's email (<DUR>)
+  ✓ s1/s3  Enter the test user's password in the secure field (<DUR>)
+  ✓ s1/s4  Submit the sign-in form (<DUR>)
+  ✓ s1/s5  Home greets the signed-in user (<DUR>)
+  ✓ s1  Be signed in (<DUR>)
+  ✓ s2  Open the Pay tab (<DUR>)
+  ✓ s3  Scroll the Pay list to the single-use card row (<DUR>)
+  ✓ s4  Open the single-use card screen (<DUR>)
+  ✓ s5  Dismiss the one-time explainer if it shows (<DUR>)
+  ✓ s6  Generate a card (<DUR>)
+  ✓ s7  The card shows its masked number (<DUR>)
+  ✓ s8  The Card created toast shows over Done (<DUR>)
+  ✓ s9  Wait for the toast to go, so it doesn't swallow the tap (<DUR>)
+  ✓ s10  Close the card screen (<DUR>)
+  ✓ s11  Back on the Pay list (<DUR>)
+✓ pay.single-use-card passed in <DUR>
+
+Completed in <DUR>: 6 passed
+
+Session: <HOME>/Library/Application Support/Crampet/projects/<UUID>/sessions/<UUID>/

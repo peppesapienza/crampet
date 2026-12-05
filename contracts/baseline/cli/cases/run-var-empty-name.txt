@@ -1,0 +1,8 @@
+$ crampet run --var =x
+exit: 64
+--- stdout
+--- stderr
+Error: The value '=x' is invalid for '--var <NAME=value>': `` isn't a variable name: letters, digits and _, not starting with a digit
+Help:  --var <NAME=value>  Give ${vars.NAME} this value, over the environment's.
+Usage: crampet run [--flow <id> ...] [--tag <tag> ...] [--env <name>] [--var <NAME=value> ...] [--locale <locale>] [--device-id <udid>] [--heal <mode>] [--ci] [--artifacts-dir <dir>] [--junit <path>] [--project <project>]
+  See 'crampet run --help' for more information.

@@ -1,0 +1,23 @@
+$ crampet env import --help
+exit: 0
+--- stdout
+OVERVIEW: Add a dotenv file's entries to .crampet/env/<name>.env.
+
+Entries are named as a pipeline's env vars: NAME=value for a variable,
+SECRET_NAME=value for a secret, each declared for the environment in
+crampet.yaml. Names already there are replaced. Prints the names imported,
+never their values.
+
+USAGE: crampet env import <file> --env <env> [--project <project>]
+
+ARGUMENTS:
+  <file>                  A dotenv file: NAME=value lines.
+
+OPTIONS:
+  --env <env>             The environment, as crampet.yaml declares it.
+  --project <project>     A folder in the project; its nearest ancestor holding
+                          .crampet is the root. (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

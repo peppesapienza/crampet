@@ -1,0 +1,25 @@
+$ crampet env --help
+exit: 0
+--- stdout
+OVERVIEW: Import and list an environment's variables and secrets (names only,
+never values).
+
+crampet.yaml declares each environment's vars and secrets. A run with --env
+<name> reads ${vars.NAME} from the env var NAME, then .crampet/env/<name>.env,
+and ${secrets.NAME} from SECRET_NAME, then the same file. The file is
+gitignored.
+
+USAGE: crampet env <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+SUBCOMMANDS:
+  import                  Add a dotenv file's entries to
+                          .crampet/env/<name>.env.
+  list                    List what a run can use and where each value comes
+                          from, never the values.
+
+  See 'crampet help env <subcommand>' for detailed help.
+--- stderr

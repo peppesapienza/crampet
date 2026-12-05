@@ -1,0 +1,23 @@
+$ crampet build --help
+exit: 0
+--- stdout
+OVERVIEW: Build the app under test for the simulator.
+
+Xcode's incremental build decides what to rebuild, in a DerivedData Crampet
+keeps per checkout, so a build with nothing to do takes about a second. The
+fingerprint is a hash of the built app: it changes only when the app does, and
+a run records it.
+
+USAGE: crampet build [--platform <platform>] [--force] [--project <project>]
+
+OPTIONS:
+  --platform <platform>   The platform whose target crampet.yaml names.
+                          (values: ios, android, web; default: ios)
+  --force                 Build from clean: delete this checkout's build output
+                          first.
+  --project <project>     A folder in the project; its nearest ancestor holding
+                          .crampet is the root. (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

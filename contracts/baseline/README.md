@@ -1,0 +1,84 @@
+# The Swift baseline
+
+What the Swift build does today, captured so each step of the Rust port (M4–M8) is measured against it
+([13 §8](../../docs/13-rust-rebuild.md#8-how-parity-is-checked), #291). Everything here is generated:
+don't edit it by hand, regenerate it.
+
+| Path | What | Compared by |
+|---|---|---|
+| `tests/<Target>.tsv` | Every Swift Testing `@Test` in `packages/core`, `packages/ui` and `apps/cli`, keyed `<Target>/<Suite>/<test>`, with its result on the commit it was captured on (`passed`, `failed`, `skipped`: the E2E tests, gated by `CRAMPET_E2E=1`). `tests/summary.tsv` has the counts. | each ported crate's parity table |
+| `cli/cases.tsv`, `cli/cases/<case>.txt` | The CLI's surface: `--help` for the root and every subcommand (found by walking the help), the error cases `apps/cli/Tests` covers (unknown command, malformed options, no project), and `inspect`, `env list`, `run --env`/`--flow` errors over the fixture. Each case is the command, its exit code, stdout and stderr, normalised. | `compare.sh` |
+| `golden.tsv` | The tracked golden files with their SHA-256: the fixture's flows and `crampet.yaml`, the recorded sessions and their evidence, the agents' prompts and schemas, and `contracts/` (the driver's, when it lands). | the Rust tests (they read the same set); `compare.sh` checks the baseline isn't stale |
+| `run/` | The run path: `scripts/soak-fixture.sh` over the fixture's six flows on a simulator. `soak.tsv` per run (exit code, wall seconds), `summary.tsv` (passed, how many passed runs wrote the same shape, the passed runs' wall min/median/max), `flows.tsv` (per flow over the passed runs, durations in ms from the index), `shape.txt` (what a run writes: the session folder's files, `events.ndjson`'s event types in order, the index schema and the rows the run adds) and `report.txt` (a passed run's output). | `compare.sh --e2e` |
+
+## Regenerate
+
+```bash
+scripts/parity/capture-baseline.sh                     # tests, CLI, golden files (~15 min, mostly the tests)
+scripts/parity/capture-baseline.sh --only cli          # one part: tests, cli, golden or run
+xcrun simctl create crampet-parity "iPhone 17"         # once: a simulator no other session uses
+scripts/parity/capture-baseline.sh --only run --device-id <udid> --runs 20   # ~45 min, more on a loaded Mac
+```
+
+The run path needs `fixtures/sample-ios-app/.crampet/env/local.env` (gitignored). The fixture has no backend,
+so any non-empty values do:
+
+```bash
+printf 'TEST_USER_EMAIL=qa@example.com\nSECRET_TEST_USER_PASSWORD=crampet-fixture\n' \
+  > fixtures/sample-ios-app/.crampet/env/local.env
+```
+
+Regenerate a part when the Swift behaviour it captures changes on purpose (a fixture, a CLI message), in the same
+commit, so the diff shows it. Once the cutover (M8) makes Rust the reference, the baseline is regenerated from the
+Rust CLI and the Swift columns are retired.
+
+## The normaliser
+
+`parity_normalise` in [scripts/parity/lib.sh](../../scripts/parity/lib.sh) replaces, in CLI output and run reports:
+the checkout with `<ROOT>`, a case's scratch folder with `<TMP>` (both spellings macOS gives it, with and without
+`/private`), `$HOME` with `<HOME>`, UUIDs with `<UUID>`, ISO-8601 timestamps with `<TIME>`, and shown durations
+(`0.4 s`, `1 min 2.3 s`, `120 ms`) with `<DUR>`. The run shape leaves out what differs per run instead (ids, times,
+durations, sizes, snapshot ids). Each CLI case runs in an empty scratch folder with stdin closed.
+
+## Measuring the Rust build
+
+**A crate.** Its parity table lists the Swift target's rows from `tests/<Target>.tsv` against the ported Rust tests:
+a Swift test `CrampetFlowsTests/FlowCodecTests/decodesAStep()` is ported as `flow_codec_tests::decodes_a_step`
+(same name in snake_case, the module per suite), with its parameterised cases. A row with no Rust test is listed with the reason.
+The crate's tests read the golden files in `golden.tsv` for their context and compare bytes.
+
+**The CLI.**
+
+```bash
+scripts/parity/compare.sh --cli target/debug/crampet
+scripts/parity/compare.sh --cli target/debug/crampet --e2e --device-id <udid>   # and the soak
+```
+
+It prints one `PASS`, `DIFF` or `NOTE` line per check and exits 0 when nothing differs, 1 on a difference, 2 when it
+couldn't compare; the outputs and a `.diff` per difference are in `.build/parity/compare/`. The checks:
+
+- **Golden files** hash as in `golden.tsv` (a `DIFF` here means the baseline is stale, not the binary wrong).
+- **Commands**: the binary's help tree has the same pages as the baseline's.
+- **CLI cases**: every case byte for byte after normalising.
+- **Run path** (`--e2e`): no more runs fail than the baseline's rate allows over as many runs, plus one, and each
+  failed run is listed as a `NOTE` with its log, for a human to read; every passed run writes the same shape, and
+  it's the baseline's; the report is the baseline's; the passed runs' median wall time and each flow's median
+  duration are within the **tolerance**: slower than the baseline by more than 20% *and* 1 s is a `DIFF`; faster by
+  as much is a `NOTE`, not a failure. Min and max aren't compared: the first run builds and boots the simulator,
+  and load on the Mac moves them.
+
+The baseline's soak on this commit (iPhone 17 simulator, iOS 27.2, a Mac shared with other sessions): 18/20 runs
+passed, median 114 s. Both failures were the simulator under load, not a flow: a `simctl launch` that timed out
+after 60 s (run 4) and XCTest's "Lost connection to the application" (run 8), as in the M1 soak (#21). The 18
+passed runs wrote byte-identical shapes.
+
+`scripts/soak-fixture.sh --cli <binary>` runs the soak alone with either build.
+
+## Portability
+
+The scripts are bash with `perl`, `jq`, `sqlite3`, `python3` and `shasum`, so they run on macOS and Linux. The run
+path needs macOS (a simulator, the store in `~/Library/Application Support/Crampet`). Before the Rust CLI is
+checked on Windows, these need a Windows equivalent (PowerShell or a Rust `xtask`): the case runner
+(`parity_run_case`: `perl alarm`, `mktemp`, the `/private` spelling), the normaliser's path rules (drive letters,
+`\` separators), `parity_golden` (`shasum`) and both entry scripts. `inventory.py` is standard-library Python and
+runs anywhere.

@@ -1,0 +1,32 @@
+$ crampet --help
+exit: 0
+--- stdout
+OVERVIEW: Describe a user journey in plain English; get a deterministic,
+self-healing e2e test.
+
+USAGE: crampet <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+SUBCOMMANDS:
+  doctor                  Check Xcode, simulators, the driver build, Claude
+                          Code and the agents' sign-in.
+  init                    Make the app's folder a Crampet project: write
+                          .crampet/crampet.yaml.
+  inspect                 Show what kind of app a folder holds and the apps its
+                          schemes build.
+  build                   Build the app under test for the simulator.
+  run                     Run the project's flows on a simulator, without AI.
+  env                     Import and list an environment's variables and
+                          secrets (names only, never values).
+  auth                    Show and change how agents sign in: variables, an API
+                          key or a Claude login.
+  device                  Drive the app on a simulator by hand with the agent's
+                          device tools.
+  author                  Author a flow from a journey in words, with an agent
+                          on a simulator.
+
+  See 'crampet help <subcommand>' for detailed help.
+--- stderr

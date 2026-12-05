@@ -1,0 +1,15 @@
+$ crampet auth env unset --help
+exit: 0
+--- stdout
+OVERVIEW: Remove agent variables set with `crampet auth env set`.
+
+USAGE: crampet auth env unset <names> ...
+
+ARGUMENTS:
+  <names>                 The variables' names.
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

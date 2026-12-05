@@ -1,0 +1,8 @@
+$ crampet run --flow
+exit: 64
+--- stdout
+--- stderr
+Error: Missing value for '--flow <id>'
+Help:  --flow <id>  Run the flows with these ids (with --tag: either).
+Usage: crampet run [--flow <id> ...] [--tag <tag> ...] [--env <name>] [--var <NAME=value> ...] [--locale <locale>] [--device-id <udid>] [--heal <mode>] [--ci] [--artifacts-dir <dir>] [--junit <path>] [--project <project>]
+  See 'crampet run --help' for more information.

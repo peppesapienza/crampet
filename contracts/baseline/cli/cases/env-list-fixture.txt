@@ -1,0 +1,5 @@
+$ crampet env list --project @FIXTURE
+exit: 0
+--- stdout
+Nothing. Pass --env <name>, or set SECRET_<NAME>.
+--- stderr

@@ -1,0 +1,18 @@
+$ crampet auth env set --help
+exit: 0
+--- stdout
+OVERVIEW: Set agent variables: NAME=value, or NAME --secret to type a secret's
+value.
+
+USAGE: crampet auth env set <assignments> ... [--secret]
+
+ARGUMENTS:
+  <assignments>           NAME=value, or NAME with --secret.
+
+OPTIONS:
+  --secret                Keep the value in the Keychain; without a value, it's
+                          asked for, unechoed.
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

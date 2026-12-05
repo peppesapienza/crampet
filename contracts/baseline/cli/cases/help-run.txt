@@ -1,0 +1,41 @@
+$ crampet run --help
+exit: 0
+--- stdout
+OVERVIEW: Run the project's flows on a simulator, without AI.
+
+Builds the app and CrampetDriver, boots the simulator crampet.yaml pins in the
+run's locale, then runs each flow from a fresh launch and prints its steps as
+they finish. The events and evidence (screenshots, snapshots, crash reports)
+are in the session's folder, which the summary names. Ctrl-C cancels the run
+and stops the driver; a second Ctrl-C quits at once. --junit also writes the
+results as JUnit XML once the run ends, cancelled or not.
+
+Exit codes: 0 every flow passed; 1 a flow failed; 2 the run couldn't start or
+go on (the project, an environment, the build, the simulator, the driver); 130
+cancelled.
+
+USAGE: crampet run [--flow <id> ...] [--tag <tag> ...] [--env <name>] [--var <NAME=value> ...] [--locale <locale>] [--device-id <udid>] [--heal <mode>] [--ci] [--artifacts-dir <dir>] [--junit <path>] [--project <project>]
+
+OPTIONS:
+  --flow <id>             Run the flows with these ids (with --tag: either).
+  --tag <tag>             Run the flows with one of these tags.
+  --env <name>            An environment crampet.yaml declares; its flows'
+                          values come from it.
+  --var <NAME=value>      Give ${vars.NAME} this value, over the environment's.
+  --locale <locale>       The simulator's language and region, such as de_DE
+                          (default: crampet.yaml's, or en_US).
+  --device-id <udid>      Run on this simulator instead of the model
+                          crampet.yaml pins.
+  --heal <mode>           What to do with failures; only off for now. (values:
+                          off; default: off)
+  --ci                    Record the run as one CI started.
+  --artifacts-dir <dir>   Write the session's folder here, for CI to upload,
+                          instead of Crampet's store.
+  --junit <path>          Also write the run's results here as JUnit XML, one
+                          testcase per flow.
+  --project <project>     A folder in the project; its nearest ancestor holding
+                          .crampet is the root. (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

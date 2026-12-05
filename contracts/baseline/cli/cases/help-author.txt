@@ -1,0 +1,48 @@
+$ crampet author --help
+exit: 0
+--- stdout
+OVERVIEW: Author a flow from a journey in words, with an agent on a simulator.
+
+The Planner turns the intent into a plan to approve. Crampet then builds the
+app and CrampetDriver, boots the simulator crampet.yaml pins, launches the app
+from a clean install and runs the flows the plan reuses; the Operator walks the
+plan through Crampet's device tools, asking when it needs to. Approve the
+recording, and the flow is written from it without AI, polished by the
+Synthesiser pass, and run once from a clean launch; then it's saved to
+.crampet/flows if you say so.
+
+At each prompt, y approves, other text is your answer or what to change, and q
+quits without saving. Input can be piped, one reply per line. Ctrl-C cancels
+the session and stops the driver. The session's events, trace.json and evidence
+are in its folder, which the header names. Agents run on the user's Claude
+login unless `crampet auth` says otherwise; `crampet doctor` checks it.
+
+Exit codes: 0 the flow was saved; 1 the session failed or ended without saving;
+2 it couldn't start (the project, an environment, the device, claude); 130
+interrupted.
+
+USAGE: crampet author <intent> [--env <name>] [--locale <locale>] [--device-id <udid>] [--launch-arg <arg> ...] [--flow-id <id>] [--model <model> ...] [--project <project>]
+
+ARGUMENTS:
+  <intent>                The user journey, in words.
+
+OPTIONS:
+  --env <name>            An environment crampet.yaml declares; the plan's
+                          variables and secrets come from it.
+  --locale <locale>       The simulator's language and region, such as de_DE
+                          (default: crampet.yaml's, or en_US).
+  --device-id <udid>      Use this simulator instead of the model crampet.yaml
+                          pins.
+  --launch-arg <arg>      Pass this argument to the app on every launch, the
+                          flow's included.
+  --flow-id <id>          Save the flow with this id (default: authored.<the
+                          intent's first words>).
+  --model <model>         The model for every agent, or for one role as
+                          role=model (planner, operator, synthesizer): an alias
+                          such as sonnet, or a model id.
+  --project <project>     A folder in the project; its nearest ancestor holding
+                          .crampet is the root. (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

@@ -1,0 +1,26 @@
+$ crampet init --help
+exit: 0
+--- stdout
+OVERVIEW: Make the app's folder a Crampet project: write .crampet/crampet.yaml.
+
+Inspects the folder (as `crampet inspect` does), then writes
+.crampet/crampet.yaml with a new project id, the app to test and the simulator
+to run it on (model and iOS version), an empty .crampet/flows/ and a
+.crampet/.gitignore. Commit .crampet/: the id names the project on every clone
+and CI runner. Refuses a folder that's already a project.
+
+USAGE: crampet init [<path>] [--scheme <scheme>] [--bundle-id <bundle-id>] [--device <device>]
+
+ARGUMENTS:
+  <path>                  The app's folder: the repository root. (default: .)
+
+OPTIONS:
+  --scheme <scheme>       The scheme to test, when the folder has several apps.
+  --bundle-id <bundle-id> The bundle id to test, when a scheme builds several
+                          apps.
+  --device <device>       The simulator model to pin, as Xcode names it
+                          (default: the newest iPhone).
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

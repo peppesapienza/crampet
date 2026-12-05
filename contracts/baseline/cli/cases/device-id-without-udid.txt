@@ -1,0 +1,8 @@
+$ crampet device --device-id
+exit: 64
+--- stdout
+--- stderr
+Error: Missing value for '--device-id <udid>'
+Help:  --device-id <udid>  Use this simulator instead of the model crampet.yaml pins.
+Usage: crampet device [--env <name>] [--locale <locale>] [--device-id <udid>] [--launch-arg <arg> ...] [--project <project>]
+  See 'crampet device --help' for more information.

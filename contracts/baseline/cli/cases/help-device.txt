@@ -1,0 +1,40 @@
+$ crampet device --help
+exit: 0
+--- stdout
+OVERVIEW: Drive the app on a simulator by hand with the agent's device tools.
+
+Builds the app and CrampetDriver, boots the simulator crampet.yaml pins,
+installs and launches the app, then reads one tool call per line and prints the
+result as an agent would see it:
+
+  observe
+  tap {"ref":"e3"}
+  scroll direction=down
+  screenshot            (saved to a file; its path is printed)
+  tools                 (the tools)
+  help tap              (a tool's arguments)
+  quit
+
+Arguments are a JSON object or name=value pairs. Refs come from the latest
+screen the session showed and stay valid across calls. Input can be piped, one
+call per line. Ctrl-C stops the driver and exits; the simulator stays booted.
+
+Exit codes: 0 quit; 2 the session couldn't start; 130 interrupted.
+
+USAGE: crampet device [--env <name>] [--locale <locale>] [--device-id <udid>] [--launch-arg <arg> ...] [--project <project>]
+
+OPTIONS:
+  --env <name>            An environment crampet.yaml declares; fill_secret
+                          reads its secrets.
+  --locale <locale>       The simulator's language and region, such as de_DE
+                          (default: crampet.yaml's, or en_US).
+  --device-id <udid>      Use this simulator instead of the model crampet.yaml
+                          pins.
+  --launch-arg <arg>      Pass this argument to the app on every launch, such
+                          as -crampetSkipLogin.
+  --project <project>     A folder in the project; its nearest ancestor holding
+                          .crampet is the root. (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

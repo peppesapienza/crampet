@@ -1,0 +1,7 @@
+$ crampet device positional
+exit: 64
+--- stdout
+--- stderr
+Error: Unexpected argument 'positional'
+Usage: crampet device [--env <name>] [--locale <locale>] [--device-id <udid>] [--launch-arg <arg> ...] [--project <project>]
+  See 'crampet device --help' for more information.

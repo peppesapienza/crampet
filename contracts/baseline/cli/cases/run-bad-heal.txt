@@ -1,0 +1,8 @@
+$ crampet run --heal sometimes
+exit: 64
+--- stdout
+--- stderr
+Error: The value 'sometimes' is invalid for '--heal <mode>'. Please provide one of 'off'.
+Help:  --heal <mode>  What to do with failures; only off for now.
+Usage: crampet run [--flow <id> ...] [--tag <tag> ...] [--env <name>] [--var <NAME=value> ...] [--locale <locale>] [--device-id <udid>] [--heal <mode>] [--ci] [--artifacts-dir <dir>] [--junit <path>] [--project <project>]
+  See 'crampet run --help' for more information.

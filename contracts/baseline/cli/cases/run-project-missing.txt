@@ -1,0 +1,6 @@
+$ crampet run --project @TMP/nope
+exit: 2
+--- stdout
+--- stderr
+error: No Crampet project at <TMP>/nope/ or above it
+hint: Pass a folder in the project, or run `crampet init` in its root

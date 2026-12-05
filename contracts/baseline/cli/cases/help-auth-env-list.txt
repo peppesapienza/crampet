@@ -1,0 +1,12 @@
+$ crampet auth env list --help
+exit: 0
+--- stdout
+OVERVIEW: List the agents' variables and where each comes from.
+
+USAGE: crampet auth env list
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

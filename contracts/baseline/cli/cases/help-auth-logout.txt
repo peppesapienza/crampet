@@ -1,0 +1,14 @@
+$ crampet auth logout --help
+exit: 0
+--- stdout
+OVERVIEW: Sign out of the Claude login in the config directory.
+
+With the default ~/.claude, that's your own `claude` login too.
+
+USAGE: crampet auth logout
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

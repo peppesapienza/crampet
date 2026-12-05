@@ -1,0 +1,7 @@
+flow	runs	min_ms	median_ms	max_ms
+auth.otp	18	14808	16153	30269
+auth.sign-in	18	9509	9868	19957
+auth.sign-in-open-settings	18	10102	10283	24202
+home.details-sheet	18	9236	9616	26437
+pay.delete-card	18	30735	31468	43975
+pay.single-use-card	18	24304	25412	43092

@@ -1,0 +1,7 @@
+$ crampet init
+exit: 2
+--- stdout
+Inspecting <TMP>/…
+--- stderr
+error: No Xcode project or workspace found
+hint: Crampet tests native iOS apps for now: point it at a folder with the app's .xcodeproj or .xcworkspace.

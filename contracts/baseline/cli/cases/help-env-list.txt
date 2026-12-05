@@ -1,0 +1,17 @@
+$ crampet env list --help
+exit: 0
+--- stdout
+OVERVIEW: List what a run can use and where each value comes from, never the
+values.
+
+USAGE: crampet env list [--env <env>] [--project <project>]
+
+OPTIONS:
+  --env <env>             The environment; without it, only SECRET_<NAME> env
+                          vars.
+  --project <project>     A folder in the project; its nearest ancestor holding
+                          .crampet is the root. (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

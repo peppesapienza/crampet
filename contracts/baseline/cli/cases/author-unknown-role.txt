@@ -1,0 +1,8 @@
+$ crampet author x --model healer=opus
+exit: 64
+--- stdout
+--- stderr
+Error: The value 'healer=opus' is invalid for '--model <model>': `healer` isn't a role that authors: planner, operator, synthesizer
+Help:  --model <model>  The model for every agent, or for one role as role=model (planner, operator, synthesizer): an alias such as sonnet, or a model id.
+Usage: crampet author <intent> [--env <name>] [--locale <locale>] [--device-id <udid>] [--launch-arg <arg> ...] [--flow-id <id>] [--model <model> ...] [--project <project>]
+  See 'crampet author --help' for more information.

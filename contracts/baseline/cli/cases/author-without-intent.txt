@@ -1,0 +1,8 @@
+$ crampet author
+exit: 64
+--- stdout
+--- stderr
+Error: Missing expected argument '<intent>'
+Help:  <intent>  The user journey, in words.
+Usage: crampet author <intent> [--env <name>] [--locale <locale>] [--device-id <udid>] [--launch-arg <arg> ...] [--flow-id <id>] [--model <model> ...] [--project <project>]
+  See 'crampet author --help' for more information.

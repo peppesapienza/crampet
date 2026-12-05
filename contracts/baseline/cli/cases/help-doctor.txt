@@ -1,0 +1,21 @@
+$ crampet doctor --help
+exit: 0
+--- stdout
+OVERVIEW: Check Xcode, simulators, the driver build, Claude Code and the
+agents' sign-in.
+
+Builds CrampetDriver from sources if this Xcode hasn't built it yet, or checks
+that the selected Xcode built an installed one, and sends Claude one minimal
+request. Exits 2 when something every run needs fails; warnings (!) don't
+change it. Claude Code and the sign-in only matter to `crampet author` and
+healing, so their failures don't change it either.
+
+USAGE: crampet doctor [--clean]
+
+OPTIONS:
+  --clean                 Delete the simulators runs created when a model and
+                          OS had none, then check.
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

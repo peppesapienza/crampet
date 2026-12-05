@@ -1,0 +1,14 @@
+$ crampet auth status --help
+exit: 0
+--- stdout
+OVERVIEW: Show what agents would sign in with, in order.
+
+USAGE: crampet auth status [--check]
+
+OPTIONS:
+  --check                 Also send one minimal request with it, as `crampet
+                          doctor` does.
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

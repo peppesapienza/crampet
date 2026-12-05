@@ -1,0 +1,25 @@
+$ crampet auth env --help
+exit: 0
+--- stdout
+OVERVIEW: List, set and remove the agents' variables.
+
+Agents get the auth variables your login shell exports (ANTHROPIC_API_KEY,
+Bedrock's and Vertex's), then the ones set here, which win; a variable set for
+one command wins over both. A secret's value goes to the Keychain and is never
+shown.
+
+USAGE: crampet auth env <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+SUBCOMMANDS:
+  list (default)          List the agents' variables and where each comes from.
+  set                     Set agent variables: NAME=value, or NAME --secret to
+                          type a secret's value.
+  unset                   Remove agent variables set with `crampet auth env
+                          set`.
+
+  See 'crampet help auth env <subcommand>' for detailed help.
+--- stderr

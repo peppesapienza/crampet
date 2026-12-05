@@ -1,0 +1,13 @@
+$ crampet auth login --help
+exit: 0
+--- stdout
+OVERVIEW: Sign in with your Claude account, in the browser, into the config
+directory.
+
+USAGE: crampet auth login
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

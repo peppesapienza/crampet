@@ -1,0 +1,8 @@
+$ crampet run --locale German
+exit: 64
+--- stdout
+--- stderr
+Error: The value 'German' is invalid for '--locale <locale>': `German` isn't a locale: a language code, then a region, such as de_DE
+Help:  --locale <locale>  The simulator's language and region, such as de_DE (default: crampet.yaml's, or en_US).
+Usage: crampet run [--flow <id> ...] [--tag <tag> ...] [--env <name>] [--var <NAME=value> ...] [--locale <locale>] [--device-id <udid>] [--heal <mode>] [--ci] [--artifacts-dir <dir>] [--junit <path>] [--project <project>]
+  See 'crampet run --help' for more information.

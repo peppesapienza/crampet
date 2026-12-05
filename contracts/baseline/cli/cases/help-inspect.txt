@@ -1,0 +1,19 @@
+$ crampet inspect --help
+exit: 0
+--- stdout
+OVERVIEW: Show what kind of app a folder holds and the apps its schemes build.
+
+Asks xcodebuild about every scheme, so it takes a few seconds. A project
+Crampet can't test yet (React Native, Flutter, Android…) is reported, not an
+error.
+
+USAGE: crampet inspect [<path>]
+
+ARGUMENTS:
+  <path>                  The app's folder: the repository root. (default: .)
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

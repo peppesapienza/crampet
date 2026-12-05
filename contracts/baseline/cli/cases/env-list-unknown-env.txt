@@ -1,0 +1,6 @@
+$ crampet env list --project @FIXTURE --env nope
+exit: 2
+--- stdout
+--- stderr
+error: No environment `nope` in crampet.yaml
+hint: Use one of: local

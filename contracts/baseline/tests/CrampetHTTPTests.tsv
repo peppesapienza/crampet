@@ -1,0 +1,6 @@
+key	result
+CrampetHTTPTests/HTTPServerTests/answersConcurrentRequests()	passed
+CrampetHTTPTests/HTTPServerTests/headerNamesAreLowercasedAndRepeatsJoined()	passed
+CrampetHTTPTests/HTTPServerTests/passesTheRequestAndReturnsTheResponse()	passed
+CrampetHTTPTests/HTTPServerTests/portZeroPicksAFreePort()	passed
+CrampetHTTPTests/HTTPServerTests/stopClosesTheListener()	passed

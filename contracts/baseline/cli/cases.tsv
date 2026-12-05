@@ -1,0 +1,51 @@
+help	--help
+help-doctor	doctor --help
+help-init	init --help
+help-inspect	inspect --help
+help-build	build --help
+help-run	run --help
+help-env	env --help
+help-auth	auth --help
+help-device	device --help
+help-author	author --help
+help-env-import	env import --help
+help-env-list	env list --help
+help-auth-status	auth status --help
+help-auth-login	auth login --help
+help-auth-logout	auth logout --help
+help-auth-config-dir	auth config-dir --help
+help-auth-env	auth env --help
+help-auth-env-list	auth env list --help
+help-auth-env-set	auth env set --help
+help-auth-env-unset	auth env unset --help
+version	--version
+unknown-command	nope
+unknown-option	--nope
+help-via-help-run	help run
+run-var-without-value	run --var NAME
+run-var-bad-name	run --var 1NAME=x
+run-var-empty-name	run --var =x
+run-bad-locale	run --locale German
+run-bad-heal	run --heal sometimes
+run-flow-without-id	run --flow
+run-positional	run positional
+run-junit-without-path	run --junit
+device-bad-locale	device --locale German
+device-id-without-udid	device --device-id
+device-positional	device positional
+author-without-intent	author
+author-unknown-role	author x --model healer=opus
+author-empty-model	author x --model operator=
+run-no-project	run
+run-project-missing	run --project @TMP/nope
+build-no-project	build
+device-no-project	device
+author-no-project	author x
+env-list-no-project	env list
+init-no-xcode-project	init
+inspect-no-xcode-project	inspect
+inspect-fixture	inspect @FIXTURE
+env-list-fixture	env list --project @FIXTURE
+env-list-unknown-env	env list --project @FIXTURE --env nope
+run-unknown-env	run --project @FIXTURE --env nope
+run-unknown-flow	run --project @FIXTURE --flow nope

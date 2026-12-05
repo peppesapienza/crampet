@@ -1,0 +1,6 @@
+key	result
+CrampetDesignSystemTests/YAMLSyntaxTests/aURLIsAValueNotAKey()	passed
+CrampetDesignSystemTests/YAMLSyntaxTests/anApostropheInAPlainValueIsNotAQuote()	passed
+CrampetDesignSystemTests/YAMLSyntaxTests/flowCollectionsKeepPlainValuesUncoloured()	passed
+CrampetDesignSystemTests/YAMLSyntaxTests/keysAndTheirValues()	passed
+CrampetDesignSystemTests/YAMLSyntaxTests/quotesHideWhatLooksLikeSyntax()	passed

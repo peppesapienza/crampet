@@ -1,0 +1,7 @@
+$ crampet nope
+exit: 64
+--- stdout
+--- stderr
+Error: Unexpected argument 'nope'
+Usage: crampet <subcommand>
+  See 'crampet --help' for more information.

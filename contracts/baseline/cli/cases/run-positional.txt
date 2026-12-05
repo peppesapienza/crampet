@@ -1,0 +1,7 @@
+$ crampet run positional
+exit: 64
+--- stdout
+--- stderr
+Error: Unexpected argument 'positional'
+Usage: crampet run [--flow <id> ...] [--tag <tag> ...] [--env <name>] [--var <NAME=value> ...] [--locale <locale>] [--device-id <udid>] [--heal <mode>] [--ci] [--artifacts-dir <dir>] [--junit <path>] [--project <project>]
+  See 'crampet run --help' for more information.

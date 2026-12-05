@@ -1,0 +1,27 @@
+$ crampet auth --help
+exit: 0
+--- stdout
+OVERVIEW: Show and change how agents sign in: variables, an API key or a Claude
+login.
+
+Agents use the first that's set up: Bedrock or Vertex, or ANTHROPIC_API_KEY,
+among the agent variables; then the API key the app saved in the Keychain; then
+the Claude login in the config directory, by default your own ~/.claude. Runs
+without agents need none of it.
+
+USAGE: crampet auth <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+SUBCOMMANDS:
+  status (default)        Show what agents would sign in with, in order.
+  login                   Sign in with your Claude account, in the browser,
+                          into the config directory.
+  logout                  Sign out of the Claude login in the config directory.
+  config-dir              Show or choose the CLAUDE_CONFIG_DIR agents run with.
+  env                     List, set and remove the agents' variables.
+
+  See 'crampet help auth <subcommand>' for detailed help.
+--- stderr

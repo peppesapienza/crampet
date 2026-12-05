@@ -1,0 +1,422 @@
+# session folder (files, relative)
+./artifacts
+./artifacts/auth.otp
+./artifacts/auth.otp/001-s1.snapshot.json
+./artifacts/auth.otp/002-s2.snapshot.json
+./artifacts/auth.otp/003-s3.snapshot.json
+./artifacts/auth.otp/004-s4.snapshot.json
+./artifacts/auth.otp/005-s5.snapshot.json
+./artifacts/auth.otp/006-s6.snapshot.json
+./artifacts/auth.otp/007-s7.snapshot.json
+./artifacts/auth.otp/008-s8.snapshot.json
+./artifacts/auth.otp/009-s9.snapshot.json
+./artifacts/auth.otp/010-s10.snapshot.json
+./artifacts/auth.otp/011-s11.snapshot.json
+./artifacts/auth.sign-in
+./artifacts/auth.sign-in-open-settings
+./artifacts/auth.sign-in-open-settings/001-s1.snapshot.json
+./artifacts/auth.sign-in-open-settings/002-s2.snapshot.json
+./artifacts/auth.sign-in-open-settings/003-s3.snapshot.json
+./artifacts/auth.sign-in-open-settings/004-s4.snapshot.json
+./artifacts/auth.sign-in-open-settings/005-s5.snapshot.json
+./artifacts/auth.sign-in-open-settings/006-s6.snapshot.json
+./artifacts/auth.sign-in/001-s1.snapshot.json
+./artifacts/auth.sign-in/002-s2.snapshot.json
+./artifacts/auth.sign-in/003-s3.snapshot.json
+./artifacts/auth.sign-in/004-s4.snapshot.json
+./artifacts/auth.sign-in/005-s5.snapshot.json
+./artifacts/driver.log
+./artifacts/home.details-sheet
+./artifacts/home.details-sheet/001-s1.snapshot.json
+./artifacts/home.details-sheet/002-s2.snapshot.json
+./artifacts/home.details-sheet/003-s3.snapshot.json
+./artifacts/home.details-sheet/004-s4.snapshot.json
+./artifacts/home.details-sheet/005-s5.snapshot.json
+./artifacts/home.details-sheet/006-s6.snapshot.json
+./artifacts/home.details-sheet/007-s7.snapshot.json
+./artifacts/pay.delete-card
+./artifacts/pay.delete-card/001-s1~s1~s1.snapshot.json
+./artifacts/pay.delete-card/002-s1~s1~s2.snapshot.json
+./artifacts/pay.delete-card/003-s1~s1~s3.snapshot.json
+./artifacts/pay.delete-card/004-s1~s1~s4.snapshot.json
+./artifacts/pay.delete-card/005-s1~s1~s5.snapshot.json
+./artifacts/pay.delete-card/007-s1~s2.snapshot.json
+./artifacts/pay.delete-card/008-s1~s3.snapshot.json
+./artifacts/pay.delete-card/009-s1~s4.snapshot.json
+./artifacts/pay.delete-card/010-s1~s5.snapshot.json
+./artifacts/pay.delete-card/011-s1~s6.snapshot.json
+./artifacts/pay.delete-card/012-s1~s7.snapshot.json
+./artifacts/pay.delete-card/013-s1~s8.snapshot.json
+./artifacts/pay.delete-card/014-s1~s9.snapshot.json
+./artifacts/pay.delete-card/015-s1~s10.snapshot.json
+./artifacts/pay.delete-card/016-s1~s11.snapshot.json
+./artifacts/pay.delete-card/018-s2.snapshot.json
+./artifacts/pay.delete-card/019-s3.snapshot.json
+./artifacts/pay.delete-card/020-s4.snapshot.json
+./artifacts/pay.delete-card/021-s5.snapshot.json
+./artifacts/pay.delete-card/022-s6.snapshot.json
+./artifacts/pay.delete-card/023-s7.snapshot.json
+./artifacts/pay.delete-card/024-s8.snapshot.json
+./artifacts/pay.delete-card/025-s9.snapshot.json
+./artifacts/pay.delete-card/026-s10.snapshot.json
+./artifacts/pay.single-use-card
+./artifacts/pay.single-use-card/001-s1~s1.snapshot.json
+./artifacts/pay.single-use-card/002-s1~s2.snapshot.json
+./artifacts/pay.single-use-card/003-s1~s3.snapshot.json
+./artifacts/pay.single-use-card/004-s1~s4.snapshot.json
+./artifacts/pay.single-use-card/005-s1~s5.snapshot.json
+./artifacts/pay.single-use-card/007-s2.snapshot.json
+./artifacts/pay.single-use-card/008-s3.snapshot.json
+./artifacts/pay.single-use-card/009-s4.snapshot.json
+./artifacts/pay.single-use-card/010-s5.snapshot.json
+./artifacts/pay.single-use-card/011-s6.snapshot.json
+./artifacts/pay.single-use-card/012-s7.snapshot.json
+./artifacts/pay.single-use-card/013-s8.snapshot.json
+./artifacts/pay.single-use-card/014-s9.snapshot.json
+./artifacts/pay.single-use-card/015-s10.snapshot.json
+./artifacts/pay.single-use-card/016-s11.snapshot.json
+./events.ndjson
+./session.lock
+
+# events.ndjson: seq and event type
+1	stateChanged
+2	runSelected
+3	log
+4	stateChanged
+5	stateChanged
+6	artifactCreated
+7	runStarted
+8	stateChanged
+9	runFlowStarted
+10	runStepStarted
+11	runStepResult
+12	runStepStarted
+13	runStepResult
+14	runStepStarted
+15	runStepResult
+16	runStepStarted
+17	runStepResult
+18	runStepStarted
+19	runStepResult
+20	runStepStarted
+21	runStepResult
+22	runStepStarted
+23	runStepResult
+24	runStepStarted
+25	runStepResult
+26	runStepStarted
+27	runStepResult
+28	runStepStarted
+29	runStepResult
+30	runStepStarted
+31	runStepResult
+32	artifactCreated
+33	artifactCreated
+34	artifactCreated
+35	artifactCreated
+36	artifactCreated
+37	artifactCreated
+38	artifactCreated
+39	artifactCreated
+40	artifactCreated
+41	artifactCreated
+42	artifactCreated
+43	runFlowFinished
+44	runFlowStarted
+45	runStepStarted
+46	runStepResult
+47	runStepStarted
+48	runStepResult
+49	runStepStarted
+50	runStepResult
+51	runStepStarted
+52	runStepResult
+53	runStepStarted
+54	runStepResult
+55	artifactCreated
+56	artifactCreated
+57	artifactCreated
+58	artifactCreated
+59	artifactCreated
+60	runFlowFinished
+61	runFlowStarted
+62	runStepStarted
+63	runStepResult
+64	runStepStarted
+65	runStepResult
+66	runStepStarted
+67	runStepResult
+68	runStepStarted
+69	runStepResult
+70	runStepStarted
+71	runStepResult
+72	runStepStarted
+73	runStepResult
+74	artifactCreated
+75	artifactCreated
+76	artifactCreated
+77	artifactCreated
+78	artifactCreated
+79	artifactCreated
+80	runFlowFinished
+81	runFlowStarted
+82	runStepStarted
+83	runStepResult
+84	runStepStarted
+85	runStepResult
+86	runStepStarted
+87	runStepResult
+88	runStepStarted
+89	runStepResult
+90	runStepStarted
+91	runStepResult
+92	runStepStarted
+93	runStepResult
+94	runStepStarted
+95	runStepResult
+96	artifactCreated
+97	artifactCreated
+98	artifactCreated
+99	artifactCreated
+100	artifactCreated
+101	artifactCreated
+102	artifactCreated
+103	runFlowFinished
+104	runFlowStarted
+105	runStepStarted
+106	runStepStarted
+107	runStepStarted
+108	runStepResult
+109	runStepStarted
+110	runStepResult
+111	runStepStarted
+112	runStepResult
+113	runStepStarted
+114	runStepResult
+115	runStepStarted
+116	runStepResult
+117	runStepResult
+118	runStepStarted
+119	runStepResult
+120	runStepStarted
+121	runStepResult
+122	runStepStarted
+123	runStepResult
+124	runStepStarted
+125	runStepResult
+126	runStepStarted
+127	runStepResult
+128	runStepStarted
+129	runStepResult
+130	runStepStarted
+131	runStepResult
+132	runStepStarted
+133	runStepResult
+134	runStepStarted
+135	runStepResult
+136	runStepStarted
+137	runStepResult
+138	runStepResult
+139	runStepStarted
+140	runStepResult
+141	runStepStarted
+142	runStepResult
+143	runStepStarted
+144	runStepResult
+145	runStepStarted
+146	runStepResult
+147	runStepStarted
+148	runStepResult
+149	runStepStarted
+150	runStepResult
+151	runStepStarted
+152	runStepResult
+153	runStepStarted
+154	runStepResult
+155	runStepStarted
+156	runStepResult
+157	artifactCreated
+158	artifactCreated
+159	artifactCreated
+160	artifactCreated
+161	artifactCreated
+162	artifactCreated
+163	artifactCreated
+164	artifactCreated
+165	artifactCreated
+166	artifactCreated
+167	artifactCreated
+168	artifactCreated
+169	artifactCreated
+170	artifactCreated
+171	artifactCreated
+172	artifactCreated
+173	artifactCreated
+174	artifactCreated
+175	artifactCreated
+176	artifactCreated
+177	artifactCreated
+178	artifactCreated
+179	artifactCreated
+180	artifactCreated
+181	runFlowFinished
+182	runFlowStarted
+183	runStepStarted
+184	runStepStarted
+185	runStepResult
+186	runStepStarted
+187	runStepResult
+188	runStepStarted
+189	runStepResult
+190	runStepStarted
+191	runStepResult
+192	runStepStarted
+193	runStepResult
+194	runStepResult
+195	runStepStarted
+196	runStepResult
+197	runStepStarted
+198	runStepResult
+199	runStepStarted
+200	runStepResult
+201	runStepStarted
+202	runStepResult
+203	runStepStarted
+204	runStepResult
+205	runStepStarted
+206	runStepResult
+207	runStepStarted
+208	runStepResult
+209	runStepStarted
+210	runStepResult
+211	runStepStarted
+212	runStepResult
+213	runStepStarted
+214	runStepResult
+215	artifactCreated
+216	artifactCreated
+217	artifactCreated
+218	artifactCreated
+219	artifactCreated
+220	artifactCreated
+221	artifactCreated
+222	artifactCreated
+223	artifactCreated
+224	artifactCreated
+225	artifactCreated
+226	artifactCreated
+227	artifactCreated
+228	artifactCreated
+229	artifactCreated
+230	runFlowFinished
+231	stateChanged
+
+# index schema
+CREATE TABLE grdb_migrations (identifier TEXT NOT NULL PRIMARY KEY);
+CREATE TABLE "projects" ("id" TEXT PRIMARY KEY NOT NULL, "root" TEXT NOT NULL, "seen_at" DOUBLE NOT NULL);
+CREATE TABLE "flow_snapshots" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "text_key" INTEGER NOT NULL, "text" TEXT NOT NULL);
+CREATE INDEX "flow_snapshots_on_text_key" ON "flow_snapshots"("text_key");
+CREATE TRIGGER flow_snapshot_once BEFORE INSERT ON flow_snapshots
+WHEN EXISTS (
+  SELECT 1 FROM flow_snapshots WHERE text_key = NEW.text_key AND text = NEW.text)
+BEGIN
+  SELECT RAISE(ABORT, 'This flow text is already stored as a snapshot.');
+END;
+CREATE TABLE "runs" ("id" TEXT PRIMARY KEY NOT NULL, "project_id" TEXT NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE, "session_id" TEXT NOT NULL UNIQUE, "status" TEXT NOT NULL, "started_at" DOUBLE NOT NULL, "finished_at" DOUBLE, "platform" TEXT NOT NULL, "device_name" TEXT NOT NULL, "os_name" TEXT NOT NULL, "os_version" TEXT NOT NULL, "locale" TEXT NOT NULL, "build" TEXT, "git_commit" TEXT, "git_dirty" BOOLEAN, "started_by" TEXT NOT NULL, "environment" TEXT, "heal_mode" TEXT NOT NULL, CHECK ((git_commit IS NULL) = (git_dirty IS NULL)));
+CREATE INDEX "run_by_project" ON "runs"("project_id", "started_at");
+CREATE TABLE "run_results" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "run_id" TEXT NOT NULL REFERENCES "runs"("id") ON DELETE CASCADE, "position" INTEGER NOT NULL, "flow_id" TEXT NOT NULL, "flow_snapshot_id" INTEGER NOT NULL REFERENCES "flow_snapshots"("id"), "status" TEXT NOT NULL, "duration_ms" INTEGER NOT NULL, "finished_at" DOUBLE NOT NULL, "stopped_at" TEXT, "error_code" TEXT, "error_message" TEXT, "error_hint" TEXT, UNIQUE ("run_id", "position"));
+CREATE INDEX "run_results_on_flow_snapshot_id" ON "run_results"("flow_snapshot_id");
+CREATE INDEX "run_result_by_flow" ON "run_results"("flow_id", "finished_at");
+CREATE TABLE "called_flows" ("run_result_id" INTEGER NOT NULL REFERENCES "run_results"("id") ON DELETE CASCADE, "flow_id" TEXT NOT NULL, "flow_snapshot_id" INTEGER NOT NULL REFERENCES "flow_snapshots"("id"), PRIMARY KEY ("run_result_id", "flow_id"));
+CREATE INDEX "called_flows_on_flow_snapshot_id" ON "called_flows"("flow_snapshot_id");
+CREATE TABLE "step_results" ("run_result_id" INTEGER NOT NULL REFERENCES "run_results"("id") ON DELETE CASCADE, "position" INTEGER NOT NULL, "path" TEXT NOT NULL, "flow_id" TEXT NOT NULL, "status" TEXT NOT NULL, "duration_ms" INTEGER NOT NULL, "warnings" TEXT NOT NULL, "error_code" TEXT, "error_message" TEXT, "error_hint" TEXT, PRIMARY KEY ("run_result_id", "position"));
+migration	v1
+
+# index rows for the run
+runs	completed	ios	cli	local	off	1	0
+run_results	0	auth.otp	passed		
+run_results	1	auth.sign-in	passed		
+run_results	2	auth.sign-in-open-settings	passed		
+run_results	3	home.details-sheet	passed		
+run_results	4	pay.delete-card	passed		
+run_results	5	pay.single-use-card	passed		
+called_flows	pay.delete-card	auth.sign-in
+called_flows	pay.delete-card	pay.single-use-card
+called_flows	pay.single-use-card	auth.sign-in
+step_results	auth.otp	0	s1	auth.otp	passed	[]	
+step_results	auth.otp	1	s2	auth.otp	passed	[]	
+step_results	auth.otp	2	s3	auth.otp	passed	[]	
+step_results	auth.otp	3	s4	auth.otp	passed	[]	
+step_results	auth.otp	4	s5	auth.otp	passed	[]	
+step_results	auth.otp	5	s6	auth.otp	passed	[]	
+step_results	auth.otp	6	s7	auth.otp	passed	[]	
+step_results	auth.otp	7	s8	auth.otp	passed	[]	
+step_results	auth.otp	8	s9	auth.otp	passed	[]	
+step_results	auth.otp	9	s10	auth.otp	passed	[]	
+step_results	auth.otp	10	s11	auth.otp	passed	[]	
+step_results	auth.sign-in	0	s1	auth.sign-in	passed	[]	
+step_results	auth.sign-in	1	s2	auth.sign-in	passed	[]	
+step_results	auth.sign-in	2	s3	auth.sign-in	passed	[]	
+step_results	auth.sign-in	3	s4	auth.sign-in	passed	[]	
+step_results	auth.sign-in	4	s5	auth.sign-in	passed	[]	
+step_results	auth.sign-in-open-settings	0	s1	auth.sign-in-open-settings	passed	[]	
+step_results	auth.sign-in-open-settings	1	s2	auth.sign-in-open-settings	passed	[]	
+step_results	auth.sign-in-open-settings	2	s3	auth.sign-in-open-settings	passed	[]	
+step_results	auth.sign-in-open-settings	3	s4	auth.sign-in-open-settings	passed	[]	
+step_results	auth.sign-in-open-settings	4	s5	auth.sign-in-open-settings	passed	[]	
+step_results	auth.sign-in-open-settings	5	s6	auth.sign-in-open-settings	passed	[]	
+step_results	home.details-sheet	0	s1	home.details-sheet	passed	[]	
+step_results	home.details-sheet	1	s2	home.details-sheet	passed	[]	
+step_results	home.details-sheet	2	s3	home.details-sheet	passed	[]	
+step_results	home.details-sheet	3	s4	home.details-sheet	passed	[]	
+step_results	home.details-sheet	4	s5	home.details-sheet	passed	[]	
+step_results	home.details-sheet	5	s6	home.details-sheet	passed	[]	
+step_results	home.details-sheet	6	s7	home.details-sheet	passed	[]	
+step_results	pay.delete-card	0	s1/s1/s1	auth.sign-in	passed	[]	
+step_results	pay.delete-card	1	s1/s1/s2	auth.sign-in	passed	[]	
+step_results	pay.delete-card	2	s1/s1/s3	auth.sign-in	passed	[]	
+step_results	pay.delete-card	3	s1/s1/s4	auth.sign-in	passed	[]	
+step_results	pay.delete-card	4	s1/s1/s5	auth.sign-in	passed	[]	
+step_results	pay.delete-card	5	s1/s1	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	6	s1/s2	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	7	s1/s3	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	8	s1/s4	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	9	s1/s5	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	10	s1/s6	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	11	s1/s7	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	12	s1/s8	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	13	s1/s9	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	14	s1/s10	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	15	s1/s11	pay.single-use-card	passed	[]	
+step_results	pay.delete-card	16	s1	pay.delete-card	passed	[]	
+step_results	pay.delete-card	17	s2	pay.delete-card	passed	[]	
+step_results	pay.delete-card	18	s3	pay.delete-card	passed	[]	
+step_results	pay.delete-card	19	s4	pay.delete-card	passed	[]	
+step_results	pay.delete-card	20	s5	pay.delete-card	passed	[]	
+step_results	pay.delete-card	21	s6	pay.delete-card	passed	[]	
+step_results	pay.delete-card	22	s7	pay.delete-card	passed	[]	
+step_results	pay.delete-card	23	s8	pay.delete-card	passed	[]	
+step_results	pay.delete-card	24	s9	pay.delete-card	passed	[]	
+step_results	pay.delete-card	25	s10	pay.delete-card	passed	[]	
+step_results	pay.single-use-card	0	s1/s1	auth.sign-in	passed	[]	
+step_results	pay.single-use-card	1	s1/s2	auth.sign-in	passed	[]	
+step_results	pay.single-use-card	2	s1/s3	auth.sign-in	passed	[]	
+step_results	pay.single-use-card	3	s1/s4	auth.sign-in	passed	[]	
+step_results	pay.single-use-card	4	s1/s5	auth.sign-in	passed	[]	
+step_results	pay.single-use-card	5	s1	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	6	s2	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	7	s3	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	8	s4	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	9	s5	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	10	s6	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	11	s7	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	12	s8	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	13	s9	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	14	s10	pay.single-use-card	passed	[]	
+step_results	pay.single-use-card	15	s11	pay.single-use-card	passed	[]	
+
+# index row counts for the run
+runs	1
+run_results	6
+called_flows	3
+step_results	71
