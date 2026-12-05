@@ -67,7 +67,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Errors | `CrampetError` | the same shape `{ code, message, hint? }` as a struct with a closed `Code` enum; `thiserror` only inside adapters; no `anyhow` in libraries |
   | Per-OS paths (config, caches, data) | `~/Library/…` | `directories` (`~/Library/Application Support` on macOS, XDG on Linux, `%APPDATA%` on Windows) |
   | File locks (ADR-0016) | `flock` | `fs4` (`flock` on Unix, `LockFileEx` on Windows) |
-  | UI | SwiftUI | `gpui`, pinned to an exact revision; `gpui-component` only where M4 shows it saves real work (text input, virtual lists) |
+  | UI | SwiftUI | `gpui` and `gpui_platform` from Zed's monorepo, pinned to an exact git revision (D76; [spike 10](../spikes/10-gpui.md) used `1a851b9f`); no gpui-kit or gpui-component, hard widgets are ours |
 
 ## Alternatives considered
 - **Keep all-Swift (ADR-0001).** The owner chose to rebuild.

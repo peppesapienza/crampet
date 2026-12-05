@@ -213,7 +213,7 @@ domain crates assumes iOS.
 | Risk | Mitigation |
 |---|---|
 | GPUI API churn and lagging crates.io releases | Pin a git revision in the workspace; upgrade on purpose, one issue per bump |
-| GPUI lacks a widget we need (text editing, tables, accessibility) | `gpui-component` where it fits; M4's spike lists the gaps before M7 |
+| GPUI lacks a widget we need (text editing, tables, accessibility) | our own, or ported from gpui-base (Apache-2.0) onto our pinned GPUI (D76); the gaps are listed in [spike 13](spikes/13-gpui-kit.md) |
 | The canonical YAML writer differs by a byte from Yams' output | M4's exit is byte-for-byte round-trips over every fixture; an own emitter if the library's can't be made exact |
 | The Swift and Rust driver types drift | the shared JSON contract (§8), run in both test suites |
 | Two trees for months | freeze feature work in Swift (R-O1); port context by context in dependency order |
@@ -225,14 +225,12 @@ domain crates assumes iOS.
 
 ## 10. Open questions
 
-R-O1 is decided (D74: migrate first, new features in Rust only). The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
+R-O1 is decided (D74: migrate first, new features in Rust only), and R-O3 and R-O4 too (D76: a Zed pin, our own design system). The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
 [11-decisions](11-decisions.md).
 
 | # | Question | Working assumption | Needed by |
 |---|---|---|---|
 | R-O2 | Where the Rust code lives during the rebuild | **Side by side in this repo** (`Cargo.toml`, `crates/`), on `main` | M4 |
-| R-O3 | Where GPUI comes from | **A pinned git revision of Zed's standalone GPUI repo**, or the crates.io release if M4 finds it current | M4 |
-| R-O4 | Own design system or `gpui-component` | **Own tokens and components (as today), `gpui-component` only for hard widgets** (text input, virtual lists) | M7 |
 | R-O5 | `/v1` types in Swift: hand-written plus a contract, or generated | **Hand-written plus the JSON contract** | M4 |
 | R-O6 | The replacement for SwiftUI previews | **A `gallery` binary over the recorded sessions** | M7 |
 | R-O7 | Indentation | **`rustfmt` defaults (4 spaces), `max_width = 100`** | M4 |
