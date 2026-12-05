@@ -1,0 +1,23 @@
+[package]
+name = "crampet-driver-client"
+description = "The host's client for the /v1 driver API and the UIDriver over it, shared by the iOS and Android device adapters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+crampet-device.workspace = true
+crampet-driver-api.workspace = true
+crampet-primitives.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+axum = { workspace = true, features = ["http1", "tokio"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
+
+[lints]
+workspace = true

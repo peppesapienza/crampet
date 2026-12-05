@@ -172,6 +172,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-driver-client"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "crampet-device",
+ "crampet-driver-api",
+ "crampet-primitives",
+ "reqwest",
+ "serde",
+ "tokio",
+]
+
+[[package]]
 name = "crampet-execution"
 version = "0.1.0"
 dependencies = [
@@ -310,7 +324,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1022,9 +1036,9 @@ dependencies = [
 
 [[package]]
 name = "sync_wrapper"
-version = "1.0.3"
+version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38e2e59f9899319b8392d162b49e5c1aa92bea310f46378de43eba6e47f5aebb"
+checksum = "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263"
 dependencies = [
  "futures-core",
 ]

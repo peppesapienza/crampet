@@ -17,9 +17,10 @@ publish = false
 async-trait = "0.1.92"
 axum = { version = "0.8.9", default-features = false }
 crampet-authoring = { path = "crates/authoring" }
-crampet-driver-api = { path = "crates/driver-api" }
 crampet-device = { path = "crates/device" }
 crampet-device-test-support = { path = "crates/device-test-support" }
+crampet-driver-api = { path = "crates/driver-api" }
+crampet-driver-client = { path = "crates/driver-client" }
 crampet-execution = { path = "crates/execution" }
 crampet-flows = { path = "crates/flows" }
 crampet-healing = { path = "crates/healing" }
@@ -33,6 +34,7 @@ crampet-yaml = { path = "crates/yaml" }
 directories = "6.0.0"
 fs4 = "1.1.1"
 regex = "1.13.1"
+# Loopback HTTP/1 only: no TLS, no system proxy, no HTTP/2.
 reqwest = { version = "0.13.5", default-features = false }
 rustix = "1.1.6"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
