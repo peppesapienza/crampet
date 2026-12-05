@@ -7,8 +7,10 @@
 //! (O4, 13 §2): every flow in the repo reads and is written back byte for byte (`tests/golden.rs`).
 
 mod app_launch;
+mod diff;
 mod flow;
 mod format;
+mod patch;
 mod reading;
 mod selector;
 mod step;
@@ -17,7 +19,9 @@ mod templates;
 mod writing;
 
 pub use app_launch::AppLaunch;
+pub use diff::{FlowDiff, Hunk, Line};
 pub use flow::{Flow, Preconditions, SystemPrompts};
+pub use patch::{FlowPatch, Operation, Pointer};
 pub use selector::{ElementSelector, Grade, Relation, SelectorKeys, TextMatch};
 pub use step::{
     Action, AlertResponse, AssertText, Direction, InputText, Kind, Mode, RunFlow,

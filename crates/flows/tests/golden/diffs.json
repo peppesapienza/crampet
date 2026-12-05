@@ -1,0 +1,1802 @@
+[
+  {
+    "base" : "c\nc\nd\nc\na\nb\nc\nc\nb\na\n",
+    "context" : 0,
+    "patched" : "c\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -3,8 +2,0 @@\n-d\n-c\n-a\n-b\n-c\n-c\n-b\n-a\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 1,
+    "patched" : "b\na\nb\na\nc\nd\na\nb\nc\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,11 @@\n+b\n+a\n+b\n+a\n+c\n+d\n+a\n+b\n+c\n c\n+a\n"
+  },
+  {
+    "base" : "c\na\na\nc\na\nb\n",
+    "context" : 2,
+    "patched" : "b\nb\nc\nc\nb\nd\nd\nb\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,10 @@\n+b\n+b\n c\n-a\n-a\n c\n-a\n+b\n+d\n+d\n+b\n b\n+d\n"
+  },
+  {
+    "base" : "c\nd\nb\n",
+    "context" : 3,
+    "patched" : "b\nd\nb\nd\na\na\nd\nd\nb\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,11 @@\n-c\n+b\n+d\n+b\n+d\n+a\n+a\n+d\n d\n+b\n+c\n b\n"
+  },
+  {
+    "base" : "a\na\nb\nd\na\na\nb\na\na\na\nc\n",
+    "context" : 2,
+    "patched" : "c\nc\nc\nd\nd\na\nb\nb\nb\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,11 @@\n-a\n-a\n-b\n+c\n+c\n+c\n d\n-a\n+d\n a\n b\n-a\n-a\n-a\n+b\n+b\n+c\n c\n"
+  },
+  {
+    "base" : "d\nd\na\nc\na\na\n",
+    "context" : 3,
+    "patched" : "b\nb\nb\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,6 @@\n-d\n-d\n+b\n+b\n+b\n a\n-c\n a\n a\n"
+  },
+  {
+    "base" : "b\nc\nd\n",
+    "context" : 1,
+    "patched" : "c\nb\nb\nc\nc\na\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,8 @@\n+c\n b\n+b\n c\n-d\n+c\n+a\n+a\n+c\n"
+  },
+  {
+    "base" : "a\na\n",
+    "context" : 2,
+    "patched" : "d\nc\nd\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,5 @@\n-a\n+d\n+c\n+d\n a\n+d\n"
+  },
+  {
+    "base" : "b\nd\nb\nb\nc\nc\nc\na\na\n",
+    "context" : 2,
+    "patched" : "b\nd\nc\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,5 @@\n b\n d\n-b\n-b\n-c\n-c\n c\n-a\n-a\n+d\n+b\n"
+  },
+  {
+    "base" : "",
+    "context" : 3,
+    "patched" : "c\nd\nb\na\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,6 @@\n+c\n+d\n+b\n+a\n+b\n+d\n"
+  },
+  {
+    "base" : "a\nb\nd\nb\n",
+    "context" : 3,
+    "patched" : "a\na\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,4 @@\n a\n-b\n+a\n d\n-b\n+c\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "c\na\nd\na\nc\nb\nb\nb\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,10 @@\n+c\n+a\n+d\n+a\n+c\n+b\n+b\n+b\n+b\n+d\n"
+  },
+  {
+    "base" : "d\nc\nb\nb\nd\nd\na\nb\n",
+    "context" : 2,
+    "patched" : "a\nb\na\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,6 @@\n-d\n-c\n-b\n-b\n-d\n-d\n a\n b\n+a\n+a\n+a\n+a\n"
+  },
+  {
+    "base" : "b\nb\na\na\nb\na\nd\na\nd\n",
+    "context" : 0,
+    "patched" : "a\nb\na\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +0,0 @@\n-b\n-b\n-a\n@@ -6,2 +2,0 @@\n-a\n-d\n@@ -9,1 +4,2 @@\n-d\n+c\n+c\n"
+  },
+  {
+    "base" : "b\nd\nb\n",
+    "context" : 0,
+    "patched" : "a\nb\na\na\nb\na\nb\nc\nb\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+a\n@@ -2,1 +3,4 @@\n-d\n+a\n+a\n+b\n+a\n@@ -3,0 +8,4 @@\n+c\n+b\n+d\n+a\n"
+  },
+  {
+    "base" : "d\nb\nd\nb\nc\nc\nd\na\nb\na\n",
+    "context" : 1,
+    "patched" : "a\na\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,4 @@\n-d\n-b\n-d\n-b\n-c\n-c\n-d\n a\n-b\n a\n+d\n+b\n"
+  },
+  {
+    "base" : "b\nd\nd\n",
+    "context" : 2,
+    "patched" : "b\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,3 @@\n b\n-d\n-d\n+c\n+b\n"
+  },
+  {
+    "base" : "a\nc\nd\nd\na\nd\n",
+    "context" : 2,
+    "patched" : "d\nd\nc\nc\nb\na\nc\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,9 @@\n-a\n-c\n d\n d\n+c\n+c\n+b\n a\n-d\n+c\n+c\n+c\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 0,
+    "patched" : "b\nb\na\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,2 @@\n+b\n+b\n@@ -1,0 +4,2 @@\n+b\n+b\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 1,
+    "patched" : "c\nd\nc\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,5 @@\n+c\n+d\n+c\n+b\n a\n"
+  },
+  {
+    "base" : "c\nd\nd\nc\n",
+    "context" : 0,
+    "patched" : "a\na\nb\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,5 @@\n-c\n-d\n-d\n-c\n+a\n+a\n+b\n+b\n+b\n"
+  },
+  {
+    "base" : "a\na\nd\na\nd\n",
+    "context" : 2,
+    "patched" : "a\nc\na\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,5 @@\n a\n-a\n-d\n+c\n a\n-d\n+b\n+c\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 3,
+    "patched" : "b\nb\nd\nb\nc\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,7 @@\n-a\n+b\n+b\n+d\n+b\n+c\n+d\n+c\n"
+  },
+  {
+    "base" : "a\nc\nb\nb\nb\nb\na\n",
+    "context" : 2,
+    "patched" : "a\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,1 @@\n a\n-c\n-b\n-b\n-b\n-b\n-a\n"
+  },
+  {
+    "base" : "a\na\nc\n",
+    "context" : 3,
+    "patched" : "b\nc\nc\nc\nc\nc\nc\nb\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,10 @@\n+b\n+c\n+c\n+c\n+c\n+c\n+c\n+b\n a\n a\n-c\n"
+  },
+  {
+    "base" : "a\na\nd\na\nd\nc\nb\nc\nb\n",
+    "context" : 2,
+    "patched" : "b\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,1 @@\n-a\n-a\n-d\n-a\n-d\n-c\n-b\n-c\n b\n"
+  },
+  {
+    "base" : "d\na\nb\nd\na\na\na\nc\nb\n",
+    "context" : 3,
+    "patched" : "a\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,2 @@\n-d\n a\n-b\n-d\n-a\n-a\n-a\n-c\n b\n"
+  },
+  {
+    "base" : "a\nb\nb\na\nb\nd\na\nb\n",
+    "context" : 0,
+    "patched" : "d\nc\nd\nb\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,2 @@\n-a\n-b\n-b\n-a\n-b\n+d\n+c\n@@ -7,1 +4,2 @@\n-a\n+b\n+c\n"
+  },
+  {
+    "base" : "d\na\nd\nc\nd\nc\nd\nd\nb\nd\nb\n",
+    "context" : 2,
+    "patched" : "c\nc\nc\nc\nc\nb\nb\nb\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,10 @@\n-d\n-a\n-d\n c\n-d\n c\n-d\n-d\n+c\n+c\n+c\n b\n-d\n+b\n b\n+a\n+d\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "c\na\nb\nd\nc\nb\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,8 @@\n+c\n+a\n+b\n+d\n+c\n+b\n+b\n+b\n"
+  },
+  {
+    "base" : "b\nc\nc\n",
+    "context" : 3,
+    "patched" : "b\nd\nd\nb\nd\nc\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,8 @@\n b\n+d\n+d\n+b\n+d\n+c\n c\n c\n"
+  },
+  {
+    "base" : "a\nd\na\nc\nd\nc\na\nd\nc\n",
+    "context" : 0,
+    "patched" : "c\nd\na\nd\nc\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +0,0 @@\n-a\n-d\n-a\n@@ -6,1 +2,0 @@\n-c\n@@ -9,0 +6,2 @@\n+b\n+b\n"
+  },
+  {
+    "base" : "b\nc\n",
+    "context" : 3,
+    "patched" : "b\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,2 @@\n b\n-c\n+a\n"
+  },
+  {
+    "base" : "b\na\nd\nc\nc\nd\na\n",
+    "context" : 1,
+    "patched" : "c\nc\nc\nb\na\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,4 @@\n+c\n+c\n+c\n b\n@@ -3,5 +6,2 @@\n d\n-c\n-c\n d\n-a\n"
+  },
+  {
+    "base" : "d\nc\nc\nc\nd\nb\nc\na\na\nb\n",
+    "context" : 0,
+    "patched" : "c\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +0,0 @@\n-d\n-c\n-c\n@@ -6,5 +2,0 @@\n-b\n-c\n-a\n-a\n-b\n"
+  },
+  {
+    "base" : "b\nc\na\na\nb\na\nb\nc\nc\nc\nd\n",
+    "context" : 0,
+    "patched" : "a\nd\nd\nd\nc\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +0,0 @@\n-b\n-c\n-a\n-a\n-b\n@@ -7,2 +2,3 @@\n-b\n-c\n+d\n+d\n+d\n@@ -11,1 +7,1 @@\n-d\n+a\n"
+  },
+  {
+    "base" : "c\na\nb\nd\nd\nc\nc\nd\n",
+    "context" : 3,
+    "patched" : "c\nc\na\nd\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,6 @@\n c\n+c\n a\n-b\n-d\n d\n-c\n-c\n d\n+a\n"
+  },
+  {
+    "base" : "d\n",
+    "context" : 3,
+    "patched" : "d\nb\nd\na\nd\nd\nc\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,9 @@\n d\n+b\n+d\n+a\n+d\n+d\n+c\n+d\n+b\n"
+  },
+  {
+    "base" : "",
+    "context" : 0,
+    "patched" : "c\nd\nd\nc\nc\na\nd\na\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,10 @@\n+c\n+d\n+d\n+c\n+c\n+a\n+d\n+a\n+a\n+c\n"
+  },
+  {
+    "base" : "b\nb\nb\nc\n",
+    "context" : 1,
+    "patched" : "a\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,2 @@\n-b\n-b\n-b\n-c\n+a\n+a\n"
+  },
+  {
+    "base" : "c\na\nd\na\nd\nc\nd\na\nc\nd\n",
+    "context" : 2,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +0,0 @@\n-c\n-a\n-d\n-a\n-d\n-c\n-d\n-a\n-c\n-d\n"
+  },
+  {
+    "base" : "a\nb\nd\na\nd\nb\nd\nc\na\nd\nd\n",
+    "context" : 1,
+    "patched" : "a\nd\nc\nd\na\nb\nc\nb\nd\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,11 @@\n a\n-b\n d\n-a\n+c\n d\n+a\n b\n-d\n c\n-a\n+b\n d\n d\n+a\n"
+  },
+  {
+    "base" : "a\nd\nd\nb\n",
+    "context" : 1,
+    "patched" : "c\nb\na\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,4 @@\n+c\n+b\n a\n-d\n d\n"
+  },
+  {
+    "base" : "a\nb\nc\nd\nb\na\n",
+    "context" : 0,
+    "patched" : "b\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-a\n@@ -3,4 +1,0 @@\n-c\n-d\n-b\n-a\n"
+  },
+  {
+    "base" : "c\nc\nd\nc\nb\na\na\n",
+    "context" : 1,
+    "patched" : "b\nd\na\nc\nd\nb\nd\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,9 @@\n-c\n-c\n+b\n d\n+a\n c\n+d\n b\n+d\n a\n-a\n+c\n"
+  },
+  {
+    "base" : "b\nd\nb\na\nb\nd\na\nd\n",
+    "context" : 1,
+    "patched" : "a\na\nb\na\nc\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,7 @@\n+a\n+a\n b\n-d\n-b\n a\n+c\n b\n-d\n a\n-d\n"
+  },
+  {
+    "base" : "d\n",
+    "context" : 2,
+    "patched" : "c\nd\nc\nb\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,6 @@\n+c\n d\n+c\n+b\n+c\n+a\n"
+  },
+  {
+    "base" : "c\na\nd\n",
+    "context" : 2,
+    "patched" : "d\nd\nc\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,5 @@\n+d\n+d\n c\n-a\n+b\n d\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "b\nd\nc\na\nc\nc\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,8 @@\n+b\n+d\n+c\n+a\n+c\n+c\n+c\n+a\n"
+  },
+  {
+    "base" : "d\nd\na\nb\nc\nd\nc\nd\n",
+    "context" : 3,
+    "patched" : "d\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,3 @@\n d\n-d\n a\n b\n-c\n-d\n-c\n-d\n"
+  },
+  {
+    "base" : "c\nc\na\nc\nb\n",
+    "context" : 2,
+    "patched" : "a\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,3 @@\n-c\n-c\n a\n-c\n-b\n+a\n+d\n"
+  },
+  {
+    "base" : "d\n",
+    "context" : 3,
+    "patched" : "a\nc\nb\na\nb\nc\nc\nd\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,10 @@\n+a\n+c\n+b\n+a\n+b\n+c\n+c\n+d\n d\n+b\n"
+  },
+  {
+    "base" : "b\nc\nd\nc\nb\nd\n",
+    "context" : 3,
+    "patched" : "b\na\nb\na\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,6 @@\n b\n-c\n-d\n-c\n+a\n b\n+a\n d\n+a\n"
+  },
+  {
+    "base" : "d\nb\nb\nc\nc\n",
+    "context" : 2,
+    "patched" : "c\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,3 @@\n-d\n+c\n b\n b\n-c\n-c\n"
+  },
+  {
+    "base" : "a\nd\nb\na\na\n",
+    "context" : 0,
+    "patched" : "a\nd\na\nc\nc\nb\nd\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -3,1 +2,0 @@\n-b\n@@ -4,0 +4,5 @@\n+c\n+c\n+b\n+d\n+b\n"
+  },
+  {
+    "base" : "b\na\n",
+    "context" : 3,
+    "patched" : "c\na\nc\nc\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,6 @@\n-b\n+c\n+a\n+c\n+c\n a\n+b\n"
+  },
+  {
+    "base" : "a\nb\n",
+    "context" : 1,
+    "patched" : "d\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,3 @@\n-a\n-b\n+d\n+c\n+c\n"
+  },
+  {
+    "base" : "c\nb\nd\nb\nb\na\nc\n",
+    "context" : 3,
+    "patched" : "b\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,3 @@\n-c\n-b\n-d\n b\n b\n-a\n-c\n+d\n"
+  },
+  {
+    "base" : "d\nc\nb\na\na\na\na\nb\nb\n",
+    "context" : 0,
+    "patched" : "a\nd\nd\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,2 @@\n+a\n+d\n@@ -1,0 +4,1 @@\n+d\n@@ -3,7 +5,0 @@\n-b\n-a\n-a\n-a\n-a\n-b\n-b\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "a\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,2 @@\n+a\n+b\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "d\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,3 @@\n+d\n+d\n+a\n"
+  },
+  {
+    "base" : "c\nb\nc\nb\nc\na\nb\nd\na\na\n",
+    "context" : 1,
+    "patched" : "b\na\nc\na\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,6 @@\n-c\n-b\n-c\n b\n+a\n c\n a\n-b\n d\n-a\n-a\n+c\n"
+  },
+  {
+    "base" : "a\nb\nb\nd\nc\nc\nd\n",
+    "context" : 3,
+    "patched" : "a\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,1 @@\n a\n-b\n-b\n-d\n-c\n-c\n-d\n"
+  },
+  {
+    "base" : "c\nc\nb\nb\na\na\n",
+    "context" : 3,
+    "patched" : "b\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,3 @@\n-c\n-c\n b\n-b\n a\n-a\n+b\n"
+  },
+  {
+    "base" : "d\na\nc\na\nc\nb\nd\nc\na\n",
+    "context" : 1,
+    "patched" : "d\nc\nd\nb\nc\na\nb\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,9 @@\n d\n-a\n-c\n-a\n c\n-b\n d\n+b\n c\n a\n+b\n+c\n+b\n"
+  },
+  {
+    "base" : "b\na\nc\na\nc\n",
+    "context" : 2,
+    "patched" : "d\nc\nb\nd\nc\nc\na\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,9 @@\n+d\n+c\n b\n-a\n+d\n c\n+c\n a\n+d\n c\n"
+  },
+  {
+    "base" : "a\nb\nb\nc\n",
+    "context" : 3,
+    "patched" : "a\nb\na\na\nd\nb\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,8 @@\n a\n b\n+a\n+a\n+d\n+b\n+a\n b\n-c\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 1,
+    "patched" : "c\na\na\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,5 @@\n c\n+a\n+a\n+c\n+b\n"
+  },
+  {
+    "base" : "d\nd\na\nc\n",
+    "context" : 1,
+    "patched" : "b\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,3 @@\n-d\n-d\n-a\n+b\n c\n+b\n"
+  },
+  {
+    "base" : "a\nc\na\na\nd\nd\na\n",
+    "context" : 1,
+    "patched" : "c\na\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,1 @@\n-a\n c\n@@ -4,4 +3,2 @@\n a\n-d\n-d\n-a\n+b\n"
+  },
+  {
+    "base" : "b\nb\nd\nc\nd\nc\nd\n",
+    "context" : 3,
+    "patched" : "c\na\nb\nd\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,6 @@\n-b\n-b\n-d\n c\n+a\n+b\n d\n c\n-d\n+a\n"
+  },
+  {
+    "base" : "a\nc\nc\n",
+    "context" : 1,
+    "patched" : "d\nb\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,4 @@\n-a\n-c\n-c\n+d\n+b\n+d\n+d\n"
+  },
+  {
+    "base" : "a\na\na\n",
+    "context" : 0,
+    "patched" : "a\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,2 +2,2 @@\n-a\n-a\n+c\n+d\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 3,
+    "patched" : "b\na\nc\na\nd\nc\nc\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,10 @@\n+b\n+a\n c\n+a\n+d\n+c\n+c\n+a\n+a\n+a\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-c\n"
+  },
+  {
+    "base" : "c\nb\n",
+    "context" : 3,
+    "patched" : "d\na\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,4 @@\n-c\n-b\n+d\n+a\n+a\n+d\n"
+  },
+  {
+    "base" : "a\nd\nd\nb\nb\nd\nb\n",
+    "context" : 2,
+    "patched" : "c\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,2 @@\n-a\n-d\n-d\n-b\n-b\n-d\n-b\n+c\n+c\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 0,
+    "patched" : "b\nd\nb\nd\nb\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,7 @@\n-c\n+b\n+d\n+b\n+d\n+b\n+d\n+a\n"
+  },
+  {
+    "base" : "a\na\nb\nb\nd\nb\na\nd\na\n",
+    "context" : 3,
+    "patched" : "a\nd\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,4 @@\n a\n-a\n-b\n-b\n d\n-b\n-a\n-d\n+c\n a\n"
+  },
+  {
+    "base" : "a\na\nb\nd\na\nd\nb\nd\nd\nc\n",
+    "context" : 0,
+    "patched" : "c\nd\nc\na\nc\nd\nc\nd\nb\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,1 @@\n-a\n-a\n-b\n+c\n@@ -4,0 +3,1 @@\n+c\n@@ -6,2 +5,1 @@\n-d\n-b\n+c\n@@ -8,0 +7,1 @@\n+c\n@@ -9,0 +9,2 @@\n+b\n+b\n"
+  },
+  {
+    "base" : "d\nd\n",
+    "context" : 0,
+    "patched" : "a\na\nc\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,3 @@\n-d\n+a\n+a\n+c\n@@ -2,0 +5,1 @@\n+c\n"
+  },
+  {
+    "base" : "b\na\na\nd\nc\nd\nb\n",
+    "context" : 3,
+    "patched" : "b\nb\nc\na\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,6 @@\n b\n+b\n+c\n a\n a\n-d\n-c\n-d\n b\n"
+  },
+  {
+    "base" : "a\nd\nb\na\nd\nd\nc\na\nc\nd\nb\n",
+    "context" : 3,
+    "patched" : "a\na\nb\na\nc\nc\nb\nc\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,10 @@\n a\n-d\n+a\n b\n a\n-d\n-d\n c\n-a\n c\n-d\n b\n+c\n+c\n+a\n"
+  },
+  {
+    "base" : "b\n",
+    "context" : 1,
+    "patched" : "c\nc\nc\na\nb\na\na\na\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,10 @@\n+c\n+c\n+c\n+a\n b\n+a\n+a\n+a\n+d\n+c\n"
+  },
+  {
+    "base" : "d\nd\nd\na\na\na\nb\nd\nb\nd\na\n",
+    "context" : 2,
+    "patched" : "b\na\nc\nc\nd\na\na\nc\nd\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,11 @@\n-d\n-d\n-d\n+b\n a\n+c\n+c\n+d\n a\n a\n-b\n+c\n d\n-b\n d\n a\n"
+  },
+  {
+    "base" : "d\nc\n",
+    "context" : 2,
+    "patched" : "a\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,3 @@\n-d\n+a\n c\n+d\n"
+  },
+  {
+    "base" : "a\nd\nd\nd\nd\nd\nd\na\nc\nd\n",
+    "context" : 3,
+    "patched" : "c\nd\nd\nc\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,6 @@\n-a\n-d\n-d\n-d\n-d\n+c\n d\n d\n-a\n c\n-d\n+b\n+b\n"
+  },
+  {
+    "base" : "b\nb\nd\nd\na\nc\nd\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +0,0 @@\n-b\n-b\n-d\n-d\n-a\n-c\n-d\n"
+  },
+  {
+    "base" : "c\nb\nd\nd\nb\nd\n",
+    "context" : 1,
+    "patched" : "c\nb\nc\nd\nb\nd\nc\nd\nd\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,5 +2,10 @@\n b\n+c\n d\n-d\n b\n d\n+c\n+d\n+d\n+b\n+b\n"
+  },
+  {
+    "base" : "a\nc\nd\nc\nb\n",
+    "context" : 1,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +0,0 @@\n-a\n-c\n-d\n-c\n-b\n"
+  },
+  {
+    "base" : "b\n",
+    "context" : 2,
+    "patched" : "a\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,4 @@\n-b\n+a\n+c\n+c\n+d\n"
+  },
+  {
+    "base" : "a\na\n",
+    "context" : 0,
+    "patched" : "b\na\nc\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+b\n@@ -1,0 +3,2 @@\n+c\n+b\n"
+  },
+  {
+    "base" : "",
+    "context" : 1,
+    "patched" : "",
+    "unified" : ""
+  },
+  {
+    "base" : "a\nb\na\n",
+    "context" : 1,
+    "patched" : "d\nb\nc\na\nc\nb\nb\nb\na\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,11 @@\n+d\n+b\n+c\n a\n+c\n+b\n b\n+b\n a\n+b\n+d\n"
+  },
+  {
+    "base" : "a\nd\nc\nc\nc\nb\nd\na\nd\n",
+    "context" : 0,
+    "patched" : "b\nb\nc\nc\nc\na\na\nb\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,2 @@\n-a\n-d\n+b\n+b\n@@ -6,2 +6,1 @@\n-b\n-d\n+a\n@@ -8,0 +8,2 @@\n+b\n+c\n"
+  },
+  {
+    "base" : "d\nb\na\na\na\nc\n",
+    "context" : 3,
+    "patched" : "d\na\na\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,5 @@\n d\n-b\n a\n a\n a\n-c\n+d\n"
+  },
+  {
+    "base" : "a\na\nc\nb\nc\n",
+    "context" : 3,
+    "patched" : "a\nd\nb\nd\nd\nc\nd\nb\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,10 @@\n a\n-a\n+d\n+b\n+d\n+d\n c\n+d\n b\n c\n+b\n"
+  },
+  {
+    "base" : "a\nd\nc\nc\nc\nb\na\n",
+    "context" : 0,
+    "patched" : "a\nb\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,4 +1,0 @@\n-d\n-c\n-c\n-c\n@@ -7,0 +4,1 @@\n+c\n"
+  },
+  {
+    "base" : "d\nd\nd\n",
+    "context" : 3,
+    "patched" : "a\nc\na\nb\na\na\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,8 @@\n-d\n-d\n-d\n+a\n+c\n+a\n+b\n+a\n+a\n+c\n+b\n"
+  },
+  {
+    "base" : "b\nb\nc\n",
+    "context" : 2,
+    "patched" : "d\nd\nd\nb\nd\na\na\nc\nd\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,11 @@\n-b\n+d\n+d\n+d\n b\n+d\n+a\n+a\n+c\n+d\n c\n+b\n"
+  },
+  {
+    "base" : "c\nd\nc\nb\na\nb\na\nb\na\na\nd\n",
+    "context" : 2,
+    "patched" : "d\nc\na\na\nd\nb\na\na\na\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,11 @@\n-c\n d\n c\n-b\n a\n-b\n a\n+d\n b\n+a\n a\n a\n-d\n+a\n+b\n"
+  },
+  {
+    "base" : "d\n",
+    "context" : 1,
+    "patched" : "c\nd\nb\na\nd\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,7 @@\n+c\n+d\n+b\n+a\n d\n+a\n+a\n"
+  },
+  {
+    "base" : "d\nb\nd\nd\nd\nb\nb\na\na\nc\nd\n",
+    "context" : 1,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +0,0 @@\n-d\n-b\n-d\n-d\n-d\n-b\n-b\n-a\n-a\n-c\n-d\n"
+  },
+  {
+    "base" : "b\nd\nd\nb\nd\nb\nd\na\n",
+    "context" : 2,
+    "patched" : "a\nc\na\na\nb\nc\na\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,9 @@\n-b\n-d\n-d\n+a\n+c\n+a\n+a\n b\n-d\n+c\n+a\n b\n-d\n a\n"
+  },
+  {
+    "base" : "b\nd\nb\nb\na\nc\na\nc\n",
+    "context" : 1,
+    "patched" : "b\na\nb\nb\nb\nb\nb\nb\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,10 @@\n b\n-d\n+a\n b\n b\n-a\n-c\n-a\n+b\n+b\n+b\n+b\n+b\n c\n"
+  },
+  {
+    "base" : "c\nc\nd\nd\nd\nc\na\nb\na\n",
+    "context" : 0,
+    "patched" : "d\nc\nc\nb\nb\na\nc\nc\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +0,0 @@\n-c\n-c\n@@ -4,2 +1,0 @@\n-d\n-d\n@@ -7,1 +3,1 @@\n-a\n+c\n@@ -8,0 +5,1 @@\n+b\n@@ -9,0 +7,4 @@\n+c\n+c\n+d\n+c\n"
+  },
+  {
+    "base" : "b\na\nd\n",
+    "context" : 2,
+    "patched" : "a\nc\nc\nc\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,7 @@\n-b\n a\n+c\n+c\n+c\n+c\n+c\n d\n"
+  },
+  {
+    "base" : "b\na\nc\n",
+    "context" : 3,
+    "patched" : "a\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,1 @@\n-b\n a\n-c\n"
+  },
+  {
+    "base" : "c\nc\nd\na\nb\na\nb\nd\nb\nb\nb\n",
+    "context" : 3,
+    "patched" : "b\nc\nc\na\nd\nc\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,8 @@\n+b\n c\n c\n-d\n a\n-b\n-a\n-b\n d\n-b\n-b\n-b\n+c\n+a\n+c\n"
+  },
+  {
+    "base" : "b\na\na\nc\nd\nd\na\nb\nc\n",
+    "context" : 1,
+    "patched" : "a\nb\nb\nc\na\nd\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,8 @@\n-b\n-a\n a\n+b\n+b\n c\n-d\n-d\n a\n-b\n+d\n c\n+a\n"
+  },
+  {
+    "base" : "a\nb\nc\nc\na\n",
+    "context" : 3,
+    "patched" : "c\na\nd\nc\na\nc\nd\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,9 @@\n-a\n-b\n c\n+a\n+d\n c\n a\n+c\n+d\n+d\n+b\n"
+  },
+  {
+    "base" : "a\nc\nc\nc\nc\n",
+    "context" : 0,
+    "patched" : "a\nd\na\nb\nc\nb\nc\nd\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,0 +2,3 @@\n+d\n+a\n+b\n@@ -2,0 +6,1 @@\n+b\n@@ -3,0 +8,1 @@\n+d\n"
+  },
+  {
+    "base" : "d\nb\na\nb\n",
+    "context" : 2,
+    "patched" : "d\na\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,4 @@\n d\n-b\n a\n b\n+c\n"
+  },
+  {
+    "base" : "a\na\nb\n",
+    "context" : 1,
+    "patched" : "c\nc\na\nc\na\nd\nc\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,9 @@\n+c\n+c\n a\n+c\n a\n+d\n+c\n+b\n b\n"
+  },
+  {
+    "base" : "c\na\n",
+    "context" : 2,
+    "patched" : "d\nc\nc\nd\nb\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,7 @@\n+d\n+c\n c\n+d\n+b\n a\n+c\n"
+  },
+  {
+    "base" : "d\nb\n",
+    "context" : 3,
+    "patched" : "d\nc\nb\na\na\nd\nc\nd\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,10 @@\n d\n+c\n+b\n+a\n+a\n+d\n+c\n+d\n b\n+d\n"
+  },
+  {
+    "base" : "d\nc\nb\nb\nd\na\na\na\na\n",
+    "context" : 2,
+    "patched" : "b\nc\nb\nb\na\nb\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,8 @@\n-d\n+b\n c\n b\n b\n-d\n-a\n a\n-a\n-a\n+b\n+b\n+b\n"
+  },
+  {
+    "base" : "b\nd\nd\nd\n",
+    "context" : 3,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +0,0 @@\n-b\n-d\n-d\n-d\n"
+  },
+  {
+    "base" : "b\nb\nc\na\na\nb\nd\nd\nb\na\nd\n",
+    "context" : 3,
+    "patched" : "b\nc\nc\nb\nb\nd\nb\nb\na\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,11 @@\n b\n-b\n c\n-a\n-a\n+c\n b\n-d\n+b\n d\n b\n+b\n a\n-d\n+a\n+b\n"
+  },
+  {
+    "base" : "b\nc\na\nc\nd\na\nd\nb\n",
+    "context" : 1,
+    "patched" : "c\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,2 @@\n-b\n-c\n-a\n c\n-d\n a\n-d\n-b\n"
+  },
+  {
+    "base" : "c\na\nb\nc\n",
+    "context" : 1,
+    "patched" : "d\nc\nc\nd\nd\nb\nc\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,10 @@\n+d\n c\n-a\n+c\n+d\n+d\n b\n c\n+c\n+c\n+d\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "a\na\nc\na\nc\na\nc\nc\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,10 @@\n+a\n+a\n+c\n+a\n+c\n+a\n+c\n+c\n+d\n+d\n"
+  },
+  {
+    "base" : "a\nb\nc\nc\na\nb\n",
+    "context" : 0,
+    "patched" : "b\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-a\n@@ -3,3 +2,1 @@\n-c\n-c\n-a\n+d\n"
+  },
+  {
+    "base" : "d\nc\n",
+    "context" : 1,
+    "patched" : "b\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,2 @@\n-d\n-c\n+b\n+a\n"
+  },
+  {
+    "base" : "b\na\nc\na\nd\nd\na\nb\nc\n",
+    "context" : 1,
+    "patched" : "c\nc\nb\nb\na\na\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,8 @@\n+c\n+c\n+b\n b\n a\n-c\n a\n d\n-d\n a\n-b\n-c\n"
+  },
+  {
+    "base" : "a\nb\nd\n",
+    "context" : 0,
+    "patched" : "c\nc\nb\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,2 @@\n-a\n+c\n+c\n@@ -3,1 +4,2 @@\n-d\n+c\n+a\n"
+  },
+  {
+    "base" : "d\na\nd\nc\nc\nc\nc\nc\nb\nc\nc\n",
+    "context" : 1,
+    "patched" : "c\nd\na\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,5 @@\n+c\n d\n a\n-d\n-c\n-c\n-c\n-c\n-c\n b\n-c\n c\n"
+  },
+  {
+    "base" : "a\na\n",
+    "context" : 3,
+    "patched" : "c\nb\nd\na\nd\nd\nd\nc\nb\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,11 @@\n+c\n+b\n+d\n+a\n+d\n+d\n+d\n+c\n+b\n a\n a\n"
+  },
+  {
+    "base" : "d\nc\n",
+    "context" : 1,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +0,0 @@\n-d\n-c\n"
+  },
+  {
+    "base" : "b\nb\nc\na\nd\nd\nd\nc\nc\nd\n",
+    "context" : 1,
+    "patched" : "c\na\nc\na\nc\nb\nb\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,8 @@\n-b\n-b\n c\n a\n-d\n-d\n-d\n c\n+a\n+c\n+b\n+b\n c\n"
+  },
+  {
+    "base" : "d\nc\nd\na\nc\nc\n",
+    "context" : 1,
+    "patched" : "b\nb\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,4 @@\n-d\n-c\n-d\n-a\n-c\n+b\n+b\n+b\n c\n"
+  },
+  {
+    "base" : "d\nb\nb\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +0,0 @@\n-d\n-b\n-b\n"
+  },
+  {
+    "base" : "b\nc\n",
+    "context" : 3,
+    "patched" : "d\nc\nc\nd\nd\na\nd\na\nb\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,11 @@\n-b\n+d\n c\n+c\n+d\n+d\n+a\n+d\n+a\n+b\n+a\n+a\n"
+  },
+  {
+    "base" : "a\na\n",
+    "context" : 3,
+    "patched" : "d\nd\nd\nc\na\nd\nc\nc\nc\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,11 @@\n+d\n+d\n+d\n+c\n a\n+d\n+c\n+c\n+c\n+b\n a\n"
+  },
+  {
+    "base" : "a\nb\na\nd\nd\na\na\nd\n",
+    "context" : 3,
+    "patched" : "c\na\nc\nb\na\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,8 @@\n+c\n a\n+c\n b\n a\n-d\n-d\n a\n a\n-d\n+a\n"
+  },
+  {
+    "base" : "b\nd\nb\n",
+    "context" : 1,
+    "patched" : "a\nd\nd\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,5 @@\n-b\n+a\n+d\n d\n+b\n b\n"
+  },
+  {
+    "base" : "d\nd\nb\nd\nc\nd\nb\nd\nd\na\nb\n",
+    "context" : 0,
+    "patched" : "d\na\na\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,8 +2,1 @@\n-d\n-b\n-d\n-c\n-d\n-b\n-d\n-d\n+a\n@@ -10,0 +4,1 @@\n+b\n"
+  },
+  {
+    "base" : "b\nb\nd\n",
+    "context" : 2,
+    "patched" : "c\na\nc\nc\nb\nb\nc\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,9 @@\n+c\n+a\n+c\n+c\n b\n+b\n+c\n b\n d\n"
+  },
+  {
+    "base" : "a\nd\nb\na\nc\nd\nc\nb\nb\na\nb\n",
+    "context" : 2,
+    "patched" : "a\nd\nc\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,5 @@\n a\n d\n-b\n-a\n c\n d\n c\n-b\n-b\n-a\n-b\n"
+  },
+  {
+    "base" : "c\nb\nd\n",
+    "context" : 3,
+    "patched" : "c\nd\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,4 @@\n c\n-b\n d\n+c\n+a\n"
+  },
+  {
+    "base" : "",
+    "context" : 0,
+    "patched" : "c\nc\na\nc\na\na\nc\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,9 @@\n+c\n+c\n+a\n+c\n+a\n+a\n+c\n+a\n+d\n"
+  },
+  {
+    "base" : "",
+    "context" : 1,
+    "patched" : "c\nc\nb\nd\na\na\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,8 @@\n+c\n+c\n+b\n+d\n+a\n+a\n+d\n+a\n"
+  },
+  {
+    "base" : "a\nd\nc\na\nb\nc\nb\n",
+    "context" : 3,
+    "patched" : "c\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,1 @@\n-a\n-d\n-c\n-a\n-b\n c\n-b\n"
+  },
+  {
+    "base" : "b\nc\nc\na\nc\nb\n",
+    "context" : 2,
+    "patched" : "d\nb\nd\nb\nd\nd\na\nd\na\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,10 @@\n+d\n b\n-c\n-c\n+d\n+b\n+d\n+d\n+a\n+d\n a\n c\n"
+  },
+  {
+    "base" : "c\nd\nd\nc\nc\n",
+    "context" : 2,
+    "patched" : "c\nd\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,4 @@\n c\n d\n+b\n d\n-c\n-c\n"
+  },
+  {
+    "base" : "b\nb\n",
+    "context" : 3,
+    "patched" : "b\nb\nd\nc\na\na\nd\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,9 @@\n b\n b\n+d\n+c\n+a\n+a\n+d\n+d\n+a\n"
+  },
+  {
+    "base" : "c\nc\nc\nb\nd\na\na\nc\na\na\nd\n",
+    "context" : 3,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +0,0 @@\n-c\n-c\n-c\n-b\n-d\n-a\n-a\n-c\n-a\n-a\n-d\n"
+  },
+  {
+    "base" : "c\nd\na\nc\nb\nb\n",
+    "context" : 3,
+    "patched" : "b\nb\nd\nd\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,6 @@\n-c\n+b\n+b\n+d\n d\n a\n c\n-b\n-b\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 1,
+    "patched" : "c\nb\nc\nb\nc\nc\nb\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,10 @@\n c\n+b\n+c\n+b\n+c\n+c\n+b\n+a\n+a\n+a\n"
+  },
+  {
+    "base" : "d\nd\nc\na\n",
+    "context" : 1,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +0,0 @@\n-d\n-d\n-c\n-a\n"
+  },
+  {
+    "base" : "d\nc\nd\nb\na\na\n",
+    "context" : 2,
+    "patched" : "a\nb\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,4 @@\n-d\n-c\n-d\n-b\n-a\n a\n+b\n+b\n+b\n"
+  },
+  {
+    "base" : "b\n",
+    "context" : 2,
+    "patched" : "b\nd\nd\nd\nb\nc\na\nc\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,10 @@\n b\n+d\n+d\n+d\n+b\n+c\n+a\n+c\n+c\n+a\n"
+  },
+  {
+    "base" : "",
+    "context" : 3,
+    "patched" : "d\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,3 @@\n+d\n+b\n+d\n"
+  },
+  {
+    "base" : "a\nb\nc\nb\na\nd\nb\nd\na\nc\nd\n",
+    "context" : 2,
+    "patched" : "d\nb\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,4 @@\n-a\n-b\n-c\n-b\n-a\n d\n b\n-d\n-a\n+c\n c\n-d\n"
+  },
+  {
+    "base" : "a\nb\nc\nc\nc\n",
+    "context" : 0,
+    "patched" : "b\na\nc\nd\nc\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-a\n@@ -3,1 +2,1 @@\n-c\n+a\n@@ -4,0 +4,1 @@\n+d\n@@ -5,0 +6,2 @@\n+a\n+b\n"
+  },
+  {
+    "base" : "d\na\na\nd\nd\nc\nc\na\na\nb\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +0,0 @@\n-d\n-a\n-a\n-d\n-d\n-c\n-c\n-a\n-a\n-b\n"
+  },
+  {
+    "base" : "d\nc\nd\nb\nd\n",
+    "context" : 2,
+    "patched" : "d\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,1 @@\n d\n-c\n-d\n-b\n-d\n"
+  },
+  {
+    "base" : "b\nb\na\n",
+    "context" : 3,
+    "patched" : "d\nc\nd\nc\nc\nd\na\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,9 @@\n-b\n-b\n+d\n+c\n+d\n+c\n+c\n+d\n a\n+d\n+d\n"
+  },
+  {
+    "base" : "",
+    "context" : 1,
+    "patched" : "d\nb\nc\nc\na\na\na\nc\nc\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,11 @@\n+d\n+b\n+c\n+c\n+a\n+a\n+a\n+c\n+c\n+d\n+b\n"
+  },
+  {
+    "base" : "b\na\nc\nc\na\nc\nb\n",
+    "context" : 0,
+    "patched" : "b\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,6 +1,0 @@\n-a\n-c\n-c\n-a\n-c\n-b\n"
+  },
+  {
+    "base" : "",
+    "context" : 1,
+    "patched" : "b\na\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,4 @@\n+b\n+a\n+d\n+c\n"
+  },
+  {
+    "base" : "d\nd\na\nd\nb\nc\na\nc\nc\na\n",
+    "context" : 1,
+    "patched" : "b\nb\nd\nd\nc\nd\nb\nb\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,10 @@\n+b\n+b\n d\n d\n-a\n+c\n d\n b\n-c\n-a\n-c\n-c\n+b\n a\n+d\n"
+  },
+  {
+    "base" : "b\nd\nc\nd\nb\nc\n",
+    "context" : 2,
+    "patched" : "c\nd\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,4 @@\n-b\n-d\n c\n d\n b\n-c\n+d\n"
+  },
+  {
+    "base" : "b\nd\nd\na\nb\na\nd\nb\na\nd\n",
+    "context" : 1,
+    "patched" : "a\nc\nd\na\nb\na\nc\nc\nb\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,3 @@\n-b\n-d\n+a\n+c\n d\n@@ -6,5 +6,6 @@\n a\n-d\n+c\n+c\n b\n a\n-d\n+c\n"
+  },
+  {
+    "base" : "b\nb\n",
+    "context" : 0,
+    "patched" : "a\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,1 @@\n-b\n-b\n+a\n"
+  },
+  {
+    "base" : "a\nc\nc\na\nd\n",
+    "context" : 3,
+    "patched" : "b\nc\na\nd\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,6 @@\n-a\n+b\n c\n-c\n a\n d\n+a\n+a\n"
+  },
+  {
+    "base" : "a\nb\nd\na\n",
+    "context" : 0,
+    "patched" : "a\nd\nd\nd\nc\nd\nd\nc\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,1 +1,0 @@\n-b\n@@ -4,1 +3,8 @@\n-a\n+d\n+d\n+c\n+d\n+d\n+c\n+c\n+c\n"
+  },
+  {
+    "base" : "c\na\na\nb\n",
+    "context" : 3,
+    "patched" : "c\nc\nc\na\nb\nd\na\nb\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,10 @@\n c\n+c\n+c\n a\n+b\n+d\n a\n b\n+b\n+c\n"
+  },
+  {
+    "base" : "b\nc\nd\na\nc\na\nd\nb\n",
+    "context" : 3,
+    "patched" : "c\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,2 @@\n-b\n-c\n-d\n-a\n c\n-a\n d\n-b\n"
+  },
+  {
+    "base" : "b\nb\n",
+    "context" : 0,
+    "patched" : "a\na\nc\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,3 @@\n-b\n+a\n+a\n+c\n@@ -2,0 +5,1 @@\n+a\n"
+  },
+  {
+    "base" : "c\nb\na\na\nc\n",
+    "context" : 3,
+    "patched" : "c\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,2 @@\n c\n-b\n-a\n-a\n c\n"
+  },
+  {
+    "base" : "b\na\nc\nb\nc\n",
+    "context" : 0,
+    "patched" : "c\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +0,0 @@\n-b\n-a\n-c\n-b\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 0,
+    "patched" : "c\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,0 +2,2 @@\n+b\n+b\n"
+  },
+  {
+    "base" : "a\nc\n",
+    "context" : 2,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +0,0 @@\n-a\n-c\n"
+  },
+  {
+    "base" : "a\nb\nd\nb\nd\na\nb\nb\nc\n",
+    "context" : 1,
+    "patched" : "d\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,3 @@\n-a\n-b\n-d\n-b\n d\n+a\n a\n-b\n-b\n-c\n"
+  },
+  {
+    "base" : "b\na\nd\nd\na\nb\na\nc\n",
+    "context" : 3,
+    "patched" : "c\nc\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,4 @@\n-b\n-a\n-d\n-d\n-a\n-b\n-a\n+c\n+c\n c\n+a\n"
+  },
+  {
+    "base" : "d\na\na\nc\nc\nb\nd\nc\nd\n",
+    "context" : 0,
+    "patched" : "b\nd\na\na\nc\na\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+b\n@@ -5,4 +6,2 @@\n-c\n-b\n-d\n-c\n+a\n+a\n"
+  },
+  {
+    "base" : "a\nb\nc\na\nc\nd\nc\n",
+    "context" : 1,
+    "patched" : "b\na\nd\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,5 @@\n-a\n b\n-c\n a\n-c\n d\n-c\n+a\n+b\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 1,
+    "patched" : "d\nc\nd\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,5 @@\n-a\n+d\n+c\n+d\n+b\n+c\n"
+  },
+  {
+    "base" : "d\na\nb\nc\n",
+    "context" : 2,
+    "patched" : "d\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,2 @@\n d\n-a\n b\n-c\n"
+  },
+  {
+    "base" : "c\na\nc\nb\nc\n",
+    "context" : 2,
+    "patched" : "c\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,2 @@\n c\n a\n-c\n-b\n-c\n"
+  },
+  {
+    "base" : "d\nd\na\nb\na\nb\nc\n",
+    "context" : 2,
+    "patched" : "b\na\nc\na\nb\nb\nb\nc\nb\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,11 @@\n-d\n-d\n-a\n b\n+a\n+c\n a\n+b\n b\n+b\n c\n+b\n+a\n+d\n"
+  },
+  {
+    "base" : "c\nb\nb\nd\n",
+    "context" : 0,
+    "patched" : "a\nb\nc\nd\nd\na\nb\nb\nd\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,2 @@\n+a\n+b\n@@ -1,0 +4,3 @@\n+d\n+d\n+a\n@@ -4,0 +10,2 @@\n+c\n+b\n"
+  },
+  {
+    "base" : "d\nd\nd\nc\nc\n",
+    "context" : 0,
+    "patched" : "a\nb\na\na\nb\nd\nb\nc\nb\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,5 @@\n-d\n-d\n+a\n+b\n+a\n+a\n+b\n@@ -3,0 +7,3 @@\n+b\n+c\n+b\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "c\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+c\n"
+  },
+  {
+    "base" : "b\nd\na\na\nc\na\nc\nd\nd\nd\n",
+    "context" : 3,
+    "patched" : "c\nc\na\nc\nb\nb\nc\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,9 @@\n-b\n-d\n-a\n-a\n+c\n c\n a\n c\n-d\n-d\n+b\n+b\n+c\n+a\n d\n"
+  },
+  {
+    "base" : "b\nc\nb\nc\nd\n",
+    "context" : 1,
+    "patched" : "d\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,2 @@\n-b\n-c\n-b\n-c\n d\n+a\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 3,
+    "patched" : "b\nb\nb\na\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,6 @@\n+b\n+b\n+b\n a\n+d\n+d\n"
+  },
+  {
+    "base" : "a\nd\nd\na\na\nb\nc\nb\na\n",
+    "context" : 1,
+    "patched" : "b\nd\nb\nc\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,3 @@\n-a\n-d\n+b\n d\n-a\n-a\n b\n@@ -8,2 +5,2 @@\n b\n-a\n+b\n"
+  },
+  {
+    "base" : "a\nd\nd\n",
+    "context" : 1,
+    "patched" : "d\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,1 @@\n-a\n-d\n d\n"
+  },
+  {
+    "base" : "d\nd\nd\nd\na\na\na\nd\na\nc\nd\n",
+    "context" : 0,
+    "patched" : "b\nc\na\na\na\nd\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,2 @@\n-d\n-d\n-d\n-d\n+b\n+c\n@@ -9,2 +7,1 @@\n-a\n-c\n+b\n"
+  },
+  {
+    "base" : "b\nb\nd\nc\nb\nc\nd\na\nb\nb\nd\n",
+    "context" : 3,
+    "patched" : "c\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,2 @@\n-b\n-b\n-d\n c\n-b\n-c\n-d\n a\n-b\n-b\n-d\n"
+  },
+  {
+    "base" : "d\nd\nb\nd\na\nd\n",
+    "context" : 2,
+    "patched" : "b\na\na\nd\nd\nd\nc\na\nc\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,11 @@\n+b\n+a\n+a\n d\n d\n-b\n d\n+c\n a\n+c\n d\n+a\n"
+  },
+  {
+    "base" : "d\nc\nc\na\nc\nc\nd\n",
+    "context" : 1,
+    "patched" : "c\nb\nb\nb\nc\nc\nd\na\nd\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,5 @@\n-d\n-c\n c\n-a\n+b\n+b\n+b\n c\n@@ -7,1 +7,5 @@\n d\n+a\n+d\n+a\n+c\n"
+  },
+  {
+    "base" : "c\nd\na\nb\nd\na\na\nc\n",
+    "context" : 2,
+    "patched" : "b\nb\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,4 @@\n-c\n-d\n-a\n b\n-d\n-a\n-a\n+b\n+c\n c\n"
+  },
+  {
+    "base" : "d\nc\nd\nc\nd\nd\nb\nd\nb\n",
+    "context" : 1,
+    "patched" : "b\na\nb\na\nc\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,8 @@\n-d\n-c\n-d\n-c\n-d\n-d\n b\n-d\n+a\n b\n+a\n+c\n+a\n+a\n+a\n"
+  },
+  {
+    "base" : "a\nd\nb\nc\nc\nb\nc\n",
+    "context" : 1,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +0,0 @@\n-a\n-d\n-b\n-c\n-c\n-b\n-c\n"
+  },
+  {
+    "base" : "c\nd\na\nd\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +0,0 @@\n-c\n-d\n-a\n-d\n"
+  },
+  {
+    "base" : "c\nd\nd\nc\nc\nc\nc\nd\n",
+    "context" : 3,
+    "patched" : "c\nc\na\nb\nb\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,7 @@\n c\n-d\n-d\n-c\n-c\n-c\n c\n-d\n+a\n+b\n+b\n+a\n+b\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 0,
+    "patched" : "c\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,2 @@\n-a\n+c\n+d\n"
+  },
+  {
+    "base" : "d\n",
+    "context" : 0,
+    "patched" : "d\n",
+    "unified" : ""
+  },
+  {
+    "base" : "a\nd\n",
+    "context" : 1,
+    "patched" : "b\nc\nd\nd\nc\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,7 @@\n-a\n+b\n+c\n d\n+d\n+c\n+c\n+b\n"
+  },
+  {
+    "base" : "c\nd\na\nd\n",
+    "context" : 2,
+    "patched" : "a\nd\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,4 @@\n-c\n-d\n a\n+d\n+c\n d\n"
+  },
+  {
+    "base" : "d\nd\na\nd\n",
+    "context" : 0,
+    "patched" : "d\na\na\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,1 +1,0 @@\n-d\n@@ -4,1 +3,4 @@\n-d\n+a\n+a\n+a\n+a\n"
+  },
+  {
+    "base" : "a\nc\nd\nc\nd\nb\nb\nb\nd\n",
+    "context" : 1,
+    "patched" : "d\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,3 @@\n-a\n-c\n d\n c\n-d\n-b\n-b\n-b\n d\n"
+  },
+  {
+    "base" : "",
+    "context" : 3,
+    "patched" : "c\nb\nc\nc\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,7 @@\n+c\n+b\n+c\n+c\n+c\n+c\n+d\n"
+  },
+  {
+    "base" : "a\nc\nc\na\na\nc\na\nd\n",
+    "context" : 0,
+    "patched" : "d\nd\nb\nc\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,3 @@\n-a\n-c\n+d\n+d\n+b\n@@ -4,2 +4,0 @@\n-a\n-a\n@@ -8,1 +6,0 @@\n-d\n"
+  },
+  {
+    "base" : "a\nd\n",
+    "context" : 0,
+    "patched" : "b\nd\nc\nd\na\nd\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,4 @@\n+b\n+d\n+c\n+d\n@@ -1,0 +6,2 @@\n+d\n+b\n"
+  },
+  {
+    "base" : "c\nd\nd\n",
+    "context" : 2,
+    "patched" : "b\nb\nb\na\nc\na\na\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,9 @@\n+b\n+b\n+b\n+a\n+c\n+a\n+a\n c\n-d\n d\n"
+  },
+  {
+    "base" : "c\nc\nb\nd\na\nd\na\nb\nd\nb\nd\n",
+    "context" : 2,
+    "patched" : "a\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,2 @@\n-c\n-c\n-b\n-d\n a\n-d\n-a\n-b\n-d\n b\n-d\n"
+  },
+  {
+    "base" : "c\nc\n",
+    "context" : 3,
+    "patched" : "a\na\na\nb\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,6 @@\n-c\n-c\n+a\n+a\n+a\n+b\n+a\n+b\n"
+  },
+  {
+    "base" : "a\nc\na\na\nd\nb\nd\nd\nc\na\na\n",
+    "context" : 0,
+    "patched" : "c\na\na\na\na\nd\na\nb\nd\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-a\n@@ -2,0 +2,2 @@\n+a\n+a\n@@ -5,0 +7,1 @@\n+a\n@@ -7,1 +8,0 @@\n-d\n@@ -9,1 +9,0 @@\n-c\n@@ -11,1 +11,1 @@\n-a\n+c\n"
+  },
+  {
+    "base" : "b\na\nd\nc\nb\nc\n",
+    "context" : 2,
+    "patched" : "d\nd\nc\na\nb\nd\na\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,9 @@\n-b\n-a\n+d\n d\n c\n+a\n b\n-c\n+d\n+a\n+a\n+d\n"
+  },
+  {
+    "base" : "a\nc\nb\na\nd\nc\na\na\nd\na\nc\n",
+    "context" : 2,
+    "patched" : "c\na\na\nc\nd\nb\nb\na\nc\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,11 @@\n+c\n+a\n a\n c\n+d\n+b\n b\n a\n-d\n c\n-a\n-a\n d\n a\n-c\n"
+  },
+  {
+    "base" : "a\nb\nc\nb\nd\nc\nb\nc\nc\nc\n",
+    "context" : 3,
+    "patched" : "b\nc\nb\nd\nc\nb\nc\na\na\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,11 @@\n-a\n b\n c\n b\n d\n c\n b\n-c\n-c\n c\n+a\n+a\n+b\n+b\n"
+  },
+  {
+    "base" : "a\na\nb\nd\nb\n",
+    "context" : 3,
+    "patched" : "c\na\nd\nb\nc\nd\na\nc\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,10 @@\n+c\n a\n-a\n+d\n b\n+c\n d\n+a\n+c\n b\n+a\n"
+  },
+  {
+    "base" : "a\na\na\nb\na\nc\nb\nb\nd\nc\na\n",
+    "context" : 0,
+    "patched" : "b\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +0,0 @@\n-a\n-a\n-a\n@@ -5,2 +1,0 @@\n-a\n-c\n@@ -8,4 +2,0 @@\n-b\n-d\n-c\n-a\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 2,
+    "patched" : "a\nc\nc\nd\nb\nd\nd\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,9 @@\n a\n+c\n+c\n+d\n+b\n+d\n+d\n+c\n+a\n"
+  },
+  {
+    "base" : "a\nb\nb\nc\nc\nb\na\nc\nc\nd\n",
+    "context" : 2,
+    "patched" : "b\nd\na\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,5 @@\n-a\n-b\n b\n-c\n-c\n-b\n+d\n a\n-c\n-c\n+a\n d\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 1,
+    "patched" : "c\na\nd\na\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,6 @@\n+c\n a\n+d\n+a\n+d\n+c\n"
+  },
+  {
+    "base" : "a\nd\n",
+    "context" : 0,
+    "patched" : "c\nd\na\nd\nd\na\nb\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,2 @@\n+c\n+d\n@@ -1,0 +4,1 @@\n+d\n@@ -2,0 +6,4 @@\n+a\n+b\n+c\n+c\n"
+  },
+  {
+    "base" : "",
+    "context" : 3,
+    "patched" : "b\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,3 @@\n+b\n+d\n+d\n"
+  },
+  {
+    "base" : "c\nd\na\nb\na\na\nb\nd\n",
+    "context" : 2,
+    "patched" : "a\nb\nc\nb\nc\na\nc\nd\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,10 @@\n-c\n-d\n a\n b\n-a\n-a\n+c\n b\n+c\n+a\n+c\n+d\n+c\n d\n"
+  },
+  {
+    "base" : "c\nd\nb\nd\nb\nc\nd\nd\n",
+    "context" : 3,
+    "patched" : "d\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,3 @@\n-c\n d\n b\n-d\n-b\n-c\n-d\n d\n"
+  },
+  {
+    "base" : "a\nc\na\nd\n",
+    "context" : 2,
+    "patched" : "d\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,2 @@\n-a\n-c\n-a\n d\n+a\n"
+  },
+  {
+    "base" : "a\nc\na\nb\nd\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +0,0 @@\n-a\n-c\n-a\n-b\n-d\n"
+  },
+  {
+    "base" : "d\nc\nb\nd\nd\nb\nc\nc\n",
+    "context" : 0,
+    "patched" : "d\nd\na\nc\nb\na\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,3 +1,0 @@\n-c\n-b\n-d\n@@ -6,1 +3,1 @@\n-b\n+a\n@@ -7,0 +5,2 @@\n+b\n+a\n@@ -8,0 +8,1 @@\n+d\n"
+  },
+  {
+    "base" : "b\nd\nd\nc\nb\nc\na\nb\n",
+    "context" : 2,
+    "patched" : "a\na\nc\nd\nb\nd\nd\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,9 @@\n+a\n+a\n+c\n+d\n b\n d\n d\n-c\n b\n-c\n-a\n b\n"
+  },
+  {
+    "base" : "b\na\nc\nb\n",
+    "context" : 0,
+    "patched" : "a\nb\nb\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-b\n@@ -3,1 +1,0 @@\n-c\n@@ -4,0 +3,3 @@\n+b\n+d\n+d\n"
+  },
+  {
+    "base" : "c\nd\nd\nd\na\na\nd\n",
+    "context" : 1,
+    "patched" : "b\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,1 @@\n-c\n-d\n-d\n-d\n-a\n-a\n-d\n+b\n"
+  },
+  {
+    "base" : "d\na\na\nb\nb\na\na\nd\nb\na\n",
+    "context" : 1,
+    "patched" : "c\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,3 @@\n-d\n-a\n-a\n-b\n-b\n-a\n-a\n+c\n d\n-b\n a\n"
+  },
+  {
+    "base" : "d\nd\na\na\nc\n",
+    "context" : 0,
+    "patched" : "d\na\nc\na\nb\nb\nc\nc\nb\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,1 +1,0 @@\n-d\n@@ -3,0 +3,1 @@\n+c\n@@ -4,0 +5,3 @@\n+b\n+b\n+c\n@@ -5,0 +9,3 @@\n+b\n+d\n+d\n"
+  },
+  {
+    "base" : "d\nc\nb\nb\nd\nc\nb\n",
+    "context" : 3,
+    "patched" : "d\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,2 @@\n d\n-c\n-b\n-b\n d\n-c\n-b\n"
+  },
+  {
+    "base" : "b\nb\n",
+    "context" : 3,
+    "patched" : "c\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,3 @@\n+c\n b\n-b\n+c\n"
+  },
+  {
+    "base" : "b\nd\nb\na\nc\n",
+    "context" : 3,
+    "patched" : "b\nc\nd\nc\nc\na\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,8 @@\n b\n+c\n d\n-b\n+c\n+c\n a\n c\n+d\n"
+  },
+  {
+    "base" : "b\na\nd\nc\na\na\nc\nd\nd\na\n",
+    "context" : 1,
+    "patched" : "c\na\nc\nc\nb\nb\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,8 @@\n-b\n-a\n-d\n c\n a\n-a\n c\n-d\n+c\n+b\n+b\n d\n-a\n+c\n"
+  },
+  {
+    "base" : "d\n",
+    "context" : 0,
+    "patched" : "a\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,2 @@\n-d\n+a\n+a\n"
+  },
+  {
+    "base" : "d\nd\n",
+    "context" : 3,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +0,0 @@\n-d\n-d\n"
+  },
+  {
+    "base" : "d\nc\nb\na\na\na\nb\nd\nb\nd\nc\n",
+    "context" : 1,
+    "patched" : "d\nc\na\na\nb\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,2 +2,4 @@\n c\n+a\n+a\n b\n@@ -6,6 +8,1 @@\n a\n-b\n-d\n-b\n-d\n-c\n"
+  },
+  {
+    "base" : "d\nb\nc\n",
+    "context" : 0,
+    "patched" : "b\nc\nd\na\nb\nb\nd\nb\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-d\n@@ -3,0 +3,9 @@\n+d\n+a\n+b\n+b\n+d\n+b\n+a\n+a\n+a\n"
+  },
+  {
+    "base" : "a\nb\nc\na\na\nb\nb\nb\nd\nb\n",
+    "context" : 0,
+    "patched" : "d\na\nb\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+d\n@@ -3,2 +3,0 @@\n-c\n-a\n@@ -6,5 +4,0 @@\n-b\n-b\n-b\n-d\n-b\n"
+  },
+  {
+    "base" : "b\nd\nd\nd\na\nb\nc\n",
+    "context" : 2,
+    "patched" : "d\nd\nd\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,4 @@\n-b\n d\n d\n d\n-a\n-b\n-c\n+d\n"
+  },
+  {
+    "base" : "a\nb\na\na\nb\nc\nd\n",
+    "context" : 0,
+    "patched" : "a\nb\nc\nc\na\na\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -2,0 +3,2 @@\n+c\n+c\n@@ -6,1 +7,0 @@\n-c\n"
+  },
+  {
+    "base" : "c\na\nc\nd\na\nd\na\nc\nd\nc\n",
+    "context" : 1,
+    "patched" : "d\nc\nc\nb\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,10 +1,6 @@\n+d\n c\n-a\n c\n-d\n-a\n-d\n+b\n a\n-c\n-d\n c\n"
+  },
+  {
+    "base" : "b\nd\nd\nc\n",
+    "context" : 2,
+    "patched" : "b\na\nb\nc\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,6 @@\n b\n-d\n-d\n+a\n+b\n c\n+a\n+d\n"
+  },
+  {
+    "base" : "c\na\na\nb\na\nb\na\na\n",
+    "context" : 3,
+    "patched" : "d\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,1 @@\n-c\n-a\n-a\n-b\n-a\n-b\n-a\n-a\n+d\n"
+  },
+  {
+    "base" : "",
+    "context" : 3,
+    "patched" : "b\nd\na\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,5 @@\n+b\n+d\n+a\n+c\n+c\n"
+  },
+  {
+    "base" : "c\nd\na\nb\na\nd\n",
+    "context" : 2,
+    "patched" : "c\nc\nb\nc\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,6 @@\n c\n-d\n-a\n+c\n+b\n+c\n b\n-a\n d\n"
+  },
+  {
+    "base" : "b\nd\nd\n",
+    "context" : 0,
+    "patched" : "d\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +0,0 @@\n-b\n-d\n"
+  },
+  {
+    "base" : "a\nb\nd\nc\n",
+    "context" : 0,
+    "patched" : "a\nb\nb\nb\na\nb\nc\nc\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -3,1 +3,4 @@\n-d\n+b\n+b\n+a\n+b\n@@ -4,0 +8,3 @@\n+c\n+d\n+a\n"
+  },
+  {
+    "base" : "a\nd\nc\n",
+    "context" : 1,
+    "patched" : "c\na\nb\nb\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,6 @@\n+c\n a\n+b\n+b\n d\n-c\n+a\n"
+  },
+  {
+    "base" : "c\na\na\nd\nd\n",
+    "context" : 0,
+    "patched" : "b\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+b\n@@ -2,4 +3,1 @@\n-a\n-a\n-d\n-d\n+c\n"
+  },
+  {
+    "base" : "b\n",
+    "context" : 0,
+    "patched" : "a\na\nb\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,3 @@\n+a\n+a\n+b\n@@ -1,0 +5,1 @@\n+d\n"
+  },
+  {
+    "base" : "",
+    "context" : 3,
+    "patched" : "d\nb\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,4 @@\n+d\n+b\n+a\n+d\n"
+  },
+  {
+    "base" : "d\nb\na\nc\na\nc\nd\nd\n",
+    "context" : 2,
+    "patched" : "a\nd\nd\nb\nb\na\nb\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,9 @@\n+a\n+d\n d\n+b\n b\n a\n-c\n-a\n-c\n-d\n+b\n d\n+a\n"
+  },
+  {
+    "base" : "b\na\nc\nd\n",
+    "context" : 1,
+    "patched" : "b\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,1 @@\n b\n-a\n-c\n-d\n"
+  },
+  {
+    "base" : "c\nb\nb\na\nc\na\nc\n",
+    "context" : 1,
+    "patched" : "c\nc\nc\nb\nc\nb\nd\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,8 @@\n c\n-b\n+c\n+c\n b\n-a\n c\n-a\n+b\n+d\n c\n"
+  },
+  {
+    "base" : "d\nc\nd\nb\na\nd\na\n",
+    "context" : 2,
+    "patched" : "b\nb\nd\nb\nc\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,7 @@\n-d\n-c\n-d\n b\n-a\n+b\n d\n-a\n+b\n+c\n+c\n+c\n"
+  },
+  {
+    "base" : "d\nd\nc\nb\na\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +0,0 @@\n-d\n-d\n-c\n-b\n-a\n"
+  },
+  {
+    "base" : "",
+    "context" : 2,
+    "patched" : "d\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,3 @@\n+d\n+d\n+a\n"
+  },
+  {
+    "base" : "d\nb\na\na\nc\nd\nd\nb\n",
+    "context" : 2,
+    "patched" : "b\na\nb\na\nb\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,8 @@\n-d\n b\n a\n+b\n a\n+b\n+c\n c\n d\n-d\n-b\n"
+  },
+  {
+    "base" : "c\na\na\nc\na\na\n",
+    "context" : 3,
+    "patched" : "b\nd\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,3 @@\n-c\n-a\n-a\n-c\n-a\n+b\n+d\n a\n"
+  },
+  {
+    "base" : "a\nc\nd\na\nb\nc\na\nb\nd\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +0,0 @@\n-a\n-c\n-d\n-a\n-b\n-c\n-a\n-b\n-d\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 1,
+    "patched" : "c\nc\nb\nb\nc\nd\nb\nc\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,10 @@\n c\n+c\n+b\n+b\n+c\n+d\n+b\n+c\n+a\n+d\n"
+  },
+  {
+    "base" : "",
+    "context" : 0,
+    "patched" : "a\nb\nb\nb\na\nc\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,8 @@\n+a\n+b\n+b\n+b\n+a\n+c\n+a\n+c\n"
+  },
+  {
+    "base" : "d\nc\nd\na\nd\nc\nc\nd\nb\n",
+    "context" : 0,
+    "patched" : "b\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +0,0 @@\n-d\n-c\n-d\n-a\n-d\n-c\n-c\n-d\n@@ -9,0 +2,1 @@\n+d\n"
+  },
+  {
+    "base" : "d\na\nb\nb\nb\nc\nd\nd\na\n",
+    "context" : 1,
+    "patched" : "c\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,9 +1,2 @@\n-d\n-a\n-b\n-b\n-b\n c\n-d\n-d\n-a\n+c\n"
+  },
+  {
+    "base" : "a\na\nc\na\nb\nc\nc\n",
+    "context" : 3,
+    "patched" : "a\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,3 @@\n a\n-a\n-c\n-a\n+b\n b\n-c\n-c\n"
+  },
+  {
+    "base" : "d\na\nc\nc\na\na\nc\n",
+    "context" : 0,
+    "patched" : "a\nb\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-d\n@@ -3,4 +2,2 @@\n-c\n-c\n-a\n-a\n+b\n+b\n"
+  },
+  {
+    "base" : "a\na\nc\na\nd\n",
+    "context" : 0,
+    "patched" : "b\na\nc\nc\nb\nd\nc\nb\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,1 @@\n-a\n+b\n@@ -2,0 +3,1 @@\n+c\n@@ -4,1 +5,1 @@\n-a\n+b\n@@ -5,0 +7,4 @@\n+c\n+b\n+c\n+c\n"
+  },
+  {
+    "base" : "b\na\nb\nb\nd\nd\n",
+    "context" : 3,
+    "patched" : "c\na\nb\nc\na\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,6 @@\n-b\n+c\n a\n-b\n b\n-d\n-d\n+c\n+a\n+c\n"
+  },
+  {
+    "base" : "a\na\nb\na\nc\nc\nc\nd\n",
+    "context" : 1,
+    "patched" : "b\nd\na\nc\nc\na\nb\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,3 @@\n-a\n-a\n b\n+d\n a\n@@ -6,3 +5,5 @@\n c\n-c\n+a\n+b\n d\n+b\n"
+  },
+  {
+    "base" : "a\nb\na\nb\nd\na\nc\n",
+    "context" : 0,
+    "patched" : "d\na\na\nb\nb\nc\nc\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+d\n@@ -2,1 +2,0 @@\n-b\n@@ -5,2 +5,1 @@\n-d\n-a\n+b\n@@ -7,0 +7,4 @@\n+c\n+c\n+c\n+d\n"
+  },
+  {
+    "base" : "c\nb\nc\nb\n",
+    "context" : 1,
+    "patched" : "b\nc\nc\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,5 @@\n-c\n b\n c\n-b\n+c\n+c\n+c\n"
+  },
+  {
+    "base" : "c\nb\nd\nd\nb\nb\n",
+    "context" : 2,
+    "patched" : "a\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,1 @@\n-c\n-b\n-d\n-d\n-b\n-b\n+a\n"
+  },
+  {
+    "base" : "",
+    "context" : 3,
+    "patched" : "d\nc\na\nb\nb\nc\nb\nc\nb\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,10 @@\n+d\n+c\n+a\n+b\n+b\n+c\n+b\n+c\n+b\n+c\n"
+  },
+  {
+    "base" : "c\na\n",
+    "context" : 1,
+    "patched" : "b\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,2 +1,2 @@\n-c\n-a\n+b\n+b\n"
+  },
+  {
+    "base" : "b\nc\na\nb\nb\na\nd\n",
+    "context" : 2,
+    "patched" : "a\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,2 @@\n-b\n-c\n-a\n-b\n-b\n a\n d\n"
+  },
+  {
+    "base" : "c\nb\nd\nd\na\nc\nb\nc\na\nd\n",
+    "context" : 1,
+    "patched" : "d\nc\nb\nc\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,6 +1,2 @@\n-c\n-b\n d\n-d\n-a\n c\n@@ -9,2 +5,1 @@\n a\n-d\n"
+  },
+  {
+    "base" : "c\n",
+    "context" : 0,
+    "patched" : "d\nc\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+d\n@@ -1,0 +3,2 @@\n+b\n+d\n"
+  },
+  {
+    "base" : "a\n",
+    "context" : 0,
+    "patched" : "a\nb\nd\nd\na\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,0 +2,6 @@\n+b\n+d\n+d\n+a\n+b\n+b\n"
+  },
+  {
+    "base" : "a\nd\na\na\na\na\na\nb\n",
+    "context" : 3,
+    "patched" : "d\nd\nb\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,4 @@\n-a\n d\n-a\n-a\n-a\n-a\n-a\n+d\n b\n+d\n"
+  },
+  {
+    "base" : "a\nc\nb\nb\na\nd\nc\nb\na\nc\n",
+    "context" : 1,
+    "patched" : "b\nb\na\nc\nb\nd\na\nc\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,1 @@\n-a\n-c\n b\n@@ -5,6 +3,8 @@\n a\n-d\n c\n b\n+d\n a\n c\n+b\n+b\n"
+  },
+  {
+    "base" : "a\nc\na\nd\nc\n",
+    "context" : 0,
+    "patched" : "c\nd\nd\na\na\nd\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-a\n@@ -2,0 +2,3 @@\n+d\n+d\n+a\n@@ -5,0 +8,2 @@\n+c\n+d\n"
+  },
+  {
+    "base" : "b\nc\nb\nb\n",
+    "context" : 0,
+    "patched" : "c\na\na\nb\na\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +0,0 @@\n-b\n@@ -2,0 +2,2 @@\n+a\n+a\n@@ -4,1 +5,3 @@\n-b\n+a\n+c\n+c\n"
+  },
+  {
+    "base" : "c\nd\na\nd\n",
+    "context" : 0,
+    "patched" : "b\nc\na\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,1 @@\n+b\n@@ -2,1 +2,0 @@\n-d\n@@ -4,1 +4,1 @@\n-d\n+b\n"
+  },
+  {
+    "base" : "b\nb\nd\na\na\n",
+    "context" : 2,
+    "patched" : "d\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,5 +1,1 @@\n-b\n-b\n d\n-a\n-a\n"
+  },
+  {
+    "base" : "c\nd\na\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +0,0 @@\n-c\n-d\n-a\n"
+  },
+  {
+    "base" : "b\nd\nc\n",
+    "context" : 1,
+    "patched" : "b\nc\na\nb\nb\nc\nb\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,8 @@\n b\n-d\n c\n+a\n+b\n+b\n+c\n+b\n+b\n"
+  },
+  {
+    "base" : "a\na\na\nd\n",
+    "context" : 0,
+    "patched" : "d\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +0,0 @@\n-a\n-a\n-a\n@@ -4,0 +2,1 @@\n+b\n"
+  },
+  {
+    "base" : "d\nb\nc\nd\n",
+    "context" : 1,
+    "patched" : "c\nc\nd\na\nb\nb\nc\nb\nc\nd\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +1,11 @@\n+c\n+c\n d\n+a\n b\n+b\n c\n+b\n+c\n d\n+b\n"
+  },
+  {
+    "base" : "d\nb\n",
+    "context" : 0,
+    "patched" : "b\na\na\nc\nb\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,1 +1,4 @@\n-d\n+b\n+a\n+a\n+c\n"
+  },
+  {
+    "base" : "",
+    "context" : 1,
+    "patched" : "a\nd\nb\nc\na\nd\nc\nb\nc\nc\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -0,0 +1,11 @@\n+a\n+d\n+b\n+c\n+a\n+d\n+c\n+b\n+c\n+c\n+d\n"
+  },
+  {
+    "base" : "d\nb\nb\n",
+    "context" : 2,
+    "patched" : "a\nd\nb\nc\nc\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,5 @@\n+a\n d\n-b\n b\n+c\n+c\n"
+  },
+  {
+    "base" : "a\nc\nd\na\nc\nc\na\n",
+    "context" : 2,
+    "patched" : "d\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,2 @@\n-a\n-c\n d\n-a\n-c\n-c\n a\n"
+  },
+  {
+    "base" : "a\nc\nc\nb\nb\nb\nc\na\nb\nb\nd\n",
+    "context" : 2,
+    "patched" : "c\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,11 +1,3 @@\n-a\n-c\n-c\n-b\n-b\n-b\n c\n a\n-b\n-b\n-d\n+a\n"
+  },
+  {
+    "base" : "b\nc\nb\nb\nc\nc\nd\na\n",
+    "context" : 1,
+    "patched" : "d\nd\na\nb\na\nc\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,8 +1,8 @@\n-b\n-c\n-b\n+d\n+d\n+a\n b\n-c\n+a\n c\n-d\n a\n+d\n"
+  },
+  {
+    "base" : "a\nb\nc\n",
+    "context" : 1,
+    "patched" : "c\na\na\nc\nb\nd\nd\nd\na\na\na\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,3 +1,11 @@\n+c\n a\n-b\n+a\n c\n+b\n+d\n+d\n+d\n+a\n+a\n+a\n"
+  },
+  {
+    "base" : "a\na\nc\nc\nb\na\nb\n",
+    "context" : 1,
+    "patched" : "c\na\nc\nd\na\nd\n",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,7 +1,6 @@\n-a\n-a\n c\n+a\n c\n-b\n+d\n a\n-b\n+d\n"
+  },
+  {
+    "base" : "c\nc\nd\nc\n",
+    "context" : 0,
+    "patched" : "",
+    "unified" : "--- a\/f\n+++ b\/f\n@@ -1,4 +0,0 @@\n-c\n-c\n-d\n-c\n"
+  }
+]

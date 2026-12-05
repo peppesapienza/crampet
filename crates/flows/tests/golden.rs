@@ -1,6 +1,7 @@
 //! The flow file is a contract (13 §2, O4). Every flow in the repo reads into a `Flow` and the
 //! canonical writer gives its bytes back; `tests/golden/` holds what Swift's `Flows` wrote, once,
-//! for what the repo's flows don't cover (every action and key, a point in exponent form).
+//! for what the repo's flows don't cover (every action and key, a point in exponent form) and
+//! for `FlowDiff` (its Myers diff on random texts).
 
 mod support;
 
@@ -8,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crampet_flows::{Action, Flow, SelectorKeys, Step, Target};
+use crampet_flows::{Action, Flow, FlowDiff, SelectorKeys, Step, Target};
 use crampet_primitives::Point;
 use support::{every_core_action, read_lf, repo_root, selector};
 
@@ -92,4 +93,31 @@ fn writes_every_core_action_as_swift_does() {
     );
     assert_eq!(flow.yaml(), golden);
     assert_eq!(Flow::parse(&golden, None).unwrap(), flow);
+}
+
+#[derive(serde::Deserialize)]
+struct DiffCase {
+    base: String,
+    patched: String,
+    context: usize,
+    unified: String,
+}
+
+/// 300 random pairs of texts, diffed by Swift's `FlowDiff` (whose `CollectionDifference` picks
+/// among equally short edits in its own way).
+#[test]
+fn diffs_as_swift_does() {
+    let json = read_lf(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/diffs.json"));
+    let cases: Vec<DiffCase> = serde_json::from_str(&json).unwrap();
+    assert_eq!(cases.len(), 300);
+    for case in cases {
+        assert_eq!(
+            FlowDiff::of_texts(&case.base, &case.patched, case.context).unified("f"),
+            case.unified,
+            "{:?} → {:?}, context {}",
+            case.base,
+            case.patched,
+            case.context
+        );
+    }
 }
