@@ -39,6 +39,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-driver-api"
+version = "0.1.0"
+dependencies = [
+ "crampet-primitives",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "crampet-primitives"
 version = "0.1.0"
 dependencies = [

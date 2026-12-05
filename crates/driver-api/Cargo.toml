@@ -1,0 +1,18 @@
+[package]
+name = "crampet-driver-api"
+description = "The /v1 driver API's wire types, shared with the Swift driver through contracts/driver (published language)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+crampet-primitives.workspace = true
+serde.workspace = true
+# Exact float parsing: the default fast path is off by an ulp on values like 244.33333333333334,
+# which would change the bytes a frame round-trips to.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[lints]
+workspace = true
