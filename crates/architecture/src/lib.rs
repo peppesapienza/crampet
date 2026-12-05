@@ -46,8 +46,10 @@ const PURE: &[&str] = &[
     "async-trait",
     "trait-variant",
     // Pure text utilities the domain needs for parity (ADR-0018): Swift Regex in flows' text
-    // assertions, grapheme counting for the agent view's cut.
+    // assertions, grapheme counting for the agent view's cut, Swift's canonical `==` in the
+    // selector matcher.
     "regex",
+    "unicode-normalization",
     "unicode-segmentation",
 ];
 
