@@ -63,6 +63,8 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | JSON | `Codable` | `serde`, `serde_json` |
   | Regular expressions (`matches` text matches, checked when a flow is read) | Swift `Regex` | `regex` (pure Rust; no lookaround or backreferences, which Swift's `Regex` reads: #275) |
   | UUIDs (`RunID`, `SessionID`) | Foundation `UUID` | `uuid` (`v4`), printed upper-case and hyphenated as Foundation does |
+  | SHA-256 (the driver cache key, an app's fingerprint, checkout names) | CryptoKit `SHA256` | `sha2` 0.11 (#297): the same digests, so the Rust and Swift builds share the driver cache and DerivedData |
+  | Property lists (an app's and the driver's `Info.plist`) | `PropertyListSerialization` | `plist` 1.10, no default features (#297): reads XML and binary plists |
   | CLI parsing | swift-argument-parser | `clap` (derive) |
   | Errors | `CrampetError` | the same shape `{ code, message, hint? }` as a struct with a closed `Code` enum; `thiserror` only inside adapters; no `anyhow` in libraries |
   | Per-OS paths (config, caches, data) | `~/Library/…` | `directories` (`~/Library/Application Support` on macOS, XDG on Linux, `%APPDATA%` on Windows) |

@@ -1,0 +1,28 @@
+[package]
+name = "crampet-device-ios"
+description = "iOS simulators: simctl lifecycle, Xcode tools, the CrampetDriver build, cache and supervision, and XcodeBuildStrategy (macOS only)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+crampet-device.workspace = true
+crampet-driver-api.workspace = true
+crampet-primitives.workspace = true
+crampet-processes.workspace = true
+crampet-projects.workspace = true
+plist.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true
