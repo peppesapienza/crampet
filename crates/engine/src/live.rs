@@ -23,25 +23,31 @@ use crate::sign_in::Account;
 /// share (D55).
 #[cfg(target_os = "macos")]
 pub(crate) fn adapters(configuration: &EngineConfiguration) -> Adapters {
-    use crampet_device_ios::{
-        SimctlLifecycle, XcodeBuildStrategy, XcodebuildProjectReader, XcuiTestDriverLauncher,
-    };
+    use crampet_device_ios::{SimctlLifecycle, XcodeBuildStrategy, XcodebuildProjectReader};
     use crampet_processes::ProcessRunner;
 
     use crate::adapters::PlatformAdapters;
 
-    let environment = configuration.environment.clone().into_iter().collect();
     with_agent_stores(
         Adapters::ios(
             PlatformAdapters::new(
                 XcodeBuildStrategy::new(configuration.builds(), ProcessRunner::default()),
                 SimctlLifecycle::default(),
-                XcuiTestDriverLauncher::new(configuration.driver_cache(), &environment),
+                driver_launcher(configuration),
             ),
             XcodebuildProjectReader::default(),
         ),
         configuration,
     )
+}
+
+/// The driver runs use: built into the cache `doctor` checks, from the sources it reports (D55).
+#[cfg(target_os = "macos")]
+fn driver_launcher(
+    configuration: &EngineConfiguration,
+) -> crampet_device_ios::XcuiTestDriverLauncher {
+    let environment = configuration.environment.clone().into_iter().collect();
+    crampet_device_ios::XcuiTestDriverLauncher::new(configuration.driver_cache(), &environment)
 }
 
 /// The Keychain stores (the same items the Swift build uses) and the login shell agents'
@@ -270,5 +276,42 @@ impl crate::doctor::DoctorProbe for HostProbe {
 
     async fn check_sign_in(&self) -> Result<WorkingSignIn, CrampetError> {
         self.working_sign_in().await
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::path::PathBuf;
+
+    use super::{HostProbe, driver_launcher};
+    use crate::{Engine, EngineConfiguration};
+
+    /// `DoctorTests.doctorAndRunsShareTheDriverCacheAndSources`. The launcher keeps its
+    /// environment to itself: what it kept shows in its `Debug`.
+    #[test]
+    fn doctor_and_runs_share_the_driver_cache_and_sources() {
+        let configuration = EngineConfiguration::new(
+            PathBuf::from("/tmp/crampet-store"),
+            BTreeMap::from([
+                (
+                    "CRAMPET_DRIVER_SOURCES".to_owned(),
+                    "/src/crampet".to_owned(),
+                ),
+                ("SECRET_PASSWORD".to_owned(), "hunter2".to_owned()),
+            ]),
+        );
+        let launcher = driver_launcher(&configuration);
+        assert_eq!(launcher.cache_root, configuration.driver_cache());
+        let kept = format!("{launcher:?}");
+        assert!(kept.contains(r#""CRAMPET_DRIVER_SOURCES": "/src/crampet""#));
+        assert!(!kept.contains("hunter2"));
+        let engine = Engine::new(configuration.clone());
+        let probe = HostProbe::new(engine.configuration(), engine.claude_setup());
+        assert_eq!(
+            probe.configuration.driver_cache(),
+            configuration.driver_cache()
+        );
+        assert_eq!(probe.configuration.environment, configuration.environment);
     }
 }
