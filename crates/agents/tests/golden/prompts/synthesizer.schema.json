@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "op": { "enum": ["add", "remove", "replace", "move", "copy", "test"] },
+          "path": { "type": "string" },
+          "from": { "type": "string" },
+          "value": {}
+        },
+        "required": ["op", "path"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["operations"],
+  "additionalProperties": false
+}

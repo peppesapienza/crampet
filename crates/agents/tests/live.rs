@@ -1,0 +1,184 @@
+//! One real Planner turn on Haiku through `claude -p` on this machine's login (`~/.claude`), to
+//! compare cost and turn shape with the Swift build. Costs a fraction of a cent: run it by hand
+//! with `CRAMPET_LIVE_CLAUDE=1 cargo nextest run -p crampet-agents --test live --run-ignored all`.
+//! `CRAMPET_LIVE_TRANSCRIPT=<file>` also writes the raw stream-json lines there.
+
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use crampet_agents::claude_code::{Authentication, ClaudeCodeCli, Configuration, Turn};
+use crampet_agents::{
+    AgentBackend, ClaudeCodeEvent, ClaudeCodeResult, ClaudeModel, EventHandler, PlannerAgent,
+};
+use crampet_authoring::{PlanRequest, Planner};
+use crampet_primitives::{CrampetError, SecretRedaction};
+use crampet_processes::{
+    Lines, ProcessCommand, ProcessOutput, ProcessRunner, ProcessRunning, RunningProcess,
+    StreamingProcess,
+};
+use tokio::sync::mpsc;
+
+/// The real runner, keeping a copy of each streamed line.
+#[derive(Debug, Clone, Default)]
+struct Teeing {
+    runner: ProcessRunner,
+    lines: Arc<Mutex<Vec<String>>>,
+}
+
+#[derive(Debug)]
+struct TeedProcess {
+    inner: Box<dyn StreamingProcess>,
+    lines: Mutex<Option<Lines>>,
+}
+
+#[async_trait]
+impl RunningProcess for TeedProcess {
+    fn pid(&self) -> u32 {
+        self.inner.pid()
+    }
+    fn is_running(&self) -> bool {
+        self.inner.is_running()
+    }
+    fn interrupt(&self) {
+        self.inner.interrupt();
+    }
+    fn terminate(&self) {
+        self.inner.terminate();
+    }
+    fn kill(&self) {
+        self.inner.kill();
+    }
+    async fn wait_for_exit(&self) -> i32 {
+        self.inner.wait_for_exit().await
+    }
+}
+
+impl StreamingProcess for TeedProcess {
+    fn take_lines(&self) -> Option<Lines> {
+        self.lines.lock().unwrap().take()
+    }
+}
+
+#[async_trait]
+impl ProcessRunning for Teeing {
+    async fn run(
+        &self,
+        command: &ProcessCommand,
+        timeout: Option<Duration>,
+        check: bool,
+    ) -> Result<ProcessOutput, CrampetError> {
+        self.runner.run(command, timeout, check).await
+    }
+
+    fn start(
+        &self,
+        command: &ProcessCommand,
+        output: Option<&Path>,
+        redaction: &SecretRedaction,
+    ) -> Result<Box<dyn RunningProcess>, CrampetError> {
+        self.runner.start(command, output, redaction)
+    }
+
+    fn start_streaming(
+        &self,
+        command: &ProcessCommand,
+        error_output: Option<&Path>,
+    ) -> Result<Box<dyn StreamingProcess>, CrampetError> {
+        let inner = self.runner.start_streaming(command, error_output)?;
+        let mut source = inner.take_lines().expect("fresh lines");
+        let (sender, receiver) = mpsc::unbounded_channel();
+        let kept = Arc::clone(&self.lines);
+        tokio::spawn(async move {
+            while let Some(line) = source.next().await {
+                if let Ok(line) = &line {
+                    kept.lock().unwrap().push(line.clone());
+                }
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        Ok(Box::new(TeedProcess {
+            inner,
+            lines: Mutex::new(Some(Lines::new(receiver))),
+        }))
+    }
+}
+
+/// The CLI, keeping each event.
+#[derive(Debug)]
+struct Recording {
+    cli: ClaudeCodeCli,
+    events: Arc<Mutex<Vec<ClaudeCodeEvent>>>,
+}
+
+#[async_trait]
+impl AgentBackend for Recording {
+    async fn run(&self, turn: Turn) -> Result<ClaudeCodeResult, CrampetError> {
+        let events = Arc::clone(&self.events);
+        let handler: EventHandler = Arc::new(move |event| {
+            events.lock().unwrap().push(event);
+            Box::pin(async {})
+        });
+        self.cli.run(&turn, handler).await
+    }
+}
+
+#[tokio::test]
+#[ignore = "Runs a real `claude -p` turn: set CRAMPET_LIVE_CLAUDE=1"]
+async fn a_planner_turn_through_claude_code() {
+    if std::env::var("CRAMPET_LIVE_CLAUDE").as_deref() != Ok("1") {
+        return;
+    }
+    let environment = std::env::vars().collect();
+    let configuration = Configuration::discover(
+        &environment,
+        None,
+        None,
+        std::collections::BTreeMap::default(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(configuration.authentication, Authentication::ClaudeLogin);
+    let runner = Teeing::default();
+    let recording = Arc::new(Recording {
+        cli: ClaudeCodeCli::with_runner(configuration, runner.clone(), environment),
+        events: Arc::default(),
+    });
+    let mut planner = PlannerAgent::new(
+        Arc::clone(&recording) as Arc<dyn AgentBackend>,
+        std::env::temp_dir().join("crampet-live-rust"),
+    );
+    planner.model = ClaudeModel::HAIKU;
+    let plan = planner
+        .plan(PlanRequest::new("Open the Settings tab", Vec::new()))
+        .await
+        .unwrap();
+    for event in recording.events.lock().unwrap().iter() {
+        match event {
+            ClaudeCodeEvent::Started(session) => println!(
+                "LIVE started model={:?} version={:?}",
+                session.model, session.version
+            ),
+            ClaudeCodeEvent::Assistant(blocks) => {
+                println!("LIVE assistant blocks={}", blocks.len());
+            }
+            ClaudeCodeEvent::ToolResults(results) => println!("LIVE toolResults {}", results.len()),
+            ClaudeCodeEvent::Retrying { .. } => println!("LIVE retrying"),
+            ClaudeCodeEvent::Finished(result) => println!(
+                "LIVE finished cost={} turns={} subtype={:?} usage={:?} duration={:?}",
+                result.cost_usd, result.turns, result.subtype, result.usage, result.duration
+            ),
+            ClaudeCodeEvent::Other(other) => {
+                println!("LIVE other {}", other.chars().take(60).collect::<String>());
+            }
+        }
+    }
+    println!("LIVE plan {:?}", plan.intents);
+    if let Ok(file) = std::env::var("CRAMPET_LIVE_TRANSCRIPT") {
+        let lines = runner.lines.lock().unwrap().join("\n");
+        std::fs::write(file, lines + "\n").unwrap();
+    }
+}

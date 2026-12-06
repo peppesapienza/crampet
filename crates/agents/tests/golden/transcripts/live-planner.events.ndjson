@@ -1,0 +1,11 @@
+{"other":"system/hook_started"}
+{"other":"system/hook_response"}
+{"started":{"apiKeySource":"none","capabilities":["interrupt_receipt_v1","interrupt_cancel_queued_v1","interrupt_send_now_v1","interrupt_requeue_taken_v1","msg_lifecycle_v1","request_marker_lists_v1","ask_user_question_unanswered_v1","lifecycle_wakeup_source_v1","sdk_mcp_tools_list_changed","sdk_mcp_manifests","mcp_read_resource_v1","mcp_tool_ui_meta_v1","ui_surface_v1","mcp_call_result_not_for_model_v1","mcp_call_soft_error_result_v1","mcp_call_check_permissions_v1","voice_call_talk_line_v1","withdrawn_files_note_v2","withdrawn_tools_v1","file_attachments_keep_existing_v1","ui_pane_widget_v1","reload_plugins_refuse_if_busy_v1","get_usage_detached_v1","lifecycle_idle_v1","comment_images_v1"],"id":"d1038d46-d458-40ad-a7ff-a87ed3061c35","mcpServers":{},"model":"claude-haiku-5-5","plugins":["cc-plugin-agents-md","cc-plugin-telemetry","cc-plugin-privacy","cc-plugin-plugin-authoring","cc-plugin-verbs"],"tools":["StructuredOutput"],"version":"2.1.337"}}
+{"other":"system/thinking_tokens"}
+{"other":"system/thinking_tokens"}
+{"other":"system/thinking_tokens"}
+{"assistant":[{"thinking":""}]}
+{"assistant":[{"toolUse":{"id":"toolu_01NpFg9UxpRohEeKgx6GchA6","input":"{\"intents\":[\"Open the Settings tab\",\"Check the Settings screen is shown\"],\"openQuestions\":[],\"reusedFlows\":[],\"secrets\":[],\"vars\":[]}","name":"StructuredOutput"}}]}
+{"other":"rate_limit_event"}
+{"toolResults":[{"isError":false,"text":"Structured output provided successfully","toolUseID":"toolu_01NpFg9UxpRohEeKgx6GchA6"}]}
+{"finished":{"costUSD":0.00039318000000000003,"durationMs":3838,"isError":false,"permissionDenials":0,"sessionID":"d1038d46-d458-40ad-a7ff-a87ed3061c35","structuredOutput":"{\"intents\":[\"Open the Settings tab\",\"Check the Settings screen is shown\"],\"openQuestions\":[],\"reusedFlows\":[],\"secrets\":[],\"vars\":[]}","subtype":"success","terminalReason":"completed","text":"{\"intents\":[\"Open the Settings tab\",\"Check the Settings screen is shown\"],\"reusedFlows\":[],\"vars\":[],\"secrets\":[],\"openQuestions\":[]}","turns":2,"usage":{"cacheCreationInputTokens":391,"cacheReadInputTokens":1778,"inputTokens":2,"outputTokens":594}}}

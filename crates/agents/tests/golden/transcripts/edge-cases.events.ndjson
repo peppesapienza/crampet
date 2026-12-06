@@ -1,0 +1,38 @@
+{"assistant":[{"toolUse":{"id":"t1","input":"{\"a\":1,\"b\":100,\"c\":0,\"d\":1e-07,\"e\":1.8446744073709552e+19,\"f\":-9223372036854775808,\"g\":\"a/b\",\"h\":\"\\u0001é \",\"i\":0.1,\"j\":10000000000000000,\"k\":123456789.125,\"l\":-2.5e-05,\"m\":[],\"n\":{}}","name":"n"}}]}
+{"assistant":[{"toolUse":{"id":"t2","input":"{}","name":"n"}},{"toolUse":{"id":"t3","input":"{}","name":"n"}},{"toolUse":{"id":"t4","input":"[1,\"x\"]","name":"n"}}]}
+{"assistant":[]}
+{"assistant":[]}
+{"other":"assistant"}
+{"other":"assistant"}
+{"other":"user"}
+{"other":"user"}
+{"toolResults":[{"isError":false,"text":"a\nb","toolUseID":"u1"},{"isError":false,"text":"","toolUseID":"u2"},{"isError":false,"text":"","toolUseID":"u3"},{"isError":false,"text":"","toolUseID":"u4"},{"isError":false,"text":"","toolUseID":"u5"}]}
+{"finished":{"costUSD":0,"durationMs":0,"isError":false,"permissionDenials":0,"sessionID":"s1","structuredOutput":null,"subtype":null,"terminalReason":null,"text":null,"turns":0,"usage":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"inputTokens":0,"outputTokens":0}}}
+{"finished":{"costUSD":1,"durationMs":0,"isError":true,"permissionDenials":0,"sessionID":"s2","structuredOutput":null,"subtype":"error_max_turns","terminalReason":null,"text":null,"turns":4,"usage":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"inputTokens":0,"outputTokens":0}}}
+{"finished":{"costUSD":0,"durationMs":0,"isError":false,"permissionDenials":0,"sessionID":"s3","structuredOutput":null,"subtype":null,"terminalReason":null,"text":null,"turns":10,"usage":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"inputTokens":0,"outputTokens":0}}}
+{"other":"result"}
+{"finished":{"costUSD":0,"durationMs":0,"isError":false,"permissionDenials":2,"sessionID":"s5","structuredOutput":null,"subtype":null,"terminalReason":null,"text":null,"turns":0,"usage":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"inputTokens":3,"outputTokens":0}}}
+{"finished":{"costUSD":0,"durationMs":0,"isError":false,"permissionDenials":1,"sessionID":"s6","structuredOutput":"\"just text\"","subtype":null,"terminalReason":null,"text":null,"turns":0,"usage":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"inputTokens":0,"outputTokens":0}}}
+{"finished":{"costUSD":0,"durationMs":0,"isError":false,"permissionDenials":0,"sessionID":"s7","structuredOutput":"{\"a\":[1.5,true,null],\"big\":9007199254740993,\"url\":\"http://x/y\",\"z\":1}","subtype":null,"terminalReason":null,"text":null,"turns":0,"usage":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"inputTokens":0,"outputTokens":0}}}
+{"other":"result"}
+{"other":"result"}
+{"other":"result"}
+{"finished":{"costUSD":0.0030000000000000001,"durationMs":0,"isError":false,"permissionDenials":0,"sessionID":"s10","structuredOutput":null,"subtype":null,"terminalReason":"max_tokens","text":null,"turns":0,"usage":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"inputTokens":0,"outputTokens":0}}}
+{"started":{"apiKeySource":null,"capabilities":[],"id":"i1","mcpServers":{},"model":null,"plugins":[],"tools":[],"version":null}}
+{"other":"system/init"}
+{"started":{"apiKeySource":null,"capabilities":[],"id":"i3","mcpServers":{"crampet":"connected","other":"needs-auth"},"model":null,"plugins":[],"tools":[],"version":null}}
+{"other":"system/init"}
+{"other":"system/init"}
+{"retrying":{"attempt":null,"error":null}}
+{"retrying":{"attempt":null,"error":null}}
+{"retrying":{"attempt":3,"error":null}}
+{"other":"system"}
+{"other":"system"}
+{"other":"stream_event/x"}
+{"other":"{\"type\":3}"}
+{"other":"{\"subtype\":\"init\"}"}
+{"other":"[1,2]"}
+{"other":"\"a string\""}
+{"other":""}
+{"other":"not json {"}
+{"assistant":[{"text":"dup"}]}
