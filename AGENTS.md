@@ -67,8 +67,9 @@ map, conventions and parity checks are in [docs/13-rust-rebuild.md](docs/13-rust
   E2E suites and the soak need `.crampet/env/local.env` in it.
 - **CI:** `ci.yml` and `commits.yml` run by hand only (the macOS runner's credits ran out), so run the checks under
   Commands yourself before pushing. E2E and the Linux checks are never run in CI.
-- **Rust rebuild:** planning (D72–D74, ADR-0018); no Rust code yet, and the Swift tree is frozen. The plan and its open
-  questions are in [docs/13-rust-rebuild.md](docs/13-rust-rebuild.md).
+- **Rust rebuild:** in progress (D72–D76, ADR-0018); the Swift tree is frozen. `crates/` has the domain crates and the
+  run-path and agent adapters, each checked against `contracts/baseline/`; the engine, CLI, agent tools and app are
+  being ported. The plan and its open questions are in [docs/13-rust-rebuild.md](docs/13-rust-rebuild.md).
 - **Android:** not started; it's M10, in Rust after the migration (D73, D74; #67); the seams and what's still iOS-only are in
   [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
