@@ -1,0 +1,403 @@
+//! `RunReportTests.swift`.
+
+use std::collections::VecDeque;
+use std::time::{Duration, SystemTime};
+
+use crampet_cli::report::{EntrySource, RunReport};
+use crampet_device::AppState;
+use crampet_engine::session_event::{FlowRecord, LogLevel, SkippedFlow, StepRecord};
+use crampet_engine::{SessionEntry, SessionEvent, SessionFiles, SessionState};
+use crampet_execution::{RunResultStatus, StepPath, StepStatus};
+use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, FlowId};
+
+fn folder() -> SessionFiles {
+    SessionFiles::new("/tmp/sessions/S1")
+}
+
+/// Foundation's reference date, 2001-01-01, plus `seconds`.
+fn reference(seconds: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(978_307_200 + seconds)
+}
+
+fn entry(event: SessionEvent) -> SessionEntry {
+    SessionEntry {
+        seq: 1,
+        at: reference(0),
+        event,
+    }
+}
+
+fn state(state: SessionState) -> SessionEvent {
+    SessionEvent::state_changed(state)
+}
+
+fn errored(error: CrampetError) -> SessionEvent {
+    SessionEvent::StateChanged {
+        state: SessionState::Error,
+        error: Some(error),
+    }
+}
+
+/// The report of a run that selected `a` and `b`.
+fn report(events: Vec<SessionEvent>) -> RunReport {
+    let mut report = RunReport::new(folder());
+    let selected = SessionEvent::RunSelected {
+        flows: vec![FlowId::new("a"), FlowId::new("b")],
+        skipped: Vec::new(),
+    };
+    for event in std::iter::once(selected).chain(events) {
+        report.record(&entry(event));
+    }
+    report
+}
+
+fn not_found() -> CrampetError {
+    CrampetError::new(Code::TargetNotFound, "Nothing matches home.greeting")
+}
+
+/// A flow's events: step s1 passes; then, unless the flow passed, s2 stops it.
+fn flow(id: &str, status: RunResultStatus) -> Vec<SessionEvent> {
+    let (s1, s2) = (StepPath::from_raw("s1"), StepPath::from_raw("s2"));
+    let flow_id = FlowId::new(id);
+    let mut events = vec![
+        SessionEvent::RunFlowStarted {
+            flow_id: flow_id.clone(),
+        },
+        SessionEvent::RunStepStarted {
+            path: s1.clone(),
+            flow_id: flow_id.clone(),
+            intent: "Open the sign-in screen".to_owned(),
+        },
+        SessionEvent::RunStepResult {
+            step: StepRecord {
+                path: s1,
+                flow_id: flow_id.clone(),
+                status: StepStatus::Passed,
+                duration_ms: 400,
+                warnings: Vec::new(),
+                error: None,
+            },
+        },
+        SessionEvent::ArtifactCreated {
+            path: format!("{id}/001-s1.snapshot.json"),
+        },
+    ];
+    let passed = status == RunResultStatus::Passed;
+    if !passed {
+        events.extend([
+            SessionEvent::RunStepStarted {
+                path: s2.clone(),
+                flow_id: flow_id.clone(),
+                intent: "Home greets the user".to_owned(),
+            },
+            SessionEvent::RunStepResult {
+                step: StepRecord {
+                    path: s2.clone(),
+                    flow_id: flow_id.clone(),
+                    status: StepStatus::Failed,
+                    duration_ms: 10_000,
+                    warnings: Vec::new(),
+                    error: Some(not_found()),
+                },
+            },
+            SessionEvent::ArtifactCreated {
+                path: format!("{id}/divergence.png"),
+            },
+        ]);
+    }
+    events.push(SessionEvent::RunFlowFinished {
+        result: FlowRecord {
+            flow_id,
+            status,
+            duration_ms: 12_000,
+            stopped_at: (!passed).then_some(s2),
+            error: (!passed).then(not_found),
+            app_state: Some(AppState::Foreground),
+        },
+    });
+    events
+}
+
+fn concat(parts: Vec<Vec<SessionEvent>>) -> Vec<SessionEvent> {
+    parts.into_iter().flatten().collect()
+}
+
+#[test]
+fn every_flow_passed_exits_zero() {
+    let report = report(concat(vec![
+        vec![state(SessionState::Executing)],
+        flow("a", RunResultStatus::Passed),
+        flow("b", RunResultStatus::Passed),
+        vec![state(SessionState::Completed)],
+    ]));
+    assert_eq!(report.exit_code(), 0);
+}
+
+#[test]
+fn a_failed_flow_exits_one() {
+    let report = report(concat(vec![
+        flow("a", RunResultStatus::Passed),
+        flow("b", RunResultStatus::Failed),
+        vec![state(SessionState::Completed)],
+    ]));
+    assert_eq!(report.exit_code(), 1);
+}
+
+/// A failure is the app not being as a flow expects; an error later doesn't hide it.
+#[test]
+fn a_failure_wins_over_an_error() {
+    let driver_exited = CrampetError::new(Code::DriverUnavailable, "The driver exited");
+    let report = report(concat(vec![
+        flow("a", RunResultStatus::Failed),
+        flow("b", RunResultStatus::Error),
+        vec![errored(driver_exited)],
+    ]));
+    assert_eq!(report.exit_code(), 1);
+}
+
+#[test]
+fn a_flow_that_couldnt_go_on_exits_two() {
+    let report = report(concat(vec![
+        flow("a", RunResultStatus::Passed),
+        flow("b", RunResultStatus::Error),
+        vec![state(SessionState::Completed)],
+    ]));
+    assert_eq!(report.exit_code(), 2);
+}
+
+#[test]
+fn a_session_error_exits_two_and_keeps_its_error() {
+    let failed = CrampetError::new(Code::BuildFailed, "The build failed").with_hint("See the log");
+    let report = report(vec![state(SessionState::Building), errored(failed.clone())]);
+    assert_eq!(report.exit_code(), 2);
+    assert_eq!(report.error(), Some(&failed));
+    let summary = report.summary();
+    assert!(summary.contains("Stopped by an error"), "{summary}");
+    assert!(summary.contains("Not run:\n  a\n  b"), "{summary}");
+}
+
+#[test]
+fn a_stream_that_ends_early_exits_two() {
+    let report = report(flow("a", RunResultStatus::Passed));
+    assert_eq!(report.exit_code(), 2);
+}
+
+#[test]
+fn a_cancelled_run_exits_130_even_after_a_failure() {
+    let report = report(concat(vec![
+        flow("a", RunResultStatus::Failed),
+        vec![state(SessionState::Cancelled)],
+    ]));
+    assert_eq!(report.exit_code(), 130);
+    assert!(report.summary().contains("Cancelled"));
+}
+
+#[test]
+fn a_flow_stopped_midway_isnt_not_run() {
+    let report = report(concat(vec![
+        flow("a", RunResultStatus::Passed),
+        vec![
+            SessionEvent::RunFlowStarted {
+                flow_id: FlowId::new("b"),
+            },
+            SessionEvent::RunStepStarted {
+                path: StepPath::from_raw("s1"),
+                flow_id: FlowId::new("b"),
+                intent: "Open the screen".to_owned(),
+            },
+            state(SessionState::Cancelled),
+        ],
+    ]));
+    let summary = report.summary();
+    assert!(summary.contains(": 1 passed, 1 stopped"), "{summary}");
+    assert!(summary.contains("- b stopped at s1: Open the screen, before it finished"));
+    assert!(!summary.contains("Not run:"), "{summary}");
+}
+
+#[test]
+fn only_warnings_and_errors_of_the_log_print() {
+    let mut report = RunReport::new(folder());
+    let lines: Vec<String> = [
+        (LogLevel::Info, "Skipped `b`: it runs only in `staging`"),
+        (LogLevel::Debug, "noise"),
+        (LogLevel::Warning, "slow simulator"),
+    ]
+    .into_iter()
+    .flat_map(|(level, message)| {
+        report.record(&entry(SessionEvent::Log {
+            level,
+            message: message.to_owned(),
+        }))
+    })
+    .collect();
+    assert_eq!(lines, vec!["warning: slow simulator".to_owned()]);
+}
+
+#[test]
+fn the_selection_prints_nothing_and_the_summary_names_what_didnt_run() {
+    let mut report = RunReport::new(folder());
+    let skipped = SkippedFlow {
+        flow_id: FlowId::new("b"),
+        restricted_by: FlowId::new("b"),
+        environments: vec!["qa".to_owned()],
+    };
+    let lines = report.record(&entry(SessionEvent::RunSelected {
+        flows: vec![FlowId::new("a")],
+        skipped: vec![skipped],
+    }));
+    assert_eq!(lines, Vec::<String>::new());
+    report.record(&entry(state(SessionState::Error)));
+    let summary = report.summary();
+    assert!(summary.contains(": 1 skipped, 1 not run"), "{summary}");
+    assert!(
+        summary.contains("Skipped:\n  b: it runs only in `qa`\n\nNot run:\n  a\n"),
+        "{summary}"
+    );
+}
+
+struct Entries(VecDeque<Result<SessionEntry, CrampetError>>);
+
+impl EntrySource for Entries {
+    fn next_entry(
+        &mut self,
+    ) -> impl Future<Output = Option<Result<SessionEntry, CrampetError>>> + Send {
+        std::future::ready(self.0.pop_front())
+    }
+}
+
+/// A log that can't be read ends the stream early: the report keeps what it saw, and a failed
+/// flow still exits 1.
+#[tokio::test]
+async fn following_a_stream_that_fails_keeps_the_report() {
+    let mut entries: VecDeque<_> = flow("a", RunResultStatus::Failed)
+        .into_iter()
+        .map(|event| Ok(entry(event)))
+        .collect();
+    entries.push_back(Err(CrampetError::new(Code::StorageFailed, "Disk full")));
+
+    let (report, failure) = RunReport::new(folder()).following(Entries(entries)).await;
+    assert_eq!(
+        failure.map(|failure| failure.code),
+        Some(Code::StorageFailed)
+    );
+    let flows: Vec<FlowId> = report.results().into_iter().map(|r| r.flow_id).collect();
+    assert_eq!(flows, vec![FlowId::new("a")]);
+    assert_eq!(report.exit_code(), 1);
+    assert!(report.summary().contains("✗ a failed at s2"));
+}
+
+#[test]
+fn a_clock_that_steps_back_shows_no_negative_duration() {
+    let mut report = RunReport::new(folder());
+    report.record(&SessionEntry {
+        seq: 1,
+        at: reference(10),
+        event: state(SessionState::Queued),
+    });
+    report.record(&SessionEntry {
+        seq: 2,
+        at: reference(9),
+        event: state(SessionState::Error),
+    });
+    let summary = report.summary();
+    assert!(
+        summary.contains("Stopped by an error in 0.0 s"),
+        "{summary}"
+    );
+}
+
+#[test]
+fn steps_show_their_intent_status_and_error() {
+    let mut report = RunReport::new(folder());
+    let lines: Vec<String> = flow("a", RunResultStatus::Failed)
+        .into_iter()
+        .flat_map(|event| report.record(&entry(event)))
+        .collect();
+    assert_eq!(
+        lines,
+        vec![
+            "",
+            "a",
+            "  ✓ s1  Open the sign-in screen (0.4 s)",
+            "  ✗ s2  Home greets the user (10.0 s)",
+            "      TARGET_NOT_FOUND: Nothing matches home.greeting",
+            "✗ a failed at s2 in 12.0 s",
+        ]
+    );
+}
+
+#[test]
+fn durations_read_the_same_in_every_locale() {
+    for (milliseconds, shown) in [
+        (0, "0.0 s"),
+        (449, "0.4 s"),
+        (59_960, "1 min 0.0 s"),
+        (83_400, "1 min 23.4 s"),
+    ] {
+        let mut report = RunReport::new(folder());
+        let lines = report.record(&entry(SessionEvent::RunFlowFinished {
+            result: FlowRecord {
+                flow_id: FlowId::new("a"),
+                status: RunResultStatus::Passed,
+                duration_ms: milliseconds,
+                stopped_at: None,
+                error: None,
+                app_state: None,
+            },
+        }));
+        assert_eq!(lines, vec![format!("✓ a passed in {shown}")]);
+    }
+}
+
+#[test]
+fn the_summary_names_the_divergence_evidence() {
+    let report = report(concat(vec![
+        flow("a", RunResultStatus::Failed),
+        vec![state(SessionState::Completed)],
+    ]));
+    let summary = report.summary();
+    assert!(summary.contains("Completed in "), "{summary}");
+    assert!(summary.contains(": 1 failed"), "{summary}");
+    assert!(
+        summary.contains("✗ a failed at s2: Home greets the user"),
+        "{summary}"
+    );
+    assert!(
+        summary.contains("  TARGET_NOT_FOUND: Nothing matches home.greeting"),
+        "{summary}"
+    );
+    assert!(summary.contains("  evidence  /tmp/sessions/S1/artifacts/a/divergence.png\n"));
+    assert!(
+        summary.contains("            /tmp/sessions/S1/artifacts/a/\n"),
+        "{summary}"
+    );
+    assert!(
+        !summary.contains("001-s1"),
+        "every step's snapshot is in the flow's folder"
+    );
+    assert!(summary.ends_with("Session: /tmp/sessions/S1/"), "{summary}");
+}
+
+/// `--junit` reads the same fold as the summary: the flows, with the summary's evidence.
+#[test]
+fn the_junit_report_is_the_summarys() {
+    let xml = report(concat(vec![
+        flow("a", RunResultStatus::Failed),
+        vec![state(SessionState::Cancelled)],
+    ]))
+    .junit()
+    .xml();
+    assert!(
+        xml.contains(r#"<testcase name="a" classname="crampet" time="12.000">"#),
+        "{xml}"
+    );
+    assert!(
+        xml.contains("/tmp/sessions/S1/artifacts/a/divergence.png"),
+        "{xml}"
+    );
+    assert!(
+        xml.contains(r#"<skipped message="not run: the run was cancelled"/>"#),
+        "{xml}"
+    );
+}
