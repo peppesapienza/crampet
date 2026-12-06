@@ -1,0 +1,75 @@
+//! Ctrl-C: the first cancels the command, so it stops its children in order (each in a process
+//! group of its own, which the terminal's SIGINT doesn't reach); a second quits at once.
+
+use tokio::sync::watch;
+
+/// Whether Ctrl-C has been pressed, for a command that stops on its own.
+#[derive(Debug, Clone)]
+pub struct Interrupt {
+    pressed: watch::Receiver<bool>,
+}
+
+impl Interrupt {
+    /// One that's never pressed, for tests and commands run without a terminal's signals.
+    pub fn never() -> Self {
+        // Without a sender, `pressed` waits forever.
+        let (_, pressed) = watch::channel(false);
+        Self { pressed }
+    }
+
+    /// Listens for Ctrl-C from now on: the first press says `Stopping…` and sets this; the second
+    /// exits 130. Needs a Tokio runtime.
+    pub fn listen() -> std::io::Result<Self> {
+        let (sender, pressed) = watch::channel(false);
+        let mut signals = Signals::new()?;
+        // The listener lives as long as the process: a signal can come at any point.
+        tokio::spawn(async move {
+            let mut count = 0;
+            while signals.recv().await {
+                count += 1;
+                if count > 1 {
+                    std::process::exit(130);
+                }
+                eprintln!("\nStopping… (Ctrl-C again to quit now)");
+                let _ = sender.send(true);
+            }
+        });
+        Ok(Self { pressed })
+    }
+
+    /// Returns once Ctrl-C has been pressed.
+    pub async fn pressed(&mut self) {
+        if self.pressed.wait_for(|pressed| *pressed).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    }
+}
+
+/// Registered when made, so a Ctrl-C right after `listen` isn't the default's (an exit).
+#[cfg(unix)]
+struct Signals(tokio::signal::unix::Signal);
+
+#[cfg(unix)]
+impl Signals {
+    fn new() -> std::io::Result<Self> {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt()).map(Self)
+    }
+
+    async fn recv(&mut self) -> bool {
+        self.0.recv().await.is_some()
+    }
+}
+
+#[cfg(windows)]
+struct Signals(tokio::signal::windows::CtrlC);
+
+#[cfg(windows)]
+impl Signals {
+    fn new() -> std::io::Result<Self> {
+        tokio::signal::windows::ctrl_c().map(Self)
+    }
+
+    async fn recv(&mut self) -> bool {
+        self.0.recv().await.is_some()
+    }
+}
