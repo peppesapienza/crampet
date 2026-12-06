@@ -67,3 +67,11 @@ jobs:
         with:
           tool: cargo-nextest
       - run: cargo nextest run --workspace --locked --no-tests=pass
+      # The Rust CLI against the Swift baseline (contracts/baseline, #291), on each OS (D73).
+      # Skipped until crates/cli exists. The soak (`--e2e`) needs a simulator: local only.
+      - name: Parity with the Swift baseline
+        if: hashFiles('crates/cli/Cargo.toml') != ''
+        shell: bash
+        run: |
+          cargo build --locked -p crampet-cli --bin crampet
+          cargo run --locked -p crampet-parity -- --cli target/debug/crampet
