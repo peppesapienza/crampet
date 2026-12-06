@@ -1,0 +1,612 @@
+//! `Support/TestProjects.swift`, `FakeAdapters.swift` and `FakeRunAdapters.swift`: folders,
+//! projects and engines for Engine's tests, each new and in the temporary directory, and fakes
+//! of every adapter.
+
+#![allow(dead_code, reason = "each test binary uses some of the support")]
+
+use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::SystemTime;
+
+use async_trait::async_trait;
+use crampet_device::{
+    CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings,
+    DeviceSpec, DeviceState, DriverLauncher, LaunchedDriver, LogLine, OsVersion, UIDriver,
+};
+use crampet_engine::{
+    Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters, SessionEntry,
+    SessionEvent,
+};
+use crampet_primitives::error::Code;
+use crampet_primitives::{
+    CrampetError, Keyword, Permission, ProjectId, SecretRedaction, permission,
+};
+use crampet_projects::config::Container;
+use crampet_projects::{AppTarget, Build, BuildStrategy, XcodeApp, XcodeProjectReader};
+use tokio::sync::watch;
+
+pub const PROJECT_ID: &str = "3F2504E0-4F89-41D3-9A0C-0305E82C3301";
+
+pub fn folder() -> PathBuf {
+    let folder = std::env::temp_dir().join(format!(
+        "crampet-engine-{}",
+        uuid::Uuid::new_v4().to_string().to_uppercase()
+    ));
+    fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+/// An engine with a store of its own, so tests never touch the machine's.
+pub fn engine(environment: &[(&str, &str)]) -> Engine {
+    Engine::new(configuration(environment))
+}
+
+pub fn configuration(environment: &[(&str, &str)]) -> EngineConfiguration {
+    EngineConfiguration::new(
+        folder().join("store"),
+        environment
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect(),
+    )
+}
+
+/// An engine with a store of its own and these adapters.
+pub fn engine_with(adapters: Adapters) -> Engine {
+    Engine::with_adapters(configuration(&[]), adapters)
+}
+
+/// A new project whose `crampet.yaml` declares `staging`, with `env/staging.env` holding
+/// `staging`, if any, and these flow files, by path under `.crampet/flows/`.
+pub fn project(staging: Option<&str>, flows: &BTreeMap<String, String>) -> PathBuf {
+    let project = folder();
+    let directory = project.join(".crampet");
+    fs::create_dir_all(directory.join("env")).unwrap();
+    fs::write(
+        directory.join("crampet.yaml"),
+        format!(
+            "crampet: 0
+project:
+  id: {PROJECT_ID}
+targets:
+  ios: {{ project: App.xcodeproj, scheme: App, bundleId: com.example.app }}
+environments:
+  staging:
+    vars: [TEST_USER_EMAIL, API_HOST]
+    secrets: [TEST_USER_PASSWORD, PIN]
+"
+        ),
+    )
+    .unwrap();
+    if let Some(staging) = staging {
+        fs::write(directory.join("env/staging.env"), staging).unwrap();
+    }
+    for (path, text) in flows {
+        let file = directory.join("flows").join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    project
+}
+
+/// Every entry of a stream, failing the test on an error.
+pub async fn collect(mut stream: EventStream) -> Vec<SessionEntry> {
+    let mut entries = Vec::new();
+    while let Some(entry) = stream.next().await {
+        entries.push(entry.unwrap());
+    }
+    entries
+}
+
+/// One line per event, for comparing a session's events at a glance.
+pub fn summary(event: &SessionEvent) -> String {
+    match event {
+        SessionEvent::StateChanged { state, error } => format!(
+            "state {}{}",
+            state.as_str(),
+            error
+                .as_ref()
+                .map_or_else(String::new, |e| format!(" {}", e.code.as_str()))
+        ),
+        SessionEvent::RunStarted { setup, flows, .. } => format!(
+            "runStarted {} {} {} {} {} [{}]",
+            setup.device_name,
+            setup.os_name,
+            setup.os_version,
+            setup.locale,
+            setup.build.as_deref().unwrap_or("-"),
+            flows
+                .iter()
+                .map(|flow| flow.id.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        SessionEvent::RunSelected { flows, skipped } => format!(
+            "selected [{}] skipped [{}]",
+            flows
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+            skipped
+                .iter()
+                .map(|s| format!("{} ({})", s.flow_id, s.environments.join(", ")))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        SessionEvent::RunFlowStarted { flow_id } => format!("flow {flow_id}"),
+        SessionEvent::RunStepStarted { path, flow_id, .. } => format!("step {flow_id} {path}"),
+        SessionEvent::RunStepResult { step } => format!(
+            "result {} {} {}",
+            step.flow_id,
+            step.path,
+            serde_json::to_value(step.status).unwrap().as_str().unwrap()
+        ),
+        SessionEvent::ArtifactCreated { path } => format!("artifact {path}"),
+        SessionEvent::RunFlowFinished { result } => format!(
+            "finished {} {}",
+            result.flow_id,
+            serde_json::to_value(result.status)
+                .unwrap()
+                .as_str()
+                .unwrap()
+        ),
+        SessionEvent::Log { level, message } => format!("{} {message}", level.as_str()),
+        other => format!("{other:?}"),
+    }
+}
+
+/// Calls to fakes, in the order they happened.
+#[derive(Debug, Default)]
+pub struct CallLog(Mutex<Vec<String>>);
+
+impl CallLog {
+    pub fn entries(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn note(&self, call: impl Into<String>) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(call.into());
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildCall {
+    pub target: AppTarget,
+    pub project: ProjectId,
+    pub root: PathBuf,
+    pub force: bool,
+}
+
+/// Builds nothing: returns a `.app` path under the root and records each call.
+pub struct FakeBuildStrategy {
+    calls: Mutex<Vec<BuildCall>>,
+    failure: Option<CrampetError>,
+    gate: watch::Sender<bool>,
+}
+
+impl FakeBuildStrategy {
+    /// `failure` is what every build throws; a `gated` build waits for `release`.
+    pub fn new(failure: Option<CrampetError>, gated: bool) -> Self {
+        Self {
+            calls: Mutex::new(Vec::new()),
+            failure,
+            gate: watch::Sender::new(!gated),
+        }
+    }
+
+    pub fn received(&self) -> Vec<BuildCall> {
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn release(&self) {
+        self.gate.send_replace(true);
+    }
+}
+
+impl Default for FakeBuildStrategy {
+    fn default() -> Self {
+        Self::new(None, false)
+    }
+}
+
+#[async_trait]
+impl BuildStrategy for FakeBuildStrategy {
+    async fn build(
+        &self,
+        target: &AppTarget,
+        project: &ProjectId,
+        root: &Path,
+        force: bool,
+    ) -> Result<Build, CrampetError> {
+        let mut gate = self.gate.subscribe();
+        let _ = gate.wait_for(|open| *open).await;
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(BuildCall {
+                target: target.clone(),
+                project: project.clone(),
+                root: root.to_owned(),
+                force,
+            });
+        if let Some(failure) = &self.failure {
+            return Err(failure.clone());
+        }
+        Ok(Build {
+            target: target.clone(),
+            fingerprint: "0123456789abcdef".to_owned(),
+            artifact: root.join("Build/App.app"),
+            created_at: SystemTime::now(),
+        })
+    }
+}
+
+/// Every container's schemes are the keys of `apps`, each building its apps.
+#[derive(Debug, Clone, Default)]
+pub struct FakeXcode {
+    pub apps: BTreeMap<String, Vec<XcodeApp>>,
+}
+
+#[async_trait]
+impl XcodeProjectReader for FakeXcode {
+    async fn schemes(&self, _: &Container, _: &Path) -> Result<Vec<String>, CrampetError> {
+        Ok(self.apps.keys().cloned().collect())
+    }
+
+    async fn apps(
+        &self,
+        scheme: &str,
+        _: &Container,
+        _: &Path,
+    ) -> Result<Vec<XcodeApp>, CrampetError> {
+        Ok(self.apps.get(scheme).cloned().unwrap_or_default())
+    }
+}
+
+/// An available, shut-down simulator.
+pub fn simulator(name: &str, version: &str) -> DeviceInfo {
+    DeviceInfo {
+        id: DeviceId::new(format!("{name} {version}")),
+        name: name.to_owned(),
+        model: name.to_owned(),
+        os_name: "iOS".to_owned(),
+        os_version: OsVersion::parse(version).unwrap(),
+        state: DeviceState::Shutdown,
+        is_available: true,
+    }
+}
+
+/// Builds and starts no driver.
+pub struct NoDrivers;
+
+fn no_driver<T>() -> Result<T, CrampetError> {
+    Err(CrampetError::new(
+        Code::Unsupported,
+        "NoDrivers has no driver",
+    ))
+}
+
+#[async_trait]
+impl DriverLauncher for NoDrivers {
+    async fn build(&self) -> Result<PathBuf, CrampetError> {
+        no_driver()
+    }
+
+    async fn start(
+        &self,
+        _: &Path,
+        _: &DeviceId,
+        _: &Path,
+        _: &SecretRedaction,
+    ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
+        no_driver()
+    }
+}
+
+/// Fakes of every adapter: these simulators, this Xcode project's apps, and these builds.
+pub fn fake_adapters(
+    simulators: Vec<DeviceInfo>,
+    apps: BTreeMap<String, Vec<XcodeApp>>,
+    builds: Arc<FakeBuildStrategy>,
+) -> Adapters {
+    let devices = Arc::new(FakeLifecycle {
+        log: Arc::new(CallLog::default()),
+        devices: Some(simulators),
+    });
+    Adapters::ios(
+        PlatformAdapters {
+            builds,
+            devices,
+            drivers: Arc::new(NoDrivers),
+        },
+        FakeXcode { apps },
+    )
+}
+
+/// Adapters for run sessions without Xcode or a simulator: builds that succeed at once (or
+/// fail, or wait for `builds.release()`), one booted "iPhone 17", and a driver that is `ui` and
+/// logs that it typed `typed`.
+pub struct FakePlatform {
+    pub builds: Arc<FakeBuildStrategy>,
+    pub device: Arc<FakeLifecycle>,
+    pub drivers: Arc<FakeDrivers>,
+    calls: Arc<CallLog>,
+}
+
+impl FakePlatform {
+    pub fn new(
+        ui: Arc<dyn UIDriver>,
+        build_failure: Option<CrampetError>,
+        gated: bool,
+        typed: Option<&str>,
+    ) -> Self {
+        let calls = Arc::new(CallLog::default());
+        Self {
+            builds: Arc::new(FakeBuildStrategy::new(build_failure, gated)),
+            device: Arc::new(FakeLifecycle {
+                log: Arc::clone(&calls),
+                devices: None,
+            }),
+            drivers: Arc::new(FakeDrivers {
+                ui,
+                log: Arc::clone(&calls),
+                typed: typed.map(str::to_owned),
+            }),
+            calls,
+        }
+    }
+
+    pub fn adapters(&self) -> Adapters {
+        Adapters::ios(
+            PlatformAdapters {
+                builds: self.builds.clone(),
+                devices: self.device.clone(),
+                drivers: self.drivers.clone(),
+            },
+            FakeXcode::default(),
+        )
+    }
+
+    /// The driver's and the device's calls that change something, in order.
+    pub fn log(&self) -> Vec<String> {
+        self.calls.entries()
+    }
+}
+
+/// A driver that is `ui`.
+pub struct FakeDrivers {
+    ui: Arc<dyn UIDriver>,
+    log: Arc<CallLog>,
+    typed: Option<String>,
+}
+
+#[async_trait]
+impl DriverLauncher for FakeDrivers {
+    async fn build(&self) -> Result<PathBuf, CrampetError> {
+        self.log.note("buildDriver");
+        Ok(PathBuf::from("/drivers/CrampetDriver.xctestrun"))
+    }
+
+    /// Writes `typed` to the driver's log, as `XCTest` logs a typed text.
+    async fn start(
+        &self,
+        _: &Path,
+        device: &DeviceId,
+        log: &Path,
+        redaction: &SecretRedaction,
+    ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
+        self.log.note(format!("startDriver {device}"));
+        if let Some(typed) = &self.typed {
+            fs::create_dir_all(log.parent().unwrap()).unwrap();
+            fs::write(
+                log,
+                redaction.redacting(&format!("Type '{typed}' into Application\n")),
+            )
+            .unwrap();
+        }
+        Ok(Box::new(FakeDriver {
+            ui: Arc::clone(&self.ui),
+            log: Arc::clone(&self.log),
+        }))
+    }
+}
+
+pub struct FakeDriver {
+    ui: Arc<dyn UIDriver>,
+    log: Arc<CallLog>,
+}
+
+#[async_trait]
+impl LaunchedDriver for FakeDriver {
+    fn ui(&self) -> Arc<dyn UIDriver> {
+        Arc::clone(&self.ui)
+    }
+
+    async fn has_exited(&self) -> bool {
+        false
+    }
+
+    async fn stop(&self) {
+        self.log.note("stopDriver");
+    }
+}
+
+/// One booted "iPhone 17" on iOS 27.0, `sim-1`, whose screenshots are four bytes; with
+/// `devices`, a machine with those simulators (`FakeSimulators`), where only `list` works.
+pub struct FakeLifecycle {
+    log: Arc<CallLog>,
+    devices: Option<Vec<DeviceInfo>>,
+}
+
+pub fn sim_1() -> DeviceId {
+    DeviceId::new("sim-1")
+}
+
+pub fn booted_device() -> DeviceInfo {
+    DeviceInfo {
+        id: sim_1(),
+        name: "iPhone 17".to_owned(),
+        model: "iPhone 17".to_owned(),
+        os_name: "iOS".to_owned(),
+        os_version: OsVersion::new(vec![27, 0]),
+        state: DeviceState::Booted,
+        is_available: true,
+    }
+}
+
+pub struct Recording(PathBuf);
+
+#[async_trait]
+impl DeviceRecording for Recording {
+    fn file(&self) -> &Path {
+        &self.0
+    }
+
+    async fn stop(&self) -> Result<(), CrampetError> {
+        Ok(())
+    }
+}
+
+impl FakeLifecycle {
+    fn only_lists(&self) -> Result<(), CrampetError> {
+        if self.devices.is_some() {
+            return Err(CrampetError::new(
+                Code::Unsupported,
+                "FakeSimulators only lists devices",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl DeviceLifecycle for FakeLifecycle {
+    async fn list(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
+        Ok(self
+            .devices
+            .clone()
+            .unwrap_or_else(|| vec![booted_device()]))
+    }
+
+    async fn boot(&self, spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError> {
+        self.only_lists()?;
+        self.log.note(format!("boot {spec} in {}", spec.locale));
+        if spec.id.as_ref().is_some_and(|id| *id != sim_1()) {
+            return Err(CrampetError::new(
+                Code::DeviceNotFound,
+                format!("No simulator {spec}"),
+            ));
+        }
+        Ok(booted_device())
+    }
+
+    async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
+        self.only_lists()?;
+        Ok(Vec::new())
+    }
+
+    async fn shutdown(&self, _: &DeviceId) -> Result<(), CrampetError> {
+        self.only_lists()
+    }
+
+    async fn install(&self, artifact: &Path, _: &DeviceId) -> Result<(), CrampetError> {
+        self.only_lists()?;
+        self.log.note(format!(
+            "install {}",
+            artifact.file_name().unwrap().to_string_lossy()
+        ));
+        Ok(())
+    }
+
+    async fn uninstall(&self, _: &str, _: &DeviceId) -> Result<(), CrampetError> {
+        self.only_lists()
+    }
+
+    async fn launch(
+        &self,
+        _: &str,
+        _: &DeviceId,
+        _: &[String],
+        _: &HashMap<String, String>,
+    ) -> Result<(), CrampetError> {
+        self.only_lists()
+    }
+
+    async fn terminate(&self, _: &str, _: &DeviceId) -> Result<(), CrampetError> {
+        self.only_lists()
+    }
+
+    async fn open_url(&self, _: &str, _: &DeviceId) -> Result<(), CrampetError> {
+        self.only_lists()
+    }
+
+    async fn screenshot(&self, _: &DeviceId) -> Result<Vec<u8>, CrampetError> {
+        self.only_lists()?;
+        Ok(vec![0x89, 0x50, 0x4E, 0x47])
+    }
+
+    async fn prepare(&self, _: &DeviceId, _: &DeviceSettings) -> Result<(), CrampetError> {
+        self.only_lists()
+    }
+
+    async fn set_permission(
+        &self,
+        _: Permission,
+        _: permission::State,
+        _: &str,
+        _: &DeviceId,
+    ) -> Result<(), CrampetError> {
+        self.only_lists()
+    }
+
+    async fn start_video(
+        &self,
+        _: &DeviceId,
+        file: &Path,
+    ) -> Result<Box<dyn DeviceRecording>, CrampetError> {
+        self.only_lists()?;
+        Ok(Box::new(Recording(file.to_owned())))
+    }
+
+    async fn app_logs(
+        &self,
+        _: &str,
+        _: &DeviceId,
+        _: SystemTime,
+    ) -> Result<Vec<LogLine>, CrampetError> {
+        self.only_lists()?;
+        Ok(Vec::new())
+    }
+
+    async fn crash_reports(
+        &self,
+        _: &str,
+        _: &DeviceId,
+        _: SystemTime,
+    ) -> Result<Vec<CrashReport>, CrampetError> {
+        self.only_lists()?;
+        Ok(Vec::new())
+    }
+
+    async fn crash_report(
+        &self,
+        _: &str,
+        _: &DeviceId,
+        _: SystemTime,
+    ) -> Result<Option<CrashReport>, CrampetError> {
+        self.only_lists()?;
+        Ok(None)
+    }
+}

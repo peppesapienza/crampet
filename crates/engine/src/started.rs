@@ -55,3 +55,68 @@ impl StartedSessions {
         }
     }
 }
+
+/// What an engine holds of a session it started, for tests of #121: a running session only
+/// weakly, so a test can see it let go.
+#[doc(hidden)]
+#[derive(Debug, Clone)]
+pub enum StartedSession {
+    Running(std::sync::Weak<dyn std::any::Any + Send + Sync>),
+    Ended(std::path::PathBuf),
+}
+
+impl crate::Engine {
+    #[doc(hidden)]
+    pub fn started_session(&self, session: &SessionId) -> Option<StartedSession> {
+        match self.started().get(session)? {
+            Entry::Running(running) => {
+                let running: Arc<dyn std::any::Any + Send + Sync> = running;
+                Some(StartedSession::Running(Arc::downgrade(&running)))
+            }
+            Entry::Ended(folder) => Some(StartedSession::Ended(folder.path().to_owned())),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn is_running_any(&self) -> bool {
+        self.started()
+            .entries
+            .values()
+            .any(|entry| matches!(entry, Entry::Running(_)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::sync::Arc;
+
+    use crampet_persistence::SessionFolder;
+    use crampet_primitives::{SecretRedaction, SessionId};
+
+    use super::StartedSessions;
+    use crate::live_session::LiveSession;
+
+    /// `EngineRunTests.theEngineKeepsOnlyTheLastEndedSessionsFolders`.
+    #[test]
+    fn the_engine_keeps_only_the_last_ended_sessions_folders() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let mut started = StartedSessions::default();
+        let mut ids = Vec::new();
+        for _ in 0..=StartedSessions::ENDED_LIMIT {
+            let id = SessionId::new();
+            let folder = SessionFolder::new(root.join(id.to_string()));
+            fs::create_dir_all(folder.path()).unwrap();
+            let session =
+                Arc::new(LiveSession::new(id, folder, SecretRedaction::default()).unwrap());
+            session.end(None);
+            started.end(&session);
+            ids.push(id);
+        }
+
+        assert_eq!(started.ended.len(), StartedSessions::ENDED_LIMIT);
+        assert!(started.get(&ids[0]).is_none());
+        assert!(started.get(&ids[ids.len() - 1]).is_some());
+        fs::remove_dir_all(&root).unwrap();
+    }
+}

@@ -93,3 +93,127 @@ pub(crate) fn device_spec(
         .with_hint("Set device.ios.model, such as iPhone 17")),
     }
 }
+
+/// `RunnerConfigurationTests.swift`: the runner's and the device's inputs come from
+/// `crampet.yaml`.
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use crampet_device::{DeviceLocale, DeviceSpec, Interruption, OsVersion};
+    use crampet_execution::{Configuration, Screenshots};
+    use crampet_primitives::ProjectId;
+    use crampet_primitives::error::Code;
+    use crampet_projects::ProjectConfig;
+    use crampet_projects::config::{Container, Device, IosDevice, IosTarget, Targets};
+
+    use super::{pinned_ios, runner_configuration};
+
+    fn ios(model: &str, os: Option<&str>) -> IosDevice {
+        IosDevice {
+            model: model.to_owned(),
+            os: os.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn runner_inputs_come_from_the_config() {
+        let config = ProjectConfig::from_yaml_text(
+            r#"crampet: 0
+project: { id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301 }
+targets:
+  ios: { project: App.xcodeproj, scheme: App, bundleId: com.example.app }
+defaults: { timeoutMs: 2500 }
+interruptions:
+  - title: "Enjoying App?"
+    buttons: ["Not Now", "Rate"]
+    press: "Not Now"
+evidence: { screenshots: every-step }
+"#,
+            None,
+        )
+        .unwrap();
+
+        let configuration = runner_configuration(&config);
+
+        assert_eq!(configuration.default_timeout, Duration::from_millis(2500));
+        assert_eq!(
+            configuration.interruptions,
+            [Interruption {
+                title: "Enjoying App?".to_owned(),
+                buttons: Some(vec!["Not Now".to_owned(), "Rate".to_owned()]),
+                press: "Not Now".to_owned(),
+            }]
+        );
+        assert_eq!(configuration.screenshots, Screenshots::EveryStep);
+    }
+
+    #[test]
+    fn default_runner_inputs_match_the_runners() {
+        let config = ProjectConfig::new(
+            ProjectId::new("3F2504E0-4F89-41D3-9A0C-0305E82C3301"),
+            Targets {
+                ios: Some(IosTarget::new(
+                    Container::Project("App.xcodeproj".to_owned()),
+                    "App",
+                    "a",
+                )),
+            },
+        )
+        .unwrap();
+
+        let configuration = runner_configuration(&config);
+        let runners = Configuration::default();
+
+        assert_eq!(configuration.default_timeout, runners.default_timeout);
+        assert_eq!(configuration.interruptions, runners.interruptions);
+        assert_eq!(configuration.screenshots, runners.screenshots);
+    }
+
+    #[test]
+    fn device_spec_comes_from_the_config() {
+        let spec = pinned_ios(&Device {
+            locale: "de_DE".to_owned(),
+            ios: Some(ios("iPhone 17", Some("27.0"))),
+        })
+        .unwrap();
+
+        assert_eq!(
+            spec,
+            Some(
+                DeviceSpec::model("iPhone 17".to_owned(), OsVersion::parse("27.0"))
+                    .with_locale(DeviceLocale::new("de_DE").unwrap())
+            )
+        );
+        assert_eq!(pinned_ios(&Device::default()).unwrap(), None);
+        assert_eq!(
+            pinned_ios(&Device {
+                ios: Some(ios("iPhone 17", None)),
+                ..Device::default()
+            })
+            .unwrap()
+            .map(|spec| spec.locale),
+            Some(DeviceLocale::standard())
+        );
+    }
+
+    #[test]
+    fn refuses_a_device_it_cant_pin() {
+        for device in [
+            Device {
+                locale: "German".to_owned(),
+                ios: Some(ios("iPhone 17", None)),
+            },
+            Device {
+                ios: Some(ios("iPhone 17", Some("latest"))),
+                ..Device::default()
+            },
+        ] {
+            assert_eq!(
+                pinned_ios(&device).unwrap_err().code,
+                Code::ConfigInvalid,
+                "{device:?}"
+            );
+        }
+    }
+}

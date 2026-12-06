@@ -25,7 +25,7 @@ mod request;
 mod runs;
 pub mod session_event;
 mod sessions;
-mod started;
+pub mod started;
 
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -134,5 +134,24 @@ impl Engine {
 impl fmt::Debug for Engine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Engine({})", self.inner.configuration)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::{Engine, EngineConfiguration};
+
+    /// `DoctorTests.engineDescriptionsLeaveTheEnvironmentOut`.
+    #[test]
+    fn engine_descriptions_leave_the_environment_out() {
+        let engine = Engine::new(EngineConfiguration::new(
+            std::env::temp_dir().join("crampet-store"),
+            BTreeMap::from([("ANTHROPIC_API_KEY".to_owned(), "sk-secret".to_owned())]),
+        ));
+        assert!(!format!("{engine:?}").contains("sk-secret"));
+        assert!(!format!("{engine:#?}").contains("sk-secret"));
+        assert!(!format!("{:?}", engine.configuration()).contains("sk-secret"));
     }
 }

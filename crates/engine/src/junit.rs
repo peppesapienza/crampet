@@ -138,7 +138,12 @@ impl JUnitReport {
             }
             properties.push(("trigger".to_owned(), trigger(setup.trigger).to_owned()));
         }
-        properties.push(("session".to_owned(), self.folder.path.display().to_string()));
+        // A folder, written as the Swift build writes a directory's URL: ending in its separator.
+        let mut session = self.folder.path.display().to_string();
+        if !session.ends_with(std::path::MAIN_SEPARATOR) {
+            session.push(std::path::MAIN_SEPARATOR);
+        }
+        properties.push(("session".to_owned(), session));
         properties
     }
 
