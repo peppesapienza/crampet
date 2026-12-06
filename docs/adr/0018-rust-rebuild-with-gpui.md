@@ -70,6 +70,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Errors | `CrampetError` | the same shape `{ code, message, hint? }` as a struct with a closed `Code` enum; `thiserror` only inside adapters; no `anyhow` in libraries |
   | Per-OS paths (config, caches, data) | `~/Library/…` | `directories` (`~/Library/Application Support` on macOS, XDG on Linux, `%APPDATA%` on Windows) |
   | File locks (ADR-0016) | `flock` | `fs4` (`flock` on Unix, `LockFileEx` on Windows) |
+  | The API key and secret agent variables (ADR-0012, ADR-0017) | Security (`KeychainAPIKeyStore`, `KeychainAgentSecretStore`) | **`keyring`** 3 (#303), in `crampet-agents`: `apple-native` (the same login-Keychain generic passwords the Swift build reads and writes), `windows-native` (Credential Manager) and `linux-native` (the kernel keyring through keyutils: no system library to build against and no daemon to run, so CI needs nothing; values don't outlive a reboot, where the Secret Service would need D-Bus and a running daemon) |
   | UI | SwiftUI | `gpui` and `gpui_platform` from Zed's monorepo, pinned to an exact git revision (D76; [spike 10](../spikes/10-gpui.md) used `1a851b9f`); no gpui-kit or gpui-component, hard widgets are ours |
 
 ## Alternatives considered

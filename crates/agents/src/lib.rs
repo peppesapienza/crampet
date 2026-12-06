@@ -21,6 +21,6 @@ pub mod roles;
 
 pub use backend::{AgentBackend, EventHandler, no_events};
 pub use claude_code::{ClaudeCodeCli, ClaudeCodeEvent, ClaudeCodeResult, ClaudeModel, Turn};
-pub use key_store::{AgentSecretStore, ApiKeyStore};
+pub use key_store::{AgentSecretStore, ApiKeyStore, KeychainAgentSecretStore, KeychainApiKeyStore};
 pub use login_shell::{LoginShell, LoginShellReading};
 pub use roles::{AgentRole, OperatorAgent, PlannerAgent, SynthesisReviewerAgent};

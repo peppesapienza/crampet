@@ -14,6 +14,7 @@ crampet-flows.workspace = true
 crampet-primitives.workspace = true
 crampet-processes.workspace = true
 directories.workspace = true
+keyring.workspace = true
 serde.workspace = true
 # Exact float parsing, so a tool's input and a structured answer re-encode to the digits Claude
 # Code sent.
