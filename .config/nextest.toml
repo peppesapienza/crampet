@@ -1,0 +1,9 @@
+# One simulator runs one XCUITest session at a time (13 §5): the simulator suites run one test
+# at a time. Parallel runs (two worktrees, two agents) each pass their own CRAMPET_E2E_DEVICE_ID.
+[test-groups]
+simulator = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "package(crampet-device-ios) & binary(e2e)"
+test-group = "simulator"
+slow-timeout = { period = "120s", terminate-after = 15 }
