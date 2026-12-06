@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
+use crampet_agents::{AgentBackend, AgentSecretStore, ApiKeyStore, LoginShellReading};
 use crampet_device::{DeviceLifecycle, DriverLauncher};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Keyword, Platform};
@@ -12,12 +13,16 @@ use crampet_projects::{BuildStrategy, XcodeProjectReader};
 use crate::EngineConfiguration;
 
 /// What builds, boots and drives apps, per platform (ADR-0008), and what reads Xcode projects.
-/// The app and the CLI get the real ones from `Adapters::live`; tests pass fakes. The agents'
-/// stores (API keys, agent secrets, the login shell) join them with authoring (M6).
+/// The app and the CLI get the real ones from `Adapters::live`; tests pass fakes.
 #[derive(Clone)]
 pub struct Adapters {
     platforms: HashMap<Platform, PlatformAdapters>,
     pub xcode: Arc<dyn XcodeProjectReader>,
+    pub api_keys: Arc<dyn ApiKeyStore>,
+    pub agent_secrets: Arc<dyn AgentSecretStore>,
+    pub login_shell: Arc<dyn LoginShellReading>,
+    /// What agents run on; `None` for `claude` as `ClaudeSetup` finds it. Tests script one.
+    pub agents: Option<Arc<dyn AgentBackend>>,
 }
 
 /// One platform's adapters: its build tool, its devices and its UI driver.
@@ -45,17 +50,53 @@ impl PlatformAdapters {
 impl Adapters {
     /// iOS's adapters, the only platform v1 runs.
     pub fn ios(ios: PlatformAdapters, xcode: impl XcodeProjectReader + 'static) -> Self {
-        Self {
-            platforms: HashMap::from([(Platform::Ios, ios)]),
-            xcode: Arc::new(xcode),
-        }
+        Self::on_platforms(HashMap::from([(Platform::Ios, ios)]), xcode)
     }
 
     /// No platform at all: a host that runs no app Crampet tests (iOS needs a Mac).
     pub fn none(xcode: impl XcodeProjectReader + 'static) -> Self {
+        Self::on_platforms(HashMap::new(), xcode)
+    }
+
+    /// With the Keychain stores this build doesn't have yet and no login shell: what tests and
+    /// hosts without them start from (`with_agent_stores` replaces them).
+    fn on_platforms(
+        platforms: HashMap<Platform, PlatformAdapters>,
+        xcode: impl XcodeProjectReader + 'static,
+    ) -> Self {
         Self {
-            platforms: HashMap::new(),
+            platforms,
             xcode: Arc::new(xcode),
+            api_keys: Arc::new(crate::keychain::UnportedKeychain),
+            agent_secrets: Arc::new(crate::keychain::UnportedKeychain),
+            login_shell: Arc::new(crate::keychain::NoLoginShell),
+            agents: None,
+        }
+    }
+
+    /// With these stores for the API key, the agent variables' secrets and the login shell's
+    /// variables.
+    #[must_use]
+    pub fn with_agent_stores(
+        self,
+        api_keys: impl ApiKeyStore + 'static,
+        agent_secrets: impl AgentSecretStore + 'static,
+        login_shell: impl LoginShellReading + 'static,
+    ) -> Self {
+        Self {
+            api_keys: Arc::new(api_keys),
+            agent_secrets: Arc::new(agent_secrets),
+            login_shell: Arc::new(login_shell),
+            ..self
+        }
+    }
+
+    /// With agents running on `backend` instead of `claude`.
+    #[must_use]
+    pub fn with_agents(self, backend: impl AgentBackend + 'static) -> Self {
+        Self {
+            agents: Some(Arc::new(backend)),
+            ..self
         }
     }
 

@@ -1,11 +1,11 @@
 //! The real adapters, picked per host (D73): iOS's, from `crampet-device-ios`, only on macOS.
 
 use std::path::Path;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use crampet_device::DeviceInfo;
 use crampet_primitives::CrampetError;
-use crampet_primitives::error::Code;
 #[cfg(not(target_os = "macos"))]
 use crampet_projects::config::Container;
 #[cfg(not(target_os = "macos"))]
@@ -15,7 +15,9 @@ use crate::EngineConfiguration;
 use crate::adapters::Adapters;
 #[cfg(not(target_os = "macos"))]
 use crate::adapters::ios_needs_a_mac;
+use crate::claude_setup::ClaudeSetup;
 use crate::doctor::{BuiltWith, ClaudeCodeInstall, DriverSources, WorkingSignIn, Xcode};
+use crate::sign_in::Account;
 
 /// `Adapters.live`: builds into the store's `builds/`, and the driver cache runs and `doctor`
 /// share (D55).
@@ -29,19 +31,35 @@ pub(crate) fn adapters(configuration: &EngineConfiguration) -> Adapters {
     use crate::adapters::PlatformAdapters;
 
     let environment = configuration.environment.clone().into_iter().collect();
-    Adapters::ios(
-        PlatformAdapters::new(
-            XcodeBuildStrategy::new(configuration.builds(), ProcessRunner::default()),
-            SimctlLifecycle::default(),
-            XcuiTestDriverLauncher::new(configuration.driver_cache(), &environment),
+    with_agent_stores(
+        Adapters::ios(
+            PlatformAdapters::new(
+                XcodeBuildStrategy::new(configuration.builds(), ProcessRunner::default()),
+                SimctlLifecycle::default(),
+                XcuiTestDriverLauncher::new(configuration.driver_cache(), &environment),
+            ),
+            XcodebuildProjectReader::default(),
         ),
-        XcodebuildProjectReader::default(),
+        configuration,
+    )
+}
+
+/// The login shell agents' variables come from. The Keychain stores aren't in this build yet
+/// (#299): `UnportedKeychain` stands in for them.
+fn with_agent_stores(adapters: Adapters, configuration: &EngineConfiguration) -> Adapters {
+    adapters.with_agent_stores(
+        crate::keychain::UnportedKeychain,
+        crate::keychain::UnportedKeychain,
+        crampet_agents::LoginShell::with_runner(
+            crampet_processes::ProcessRunner::default(),
+            configuration.environment.clone(),
+        ),
     )
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn adapters(_configuration: &EngineConfiguration) -> Adapters {
-    Adapters::none(NoXcode)
+pub(crate) fn adapters(configuration: &EngineConfiguration) -> Adapters {
+    with_agent_stores(Adapters::none(NoXcode), configuration)
 }
 
 /// Linux and Windows: Xcode projects can be found but not read (D73).
@@ -71,20 +89,47 @@ impl XcodeProjectReader for NoXcode {
 }
 
 /// `doctor`'s probe of this machine: Xcode, the simulators and the driver through device-ios on
-/// macOS, and iOS needs a Mac elsewhere (D73). `claude` waits for the agents (M6).
+/// macOS, and iOS needs a Mac elsewhere (D73); `claude` as a run would find it, on every host.
 pub(crate) struct HostProbe {
     #[cfg_attr(
         not(target_os = "macos"),
         allow(dead_code, reason = "only macOS has a driver to locate")
     )]
     configuration: EngineConfiguration,
+    claude: ClaudeSetup,
 }
 
 impl HostProbe {
-    pub(crate) fn new(configuration: &EngineConfiguration) -> Self {
+    pub(crate) fn new(configuration: &EngineConfiguration, claude: ClaudeSetup) -> Self {
         Self {
             configuration: configuration.clone(),
+            claude,
         }
+    }
+
+    async fn claude_code_install(&self) -> Result<ClaudeCodeInstall, CrampetError> {
+        let cli = self.claude.cli().await?;
+        Ok(ClaudeCodeInstall {
+            executable: cli.configuration.executable.clone(),
+            version: cli.version().await?,
+        })
+    }
+
+    async fn working_sign_in(&self) -> Result<WorkingSignIn, CrampetError> {
+        let cli = self.claude.cli().await?;
+        if let Some(login) = cli.check_authentication(Duration::from_secs(90)).await? {
+            return Ok(WorkingSignIn::ClaudeLogin {
+                account: Account::from(&login).details(),
+                config_directory: cli.configuration.config_directory.clone(),
+            });
+        }
+        Ok(cli
+            .configuration
+            .authentication
+            .cloud_provider()
+            .map_or(WorkingSignIn::ApiKey, |provider| {
+                WorkingSignIn::CloudProvider(provider.title().to_owned())
+            }))
     }
 }
 
@@ -184,11 +229,11 @@ impl crate::doctor::DoctorProbe for HostProbe {
     }
 
     async fn claude_code(&self) -> Result<ClaudeCodeInstall, CrampetError> {
-        Err(agents_pending())
+        self.claude_code_install().await
     }
 
     async fn check_sign_in(&self) -> Result<WorkingSignIn, CrampetError> {
-        Err(agents_pending())
+        self.working_sign_in().await
     }
 }
 
@@ -220,18 +265,10 @@ impl crate::doctor::DoctorProbe for HostProbe {
     }
 
     async fn claude_code(&self) -> Result<ClaudeCodeInstall, CrampetError> {
-        Err(agents_pending())
+        self.claude_code_install().await
     }
 
     async fn check_sign_in(&self) -> Result<WorkingSignIn, CrampetError> {
-        Err(agents_pending())
+        self.working_sign_in().await
     }
-}
-
-fn agents_pending() -> CrampetError {
-    CrampetError::new(
-        Code::AgentBackendUnavailable,
-        "Claude Code isn't ported to the Rust build yet",
-    )
-    .with_hint("Use the Swift crampet until crampet-agents lands (M6)")
 }

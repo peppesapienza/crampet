@@ -338,6 +338,7 @@ name = "crampet-engine"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "crampet-agents",
  "crampet-device",
  "crampet-device-ios",
  "crampet-device-test-support",
@@ -348,6 +349,8 @@ dependencies = [
  "crampet-processes",
  "crampet-projects",
  "crampet-secrets",
+ "directories",
+ "fs4",
  "rustix",
  "serde",
  "serde_json",

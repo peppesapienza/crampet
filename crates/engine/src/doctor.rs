@@ -400,7 +400,10 @@ impl Engine {
 
     /// The real tools, with the environment and the driver cache runs use.
     pub(crate) fn host_probe(&self) -> Arc<dyn DoctorProbe> {
-        Arc::new(crate::live::HostProbe::new(self.configuration()))
+        Arc::new(crate::live::HostProbe::new(
+            self.configuration(),
+            self.claude_setup(),
+        ))
     }
 }
 

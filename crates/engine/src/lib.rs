@@ -7,7 +7,9 @@
 //! own modules, as `Engine+<Topic>.swift` are.
 
 mod adapters;
+mod agents;
 mod builds;
+mod claude_setup;
 mod configuration;
 mod contexts;
 mod devices;
@@ -15,8 +17,10 @@ pub mod doctor;
 mod environments;
 mod evidence;
 mod junit;
+mod keychain;
 mod live;
 mod live_session;
+mod machine_settings;
 mod outcome;
 mod pipeline;
 pub mod progress;
@@ -25,6 +29,7 @@ mod request;
 mod runs;
 pub mod session_event;
 mod sessions;
+pub mod sign_in;
 pub mod started;
 
 use std::fmt;
@@ -46,6 +51,7 @@ pub use progress::RunProgress;
 pub use request::{RunHandle, RunRequest, SessionFiles};
 pub use session_event::{SessionEntry, SessionEvent, SessionState};
 pub use sessions::{SessionKind, SessionSummary, SummaryFlow};
+pub use sign_in::AgentSignIn;
 
 use started::StartedSessions;
 
