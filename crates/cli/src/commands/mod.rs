@@ -75,7 +75,7 @@ impl Command {
             Command::EnvImport(command) => command.execute().await,
             Command::EnvList(command) => command.execute().await,
             Command::Auth(command) => command.execute().await,
-            Command::Device(command) => command.execute().await,
+            Command::Device(command) => command.execute(interrupt).await,
             Command::Author(command) => command.execute(interrupt).await,
         }
     }
@@ -83,7 +83,10 @@ impl Command {
     /// Whether the command stops on its own at a Ctrl-C, reporting what it did: the others are
     /// dropped, which stops their children, and exit 130.
     pub fn handles_interrupts(&self) -> bool {
-        matches!(self, Command::Run(_) | Command::Author(_))
+        matches!(
+            self,
+            Command::Run(_) | Command::Author(_) | Command::Device(_)
+        )
     }
 }
 

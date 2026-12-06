@@ -1,6 +1,5 @@
 //! `DeviceCommandTests.swift`. The prompt's output tests (`theToolListGivesEachFirstSentence`,
-//! `helpNamesATool`) run over `device_input::Tool`; the workbench they list comes with the agents'
-//! device tools (M6).
+//! `helpNamesATool`) run over `device_input::Tool`, the workbench's tools.
 
 mod support;
 

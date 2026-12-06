@@ -1,5 +1,4 @@
-//! One line typed at the `crampet device` prompt, and the tool list it shows. The prompt itself
-//! needs the agents' device tools (M6); the line's grammar is ported now with its tests.
+//! One line typed at the `crampet device` prompt, and the tool list it shows.
 
 use serde_json::{Map, Value};
 
@@ -98,13 +97,8 @@ fn scalar(text: &str) -> Option<Value> {
     serde_json::from_str(text).ok()
 }
 
-/// A device tool, as the prompt lists it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tool {
-    pub name: String,
-    pub description: String,
-    pub input_schema: String,
-}
+/// A device tool, as the prompt lists it: the workbench's.
+pub use crampet_engine::WorkbenchTool as Tool;
 
 /// Each tool and its description's first sentence.
 pub fn listing(tools: &[Tool]) -> String {

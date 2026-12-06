@@ -7,8 +7,10 @@ use std::path::PathBuf;
 
 use crampet_device::{DeviceId, DeviceLocale};
 use crampet_engine::sign_in::{ApiKeySource, Credential, Login, VariableSource};
-use crampet_engine::{AgentSignIn, AuthoringReply, AuthoringRequest, Engine};
-use crampet_primitives::error::Code;
+use crampet_engine::{
+    AgentSignIn, AuthoringReply, AuthoringRequest, DeviceRequest, DeviceToolResult,
+    DeviceWorkbench, Engine,
+};
 use crampet_primitives::{CrampetError, FlowId, Keyword, SessionId};
 use crampet_projects::config::AgentRole;
 use tokio::sync::oneshot;
@@ -16,20 +18,12 @@ use tokio::sync::oneshot;
 use super::{absolute, device_options, engine, project_folder, shown_folder, spec_of};
 use crate::USAGE_ERROR;
 use crate::authoring_report::{AuthoringPrompter, AuthoringPrompts, follow};
+use crate::device_input::{DeviceInput, listing, tool_help};
 use crate::help::UsageError;
 use crate::interrupt::Interrupt;
 use crate::output::report_error;
 use crate::parse::Parsed;
 use crate::spec::{self, Spec};
-
-/// What the agent commands answer until the agents are ported.
-fn not_ported(what: &str) -> CrampetError {
-    CrampetError::new(
-        Code::Unsupported,
-        format!("{what} isn't ported to the Rust build yet"),
-    )
-    .with_hint("Use the Swift crampet until crampet-agents lands (M6)")
-}
 
 /// `crampet auth`: how agents sign in (ADR-0017).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -537,9 +531,74 @@ impl DeviceCommand {
         })
     }
 
-    pub async fn execute(self) -> Result<u8, CrampetError> {
+    pub fn request(&self) -> DeviceRequest {
+        DeviceRequest {
+            device: self.device.clone(),
+            locale: self.locale.clone(),
+            environment: self.env.clone(),
+            launch_arguments: self.launch_arguments.clone(),
+        }
+    }
+
+    /// A Ctrl-C while the device is prepared drops it, which stops what it started; at the
+    /// prompt, the driver gets its shutdown request and grace period first.
+    pub async fn execute(self, mut interrupt: Interrupt) -> Result<u8, CrampetError> {
         let engine = engine()?;
-        engine.open_project(&self.project).await?;
-        Err(not_ported("`crampet device` (the agents' device tools)"))
+        let project = engine.open_project(&self.project).await?;
+        println!("Preparing the device: building, booting, installing…");
+        let bench = tokio::select! {
+            bench = engine.open_device(&project, self.request()) => bench?,
+            () = interrupt.pressed() => return Ok(130),
+        };
+        println!(
+            "Ready on {} ({} {}), {}. Type `tools`, `help <tool>` or `quit`.",
+            bench.device.name, bench.device.os_name, bench.device.os_version, bench.app_id
+        );
+        let code = tokio::select! {
+            () = prompt(&bench) => 0,
+            () = interrupt.pressed() => 130,
+        };
+        bench.stop().await;
+        Ok(code)
+    }
+}
+
+/// Reads tool calls at `crampet> ` until `quit` or the end of input.
+async fn prompt(bench: &DeviceWorkbench) {
+    while let Some(line) = standard_input_line("crampet> ").await {
+        match answer(bench, &line).await {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(error) => report_error(&error),
+        }
+    }
+}
+
+/// Does what `line` asks; `false` once it asks to quit.
+async fn answer(bench: &DeviceWorkbench, line: &str) -> Result<bool, CrampetError> {
+    match DeviceInput::new(line)? {
+        DeviceInput::Empty => {}
+        DeviceInput::Quit => return Ok(false),
+        DeviceInput::Tools => println!("{}", listing(&bench.tools)),
+        DeviceInput::Help { tool } => {
+            println!("{}", tool_help(&bench.tools, tool.as_deref())?);
+        }
+        DeviceInput::Call { tool, arguments } => {
+            let result = bench.call(&tool, &arguments).await?;
+            if result.is_error {
+                eprintln!("error: {}", shown(&result));
+            } else {
+                println!("{}", shown(&result));
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// What the command prints of a result: the text, then where the picture was saved.
+pub fn shown(result: &DeviceToolResult) -> String {
+    match &result.image {
+        Some(image) => format!("{}\nSaved to {}", result.text, image.display()),
+        None => result.text.clone(),
     }
 }
