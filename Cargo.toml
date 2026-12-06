@@ -31,7 +31,6 @@ crampet-execution = { path = "crates/execution" }
 crampet-flows = { path = "crates/flows" }
 crampet-healing = { path = "crates/healing" }
 crampet-http = { path = "crates/http" }
-crampet-parity = { path = "crates/parity" }
 crampet-persistence = { path = "crates/persistence" }
 crampet-primitives = { path = "crates/primitives" }
 crampet-processes = { path = "crates/processes" }
