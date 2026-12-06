@@ -16,6 +16,7 @@ publish = false
 # Keep this table sorted. Crates inside the workspace are listed here by path too.
 async-trait = "0.1.92"
 axum = { version = "0.8.9", default-features = false }
+crampet-agents = { path = "crates/agents" }
 crampet-authoring = { path = "crates/authoring" }
 crampet-device = { path = "crates/device" }
 crampet-device-ios = { path = "crates/device-ios" }

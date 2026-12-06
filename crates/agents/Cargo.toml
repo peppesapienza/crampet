@@ -1,0 +1,28 @@
+[package]
+name = "crampet-agents"
+description = "Runs agents on the Claude Code CLI: the only crate that spawns `claude` (boundary 3); the roles behind the authoring ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+crampet-authoring.workspace = true
+crampet-flows.workspace = true
+crampet-primitives.workspace = true
+crampet-processes.workspace = true
+directories.workspace = true
+serde.workspace = true
+# Exact float parsing, so a tool's input and a structured answer re-encode to the digits Claude
+# Code sent.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
+uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
+
+[lints]
+workspace = true
