@@ -143,9 +143,9 @@ fn has_driver_sources(root: &Path) -> bool {
 
 fn expand_tilde(path: &str) -> PathBuf {
     match path.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => std::env::home_dir()
-            .unwrap_or_default()
-            .join(rest.trim_start_matches('/')),
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+            crate::files::home().join(rest.trim_start_matches('/'))
+        }
         _ => PathBuf::from(path),
     }
 }

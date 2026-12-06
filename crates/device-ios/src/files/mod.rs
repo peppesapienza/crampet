@@ -15,6 +15,11 @@ pub(crate) use lock::{with_exclusive_lock, with_exclusive_lock_if_free};
 /// The first 16 hex digits of a digest: enough to tell builds and checkouts apart.
 pub(crate) const SHORT_HEX_LENGTH: usize = 16;
 
+/// The user's home folder; empty when there is none, so paths below it are relative.
+pub(crate) fn home() -> PathBuf {
+    directories::BaseDirs::new().map_or_else(PathBuf::new, |base| base.home_dir().to_path_buf())
+}
+
 /// Lowercase hex, as `shasum` prints a digest.
 pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;

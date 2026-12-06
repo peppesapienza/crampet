@@ -204,6 +204,8 @@ dependencies = [
  "crampet-primitives",
  "crampet-processes",
  "crampet-projects",
+ "directories",
+ "fs4",
  "plist",
  "serde",
  "serde_json",

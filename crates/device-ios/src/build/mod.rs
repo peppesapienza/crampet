@@ -168,9 +168,7 @@ fn folder_argument(folder: &Path) -> String {
 
 /// `~/Library/Application Support`.
 pub(crate) fn application_support() -> PathBuf {
-    std::env::home_dir()
-        .unwrap_or_default()
-        .join("Library/Application Support")
+    directories::BaseDirs::new().map_or_else(PathBuf::new, |base| base.data_dir().to_path_buf())
 }
 
 /// SHA-256 over the relative path and bytes of every file in the `app` bundle, as 16 hex digits.

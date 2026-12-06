@@ -137,9 +137,7 @@ fn tolerating(output: &ProcessOutput, tolerated: &str) -> Result<(), CrampetErro
 
 /// `~/Library/Logs/DiagnosticReports`.
 fn host_crash_reports() -> PathBuf {
-    std::env::home_dir()
-        .unwrap_or_default()
-        .join("Library/Logs/DiagnosticReports")
+    crate::files::home().join("Library/Logs/DiagnosticReports")
 }
 
 #[async_trait]

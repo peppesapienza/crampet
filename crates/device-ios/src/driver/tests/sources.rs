@@ -124,7 +124,7 @@ fn the_environment_variable_expands_a_tilde() {
     let error = layout
         .locate(None, &[("CRAMPET_DRIVER_SOURCES", &format!("~/{missing}"))])
         .unwrap_err();
-    let home = std::env::home_dir().unwrap();
+    let home = crate::files::home();
     assert!(
         error
             .message
