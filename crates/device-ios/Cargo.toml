@@ -25,6 +25,7 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 uuid.workspace = true
 
 [dev-dependencies]
+crampet-agent-tools.workspace = true
 crampet-execution.workspace = true
 crampet-flows.workspace = true
 crampet-http.workspace = true
