@@ -33,7 +33,10 @@ impl Store {
             let home = std::env::var_os("HOME").ok_or("HOME isn't set")?;
             Path::new(&home).join("Library/Application Support/Crampet")
         };
-        Ok(Self { folder, project_id: layout.project_id()? })
+        Ok(Self {
+            folder,
+            project_id: layout.project_id()?,
+        })
     }
 
     fn session_folder(&self, session: &str) -> PathBuf {
