@@ -1,9 +1,7 @@
-# Shared by capture-baseline.sh and compare.sh (#291): the normaliser, the CLI cases and the run
-# shape. Source it; it defines functions and the paths below, and runs nothing.
-#
-# Windows: this is bash with BSD/GNU-neutral sed, perl and sqlite3. A native Windows run of the
-# harness needs a PowerShell (or Rust xtask) equivalent of every function here; see
-# contracts/baseline/README.md.
+# capture-baseline.sh's half of the harness (#291): the normaliser, the CLI cases and the run shape.
+# Source it; it defines functions and the paths below, and runs nothing. compare.sh runs
+# crates/parity (`crampet-parity`), which ports these to every OS: a change to the normaliser,
+# the cases, the golden files or the run shape goes in both.
 
 parity_root="$(git rev-parse --show-toplevel)"
 parity_baseline="$parity_root/contracts/baseline"

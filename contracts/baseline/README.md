@@ -34,11 +34,14 @@ Rust CLI and the Swift columns are retired.
 
 ## The normaliser
 
-`parity_normalise` in [scripts/parity/lib.sh](../../scripts/parity/lib.sh) replaces, in CLI output and run reports:
+`parity_normalise` in [scripts/parity/lib.sh](../../scripts/parity/lib.sh), which writes the baseline, and its port in
+[crates/parity](../../crates/parity/src/normalise.rs), which compares with it, replace, in CLI output and run reports:
 the checkout with `<ROOT>`, a case's scratch folder with `<TMP>` (both spellings macOS gives it, with and without
 `/private`), `$HOME` with `<HOME>`, UUIDs with `<UUID>`, ISO-8601 timestamps with `<TIME>`, and shown durations
 (`0.4 s`, `1 min 2.3 s`, `120 ms`) with `<DUR>`. The run shape leaves out what differs per run instead (ids, times,
-durations, sizes, snapshot ids). Each CLI case runs in an empty scratch folder with stdin closed.
+durations, sizes, snapshot ids). Each CLI case runs in an empty scratch folder with stdin closed. On Windows the
+port also reads that OS's spelling of the same output: CRLF line ends, the paths with either separator and any
+drive-letter case, `\` after a path placeholder, and `crampet.exe` for the program. A change to a rule goes in both.
 
 ## Measuring the Rust build
 
@@ -76,9 +79,9 @@ passed runs wrote byte-identical shapes.
 
 ## Portability
 
-The scripts are bash with `perl`, `jq`, `sqlite3`, `python3` and `shasum`, so they run on macOS and Linux. The run
-path needs macOS (a simulator, the store in `~/Library/Application Support/Crampet`). Before the Rust CLI is
-checked on Windows, these need a Windows equivalent (PowerShell or a Rust `xtask`): the case runner
-(`parity_run_case`: `perl alarm`, `mktemp`, the `/private` spelling), the normaliser's path rules (drive letters,
-`\` separators), `parity_golden` (`shasum`) and both entry scripts. `inventory.py` is standard-library Python and
-runs anywhere.
+The comparison is `crampet-parity` (`crates/parity`), so it runs on macOS, Linux and Windows; `compare.sh` builds
+and runs it, and `cargo run -p crampet-parity -- --cli <crampet>` does the same without bash. CI's `rust.yml` runs
+it against the Rust CLI on all three once `crates/cli` exists. The run path (`--e2e`) needs macOS (a simulator, the
+store in `~/Library/Application Support/Crampet`), whose system SQLite it reads the index with.
+`capture-baseline.sh` and `lib.sh` stay bash with `perl`, `jq`, `sqlite3`, `python3` and `shasum`: the baseline is
+captured from the Swift build, on a Mac. `inventory.py` is standard-library Python and runs anywhere.

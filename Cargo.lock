@@ -294,6 +294,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-parity"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "crampet-persistence"
 version = "0.1.0"
 dependencies = [

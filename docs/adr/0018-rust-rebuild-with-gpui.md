@@ -59,7 +59,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Loopback HTTP server/client | SwiftNIO (`HTTP`) | `axum` 0.8 on `hyper` 1.x (server; `http1` and `tokio`, no default features), `reqwest` 0.13 (client, no default features: loopback needs no TLS or proxy) |
   | MCP server | official MCP Swift SDK | `rmcp` 3.12 (the official Rust SDK; `server`, `transport-streamable-http-server`, stateless JSON mode), with `tokio-util` for its `CancellationToken`; confirmed with `claude -p` on macOS by [#271](../spikes/09-rust-mcp.md) |
   | YAML, strict read + canonical write | Yams (`YAML`) | **`saphyr-parser`** (confirmed by spike #270, [07-yaml](../spikes/07-yaml.md)): its events, our own composer and strict reader, and our own canonical writer (as in Swift, which doesn't use Yams' emitter) |
-  | SQLite | GRDB | `rusqlite` (bundled SQLite) |
+  | SQLite | GRDB | `rusqlite` (bundled SQLite); `crampet-parity`, dev tooling, reads the index for the soak comparison on macOS only, without `bundled` (the system SQLite), so it builds for Windows (#291) |
   | JSON | `Codable` | `serde`, `serde_json` |
   | Regular expressions (`matches` text matches, checked when a flow is read) | Swift `Regex` | `regex` (pure Rust; no lookaround or backreferences, which Swift's `Regex` reads: #275) |
   | UUIDs (`RunID`, `SessionID`) | Foundation `UUID` | `uuid` (`v4`), printed upper-case and hyphenated as Foundation does |

@@ -1,0 +1,26 @@
+[package]
+name = "crampet-parity"
+description = "Measures a crampet binary against the Swift baseline in contracts/baseline (#291), on every OS: compare.sh's port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "crampet-parity"
+path = "src/main.rs"
+
+[dependencies]
+regex.workspace = true
+sha2.workspace = true
+
+# The run path (`--e2e`) reads the machine store's index, and only runs on macOS, whose system
+# SQLite it links: the workspace's `rusqlite` is `bundled`, which doesn't build for Windows from
+# here, and a crate can't drop a feature from a workspace dependency, hence the version here.
+[target.'cfg(target_os = "macos")'.dependencies]
+rusqlite = "0.43.0"
+serde_json.workspace = true
+
+[lints]
+workspace = true

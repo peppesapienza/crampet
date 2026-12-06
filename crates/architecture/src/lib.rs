@@ -207,12 +207,14 @@ pub const CRATES: &[Rule] = &[
         ],
     ),
     rule("architecture", Tooling, &[]),
+    rule("parity", Tooling, &[]),
 ];
 
 /// Libraries only one crate (or a few) may use, so the rest stay off them.
 pub const EXCLUSIVE: &[(&str, &[&str])] = &[
     ("saphyr-parser", &["yaml"]),
-    ("rusqlite", &["persistence"]),
+    // `parity` reads the machine store's index to compare a soak's runs with the baseline's.
+    ("rusqlite", &["persistence", "parity"]),
     ("rmcp", &["agent-tools"]),
     ("clap", &["cli"]),
     ("gpui", &["design-system", "agent-feed", "features", "app"]),
