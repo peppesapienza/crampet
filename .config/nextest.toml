@@ -4,6 +4,6 @@
 simulator = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = "package(crampet-device-ios) & binary(e2e)"
+filter = "package(crampet-device-ios) & binary(/e2e/)"
 test-group = "simulator"
 slow-timeout = { period = "120s", terminate-after = 15 }

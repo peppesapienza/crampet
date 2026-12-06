@@ -8,17 +8,12 @@
 #![cfg(target_os = "macos")]
 
 use std::collections::HashMap;
-use std::future::Future;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use crampet_device::{
-    DeviceId, DeviceLifecycle, DeviceSession, DeviceSettings, DeviceSpec, ElementNode,
-};
+use crampet_device::{DeviceId, DeviceLifecycle, DeviceSession, DeviceSettings, ElementNode};
 use crampet_device_ios::{
-    DriverBuild, DriverBuildProduct, DriverProcess, DriverProcessState, DriverSources, IosRules,
-    SimctlLifecycle, XcodeBuildStrategy, XcodebuildProjectReader,
+    DriverBuildProduct, DriverProcessState, IosRules, SimctlLifecycle, XcodebuildProjectReader,
 };
 use crampet_driver_api::commands::{
     self, ActCommand, AlertCommand, AppStateCommand, HealthCommand, SnapshotCommand,
@@ -32,92 +27,14 @@ use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Permission, Platform, Role, permission};
 use crampet_processes::{ProcessCommand, ProcessRunner, ProcessRunning};
 use crampet_projects::config::{Container, IosTarget};
-use crampet_projects::{
-    AppTarget, Build, BuildStrategy, ProjectConfig, ProjectInspector, ProjectKind,
+use crampet_projects::{AppTarget, ProjectInspector, ProjectKind};
+
+mod support;
+
+use support::{
+    APP_ID, device_spec, driver_build, driver_process, enabled, fixture, fixture_build, output,
+    run_driver, wait_until,
 };
-
-const APP_ID: &str = "dev.crampet.fixtures.sampleapp";
-
-/// Whether the E2E suites run: they are also `#[ignore]`d, so a plain run never builds Xcode
-/// projects.
-fn enabled() -> bool {
-    std::env::var("CRAMPET_E2E").as_deref() == Ok("1")
-}
-
-fn device_spec() -> DeviceSpec {
-    std::env::var("CRAMPET_E2E_DEVICE_ID").map_or_else(
-        |_| DeviceSpec::model("iPhone 17", None),
-        |id| DeviceSpec::id(DeviceId::new(id)),
-    )
-}
-
-fn repo() -> PathBuf {
-    DriverSources::compiled_checkout()
-}
-
-/// `.build/e2e-rust`: the Swift suites' `.build/e2e` would share their driver cache and builds.
-fn output() -> PathBuf {
-    repo().join(".build/e2e-rust")
-}
-
-fn fixture() -> PathBuf {
-    repo().join("fixtures/sample-ios-app")
-}
-
-/// Builds the target the fixture's `crampet.yaml` names, as `crampet build` would.
-async fn fixture_build() -> Build {
-    let yaml = std::fs::read_to_string(fixture().join(".crampet/crampet.yaml")).unwrap();
-    let config = ProjectConfig::from_yaml_text(&yaml, None).unwrap();
-    let target = config.targets.target(Platform::Ios).unwrap();
-    XcodeBuildStrategy::new(output().join("builds"), ProcessRunner::default())
-        .build(&target, &config.id, &fixture(), false)
-        .await
-        .unwrap()
-}
-
-/// The driver, built once per source change into `.build/e2e-rust/driver`.
-async fn driver_build() -> DriverBuildProduct {
-    DriverBuild::new(repo())
-        .with_cache_root(output().join("driver"))
-        .build(None)
-        .await
-        .unwrap()
-}
-
-fn driver_process(product: &DriverBuildProduct, device: &DeviceId, log: &str) -> DriverProcess {
-    DriverProcess::new(&product.xctestrun, device.clone(), output().join(log))
-}
-
-/// Starts the driver, runs `body` with its client, and stops the driver however `body` ends.
-async fn run_driver<T, F: Future<Output = Result<T, CrampetError>>>(
-    driver: &DriverProcess,
-    body: impl FnOnce(DriverClient) -> F,
-) -> Result<T, CrampetError> {
-    let Some(client) = driver.start().await? else {
-        unreachable!("nothing else stops this driver");
-    };
-    let value = body(client).await;
-    driver.stop().await;
-    value
-}
-
-/// Polls `condition` every `every` until it holds or `within` passes; whether it held.
-async fn wait_until<F: Future<Output = Result<bool, CrampetError>>>(
-    within: Duration,
-    every: Duration,
-    mut condition: impl FnMut() -> F,
-) -> Result<bool, CrampetError> {
-    let deadline = Instant::now() + within;
-    loop {
-        if condition().await? {
-            return Ok(true);
-        }
-        if Instant::now() >= deadline {
-            return Ok(false);
-        }
-        tokio::time::sleep(every).await;
-    }
-}
 
 fn contains(node: &RawNode, predicate: &dyn Fn(&RawNode) -> bool) -> bool {
     predicate(node) || node.children.iter().any(|child| contains(child, predicate))
