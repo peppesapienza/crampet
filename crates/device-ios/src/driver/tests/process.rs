@@ -57,7 +57,7 @@ async fn start_launches_the_driver_and_waits_until_healthy() {
     let process = process_with(&runner, &log);
     assert_eq!(process.state(), DriverProcessState::Idle);
 
-    let client = process.start().await.unwrap();
+    let client = process.start().await.unwrap().unwrap();
     assert_eq!(process.state(), DriverProcessState::Ready);
     let health = client
         .send(HealthCommand, EmptyPayload {}, None)
@@ -197,6 +197,34 @@ async fn not_healthy_in_time_is_driver_start_failed_and_stops_the_process() {
     assert_eq!(process.state(), DriverProcessState::Stopped);
 }
 
+/// Not in Swift, where the start threw `CancellationError`: cancelling isn't an error (13 §5).
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_during_start_ends_it_without_an_error() {
+    let log = Temporary::path("crampet-driver.log");
+    let signals = Arc::new(Mutex::new(Vec::new()));
+    let runner = {
+        let signals = signals.clone();
+        FakeProcessRunner::starting(move |_, _| {
+            let signals = signals.clone();
+            Ok(Box::new(FakeRunningProcess::on_signal(move |signal| {
+                signals.lock().unwrap().push(signal);
+            })))
+        })
+    };
+    let process = Arc::new(process_with(&runner, &log));
+    let starting = {
+        let process = process.clone();
+        tokio::spawn(async move { process.start().await })
+    };
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(process.state(), DriverProcessState::Starting);
+
+    process.stop().await;
+    assert!(starting.await.unwrap().unwrap().is_none());
+    assert_eq!(process.state(), DriverProcessState::Stopped);
+    assert_eq!(*signals.lock().unwrap(), [SIGINT]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn other_protocol_version_is_refused() {
     let log = Temporary::path("crampet-driver.log");
@@ -234,8 +262,8 @@ async fn restart_launches_a_fresh_driver() {
     let runner = Drivers::default().runner();
     let process = process_with(&runner, &log);
 
-    let first = process.start().await.unwrap();
-    let second = process.restart().await.unwrap();
+    let first = process.start().await.unwrap().unwrap();
+    let second = process.restart().await.unwrap().unwrap();
     assert_ne!(first.base_url(), second.base_url());
     assert_eq!(runner.commands().len(), 2);
     assert_eq!(process.state(), DriverProcessState::Ready);

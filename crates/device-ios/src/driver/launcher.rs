@@ -64,10 +64,12 @@ impl DriverLauncher for XcuiTestDriverLauncher {
         let process =
             Arc::new(DriverProcess::new(driver, device.clone(), log).redacting(redaction.clone()));
         match process.start().await {
-            Ok(client) => Ok(Box::new(Launched {
+            Ok(Some(client)) => Ok(Box::new(Launched {
                 process,
                 ui: Arc::new(HttpUIDriver::new(client, IosRules)),
             })),
+            // Cancelling this launch is dropping it: the process is this call's until it returns.
+            Ok(None) => unreachable!("nothing else can stop the process before it's launched"),
             Err(error) => {
                 process.stop().await;
                 Err(error)

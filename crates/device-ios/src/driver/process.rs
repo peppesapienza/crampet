@@ -23,7 +23,9 @@ use crate::toolchain::xcrun;
 /// test-without-building -xctestrun … -only-testing:…/testServe` with them in
 /// `TEST_RUNNER_CRAMPET_DRIVER_PORT` / `_TOKEN` (xcodebuild strips the prefix), logs its output to
 /// `log` and polls `health` until the driver answers. `state` becomes `Exited(code)` if the
-/// process dies on its own. Concurrent `start`s join one launch; `stop` cancels one in progress.
+/// process dies on its own. Concurrent `start`s join one launch; `stop` cancels one in progress,
+/// which ends it with `Ok(None)`: cancellation isn't an error (13 §5), where Swift's start threw
+/// `CancellationError`. Dropping a `start` cancels it too, and stops the process.
 #[derive(Debug)]
 pub struct DriverProcess {
     pub xctestrun: PathBuf,
@@ -59,10 +61,17 @@ struct Shared {
     health: Option<HealthInfo>,
     child: Option<Arc<dyn RunningProcess>>,
     generation: u64,
-    /// How many launches have ended, and how the last failed one did: what a `start` that
-    /// waited for another launch answers.
+    /// How many launches have ended, and how the last one that didn't succeed did: what a
+    /// `start` that waited for another launch answers.
     launches: u64,
-    last_failure: Option<CrampetError>,
+    last_failure: Option<Unstarted>,
+}
+
+/// A launch that ended without a driver.
+#[derive(Debug, Clone)]
+enum Unstarted {
+    Cancelled,
+    Failed(CrampetError),
 }
 
 impl DriverProcess {
@@ -134,15 +143,16 @@ impl DriverProcess {
 
     /// Starts the driver (or joins a start in progress) and returns its client once `health`
     /// answers with this host's protocol version; returns the current one when already ready.
+    /// `None` when `stop` cancelled the start.
     ///
-    /// `DRIVER_START_FAILED` when the process exits early, isn't healthy within `start_timeout`
-    /// (the hint has the log path and tail) or `stop` cancels the start;
-    /// `DRIVER_PROTOCOL_MISMATCH` for another protocol version.
-    pub async fn start(&self) -> Result<DriverClient, CrampetError> {
+    /// `DRIVER_START_FAILED` when the process exits early or isn't healthy within
+    /// `start_timeout` (the hint has the log path and tail); `DRIVER_PROTOCOL_MISMATCH` for
+    /// another protocol version.
+    pub async fn start(&self) -> Result<Option<DriverClient>, CrampetError> {
         let launches = {
             let shared = self.shared();
             if let (DriverProcessState::Ready, Some(client)) = (shared.state, &shared.client) {
-                return Ok(client.clone());
+                return Ok(Some(client.clone()));
             }
             shared.launches
         };
@@ -150,18 +160,25 @@ impl DriverProcess {
         {
             let shared = self.shared();
             if let (DriverProcessState::Ready, Some(client)) = (shared.state, &shared.client) {
-                return Ok(client.clone());
+                return Ok(Some(client.clone()));
             }
             if shared.launches != launches
                 && let Some(failure) = &shared.last_failure
             {
-                return Err(failure.clone());
+                return match failure {
+                    Unstarted::Cancelled => Ok(None),
+                    Unstarted::Failed(error) => Err(error.clone()),
+                };
             }
         }
         let result = self.launch().await;
         let mut shared = self.shared();
         shared.launches += 1;
-        shared.last_failure = result.as_ref().err().cloned();
+        shared.last_failure = match &result {
+            Ok(Some(_)) => None,
+            Ok(None) => Some(Unstarted::Cancelled),
+            Err(error) => Some(Unstarted::Failed(error.clone())),
+        };
         result
     }
 
@@ -200,14 +217,14 @@ impl DriverProcess {
     }
 
     /// `stop` then `start`.
-    pub async fn restart(&self) -> Result<DriverClient, CrampetError> {
+    pub async fn restart(&self) -> Result<Option<DriverClient>, CrampetError> {
         self.stop().await;
         self.start().await
     }
 
     // Launching
 
-    async fn launch(&self) -> Result<DriverClient, CrampetError> {
+    async fn launch(&self) -> Result<Option<DriverClient>, CrampetError> {
         let mut cancelled = self.cancel.subscribe();
         let generation = {
             let mut shared = self.shared();
@@ -262,10 +279,8 @@ impl DriverProcess {
         let result = self
             .wait_until_healthy(&client, child.as_ref(), &mut cancelled)
             .await
-            .and_then(|health| {
-                if health.protocol_version == commands::VERSION {
-                    Ok(health)
-                } else {
+            .and_then(|health| match health {
+                Some(health) if health.protocol_version != commands::VERSION => {
                     Err(CrampetError::new(
                         Code::DriverProtocolMismatch,
                         format!(
@@ -276,17 +291,18 @@ impl DriverProcess {
                     )
                     .with_hint("Rebuild CrampetDriver from the same sources as this Crampet."))
                 }
+                health => Ok(health),
             });
         abandoned.0 = None;
         match result {
-            Ok(health) => {
+            Ok(Some(health)) => {
                 let mut shared = self.shared();
                 shared.state = DriverProcessState::Ready;
                 shared.client = Some(client.clone());
                 shared.health = Some(health);
-                Ok(client)
+                Ok(Some(client))
             }
-            Err(error) => {
+            failed => {
                 if child.is_running() {
                     self.shared().state = DriverProcessState::Stopped;
                     child.stop_escalating(StopGrace::default()).await;
@@ -304,7 +320,7 @@ impl DriverProcess {
                 if shared.generation == generation {
                     shared.child = None;
                 }
-                Err(error)
+                failed.map(|_| None)
             }
         }
     }
@@ -314,11 +330,11 @@ impl DriverProcess {
         client: &DriverClient,
         child: &dyn RunningProcess,
         cancelled: &mut watch::Receiver<u64>,
-    ) -> Result<HealthInfo, CrampetError> {
+    ) -> Result<Option<HealthInfo>, CrampetError> {
         let deadline = tokio::time::Instant::now() + self.start_timeout;
         loop {
             if cancelled.has_changed().unwrap_or(true) {
-                return Err(self.cancelled());
+                return Ok(None);
             }
             if !child.is_running() {
                 let code = child.wait_for_exit().await;
@@ -332,7 +348,7 @@ impl DriverProcess {
                 .send(HealthCommand, EmptyPayload {}, Some(Duration::from_secs(2)))
                 .await
             {
-                Ok(health) => return Ok(health),
+                Ok(health) => return Ok(Some(health)),
                 Err(error) if error.code == Code::DriverProtocolMismatch => return Err(error),
                 Err(error) => error,
             };
@@ -349,16 +365,9 @@ impl DriverProcess {
             }
             tokio::select! {
                 () = tokio::time::sleep(self.poll_interval) => {}
-                _ = cancelled.changed() => return Err(self.cancelled()),
+                _ = cancelled.changed() => return Ok(None),
             }
         }
-    }
-
-    fn cancelled(&self) -> CrampetError {
-        CrampetError::new(
-            Code::DriverStartFailed,
-            format!("The driver's start on {} was cancelled", self.device),
-        )
     }
 
     fn log_hint(&self) -> String {

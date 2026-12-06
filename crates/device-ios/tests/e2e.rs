@@ -93,7 +93,9 @@ async fn run_driver<T, F: Future<Output = Result<T, CrampetError>>>(
     driver: &DriverProcess,
     body: impl FnOnce(DriverClient) -> F,
 ) -> Result<T, CrampetError> {
-    let client = driver.start().await?;
+    let Some(client) = driver.start().await? else {
+        unreachable!("nothing else stops this driver");
+    };
     let value = body(client).await;
     driver.stop().await;
     value
@@ -275,7 +277,7 @@ async fn driver_serves_the_fixture_app() {
 
     let start = Instant::now();
     let driver = driver_process(&product, &device, "driver.log");
-    let client = driver.start().await.unwrap();
+    let client = driver.start().await.unwrap().unwrap();
     println!(
         "▸ Driver cold start (launch → healthy) in {:?}",
         start.elapsed()
