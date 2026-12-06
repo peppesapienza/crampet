@@ -5,6 +5,9 @@
 //! - `claude_code`: `ClaudeCodeCli` runs one `claude -p` per turn and reports `ClaudeCodeEvent`s
 //!   (ADR-0007, ADR-0012).
 //! - `AgentBackend`: what a role runs a turn on (`ClaudeCodeCli`; tests use a fake).
+//! - `roles`: `AgentRole`, each role's default model, system prompt and output schema
+//!   (`prompts/`, the Swift build's files byte for byte), and the roles behind crampet-authoring's
+//!   ports (`PlannerAgent`, `OperatorAgent`, `SynthesisReviewerAgent`).
 //!
 //! Ported from `packages/core/Sources/Agents` (#299). See docs/06-agents.md.
 
@@ -14,8 +17,10 @@ mod directories;
 pub mod json;
 mod key_store;
 mod login_shell;
+pub mod roles;
 
 pub use backend::{AgentBackend, EventHandler, no_events};
 pub use claude_code::{ClaudeCodeCli, ClaudeCodeEvent, ClaudeCodeResult, ClaudeModel, Turn};
 pub use key_store::{AgentSecretStore, ApiKeyStore};
 pub use login_shell::{LoginShell, LoginShellReading};
+pub use roles::{AgentRole, OperatorAgent, PlannerAgent, SynthesisReviewerAgent};
