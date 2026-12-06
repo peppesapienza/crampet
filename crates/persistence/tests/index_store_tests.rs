@@ -44,6 +44,35 @@ async fn reopens_a_file_without_migrating_again() {
     );
 }
 
+/// Not in the Swift suite: Apple's SQLite keeps `-wal` and `-shm` on close, and a read-only
+/// reader (`crampet-parity`) needs them, so the Rust store keeps them too.
+#[tokio::test]
+async fn keeps_the_wal_files_for_read_only_readers_after_closing() {
+    let folder = TemporaryFolder::new();
+    let path = folder.join("crampet.sqlite");
+    let store = IndexStore::open(&path).unwrap();
+    SqliteProjectRepository::new(store)
+        .record(
+            &ProjectId::new("p1"),
+            Path::new("/work/app"),
+            since_1970(0.0),
+        )
+        .await
+        .unwrap();
+
+    assert!(folder.join("crampet.sqlite-wal").exists());
+    assert!(folder.join("crampet.sqlite-shm").exists());
+    let reader = rusqlite::Connection::open_with_flags(
+        &path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .unwrap();
+    let projects: i64 = reader
+        .query_row("SELECT count(*) FROM projects", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(projects, 1);
+}
+
 #[tokio::test]
 async fn records_where_a_project_was_last_seen() {
     let projects = SqliteProjectRepository::new(IndexStore::in_memory().unwrap());

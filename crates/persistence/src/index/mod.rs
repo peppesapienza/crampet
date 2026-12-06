@@ -1,5 +1,6 @@
 //! `crampet.sqlite`, the index (D37).
 
+mod ffi;
 mod projects;
 mod records;
 mod runs;
@@ -68,6 +69,7 @@ impl IndexStore {
             connection
                 .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))
                 .map_err(|error| error.to_string())?;
+            ffi::persist_wal(&connection).map_err(|error| error.to_string())?;
             Ok(connection)
         })
     }
