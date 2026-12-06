@@ -19,4 +19,10 @@ cargo build --locked --manifest-path "$root/Cargo.toml" -p crampet-parity >"$log
   echo "error: crampet-parity didn't build" >&2
   exit 2
 }
+# Without --e2e the candidate gets a scratch store, so it can't read or change this machine's (the
+# Swift build's sessions and index); the Swift CLI ignores the variable. The soak keeps the shared
+# store unless CRAMPET_STORE is set, since the Swift build can only write there.
+if [[ " $* " != *" --e2e "* ]]; then
+  export CRAMPET_STORE="${CRAMPET_STORE:-$root/.build/parity/store}"
+fi
 exec "${CARGO_TARGET_DIR:-$root/target}/debug/crampet-parity" "$@"

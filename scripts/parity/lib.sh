@@ -1,14 +1,18 @@
-# capture-baseline.sh's half of the harness (#291): the normaliser, the CLI cases and the run shape.
-# Source it; it defines functions and the paths below, and runs nothing. compare.sh runs
-# crates/parity (`crampet-parity`), which ports these to every OS: a change to the normaliser,
-# the cases, the golden files or the run shape goes in both.
+# Shared by capture-baseline.sh and compare.sh (#291): the normaliser, the CLI cases and the run
+# shape. Source it; it defines functions and the paths below, and runs nothing.
+#
+# Windows: this is bash with BSD/GNU-neutral sed, perl and sqlite3. A native Windows run of the
+# harness needs a PowerShell (or Rust xtask) equivalent of every function here; see
+# contracts/baseline/README.md.
 
 parity_root="$(git rev-parse --show-toplevel)"
 parity_baseline="$parity_root/contracts/baseline"
 parity_fixture="$parity_root/fixtures/sample-ios-app"
 # The fixture's project id, from its crampet.yaml: the machine store keeps its sessions here.
 parity_project_id="$(sed -n 's/^  id: //p' "$parity_fixture/.crampet/crampet.yaml")"
-parity_store="$HOME/Library/Application Support/Crampet"
+# The machine store the CLI writes to: `$CRAMPET_STORE` when set (compare.sh sets a scratch one, so
+# a candidate never touches this machine's), else the macOS default the Swift build uses.
+parity_store="${CRAMPET_STORE:-$HOME/Library/Application Support/Crampet}"
 
 # Wall-clock seconds with milliseconds (macOS `date` has no %N).
 parity_now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }

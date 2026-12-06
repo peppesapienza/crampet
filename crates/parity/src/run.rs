@@ -24,13 +24,16 @@ pub struct Store {
 }
 
 impl Store {
-    /// The store the Swift build and the Rust one share on this Mac.
+    /// The store the CLI under test writes to: `CRAMPET_STORE` when set, else the macOS default the
+    /// Swift build and the Rust one share.
     pub fn machine(layout: &Layout) -> Result<Self, String> {
-        let home = std::env::var_os("HOME").ok_or("HOME isn't set")?;
-        Ok(Self {
-            folder: Path::new(&home).join("Library/Application Support/Crampet"),
-            project_id: layout.project_id()?,
-        })
+        let folder = if let Some(store) = std::env::var_os("CRAMPET_STORE") {
+            PathBuf::from(store)
+        } else {
+            let home = std::env::var_os("HOME").ok_or("HOME isn't set")?;
+            Path::new(&home).join("Library/Application Support/Crampet")
+        };
+        Ok(Self { folder, project_id: layout.project_id()? })
     }
 
     fn session_folder(&self, session: &str) -> PathBuf {
