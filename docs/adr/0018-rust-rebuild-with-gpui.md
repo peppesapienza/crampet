@@ -63,6 +63,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | JSON | `Codable` | `serde`, `serde_json` |
   | Regular expressions (`matches` text matches, checked when a flow is read) | Swift `Regex` | `regex` (pure Rust; no lookaround or backreferences, which Swift's `Regex` reads: #275) |
   | UUIDs (`RunID`, `SessionID`) | Foundation `UUID` | `uuid` (`v4`), printed upper-case and hyphenated as Foundation does |
+  | Random bytes (a tool session's bearer token) | `SystemRandomNumberGenerator` | `getrandom` 0.4 (#300): the system's generator, as Swift's, for the token's 32 bytes; `rand` would add a PRNG nothing needs |
   | SHA-256 (the driver cache key, an app's fingerprint, checkout names) | CryptoKit `SHA256` | `sha2` 0.11 (#297): the same digests, so the Rust and Swift builds share the driver cache and DerivedData |
   | Property lists (an app's and the driver's `Info.plist`) | `PropertyListSerialization` | `plist` 1.10, no default features (#297): reads XML and binary plists |
   | CLI parsing | swift-argument-parser | `clap` (derive) |
