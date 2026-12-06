@@ -8,6 +8,10 @@
 
 mod adapters;
 mod agents;
+mod authoring;
+mod authoring_control;
+mod authoring_pipeline;
+mod authoring_request;
 mod builds;
 mod claude_setup;
 mod configuration;
@@ -32,14 +36,17 @@ mod sessions;
 pub mod sign_in;
 pub mod started;
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use crampet_persistence::IndexStore;
+use crampet_primitives::SessionId;
 use crampet_projects::{Project, ProjectRepository};
 
 pub use adapters::{Adapters, PlatformAdapters, ios_needs_a_mac};
+pub use authoring_request::{AuthoringHandle, AuthoringReply, AuthoringRequest};
 pub use configuration::EngineConfiguration;
 pub use doctor::{DoctorReport, DoctorRun};
 pub use environments::{ValueSummary, value_summary};
@@ -70,6 +77,8 @@ struct Inner {
     adapters: Adapters,
     index: Mutex<Option<IndexStore>>,
     started: Mutex<StartedSessions>,
+    /// The authoring sessions this engine is running, for `reply`.
+    authoring: Mutex<HashMap<SessionId, Arc<authoring_control::AuthoringControl>>>,
 }
 
 impl Engine {
@@ -87,6 +96,7 @@ impl Engine {
                 adapters,
                 index: Mutex::new(None),
                 started: Mutex::new(StartedSessions::default()),
+                authoring: Mutex::default(),
             }),
         }
     }
@@ -121,6 +131,16 @@ impl Engine {
     pub(crate) fn started(&self) -> std::sync::MutexGuard<'_, StartedSessions> {
         self.inner
             .started
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn authoring(
+        &self,
+    ) -> std::sync::MutexGuard<'_, HashMap<SessionId, Arc<authoring_control::AuthoringControl>>>
+    {
+        self.inner
+            .authoring
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }

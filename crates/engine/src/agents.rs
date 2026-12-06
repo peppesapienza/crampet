@@ -7,6 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crampet_agents::AgentBackend;
 use crampet_agents::claude_code::Configuration;
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
@@ -233,6 +234,14 @@ impl Engine {
             .check_authentication(Duration::from_secs(90))
             .await
             .map(drop)
+    }
+
+    /// The backend the agents run on: the adapters' (a test's), else `claude` as configured.
+    pub(crate) async fn agent_backend(&self) -> Result<Arc<dyn AgentBackend>, CrampetError> {
+        if let Some(agents) = &self.adapters().agents {
+            return Ok(Arc::clone(agents));
+        }
+        Ok(Arc::new(self.claude_setup().cli().await?))
     }
 
     pub(crate) fn claude_setup(&self) -> ClaudeSetup {

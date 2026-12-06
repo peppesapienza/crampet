@@ -9,7 +9,9 @@ publish.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+crampet-agent-tools.workspace = true
 crampet-agents.workspace = true
+crampet-authoring.workspace = true
 crampet-device.workspace = true
 crampet-execution.workspace = true
 crampet-flows.workspace = true
@@ -23,6 +25,7 @@ fs4.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+unicode-normalization.workspace = true
 uuid.workspace = true
 
 # iOS needs a Mac (D73): its adapters exist only there.
@@ -35,6 +38,8 @@ rustix = { workspace = true, features = ["system"] }
 
 [dev-dependencies]
 crampet-device-test-support.workspace = true
+# The scripted agents' MCP client, in the authoring tests.
+reqwest.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 
 [lints]

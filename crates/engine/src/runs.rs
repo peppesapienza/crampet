@@ -226,6 +226,6 @@ impl Engine {
 
 /// `${run.timestamp}`: `20261017T091200Z`, UTC, to the second, without separators so it fits in
 /// an email address or a name.
-fn run_timestamp(now: SystemTime) -> String {
+pub(crate) fn run_timestamp(now: SystemTime) -> String {
     iso8601::format(now).replace(['-', ':'], "")
 }
