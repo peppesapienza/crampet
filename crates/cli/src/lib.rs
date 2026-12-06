@@ -5,6 +5,7 @@
 //! Exit codes: 0 success; 1 a flow failed; 2 an environment, config or other error (`error:` and
 //! `hint:` on stderr); 64 a usage error; 130 Ctrl-C.
 
+pub mod authoring_report;
 pub mod commands;
 pub mod device_input;
 pub mod help;

@@ -22,6 +22,10 @@ crampet-projects.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 
+[target.'cfg(unix)'.dependencies]
+# `termios`: `crampet auth env set --secret` reads the value unechoed.
+rustix = { workspace = true, features = ["termios"] }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 

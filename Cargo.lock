@@ -256,6 +256,7 @@ dependencies = [
  "crampet-flows",
  "crampet-primitives",
  "crampet-projects",
+ "rustix",
  "serde_json",
  "tokio",
 ]
