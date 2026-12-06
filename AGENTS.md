@@ -284,7 +284,7 @@ cargo build --workspace
 cargo nextest run --workspace                      # every crate's tests, the dependency-rule test included
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-docker run --rm -v "$PWD":/src -w /src rust:1.100 cargo test --workspace   # the Linux run
+docker run --rm --init -v "$PWD":/src -w /src rust:1.100 cargo test --workspace   # the Linux run (--init reaps the process-tree tests' orphans)
 swift test --package-path packages/core --filter DriverContractTests        # the Swift side of contracts/driver
 scripts/parity/compare.sh --cli target/debug/crampet   # a CLI against contracts/baseline (--e2e --device-id <udid>: the soak)
 
