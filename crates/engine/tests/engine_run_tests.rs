@@ -9,133 +9,18 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
-use crampet_device::{ActionOutcome, ElementAction, ElementTarget, Snapshot, UIDriver};
-use crampet_device_test_support::{Element, ScreenOnlyDriver, ScriptedDriver, ui_driver};
+use crampet_device_test_support::ui_driver;
 use crampet_engine::started::StartedSession;
-use crampet_engine::{Engine, RunRequest, SessionEntry, SessionEvent, SessionState};
+use crampet_engine::{RunRequest, SessionEntry, SessionEvent, SessionState};
 use crampet_execution::{HealMode, RunRepository, RunResultStatus, RunStatus};
 use crampet_persistence::{EventLog, SqliteRunRepository};
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, FlowId, Role};
-use crampet_projects::Project;
-use support::{FakePlatform, collect, sim_1, summary};
+use crampet_primitives::{CrampetError, FlowId};
+use support::runs::{HangingDriver, Setup, flow, flows, on_sim_1, set_up};
+use support::{collect, summary};
 
 const NO_ASSERTION: &str = "warning a/home.flow.yaml: Nothing is asserted after `s2`, the last \
                             action: the flow passes whatever it did";
-
-/// Home, with a button to the next screen, then the next screen.
-fn screens() -> Vec<Vec<Element>> {
-    vec![
-        vec![
-            Element::new(Role::StaticText, "StaticText")
-                .identifier("home.title")
-                .label("Home"),
-            Element::new(Role::Button, "Button")
-                .identifier("home.next")
-                .label("Next"),
-        ],
-        vec![
-            Element::new(Role::StaticText, "StaticText")
-                .identifier("next.title")
-                .label("Next screen"),
-        ],
-    ]
-}
-
-/// A flow of one step that waits 200 ms at most.
-fn flow(id: &str, step: &str, env: Option<&str>) -> String {
-    let env = env.map_or_else(String::new, |env| format!("env: [{env}]\n"));
-    format!(
-        "crampet: 0
-id: {id}
-name: {id}
-intent: Check {id}
-{env}steps:
-  - id: s1
-    intent: Check it
-    {step}
-    timeoutMs: 200
-"
-    )
-}
-
-fn flows() -> BTreeMap<String, String> {
-    BTreeMap::from([
-        (
-            "a/home.flow.yaml".to_owned(),
-            r#"crampet: 0
-id: a.home
-name: Home
-intent: Go from Home to the next screen
-steps:
-  - id: s1
-    intent: Home shows its title
-    assertVisible:
-      selector: { id: "home.title" }
-  - id: s2
-    intent: Go to the next screen
-    tapOn:
-      selector: { id: "home.next" }
-"#
-            .to_owned(),
-        ),
-        (
-            "b/next.flow.yaml".to_owned(),
-            flow(
-                "b.next",
-                r#"assertVisible: { selector: { id: "next.title" } }"#,
-                None,
-            ),
-        ),
-        (
-            "c/missing.flow.yaml".to_owned(),
-            flow(
-                "c.missing",
-                r#"assertVisible: { selector: { id: "nowhere" } }"#,
-                None,
-            ),
-        ),
-        (
-            "d/staging.flow.yaml".to_owned(),
-            flow(
-                "d.staging",
-                r#"assertVisible: { selector: { text: "4321" } }"#,
-                Some("staging"),
-            ),
-        ),
-    ])
-}
-
-#[derive(Default)]
-struct Setup {
-    ui: Option<Arc<dyn UIDriver>>,
-    build_failure: Option<CrampetError>,
-    gated: bool,
-    staging: Option<&'static str>,
-    extra_flows: BTreeMap<String, String>,
-    typed: Option<&'static str>,
-}
-
-async fn set_up(setup: Setup) -> (Engine, FakePlatform, Project) {
-    let ui = setup
-        .ui
-        .unwrap_or_else(|| ui_driver(&Arc::new(ScriptedDriver::new(screens()))));
-    let platform = FakePlatform::new(ui, setup.build_failure, setup.gated, setup.typed);
-    let engine = support::engine_with(platform.adapters());
-    let mut flows = flows();
-    flows.extend(setup.extra_flows);
-    let root = support::project(setup.staging, &flows);
-    let project = engine.open_project(&root).await.unwrap();
-    (engine, platform, project)
-}
-
-fn on_sim_1() -> RunRequest {
-    RunRequest {
-        device: Some(sim_1()),
-        ..RunRequest::default()
-    }
-}
 
 fn ids(raw: &[&str]) -> Vec<FlowId> {
     raw.iter().map(|id| FlowId::new(*id)).collect()
@@ -579,27 +464,6 @@ async fn an_ended_sessions_events_are_replayed_from_its_log() {
 }
 
 // Cancelling
-
-/// A driver whose screen never comes: a step waits until it's cancelled.
-struct HangingDriver;
-
-#[async_trait]
-impl ScreenOnlyDriver for HangingDriver {
-    async fn snapshot(&self, _: &str, _: u64, _: bool) -> Result<Snapshot, CrampetError> {
-        tokio::time::sleep(Duration::from_hours(1)).await;
-        Err(CrampetError::new(Code::Internal, "cancelled"))
-    }
-
-    async fn act(
-        &self,
-        _: &ElementAction,
-        _: &ElementTarget,
-        _: &str,
-        _: Duration,
-    ) -> Result<ActionOutcome, CrampetError> {
-        Err(CrampetError::new(Code::Internal, "cancelled"))
-    }
-}
 
 #[tokio::test]
 async fn cancelling_mid_step_stops_the_driver_and_ends_the_run_cancelled() {
