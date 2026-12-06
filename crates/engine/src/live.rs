@@ -44,12 +44,12 @@ pub(crate) fn adapters(configuration: &EngineConfiguration) -> Adapters {
     )
 }
 
-/// The login shell agents' variables come from. The Keychain stores aren't in this build yet
-/// (#299): `UnportedKeychain` stands in for them.
+/// The Keychain stores (the same items the Swift build uses) and the login shell agents'
+/// variables come from.
 fn with_agent_stores(adapters: Adapters, configuration: &EngineConfiguration) -> Adapters {
     adapters.with_agent_stores(
-        crate::keychain::UnportedKeychain,
-        crate::keychain::UnportedKeychain,
+        crampet_agents::KeychainApiKeyStore::default(),
+        crampet_agents::KeychainAgentSecretStore::default(),
         crampet_agents::LoginShell::with_runner(
             crampet_processes::ProcessRunner::default(),
             configuration.environment.clone(),

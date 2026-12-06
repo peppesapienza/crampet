@@ -7,6 +7,7 @@
 //! own modules, as `Engine+<Topic>.swift` are.
 
 mod adapters;
+mod agent_stores;
 mod agents;
 mod authoring;
 mod authoring_control;
@@ -21,7 +22,6 @@ pub mod doctor;
 mod environments;
 mod evidence;
 mod junit;
-mod keychain;
 mod live;
 mod live_session;
 mod machine_settings;

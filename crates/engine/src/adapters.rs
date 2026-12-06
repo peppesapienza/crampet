@@ -11,6 +11,7 @@ use crampet_primitives::{CrampetError, Keyword, Platform};
 use crampet_projects::{BuildStrategy, XcodeProjectReader};
 
 use crate::EngineConfiguration;
+use crate::agent_stores::{MemoryKeyStore, NoLoginShell};
 
 /// What builds, boots and drives apps, per platform (ADR-0008), and what reads Xcode projects.
 /// The app and the CLI get the real ones from `Adapters::live`; tests pass fakes.
@@ -58,8 +59,8 @@ impl Adapters {
         Self::on_platforms(HashMap::new(), xcode)
     }
 
-    /// With the Keychain stores this build doesn't have yet and no login shell: what tests and
-    /// hosts without them start from (`with_agent_stores` replaces them).
+    /// With the agent stores in memory and no login shell, so tests never touch the user's
+    /// Keychain (`with_agent_stores` replaces them; `live` gives the real ones).
     fn on_platforms(
         platforms: HashMap<Platform, PlatformAdapters>,
         xcode: impl XcodeProjectReader + 'static,
@@ -67,9 +68,9 @@ impl Adapters {
         Self {
             platforms,
             xcode: Arc::new(xcode),
-            api_keys: Arc::new(crate::keychain::UnportedKeychain),
-            agent_secrets: Arc::new(crate::keychain::UnportedKeychain),
-            login_shell: Arc::new(crate::keychain::NoLoginShell),
+            api_keys: Arc::new(MemoryKeyStore::default()),
+            agent_secrets: Arc::new(MemoryKeyStore::default()),
+            login_shell: Arc::new(NoLoginShell),
             agents: None,
         }
     }
