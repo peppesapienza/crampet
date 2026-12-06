@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use crampet_device::{ActionOutcome, ElementAction, ElementTarget, Snapshot, UIDriver};
+use crampet_device::{ActionOutcome, AppState, ElementAction, ElementTarget, Snapshot, UIDriver};
 use crampet_device_test_support::{Element, ScreenOnlyDriver, ScriptedDriver, ui_driver};
 use crampet_engine::{Engine, RunRequest};
 use crampet_primitives::error::Code;
@@ -146,5 +146,37 @@ impl ScreenOnlyDriver for HangingDriver {
         _: Duration,
     ) -> Result<ActionOutcome, CrampetError> {
         Err(CrampetError::new(Code::Internal, "cancelled"))
+    }
+}
+
+/// `ForegroundDriver`: a scripted driver whose app is always in the foreground, as a launched
+/// one is.
+pub struct Foreground(pub Arc<ScriptedDriver>);
+
+#[async_trait]
+impl ScreenOnlyDriver for Foreground {
+    async fn app_state(&self, _: &str) -> Result<AppState, CrampetError> {
+        Ok(AppState::Foreground)
+    }
+
+    async fn snapshot(
+        &self,
+        app_id: &str,
+        generation: u64,
+        including_system_surfaces: bool,
+    ) -> Result<Snapshot, CrampetError> {
+        self.0
+            .snapshot(app_id, generation, including_system_surfaces)
+            .await
+    }
+
+    async fn act(
+        &self,
+        action: &ElementAction,
+        target: &ElementTarget,
+        app_id: &str,
+        timeout: Duration,
+    ) -> Result<ActionOutcome, CrampetError> {
+        self.0.act(action, target, app_id, timeout).await
     }
 }
