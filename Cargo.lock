@@ -281,11 +281,13 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "crampet-device",
+ "crampet-device-ios",
  "crampet-device-test-support",
  "crampet-execution",
  "crampet-flows",
  "crampet-persistence",
  "crampet-primitives",
+ "crampet-processes",
  "crampet-projects",
  "crampet-secrets",
  "rustix",

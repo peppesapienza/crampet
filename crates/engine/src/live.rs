@@ -1,201 +1,55 @@
-//! The real adapters, picked per host (D73): iOS's only on macOS.
-//!
-//! Until `crampet-device-ios` (#297) lands, macOS gets placeholders that fail with `UNSUPPORTED`
-//! when used, so every check a use case makes before it reaches the platform (the project, the
-//! flows, the environment) still runs as in the Swift build.
+//! The real adapters, picked per host (D73): iOS's, from `crampet-device-ios`, only on macOS.
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use async_trait::async_trait;
-use crampet_device::{
-    CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings,
-    DeviceSpec, DriverLauncher, LaunchedDriver, LogLine,
-};
+use crampet_device::DeviceInfo;
+use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, Permission, ProjectId, SecretRedaction, permission};
+#[cfg(not(target_os = "macos"))]
 use crampet_projects::config::Container;
-use crampet_projects::{AppTarget, Build, BuildStrategy, XcodeApp, XcodeProjectReader};
+#[cfg(not(target_os = "macos"))]
+use crampet_projects::{XcodeApp, XcodeProjectReader};
 
 use crate::EngineConfiguration;
-use crate::adapters::{Adapters, PlatformAdapters, ios_needs_a_mac};
+use crate::adapters::Adapters;
+#[cfg(not(target_os = "macos"))]
+use crate::adapters::ios_needs_a_mac;
+use crate::doctor::{BuiltWith, ClaudeCodeInstall, DriverSources, WorkingSignIn, Xcode};
 
-pub(crate) fn adapters(_configuration: &EngineConfiguration) -> Adapters {
-    if cfg!(target_os = "macos") {
-        Adapters::ios(PlatformAdapters::new(Pending, Pending, Pending), Pending)
-    } else {
-        Adapters::none(NoXcode)
-    }
-}
+/// `Adapters.live`: builds into the store's `builds/`, and the driver cache runs and `doctor`
+/// share (D55).
+#[cfg(target_os = "macos")]
+pub(crate) fn adapters(configuration: &EngineConfiguration) -> Adapters {
+    use crampet_device_ios::{
+        SimctlLifecycle, XcodeBuildStrategy, XcodebuildProjectReader, XcuiTestDriverLauncher,
+    };
+    use crampet_processes::ProcessRunner;
 
-/// An iOS adapter the Rust build doesn't have yet.
-#[derive(Debug, Clone, Copy)]
-struct Pending;
+    use crate::adapters::PlatformAdapters;
 
-fn pending<T>() -> Result<T, CrampetError> {
-    Err(CrampetError::new(
-        Code::Unsupported,
-        "Xcode and the simulators aren't ported to the Rust build yet",
+    let environment = configuration.environment.clone().into_iter().collect();
+    Adapters::ios(
+        PlatformAdapters::new(
+            XcodeBuildStrategy::new(configuration.builds(), ProcessRunner::default()),
+            SimctlLifecycle::default(),
+            XcuiTestDriverLauncher::new(configuration.driver_cache(), &environment),
+        ),
+        XcodebuildProjectReader::default(),
     )
-    .with_hint("Use the Swift crampet until crampet-device-ios lands (#297)"))
 }
 
-#[async_trait]
-impl BuildStrategy for Pending {
-    async fn build(
-        &self,
-        _target: &AppTarget,
-        _project: &ProjectId,
-        _root: &Path,
-        _force: bool,
-    ) -> Result<Build, CrampetError> {
-        pending()
-    }
-}
-
-#[async_trait]
-impl XcodeProjectReader for Pending {
-    async fn schemes(
-        &self,
-        _container: &Container,
-        _root: &Path,
-    ) -> Result<Vec<String>, CrampetError> {
-        pending()
-    }
-
-    async fn apps(
-        &self,
-        _scheme: &str,
-        _container: &Container,
-        _root: &Path,
-    ) -> Result<Vec<XcodeApp>, CrampetError> {
-        pending()
-    }
-}
-
-#[async_trait]
-impl DriverLauncher for Pending {
-    async fn build(&self) -> Result<PathBuf, CrampetError> {
-        pending()
-    }
-
-    async fn start(
-        &self,
-        _driver: &Path,
-        _device: &DeviceId,
-        _log: &Path,
-        _redaction: &SecretRedaction,
-    ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
-        pending()
-    }
-}
-
-#[async_trait]
-impl DeviceLifecycle for Pending {
-    async fn list(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
-        pending()
-    }
-
-    async fn boot(&self, _spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError> {
-        pending()
-    }
-
-    async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
-        pending()
-    }
-
-    async fn shutdown(&self, _id: &DeviceId) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn install(&self, _artifact: &Path, _id: &DeviceId) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn uninstall(&self, _app_id: &str, _id: &DeviceId) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn launch(
-        &self,
-        _app_id: &str,
-        _id: &DeviceId,
-        _arguments: &[String],
-        _environment: &HashMap<String, String>,
-    ) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn terminate(&self, _app_id: &str, _id: &DeviceId) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn open_url(&self, _url: &str, _id: &DeviceId) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn screenshot(&self, _id: &DeviceId) -> Result<Vec<u8>, CrampetError> {
-        pending()
-    }
-
-    async fn prepare(
-        &self,
-        _id: &DeviceId,
-        _settings: &DeviceSettings,
-    ) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn set_permission(
-        &self,
-        _permission: Permission,
-        _state: permission::State,
-        _app_id: &str,
-        _id: &DeviceId,
-    ) -> Result<(), CrampetError> {
-        pending()
-    }
-
-    async fn start_video(
-        &self,
-        _id: &DeviceId,
-        _file: &Path,
-    ) -> Result<Box<dyn DeviceRecording>, CrampetError> {
-        pending()
-    }
-
-    async fn app_logs(
-        &self,
-        _app_id: &str,
-        _id: &DeviceId,
-        _since: std::time::SystemTime,
-    ) -> Result<Vec<LogLine>, CrampetError> {
-        pending()
-    }
-
-    async fn crash_reports(
-        &self,
-        _app_id: &str,
-        _id: &DeviceId,
-        _since: std::time::SystemTime,
-    ) -> Result<Vec<CrashReport>, CrampetError> {
-        pending()
-    }
-
-    async fn crash_report(
-        &self,
-        _app_id: &str,
-        _id: &DeviceId,
-        _since: std::time::SystemTime,
-    ) -> Result<Option<CrashReport>, CrampetError> {
-        pending()
-    }
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn adapters(_configuration: &EngineConfiguration) -> Adapters {
+    Adapters::none(NoXcode)
 }
 
 /// Linux and Windows: Xcode projects can be found but not read (D73).
+#[cfg(not(target_os = "macos"))]
 #[derive(Debug, Clone, Copy)]
 struct NoXcode;
 
+#[cfg(not(target_os = "macos"))]
 #[async_trait]
 impl XcodeProjectReader for NoXcode {
     async fn schemes(
@@ -216,12 +70,12 @@ impl XcodeProjectReader for NoXcode {
     }
 }
 
-/// `doctor`'s probe of this machine. On macOS, Xcode, the simulators and the driver wait for
-/// device-ios (#297) and `claude` for agents (M6); elsewhere iOS needs a Mac (D73).
+/// `doctor`'s probe of this machine: Xcode, the simulators and the driver through device-ios on
+/// macOS, and iOS needs a Mac elsewhere (D73). `claude` waits for the agents (M6).
 pub(crate) struct HostProbe {
-    #[allow(
-        dead_code,
-        reason = "the driver cache and environment the ported probe will use"
+    #[cfg_attr(
+        not(target_os = "macos"),
+        allow(dead_code, reason = "only macOS has a driver to locate")
     )]
     configuration: EngineConfiguration,
 }
@@ -234,45 +88,142 @@ impl HostProbe {
     }
 }
 
-fn ios_unavailable<T>() -> Result<T, CrampetError> {
-    if cfg!(target_os = "macos") {
-        pending()
-    } else {
-        Err(ios_needs_a_mac())
+#[cfg(target_os = "macos")]
+mod ios {
+    use std::collections::HashMap;
+    use std::path::Path;
+
+    use crampet_device::DeviceInfo;
+    use crampet_device_ios::{DriverBuild, DriverProducts, SimctlLifecycle, SourcesOrigin};
+    use crampet_primitives::CrampetError;
+    use crampet_processes::ProcessRunner;
+
+    use crate::doctor::{BuiltWith, DriverSources, Origin, Xcode};
+
+    pub(super) async fn xcode() -> Result<Xcode, CrampetError> {
+        let xcode = crampet_device_ios::Xcode::current(&ProcessRunner::default()).await?;
+        Ok(Xcode {
+            developer_directory: xcode.developer_directory,
+            version: xcode.version,
+            build_version: xcode.build_version,
+        })
+    }
+
+    pub(super) async fn simulators() -> Result<Vec<DeviceInfo>, CrampetError> {
+        crampet_device_ios::available(&SimctlLifecycle::default()).await
+    }
+
+    pub(super) fn driver_location(
+        environment: &HashMap<String, String>,
+    ) -> Result<DriverSources, CrampetError> {
+        let sources = crampet_device_ios::DriverSources::locate_current(environment)?;
+        Ok(DriverSources {
+            root: sources.root,
+            origin: match sources.origin {
+                SourcesOrigin::Environment => Origin::Environment,
+                SourcesOrigin::Share => Origin::Share,
+                SourcesOrigin::AppResources => Origin::AppResources,
+                SourcesOrigin::Checkout => Origin::Checkout,
+            },
+            products: sources.products.map(|products| products.xctestrun),
+        })
+    }
+
+    pub(super) async fn build_driver(
+        sources: &DriverSources,
+        xcode: &Xcode,
+        cache: &Path,
+    ) -> Result<bool, CrampetError> {
+        let xcode = crampet_device_ios::Xcode::new(
+            &xcode.developer_directory,
+            &xcode.version,
+            &xcode.build_version,
+        );
+        Ok(DriverBuild::new(&sources.root)
+            .with_cache_root(cache)
+            .build(Some(&xcode))
+            .await?
+            .was_cached)
+    }
+
+    pub(super) fn xcode_that_built(products: &Path) -> Result<BuiltWith, CrampetError> {
+        let built = DriverProducts::new(products).built_with()?;
+        Ok(BuiltWith {
+            version: built.version,
+            build_version: built.build_version,
+        })
     }
 }
 
+#[cfg(target_os = "macos")]
 #[async_trait]
 impl crate::doctor::DoctorProbe for HostProbe {
-    async fn xcode(&self) -> Result<crate::doctor::Xcode, CrampetError> {
-        ios_unavailable()
+    async fn xcode(&self) -> Result<Xcode, CrampetError> {
+        ios::xcode().await
     }
 
     async fn simulators(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
-        ios_unavailable()
+        ios::simulators().await
     }
 
-    fn driver_location(&self) -> Result<crate::doctor::DriverSources, CrampetError> {
-        ios_unavailable()
+    fn driver_location(&self) -> Result<DriverSources, CrampetError> {
+        let environment = self.configuration.environment.clone().into_iter().collect();
+        ios::driver_location(&environment)
     }
 
     async fn build_driver(
         &self,
-        _sources: &crate::doctor::DriverSources,
-        _xcode: &crate::doctor::Xcode,
+        sources: &DriverSources,
+        xcode: &Xcode,
     ) -> Result<bool, CrampetError> {
-        ios_unavailable()
+        ios::build_driver(sources, xcode, &self.configuration.driver_cache()).await
     }
 
-    fn xcode_that_built(&self, _products: &Path) -> Result<crate::doctor::BuiltWith, CrampetError> {
-        ios_unavailable()
+    fn xcode_that_built(&self, products: &Path) -> Result<BuiltWith, CrampetError> {
+        ios::xcode_that_built(products)
     }
 
-    async fn claude_code(&self) -> Result<crate::doctor::ClaudeCodeInstall, CrampetError> {
+    async fn claude_code(&self) -> Result<ClaudeCodeInstall, CrampetError> {
         Err(agents_pending())
     }
 
-    async fn check_sign_in(&self) -> Result<crate::doctor::WorkingSignIn, CrampetError> {
+    async fn check_sign_in(&self) -> Result<WorkingSignIn, CrampetError> {
+        Err(agents_pending())
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+#[async_trait]
+impl crate::doctor::DoctorProbe for HostProbe {
+    async fn xcode(&self) -> Result<Xcode, CrampetError> {
+        Err(ios_needs_a_mac())
+    }
+
+    async fn simulators(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
+        Err(ios_needs_a_mac())
+    }
+
+    fn driver_location(&self) -> Result<DriverSources, CrampetError> {
+        Err(ios_needs_a_mac())
+    }
+
+    async fn build_driver(
+        &self,
+        _sources: &DriverSources,
+        _xcode: &Xcode,
+    ) -> Result<bool, CrampetError> {
+        Err(ios_needs_a_mac())
+    }
+
+    fn xcode_that_built(&self, _products: &Path) -> Result<BuiltWith, CrampetError> {
+        Err(ios_needs_a_mac())
+    }
+
+    async fn claude_code(&self) -> Result<ClaudeCodeInstall, CrampetError> {
+        Err(agents_pending())
+    }
+
+    async fn check_sign_in(&self) -> Result<WorkingSignIn, CrampetError> {
         Err(agents_pending())
     }
 }
