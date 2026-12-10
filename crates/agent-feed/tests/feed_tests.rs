@@ -4,9 +4,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crampet_agent_feed::{Feed, FeedComposer, FeedComposerEvent, UserMessage};
+use crampet_agent_feed::{Feed, FeedComposer, FeedComposerEvent, TraceDisclosure, UserMessage};
 use crampet_design_system::text_input;
-use gpui::{Entity, Focusable, IntoElement, TestAppContext, VisualTestContext};
+use gpui::prelude::*;
+use gpui::{
+    Context, Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, Window, div, px,
+};
 
 fn feed(cx: &mut TestAppContext) -> (Entity<Feed>, &mut VisualTestContext) {
     let (feed, cx) = cx.add_window_view(|_, _| Feed::new());
@@ -158,4 +161,44 @@ fn a_closed_composer_takes_no_words_and_opening_focuses_it(cx: &mut TestAppConte
     assert!(focused);
     cx.simulate_input("now");
     assert_eq!(text(&composer, cx), "now");
+}
+
+/// Two disclosures side by side in one parent.
+struct Disclosures;
+
+impl Render for Disclosures {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let disclosure = |id: &'static str| {
+            let label = div()
+                .debug_selector(move || format!("{id}-label"))
+                .h(px(20.))
+                .child(id);
+            let content = div()
+                .debug_selector(move || format!("{id}-content"))
+                .h(px(20.));
+            TraceDisclosure::new(id, label).child(content)
+        };
+        div()
+            .size_full()
+            .child(disclosure("first"))
+            .child(disclosure("second"))
+    }
+}
+
+#[gpui::test]
+fn a_disclosure_s_line_opens_and_closes_its_own_content(cx: &mut TestAppContext) {
+    let (_, cx) = cx.add_window_view(|_, _| Disclosures);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("first-content").is_none());
+
+    let label = cx.debug_bounds("first-label").expect("drawn").center();
+    cx.simulate_click(label, Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("first-content").is_some());
+    assert!(cx.debug_bounds("second-content").is_none());
+
+    let label = cx.debug_bounds("first-label").expect("drawn").center();
+    cx.simulate_click(label, Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("first-content").is_none());
 }

@@ -4,7 +4,10 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ElementId, FontWeight, Hsla, Radians, SharedString, Window, div, px};
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, Hsla, Radians, SharedString,
+    Styled, Window, div, ease_out_quint, px,
+};
 
 use crampet_design_system::{
     ActiveTheme, ColorToken, Icon, QUARTER_TURN, Radius, Space, Stroke, TextStyle, Theme,
@@ -268,8 +271,8 @@ fn titled(
     }
 }
 
-/// How long the chevron takes to turn, as `.snappy(duration: 0.2)`.
-const CHEVRON_TURN: Duration = Duration::from_millis(200);
+/// How long opening or closing takes, as `.snappy(duration: 0.2)`.
+const DISCLOSE: Duration = Duration::from_millis(200);
 
 /// Whether a disclosure shows its content: the person's choice once they made one, else open
 /// while it runs.
@@ -332,6 +335,8 @@ impl RenderOnce for TraceDisclosure {
         let chose = choice.read(cx).0.is_some();
         let expanded = is_expanded(choice.read(cx).0, self.is_running);
         let toggle = choice.clone();
+        // Distinct for each disclosure: its siblings would otherwise share one fade.
+        let fade = ElementId::from((self.id.clone(), "content"));
         div()
             .flex()
             .flex_col()
@@ -372,7 +377,7 @@ impl RenderOnce for TraceDisclosure {
                                 ("chevron", usize::from(expanded)),
                                 from,
                                 to,
-                                CHEVRON_TURN,
+                                DISCLOSE,
                             )
                         } else {
                             chevron.rotate(to)
@@ -380,14 +385,23 @@ impl RenderOnce for TraceDisclosure {
                     }),
             )
             .when(expanded, |disclosure| {
-                disclosure.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(Space::XXS)
-                        .pl(Space::XL)
-                        .children(self.children),
-                )
+                let content = div()
+                    .flex()
+                    .flex_col()
+                    .gap(Space::XXS)
+                    .pl(Space::XL)
+                    .children(self.children);
+                // `.transition(.opacity)`, which only a person's click animates: what's open
+                // because it runs is just there.
+                if chose {
+                    disclosure.child(content.with_animation(
+                        fade,
+                        Animation::new(DISCLOSE).with_easing(ease_out_quint()),
+                        Styled::opacity,
+                    ))
+                } else {
+                    disclosure.child(content)
+                }
             })
     }
 }
