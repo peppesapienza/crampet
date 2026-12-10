@@ -93,6 +93,8 @@ the user. A difference that isn't listed here is a bug in the port.
 | Stopping the HTTP server with requests in flight | drops them | answers them, then closes their connections |
 | How the CLI's help and usage errors are made. The output doesn't differ, byte for byte, as the CLI cases check | swift-argument-parser | clap's builder API, rendered from a static spec |
 | The format of a window's restored route. No build reads the other's window state | SwiftUI's `Codable` form | its own |
+| The live device mirror's frame at a given moment. Both show the newest frame the driver sent; when it lands on screen depends on each UI's timing (#317) | SwiftUI's next update | GPUI's next frame |
+| The app's icon on the Welcome screen, until M13 packages the app (#317) | the bundle's `AppIcon` | a stand-in tile |
 
 ## Portability
 
