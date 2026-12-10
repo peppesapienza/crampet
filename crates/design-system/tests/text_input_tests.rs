@@ -1,12 +1,17 @@
 //! The text input (#310) in a window of GPUI's test context: the keys, the clipboard, submitting,
-//! and the lines it shows. The editing itself is `TextBuffer`'s, tested beside it.
+//! the lines it shows, secrets and highlight runs (#314). The editing itself is `TextBuffer`'s,
+//! tested beside it.
 
 use std::cell::RefCell;
+use std::ops::Range;
 use std::rc::Rc;
 
-use crampet_design_system::text_input::{self, TextInput, TextInputEvent};
+use crampet_design_system::text_input::{self, TextInput, TextInputEvent, text_runs};
 use crampet_design_system::{TextInputChrome, TextStyle};
-use gpui::{ClipboardItem, Entity, Focusable, TestAppContext, VisualTestContext};
+use gpui::{
+    ClipboardItem, Entity, EntityInputHandler, Focusable, HighlightStyle, Hsla, TestAppContext,
+    TextRun, VisualTestContext, font, red,
+};
 
 /// ⌘ on macOS, Ctrl elsewhere, as `bind_keys` binds them.
 #[cfg(target_os = "macos")]
@@ -190,4 +195,139 @@ fn a_disabled_input_takes_no_input(cx: &mut TestAppContext) {
 
     assert_eq!(text(&input, cx), "");
     assert!(events.borrow().is_empty());
+}
+
+#[gpui::test]
+fn a_secret_never_shows_its_value(cx: &mut TestAppContext) {
+    let (input, events, cx) = input(cx, TextInput::secure);
+    cx.write_to_clipboard(ClipboardItem::new_string("on the clipboard".into()));
+
+    cx.simulate_input("hunter2");
+    cx.simulate_keystrokes(&format!("{SECONDARY}-a {SECONDARY}-c {SECONDARY}-x"));
+
+    assert_eq!(text(&input, cx), "hunter2");
+    assert_eq!(
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some("on the clipboard")
+    );
+    let (debug, value, for_ime) = input.update_in(cx, |input, window, cx| {
+        let mut actual = None;
+        let for_ime = input.text_for_range(0..7, &mut actual, window, cx);
+        (format!("{input:?}"), input.accessibility_value(), for_ime)
+    });
+    assert!(!debug.contains("hunter2"), "{debug}");
+    assert_eq!(value.as_ref(), "•••••••");
+    assert_eq!(for_ime.as_deref(), Some("•••••••"));
+    assert!(
+        events
+            .borrow()
+            .iter()
+            .all(|event| *event == TextInputEvent::Changed)
+    );
+}
+
+#[gpui::test]
+fn a_secret_takes_paste_and_the_ime(cx: &mut TestAppContext) {
+    let (input, _, cx) = input(cx, TextInput::secure);
+    cx.write_to_clipboard(ClipboardItem::new_string("sk-ant\n".into()));
+
+    cx.simulate_keystrokes(&format!("{SECONDARY}-v"));
+    input.update_in(cx, |input, window, cx| {
+        input.replace_and_mark_text_in_range(None, "か", None, window, cx);
+        input.replace_text_in_range(None, "カ", window, cx);
+    });
+
+    // A secret is one line: the pasted break is a space.
+    assert_eq!(text(&input, cx), "sk-ant カ");
+}
+
+/// Colours each run of digits, as the flow editor's YAML highlighter colours its scalars.
+fn digits(text: &str) -> Vec<(Range<usize>, HighlightStyle)> {
+    let mut runs = Vec::new();
+    let mut start = None;
+    for (index, character) in text.char_indices().chain([(text.len(), ' ')]) {
+        match (character.is_ascii_digit(), start) {
+            (true, None) => start = Some(index),
+            (false, Some(from)) => {
+                runs.push((from..index, HighlightStyle::color(red())));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    runs
+}
+
+#[gpui::test]
+fn highlights_follow_each_edit_and_the_marked_text(cx: &mut TestAppContext) {
+    let (input, _, cx) = input(cx, |input| {
+        input.multi_line(1..=6).highlighter(|text, _| digits(text))
+    });
+    let highlights =
+        |cx: &mut VisualTestContext| cx.read(|cx| input.read(cx).highlights().to_vec());
+
+    cx.simulate_input("wait: 12");
+    assert_eq!(highlights(cx), [(6..8, HighlightStyle::color(red()))]);
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(highlights(cx), [(6..7, HighlightStyle::color(red()))]);
+
+    // The IME marks "3" while composing: highlighted, and underlined as marked.
+    input.update_in(cx, |input, window, cx| {
+        input.replace_and_mark_text_in_range(None, "3", None, window, cx);
+    });
+    assert_eq!(text(&input, cx), "wait: 13");
+    assert_eq!(highlights(cx), [(6..8, HighlightStyle::color(red()))]);
+    let marked = cx.read(|cx| input.read(cx).buffer().marked_range());
+    let base = TextRun {
+        len: 0,
+        font: font("Inter"),
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let runs = text_runs("wait: 13", &base, &highlights(cx), marked);
+    let shape: Vec<(usize, bool, bool)> = runs
+        .iter()
+        .map(|run| (run.len, run.color == red(), run.underline.is_some()))
+        .collect();
+    assert_eq!(
+        shape,
+        [(6, false, false), (1, true, false), (1, true, true)]
+    );
+
+    input.update_in(cx, EntityInputHandler::unmark_text);
+    cx.simulate_input(" and 4");
+    assert_eq!(
+        highlights(cx),
+        [
+            (6..8, HighlightStyle::color(red())),
+            (13..14, HighlightStyle::color(red()))
+        ]
+    );
+}
+
+#[test]
+fn runs_drop_highlights_past_the_text_or_inside_a_character() {
+    let base = TextRun {
+        len: 0,
+        font: font("Inter"),
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let stale = [
+        (0..2, HighlightStyle::color(red())),
+        (4..40, HighlightStyle::color(red())),
+    ];
+    // "é" is two bytes: 0..2 is whole, so it stays; 4..40 runs past the end, so it goes.
+    let runs = text_runs("éabc", &base, &stale, Some(2..3));
+    let lens: Vec<usize> = runs.iter().map(|run| run.len).collect();
+    assert_eq!(lens, [2, 1, 2]);
+    assert_eq!(runs.iter().map(|run| run.len).sum::<usize>(), "éabc".len());
+    assert_eq!(runs[0].color, red());
+    assert!(runs[1].underline.is_some());
 }

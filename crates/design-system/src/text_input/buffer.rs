@@ -22,7 +22,7 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// The text, the selection (a caret when empty) and the IME's marked range.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct TextBuffer {
     content: String,
     selected: Range<usize>,
@@ -30,6 +30,29 @@ pub struct TextBuffer {
     reversed: bool,
     marked: Option<Range<usize>>,
     multi_line: bool,
+    /// A secret (`SecureField`): shown as bullets, never copied or printed (boundary 7).
+    secure: bool,
+}
+
+/// What a secure buffer shows for each character.
+pub const BULLET: char = '•';
+
+impl std::fmt::Debug for TextBuffer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug = f.debug_struct("TextBuffer");
+        if self.secure {
+            debug.field("content", &"<secret>");
+        } else {
+            debug.field("content", &self.content);
+        }
+        debug
+            .field("selected", &self.selected)
+            .field("reversed", &self.reversed)
+            .field("marked", &self.marked)
+            .field("multi_line", &self.multi_line)
+            .field("secure", &self.secure)
+            .finish()
+    }
 }
 
 impl TextBuffer {
@@ -51,6 +74,64 @@ impl TextBuffer {
 
     pub fn is_multi_line(&self) -> bool {
         self.multi_line
+    }
+
+    /// A single-line secret: bullets on screen, no copy or cut, out of `Debug`.
+    pub fn new_secure() -> Self {
+        Self {
+            secure: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn is_secure(&self) -> bool {
+        self.secure
+    }
+
+    /// The text as it's drawn: a secret's characters each as a bullet.
+    pub fn display_text(&self) -> std::borrow::Cow<'_, str> {
+        if self.secure {
+            std::iter::repeat_n(BULLET, self.content.graphemes(true).count())
+                .collect::<String>()
+                .into()
+        } else {
+            self.content.as_str().into()
+        }
+    }
+
+    /// Where a text offset falls in [`TextBuffer::display_text`].
+    pub fn to_display(&self, offset: usize) -> usize {
+        if self.secure {
+            self.content[..self.clamped(offset)].graphemes(true).count() * BULLET.len_utf8()
+        } else {
+            offset
+        }
+    }
+
+    /// The text offset at an offset in [`TextBuffer::display_text`].
+    pub fn from_display(&self, offset: usize) -> usize {
+        if self.secure {
+            let characters = offset / BULLET.len_utf8();
+            self.content
+                .grapheme_indices(true)
+                .nth(characters)
+                .map_or(self.content.len(), |(index, _)| index)
+        } else {
+            offset
+        }
+    }
+
+    /// The text in a UTF-16 range as the platform's input methods may read it: a secret's code
+    /// units each as a bullet, so the IME's offsets still line up without the value.
+    pub fn text_for_utf16(&self, range_utf16: &Range<usize>) -> (String, Range<usize>) {
+        let range = self.range_from_utf16(range_utf16);
+        let actual = self.range_to_utf16(&range);
+        let text = if self.secure {
+            std::iter::repeat_n(BULLET, actual.len()).collect()
+        } else {
+            self.content[range].to_owned()
+        };
+        (text, actual)
     }
 
     /// Replaces the whole text, the caret at its end.
@@ -196,9 +277,9 @@ impl TextBuffer {
         true
     }
 
-    /// The selection, to put on the clipboard; `None` when nothing is selected.
+    /// The selection, to put on the clipboard; `None` when nothing is selected or it's a secret.
     pub fn copy(&self) -> Option<String> {
-        (!self.selected.is_empty()).then(|| self.selected_text().to_owned())
+        (!self.secure && !self.selected.is_empty()).then(|| self.selected_text().to_owned())
     }
 
     /// The selection, removed.
@@ -505,5 +586,37 @@ mod tests {
         assert_eq!(buffer.text(), "カ");
         assert_eq!(buffer.marked_range(), None);
         assert_eq!(buffer.selected_range(), 3..3);
+    }
+
+    #[test]
+    fn a_secret_shows_bullets_and_maps_its_offsets_to_them() {
+        let mut buffer = TextBuffer::new_secure();
+        buffer.set_text("pé🙂d");
+        assert_eq!(buffer.display_text(), "••••");
+        assert_eq!(
+            buffer.to_display(buffer.text().len()),
+            4 * BULLET.len_utf8()
+        );
+        assert_eq!(buffer.to_display(1), BULLET.len_utf8());
+        assert_eq!(buffer.from_display(2 * BULLET.len_utf8()), "pé".len());
+        assert_eq!(
+            buffer.from_display(9 * BULLET.len_utf8()),
+            buffer.text().len()
+        );
+        // The IME reads a bullet per UTF-16 unit, so its offsets match the text's.
+        let (text, range) = buffer.text_for_utf16(&(0..5));
+        assert_eq!((text.as_str(), range), ("•••••", 0..5));
+    }
+
+    #[test]
+    fn a_secret_is_never_copied_cut_or_printed() {
+        let mut buffer = TextBuffer::new_secure();
+        buffer.set_text("hunter2");
+        buffer.select_all();
+        assert_eq!(buffer.copy(), None);
+        assert_eq!(buffer.cut(), None);
+        assert_eq!(buffer.text(), "hunter2");
+        assert!(!format!("{buffer:?}").contains("hunter2"));
+        assert!(!format!("{buffer:#?}").contains("hunter2"));
     }
 }

@@ -375,6 +375,19 @@ fn text_input(window: &mut Window, cx: &mut App) -> AnyElement {
         input.set_text("Add a card and pay with it", cx);
         input
     });
+    let secret = window.use_keyed_state("gallery-secret", cx, |_, cx| {
+        let mut input = TextInput::new(cx).placeholder("API key").secure();
+        input.set_text("sk-ant-not-a-real-key", cx);
+        input
+    });
+    let yaml = window.use_keyed_state("gallery-yaml", cx, |_, cx| {
+        let mut input = TextInput::new(cx)
+            .multi_line(1..=12)
+            .code_style(TextStyle::Body)
+            .highlighter(yaml_syntax::highlights);
+        input.set_text(SAMPLE_YAML.trim_end(), cx);
+        input
+    });
     let disabled = window.use_keyed_state("gallery-disabled", cx, |_, cx| {
         let mut input = TextInput::new(cx).placeholder("Disabled");
         input.set_enabled(false, cx);
@@ -390,12 +403,17 @@ fn text_input(window: &mut Window, cx: &mut App) -> AnyElement {
                     .w(px(360.))
                     .child(single)
                     .child(filled)
+                    .child(secret)
                     .child(disabled),
             ),
         )
         .child(
             section("One to four lines: Shift-Return breaks a line")
                 .child(div().w(px(360.)).child(multi)),
+        )
+        .child(
+            section("Highlighted as it's edited: a flow's YAML")
+                .child(div().w(px(520.)).child(yaml)),
         )
         .into_any_element()
 }

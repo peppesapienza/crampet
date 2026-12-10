@@ -19,23 +19,26 @@
 //! a placeholder and focus. Its editing logic is [`TextBuffer`], tested without a window.
 //!
 //! It draws in the `TextField` style (`CrampetTextFieldStyle.swift`), or plain inside chrome of
-//! its caller's, as the feed's composer is (`.textFieldStyle(.plain)`).
+//! its caller's, as the feed's composer is (`.textFieldStyle(.plain)`). It can be a secret
+//! (`SecureField`, #314), or colour its text with runs its caller computes on each edit (the flow
+//! editor's `TextEditor` over `YAMLSyntax`).
 
 mod buffer;
 mod layout;
 
 use std::ops::{Range, RangeInclusive};
+use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId, ElementInputHandler,
-    Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId, Hsla,
-    KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad,
-    Pixels, Point, SharedString, Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions,
-    div, fill, point, px, relative, size,
+    Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId,
+    HighlightStyle, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, PaintQuad, Pixels, Point, Role, SharedString, Style, TextRun, UTF16Selection,
+    UnderlineStyle, Window, actions, div, fill, point, px, relative, size,
 };
 
-pub use buffer::TextBuffer;
+pub use buffer::{BULLET, TextBuffer};
 pub use layout::InputLayout;
 
 use crate::styles::button::DISABLED_OPACITY;
@@ -138,13 +141,23 @@ pub enum TextInputChrome {
 }
 
 /// A text input: `cx.new(|cx| TextInput::new(cx).placeholder("Search flows"))`.
+/// Colours a text's ranges in a theme: the caller's syntax, such as `yaml_syntax::highlights`.
+pub type Highlighter = Rc<dyn Fn(&str, &Theme) -> Vec<(Range<usize>, HighlightStyle)>>;
+
 pub struct TextInput {
     focus_handle: FocusHandle,
+    highlighter: Option<Highlighter>,
+    /// The highlighter's runs over the current text, recomputed on each edit and theme change.
+    highlights: Vec<(Range<usize>, HighlightStyle)>,
+    /// The theme `highlights` were computed in; `None` until the first frame.
+    highlighted_in: Option<Theme>,
     buffer: TextBuffer,
     placeholder: SharedString,
     /// How many lines it shows, growing with its text; past the last it scrolls.
     lines: RangeInclusive<usize>,
     style: TextStyle,
+    /// In the code typeface, as Swift's `.font(.code)` on the flow editor.
+    code: bool,
     chrome: TextInputChrome,
     enabled: bool,
     /// The last frame's layout and where it was painted, for the mouse, the IME and up and down.
@@ -171,10 +184,14 @@ impl TextInput {
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
+            highlighter: None,
+            highlights: Vec::new(),
+            highlighted_in: None,
             buffer: TextBuffer::new(false),
             placeholder: SharedString::default(),
             lines: 1..=1,
             style: TextStyle::Body,
+            code: false,
             chrome: TextInputChrome::Field,
             enabled: true,
             last: None,
@@ -202,6 +219,52 @@ impl TextInput {
         self
     }
 
+    /// A secret, as `SecureField`: one line of bullets, no copy or cut, and the value kept out of
+    /// `Debug` and the accessibility tree (boundary 7). Typing, the IME and paste work as usual.
+    #[must_use]
+    pub fn secure(mut self) -> Self {
+        let text = self.buffer.text().to_owned();
+        self.buffer = TextBuffer::new_secure();
+        self.buffer.set_text(&text);
+        self.lines = 1..=1;
+        self.highlighter = None;
+        self.highlights.clear();
+        self
+    }
+
+    /// Colours the text with `highlighter`'s runs, run again after every edit and when the theme
+    /// changes. A secret ignores it.
+    #[must_use]
+    pub fn highlighter(
+        mut self,
+        highlighter: impl Fn(&str, &Theme) -> Vec<(Range<usize>, HighlightStyle)> + 'static,
+    ) -> Self {
+        if !self.buffer.is_secure() {
+            self.highlighter = Some(Rc::new(highlighter));
+            self.highlighted_in = None;
+        }
+        self
+    }
+
+    pub fn highlights(&self) -> &[(Range<usize>, HighlightStyle)] {
+        &self.highlights
+    }
+
+    /// What assistive technology reads as the value: a secret's bullets, never its text.
+    pub fn accessibility_value(&self) -> SharedString {
+        self.buffer.display_text().into_owned().into()
+    }
+
+    fn rehighlight(&mut self, theme: Theme) {
+        self.highlighted_in = Some(theme);
+        self.highlights = self
+            .highlighter
+            .as_ref()
+            .map_or_else(Vec::new, |highlighter| {
+                highlighter(self.buffer.text(), &theme)
+            });
+    }
+
     #[must_use]
     pub fn chrome(mut self, chrome: TextInputChrome) -> Self {
         self.chrome = chrome;
@@ -211,6 +274,14 @@ impl TextInput {
     #[must_use]
     pub fn text_style(mut self, style: TextStyle) -> Self {
         self.style = style;
+        self
+    }
+
+    /// The text in the code typeface at `style`'s size.
+    #[must_use]
+    pub fn code_style(mut self, style: TextStyle) -> Self {
+        self.style = style;
+        self.code = true;
         self
     }
 
@@ -234,6 +305,7 @@ impl TextInput {
     /// Replaces the text, as an owner that clears the field after sending does.
     pub fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
         self.buffer.set_text(text);
+        self.rehighlight(cx.theme());
         self.scroll = Point::default();
         cx.emit(TextInputEvent::Changed);
         cx.notify();
@@ -269,6 +341,7 @@ impl TextInput {
         let changed = before != self.buffer.text().len() || text != self.buffer.text();
         window.notify_text_input_changed(&self.focus_handle);
         if changed {
+            self.rehighlight(cx.theme());
             cx.emit(TextInputEvent::Changed);
         }
         cx.notify();
@@ -416,12 +489,12 @@ impl TextInput {
         let Some((layout, _)) = self.last.as_ref() else {
             return to_edge;
         };
-        if !self.buffer.is_multi_line() || layout.text() != self.buffer.text() {
+        if !self.buffer.is_multi_line() || layout.text() != self.buffer.display_text() {
             return to_edge;
         }
         layout
-            .vertical_neighbour(self.buffer.cursor(), direction)
-            .unwrap_or(to_edge)
+            .vertical_neighbour(self.buffer.to_display(self.buffer.cursor()), direction)
+            .map_or(to_edge, |offset| self.buffer.from_display(offset))
     }
 
     fn on_mouse_down(
@@ -461,9 +534,9 @@ impl TextInput {
 
     fn offset_for_mouse(&self, position: Point<Pixels>) -> usize {
         match &self.last {
-            Some((layout, bounds)) if layout.text() == self.buffer.text() => {
-                layout.offset_for(position - bounds.origin + self.scroll)
-            }
+            Some((layout, bounds)) if layout.text() == self.buffer.display_text() => self
+                .buffer
+                .from_display(layout.offset_for(position - bounds.origin + self.scroll)),
             _ => 0,
         }
     }
@@ -505,16 +578,32 @@ impl Focusable for TextInput {
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
+        if self.highlighted_in != Some(theme) {
+            self.rehighlight(theme);
+        }
         let focused = self.enabled && self.focus_handle.is_focused(window);
-        let text = div()
-            .w_full()
-            .text_style(self.style)
+        let text = div().w_full();
+        let text = if self.code {
+            text.code_style(self.style)
+        } else {
+            text.text_style(self.style)
+        };
+        let text = text
             .text_color(theme.ink())
             .child(TextElement { input: cx.entity() });
         let input = div()
             .id(ElementId::Name("text-input".into()))
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
+            .role(if self.buffer.is_secure() {
+                Role::PasswordInput
+            } else if self.buffer.is_multi_line() {
+                Role::MultilineTextInput
+            } else {
+                Role::TextInput
+            })
+            .aria_value(self.accessibility_value())
+            .aria_placeholder(self.placeholder.clone())
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::backspace))
             .on_action(cx.listener(Self::delete))
@@ -572,9 +661,9 @@ impl EntityInputHandler for TextInput {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<String> {
-        let range = self.buffer.range_from_utf16(&range_utf16);
-        actual_range.replace(self.buffer.range_to_utf16(&range));
-        Some(self.buffer.text()[range].to_owned())
+        let (text, actual) = self.buffer.text_for_utf16(&range_utf16);
+        actual_range.replace(actual);
+        Some(text)
     }
 
     fn selected_text_range(
@@ -651,13 +740,13 @@ impl EntityInputHandler for TextInput {
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         let (layout, bounds) = self.last.as_ref()?;
-        if layout.text() != self.buffer.text() {
+        if layout.text() != self.buffer.display_text() {
             return None;
         }
         let range = self.buffer.range_from_utf16(&range_utf16);
         let origin = bounds.origin - self.scroll;
-        let start = layout.position_for(range.start);
-        let end = layout.position_for(range.end);
+        let start = layout.position_for(self.buffer.to_display(range.start));
+        let end = layout.position_for(self.buffer.to_display(range.end));
         Some(Bounds::from_corners(
             origin + start,
             origin + point(end.x.max(start.x), end.y + layout.line_height()),
@@ -671,10 +760,12 @@ impl EntityInputHandler for TextInput {
         _: &mut Context<Self>,
     ) -> Option<usize> {
         let (layout, bounds) = self.last.as_ref()?;
-        if layout.text() != self.buffer.text() {
+        if layout.text() != self.buffer.display_text() {
             return None;
         }
-        let offset = layout.offset_for(point - bounds.origin + self.scroll);
+        let offset = self
+            .buffer
+            .from_display(layout.offset_for(point - bounds.origin + self.scroll));
         Some(self.buffer.offset_to_utf16(offset))
     }
 }
@@ -690,49 +781,118 @@ struct Prepaint {
     caret: Option<PaintQuad>,
 }
 
-/// The input's text and its runs: the placeholder when it's empty, the IME's marked range
-/// underlined.
+/// The input's text and its runs: the placeholder when it's empty, the caller's highlights, and
+/// the IME's marked range underlined. A secret is its bullets, unhighlighted.
 fn shaped_runs(input: &TextInput, window: &Window, theme: Theme) -> (SharedString, Vec<TextRun>) {
     let style = window.text_style();
-    let (text, color): (SharedString, Hsla) = if input.buffer.is_empty() {
-        (input.placeholder.clone(), theme.ink_subtle())
-    } else {
-        (input.buffer.text().to_owned().into(), style.color)
-    };
-    let run = TextRun {
-        len: text.len(),
+    let base = TextRun {
+        len: 0,
         font: style.font(),
-        color,
+        color: style.color,
         background_color: None,
         underline: None,
         strikethrough: None,
     };
-    let runs = match input.buffer.marked_range() {
-        Some(marked) if !input.buffer.is_empty() => vec![
-            TextRun {
-                len: marked.start,
-                ..run.clone()
-            },
-            TextRun {
-                len: marked.end - marked.start,
-                underline: Some(UnderlineStyle {
+    if input.buffer.is_empty() {
+        let text = input.placeholder.clone();
+        let run = TextRun {
+            len: text.len(),
+            color: theme.ink_subtle(),
+            ..base
+        };
+        return (text, vec![run]);
+    }
+    let buffer = &input.buffer;
+    let text: SharedString = buffer.display_text().into_owned().into();
+    let marked = buffer
+        .marked_range()
+        .map(|range| buffer.to_display(range.start)..buffer.to_display(range.end));
+    let runs = text_runs(&text, &base, &input.highlights, marked);
+    (text, runs)
+}
+
+/// `text` split into runs at each highlight's and the marked range's ends: `base` with the
+/// highlight over it, underlined where it's marked. Highlights past the text or inside a
+/// character are dropped or trimmed, so a caller's stale run can't split a character.
+pub fn text_runs(
+    text: &str,
+    base: &TextRun,
+    highlights: &[(Range<usize>, HighlightStyle)],
+    marked: Option<Range<usize>>,
+) -> Vec<TextRun> {
+    let len = text.len();
+    let valid = |range: &Range<usize>| {
+        range.start < range.end
+            && range.end <= len
+            && text.is_char_boundary(range.start)
+            && text.is_char_boundary(range.end)
+    };
+    let highlights: Vec<&(Range<usize>, HighlightStyle)> = highlights
+        .iter()
+        .filter(|(range, _)| valid(range))
+        .collect();
+    let marked = marked.filter(|range| valid(range));
+    let mut cuts = vec![0, len];
+    for (range, _) in &highlights {
+        cuts.extend([range.start, range.end]);
+    }
+    if let Some(range) = &marked {
+        cuts.extend([range.start, range.end]);
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts.windows(2)
+        .map(|cut| {
+            let (start, end) = (cut[0], cut[1]);
+            let mut run = TextRun {
+                len: end - start,
+                ..base.clone()
+            };
+            // The last highlight that covers the segment wins, as `StyledText`'s do.
+            if let Some((_, highlight)) = highlights
+                .iter()
+                .rev()
+                .find(|(range, _)| range.start <= start && end <= range.end)
+            {
+                apply(&mut run, highlight);
+            }
+            if marked
+                .as_ref()
+                .is_some_and(|range| range.start <= start && end <= range.end)
+            {
+                run.underline = Some(UnderlineStyle {
                     color: Some(run.color),
                     thickness: px(1.),
                     wavy: false,
-                }),
-                ..run.clone()
-            },
-            TextRun {
-                len: text.len() - marked.end,
-                ..run
-            },
-        ]
-        .into_iter()
-        .filter(|run| run.len > 0)
-        .collect(),
-        _ => vec![run],
-    };
-    (text, runs)
+                });
+            }
+            run
+        })
+        .collect()
+}
+
+fn apply(run: &mut TextRun, highlight: &HighlightStyle) {
+    if let Some(color) = highlight.color {
+        run.color = color;
+    }
+    if let Some(weight) = highlight.font_weight {
+        run.font.weight = weight;
+    }
+    if let Some(style) = highlight.font_style {
+        run.font.style = style;
+    }
+    if let Some(background) = highlight.background_color {
+        run.background_color = Some(background);
+    }
+    if let Some(underline) = highlight.underline {
+        run.underline = Some(underline);
+    }
+    if let Some(strikethrough) = highlight.strikethrough {
+        run.strikethrough = Some(strikethrough);
+    }
+    if let Some(fade) = highlight.fade_out {
+        run.color.fade_out(fade);
+    }
 }
 
 impl Element for TextElement {
@@ -801,10 +961,12 @@ impl Element for TextElement {
         let layout = InputLayout::shape(&text, &runs, font_size, line_height, wrap, window)
             .unwrap_or_else(|| InputLayout::empty(line_height));
         let selected = input.buffer.selected_range();
+        let selected =
+            input.buffer.to_display(selected.start)..input.buffer.to_display(selected.end);
         let cursor = if input.buffer.is_empty() {
             0
         } else {
-            input.buffer.cursor()
+            input.buffer.to_display(input.buffer.cursor())
         };
         let caret_at = layout.position_for(cursor);
         let enabled = input.enabled;
