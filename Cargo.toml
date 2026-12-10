@@ -32,6 +32,7 @@ crampet-driver-api = { path = "crates/driver-api" }
 crampet-driver-client = { path = "crates/driver-client" }
 crampet-engine = { path = "crates/engine" }
 crampet-execution = { path = "crates/execution" }
+crampet-features = { path = "crates/features" }
 crampet-flows = { path = "crates/flows" }
 crampet-healing = { path = "crates/healing" }
 crampet-http = { path = "crates/http" }
@@ -40,6 +41,7 @@ crampet-primitives = { path = "crates/primitives" }
 crampet-processes = { path = "crates/processes" }
 crampet-projects = { path = "crates/projects" }
 crampet-secrets = { path = "crates/secrets" }
+crampet-workspace = { path = "crates/workspace" }
 crampet-yaml = { path = "crates/yaml" }
 directories = "6.0.0"
 # Flows' `matches` patterns: Swift's `Regex` reads lookaround and backreferences, `regex` doesn't (D79).

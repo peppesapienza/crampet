@@ -187,14 +187,28 @@ pub const CRATES: &[Rule] = &[
         &["device", "engine", "execution", "flows", "projects"],
     ),
     rule("design-system", App, &[]),
-    // The design system's and the agent feed's components in a window, in place of SwiftUI's
-    // previews (R-O6).
-    rule("gallery", App, &["agent-feed", "design-system"]),
+    // The design system's and the agent feed's components and the screens in a window, in place
+    // of SwiftUI's previews (R-O6).
+    rule(
+        "gallery",
+        App,
+        &["agent-feed", "design-system", "features", "workspace"],
+    ),
     rule("agent-feed", App, &["design-system"]),
+    // The screens read the domain's value types, as the CLI does.
     rule(
         "features",
         App,
-        &["agent-feed", "design-system", "workspace"],
+        &[
+            "agent-feed",
+            "design-system",
+            "workspace",
+            "device",
+            "engine",
+            "execution",
+            "flows",
+            "projects",
+        ],
     ),
     rule(
         "app",

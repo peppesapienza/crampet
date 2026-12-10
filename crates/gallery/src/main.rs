@@ -7,6 +7,9 @@ use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 use crampet_design_system::Theme;
 use crampet_gallery::{Gallery, pages};
 
+/// Wide enough for a project window's page beside the list of pages.
+const WIDTH: f32 = 1440.;
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(index) = args.iter().position(|arg| arg == "--screenshots") {
@@ -21,7 +24,8 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         Theme::set(cx.window_appearance().into(), cx);
         crampet_design_system::text_input::bind_keys(cx);
-        let bounds = Bounds::centered(None, size(px(1180.), px(860.)), cx);
+        crampet_features::runtime::Runtime::init(cx);
+        let bounds = Bounds::centered(None, size(px(WIDTH), px(860.)), cx);
         let window = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -31,7 +35,7 @@ fn main() {
                 }),
                 ..WindowOptions::default()
             },
-            |_, cx| cx.new(|_| Gallery::new("Design system", pages::design_system())),
+            |_, cx| cx.new(|_| Gallery::new("Design system", pages::all())),
         );
         cx.spawn(async move |cx| {
             if let Err(error) = window.await {
@@ -66,14 +70,15 @@ fn screenshots(dir: &std::path::Path) {
     let mut cx = HeadlessAppContext::with_platform(text_system, Arc::new(()), || {
         gpui_platform::current_headless_renderer()
     });
+    cx.update(crampet_features::runtime::Runtime::init);
     let window: AnyWindowHandle = cx
-        .open_window(size(px(1180.), px(1100.)), |_, cx| {
-            cx.new(|_| Gallery::new("Design system", pages::design_system()))
+        .open_window(size(px(WIDTH), px(1100.)), |_, cx| {
+            cx.new(|_| Gallery::new("Design system", pages::all()))
         })
         .expect("a headless window")
         .into();
     cx.simulate_window_scale_factor_change(window, 2.0);
-    let pages = pages::design_system();
+    let pages = pages::all();
     for appearance in Appearance::ALL {
         for (index, page) in pages.iter().enumerate() {
             cx.update_window(window, |root, window, cx| {

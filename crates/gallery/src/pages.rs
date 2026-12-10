@@ -22,6 +22,18 @@ use crampet_agent_feed::AgentFeedGallery;
 
 use crate::GalleryPage;
 
+/// The design system's pages, then the screens' over the fixtures (debug builds).
+pub fn all() -> Vec<GalleryPage> {
+    let mut pages = design_system();
+    #[cfg(debug_assertions)]
+    pages.extend(
+        crampet_features::gallery::pages()
+            .into_iter()
+            .map(|(title, render)| GalleryPage { title, render }),
+    );
+    pages
+}
+
 /// The pages, in order.
 pub fn design_system() -> Vec<GalleryPage> {
     vec![

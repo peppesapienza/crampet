@@ -1,0 +1,29 @@
+[package]
+name = "crampet-features"
+description = "The app's screens on GPUI, bound to crampet-workspace's models (packages/ui's Features, docs/13 §6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+directories.workspace = true
+async-trait.workspace = true
+crampet-design-system.workspace = true
+crampet-device.workspace = true
+crampet-engine.workspace = true
+crampet-execution.workspace = true
+crampet-flows.workspace = true
+crampet-primitives.workspace = true
+crampet-projects.workspace = true
+crampet-workspace.workspace = true
+gpui.workspace = true
+# The models' jobs run on tokio (their sleeps and channels); views await them from GPUI.
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

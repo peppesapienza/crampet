@@ -1367,6 +1367,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-features"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "crampet-design-system",
+ "crampet-device",
+ "crampet-engine",
+ "crampet-execution",
+ "crampet-flows",
+ "crampet-primitives",
+ "crampet-projects",
+ "crampet-workspace",
+ "directories",
+ "gpui",
+ "tokio",
+]
+
+[[package]]
 name = "crampet-flows"
 version = "0.1.0"
 dependencies = [
@@ -1383,6 +1401,7 @@ version = "0.1.0"
 dependencies = [
  "crampet-agent-feed",
  "crampet-design-system",
+ "crampet-features",
  "gpui",
  "gpui_platform",
 ]

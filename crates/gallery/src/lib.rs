@@ -155,10 +155,7 @@ mod tests {
 
     #[test]
     fn every_design_system_page_has_its_own_file_name() {
-        let slugs: Vec<String> = pages::design_system()
-            .iter()
-            .map(GalleryPage::slug)
-            .collect();
+        let slugs: Vec<String> = pages::all().iter().map(GalleryPage::slug).collect();
         let mut unique = slugs.clone();
         unique.sort();
         unique.dedup();

@@ -1,0 +1,101 @@
+//! `ProjectDetail.swift` and `PlaceholderScreen.swift`: the route's screen once the checkout is
+//! open. Native chrome, flat content (D56): the detail sits on the canvas.
+
+use std::time::SystemTime;
+
+use gpui::prelude::*;
+use gpui::{AnyElement, Context, Div, Window, div};
+
+use crampet_design_system::Icon;
+use crampet_design_system::{ActiveTheme, Button, ButtonKind};
+use crampet_workspace::window::{Route, WindowPhase};
+
+use super::ProjectWindow;
+use crate::controls::{ContentUnavailable, progress};
+use crate::presentation::{route_icon, route_title};
+use crate::sessions::report::{ReportEvidence, RunReport};
+
+impl ProjectWindow {
+    pub(super) fn detail(
+        &mut self,
+        now: SystemTime,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let theme = cx.theme();
+        let screen: AnyElement = match self.model.phase() {
+            WindowPhase::Opening => progress(theme).into_any_element(),
+            WindowPhase::Failed(error) => ContentUnavailable::new(
+                format!("Can't Open {}", self.model.checkout.name()),
+                Icon::TriangleAlert,
+            )
+            .description(error.message.clone())
+            .action(
+                Button::new("retry", "Try Again")
+                    .kind(ButtonKind::Secondary)
+                    .on_click(cx.listener(|window, _, _, cx| {
+                        window.model.retry();
+                        cx.notify();
+                    })),
+            )
+            .into_any_element(),
+            WindowPhase::Opened(_) => self.screen(now, window, cx),
+        };
+        div().size_full().bg(theme.canvas()).child(screen)
+    }
+
+    fn screen(
+        &mut self,
+        now: SystemTime,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        match self.model.route() {
+            Route::Overview => {
+                ContentUnavailable::new(self.model.checkout.name(), route_icon(Route::Overview))
+                    .description("Flows, recent pass rate and what needs your attention.")
+                    .into_any_element()
+            }
+            // The Author screen is the agent feed's (crates/agent-feed, #309) and isn't ported
+            // here (#311).
+            Route::Author => placeholder(Route::Author, "Author a flow from a journey in words."),
+            Route::Flows => self.flows_screen(window, cx),
+            Route::Runs => self.runs_screen(now, cx),
+            Route::HealInbox => placeholder(Route::HealInbox, "Heal proposals waiting for review."),
+            Route::Environments => placeholder(
+                Route::Environments,
+                "Each environment's variables and secrets, by name only.",
+            ),
+            Route::Agents => self.agents_screen(window, cx),
+            Route::Session(id) => {
+                let evidence_content = self.evidence_tab(cx);
+                let Some(session) = &self.session else {
+                    return div().into_any_element();
+                };
+                let evidence = self.model.evidence().map(|evidence| ReportEvidence {
+                    count: evidence.count(),
+                    tab: self.model.session_tab,
+                    content: evidence_content,
+                });
+                RunReport {
+                    run: &session.run,
+                    title: "Session".into(),
+                    caption: Some(id.to_string().into()),
+                    can_cancel: self.model.can_cancel(),
+                    chosen: session.chosen.as_ref(),
+                    evidence,
+                    now,
+                }
+                .render(cx)
+                .into_any_element()
+            }
+        }
+    }
+}
+
+/// A place whose screen isn't built yet.
+pub fn placeholder(route: Route, message: &'static str) -> AnyElement {
+    ContentUnavailable::new(route_title(route), route_icon(route))
+        .description(message)
+        .into_any_element()
+}
