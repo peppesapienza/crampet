@@ -1269,7 +1269,6 @@ dependencies = [
  "crampet-projects",
  "crampet-secrets",
  "directories",
- "fs4",
  "plist",
  "serde",
  "serde_json",

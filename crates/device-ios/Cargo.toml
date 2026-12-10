@@ -8,15 +8,17 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-async-trait.workspace = true
 crampet-device.workspace = true
+crampet-primitives.workspace = true
+
+# The rest runs Xcode and simctl.
+[target.'cfg(target_os = "macos")'.dependencies]
+async-trait.workspace = true
 crampet-driver-api.workspace = true
 crampet-driver-client.workspace = true
-crampet-primitives.workspace = true
 crampet-processes.workspace = true
 crampet-projects.workspace = true
 directories.workspace = true
-fs4.workspace = true
 plist.workspace = true
 serde.workspace = true
 serde_json.workspace = true

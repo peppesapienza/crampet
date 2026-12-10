@@ -6,8 +6,8 @@ use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use serde::Deserialize;
 
-use super::choosing::install_hint;
 use super::{Runtime, SimctlDeviceType, SimctlLifecycle, decode_simctl_list};
+use crate::choosing::install_hint;
 
 impl SimctlLifecycle {
     /// Creates a simulator of `model` on the newest installed iOS runtime that matches

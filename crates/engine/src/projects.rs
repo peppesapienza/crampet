@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use crampet_device::DeviceInfo;
+use crampet_device_ios::{available_hint, newest};
 use crampet_flows::{Flow, FlowLibrary, FlowRepository, FlowSummary};
 use crampet_persistence::{ProjectFolder, SqliteProjectRepository};
 use crampet_primitives::error::Code;
@@ -22,7 +23,6 @@ use crampet_projects::{
 use crampet_secrets::EnvironmentFile;
 
 use crate::Engine;
-use crate::devices::{available_hint, newest};
 
 /// How many recent projects `recent_projects` returns.
 const RECENT: usize = 20;

@@ -15,7 +15,8 @@ use crampet_processes::{ProcessCommand, RunningProcess};
 
 use super::crashes::IpsReport;
 use super::parse_simctl_timestamp;
-use super::{Runtime, SimctlLifecycle, available, device_state, devices_from_simctl_list};
+use super::{Runtime, SimctlLifecycle, device_state, devices_from_simctl_list};
+use crate::available;
 use crate::test_support::simctl_fixtures::{self, BOOTED_IPHONE_17, IPHONE_17_ON_IOS_26};
 use crate::test_support::{FakeProcessRunner, FakeRunningProcess, Reply, SIGINT, Temporary};
 

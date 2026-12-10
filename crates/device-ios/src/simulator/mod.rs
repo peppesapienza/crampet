@@ -1,6 +1,5 @@
 //! `SimctlLifecycle`: the `DeviceLifecycle` port on `xcrun simctl` and the host's crash reports.
 
-mod choosing;
 mod crashes;
 mod creating;
 mod logs;
@@ -24,9 +23,9 @@ use crampet_processes::{ProcessOutput, ProcessRunner, ProcessRunning};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+use crate::choosing::available_hint;
 use crate::toolchain::xcrun;
 
-pub use choosing::{available, available_hint, newest};
 pub(crate) use timestamp::parse_simctl_timestamp;
 pub use video::VideoRecording;
 

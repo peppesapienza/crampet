@@ -1,4 +1,4 @@
-use std::fs::{File, OpenOptions};
+use std::fs::{File, OpenOptions, TryLockError};
 use std::future::Future;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
-use fs4::{FileExt, TryLockError};
 
 /// Runs `body` holding an exclusive `flock(2)` on `file`, created if needed, waiting while
 /// another process (the app, the CLI) or task holds it. The kernel drops the lock if the process
@@ -72,7 +71,7 @@ where
                     format!("Can't open the lock `{}`: {error}", file.display()),
                 )
             })?;
-        match FileExt::try_lock(&opened) {
+        match opened.try_lock() {
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => {
                 if !waiting {
@@ -91,10 +90,10 @@ where
         }
         if is_file(&opened, file) {
             let value = body().await;
-            let _ = FileExt::unlock(&opened);
+            let _ = opened.unlock();
             return value.map(Some);
         }
-        let _ = FileExt::unlock(&opened);
+        let _ = opened.unlock();
     }
 }
 
