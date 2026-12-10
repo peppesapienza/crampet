@@ -85,7 +85,9 @@ fn arguments(text: &str, tool: &str) -> Result<String, CrampetError> {
             scalar(value).unwrap_or_else(|| Value::String(value.to_owned())),
         );
     }
-    // `Map` keeps its keys sorted, as `.sortedKeys` wrote them.
+    // Sorted as `.sortedKeys` wrote them: the maps keep insertion order (GPUI turns on
+    // `preserve_order`).
+    object.sort_keys();
     Ok(Value::Object(object).to_string())
 }
 

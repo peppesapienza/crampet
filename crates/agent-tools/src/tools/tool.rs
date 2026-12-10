@@ -54,7 +54,11 @@ impl AgentTool {
         F: Fn(A) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<ToolOutput, CrampetError>> + Send + 'static,
     {
-        let Ok(Value::Object(schema)) = serde_json::from_str::<Value>(input_schema) else {
+        let mut schema = serde_json::from_str::<Value>(input_schema).unwrap_or_default();
+        // Sorted once here, as `.sortedKeys` prints it: the maps keep insertion order (GPUI turns
+        // on `preserve_order`).
+        schema.sort_all_objects();
+        let Value::Object(schema) = schema else {
             return Err(CrampetError::new(
                 Code::InvalidArguments,
                 format!("The input schema of `{name}` isn't a JSON object"),

@@ -106,9 +106,11 @@ impl MachineSettings {
                 format!("Can't write {}: {error}", file.display()),
             )
         };
-        let value = serde_json::to_value(self)
+        let mut value = serde_json::to_value(self)
             .map_err(io::Error::other)
             .map_err(failed)?;
+        // The maps keep insertion order (GPUI turns on `preserve_order`), so sort as Swift does.
+        value.sort_all_objects();
         let mut text = Vec::new();
         let mut serializer =
             serde_json::Serializer::with_formatter(&mut text, FoundationPretty::default());
@@ -268,6 +270,21 @@ mod tests {
         );
         MachineSettings::update(&file, |settings| settings.claude_path = None).unwrap();
         assert_eq!(MachineSettings::read(&file).unwrap().claude_path, None);
+    }
+
+    /// Sorted as `.sortedKeys` writes them, not in the struct's order.
+    #[test]
+    fn the_file_s_keys_are_sorted() {
+        let file = store();
+        MachineSettings::update(&file, |settings| {
+            settings.claude_path = Some("claude".to_owned());
+            settings.claude_config_directory = Some("config".to_owned());
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            "{\n  \"claudeConfigDirectory\" : \"config\",\n  \"claudePath\" : \"claude\"\n}"
+        );
     }
 
     /// `MachineSettingsTests.updatesFromSeveralTasksLeaveAReadableFile`.

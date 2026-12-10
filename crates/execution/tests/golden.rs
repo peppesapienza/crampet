@@ -208,10 +208,12 @@ fn swift_spelling(value: Value) -> Value {
     }
 }
 
-/// The JSON Swift's `JSONEncoder.sessionFiles` would write: sorted keys (a `Value`'s map is
-/// sorted), whole floats without `.0`.
+/// The JSON Swift's `JSONEncoder.sessionFiles` would write: sorted keys (sorted here, as the maps
+/// keep insertion order under `preserve_order`), whole floats without `.0`.
 fn swift_json<T: Serialize>(value: &T) -> String {
-    swift_spelling(serde_json::to_value(value).unwrap()).to_string()
+    let mut value = swift_spelling(serde_json::to_value(value).unwrap());
+    value.sort_all_objects();
+    value.to_string()
 }
 
 /// Decodes the Swift line `name` as `T`, checks it re-encodes byte for byte, and returns it.

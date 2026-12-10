@@ -64,7 +64,12 @@ fn assert_same(expected: &Value, actual: &Value, what: &str) {
     let (Value::Object(expected), Value::Object(actual)) = (&expected, &actual) else {
         panic!("{what}: not objects");
     };
-    let keys = |map: &serde_json::Map<String, Value>| map.keys().cloned().collect::<Vec<_>>();
+    // Sorted: the maps keep the order they were built or read in (`preserve_order`).
+    let keys = |map: &serde_json::Map<String, Value>| {
+        let mut keys = map.keys().cloned().collect::<Vec<_>>();
+        keys.sort();
+        keys
+    };
     assert_eq!(keys(expected), keys(actual), "{what}: the cases");
     for (key, value) in expected {
         assert_eq!(&actual[key], value, "{what}: {key}");
