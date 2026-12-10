@@ -13,8 +13,8 @@ use gpui::{
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ControlSize, Panel, Radius, SelectableText, Space,
-    StatusBadge, StatusDot, StatusTone, TextStyle, Theme, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ControlSize, Radius, SelectableText, Space, StatusBadge,
+    StatusDot, StatusTone, TextStyle, Theme, TypeStyled, panel_surface,
 };
 use crampet_engine::doctor::{Check, Item, Requirement, Status, Verdict};
 use crampet_primitives::CrampetError;
@@ -269,6 +269,8 @@ impl WelcomeView {
             .flex()
             .flex_col()
             .flex_1()
+            // A long path is cut short, rather than pushing the health panel off the window.
+            .min_w_0()
             .h_full()
             .gap(Space::MD)
             .child(headline("Recent Projects", theme));
@@ -350,28 +352,26 @@ impl WelcomeView {
                 Some(check) => doctor_row(check, theme).into_any_element(),
                 None => pending_row(*item, theme).into_any_element(),
             });
-        div()
-            .w(px(DOCTOR_WIDTH))
-            .h_full()
+        // The panel is as tall as the window leaves it, and its checks scroll in what's left.
+        panel_surface(div(), &theme)
             .flex()
             .flex_col()
+            .flex_none()
+            .w(px(DOCTOR_WIDTH))
+            .h_full()
+            .p(Space::LG)
+            .gap(Space::MD)
+            .child(header)
             .child(
-                Panel::new().child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .h_full()
-                        .gap(Space::MD)
-                        .child(header)
-                        .child(
-                            div()
-                                .id("doctor-checks")
-                                .flex()
-                                .flex_col()
-                                .overflow_y_scroll()
-                                .children(rows),
-                        ),
-                ),
+                div()
+                    .id("doctor-checks")
+                    .debug_selector(|| "doctor-checks".into())
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .children(rows),
             )
             .into_any_element()
     }
@@ -750,6 +750,7 @@ fn pending_row(item: Item, theme: Theme) -> Div {
                 .flex()
                 .flex_col()
                 .flex_1()
+                .min_w_0()
                 .gap(Space::XS)
                 .child(div().text_color(theme.ink()).child(item.title()))
                 .child(
@@ -782,6 +783,7 @@ fn doctor_row(check: &Check, theme: Theme) -> Div {
                 .flex()
                 .flex_col()
                 .flex_1()
+                .min_w_0()
                 .gap(Space::XS)
                 .child(
                     div()
@@ -806,6 +808,7 @@ fn doctor_row(check: &Check, theme: Theme) -> Div {
                 )
                 .children(check.hint.clone().map(|hint| {
                     div()
+                        .debug_selector(|| "doctor-hint".into())
                         .text_style(TextStyle::Callout)
                         .text_color(theme.ink())
                         .child(SelectableText::new(id("hint"), hint))
@@ -865,5 +868,59 @@ pub fn target_title(target: &AppTarget) -> String {
             ios.bundle_id,
             ios.container.path()
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crampet_workspace::welcome::DoctorChecks;
+    use gpui::{TestAppContext, size};
+
+    use super::*;
+
+    /// A host that can't run flows, as a Linux or Windows one reports it.
+    #[derive(Debug)]
+    struct Unready;
+
+    impl Doctoring for Unready {
+        fn doctor(&self) -> DoctorChecks {
+            let (sender, checks) = DoctorChecks::channel();
+            for item in Item::ALL {
+                let mut check = Check::new(item, Status::Failed, "iOS apps need a Mac");
+                check.hint = Some(
+                    "Crampet builds and runs iOS apps with Xcode and its simulators, which only \
+                     a Mac has: use one to run flows."
+                        .to_owned(),
+                );
+                let _ = sender.send(check);
+            }
+            checks
+        }
+    }
+
+    #[gpui::test]
+    fn the_checks_wrap_and_scroll_inside_the_window(cx: &mut TestAppContext) {
+        cx.update(crate::runtime::Runtime::init);
+        let services = Arc::new(crate::gallery::WelcomePreview::new());
+        let (_, cx) = cx.add_window_view(|_, cx| {
+            let mut view = WelcomeView::preloaded(services, cx);
+            view.doctor = DoctorModel::new(Arc::new(Unready));
+            view.preloading = true;
+            view.check_doctor_if_needed(cx);
+            view
+        });
+        cx.simulate_resize(size(px(WIDTH), px(HEIGHT)));
+        cx.run_until_parked();
+
+        let checks = cx.debug_bounds("doctor-checks").expect("drawn");
+        assert!(checks.bottom() <= px(HEIGHT) - Space::XL, "{checks:?}");
+        assert!(checks.right() <= px(WIDTH) - Space::XL, "{checks:?}");
+        let hint = cx.debug_bounds("doctor-hint").expect("drawn");
+        assert!(hint.right() <= checks.right(), "{hint:?} in {checks:?}");
+        // Two lines or more.
+        assert!(
+            hint.size.height > TextStyle::Callout.line_height(),
+            "{hint:?}"
+        );
     }
 }

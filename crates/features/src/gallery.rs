@@ -705,7 +705,7 @@ pub struct WelcomePreview {
 }
 
 impl WelcomePreview {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
         Self {
             fixtures: fixtures.canonicalize().unwrap_or(fixtures),
