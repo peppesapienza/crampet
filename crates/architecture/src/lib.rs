@@ -10,7 +10,7 @@
 //! that wraps it (ADR-0013's rule for YAML, and the like).
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// What a crate is, which decides what it may depend on.
@@ -232,6 +232,10 @@ pub const EXCLUSIVE: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The only files that may lower `unsafe_code`, under `crates/` (D78): the FFI modules. Adding one
+/// is a decision, not a fix for this check.
+pub const UNSAFE_ALLOWED: &[&str] = &["persistence/src/index/ffi.rs", "processes/src/ffi.rs"];
+
 const PREFIX: &str = "crampet-";
 const TEST_SUPPORT: &str = "-test-support";
 
@@ -371,4 +375,101 @@ pub fn workspace(manifest: &Path) -> Vec<Package> {
                 .collect(),
         })
         .collect()
+}
+
+/// Every way the crates under `crates` get around `unsafe_code = "deny"`, one line each: a source
+/// file outside [`UNSAFE_ALLOWED`] that lowers the lint, or a manifest that doesn't inherit the
+/// workspace's lints (rustc allows `unsafe` by default). The `// SAFETY:` comments are clippy's
+/// `undocumented_unsafe_blocks`.
+///
+/// # Panics
+/// When a folder or file under `crates` can't be read.
+pub fn unsafe_violations(crates: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    for folder in entries(crates) {
+        let manifest = folder.join("Cargo.toml");
+        if !manifest.is_file() {
+            continue;
+        }
+        if !inherits_lints(&read(&manifest)) {
+            found.push(format!(
+                "{}: the crate needs `[lints] workspace = true`, which denies unsafe code",
+                relative(crates, &manifest)
+            ));
+        }
+        for file in rust_files(&folder) {
+            let path = relative(crates, &file);
+            if !UNSAFE_ALLOWED.contains(&path.as_str()) && lowers_unsafe_code(&read(&file)) {
+                found.push(format!(
+                    "{path} allows unsafe code, which only {} may (D78)",
+                    UNSAFE_ALLOWED.join(" and ")
+                ));
+            }
+        }
+    }
+    found
+}
+
+/// Whether `source` has `unsafe_code` in an `allow`, `expect` or `warn`, which all let it compile:
+/// also in a list of lints, over several lines or inside a `cfg_attr`. Comment lines don't count.
+pub fn lowers_unsafe_code(source: &str) -> bool {
+    let code: String = source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .flat_map(str::chars)
+        .filter(|character| !character.is_whitespace())
+        .collect();
+    code.match_indices("unsafe_code").any(|(at, _)| {
+        let before = &code[..at];
+        // The `(` the lint's list opened with: only other lints' names come between.
+        let list = before.trim_end_matches(|c: char| c.is_alphanumeric() || "_:,".contains(c));
+        ["allow(", "expect(", "warn("]
+            .iter()
+            .any(|level| list.ends_with(level))
+    })
+}
+
+fn inherits_lints(manifest: &str) -> bool {
+    let mut lines = manifest.lines().map(str::trim);
+    lines.any(|line| line == "[lints]")
+        && lines
+            .take_while(|line| !line.starts_with('['))
+            .any(|line| line.replace(' ', "") == "workspace=true")
+}
+
+fn entries(folder: &Path) -> Vec<PathBuf> {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(folder)
+        .unwrap_or_else(|error| panic!("{}: {error}", folder.display()))
+        .map(|entry| entry.expect("a folder entry").path())
+        .collect();
+    entries.sort();
+    entries
+}
+
+fn rust_files(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for path in entries(folder) {
+        if path.is_dir() {
+            if path.file_name().is_some_and(|name| name != "target") {
+                files.extend(rust_files(&path));
+            }
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
+        }
+    }
+    files
+}
+
+fn read(file: &Path) -> String {
+    std::fs::read_to_string(file).unwrap_or_else(|error| panic!("{}: {error}", file.display()))
+}
+
+/// `file` under `root`, with `/` on every OS.
+fn relative(root: &Path, file: &Path) -> String {
+    file.strip_prefix(root)
+        .unwrap_or(file)
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
 }
