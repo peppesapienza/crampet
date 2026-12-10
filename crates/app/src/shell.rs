@@ -19,10 +19,10 @@ use gpui::{
 };
 
 use crate::commands::{self, CloseWindow, Minimize, WELCOME, Zoom};
-use crate::desktop;
 use crate::palette::{CommandPalette, PaletteEvent};
 use crate::quick_look::{FilePreview, QuickLook};
 use crate::stored::WindowState;
+use crate::{decorations, desktop};
 
 /// What a window shows.
 #[derive(Debug, Clone)]
@@ -285,6 +285,7 @@ impl Render for Shell {
                 })),
             Content::Settings(_) | Content::Recorded(_) => root,
         };
-        root.child(self.view()).children(self.palette().cloned())
+        let content = decorations::framed(self.view(), self.title.clone().into(), window, cx);
+        root.child(content).children(self.palette().cloned())
     }
 }

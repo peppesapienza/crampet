@@ -7,6 +7,7 @@
 mod appearance;
 pub mod bridge;
 pub mod commands;
+mod decorations;
 pub mod desktop;
 pub mod palette;
 pub mod quick_look;

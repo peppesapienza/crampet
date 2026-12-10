@@ -167,7 +167,7 @@ a decision each):
   each screen over the recorded sessions, which is where the design is decided (D67). It can be backed by
   screenshot tests later.
 - **Windows and stored state.** `crates/app` opens a window per checkout, Welcome and Settings, each with the
-  OS's own title bar. What `@AppStorage` and `@SceneStorage` kept (the appearance, the open windows, each one's
+  OS's own title bar. Where a Wayland compositor draws none (GNOME), the app draws its own. What `@AppStorage` and `@SceneStorage` kept (the appearance, the open windows, each one's
   route and inspector) is `app.json` in the store, so a `CRAMPET_STORE` has its own. GPUI has no menu bar on
   Linux or Windows: the shortcuts and the ⌘K palette (Ctrl K) reach every command there.
 - **Quitting:** GPUI's quit hook cancels the running sessions, which are logged as cancelled, waits a bounded time for

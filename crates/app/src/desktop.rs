@@ -24,7 +24,7 @@ use crate::commands::{self, Hide, HideOthers, OpenProject, OpenSessionLog, Quit,
 use crate::quick_look::{FilePreview, SystemPreview};
 use crate::shell::{Content, Shell};
 use crate::stored::{Stored, WindowState};
-use crate::{EngineServices, appearance};
+use crate::{EngineServices, appearance, decorations};
 
 /// What the windows are made of.
 #[derive(Debug)]
@@ -307,6 +307,14 @@ fn open(
     let preview = cx.global::<Desktop>().preview;
     let registered = key.clone();
     let window = cx.open_window(options, move |window, cx| {
+        // A window sized to its content makes room for a title bar of ours.
+        if decorations::are_ours(window) {
+            let content = window.viewport_size();
+            window.resize(size(
+                content.width,
+                content.height + decorations::BAR_HEIGHT,
+            ));
+        }
         let content = content(window, cx);
         let shell = cx.new(|cx| Shell::new(content, preview(), window, cx));
         shell.update(cx, |shell, cx| shell.focus_content(window, cx));
