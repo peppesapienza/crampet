@@ -33,6 +33,16 @@ impl Case {
             .collect()
     }
 
+    /// Why this host can't give the baseline's output for the case, if it can't. The fixture is
+    /// an iOS app: `inspect` reads it with Xcode, and `run` checks the host can run it before the
+    /// environment or the flow, as the Swift build's `startRun` does, so off macOS all three
+    /// answer that iOS needs a Mac (D73).
+    pub fn host_dependency(&self) -> Option<&'static str> {
+        const NEEDS_A_MAC: [&str; 3] = ["inspect-fixture", "run-unknown-env", "run-unknown-flow"];
+        (!cfg!(target_os = "macos") && NEEDS_A_MAC.contains(&self.name.as_str()))
+            .then_some("needs a macOS host: the fixture is an iOS app")
+    }
+
     /// The `cases.tsv` line.
     pub fn line(&self) -> String {
         format!("{}\t{}", self.name, self.args)
@@ -135,6 +145,25 @@ mod tests {
                     nested  no\n  Upper  no\n\n  see  after a blank line\nOPTIONS:\n  \
                     later  no\n";
         assert_eq!(subcommands(help), ["init", "run", "see"]);
+    }
+
+    #[test]
+    fn only_the_fixtures_ios_cases_need_a_mac() {
+        let case = |name: &str| Case {
+            name: name.to_owned(),
+            args: String::new(),
+        };
+        let needs_a_mac = !cfg!(target_os = "macos");
+        assert_eq!(
+            case("inspect-fixture").host_dependency().is_some(),
+            needs_a_mac
+        );
+        assert_eq!(
+            case("run-unknown-env").host_dependency().is_some(),
+            needs_a_mac
+        );
+        assert_eq!(case("env-list-fixture").host_dependency(), None);
+        assert_eq!(case("help").host_dependency(), None);
     }
 
     #[test]

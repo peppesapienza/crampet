@@ -57,12 +57,15 @@ scripts/parity/compare.sh --cli target/debug/crampet
 scripts/parity/compare.sh --cli target/debug/crampet --e2e --device-id <udid>   # and the soak
 ```
 
-It prints one `PASS`, `DIFF` or `NOTE` line per check and exits 0 when nothing differs, 1 on a difference, 2 when it
+It prints one `PASS`, `DIFF`, `NOTE` or `SKIP` line per check and exits 0 when nothing differs, 1 on a difference, 2 when it
 couldn't compare; the outputs and a `.diff` per difference are in `.build/parity/compare/`. The checks:
 
 - **Golden files** hash as in `golden.tsv` (a `DIFF` here means the baseline is stale, not the binary wrong).
 - **Commands**: the binary's help tree has the same pages as the baseline's.
-- **CLI cases**: every case byte for byte after normalising.
+- **CLI cases**: every case byte for byte after normalising. A case whose output needs a macOS host (the fixture
+  is an iOS app: `inspect` reads it with Xcode, and `run` checks the host before the environment or the flow, as
+  Swift's `startRun` does) is a `SKIP` elsewhere, named with its reason; the list is `Case::host_dependency` in
+  `crates/parity`.
 - **Run path** (`--e2e`): no more runs fail than the baseline's rate allows over as many runs, plus one, and each
   failed run is listed as a `NOTE` with its log, for a human to read; every passed run writes the same shape, and
   it's the baseline's; the report is the baseline's; the passed runs' median wall time and each flow's median

@@ -112,7 +112,7 @@ fn executable(cli: &Path) -> Result<PathBuf, Fatal> {
     Ok(std::path::absolute(path)?)
 }
 
-/// Prints the `PASS`, `DIFF` and `NOTE` lines and counts the differences.
+/// Prints the `PASS`, `DIFF`, `NOTE` and `SKIP` lines and counts the differences.
 #[derive(Debug, Default)]
 struct Report {
     differences: usize,
@@ -126,6 +126,11 @@ impl Report {
     fn diff(&mut self, line: &str) {
         println!("DIFF  {line}");
         self.differences += 1;
+    }
+
+    /// A check this host can't make: printed, so a skip is never a silent pass.
+    fn skip(line: &str) {
+        println!("SKIP  {line}");
     }
 
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -284,7 +289,13 @@ fn check_cli(layout: &Layout, cli: &Path, out: &Path, report: &mut Report) -> Re
         ));
     }
     let mut failed = 0;
+    let mut skipped = 0;
     for case in &cases {
+        if let Some(reason) = case.host_dependency() {
+            Report::skip(&format!("cli {}: {reason}", case.name));
+            skipped += 1;
+            continue;
+        }
         let record = case.run(cli, layout)?;
         let path = out.join("cli").join(format!("{}.txt", case.name));
         std::fs::write(&path, &record)?;
@@ -300,7 +311,14 @@ fn check_cli(layout: &Layout, cli: &Path, out: &Path, report: &mut Report) -> Re
         }
     }
     if failed == 0 {
-        Report::pass(&format!("cli: {} cases identical", cases.len()));
+        let compared = cases.len() - skipped;
+        if skipped == 0 {
+            Report::pass(&format!("cli: {compared} cases identical"));
+        } else {
+            Report::pass(&format!(
+                "cli: {compared} cases identical, {skipped} skipped on this host"
+            ));
+        }
     }
     Ok(())
 }
