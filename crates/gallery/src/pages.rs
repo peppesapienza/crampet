@@ -11,10 +11,11 @@ use crampet_design_system::code::yaml_syntax;
 use crampet_design_system::tokens::color::hex_string;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, ColorToken, ControlSize, DeviceFrame, DeviceMirror,
-    DeviceMirrorStatus, Emphasis, HairlineDivider, InspectorRow, InspectorSection, Interaction,
-    Key, KeyHint, MirrorFrame, Modifiers, PageHeader, Panel, Radius, Rect, SectionLabel,
-    SelectorGrade, SelectorGradeBadge, Shortcut, SnapshotWireframe, Space, StatusBadge, StatusDot,
-    StatusTone, Stroke, TabPicker, TextField, TextInput, TextStyle, TypeStyled, WireframeBox, wash,
+    DeviceMirrorStatus, Emphasis, HairlineDivider, Icon, InspectorRow, InspectorSection,
+    Interaction, Key, KeyHint, MirrorFrame, Modifiers, PageHeader, Panel, Radius, Rect,
+    SectionLabel, SelectorGrade, SelectorGradeBadge, Shortcut, SnapshotWireframe, Space,
+    StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextField, TextInput, TextStyle,
+    TypeStyled, WireframeBox, wash,
 };
 
 use crampet_agent_feed::AgentFeedGallery;
@@ -321,28 +322,28 @@ fn buttons(_: &mut Window, cx: &mut App) -> AnyElement {
                 .child(
                     Button::new("run", "Run")
                         .kind(ButtonKind::Primary)
-                        .icon("▶")
+                        .icon(Icon::PlayFilled)
                         .trailing(
                             KeyHint::shortcut(Shortcut::command('r'))
                                 .on(theme.primary_action_ink()),
                         ),
                 )
-                .child(Button::new("new-flow", "New flow").icon("✦"))
+                .child(Button::new("new-flow", "New flow").icon(Icon::Sparkles))
                 .child(
                     Button::new("author", "Author")
                         .kind(ButtonKind::Agent)
-                        .icon("✦"),
+                        .icon(Icon::Sparkles),
                 )
                 .child(
                     Button::new("inspector", "Inspector")
                         .kind(ButtonKind::Ghost)
-                        .icon("◧")
+                        .icon(Icon::PanelRight)
                         .icon_only(),
                 )
                 .child(
                     Button::new("live", "Live")
                         .kind(ButtonKind::Secondary)
-                        .icon("●"),
+                        .icon(Icon::CircleDotFilled),
                 ),
         ),
     )
@@ -492,8 +493,8 @@ fn status(_: &mut Window, cx: &mut App) -> AnyElement {
             section("Badges").child(
                 row()
                     .children(TONES.map(|(title, tone)| StatusBadge::new(title, tone)))
-                    .child(StatusBadge::new("Proposal", StatusTone::Agent).icon("✦"))
-                    .child(StatusBadge::new("locked", StatusTone::Neutral).icon("🔒")),
+                    .child(StatusBadge::new("Proposal", StatusTone::Agent).icon(Icon::Sparkles))
+                    .child(StatusBadge::new("locked", StatusTone::Neutral).icon(Icon::LockFilled)),
             ),
         )
         .child(
@@ -531,7 +532,7 @@ fn layout(_: &mut Window, cx: &mut App) -> AnyElement {
                     .action(
                         Button::new("header-new", "New flow")
                             .kind(ButtonKind::Agent)
-                            .icon("✦"),
+                            .icon(Icon::Sparkles),
                     )
                     .action(Button::new("header-run", "Run all").kind(ButtonKind::Primary)),
             ),

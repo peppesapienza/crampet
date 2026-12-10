@@ -9,8 +9,8 @@ use gpui::{
 };
 
 use crampet_design_system::{
-    ActiveTheme, Radius, Space, TextInput, TextInputChrome, TextInputEvent, TextStyle, TypeStyled,
-    focus_outline,
+    ActiveTheme, Icon, Radius, Space, TextInput, TextInputChrome, TextInputEvent, TextStyle,
+    TypeStyled, focus_outline,
 };
 
 /// What the composer tells its owner.
@@ -230,8 +230,13 @@ impl RenderOnce for StopButton {
             .rounded_full()
             .bg(theme.ink())
             .cursor_pointer()
-            // `stop.fill` at 9 pt bold: a rounded square about 8 pt across.
-            .child(div().size(px(8.)).rounded(px(1.5)).bg(theme.canvas()))
+            // `stop.fill` at 9 pt.
+            .child(
+                Icon::SquareFilled
+                    .image()
+                    .size(px(9.))
+                    .color(theme.canvas()),
+            )
             .when_some(self.on_click, |button, handler| button.on_click(handler))
     }
 }

@@ -6,7 +6,7 @@ use gpui::{
     App, ElementId, FontWeight, Hsla, Pixels, SharedString, StrikethroughStyle, Window, div, px,
 };
 
-use crampet_design_system::{ActiveTheme, Space, Stroke, TextStyle, Theme, TypeStyled};
+use crampet_design_system::{ActiveTheme, Icon, Space, Stroke, TextStyle, Theme, TypeStyled};
 
 /// Where a step of the work stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -66,9 +66,6 @@ pub fn progress(sections: &[Vec<ChecklistItem>]) -> (usize, usize) {
 const PROGRESS_WIDTH: Pixels = px(80.);
 /// macOS's small linear `ProgressView`.
 const PROGRESS_HEIGHT: Pixels = px(4.);
-/// An SF Symbol at the callout size.
-const ICON_SIZE: Pixels = px(12.);
-
 /// The plan's strip. Sections, such as the plan's steps and the stages after them, are split by a
 /// hairline. Before there are steps, it says where the plan is instead.
 #[derive(Debug, IntoElement)]
@@ -202,29 +199,16 @@ fn step(item: ChecklistItem, theme: &Theme) -> impl IntoElement {
         .child(title)
 }
 
-/// `checkmark.circle.fill`, `circle.inset.filled` and `circle`, drawn.
+/// `checkmark.circle.fill`, `circle.inset.filled` and `circle` at the callout size.
 fn icon(state: ChecklistState, theme: &Theme) -> impl IntoElement {
-    let circle = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(ICON_SIZE)
-        .rounded_full();
-    match state {
-        ChecklistState::Done => circle
-            .bg(theme.pass())
-            .text_color(theme.canvas())
-            .text_size(px(8.))
-            .line_height(px(8.))
-            .font_weight(FontWeight::BOLD)
-            .child("✓"),
-        ChecklistState::Current => circle
-            .border(px(1.5))
-            .border_color(theme.running())
-            .child(div().size(px(5.)).rounded_full().bg(theme.running())),
-        ChecklistState::Pending => circle.border(px(1.5)).border_color(theme.ink_subtle()),
-    }
+    let (icon, color) = match state {
+        ChecklistState::Done => (Icon::CircleCheckFilled, theme.pass()),
+        ChecklistState::Current => (Icon::CircleDotFilled, theme.running()),
+        ChecklistState::Pending => (Icon::Circle, theme.ink_subtle()),
+    };
+    icon.image()
+        .size(Icon::size_for(TextStyle::Callout))
+        .color(color)
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@ use gpui::{
 };
 
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled, wash};
-use crate::{ActiveTheme, Theme};
+use crate::{ActiveTheme, Icon, Theme};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ButtonKind {
@@ -127,6 +127,9 @@ impl ButtonColors {
 /// A disabled control draws at this opacity.
 pub const DISABLED_OPACITY: f32 = 0.4;
 
+/// The hover group a button's icon follows.
+const GROUP: &str = "crampet-button";
+
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 /// A button: `Button::new("run", "Run").kind(ButtonKind::Primary)`.
@@ -134,7 +137,7 @@ type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 pub struct Button {
     id: ElementId,
     label: SharedString,
-    icon: Option<SharedString>,
+    icon: Option<Icon>,
     trailing: Option<AnyElement>,
     kind: ButtonKind,
     size: ControlSize,
@@ -184,10 +187,10 @@ impl Button {
         self
     }
 
-    /// A glyph before the title, standing in for Swift's SF Symbol until the app has icons.
+    /// An icon before the title, as `Button("New flow", systemImage: "sparkles")`.
     #[must_use]
-    pub fn icon(mut self, icon: impl Into<SharedString>) -> Self {
-        self.icon = Some(icon.into());
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
         self
     }
 
@@ -243,6 +246,7 @@ impl RenderOnce for Button {
         let height = self.size.button_height();
         let mut button = div()
             .id(self.id)
+            .group(GROUP)
             .flex()
             .flex_none()
             .items_center()
@@ -272,8 +276,20 @@ impl RenderOnce for Button {
         }
         // An icon-only button without an icon shows its title, so it's never blank.
         let shows_title = !self.icon_only || self.icon.is_none();
+        let icon = self.icon.map(|icon| {
+            let image = icon
+                .image()
+                .size(Icon::size_for(self.size.button_text()))
+                .color(rest.foreground);
+            if self.enabled && self.forced.is_none() {
+                // Pressed ink is hovered ink in every kind.
+                image.group_hover_color(GROUP, hovered.foreground)
+            } else {
+                image
+            }
+        });
         button
-            .children(self.icon)
+            .children(icon)
             .when(shows_title, |button| button.child(self.label))
             .children(self.trailing)
     }

@@ -2,10 +2,10 @@
 //! chips over it.
 
 use gpui::prelude::*;
-use gpui::{App, ElementId, FontWeight, SharedString, Window, div, px};
+use gpui::{App, ElementId, FontWeight, SharedString, Window, div};
 
 use crampet_design_system::{
-    ActiveTheme, Radius, Space, StatusDot, StatusTone, Stroke, TextStyle, TypeStyled,
+    ActiveTheme, Icon, Radius, Space, StatusDot, StatusTone, Stroke, TextStyle, TypeStyled,
 };
 
 /// What the person wrote, on the trailing side as a bubble: the feed's other voice.
@@ -60,15 +60,10 @@ impl UserNote {
 impl RenderOnce for UserNote {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let color = cx.theme().ink_subtle();
-        // `person.fill` at the small scale: a head over shoulders.
-        let person = div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .items_center()
-            .gap(px(1.))
-            .child(div().size(px(4.)).rounded_full().bg(color))
-            .child(div().w(px(8.)).h(px(4.)).rounded_t(px(4.)).bg(color));
+        let person = Icon::UserFilled
+            .image()
+            .size(Icon::small_size_for(TextStyle::Callout))
+            .color(color);
         div().flex().justify_end().w_full().pl(Space::XXL).child(
             div()
                 .flex()

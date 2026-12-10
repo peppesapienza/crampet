@@ -9,7 +9,7 @@ use gpui::{
 };
 
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled, motion, wash};
-use crate::{ActiveTheme, Theme};
+use crate::{ActiveTheme, Icon, Theme};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StatusTone {
@@ -126,7 +126,7 @@ const BADGE_HEIGHT: Pixels = px(20.);
 #[derive(Debug, IntoElement)]
 pub struct StatusBadge {
     title: SharedString,
-    icon: Option<SharedString>,
+    icon: Option<Icon>,
     tone: StatusTone,
 }
 
@@ -139,11 +139,11 @@ impl StatusBadge {
         }
     }
 
-    /// Shown in place of the dot, e.g. a sparkle for an agent's proposal: a glyph standing in for
-    /// Swift's SF Symbol.
+    /// Shown in place of the dot, e.g. a sparkle for an agent's proposal, at
+    /// `.imageScale(.small)`.
     #[must_use]
-    pub fn icon(mut self, icon: impl Into<SharedString>) -> Self {
-        self.icon = Some(icon.into());
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
         self
     }
 }
@@ -154,7 +154,11 @@ impl RenderOnce for StatusBadge {
         let neutral = self.tone == StatusTone::Neutral;
         let color = self.tone.color(&theme);
         let marker = match self.icon {
-            Some(icon) => icon.into_any_element(),
+            Some(icon) => icon
+                .image()
+                .size(Icon::small_size_for(TextStyle::Caption))
+                .color(if neutral { theme.ink_muted() } else { color })
+                .into_any_element(),
             None => {
                 StatusDot::new(ElementId::Name(self.title.clone()), self.tone).into_any_element()
             }

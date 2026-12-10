@@ -4,7 +4,8 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, ElementId, FontWeight, Hsla, SharedString, Window, div, px};
 
 use crampet_design_system::{
-    ActiveTheme, ColorToken, Radius, Space, Stroke, TextStyle, Theme, TypeStyled,
+    ActiveTheme, ColorToken, Icon, QUARTER_TURN, Radius, Space, Stroke, TextStyle, Theme,
+    TypeStyled,
 };
 
 use crate::shimmer::Shimmer;
@@ -113,7 +114,7 @@ const LINE_MIN_HEIGHT: gpui::Pixels = px(22.);
 #[derive(Debug, IntoElement)]
 pub struct TraceLine {
     id: ElementId,
-    icon: SharedString,
+    icon: Icon,
     title: SharedString,
     medium: bool,
     detail: Option<SharedString>,
@@ -123,16 +124,11 @@ pub struct TraceLine {
 }
 
 impl TraceLine {
-    /// `id` keeps a running line's shimmer across frames. `icon` is a glyph in place of Swift's
-    /// SF Symbol.
-    pub fn new(
-        id: impl Into<ElementId>,
-        icon: impl Into<SharedString>,
-        title: impl Into<SharedString>,
-    ) -> Self {
+    /// `id` keeps a running line's shimmer across frames.
+    pub fn new(id: impl Into<ElementId>, icon: Icon, title: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
-            icon: icon.into(),
+            icon,
             title: title.into(),
             medium: false,
             detail: None,
@@ -193,7 +189,7 @@ impl RenderOnce for TraceLine {
             .child(
                 div()
                     .flex()
-                    .items_baseline()
+                    .items_center()
                     .gap(Space::SM)
                     .min_w_0()
                     .child(
@@ -202,8 +198,12 @@ impl RenderOnce for TraceLine {
                             .flex_none()
                             .justify_center()
                             .w(Space::LG)
-                            .text_color(self.status.icon_color(tint, &theme))
-                            .child(self.icon),
+                            .child(
+                                self.icon
+                                    .image()
+                                    .size(Icon::size_for(TextStyle::Callout))
+                                    .color(self.status.icon_color(tint, &theme)),
+                            ),
                     )
                     .child(
                         Shimmer::new(self.id, title)
@@ -305,15 +305,18 @@ impl RenderOnce for TraceDisclosure {
                         });
                     })
                     .child(div().flex_1().min_w_0().child(self.label))
-                    .child(
-                        // `chevron.right`, turned down when open.
-                        div()
-                            .flex_none()
-                            .text_style(TextStyle::Caption2)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.ink_subtle())
-                            .child(if expanded { "⌄" } else { "›" }),
-                    ),
+                    .child({
+                        // `chevron.right` at caption2, turned down when open.
+                        let chevron = Icon::ChevronRight
+                            .image()
+                            .size(Icon::size_for(TextStyle::Caption2))
+                            .color(theme.ink_subtle());
+                        if expanded {
+                            chevron.rotate(QUARTER_TURN)
+                        } else {
+                            chevron
+                        }
+                    }),
             )
             .when(expanded, |disclosure| {
                 disclosure.child(

@@ -5,7 +5,8 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, FontWeight, Hsla, SharedString, Window, div};
 
 use crampet_design_system::{
-    ActiveTheme, HairlineDivider, Radius, Space, StatusTone, Stroke, TextStyle, Theme, TypeStyled,
+    ActiveTheme, HairlineDivider, Icon, Radius, Space, StatusTone, Stroke, TextStyle, Theme,
+    TypeStyled,
 };
 
 /// The card. Its tone says whether it waits (`Attention`, washed and outlined in it) or tells how
@@ -13,7 +14,7 @@ use crampet_design_system::{
 #[derive(IntoElement)]
 pub struct ReviewCard {
     title: SharedString,
-    icon: SharedString,
+    icon: Icon,
     tone: StatusTone,
     children: Vec<AnyElement>,
     actions: Vec<AnyElement>,
@@ -39,11 +40,11 @@ pub fn accent(tone: StatusTone, theme: &Theme) -> (Hsla, bool) {
 }
 
 impl ReviewCard {
-    /// A card that waits; `icon` is a glyph in place of Swift's SF Symbol.
-    pub fn new(title: impl Into<SharedString>, icon: impl Into<SharedString>) -> Self {
+    /// A card that waits.
+    pub fn new(title: impl Into<SharedString>, icon: Icon) -> Self {
         Self {
             title: title.into(),
-            icon: icon.into(),
+            icon,
             tone: StatusTone::Attention,
             children: Vec::new(),
             actions: Vec::new(),
@@ -89,7 +90,12 @@ impl RenderOnce for ReviewCard {
             .text_style(TextStyle::Callout)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(accent)
-            .child(div().flex_none().child(self.icon))
+            .child(
+                self.icon
+                    .image()
+                    .size(Icon::size_for(TextStyle::Callout))
+                    .color(accent),
+            )
             .child(self.title);
         let has_actions = !self.actions.is_empty();
         let body = div()

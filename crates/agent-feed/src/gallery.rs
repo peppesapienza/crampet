@@ -5,8 +5,8 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Context, Entity, FontWeight, Window, div};
 
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ColorToken, ControlSize, HairlineDivider, Space, StatusTone,
-    TextStyle, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ColorToken, ControlSize, HairlineDivider, Icon, Space,
+    StatusTone, TextStyle, TypeStyled,
 };
 
 use crate::feed::FeedItem;
@@ -80,17 +80,17 @@ fn items() -> Vec<FeedItem> {
                 .into_any_element()
         }),
         item(|| {
-            ReviewCard::new("The Worker needs your OK", "⛨")
+            ReviewCard::new("The Worker needs your OK", Icon::ShieldCheck)
                 .child("May I tap Delete Account?")
                 .action(
                     Button::new("allow-once", "Allow Once")
                         .kind(ButtonKind::Primary)
-                        .icon("⛨"),
+                        .icon(Icon::ShieldCheck),
                 )
                 .into_any_element()
         }),
         item(|| {
-            ReviewCard::new("Saved", "✓")
+            ReviewCard::new("Saved", Icon::CircleCheck)
                 .tone(StatusTone::Pass)
                 .child(div().code().child("settings/dark-mode.flow.yaml"))
                 .into_any_element()
@@ -103,16 +103,19 @@ fn trace() -> Trace {
         .child(
             TraceDisclosure::new(
                 "worked",
-                TraceLine::new("worked-line", "🔧", "Worked for 9s")
+                TraceLine::new("worked-line", Icon::Wrench, "Worked for 9s")
                     .medium()
                     .detail("4 actions · 1 blocked"),
             )
-            .child(TraceLine::new("read", "👁", "Read the screen").detail("14 elements"))
-            .child(TraceLine::new("tap-settings", "☝", "Tapped Settings").detail("#tab.settings"))
+            .child(TraceLine::new("read", Icon::Eye, "Read the screen").detail("14 elements"))
+            .child(
+                TraceLine::new("tap-settings", Icon::Pointer, "Tapped Settings")
+                    .detail("#tab.settings"),
+            )
             .child(
                 TraceDisclosure::new(
                     "blocked",
-                    TraceLine::new("blocked-line", "☝", "Couldn't tap Delete Account")
+                    TraceLine::new("blocked-line", Icon::Pointer, "Couldn't tap Delete Account")
                         .detail("needs your OK")
                         .status(TraceStatus::Failed),
                 )
@@ -122,17 +125,19 @@ fn trace() -> Trace {
                 ),
             )
             .child(
-                TraceLine::new("marked", "✓", "Marked a step done")
+                TraceLine::new("marked", Icon::CircleCheckFilled, "Marked a step done")
                     .detail("Open Settings")
                     .tint(ColorToken::Pass),
             ),
         )
         .child(
-            TraceLine::new("dark-mode", "☝", "Turning on dark mode").status(TraceStatus::Running),
+            TraceLine::new("dark-mode", Icon::Pointer, "Turning on dark mode")
+                .status(TraceStatus::Running),
         )
-        .child(TraceLine::new("review", "🎞", "Review the walk").status(TraceStatus::Pending))
+        .child(TraceLine::new("review", Icon::Film, "Review the walk").status(TraceStatus::Pending))
         .child(
-            TraceLine::new("skipped", "⚠", "Skipped the review pass").status(TraceStatus::Warning),
+            TraceLine::new("skipped", Icon::TriangleAlert, "Skipped the review pass")
+                .status(TraceStatus::Warning),
         )
 }
 
