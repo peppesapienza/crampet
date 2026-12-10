@@ -1,12 +1,13 @@
-//! `Engine+Evidence.swift`: a session's evidence files and where its folder is. The last green
-//! run's evidence, which the app's Evidence tab compares with, comes with the app (M7).
+//! `Engine+Evidence.swift`: a session's evidence files, where its folder is, and the last green
+//! run's evidence that triage and the app's Evidence tab compare a failure with.
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crampet_device::Snapshot;
 use crampet_execution::RunRepository;
 use crampet_persistence::{SessionFolder, SessionStore, SqliteRunRepository};
-use crampet_primitives::{CrampetError, SessionId};
+use crampet_primitives::{CrampetError, RunId, SessionId};
 
 use crate::Engine;
 use crate::sessions::unknown_session;
@@ -24,6 +25,17 @@ pub struct EvidenceFile {
     pub path: String,
     pub bytes: u64,
     pub file: PathBuf,
+}
+
+/// The same step's evidence in the flow's last passing run: what triage compares a failure with
+/// (07-healing).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LastGreenEvidence {
+    pub run: RunId,
+    pub session: SessionId,
+    pub finished_at: SystemTime,
+    /// The step's snapshot in that run.
+    pub snapshot: EvidenceFile,
 }
 
 impl SessionEvidence {

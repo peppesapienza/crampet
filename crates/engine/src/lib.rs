@@ -52,7 +52,7 @@ pub use configuration::EngineConfiguration;
 pub use device_workbench::{DeviceRequest, DeviceToolResult, DeviceWorkbench, WorkbenchTool};
 pub use doctor::{DoctorReport, DoctorRun};
 pub use environments::{ValueSummary, value_summary};
-pub use evidence::{EvidenceFile, SessionEvidence};
+pub use evidence::{EvidenceFile, LastGreenEvidence, SessionEvidence};
 pub use junit::{JUnitReport, local_hostname};
 pub use live_session::EventStream;
 pub use outcome::RunOutcome;
