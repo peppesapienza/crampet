@@ -19,8 +19,8 @@ use crampet_agent_feed::{
 use crampet_design_system::code::yaml_syntax;
 use crampet_design_system::components::device_frame::{CORNER_RADIUS_SHARE, DEFAULT_ASPECT_RATIO};
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ColorToken, Icon, Popover, Radius, SelectableText, Space,
-    StatusTone, Stroke, TextStyle, Tooltip, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ColorToken, Icon, PlatformText, Popover, Radius,
+    SelectableText, Space, StatusTone, Stroke, TextStyle, Tooltip, TypeStyled,
 };
 use crampet_engine::session_event::{TraceAction, TraceOutcome};
 use crampet_execution::RunResultStatus;
@@ -661,7 +661,7 @@ fn screen_detail(screen: &ActionScreen, cx: &App) -> AnyElement {
                             .on_click(move |_, _, cx| cx.open_with_system(&file)),
                     )
                     .child(
-                        Button::new("reveal-screen", "Show in Finder")
+                        Button::new("reveal-screen", PlatformText::CURRENT.show_in_file_manager)
                             .kind(ButtonKind::Secondary)
                             .icon(Icon::Folder)
                             .on_click(move |_, _, cx| cx.reveal_path(&reveal)),

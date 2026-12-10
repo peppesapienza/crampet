@@ -8,7 +8,8 @@ use gpui::{AnyElement, Context, Div, FontWeight, div, px};
 use crampet_design_system::Icon;
 use crampet_design_system::TypeStyled;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, KeyHint, Shortcut, Space, TextStyle, Theme, Tooltip,
+    ActiveTheme, Button, ButtonKind, Key, KeyHint, Modifiers, Shortcut, Space, TextStyle, Theme,
+    Tooltip,
 };
 use crampet_workspace::window::Route;
 
@@ -45,7 +46,10 @@ impl ProjectWindow {
                     .kind(ButtonKind::Secondary)
                     .icon(Icon::Sparkles)
                     .disabled(!has_project)
-                    .help("Author a flow from a journey in words (⌘N)")
+                    .help(format!(
+                        "Author a flow from a journey in words ({})",
+                        Shortcut::command('n').label()
+                    ))
                     .on_click(cx.listener(|window, _, _, cx| window.new_flow(cx))),
             )
             .child(run)
@@ -54,7 +58,10 @@ impl ProjectWindow {
                     .kind(ButtonKind::Ghost)
                     .icon(Icon::PanelRight)
                     .icon_only()
-                    .help("Show or hide the inspector (⌥⌘I)")
+                    .help(format!(
+                        "Show or hide the inspector ({})",
+                        inspector_shortcut().label()
+                    ))
                     .on_click(cx.listener(|window, _, _, cx| {
                         window.model.toggle_inspector();
                         cx.notify();
@@ -239,4 +246,16 @@ impl ProjectWindow {
             .open(open, items)
             .on_toggle(cx.listener(|window, _, _, cx| window.toggle_menu(Menu::Device, cx)))
     }
+}
+
+/// ⌥⌘I.
+fn inspector_shortcut() -> Shortcut {
+    Shortcut::new(
+        Key::Character('i'),
+        Modifiers {
+            option: true,
+            command: true,
+            ..Modifiers::default()
+        },
+    )
 }

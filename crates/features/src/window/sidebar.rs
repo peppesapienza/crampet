@@ -11,8 +11,9 @@ use gpui::{AnyElement, ClipboardItem, Context, Div, FontWeight, Stateful, div, p
 use crate::presentation::abbreviating_with_tilde;
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ContextMenu, KeyHint, MenuItem, Radius, SectionLabel,
-    Shortcut, Space, StatusDot, StatusTone, Stroke, TextStyle, Theme, Tooltip, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ContextMenu, KeyHint, MenuItem, PlatformText, Radius,
+    SectionLabel, Shortcut, Space, StatusDot, StatusTone, Stroke, TextStyle, Theme, Tooltip,
+    TypeStyled,
 };
 use crampet_engine::SessionSummary;
 use crampet_engine::sign_in::Credential;
@@ -134,7 +135,10 @@ impl ProjectWindow {
             .icon(Icon::Plus)
             .icon_only()
             .size(crampet_design_system::ControlSize::Small)
-            .help("Author a flow from a journey in words (⌘N)")
+            .help(format!(
+                "Author a flow from a journey in words ({})",
+                Shortcut::command('n').label()
+            ))
             .disabled(self.model.project().is_none())
             .on_click(cx.listener(|window, _, _, cx| window.new_flow(cx)));
         rows.push(section_label("Sessions", Some(new_flow.into_any_element())).into_any_element());
@@ -297,7 +301,7 @@ fn checkout_header(
     let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
     let folder = checkout.folder.display().to_string();
     let menu = checkout_menu(&checkout.folder);
-    let help = format!("Show {folder} in Finder");
+    let help = format!("Show {folder} in {}", PlatformText::CURRENT.file_manager);
     let shown = abbreviating_with_tilde(&checkout.folder);
     let (subtle, muted) = (theme.ink_subtle(), theme.ink_muted());
     let header = div()
@@ -357,9 +361,13 @@ fn checkout_header(
 fn checkout_menu(folder: &Path) -> Vec<MenuItem> {
     let (shown, copied) = (folder.to_path_buf(), folder.display().to_string());
     vec![
-        MenuItem::action("Show in Finder", Icon::Folder, move |_, _, cx| {
-            cx.open_with_system(&shown);
-        }),
+        MenuItem::action(
+            PlatformText::CURRENT.show_in_file_manager,
+            Icon::Folder,
+            move |_, _, cx| {
+                cx.open_with_system(&shown);
+            },
+        ),
         MenuItem::action("Copy Path", Icon::Copy, move |_, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
         }),
@@ -522,7 +530,7 @@ fn sidebar_footer(model: Option<String>, os: Option<String>, theme: Theme) -> Di
                         .kind(ButtonKind::Ghost)
                         .icon(Icon::Settings)
                         .icon_only()
-                        .help("Settings (⌘,)")
+                        .help(format!("Settings ({})", Shortcut::command(',').label()))
                         .on_click(|_, window, cx| {
                             window.dispatch_action(Box::new(crate::OpenSettings), cx);
                         }),

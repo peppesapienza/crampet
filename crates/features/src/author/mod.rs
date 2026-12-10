@@ -21,8 +21,8 @@ use gpui::{
 
 use crampet_agent_feed::{Checklist, ContextChip, Feed, FeedComposer, StatusChip};
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, HairlineDivider, Icon, InspectorRow, InspectorSection, Space,
-    TextInput, TextStyle, Theme, TypeStyled, copyable_value,
+    ActiveTheme, Button, ButtonKind, HairlineDivider, Icon, InspectorRow, InspectorSection,
+    Shortcut, Space, TextInput, TextStyle, Theme, TypeStyled, copyable_value,
 };
 use crampet_engine::AuthoringReply;
 use crampet_engine::session_event::{AuthoringState, PlanRecord};
@@ -343,7 +343,10 @@ impl ProjectWindow {
             .when(cancels, |header| {
                 header.child(
                     Button::new("cancel-authoring", "Cancel")
-                        .help("Stop the session; nothing is saved (⌘.)")
+                        .help(format!(
+                            "Stop the session; nothing is saved ({})",
+                            Shortcut::command('.').label()
+                        ))
                         .kind(ButtonKind::Ghost)
                         .icon(Icon::X)
                         .icon_only()

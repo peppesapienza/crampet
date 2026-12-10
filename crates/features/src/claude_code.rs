@@ -9,8 +9,8 @@ use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Window, actions, 
 
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, ControlSize, HairlineDivider, InspectorRow, InspectorSection,
-    Page, Panel, Radius, SelectableText, Space, StatusBadge, StatusDot, StatusTone, TabPicker,
-    TextStyle, Theme, TypeStyled, panel_end,
+    Page, Panel, PlatformText, Radius, SelectableText, Space, StatusBadge, StatusDot, StatusTone,
+    TabPicker, TextStyle, Theme, TypeStyled, panel_end,
 };
 use crampet_engine::AgentSignIn;
 use crampet_engine::sign_in::{AgentVariable, ApiKeySource, Credential, Login, VariableSource};
@@ -486,10 +486,11 @@ impl ProjectWindow {
                                 })
                                 .child(other_shown),
                         )
-                        .child(
+                        .child(format!(
                             "Its own login, with none of your setup: agents behave the same on \
-                             every Mac.",
-                        ),
+                             {}.",
+                            PlatformText::CURRENT.every_computer
+                        )),
                     Button::new("choose-directory", "Choose…")
                         .kind(ButtonKind::Ghost)
                         .size(ControlSize::Small)

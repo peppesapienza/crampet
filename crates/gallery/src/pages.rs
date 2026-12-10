@@ -13,7 +13,7 @@ use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, ColorToken, ContentUnavailable, ContextMenu, ControlSize,
     DeviceFrame, DeviceMirror, DeviceMirrorStatus, Emphasis, Form, FormRow, FormSection,
     HairlineDivider, Icon, InspectorRow, InspectorSection, Interaction, Key, KeyHint, MenuItem,
-    MenuPill, MirrorFrame, Modifiers, PageHeader, Panel, Radius, Rect, SectionLabel,
+    MenuPill, MirrorFrame, Modifiers, PageHeader, Panel, PlatformText, Radius, Rect, SectionLabel,
     SegmentedControl, SelectorGrade, SelectorGradeBadge, Shortcut, SnapshotWireframe, Space,
     Spinner, StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextField, TextInput,
     TextStyle, Theme, Tooltip, TypeStyled, WireframeBox, checkbox, code_chip, copyable_value,
@@ -477,8 +477,15 @@ fn fields(_: &mut Window, _: &mut App) -> AnyElement {
         .child(
             section("Key hints").child(
                 row()
-                    .child(KeyHint::new("⌘K"))
-                    .child(KeyHint::new("⇧⌘R"))
+                    .child(KeyHint::shortcut(Shortcut::command('k')))
+                    .child(KeyHint::shortcut(Shortcut::new(
+                        Key::Character('r'),
+                        Modifiers {
+                            shift: true,
+                            command: true,
+                            ..Modifiers::default()
+                        },
+                    )))
                     .child(KeyHint::shortcut(Shortcut::cancel_action()))
                     .child(KeyHint::shortcut(Shortcut::new(
                         Key::Character('i'),
@@ -610,7 +617,11 @@ fn controls(window: &mut Window, cx: &mut App) -> AnyElement {
                 vec![
                     MenuItem::action("Quick Look", Icon::Eye, |_, _, _| {}),
                     MenuItem::action("Open", Icon::SquareArrowOutUpRight, |_, _, _| {}),
-                    MenuItem::action("Show in Finder", Icon::Folder, |_, _, _| {}),
+                    MenuItem::action(
+                        PlatformText::CURRENT.show_in_file_manager,
+                        Icon::Folder,
+                        |_, _, _| {},
+                    ),
                     MenuItem::action("Copy Path", Icon::Copy, |_, _, _| {}),
                 ],
             )),

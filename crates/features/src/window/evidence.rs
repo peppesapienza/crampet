@@ -18,8 +18,8 @@ use gpui::{
 use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, Emphasis, HairlineDivider, InspectorRow, InspectorSection,
-    PageHeader, Panel, Radius, Rect, SnapshotWireframe, Space, StatusDot, StatusTone, Stroke,
-    TabPicker, TextStyle, Theme, TypeStyled, WireframeBox, panel_end, wash,
+    PageHeader, Panel, PlatformText, Radius, Rect, SnapshotWireframe, Space, StatusDot, StatusTone,
+    Stroke, TabPicker, TextStyle, Theme, TypeStyled, WireframeBox, panel_end, wash,
 };
 use crampet_primitives::{Keyword, Role};
 use crampet_workspace::evidence::{
@@ -319,7 +319,7 @@ impl ProjectWindow {
                         })),
                 )
                 .child(
-                    Button::new("show-in-folder", "Show in Finder")
+                    Button::new("show-in-folder", PlatformText::CURRENT.show_in_file_manager)
                         .kind(ButtonKind::Secondary)
                         .icon(Icon::Folder)
                         .on_click(move |_, _, cx| cx.reveal_path(Path::new(&file))),
@@ -602,9 +602,13 @@ fn file_menu(item: &EvidenceItem, cx: &mut Context<ProjectWindow>) -> Vec<MenuIt
         MenuItem::action("Open", Icon::SquareArrowOutUpRight, move |_, _, cx| {
             cx.open_with_system(&opened);
         }),
-        MenuItem::action("Show in Finder", Icon::Folder, move |_, _, cx| {
-            cx.reveal_path(&revealed);
-        }),
+        MenuItem::action(
+            PlatformText::CURRENT.show_in_file_manager,
+            Icon::Folder,
+            move |_, _, cx| {
+                cx.reveal_path(&revealed);
+            },
+        ),
         MenuItem::action("Copy Path", Icon::Copy, move |_, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
         }),

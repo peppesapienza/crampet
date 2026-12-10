@@ -13,8 +13,8 @@ use gpui::{
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ControlSize, Radius, SelectableText, Space, StatusBadge,
-    StatusDot, StatusTone, TextStyle, Theme, TypeStyled, panel_surface,
+    ActiveTheme, Button, ButtonKind, ControlSize, PlatformText, Radius, SelectableText, Space,
+    StatusBadge, StatusDot, StatusTone, TextStyle, Theme, TypeStyled, panel_surface,
 };
 use crampet_engine::doctor::{Check, Item, Requirement, Status, Verdict};
 use crampet_primitives::CrampetError;
@@ -315,7 +315,7 @@ impl WelcomeView {
             .flex()
             .items_center()
             .gap(Space::SM)
-            .child(headline("This Mac", theme))
+            .child(headline(PlatformText::CURRENT.this_computer, theme))
             .children(
                 doctor
                     .report()

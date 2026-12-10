@@ -1,12 +1,12 @@
-//! `KeyHint.swift`: a keyboard shortcut as a key cap, `KeyHint::new("⌘R")`, or
-//! `KeyHint::shortcut(shortcut)` from the same [`Shortcut`] a command uses, so the hint can't drift
-//! from the menu.
+//! `KeyHint.swift`: a keyboard shortcut as a key cap, `KeyHint::shortcut(shortcut)` from the same
+//! [`Shortcut`] a command uses, so the hint can't drift from the menu, and reads as the OS writes
+//! it.
 
 use gpui::prelude::*;
 use gpui::{App, Hsla, SharedString, Window, div};
 
-use crate::ActiveTheme;
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
+use crate::{ActiveTheme, PlatformText};
 
 /// A key, as `SwiftUI`'s `KeyEquivalent`s the app uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -26,28 +26,6 @@ pub enum Key {
     PageUp,
     PageDown,
     Character(char),
-}
-
-impl Key {
-    pub fn symbol(self) -> String {
-        match self {
-            Self::Return => "↩".into(),
-            Self::Escape => "⎋".into(),
-            Self::Delete => "⌫".into(),
-            Self::DeleteForward => "⌦".into(),
-            Self::Tab => "⇥".into(),
-            Self::Space => "Space".into(),
-            Self::UpArrow => "↑".into(),
-            Self::DownArrow => "↓".into(),
-            Self::LeftArrow => "←".into(),
-            Self::RightArrow => "→".into(),
-            Self::Home => "↖".into(),
-            Self::End => "↘".into(),
-            Self::PageUp => "⇞".into(),
-            Self::PageDown => "⇟".into(),
-            Self::Character(character) => character.to_uppercase().collect(),
-        }
-    }
 }
 
 /// A shortcut: a key and its modifiers, as `SwiftUI`'s `KeyboardShortcut`.
@@ -88,20 +66,9 @@ impl Shortcut {
         Self::new(Key::Escape, Modifiers::default())
     }
 
-    /// Modifiers in the order macOS menus draw them, ⌃ ⌥ ⇧ ⌘, then the key.
-    pub fn symbols(self) -> String {
-        let Modifiers {
-            control,
-            option,
-            shift,
-            command,
-        } = self.modifiers;
-        let mut symbols: String = [(control, "⌃"), (option, "⌥"), (shift, "⇧"), (command, "⌘")]
-            .into_iter()
-            .filter_map(|(on, symbol)| on.then_some(symbol))
-            .collect();
-        symbols.push_str(&self.key.symbol());
-        symbols
+    /// As this OS writes it: `⌘R` on macOS, `Ctrl+R` elsewhere.
+    pub fn label(self) -> String {
+        PlatformText::CURRENT.shortcut(self)
     }
 }
 
@@ -127,7 +94,7 @@ impl KeyHint {
     }
 
     pub fn shortcut(shortcut: Shortcut) -> Self {
-        Self::new(shortcut.symbols())
+        Self::new(shortcut.label())
     }
 
     /// The ink of what the cap sits on (a primary button's); the theme's ink by default.
@@ -153,27 +120,5 @@ impl RenderOnce for KeyHint {
             .text_style(TextStyle::Caption)
             .text_color(ink.opacity(SECONDARY))
             .child(self.keys)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn draws_modifiers_in_the_menus_order() {
-        let all = Modifiers {
-            control: true,
-            option: true,
-            shift: true,
-            command: true,
-        };
-        assert_eq!(Shortcut::new(Key::Character('r'), all).symbols(), "⌃⌥⇧⌘R");
-        assert_eq!(Shortcut::command('k').symbols(), "⌘K");
-        assert_eq!(Shortcut::cancel_action().symbols(), "⎋");
-        assert_eq!(
-            Shortcut::new(Key::LeftArrow, Modifiers::default()).symbols(),
-            "←"
-        );
     }
 }

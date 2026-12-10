@@ -133,7 +133,10 @@ impl RunReport<'_> {
                 .kind(ButtonKind::Destructive)
                 .icon(Icon::X)
                 .trailing(KeyHint::shortcut(Shortcut::cancel_action()))
-                .help("Stop the run and shut its driver down (⌘.)")
+                .help(format!(
+                    "Stop the run and shut its driver down ({})",
+                    Shortcut::command('.').label()
+                ))
                 .on_click(cx.listener(|view: &mut V, _, _, cx| view.cancel_session(cx)))
         });
         div()

@@ -289,7 +289,10 @@ impl ProjectWindow {
                 author_button("author", !can_start, &action, cx, |this, cx| {
                     this.start_authoring(cx);
                 })
-                .help("Plan the journey, then walk it on the device (⌘↩)")
+                .help(format!(
+                    "Plan the journey, then walk it on the device ({})",
+                    command_return().label()
+                ))
                 .into_any_element()
             })
         });
@@ -505,9 +508,9 @@ fn with_slots(
                 let now = now(&c, cx);
                 let disabled = now.as_ref().is_none_or(|n| n.is_busy || !n.can_approve);
                 let help = if now.as_ref().is_some_and(|n| n.can_approve) {
-                    "Walk this plan on the device (⌘↩)"
+                    "Walk this plan on the device"
                 } else {
-                    "Answer the questions first (⌘↩)"
+                    "Answer the questions first"
                 };
                 primary(
                     "approve-plan",
@@ -524,7 +527,7 @@ fn with_slots(
                         }
                     },
                 )
-                .help(help)
+                .help(format!("{help} ({})", command_return().label()))
                 .into_any_element()
             }),
         Mode::Question => composer
@@ -563,7 +566,10 @@ fn with_slots(
                         this.author_reply(AuthoringReply::ApproveRecording, cx);
                     },
                 )
-                .help("Write the flow from this walk (⌘↩)")
+                .help(format!(
+                    "Write the flow from this walk ({})",
+                    command_return().label()
+                ))
                 .into_any_element()
             }),
         Mode::Save => composer
@@ -584,7 +590,10 @@ fn with_slots(
                 primary("save", "Save", Icon::Download, busy, &c, cx, |this, cx| {
                     this.author_reply(AuthoringReply::Save, cx);
                 })
-                .help("Add the flow to the project (⌘↩)")
+                .help(format!(
+                    "Add the flow to the project ({})",
+                    command_return().label()
+                ))
                 .into_any_element()
             }),
         Mode::Ended => composer
@@ -606,13 +615,19 @@ fn with_slots(
             .accessory(move |_, cx| {
                 let now = now(&a, cx);
                 match now.and_then(|n| n.walk.filter(|_| n.exploring)) {
-                    Some(progress) => text(format!("{progress} · ⌘. to stop")),
-                    None => text("⌘. to stop"),
+                    Some(progress) => text(format!(
+                        "{progress} · {} to stop",
+                        Shortcut::command('.').label()
+                    )),
+                    None => text(format!("{} to stop", Shortcut::command('.').label())),
                 }
             })
             .action(move |_, _| {
                 StopButton::new("stop-authoring")
-                    .help("Stop the session; nothing is saved (⌘.)")
+                    .help(format!(
+                        "Stop the session; nothing is saved ({})",
+                        Shortcut::command('.').label()
+                    ))
                     .on_click(on_window(
                         &b,
                         super::super::window::ProjectWindow::cancel_authoring,

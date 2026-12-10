@@ -12,8 +12,8 @@ use gpui::{AnyElement, Context, Div, ElementId, FontWeight, SharedString, Window
 use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, HairlineDivider, InspectorRow, InspectorSection, Page,
-    PageHeader, SelectableText, SelectorGradeBadge, Space, StatusBadge, StatusTone, TabPicker,
-    TextStyle, Theme, TypeStyled, help, panel_end, panel_surface, selectable_code_chip,
+    PageHeader, PlatformText, SelectableText, SelectorGradeBadge, Space, StatusBadge, StatusTone,
+    TabPicker, TextStyle, Theme, TypeStyled, help, panel_end, panel_surface, selectable_code_chip,
 };
 use crampet_execution::RecordedResult;
 use crampet_flows::Grade;
@@ -119,7 +119,7 @@ impl ProjectWindow {
             ".crampet/flows · read fresh from disk on every visit",
         )
         .action(
-            Button::new("reveal-flows", "Reveal in Finder")
+            Button::new("reveal-flows", PlatformText::CURRENT.reveal_in_file_manager)
                 .kind(ButtonKind::Secondary)
                 .icon(Icon::Folder)
                 .on_click(move |_, _, cx| cx.reveal_path(&folder)),
