@@ -2,13 +2,14 @@ use std::collections::BTreeMap;
 
 use crampet_primitives::CrampetError;
 
+use crate::env_names::EnvNames;
 use crate::{EnvironmentFile, Source};
 
 /// An environment's `${vars.NAME}` values as Engine resolves them (D40): the env var `NAME`
 /// first, then the environment's `.crampet/env/<name>.env`; `--var` overrides both. Only names the
 /// environment declares under `vars:` are read, so a flow can't read any other env var (a CI token
-/// would end up in logs: variables aren't redacted). Names match case-sensitively on every OS, as
-/// in Swift.
+/// would end up in logs: variables aren't redacted). An env var's name matches as the OS matches it
+/// (D78): ignoring case on Windows.
 #[derive(Clone, Debug)]
 pub struct ProjectVariables {
     pub file: EnvironmentFile,
@@ -23,16 +24,25 @@ impl ProjectVariables {
         file: EnvironmentFile,
         environment: impl IntoIterator<Item = (K, V)>,
     ) -> Self {
-        let environment = environment
+        Self::matching(EnvNames::HOST, file, environment)
+    }
+
+    pub(crate) fn matching<K: AsRef<str>, V: AsRef<str>>(
+        env_names: EnvNames,
+        file: EnvironmentFile,
+        environment: impl IntoIterator<Item = (K, V)>,
+    ) -> Self {
+        let set: BTreeMap<String, String> = environment
             .into_iter()
-            .filter(|(key, value)| {
-                file.declaration
-                    .vars
-                    .iter()
-                    .any(|name| name == key.as_ref())
-                    && !value.as_ref().is_empty()
-            })
+            .filter(|(_, value)| !value.as_ref().is_empty())
             .map(|(key, value)| (key.as_ref().to_owned(), value.as_ref().to_owned()))
+            .collect();
+        // Under the declared name, which is what the file and a flow call it.
+        let environment = file
+            .declaration
+            .vars
+            .iter()
+            .filter_map(|name| Some((name.clone(), env_names.get(&set, name)?.clone())))
             .collect();
         Self { file, environment }
     }

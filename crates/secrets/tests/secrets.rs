@@ -507,3 +507,32 @@ fn file_with(text: &str) -> EnvironmentFile {
     fs::write(&file.path, text).unwrap();
     file
 }
+
+/// D78: the OS's own rule for env var names.
+#[cfg(windows)]
+#[tokio::test]
+async fn windows_matches_env_vars_ignoring_case() {
+    let secrets = ProjectSecrets::reading(None, [("Secret_Pin", "1234")]);
+    assert_eq!(secrets.secret("PIN").await.unwrap(), "1234");
+    assert_eq!(secrets.secret("pin").await.unwrap(), "1234");
+
+    let file = file_with("");
+    let variables = ProjectVariables::new(file, [("Api_Host", "staging.example.com")]);
+    assert_eq!(
+        variables.values().unwrap()["API_HOST"],
+        "staging.example.com"
+    );
+}
+
+/// D78: the OS's own rule for env var names.
+#[cfg(not(windows))]
+#[tokio::test]
+async fn env_vars_match_exactly_off_windows() {
+    let secrets = ProjectSecrets::reading(None, [("Secret_Pin", "1234"), ("SECRET_Pin", "5678")]);
+    assert_eq!(secrets.secret("Pin").await.unwrap(), "5678");
+    assert!(secrets.secret("PIN").await.is_err());
+
+    let file = file_with("");
+    let variables = ProjectVariables::new(file, [("Api_Host", "staging.example.com")]);
+    assert!(variables.values().unwrap().is_empty());
+}

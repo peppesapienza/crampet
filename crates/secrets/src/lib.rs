@@ -6,6 +6,7 @@
 //! Ported from `packages/core/Sources/Secrets` (#296).
 
 mod contents;
+mod env_names;
 mod env_secret_provider;
 mod environment_file;
 mod project_secrets;

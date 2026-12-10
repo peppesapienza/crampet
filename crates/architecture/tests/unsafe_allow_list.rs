@@ -13,7 +13,10 @@ fn only_the_ffi_modules_allow_unsafe_code() {
     assert!(found.is_empty(), "{}", found.join("\n"));
     for module in UNSAFE_ALLOWED {
         let source = fs::read_to_string(crates.join(module)).expect("a listed module exists");
-        assert!(lowers_unsafe_code(&source), "{module} no longer needs listing");
+        assert!(
+            lowers_unsafe_code(&source),
+            "{module} no longer needs listing"
+        );
     }
 }
 

@@ -6,20 +6,22 @@ use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Secret};
 use crampet_projects::{SecretProvider, VariableName};
 
-use crate::environment_file::{SECRET_PREFIX, dropping_secret_prefix};
+use crate::env_names::EnvNames;
+use crate::environment_file::SECRET_PREFIX;
 
 /// Secrets from the process environment: `SECRET_<NAME>` holds `${secrets.NAME}`, as a pipeline
 /// passes them or a local run overrides the environment's file (D39, D40). The prefix is the
 /// allow-list: no other env var is read as a secret. An empty variable counts as unset, since CI
 /// systems expand a secret they don't have to "".
 ///
-/// Names match as Swift does, case-sensitively, on every OS: on Windows, where env vars aren't,
-/// `secret_pin` is no `SECRET_PIN`.
+/// Names, the prefix included, match as the OS matches env vars (D78): on Windows `secret_pin`
+/// is `SECRET_PIN`.
 #[derive(Clone, Default)]
 pub struct EnvSecretProvider {
     /// The values by secret name: only the environment's `SECRET_*` variables, so nothing else
     /// from the environment is kept.
     values: BTreeMap<String, Secret<String>>,
+    pub(crate) env_names: EnvNames,
 }
 
 impl EnvSecretProvider {
@@ -29,21 +31,24 @@ impl EnvSecretProvider {
     pub fn new<K: AsRef<str>, V: AsRef<str>>(
         environment: impl IntoIterator<Item = (K, V)>,
     ) -> Self {
+        Self::matching(EnvNames::HOST, environment)
+    }
+
+    pub(crate) fn matching<K: AsRef<str>, V: AsRef<str>>(
+        env_names: EnvNames,
+        environment: impl IntoIterator<Item = (K, V)>,
+    ) -> Self {
         let values = environment
             .into_iter()
-            .filter(|(key, value)| {
-                key.as_ref().starts_with(SECRET_PREFIX) && !value.as_ref().is_empty()
+            .filter(|(_, value)| !value.as_ref().is_empty())
+            .filter_map(|(key, value)| {
+                let name = env_names.strip_prefix(key.as_ref(), SECRET_PREFIX)?;
+                // `SECRET_` alone, or `SECRET_1PIN`, is no `${secrets.NAME}`.
+                name.is_variable_name()
+                    .then(|| (name.to_owned(), Secret::new(value.as_ref().to_owned())))
             })
-            .map(|(key, value)| {
-                (
-                    dropping_secret_prefix(key.as_ref()).to_owned(),
-                    Secret::new(value.as_ref().to_owned()),
-                )
-            })
-            // `SECRET_` alone, or `SECRET_1PIN`, is no `${secrets.NAME}`.
-            .filter(|(name, _)| name.is_variable_name())
             .collect();
-        Self { values }
+        Self { values, env_names }
     }
 
     /// This process's secrets.
@@ -62,7 +67,9 @@ impl EnvSecretProvider {
     }
 
     pub(crate) fn value(&self, name: &str) -> Option<&str> {
-        self.values.get(name).map(|value| value.expose().as_str())
+        self.env_names
+            .get(&self.values, name)
+            .map(|value| value.expose().as_str())
     }
 }
 

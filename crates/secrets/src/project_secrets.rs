@@ -57,7 +57,22 @@ impl ProjectSecrets {
             .collect();
         for source in Source::ALL {
             for name in self.names(source)? {
-                sources.entry(name).or_default().push(source);
+                // An env var may spell a declared secret's name in another case (Windows): it's
+                // that secret, not a second one.
+                let declared: Vec<String> = sources
+                    .keys()
+                    .filter(|known| {
+                        source == Source::Environment
+                            && self.environment.env_names.same(known, &name)
+                    })
+                    .cloned()
+                    .collect();
+                if declared.is_empty() {
+                    sources.entry(name).or_default().push(source);
+                }
+                for known in declared {
+                    sources.entry(known).or_default().push(source);
+                }
             }
         }
         Ok(sources)
