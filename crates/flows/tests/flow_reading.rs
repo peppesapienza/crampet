@@ -322,6 +322,27 @@ fn refuses() {
     }
 }
 
+/// D79: patterns with lookaround or a backreference, as Swift's `Regex` writes them, read.
+#[test]
+fn reads_lookaround_and_backreferences_in_a_pattern() {
+    for pattern in [
+        r"(?=.*\d)\w+",
+        r"(?!Error).*",
+        r"(?<=\$)\d+",
+        r"(?<!un)read",
+        r"(\w+) \1",
+        r"(?<word>\w+) \k<word>",
+    ] {
+        let yaml = pattern.replace('\\', "\\\\");
+        let flow = Flow::parse(
+            &with_selector(&format!("{{ text: {{ matches: \"{yaml}\" }} }}")),
+            None,
+        );
+        assert!(flow.is_ok(), "{pattern}: {flow:?}");
+        assert!(TextMatch::matching(pattern).is_ok(), "{pattern}");
+    }
+}
+
 #[test]
 fn names_the_source_file() {
     let error = Flow::parse(&with_extra("nope: 1"), Some("auth/login.flow.yaml")).unwrap_err();

@@ -11,7 +11,7 @@ use crampet_device::{ElementNode, ElementRef, Snapshot};
 use crampet_flows::{ElementSelector, Relation, Target, TextMatch, Variable};
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
-use regex::Regex;
+use fancy_regex::Regex;
 
 pub use nearest::{Candidate, Likeness, LikenessKey, LikenessKind};
 pub(crate) use text::normalised_for_matching;
@@ -151,7 +151,14 @@ impl SelectorMatcher {
                         format!("`{pattern}` isn't a valid regular expression"),
                     ));
                 };
-                Ok(regex.is_match(&string))
+                // Backtracking has a limit. Giving up isn't "no match", which would pass an
+                // `assertNotVisible`.
+                regex.is_match(&string).map_err(|error| {
+                    CrampetError::new(
+                        Code::FlowInvalid,
+                        format!("Couldn't match the regular expression `{pattern}`: {error}"),
+                    )
+                })
             }
         }
     }

@@ -61,7 +61,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | YAML, strict read + canonical write | Yams (`YAML`) | **`saphyr-parser`** (confirmed by spike #270, [07-yaml](../spikes/07-yaml.md)): its events, our own composer and strict reader, and our own canonical writer (as in Swift, which doesn't use Yams' emitter) |
   | SQLite | GRDB | `rusqlite` (bundled SQLite); `crampet-parity`, dev tooling, reads the index for the soak comparison on macOS only, without `bundled` (the system SQLite), so it builds for Windows (#291) |
   | JSON | `Codable` | `serde`, `serde_json` |
-  | Regular expressions (`matches` text matches, checked when a flow is read) | Swift `Regex` | `regex` (pure Rust; no lookaround or backreferences, which Swift's `Regex` reads: #275) |
+  | Regular expressions (`matches` text matches, checked when a flow is read) | Swift `Regex` | **`fancy-regex`** 0.21 (D79, #312), in Flows and Execution: pure Rust, on the `regex` engine, plus the lookaround and backreferences that Swift's `Regex` reads. It reads lookbehind too, which Swift 6.4's `Regex` refuses. `regex` stays in `crampet-parity` |
   | UUIDs (`RunID`, `SessionID`) | Foundation `UUID` | `uuid` (`v4`), printed upper-case and hyphenated as Foundation does |
   | Random bytes (a tool session's bearer token) | `SystemRandomNumberGenerator` | `getrandom` 0.4 (#300): the system's generator, as Swift's, for the token's 32 bytes; `rand` would add a PRNG nothing needs |
   | SHA-256 (the driver cache key, an app's fingerprint, checkout names) | CryptoKit `SHA256` | `sha2` 0.11 (#297): the same digests, so the Rust and Swift builds share the driver cache and DerivedData |

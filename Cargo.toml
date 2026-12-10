@@ -40,6 +40,8 @@ crampet-projects = { path = "crates/projects" }
 crampet-secrets = { path = "crates/secrets" }
 crampet-yaml = { path = "crates/yaml" }
 directories = "6.0.0"
+# Flows' `matches` patterns: Swift's `Regex` reads lookaround and backreferences, `regex` doesn't (D79).
+fancy-regex = "0.21.0"
 fs4 = "1.1.1"
 getrandom = "0.4.3"
 # Zed's monorepo at one revision (D76, ADR-0018): crates.io's gpui lags Zed by a year. A bump is its own

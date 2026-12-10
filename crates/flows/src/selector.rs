@@ -133,9 +133,8 @@ pub enum TextMatch {
 impl TextMatch {
     /// `FLOW_INVALID` when `pattern` isn't a valid regular expression.
     pub fn matching(pattern: &str) -> Result<Self, CrampetError> {
-        // Swift's `Regex` and the `regex` crate read the same common syntax; see the report on
-        // #275 for where they differ (lookaround, backreferences).
-        match regex::Regex::new(pattern) {
+        // `fancy-regex` for the lookaround and backreferences Swift's `Regex` reads (D79).
+        match fancy_regex::Regex::new(pattern) {
             Ok(_) => Ok(Self::Matches(pattern.to_owned())),
             Err(error) => Err(flow_invalid(format!(
                 "`{pattern}` isn't a valid regular expression: {error}"

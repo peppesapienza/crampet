@@ -125,6 +125,49 @@ fn normalises_both_sides_but_stays_case_sensitive() {
     assert_eq!(found(&label("sign in"), &screen), Match::None);
 }
 
+/// D79: what Swift's `Regex` reads beyond the `regex` crate; the answers are Swift 6.4's
+/// `wholeMatch`. Lookbehind isn't Swift's: `fancy-regex` reads it as well.
+#[test]
+fn matches_takes_lookaround_and_backreferences() {
+    for (pattern, text, matches) in [
+        (r"(?=.*\d)[a-z\d]+", "abc1", true),
+        (r"(?=.*\d)[a-z\d]+", "abc", false),
+        (r"(?!Error).*", "All good", true),
+        (r"(?!Error).*", "Error: no", false),
+        (r"Total: \$(?<=\$)\d+", "Total: $42", true),
+        (r".*(?<!un)read", "3 read", true),
+        (r".*(?<!un)read", "3 unread", false),
+        (r"(\w+) \1", "bye bye", true),
+        (r"(\w+) \1", "bye now", false),
+        (r"(?<word>\w+) \k<word>", "ha ha", true),
+        (r"(?>a+)b", "aaab", true),
+    ] {
+        let screen = screen(vec![N::new(Role::StaticText).text(text)]);
+        let selector = selector(SelectorKeys {
+            text: Some(TextMatch::matching(pattern).unwrap()),
+            ..keys()
+        });
+        assert_eq!(
+            r#ref(&selector, &screen).is_some(),
+            matches,
+            "{pattern} on {text:?}"
+        );
+    }
+}
+
+/// A pattern that backtracks without end fails the step: reading it as "no match" would pass an
+/// `assertNotVisible`.
+#[test]
+fn a_pattern_that_backtracks_too_far_is_an_error() {
+    let screen = screen(vec![N::new(Role::StaticText).text(&"a".repeat(64))]);
+    let selector = selector(SelectorKeys {
+        text: Some(TextMatch::matching(r"(a+)+\1b").unwrap()),
+        ..keys()
+    });
+    let error = matcher().matching(&selector, &screen).unwrap_err();
+    assert_eq!(error.code, Code::FlowInvalid);
+}
+
 #[test]
 fn contains_and_matches_are_opt_in() {
     let screen = screen(vec![
