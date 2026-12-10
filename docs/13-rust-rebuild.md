@@ -228,10 +228,9 @@ domain crates assumes iOS.
 
 ## 10. Open questions
 
-R-O1 is decided (D74: migrate first, new features in Rust only), R-O3 and R-O4 too (D76: a Zed pin, our own design system), and R-O2, R-O5–R-O7, R-O9 and R-O12 are confirmed as written (D77), and R-O8 is D81. The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
+R-O1 is decided (D74: migrate first, new features in Rust only), R-O3 and R-O4 too (D76: a Zed pin, our own design system), and R-O2, R-O5–R-O7, R-O9 and R-O12 are confirmed as written (D77), R-O8 is D81 and R-O10 is D82. The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
 [11-decisions](11-decisions.md).
 
 | # | Question | Working assumption | Needed by |
 |---|---|---|---|
-| R-O10 | How the app ships on Linux and Windows | **A signed MSI on Windows; AppImage and `.deb` on Linux**; Homebrew, winget and Flathub later | M7 |
 | R-O11 | Android driver: our own Kotlin APK, or Appium's UiAutomator2 server behind an adapter first | **Our own**, as for iOS (ADR-0002), so `/v1` stays one API | M10 |
