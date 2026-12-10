@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
-use crampet_design_system::text_input::{self, TextInput, TextInputEvent, text_runs};
+use crampet_design_system::text_input::{self, CARET_BLINK, TextInput, TextInputEvent, text_runs};
 use crampet_design_system::{TextInputChrome, TextStyle};
 use gpui::{
     ClipboardItem, Entity, EntityInputHandler, Focusable, HighlightStyle, Hsla, TestAppContext,
@@ -330,4 +330,29 @@ fn runs_drop_highlights_past_the_text_or_inside_a_character() {
     assert_eq!(runs.iter().map(|run| run.len).sum::<usize>(), "éabc".len());
     assert_eq!(runs[0].color, red());
     assert!(runs[1].underline.is_some());
+}
+
+#[gpui::test]
+fn the_caret_blinks_while_focused_and_steadies_on_a_key(cx: &mut TestAppContext) {
+    let (input, _, cx) = input(cx, |input| input);
+    let caret_on = |cx: &mut VisualTestContext| cx.read(|cx| input.read(cx).is_caret_on());
+
+    cx.simulate_input("a");
+    assert!(caret_on(cx));
+    cx.executor().advance_clock(CARET_BLINK);
+    cx.run_until_parked();
+    assert!(!caret_on(cx));
+    cx.executor().advance_clock(CARET_BLINK);
+    cx.run_until_parked();
+    assert!(caret_on(cx));
+    cx.executor().advance_clock(CARET_BLINK);
+    cx.run_until_parked();
+    assert!(!caret_on(cx));
+
+    // A key shows it again, and its blink starts over.
+    cx.simulate_input("b");
+    assert!(caret_on(cx));
+    cx.executor().advance_clock(CARET_BLINK / 2);
+    cx.run_until_parked();
+    assert!(caret_on(cx));
 }

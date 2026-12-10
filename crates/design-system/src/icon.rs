@@ -12,7 +12,7 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{
     Animation, AnimationExt, App, ElementId, Hsla, Pixels, Radians, SharedString, Transformation,
-    Window, svg,
+    Window, ease_out_quint, svg,
 };
 
 use crate::{ActiveTheme, TextStyle};
@@ -261,10 +261,15 @@ impl RenderOnce for IconImage {
                 to,
                 duration,
             } => image
-                .with_animation(id, Animation::new(duration), move |image, delta| {
-                    let angle = Radians(from.0 + (to.0 - from.0) * delta);
-                    image.with_transformation(Transformation::rotate(angle))
-                })
+                // Ease out, as SwiftUI's `.snappy` settles.
+                .with_animation(
+                    id,
+                    Animation::new(duration).with_easing(ease_out_quint()),
+                    move |image, delta| {
+                        let angle = Radians(from.0 + (to.0 - from.0) * delta);
+                        image.with_transformation(Transformation::rotate(angle))
+                    },
+                )
                 .into_any_element(),
         }
     }

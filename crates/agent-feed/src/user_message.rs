@@ -2,7 +2,8 @@
 //! chips over it.
 
 use gpui::prelude::*;
-use gpui::{App, ElementId, FontWeight, SharedString, Window, div};
+use gpui::{App, ElementId, FontWeight, SharedString, Window, div, px};
+use unicode_segmentation::UnicodeSegmentation;
 
 use crampet_design_system::{
     ActiveTheme, Icon, Radius, Space, StatusDot, StatusTone, Stroke, TextStyle, TypeStyled,
@@ -78,6 +79,9 @@ impl RenderOnce for UserNote {
     }
 }
 
+/// The marker title's tracking, in points.
+const KERNING: f32 = 0.6;
+
 /// A divider between the feed's stretches, such as a session's phases.
 #[derive(Debug, IntoElement)]
 pub struct FeedMarker {
@@ -111,10 +115,21 @@ impl RenderOnce for FeedMarker {
             .whitespace_nowrap()
             .text_color(theme.ink_subtle())
             .child(
+                // `.kerning(0.6)`: GPUI's text has no letter spacing, so each character is laid
+                // out on its own, 0.6 pt apart.
                 div()
+                    .flex()
+                    .flex_none()
+                    .gap(px(KERNING))
                     .text_style(TextStyle::Caption)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(self.title.to_uppercase()),
+                    .children(
+                        self.title
+                            .to_uppercase()
+                            .graphemes(true)
+                            .map(|character| SharedString::from(character.to_owned()))
+                            .collect::<Vec<_>>(),
+                    ),
             )
             .children(
                 self.detail

@@ -28,14 +28,15 @@ mod layout;
 
 use std::ops::{Range, RangeInclusive};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId, ElementInputHandler,
     Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId,
-    HighlightStyle, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PaintQuad, Pixels, Point, Role, SharedString, Style, TextRun, UTF16Selection,
-    UnderlineStyle, Window, actions, div, fill, point, px, relative, size,
+    HighlightStyle, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, PaintQuad, Pixels, Point, Role, SharedString, Style, Task, TextRun,
+    UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, px, relative, rgb, size,
 };
 
 pub use buffer::{BULLET, TextBuffer};
@@ -44,7 +45,7 @@ pub use layout::InputLayout;
 use crate::styles::button::DISABLED_OPACITY;
 use crate::styles::text_field::{FIELD_HEIGHT, focus_outline};
 use crate::tokens::{Radius, Space, TextStyle, TypeStyled};
-use crate::{ActiveTheme, Theme};
+use crate::{ActiveTheme, Appearance, Theme};
 
 actions!(
     text_input,
@@ -165,6 +166,14 @@ pub struct TextInput {
     /// How far the text is scrolled: down in several lines, right in one.
     scroll: Point<Pixels>,
     is_selecting: bool,
+    blink: Blink,
+}
+
+/// The caret's blink: whether it's in its on half, and the task that flips it while focused.
+#[derive(Default)]
+struct Blink {
+    on: bool,
+    task: Option<Task<()>>,
 }
 
 impl std::fmt::Debug for TextInput {
@@ -197,6 +206,10 @@ impl TextInput {
             last: None,
             scroll: Point::default(),
             is_selecting: false,
+            blink: Blink {
+                on: true,
+                task: None,
+            },
         }
     }
 
@@ -321,6 +334,30 @@ impl TextInput {
         cx.notify();
     }
 
+    /// Whether the caret is drawn now: it blinks while the input is focused, and shows steadily
+    /// for a moment after each key, as macOS's does.
+    pub fn is_caret_on(&self) -> bool {
+        self.blink.on
+    }
+
+    /// Shows the caret and starts its blink again: after a key, a click or focus.
+    fn restart_blink(&mut self, cx: &mut Context<Self>) {
+        self.blink.on = true;
+        // Replacing the task drops the old one, which cancels it.
+        self.blink.task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(CARET_BLINK).await;
+                let flipped = this.update(cx, |input, cx| {
+                    input.blink.on = !input.blink.on;
+                    cx.notify();
+                });
+                if flipped.is_err() {
+                    break;
+                }
+            }
+        }));
+    }
+
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.focus_handle, cx);
     }
@@ -340,6 +377,7 @@ impl TextInput {
         edit(&mut self.buffer);
         let changed = before != self.buffer.text().len() || text != self.buffer.text();
         window.notify_text_input_changed(&self.focus_handle);
+        self.restart_blink(cx);
         if changed {
             self.rehighlight(cx.theme());
             cx.emit(TextInputEvent::Changed);
@@ -356,6 +394,7 @@ impl TextInput {
     ) {
         change(&mut self.buffer);
         window.notify_text_selection_changed(&self.focus_handle);
+        self.restart_blink(cx);
         cx.notify();
     }
 
@@ -568,6 +607,8 @@ impl TextInput {
 }
 
 const CARET_WIDTH: Pixels = px(1.5);
+/// Each half of the caret's blink: macOS's insertion point blinks about twice a second.
+pub const CARET_BLINK: Duration = Duration::from_millis(500);
 
 impl Focusable for TextInput {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -582,6 +623,15 @@ impl Render for TextInput {
             self.rehighlight(theme);
         }
         let focused = self.enabled && self.focus_handle.is_focused(window);
+        // Blinks only while focused, so an idle window doesn't redraw twice a second.
+        match (focused, self.blink.task.is_some()) {
+            (true, false) => self.restart_blink(cx),
+            (false, true) => {
+                self.blink.task = None;
+                self.blink.on = true;
+            }
+            _ => {}
+        }
         let text = div().w_full();
         let text = if self.code {
             text.code_style(self.style)
@@ -781,6 +831,15 @@ struct Prepaint {
     caret: Option<PaintQuad>,
 }
 
+/// The macOS prompt colour in a focused field, measured from Swift's previews in a key window:
+/// a neutral grey between `inkSubtle` and `inkMuted`, not a Crampet token.
+pub fn placeholder_color(theme: Theme) -> Hsla {
+    match theme.appearance {
+        Appearance::Light => rgb(0x92_92_92).into(),
+        Appearance::Dark => rgb(0xA5_A5_A6).into(),
+    }
+}
+
 /// The input's text and its runs: the placeholder when it's empty, the caller's highlights, and
 /// the IME's marked range underlined. A secret is its bullets, unhighlighted.
 fn shaped_runs(input: &TextInput, window: &Window, theme: Theme) -> (SharedString, Vec<TextRun>) {
@@ -797,7 +856,7 @@ fn shaped_runs(input: &TextInput, window: &Window, theme: Theme) -> (SharedStrin
         let text = input.placeholder.clone();
         let run = TextRun {
             len: text.len(),
-            color: theme.ink_subtle(),
+            color: placeholder_color(theme),
             ..base
         };
         return (text, vec![run]);
@@ -984,7 +1043,8 @@ impl Element for TextElement {
                 .map(|rect| fill(rect, theme.glacier().opacity(0.25)))
                 .collect()
         };
-        let caret = (selected_is_caret(&self.input, cx) && enabled).then(|| {
+        let caret_on = self.input.read(cx).blink.on;
+        let caret = (selected_is_caret(&self.input, cx) && enabled && caret_on).then(|| {
             fill(
                 Bounds::new(origin + caret_at, size(CARET_WIDTH, line_height)),
                 theme.glacier(),

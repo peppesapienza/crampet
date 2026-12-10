@@ -1,7 +1,9 @@
 //! `Trace.swift`: the lines of an agent's steps under its message (shadcn's Trace).
 
+use std::time::Duration;
+
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ElementId, FontWeight, Hsla, SharedString, Window, div, px};
+use gpui::{AnyElement, App, ElementId, FontWeight, Hsla, Radians, SharedString, Window, div, px};
 
 use crampet_design_system::{
     ActiveTheme, ColorToken, Icon, QUARTER_TURN, Radius, Space, Stroke, TextStyle, Theme,
@@ -176,10 +178,13 @@ impl RenderOnce for TraceLine {
         let theme = cx.theme();
         let tint = self.tint.map(|tint| theme.color(tint));
         let title = div()
-            .truncate()
-            .text_color(self.status.title_color(&theme))
+            .min_w_0()
             .when(self.medium, |title| title.font_weight(FontWeight::MEDIUM))
-            .child(self.title);
+            .child(
+                Shimmer::new(self.id, self.title, self.status.title_color(&theme))
+                    .active(self.status == TraceStatus::Running)
+                    .reduce_motion(self.reduce_motion),
+            );
         div()
             .flex()
             .items_center()
@@ -205,11 +210,7 @@ impl RenderOnce for TraceLine {
                                     .color(self.status.icon_color(tint, &theme)),
                             ),
                     )
-                    .child(
-                        Shimmer::new(self.id, title)
-                            .active(self.status == TraceStatus::Running)
-                            .reduce_motion(self.reduce_motion),
-                    )
+                    .child(title)
                     .children(self.detail.map(|detail| {
                         div()
                             .flex_none()
@@ -221,6 +222,9 @@ impl RenderOnce for TraceLine {
             )
     }
 }
+
+/// How long the chevron takes to turn, as `.snappy(duration: 0.2)`.
+const CHEVRON_TURN: Duration = Duration::from_millis(200);
 
 /// Whether a disclosure shows its content: the person's choice once they made one, else open
 /// while it runs.
@@ -280,6 +284,7 @@ impl RenderOnce for TraceDisclosure {
         let theme = cx.theme();
         let choice =
             window.use_keyed_state(self.id.clone(), cx, |_, _| DisclosureChoice::default());
+        let chose = choice.read(cx).0.is_some();
         let expanded = is_expanded(choice.read(cx).0, self.is_running);
         let toggle = choice.clone();
         div()
@@ -311,10 +316,21 @@ impl RenderOnce for TraceDisclosure {
                             .image()
                             .size(Icon::size_for(TextStyle::Caption2))
                             .color(theme.ink_subtle());
-                        if expanded {
-                            chevron.rotate(QUARTER_TURN)
+                        let (from, to) = if expanded {
+                            (Radians(0.), QUARTER_TURN)
                         } else {
-                            chevron
+                            (QUARTER_TURN, Radians(0.))
+                        };
+                        if chose {
+                            // Turned as the person opens or closes it, over Swift's 0.2 s.
+                            chevron.rotate_animated(
+                                ("chevron", usize::from(expanded)),
+                                from,
+                                to,
+                                CHEVRON_TURN,
+                            )
+                        } else {
+                            chevron.rotate(to)
                         }
                     }),
             )
