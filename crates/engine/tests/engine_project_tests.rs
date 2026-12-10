@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use crampet_engine::{Engine, EngineConfiguration};
 use crampet_flows::FlowSummary;
-use crampet_persistence::{IndexStore, SqliteProjectRepository};
+use crampet_persistence::{IndexStore, ProjectFolder, SqliteProjectRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{FlowId, ProjectId};
 use crampet_projects::config::{Container, IosTarget, Targets};
@@ -72,8 +72,9 @@ async fn opening_reads_the_config_from_the_nearest_crampet_folder() {
     let from_below = engine.open_project(&sources).await.unwrap();
 
     assert_eq!(from_root.id(), &ProjectId::new(PROJECT_ID));
-    // As Foundation's `resolvingSymlinksInPath`, which keeps `/var` rather than `/private/var`.
-    assert_eq!(from_root.root, root);
+    // As Foundation's `resolvingSymlinksInPath`, which keeps `/var` rather than `/private/var`;
+    // on Windows it expands TEMP's 8.3 spelling (`RUNNER~1` on CI), so build it as the code does.
+    assert_eq!(from_root.root, ProjectFolder::new(&root).root);
     assert_eq!(
         from_root
             .config
@@ -191,7 +192,7 @@ async fn recent_projects_are_the_opened_ones_that_are_still_there() {
     );
     assert_eq!(
         recent.first().map(|p| p.root.clone()),
-        Some(roots[1].clone())
+        Some(ProjectFolder::new(&roots[1]).root)
     );
 }
 

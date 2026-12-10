@@ -17,6 +17,22 @@ fn folder() -> SessionFiles {
     SessionFiles::new("/tmp/sessions/S1")
 }
 
+/// A file the session keeps as evidence, as the report spells it: joined to the session's
+/// `artifacts` with the host's separator (`\` on Windows), the evidence's own `/` kept.
+fn evidence(relative: &str) -> String {
+    folder().artifacts().join(relative).display().to_string()
+}
+
+/// An evidence folder: as `evidence`, then the `/` that marks a folder.
+fn evidence_folder(relative: &str) -> String {
+    format!("{}/", evidence(relative))
+}
+
+/// The session's folder as the report ends it, with the host's separator.
+fn session() -> String {
+    format!("/tmp/sessions/S1{}", std::path::MAIN_SEPARATOR)
+}
+
 fn id(raw: &str) -> FlowId {
     FlowId::new(raw)
 }
@@ -190,7 +206,10 @@ fn one_testcase_per_flow_with_the_counts() {
     assert!(xml.contains(r#"<skipped message="it runs only in `qa`"/>"#));
     assert!(xml.contains(r#"<property name="device" value="iPhone 17"/>"#));
     assert!(xml.contains(r#"<property name="os" value="iOS 27.0"/>"#));
-    assert!(xml.contains(r#"<property name="session" value="/tmp/sessions/S1/"/>"#));
+    assert!(xml.contains(&format!(
+        r#"<property name="session" value="{}"/>"#,
+        session()
+    )));
 }
 
 #[test]
@@ -200,14 +219,15 @@ fn a_failure_carries_the_step_the_code_and_the_evidence() {
     let xml = xml(events, &["a"], vec![]);
 
     assert!(
-        xml.contains(concat!(
+        xml.contains(&format!(
+            "{}{}{}{}{}  {}\n  {}</failure>",
             r#"<failure message="at s2: Nothing matches home.greeting" type="TARGET_NOT_FOUND">"#,
             "s2: Home greets the user\n",
             "TARGET_NOT_FOUND: Nothing matches home.greeting\n",
             "hint: Check the screen\n",
             "evidence:\n",
-            "  /tmp/sessions/S1/artifacts/a/divergence.png\n",
-            "  /tmp/sessions/S1/artifacts/a/</failure>"
+            evidence("a/divergence.png"),
+            evidence_folder("a"),
         )),
         "{xml}"
     );

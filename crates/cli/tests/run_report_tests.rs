@@ -15,6 +15,22 @@ fn folder() -> SessionFiles {
     SessionFiles::new("/tmp/sessions/S1")
 }
 
+/// A file the session keeps as evidence, as the report spells it: joined to the session's
+/// `artifacts` with the host's separator (`\` on Windows), the evidence's own `/` kept.
+fn evidence(relative: &str) -> String {
+    folder().artifacts().join(relative).display().to_string()
+}
+
+/// An evidence folder: as `evidence`, then the `/` that marks a folder.
+fn evidence_folder(relative: &str) -> String {
+    format!("{}/", evidence(relative))
+}
+
+/// The session's folder as the report ends it, with the host's separator.
+fn session() -> String {
+    format!("/tmp/sessions/S1{}", std::path::MAIN_SEPARATOR)
+}
+
 /// Foundation's reference date, 2001-01-01, plus `seconds`.
 fn reference(seconds: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(978_307_200 + seconds)
@@ -367,16 +383,22 @@ fn the_summary_names_the_divergence_evidence() {
         summary.contains("  TARGET_NOT_FOUND: Nothing matches home.greeting"),
         "{summary}"
     );
-    assert!(summary.contains("  evidence  /tmp/sessions/S1/artifacts/a/divergence.png\n"));
     assert!(
-        summary.contains("            /tmp/sessions/S1/artifacts/a/\n"),
+        summary.contains(&format!("  evidence  {}\n", evidence("a/divergence.png"))),
+        "{summary}"
+    );
+    assert!(
+        summary.contains(&format!("            {}\n", evidence_folder("a"))),
         "{summary}"
     );
     assert!(
         !summary.contains("001-s1"),
         "every step's snapshot is in the flow's folder"
     );
-    assert!(summary.ends_with("Session: /tmp/sessions/S1/"), "{summary}");
+    assert!(
+        summary.ends_with(&format!("Session: {}", session())),
+        "{summary}"
+    );
 }
 
 /// `--junit` reads the same fold as the summary: the flows, with the summary's evidence.
@@ -392,10 +414,7 @@ fn the_junit_report_is_the_summarys() {
         xml.contains(r#"<testcase name="a" classname="crampet" time="12.000">"#),
         "{xml}"
     );
-    assert!(
-        xml.contains("/tmp/sessions/S1/artifacts/a/divergence.png"),
-        "{xml}"
-    );
+    assert!(xml.contains(&evidence("a/divergence.png")), "{xml}");
     assert!(
         xml.contains(r#"<skipped message="not run: the run was cancelled"/>"#),
         "{xml}"
