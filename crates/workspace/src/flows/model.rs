@@ -190,8 +190,10 @@ impl FlowsModel {
     /// dropping the one before.
     pub fn begin_check_after_editing(&mut self, id: &FlowId) -> Step<Self> {
         let id = id.clone();
+        // The timer is made when the job first runs, on the runtime that runs it: a view's thread
+        // has none.
         Step::wait(
-            tokio::time::sleep(FlowEditor::TYPING_PAUSE),
+            async { tokio::time::sleep(FlowEditor::TYPING_PAUSE).await },
             move |model: &mut Self, ()| model.begin_check(&id),
         )
     }
