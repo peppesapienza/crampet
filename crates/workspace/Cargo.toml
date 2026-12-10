@@ -19,6 +19,7 @@ crampet-primitives.workspace = true
 crampet-projects.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+unicode-normalization.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }

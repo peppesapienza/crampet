@@ -207,6 +207,23 @@ async fn filters_by_tag_and_search() {
     assert_eq!(visible(&model), [] as [&str; 0]);
 }
 
+/// D79: as `localizedStandardContains`, either side may have the accent, precomposed or not.
+#[tokio::test]
+async fn search_ignores_accents() {
+    let catalog = FakeCatalog::new();
+    catalog.replace(SIGN_IN.replace("name: Sign in", "name: Café Ångström"));
+    let mut model = loaded(catalog).await;
+    for search in ["cafe", "CAFÉ", "cafe\u{301}", "angstrom", "ångström cafe"] {
+        model.search_text = search.to_owned();
+        assert_eq!(visible(&model), ["auth.sign-in"], "{search}");
+    }
+    // An accent in the search alone doesn't stop a match.
+    model.search_text = "séttings".to_owned();
+    assert_eq!(visible(&model), ["account.settings"]);
+    model.search_text = "cafes".to_owned();
+    assert_eq!(visible(&model), [] as [&str; 0]);
+}
+
 #[tokio::test]
 async fn rows_carry_the_last_result() {
     let catalog = FakeCatalog::new();
