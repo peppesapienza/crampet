@@ -1,7 +1,9 @@
 //! `SessionReplay.swift`.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+#[cfg(debug_assertions)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use async_trait::async_trait;

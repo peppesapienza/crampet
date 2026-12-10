@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(debug_assertions)]
 use async_trait::async_trait;
 use crampet_device::DeviceId;
 use crampet_engine::session_event::PlanRecord;
