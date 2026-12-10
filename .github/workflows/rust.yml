@@ -66,12 +66,24 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - run: cargo nextest run --workspace --locked --no-tests=pass
+      # Every failure, not the first: a platform's failures come in batches (#306).
+      - run: cargo nextest run --workspace --locked --no-tests=pass --no-fail-fast
       # The Rust CLI against the Swift baseline (contracts/baseline, #291), on each OS (D73).
       # Skipped until crates/cli exists. The soak (`--e2e`) needs a simulator: local only.
       - name: Parity with the Swift baseline
-        if: hashFiles('crates/cli/Cargo.toml') != ''
+        # Also after failed tests, so one run shows both.
+        if: ${{ !cancelled() && hashFiles('crates/cli/Cargo.toml') != '' }}
         shell: bash
+        # A scratch store, as compare.sh gives the candidate: a case mustn't read or change the
+        # runner's. Cases that need a macOS host print SKIP elsewhere (Case::host_dependency).
         run: |
           cargo build --locked -p crampet-cli --bin crampet
-          cargo run --locked -p crampet-parity -- --cli target/debug/crampet
+          CRAMPET_STORE="$PWD/.build/parity/store" \
+            cargo run --locked -p crampet-parity -- --cli target/debug/crampet
+      - name: Upload the parity outputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-${{ matrix.os }}
+          path: .build/parity/compare
+          if-no-files-found: ignore
