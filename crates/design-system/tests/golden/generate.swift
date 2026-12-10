@@ -36,7 +36,8 @@ struct GoldenGeneration {
     }
     let styles: [(String, Font)] = [
       ("largeTitle", .largeTitle), ("title2", .title2), ("headline", .headline),
-      ("body", .body), ("callout", .callout), ("caption", .caption), ("caption2", .caption2),
+      ("body", .body), ("callout", .callout), ("subheadline", .subheadline), ("caption", .caption),
+      ("caption2", .caption2),
     ]
     let context = EnvironmentValues().fontResolutionContext
     var typeJSON: [String: Any] = [:]

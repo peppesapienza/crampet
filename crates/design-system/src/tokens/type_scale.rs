@@ -16,17 +16,19 @@ pub enum TextStyle {
     Headline,
     Body,
     Callout,
+    Subheadline,
     Caption,
     Caption2,
 }
 
 impl TextStyle {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::LargeTitle,
         Self::Title2,
         Self::Headline,
         Self::Body,
         Self::Callout,
+        Self::Subheadline,
         Self::Caption,
         Self::Caption2,
     ];
@@ -39,6 +41,7 @@ impl TextStyle {
             Self::Headline => "headline",
             Self::Body => "body",
             Self::Callout => "callout",
+            Self::Subheadline => "subheadline",
             Self::Caption => "caption",
             Self::Caption2 => "caption2",
         }
@@ -50,6 +53,7 @@ impl TextStyle {
             Self::Title2 => 17.,
             Self::Headline | Self::Body => 13.,
             Self::Callout => 12.,
+            Self::Subheadline => 11.,
             Self::Caption | Self::Caption2 => 10.,
         })
     }
@@ -69,6 +73,7 @@ impl TextStyle {
             Self::Title2 => 22.,
             Self::Headline | Self::Body => 16.,
             Self::Callout => 15.,
+            Self::Subheadline => 14.,
             Self::Caption | Self::Caption2 => 13.,
         })
     }
