@@ -1,6 +1,6 @@
 //! The smoke run (#320): with `CRAMPET_SMOKE=<folder>`, the app shows Welcome, then the project
-//! in `CRAMPET_SMOKE_PROJECT`, and quits. It's how CI opens the real app on each OS
-//! (`scripts/smoke-app.sh`).
+//! in `CRAMPET_SMOKE_PROJECT`, then the recorded session in `CRAMPET_SMOKE_SESSION` replayed, and
+//! quits. It's how CI opens the real app on each OS (`scripts/smoke-app.sh`).
 //!
 //! Once a window has drawn, the app writes `<folder>/<name>.ready` and waits for
 //! `<folder>/<name>.shot`, so the screenshot is taken of a window that's there.
@@ -19,11 +19,12 @@ use crate::shell::Content;
 
 const PATIENCE: Duration = Duration::from_mins(1);
 
-/// What `CRAMPET_SMOKE` and `CRAMPET_SMOKE_PROJECT` ask for.
+/// What the `CRAMPET_SMOKE` variables ask for.
 #[derive(Debug)]
 pub struct Smoke {
     folder: PathBuf,
     project: PathBuf,
+    session: PathBuf,
 }
 
 impl Smoke {
@@ -32,6 +33,7 @@ impl Smoke {
         Some(Self {
             folder: std::env::var_os("CRAMPET_SMOKE")?.into(),
             project: std::env::var_os("CRAMPET_SMOKE_PROJECT")?.into(),
+            session: std::env::var_os("CRAMPET_SMOKE_SESSION")?.into(),
         })
     }
 
@@ -82,7 +84,25 @@ impl Smoke {
             (!flows.rows().is_empty()).then_some(())
         })
         .await?;
-        self.shown("project", window, cx).await
+        self.shown("project", window, cx).await?;
+
+        let key = Key::Recorded(self.session.clone());
+        let session = self.session.clone();
+        cx.update(|cx| desktop::open_recorded(session, cx));
+        let (window, recorded) = until(cx, "the session's window opens", |cx| {
+            let window = desktop::find(&key, cx)?;
+            match window.shell.read(cx).content() {
+                Content::Recorded(recorded) => Some((window.handle, recorded.clone())),
+                _ => None,
+            }
+        })
+        .await?;
+        until(cx, "the session replays to its end", |cx| {
+            let state = &recorded.read(cx).model.run.state;
+            state.phase().is_terminal().then_some(())
+        })
+        .await?;
+        self.shown("session", window, cx).await
     }
 
     /// Waits for `window` to draw, then for its screenshot to be taken.

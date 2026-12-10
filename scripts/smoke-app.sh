@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Opens the real desktop app on a display, takes a screenshot of Welcome and of the fixture's
-# project window, and checks that the app exits 0 (#320; the app's side is crates/app/src/smoke.rs).
+# Opens the real desktop app on a display, takes a screenshot of Welcome, of the fixture's project
+# window and of a recorded session replayed, and checks that the app exits 0 (#320; the app's side
+# is crates/app/src/smoke.rs).
 #
 #   scripts/smoke-app.sh <crampet-app binary> <output folder>
 #
 # On macOS and Windows it uses the session's screen. On Linux it needs DISPLAY (with ImageMagick's
-# `import`) or WAYLAND_DISPLAY (with `grim`).
+# `import`) or WAYLAND_DISPLAY (with `grim`, or `weston-screenshooter` when SMOKE_SHOOTER=weston).
 set -euo pipefail
 
 app=$1
@@ -24,7 +25,17 @@ screenshot() {
   case "$(uname -s)" in
     Darwin) screencapture -x "$1" ;;
     Linux)
-      if [ -n "${WAYLAND_DISPLAY:-}" ]; then grim "$1"; else import -window root "$1"; fi
+      if [ "${SMOKE_SHOOTER:-}" = weston ]; then
+        # It names the file itself and writes it where it runs.
+        local taken
+        taken=$(mktemp -d)
+        (cd "$taken" && weston-screenshooter)
+        mv "$taken"/*.png "$1"
+      elif [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        grim "$1"
+      else
+        import -window root "$1"
+      fi
       ;;
     *)
       SHOT=$(native "$1") powershell -NoProfile -Command '
@@ -42,6 +53,7 @@ rm -f "$out"/*.ready "$out"/*.shot
 CRAMPET_STORE=$(native "$store") \
   CRAMPET_SMOKE=$(native "$out") \
   CRAMPET_SMOKE_PROJECT=$(native "$root/fixtures/sample-ios-app") \
+  CRAMPET_SMOKE_SESSION=$(native "$root/packages/ui/Fixtures/sessions/fixture-flows") \
   "$app" >"$out/app.log" 2>&1 &
 pid=$!
 
@@ -53,7 +65,7 @@ finish() {
 }
 trap finish EXIT
 
-for window in welcome project; do
+for window in welcome project session; do
   waited=0
   until [ -e "$out/$window.ready" ]; do
     if ! kill -0 "$pid" 2>/dev/null; then
@@ -85,4 +97,4 @@ if [ "$status" -ne 0 ]; then
   echo "error: the app exited with status $status" >&2
   exit 1
 fi
-echo "the app showed both windows and exited 0"
+echo "the app showed its three windows and exited 0"

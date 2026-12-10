@@ -83,7 +83,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers xvfb xauth \
-            imagemagick sway grim
+            imagemagick sway grim weston
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
@@ -94,8 +94,8 @@ jobs:
       - name: Build the app
         if: ${{ !cancelled() }}
         run: cargo build --locked -p crampet-app --bin crampet-app
-      # The app opened for real: Welcome and the fixture's project window, drawn and screenshotted
-      # (#320). Linux draws with lavapipe, Windows with its software adapter (WARP).
+      # The app opened for real: Welcome, the fixture's project window and a recorded session
+      # replayed, each drawn and screenshotted (#320, #321). Linux draws with lavapipe, Windows with its software adapter (WARP).
       - name: Make the screen large enough
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh
@@ -129,6 +129,23 @@ jobs:
           done
           WAYLAND_DISPLAY=$(basename "$socket") \
             scripts/smoke-app.sh target/debug/crampet-app "$RUNNER_TEMP/smoke/wayland"
+      # Weston draws no title bars for its clients, as GNOME doesn't: the app draws its own (#321).
+      - name: Open the app where it draws its own title bar
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        timeout-minutes: 5
+        run: |
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/weston"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          weston --backend=headless --renderer=pixman --width=1920 --height=1080 --debug \
+            --socket=wayland-weston > "$XDG_RUNTIME_DIR/weston.log" 2>&1 &
+          weston=$!
+          trap 'kill $weston; cat "$XDG_RUNTIME_DIR/weston.log"' EXIT
+          for _ in $(seq 30); do
+            [ -S "$XDG_RUNTIME_DIR/wayland-weston" ] && break
+            sleep 1
+          done
+          WAYLAND_DISPLAY=wayland-weston SMOKE_SHOOTER=weston \
+            scripts/smoke-app.sh target/debug/crampet-app "$RUNNER_TEMP/smoke/weston"
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
