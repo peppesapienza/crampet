@@ -8,8 +8,7 @@ use std::time::SystemTime;
 
 use gpui::prelude::*;
 use gpui::{
-    Anchor, AnyElement, App, ElementId, FontWeight, ObjectFit, WeakEntity, Window, anchored,
-    deferred, div, img, point, px,
+    AnyElement, App, ElementId, FontWeight, ObjectFit, WeakEntity, Window, div, img, point, px,
 };
 
 use crampet_agent_feed::feed::FeedItem as FeedRow;
@@ -20,8 +19,8 @@ use crampet_agent_feed::{
 use crampet_design_system::code::yaml_syntax;
 use crampet_design_system::components::device_frame::{CORNER_RADIUS_SHARE, DEFAULT_ASPECT_RATIO};
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ColorToken, Icon, Radius, SelectableText, Space, StatusTone,
-    Stroke, TextStyle, Tooltip, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ColorToken, Icon, Popover, Radius, SelectableText, Space,
+    StatusTone, Stroke, TextStyle, Tooltip, TypeStyled,
 };
 use crampet_engine::session_event::{TraceAction, TraceOutcome};
 use crampet_execution::RunResultStatus;
@@ -599,7 +598,6 @@ fn thumbnail(
     this: &WeakEntity<ProjectWindow>,
     cx: &App,
 ) -> AnyElement {
-    let theme = cx.theme();
     let path = screen.path.clone();
     let toggle = on_window(this, move |window, cx| {
         window.author.open_screen = if window.author.open_screen.as_deref() == Some(path.as_str()) {
@@ -610,50 +608,30 @@ fn thumbnail(
         cx.notify();
     });
     let weak = this.clone();
-    let close = move |_: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App| {
+    let anchor = div()
+        .id(id(format!("thumbnail-{}", screen.path)))
+        .cursor_pointer()
+        .on_click(toggle)
+        .tooltip(Tooltip::text(format!(
+            "After: {}. Click to enlarge.",
+            action_title(&screen.action).plain()
+        )))
+        .child(picture(screen.file.as_ref(), THUMBNAIL_WIDTH, cx));
+    let popover = Popover::new(anchor).on_dismiss(move |_, cx| {
         let _ = weak.update(cx, |window, cx| {
             window.author.open_screen = None;
             cx.notify();
         });
-    };
-    div()
-        .relative()
-        .flex_none()
-        .child(
-            div()
-                .id(id(format!("thumbnail-{}", screen.path)))
-                .cursor_pointer()
-                .on_click(toggle)
-                .tooltip(Tooltip::text(format!(
-                    "After: {}. Click to enlarge.",
-                    action_title(&screen.action).plain()
-                )))
-                .child(picture(screen.file.as_ref(), THUMBNAIL_WIDTH, cx)),
+    });
+    if is_open {
+        popover.open(
+            screen_detail(screen, cx),
+            point(px(THUMBNAIL_WIDTH + 8.), px(0.)),
         )
-        .when(is_open, |thumb| {
-            thumb.child(
-                deferred(
-                    anchored()
-                        .anchor(Anchor::TopLeft)
-                        .offset(point(px(THUMBNAIL_WIDTH + 8.), px(0.)))
-                        .child(
-                            div()
-                                .id("screen-detail")
-                                .occlude()
-                                .p(Space::LG)
-                                .rounded(Radius::GROUP)
-                                .border(Stroke::HAIRLINE)
-                                .border_color(theme.hairline_strong())
-                                .bg(theme.raised())
-                                .shadow_lg()
-                                .on_mouse_down_out(close)
-                                .child(screen_detail(screen, cx)),
-                        ),
-                )
-                .with_priority(2),
-            )
-        })
-        .into_any_element()
+    } else {
+        popover
+    }
+    .into_any_element()
 }
 
 /// A screen at a size to read, with the action that left it.
