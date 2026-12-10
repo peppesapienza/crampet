@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crampet_device::Snapshot;
-use crampet_execution::RunRepository;
+use crampet_execution::{EvidenceFormat, EvidenceName, RunRepository, RunResultStatus, StepPath};
 use crampet_persistence::{SessionFolder, SessionStore, SqliteRunRepository};
-use crampet_primitives::{CrampetError, RunId, SessionId};
+use crampet_primitives::{CrampetError, FlowId, RunId, SessionId};
 
 use crate::Engine;
 use crate::sessions::unknown_session;
@@ -67,6 +67,62 @@ impl Engine {
     /// `STORAGE_FAILED` when it can't be read or isn't a snapshot.
     pub fn snapshot(file: &Path) -> Result<Snapshot, CrampetError> {
         SessionFolder::snapshot(file)
+    }
+
+    /// The snapshot of `step` of `flow` in the project's last run that passed the flow before
+    /// `session`'s started, `session` being the one whose failure is compared; `None` when none
+    /// did, or that run's folder lacks the file. A step is found by its path, not its position,
+    /// which moves when steps are added before it. `INVALID_ARGS` for a session the index doesn't
+    /// know; `STORAGE_FAILED` when the index or a folder can't be read.
+    pub async fn last_green_evidence(
+        &self,
+        flow: &FlowId,
+        step: &StepPath,
+        session: &SessionId,
+    ) -> Result<Option<LastGreenEvidence>, CrampetError> {
+        let repository = SqliteRunRepository::new(self.index()?);
+        let Some(failing) = repository.run_in_session(session).await? else {
+            return Err(unknown_session(session));
+        };
+        // The compared run's own result can carry its start time on a coarse clock: skip it.
+        let Some(result) = repository
+            .history(
+                flow,
+                &failing.project_id,
+                Some(RunResultStatus::Passed),
+                Some(failing.started_at),
+                2,
+            )
+            .await?
+            .into_iter()
+            .find(|result| result.run_id != failing.id)
+        else {
+            return Ok(None);
+        };
+        let Some(run) = repository.run(&result.run_id).await? else {
+            return Ok(None);
+        };
+        let folder =
+            SessionStore::new(&self.configuration().store).folder(&run.session_id, &run.project_id);
+        // The flow passed on its last attempt, when it was retried.
+        let snapshot = SessionEvidence::of(&folder)?
+            .files
+            .into_iter()
+            .filter_map(|file| {
+                let name = EvidenceName::new(&file.path)?;
+                (name.flow_id == *flow
+                    && name.step.as_ref() == Some(step)
+                    && name.format == EvidenceFormat::Snapshot)
+                    .then_some((file, name.attempt))
+            })
+            .max_by_key(|(_, attempt)| *attempt)
+            .map(|(file, _)| file);
+        Ok(snapshot.map(|snapshot| LastGreenEvidence {
+            run: run.id,
+            session: run.session_id,
+            finished_at: result.finished_at,
+            snapshot,
+        }))
     }
 
     /// The folder of a session this engine started, else of one the index knows.

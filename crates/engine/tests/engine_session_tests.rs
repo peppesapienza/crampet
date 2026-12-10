@@ -1,6 +1,5 @@
 //! `EngineSessionTests.swift`: past sessions, the project's list from the index, and following
 //! one by id from its folder, as an engine that didn't run it (a relaunched app) does.
-//! `findsTheStepInTheLastRunThatPassedTheFlowBefore` is the app's Evidence tab's (M7).
 
 mod support;
 
@@ -230,6 +229,38 @@ async fn lists_a_sessions_evidence_live_and_from_its_folder() {
     );
     let snapshot = Engine::snapshot(&evidence.files[0].file).unwrap();
     assert_ne!(snapshot.app_id, "");
+}
+
+#[tokio::test]
+async fn finds_the_step_in_the_last_run_that_passed_the_flow_before() {
+    let (engine, _, project) = set_up(Setup::default()).await;
+    let first = engine.start_run(&project, request("a.home")).await.unwrap();
+    collect(engine.events(&first.session, 1).await).await;
+    let second = engine.start_run(&project, request("a.home")).await.unwrap();
+    collect(engine.events(&second.session, 1).await).await;
+    let flow = FlowId::new("a.home");
+    let s2 = StepPath::new(vec!["s2".into()]);
+    let s9 = StepPath::new(vec!["s9".into()]);
+
+    let green = engine
+        .last_green_evidence(&flow, &s2, &second.session)
+        .await
+        .unwrap()
+        .unwrap();
+    let none = engine
+        .last_green_evidence(&flow, &s2, &first.session)
+        .await
+        .unwrap();
+    let no_step = engine
+        .last_green_evidence(&flow, &s9, &second.session)
+        .await
+        .unwrap();
+
+    assert_eq!(green.session, first.session);
+    assert_eq!(green.run, first.run);
+    assert_eq!(green.snapshot.path, "a.home/002-s2.snapshot.json");
+    assert_eq!(none, None);
+    assert_eq!(no_step, None);
 }
 
 #[tokio::test]
