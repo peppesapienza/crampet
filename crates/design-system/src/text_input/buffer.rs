@@ -37,6 +37,24 @@ pub struct TextBuffer {
 /// What a secure buffer shows for each character.
 pub const BULLET: char = '•';
 
+/// How much a click takes: one is a caret, two a word, three a paragraph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionUnit {
+    Character,
+    Word,
+    Paragraph,
+}
+
+impl SelectionUnit {
+    pub fn of_clicks(count: usize) -> Self {
+        match count {
+            0 | 1 => Self::Character,
+            2 => Self::Word,
+            _ => Self::Paragraph,
+        }
+    }
+}
+
 impl std::fmt::Debug for TextBuffer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug = f.debug_struct("TextBuffer");
@@ -218,6 +236,43 @@ impl TextBuffer {
     pub fn select_all(&mut self) {
         self.move_to(0);
         self.select_to(self.content.len());
+    }
+
+    /// The `unit` at `offset`: nothing but the offset, the word or run of spaces and punctuation
+    /// there, or the paragraph without its break.
+    pub fn unit_at(&self, offset: usize, unit: SelectionUnit) -> Range<usize> {
+        let offset = self.clamped(offset);
+        match unit {
+            SelectionUnit::Character => offset..offset,
+            SelectionUnit::Word => self
+                .content
+                .split_word_bound_indices()
+                .map(|(start, word)| start..start + word.len())
+                // Past the last character, the last word.
+                .find(|word| offset < word.end || word.end == self.content.len())
+                .unwrap_or(offset..offset),
+            SelectionUnit::Paragraph => {
+                let start = self.content[..offset]
+                    .rfind('\n')
+                    .map_or(0, |index| index + 1);
+                let end = self.content[offset..]
+                    .find('\n')
+                    .map_or(self.content.len(), |index| offset + index);
+                start..end
+            }
+        }
+    }
+
+    /// Selects from `anchor` through `head`, whichever comes first, as a drag that started on
+    /// `anchor` does; the caret ends on `head`'s side.
+    pub fn select_span(&mut self, anchor: &Range<usize>, head: &Range<usize>) {
+        if head.start < anchor.start {
+            self.move_to(anchor.end.max(head.end));
+            self.select_to(head.start);
+        } else {
+            self.move_to(anchor.start);
+            self.select_to(head.end.max(anchor.end));
+        }
     }
 
     /// The start of the caret's line: the text's in a single-line buffer, the paragraph's in a
@@ -606,6 +661,37 @@ mod tests {
         // The IME reads a bullet per UTF-16 unit, so its offsets match the text's.
         let (text, range) = buffer.text_for_utf16(&(0..5));
         assert_eq!((text.as_str(), range), ("•••••", 0..5));
+    }
+
+    #[test]
+    fn two_clicks_take_a_word_and_three_a_paragraph() {
+        let buffer = buffer("Tap Next, then wait\nCheck Home");
+        let at = |offset, clicks| {
+            let range = buffer.unit_at(offset, SelectionUnit::of_clicks(clicks));
+            &buffer.text()[range]
+        };
+
+        assert_eq!(at(5, 2), "Next");
+        assert_eq!(at(8, 2), ",");
+        assert_eq!(at(buffer.text().len(), 2), "Home");
+        assert_eq!(at(5, 3), "Tap Next, then wait");
+        assert_eq!(at(22, 3), "Check Home");
+        assert_eq!(at(22, 7), "Check Home");
+        assert_eq!(at(5, 1), "");
+    }
+
+    #[test]
+    fn dragging_from_a_word_keeps_it_selected_either_way() {
+        let mut buffer = buffer("one two three");
+        let two = buffer.unit_at(4, SelectionUnit::Word);
+
+        buffer.select_span(&two, &buffer.unit_at(9, SelectionUnit::Word));
+        assert_eq!(buffer.selected_text(), "two three");
+        assert!(!buffer.is_reversed());
+
+        buffer.select_span(&two, &buffer.unit_at(0, SelectionUnit::Word));
+        assert_eq!(buffer.selected_text(), "one two");
+        assert!(buffer.is_reversed());
     }
 
     #[test]

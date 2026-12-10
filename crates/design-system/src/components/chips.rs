@@ -1,11 +1,10 @@
 //! Small pills that carry a word or a value inside a row.
 
 use gpui::prelude::*;
-use gpui::{Div, SharedString, div};
+use gpui::{Div, ElementId, SharedString, div};
 
-use crate::Theme;
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
-
+use crate::{SelectableText, Theme};
 /// A tag, quiet unless it's the filter (`TagChip.swift`).
 pub fn tag_chip(tag: impl Into<SharedString>, selected: bool, theme: Theme) -> Div {
     div()
@@ -27,6 +26,20 @@ pub fn tag_chip(tag: impl Into<SharedString>, selected: bool, theme: Theme) -> D
 
 /// Code as a file writes it, in a quiet code pill (`CodeChip`); a value in the accent.
 pub fn code_chip(text: impl Into<SharedString>, is_value: bool, theme: Theme) -> Div {
+    chip_frame(is_value, theme).child(text.into())
+}
+
+/// [`code_chip`] with text to select, as a flow's steps have.
+pub fn selectable_code_chip(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    is_value: bool,
+    theme: Theme,
+) -> Div {
+    chip_frame(is_value, theme).child(SelectableText::new(id, text))
+}
+
+fn chip_frame(is_value: bool, theme: Theme) -> Div {
     div()
         .flex_none()
         .min_w_0()
@@ -44,5 +57,4 @@ pub fn code_chip(text: impl Into<SharedString>, is_value: bool, theme: Theme) ->
         .whitespace_nowrap()
         .overflow_hidden()
         .text_ellipsis()
-        .child(text.into())
 }

@@ -39,7 +39,7 @@ use gpui::{
     UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, px, relative, rgb, size,
 };
 
-pub use buffer::{BULLET, TextBuffer};
+pub use buffer::{BULLET, SelectionUnit, TextBuffer};
 pub use layout::InputLayout;
 
 use crate::styles::button::DISABLED_OPACITY;
@@ -78,8 +78,10 @@ actions!(
 pub const KEY_CONTEXT: &str = "TextInput";
 
 /// Binds the input's keys, once per app: the clipboard and Select All on ⌘ on macOS and on Ctrl
-/// elsewhere.
+/// elsewhere. [`crate::SelectableText`] takes Copy and Select All from the same actions, so a
+/// menu that sends them reaches either.
 pub fn bind_keys(cx: &mut App) {
+    crate::components::selectable_text::bind_keys(cx);
     let context = Some(KEY_CONTEXT);
     cx.bind_keys([
         KeyBinding::new("backspace", Backspace, context),
