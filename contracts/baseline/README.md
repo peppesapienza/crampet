@@ -64,8 +64,9 @@ couldn't compare; the outputs and a `.diff` per difference are in `.build/parity
 - **Commands**: the binary's help tree has the same pages as the baseline's.
 - **CLI cases**: every case byte for byte after normalising. A case whose output needs a macOS host (the fixture
   is an iOS app: `inspect` reads it with Xcode, and `run` checks the host before the environment or the flow, as
-  Swift's `startRun` does) is a `SKIP` elsewhere, named with its reason; the list is `Case::host_dependency` in
-  `crates/parity`.
+  Swift's `startRun` does) is a `SKIP` elsewhere, named with its reason, and so is `inspect` of the fixture under an
+  Xcode older than 27, which can't read its `project.xcproj` (GitHub's macOS runners); the rules are
+  `Case::host_dependency` in `crates/parity`.
 - **Run path** (`--e2e`): no more runs fail than the baseline's rate allows over as many runs, plus one, and each
   failed run is listed as a `NOTE` with its log, for a human to read; every passed run writes the same shape, and
   it's the baseline's; the report is the baseline's; the passed runs' median wall time and each flow's median

@@ -125,6 +125,12 @@ impl Normaliser {
             let short = real.strip_prefix("/private").unwrap_or(&real).to_owned();
             rules.push((self.spelled("", &real), "<TMP>"));
             rules.push((self.spelled("", &short), "<TMP>"));
+            // As given too: the CLI prints the folder it was started in, and on Windows that's
+            // TEMP's 8.3 spelling (`C:\Users\RUNNER~1\…`), which `canonicalize` expands.
+            let given = verbatim_stripped(&tmp.to_string_lossy());
+            if given != real {
+                rules.push((self.spelled("", &given), "<TMP>"));
+            }
         }
         rules.push((
             self.spelled("(?:/private)?", &self.root.to_string_lossy()),
@@ -238,6 +244,27 @@ mod tests {
             normaliser.apply(text),
             "USAGE: crampet run\n\
              error: <ROOT>/fixtures/x.yaml and <ROOT>/y and `<HOME>/.claude`\n"
+        );
+    }
+
+    #[test]
+    fn reads_the_scratch_folder_as_windows_gave_it() {
+        // A folder that doesn't exist: `canonicalize` fails, and the path as given is all
+        // there is, as with TEMP's 8.3 spelling it can't expand to what the CLI printed.
+        let normaliser = Normaliser {
+            root: PathBuf::from(r"D:\a\crampet"),
+            home: None,
+            tmp: Some(PathBuf::from(
+                r"C:\Users\RUNNER~1\AppData\Local\Temp\crampet-parity.1",
+            )),
+            device: None,
+            windows: true,
+        };
+        let text = "error: No Crampet project at \
+                    C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\crampet-parity.1\\nope\\ or above it\n";
+        assert_eq!(
+            normaliser.apply(text),
+            "error: No Crampet project at <TMP>/nope/ or above it\n"
         );
     }
 

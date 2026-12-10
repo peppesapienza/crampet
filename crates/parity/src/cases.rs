@@ -12,6 +12,39 @@ use crate::process;
 /// A guard, not an expected time.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
+/// The fixture's project is in Xcode 27's format (`project.xcproj`, no `project.pbxproj`): an
+/// older Xcode, as on a GitHub runner, can't open it.
+const FIXTURE_XCODE: u32 = 27;
+
+/// `Xcode 27.2`, the first line of `xcodebuild -version`, once per process.
+fn installed_xcode() -> Option<String> {
+    static XCODE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    XCODE
+        .get_or_init(|| {
+            let output = std::process::Command::new("xcrun")
+                .args(["xcodebuild", "-version"])
+                .output()
+                .ok()
+                .filter(|output| output.status.success())?;
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .next()
+                .map(str::to_owned)
+        })
+        .clone()
+}
+
+/// 27 for `Xcode 27.2`.
+fn xcode_major(version: &str) -> Option<u32> {
+    version
+        .strip_prefix("Xcode ")?
+        .split('.')
+        .next()?
+        .trim()
+        .parse()
+        .ok()
+}
+
 /// One line of `cases.tsv`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Case {
@@ -36,11 +69,28 @@ impl Case {
     /// Why this host can't give the baseline's output for the case, if it can't. The fixture is
     /// an iOS app: `inspect` reads it with Xcode, and `run` checks the host can run it before the
     /// environment or the flow, as the Swift build's `startRun` does, so off macOS all three
-    /// answer that iOS needs a Mac (D73).
-    pub fn host_dependency(&self) -> Option<&'static str> {
+    /// answer that iOS needs a Mac (D73). On macOS, `inspect` needs an Xcode that reads the
+    /// fixture's project.
+    pub fn host_dependency(&self) -> Option<String> {
         const NEEDS_A_MAC: [&str; 3] = ["inspect-fixture", "run-unknown-env", "run-unknown-flow"];
-        (!cfg!(target_os = "macos") && NEEDS_A_MAC.contains(&self.name.as_str()))
-            .then_some("needs a macOS host: the fixture is an iOS app")
+        if !NEEDS_A_MAC.contains(&self.name.as_str()) {
+            return None;
+        }
+        if !cfg!(target_os = "macos") {
+            return Some("needs a macOS host: the fixture is an iOS app".to_owned());
+        }
+        if self.name != "inspect-fixture" {
+            return None;
+        }
+        let xcode = installed_xcode();
+        match xcode.as_deref().and_then(xcode_major) {
+            Some(major) if major >= FIXTURE_XCODE => None,
+            _ => Some(format!(
+                "needs Xcode {FIXTURE_XCODE} or later, which reads the fixture's \
+                 project.xcproj; this host has {}",
+                xcode.as_deref().unwrap_or("no Xcode")
+            )),
+        }
     }
 
     /// The `cases.tsv` line.
@@ -155,15 +205,23 @@ mod tests {
         };
         let needs_a_mac = !cfg!(target_os = "macos");
         assert_eq!(
-            case("inspect-fixture").host_dependency().is_some(),
+            case("run-unknown-env").host_dependency().is_some(),
             needs_a_mac
         );
         assert_eq!(
-            case("run-unknown-env").host_dependency().is_some(),
+            case("run-unknown-flow").host_dependency().is_some(),
             needs_a_mac
         );
         assert_eq!(case("env-list-fixture").host_dependency(), None);
         assert_eq!(case("help").host_dependency(), None);
+    }
+
+    #[test]
+    fn reads_xcodes_major_version() {
+        assert_eq!(xcode_major("Xcode 27.2"), Some(27));
+        assert_eq!(xcode_major("Xcode 16.4"), Some(16));
+        assert_eq!(xcode_major("Xcode 27"), Some(27));
+        assert_eq!(xcode_major("xcodebuild: error"), None);
     }
 
     #[test]
