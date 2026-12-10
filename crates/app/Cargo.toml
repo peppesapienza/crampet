@@ -40,6 +40,7 @@ objc2-quick-look-ui = { version = "0.3", default-features = false, features = ["
 [dev-dependencies]
 crampet-agents.workspace = true
 crampet-device-test-support.workspace = true
+crampet-processes.workspace = true
 # GPUI's test context, to read Engine's streams from `cx.spawn` without a window.
 gpui = { workspace = true, features = ["test-support"] }
 uuid.workspace = true

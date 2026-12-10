@@ -222,6 +222,18 @@ impl Engine {
             running.wait_until_ended().await;
         }
     }
+
+    /// Cancels every session this engine is running, runs and authoring alike, and returns once
+    /// each has ended as `cancel` ends it: what the app does before it quits.
+    pub async fn shutdown(&self) {
+        let running = self.started().all_running();
+        for session in &running {
+            session.request_cancel();
+        }
+        for session in &running {
+            session.wait_until_ended().await;
+        }
+    }
 }
 
 /// `${run.timestamp}`: `20261017T091200Z`, UTC, to the second, without separators so it fits in

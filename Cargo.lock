@@ -1217,6 +1217,7 @@ dependencies = [
  "crampet-features",
  "crampet-flows",
  "crampet-primitives",
+ "crampet-processes",
  "crampet-projects",
  "crampet-workspace",
  "gpui",

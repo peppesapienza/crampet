@@ -20,8 +20,8 @@ use crate::running::{Lines, ProcessRunning, RunningProcess, StreamingProcess};
 use crate::tree::{ProcessTree, Stop, exit_code};
 
 /// `ProcessRunning` on `tokio::process`. A timeout or dropping `run`'s future stops the child's
-/// whole tree: SIGTERM, then SIGKILL after `kill_grace_period`. Captured output is bounded by
-/// `output_limit`.
+/// whole tree: SIGTERM, then SIGKILL after `kill_grace_period`. Shutting the runtime down kills
+/// every tree still running. Captured output is bounded by `output_limit`.
 #[derive(Debug, Clone)]
 pub struct ProcessRunner {
     /// How long a tree gets to exit after SIGTERM (on timeout or cancellation) before SIGKILL.
@@ -58,6 +58,7 @@ impl ProcessRunning for ProcessRunner {
         let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
         let (limit, described) = (self.output_limit, command.to_string());
         // Owns the child until it's reaped, so it outlives a dropped `run` and its teardown.
+        let owned = KillOnDrop(Some(tree.clone()));
         tokio::spawn(async move {
             let (out, err, status) = tokio::join!(
                 read_bounded(stdout, limit, &described),
@@ -66,6 +67,7 @@ impl ProcessRunning for ProcessRunner {
             );
             let _ = exit_tx.send(Some(status.map_or(-1, exit_code)));
             let _ = captured_tx.send(out.and_then(|out| Ok((out, err?))));
+            owned.disarm();
         });
 
         let mut teardown = Teardown::new(tree, exit, self.kill_grace_period);
@@ -131,9 +133,11 @@ impl ProcessRunning for ProcessRunner {
             }
         });
         // Owns the child for its whole life, as Swift's `Task` in `SubprocessChild.launch`.
+        let owned = KillOnDrop(Some(tree.clone()));
         tokio::spawn(async move {
             let (status, _) = tokio::join!(child.wait(), copying);
             let _ = exit_tx.send(Some(status.map_or(-1, exit_code)));
+            owned.disarm();
         });
         Ok(Box::new(TreeChild::new(pid, tree, exit, None)))
     }
@@ -158,10 +162,12 @@ impl ProcessRunning for ProcessRunner {
         let (limit, described, reading_tree) =
             (self.output_limit, command.to_string(), tree.clone());
         // Owns the child for its whole life; the exit is reported once stdout is drained.
+        let owned = KillOnDrop(Some(tree.clone()));
         tokio::spawn(async move {
             let reading = read_lines(stdout, limit, &sink, &reading_tree, &described);
             let (status, ()) = tokio::join!(child.wait(), reading);
             let _ = exit_tx.send(Some(status.map_or(-1, exit_code)));
+            owned.disarm();
         });
         Ok(Box::new(TreeChild::new(
             pid,
@@ -213,8 +219,8 @@ impl Drop for Teardown {
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
             // `drop` can't wait out the grace period; the task can. If the runtime shuts down
             // first, `KillOnDrop` kills the tree rather than leave it running.
+            let guard = KillOnDrop(Some(tree.clone()));
             runtime.spawn(async move {
-                let guard = KillOnDrop(Some(tree.clone()));
                 stop_tree(&tree, exit, grace).await;
                 guard.disarm();
             });
@@ -224,6 +230,9 @@ impl Drop for Teardown {
     }
 }
 
+/// Kills the tree if dropped armed. Each task that owns a child holds one, made before the task
+/// is spawned: a runtime that shuts down drops its tasks, some never polled, and on Unix nothing
+/// else would stop their children.
 struct KillOnDrop(Option<Arc<ProcessTree>>);
 
 impl KillOnDrop {

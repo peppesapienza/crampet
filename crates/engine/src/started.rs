@@ -40,6 +40,16 @@ impl StartedSessions {
         }
     }
 
+    pub(crate) fn all_running(&self) -> Vec<Arc<LiveSession>> {
+        self.entries
+            .values()
+            .filter_map(|entry| match entry {
+                Entry::Running(session) => Some(Arc::clone(session)),
+                Entry::Ended(_) => None,
+            })
+            .collect()
+    }
+
     pub(crate) fn start(&mut self, session: Arc<LiveSession>) {
         self.entries.insert(session.id, Entry::Running(session));
     }

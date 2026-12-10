@@ -15,6 +15,7 @@ pub mod shell;
 pub mod smoke;
 pub mod stored;
 
+use std::cell::Cell;
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,10 +26,15 @@ use tokio::runtime::{Handle, Runtime};
 use crate::bridge::Bridge;
 pub use crate::services::EngineServices;
 
-/// The runtime and the services on it, for as long as the app runs.
+/// How long quitting waits for the sessions to end. A cancelled run gives its driver a shutdown
+/// request and a few seconds' grace before stopping it.
+const QUIT_PATIENCE: Duration = Duration::from_secs(15);
+
+/// The engine, the runtime it runs on and the services over both, for as long as the app runs.
 #[derive(Debug)]
 pub struct App {
     pub services: Arc<EngineServices>,
+    engine: Engine,
     runtime: Runtime,
 }
 
@@ -47,11 +53,20 @@ impl App {
             let _entered = runtime.enter();
             Engine::new(configuration)
         };
+        Ok(Self::new(engine, runtime))
+    }
+
+    /// The app over `engine`, whose sessions run on `runtime`.
+    pub fn new(engine: Engine, runtime: Runtime) -> Self {
         let services = Arc::new(EngineServices::new(
-            engine,
+            engine.clone(),
             Bridge::new(runtime.handle().clone()),
         ));
-        Ok(Self { services, runtime })
+        Self {
+            services,
+            engine,
+            runtime,
+        }
     }
 
     /// The runtime Engine runs on, which the views' jobs share
@@ -60,8 +75,29 @@ impl App {
         self.runtime.handle()
     }
 
-    /// Stops the runtime, giving what runs on it a second to finish.
+    /// Quits from GPUI's quit hook, which every way of quitting reaches. Not after `run` returns:
+    /// on macOS the process ends inside it.
+    pub fn quit_with(self, cx: &mut gpui::App) {
+        let app = Cell::new(Some(self));
+        // The work is done before the future: GPUI gives that 200 ms.
+        cx.on_app_quit(move |_| {
+            if let Some(app) = app.take() {
+                app.quit();
+            }
+            std::future::ready(())
+        })
+        .detach();
+    }
+
+    /// Cancels the running sessions, waiting at most `QUIT_PATIENCE` for them to end, then stops
+    /// the runtime, which kills every process still running (D75).
     pub fn quit(self) {
+        let ended = self
+            .runtime
+            .block_on(async { tokio::time::timeout(QUIT_PATIENCE, self.engine.shutdown()).await });
+        if ended.is_err() {
+            eprintln!("warning: a session didn't stop in time; its processes are killed");
+        }
         self.runtime.shutdown_timeout(Duration::from_secs(1));
     }
 }

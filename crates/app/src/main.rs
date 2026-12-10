@@ -35,6 +35,7 @@ fn main() -> ExitCode {
     let application = gpui_platform::application().with_quit_mode(QuitMode::Explicit);
     application.on_reopen(desktop::reopen);
     application.run(move |cx| {
+        app.quit_with(cx);
         desktop::init(setup, cx);
         desktop::launch(cx);
         cx.activate(true);
@@ -42,6 +43,5 @@ fn main() -> ExitCode {
             smoke.start(cx);
         }
     });
-    app.quit();
     ExitCode::SUCCESS
 }
