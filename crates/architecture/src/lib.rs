@@ -187,6 +187,8 @@ pub const CRATES: &[Rule] = &[
         &["device", "engine", "execution", "flows", "projects"],
     ),
     rule("design-system", App, &[]),
+    // The design system's components in a window, in place of SwiftUI's previews (R-O6).
+    rule("gallery", App, &["design-system"]),
     rule("agent-feed", App, &["design-system"]),
     rule(
         "features",
@@ -217,7 +219,12 @@ pub const EXCLUSIVE: &[(&str, &[&str])] = &[
     ("rusqlite", &["persistence", "parity"]),
     ("rmcp", &["agent-tools"]),
     ("clap", &["cli"]),
-    ("gpui", &["design-system", "agent-feed", "features", "app"]),
+    (
+        "gpui",
+        &["design-system", "agent-feed", "features", "app", "gallery"],
+    ),
+    // The window and the OS: only the binaries open one.
+    ("gpui_platform", &["app", "gallery"]),
     (
         "gpui-component",
         &["design-system", "agent-feed", "features", "app"],

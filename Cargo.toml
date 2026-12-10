@@ -21,6 +21,7 @@ crampet-agent-tools = { path = "crates/agent-tools" }
 # The builder API only: crampet renders help and usage errors as swift-argument-parser did.
 clap = { version = "4.6.10", default-features = false, features = ["std", "error-context"] }
 crampet-authoring = { path = "crates/authoring" }
+crampet-design-system = { path = "crates/design-system" }
 crampet-device = { path = "crates/device" }
 crampet-device-ios = { path = "crates/device-ios" }
 crampet-device-test-support = { path = "crates/device-test-support" }
@@ -40,6 +41,13 @@ crampet-yaml = { path = "crates/yaml" }
 directories = "6.0.0"
 fs4 = "1.1.1"
 getrandom = "0.4.3"
+# Zed's monorepo at one revision (D76, ADR-0018): crates.io's gpui lags Zed by a year. A bump is its own
+# issue, and re-copies the [patch.crates-io] entries below from Zed's root Cargo.toml at the new rev.
+gpui = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0" }
+# `font-kit`: without it macOS gets a no-op text system and draws no text at all. `runtime_shaders`:
+# compiles the Metal shaders at launch, so a build needs no Metal Toolchain (Xcode 27 ships it as a
+# separate download; docs/spikes/10-gpui.md). A release build should drop it.
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
 # The OS's credential store: the macOS Keychain, Windows' Credential Manager, and Linux's kernel
 # keyring (keyutils), which needs no system library at build time and no daemon at run time.
 keyring = { version = "3.6.3", features = ["apple-native", "linux-native", "windows-native"] }
@@ -76,3 +84,10 @@ must_use_candidate = "allow"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# GPUI's own: Zed's root [patch.crates-io] doesn't reach a downstream workspace, so the ones GPUI needs
+# are copied from it at the pinned rev (docs/spikes/10-gpui.md). Only the UI crates use them.
+[patch.crates-io]
+async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
+calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
