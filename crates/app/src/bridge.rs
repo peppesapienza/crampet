@@ -7,7 +7,6 @@ use std::future::Future;
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use tokio::runtime::Handle;
-use tokio::sync::mpsc;
 use tokio::task::{JoinError, JoinHandle};
 
 /// Runs work on the app's tokio runtime for a caller on any executor.
@@ -50,19 +49,18 @@ impl Bridge {
         self.runtime.spawn_blocking(work).await
     }
 
-    /// Runs `produce`, which feeds a stream through `sender`, until it's done or the stream's
-    /// reader is gone. The stream ends when `produce`'s senders and this one are dropped.
-    pub fn while_read<T: Send + 'static>(
+    /// Runs `produce`, which feeds a stream, until it's done or `reader_gone` says nobody reads
+    /// the stream. The stream ends when its senders are dropped.
+    pub fn while_read(
         &self,
-        sender: &mpsc::UnboundedSender<T>,
+        reader_gone: impl Future<Output = ()> + Send + 'static,
         produce: impl Future<Output = ()> + Send + 'static,
     ) {
-        let reader = sender.clone();
         self.runtime.spawn(async move {
             tokio::select! {
                 // Also while `produce` waits on a quiet source, where a refused send would
                 // never tell it.
-                () = reader.closed() => {}
+                () = reader_gone => {}
                 () = produce => {}
             }
         });

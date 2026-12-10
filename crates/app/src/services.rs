@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use crampet_device::{DeviceInfo, ScreenFrames, Snapshot};
-use crampet_engine::doctor::Check;
 use crampet_engine::{
     AgentSignIn, AuthoringReply, AuthoringRequest, Engine, LastGreenEvidence, RunRequest,
     SessionEvidence, SessionSummary,
@@ -83,7 +82,8 @@ impl SessionEvents for EngineServices {
     async fn events(&self, session: &SessionId, seq: u64) -> SessionEntries {
         let (sender, entries) = SessionEntries::channel();
         let (engine, session, forward) = (self.engine.clone(), *session, sender.clone());
-        self.bridge.while_read(&sender, async move {
+        let reader = async move { sender.closed().await };
+        self.bridge.while_read(reader, async move {
             let mut stream = engine.events(&session, seq).await;
             while let Some(entry) = stream.next().await {
                 if forward.send(entry).is_err() {
@@ -337,7 +337,8 @@ impl DeviceStreaming for EngineServices {
             .screen_frames(session, ScreenFrames::DEFAULT_RATE, scale)?;
         let (sender, stream) = DeviceFrames::channel();
         let forward = sender.clone();
-        self.bridge.while_read(&sender, async move {
+        let reader = async move { sender.closed().await };
+        self.bridge.while_read(reader, async move {
             // Starting polls the device on the current runtime, so it happens in the task.
             let mut frames = frames.start();
             while let Some(frame) = frames.next().await {
@@ -354,7 +355,8 @@ impl Doctoring for EngineServices {
     fn doctor(&self) -> DoctorChecks {
         let (sender, checks) = DoctorChecks::channel();
         let (engine, forward) = (self.engine.clone(), sender.clone());
-        self.bridge.while_read::<Check>(&sender, async move {
+        let reader = async move { sender.closed().await };
+        self.bridge.while_read(reader, async move {
             let mut run = engine.doctor();
             while let Some(check) = run.next().await {
                 if forward.send(check).is_err() {

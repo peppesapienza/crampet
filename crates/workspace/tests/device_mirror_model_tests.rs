@@ -159,12 +159,52 @@ async fn asks_for_the_scale_it_shows() {
 #[tokio::test]
 async fn measures_the_frame_rate() {
     let start = UNIX_EPOCH + Duration::from_secs(1_000);
-    let frames = (0..5)
-        .map(|n| sample_at(n, start + Duration::from_secs_f64(f64::from(n) * 0.125)))
-        .collect();
-    let mut model = DeviceMirrorModel::new(FakeDevices::new(Script::Canned(frames, None)));
-    model.mirror(&SessionId::new(), 0.33).await;
+    let devices = FakeDevices::new(Script::Open);
+    let mut model = DeviceMirrorModel::new(devices.clone());
+    let stop = model.stopper();
+    // One at a time: frames sent faster than they're read replace each other.
+    let send = async {
+        while devices.sender.lock().unwrap().is_none() {
+            tokio::task::yield_now().await;
+        }
+        for n in 0..5 {
+            devices.send(sample_at(
+                n,
+                start + Duration::from_secs_f64(f64::from(n) * 0.125),
+            ));
+            for _ in 0..4 {
+                tokio::task::yield_now().await;
+            }
+        }
+        stop.stop();
+    };
+    let session = SessionId::new();
+    tokio::join!(model.mirror(&session, 0.33), send);
     assert_eq!(model.frames_per_second(), Some(8.0));
+}
+
+#[tokio::test]
+async fn a_reader_that_falls_behind_gets_only_the_newest_frame() {
+    let (sender, mut frames) = DeviceFrames::channel();
+    let [first, second, third, fourth] = [sample(1), sample(2), sample(3), sample(4)];
+    for frame in [first, second, third.clone()] {
+        sender.send(Ok(frame)).unwrap();
+    }
+    assert_eq!(frames.next().await, Some(Ok(third)));
+
+    // The last frame is still read once its sender is gone.
+    sender.send(Ok(fourth.clone())).unwrap();
+    drop(sender);
+    assert_eq!(frames.next().await, Some(Ok(fourth)));
+    assert_eq!(frames.next().await, None);
+}
+
+#[tokio::test]
+async fn a_sender_learns_that_the_reader_left() {
+    let (sender, frames) = DeviceFrames::channel();
+    drop(frames);
+    sender.closed().await;
+    assert!(sender.send(Ok(sample(1))).is_err());
 }
 
 #[tokio::test]
