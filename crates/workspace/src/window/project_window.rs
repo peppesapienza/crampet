@@ -348,13 +348,29 @@ impl ProjectWindowModel {
 
     /// Starts authoring the Author screen's intent on the toolbar's device.
     pub async fn start_authoring(&mut self) {
+        self.begin_start_authoring().run(self).await;
+    }
+
+    pub fn begin_start_authoring(&mut self) -> Step<Self> {
         let device = self.run_setup.device.clone();
-        self.authoring.start(device).await;
+        self.authoring_step(|authoring| authoring.begin_start(device))
+    }
+
+    /// One of the Author screen's intents, applied to the window's session when it answers.
+    pub fn authoring_step(
+        &mut self,
+        intent: impl FnOnce(&mut AuthoringModel) -> Step<AuthoringModel>,
+    ) -> Step<Self> {
+        intent(&mut self.authoring).lens(|model: &mut Self| Some(&mut model.authoring))
     }
 
     /// The authoring session saved its flow: the Flows screen lists it.
     pub async fn authored_flow_saved(&mut self) {
-        self.flows_step(FlowsModel::begin_load).run(self).await;
+        self.begin_authored_flow_saved().run(self).await;
+    }
+
+    pub fn begin_authored_flow_saved(&mut self) -> Step<Self> {
+        self.flows_step(FlowsModel::begin_load)
     }
 
     /// Opens the flow the authoring session saved on the Flows screen.

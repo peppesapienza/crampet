@@ -13,7 +13,8 @@ use crampet_projects::Project;
 
 use super::{AuthoringSessions, AuthoringViewState};
 use crate::evidence::EvidenceReading;
-use crate::sessions::{SessionEvents, follow};
+use crate::sessions::{SessionEvents, following};
+use crate::step::Step;
 
 /// The Author screen's session (#41): the start form, then one authoring session followed from
 /// its events and answered through `reply`, as `crampet author` answers it. The window keeps it,
@@ -43,6 +44,8 @@ pub struct AuthoringModel {
     /// Finds the screens' files; without it, they show as placeholders.
     evidence: Option<Arc<dyn EvidenceReading>>,
     project: Option<Project>,
+    /// Bumped by each `begin_follow`, so only the latest one applies what it reads.
+    following: u64,
 }
 
 impl AuthoringModel {
@@ -66,6 +69,7 @@ impl AuthoringModel {
             sessions,
             evidence,
             project: None,
+            following: 0,
         }
     }
 
@@ -124,48 +128,73 @@ impl AuthoringModel {
     /// Starts authoring the form's intent in the picked environment, on `device` (`None`: the
     /// model `crampet.yaml` pins).
     pub async fn start(&mut self, device: Option<DeviceId>) {
+        self.begin_start(device).run(self).await;
+    }
+
+    pub fn begin_start(&mut self, device: Option<DeviceId>) -> Step<Self> {
         if !self.can_start() {
-            return;
+            return Step::Done;
         }
-        let Some(project) = &self.project else { return };
+        let Some(project) = self.project.clone() else {
+            return Step::Done;
+        };
         self.is_starting = true;
         let request = AuthoringRequest {
             environment: self.environment.clone(),
             device,
             ..AuthoringRequest::new(self.intent.trim())
         };
-        let started = self.control.start_authoring_session(project, request).await;
-        self.is_starting = false;
-        match started {
-            Ok(id) => {
-                self.session = Some(id);
-                self.state = AuthoringViewState::default();
-                self.screens.clear();
-                self.stream_failure = None;
-            }
-            Err(error) => self.failure = Some(error),
-        }
+        let control = Arc::clone(&self.control);
+        Step::then(
+            async move { control.start_authoring_session(&project, request).await },
+            |model: &mut Self, started| {
+                model.is_starting = false;
+                match started {
+                    Ok(id) => {
+                        model.session = Some(id);
+                        model.state = AuthoringViewState::default();
+                        model.screens.clear();
+                        model.stream_failure = None;
+                    }
+                    Err(error) => model.failure = Some(error),
+                }
+            },
+        )
     }
 
     /// Applies the session's entries until it ends or the stream fails; following it again
     /// resumes after the last entry applied.
     pub async fn follow(&mut self) {
-        let Some(session) = self.session else { return };
+        self.begin_follow().run(self).await;
+    }
+
+    pub fn begin_follow(&mut self) -> Step<Self> {
+        let Some(session) = self.session else {
+            return Step::Done;
+        };
         self.stream_failure = None;
-        let sessions = Arc::clone(&self.sessions);
-        let state = &mut self.state;
-        let seq = state.last_seq + 1;
-        let followed = follow(sessions.as_ref(), &session, seq, |entries| {
-            let mut next = state.clone();
-            for entry in &entries {
-                next.apply(entry);
-            }
-            *state = next;
-        })
-        .await;
-        if let Err(error) = followed {
-            self.stream_failure = Some(error);
-        }
+        self.following += 1;
+        let generation = self.following;
+        following(
+            Arc::clone(&self.sessions),
+            session,
+            self.state.last_seq + 1,
+            move |model: &mut Self, entries| {
+                if model.following == generation && model.session == Some(session) {
+                    // Applied to a copy, so the view sees the batch at once or not at all.
+                    let mut next = model.state.clone();
+                    for entry in &entries {
+                        next.apply(entry);
+                    }
+                    model.state = next;
+                }
+            },
+            move |model: &mut Self, error| {
+                if model.following == generation && model.session == Some(session) {
+                    model.stream_failure = Some(error);
+                }
+            },
+        )
     }
 
     /// Whether a screen the state has isn't found yet.
@@ -179,66 +208,90 @@ impl AuthoringModel {
     /// Reads the session's files again when the state has a screen not found yet: a screen's
     /// file is written before it's logged.
     pub async fn find_screens(&mut self) {
+        self.begin_find_screens().run(self).await;
+    }
+
+    pub fn begin_find_screens(&mut self) -> Step<Self> {
         let (Some(session), Some(evidence)) = (self.session, &self.evidence) else {
-            return;
+            return Step::Done;
         };
         if !self.is_missing_screens() {
-            return;
+            return Step::Done;
         }
-        // A screen not found shows as a placeholder until a later read finds it.
-        let Ok(found) = evidence.evidence(&session).await else {
-            return;
-        };
-        if self.session != Some(session) {
-            return;
-        }
-        let wanted: HashSet<&String> = self.state.screens.iter().collect();
-        for file in found.files {
-            if wanted.contains(&file.path) {
-                self.screens.insert(file.path, file.file);
-            }
-        }
+        let evidence = Arc::clone(evidence);
+        Step::then(
+            async move { evidence.evidence(&session).await },
+            move |model: &mut Self, found| {
+                // A screen not found shows as a placeholder until a later read finds it.
+                let Ok(found) = found else { return };
+                if model.session != Some(session) {
+                    return;
+                }
+                let wanted: HashSet<&String> = model.state.screens.iter().collect();
+                let files: Vec<_> = found
+                    .files
+                    .into_iter()
+                    .filter(|file| wanted.contains(&file.path))
+                    .collect();
+                for file in files {
+                    model.screens.insert(file.path, file.file);
+                }
+            },
+        )
     }
 
     /// Sends `reply`; a refusal leaves the session as it was and shows as `failure`.
     pub async fn reply(&mut self, reply: AuthoringReply) {
-        let Some(session) = self.session else { return };
+        self.begin_reply(reply).run(self).await;
+    }
+
+    pub fn begin_reply(&mut self, reply: AuthoringReply) -> Step<Self> {
+        let Some(session) = self.session else {
+            return Step::Done;
+        };
         if self.is_replying {
-            return;
+            return Step::Done;
         }
         self.is_replying = true;
-        let replied = self.control.reply(&session, reply).await;
-        self.is_replying = false;
-        if let Err(error) = replied {
-            self.failure = Some(error);
-        }
+        let control = Arc::clone(&self.control);
+        Step::then(
+            async move { control.reply(&session, reply).await },
+            Self::replied,
+        )
     }
 
     /// Approves `plan`, sending it first as the human's edit when it isn't the session's (D52):
     /// its questions answered, its steps rewritten.
     pub async fn approve(&mut self, plan: PlanRecord) {
-        let Some(session) = self.session else { return };
+        self.begin_approve(plan).run(self).await;
+    }
+
+    pub fn begin_approve(&mut self, plan: PlanRecord) -> Step<Self> {
+        let Some(session) = self.session else {
+            return Step::Done;
+        };
         if self.is_replying {
-            return;
+            return Step::Done;
         }
         self.is_replying = true;
-        let edited = if Some(&plan) == self.state.plan.as_ref() {
-            Ok(())
-        } else {
-            self.control
-                .reply(&session, AuthoringReply::EditPlan(plan))
-                .await
-        };
-        let approved = match edited {
-            Ok(()) => {
-                self.control
-                    .reply(&session, AuthoringReply::ApprovePlan)
-                    .await
-            }
-            Err(error) => Err(error),
-        };
+        let edit = (Some(&plan) != self.state.plan.as_ref()).then_some(plan);
+        let control = Arc::clone(&self.control);
+        Step::then(
+            async move {
+                if let Some(plan) = edit {
+                    control
+                        .reply(&session, AuthoringReply::EditPlan(plan))
+                        .await?;
+                }
+                control.reply(&session, AuthoringReply::ApprovePlan).await
+            },
+            Self::replied,
+        )
+    }
+
+    fn replied(&mut self, replied: Result<(), CrampetError>) {
         self.is_replying = false;
-        if let Err(error) = approved {
+        if let Err(error) = replied {
             self.failure = Some(error);
         }
     }

@@ -120,29 +120,10 @@ pub(crate) struct Batch {
 }
 
 /// `SessionEvents+Following.swift`: reads `session`'s entries from number `seq` until it ends or
-/// the stream fails, handing `apply` everything that has arrived at once as one batch. A past
-/// session's log arrives at once: applied an entry at a time, a view would draw every step
-/// appearing. The entries before a failure are applied before it's returned.
-pub(crate) async fn follow(
-    events: &dyn SessionEvents,
-    session: &SessionId,
-    seq: u64,
-    mut apply: impl FnMut(Vec<SessionEntry>),
-) -> Result<(), CrampetError> {
-    let mut entries = events.events(session, seq).await;
-    while let Some(batch) = entries.batch().await {
-        if !batch.entries.is_empty() {
-            apply(batch.entries);
-        }
-        if let Some(error) = batch.failure {
-            return Err(error);
-        }
-    }
-    Ok(())
-}
-
-/// `follow` as steps: each answer hands `apply` one batch, or `failed` the error that ended the
-/// stream, and waits for the next.
+/// the stream fails. Each answer hands `apply` everything that has arrived at once as one batch,
+/// or `failed` the error that ended the stream, and waits for the next. A past session's log
+/// arrives at once: applied an entry at a time, a view would draw every step appearing. The
+/// entries before a failure are applied before it.
 pub(crate) fn following<M: 'static>(
     events: Arc<dyn SessionEvents>,
     session: SessionId,
