@@ -20,7 +20,15 @@ pub mod sessions;
 pub mod welcome;
 pub mod window;
 
-gpui::actions!(crampet, [OpenSettings]);
+// What the screens ask of the app, which owns the windows.
+gpui::actions!(
+    crampet,
+    [
+        OpenSettings,
+        /// The sidebar's search field, and ⌘K.
+        OpenCommandPalette,
+    ]
+);
 
 /// The screens over the fixtures, for the gallery: debug builds only, as the fixtures they read.
 #[cfg(debug_assertions)]

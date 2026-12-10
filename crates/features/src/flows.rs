@@ -380,7 +380,12 @@ impl ProjectWindow {
     fn side_columns_width(&self) -> f32 {
         match self.columns {
             crate::window::Columns::All => {
-                crate::window::SIDEBAR_WIDTH
+                let sidebar = if self.is_sidebar_hidden {
+                    0.
+                } else {
+                    crate::window::SIDEBAR_WIDTH
+                };
+                sidebar
                     + if self.model.is_inspector_presented {
                         crate::window::INSPECTOR_WIDTH
                     } else {

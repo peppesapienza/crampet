@@ -342,8 +342,15 @@ fn checkout_header(window: &ProjectWindow, theme: Theme, cx: &mut Context<Projec
 }
 
 /// The command palette's way in, as a search field. Disabled until the palette exists.
-fn command_search(theme: Theme) -> Div {
+fn command_search(theme: Theme) -> Stateful<Div> {
+    let strong = theme.hairline_strong();
     div()
+        .id("command-search")
+        .cursor_pointer()
+        .hover(move |field| field.border_color(strong))
+        .on_click(|_, window, cx| {
+            window.dispatch_action(Box::new(crate::OpenCommandPalette), cx);
+        })
         .flex()
         .items_center()
         .gap(Space::SM)
@@ -356,7 +363,6 @@ fn command_search(theme: Theme) -> Div {
         .bg(theme.canvas())
         .text_style(TextStyle::Callout)
         .text_color(theme.ink_subtle())
-        .opacity(crampet_design_system::button::DISABLED_OPACITY)
         .child(Icon::Search.image().size(px(12.)).color(theme.ink_subtle()))
         .child(
             div()

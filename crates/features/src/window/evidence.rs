@@ -28,7 +28,7 @@ use crampet_workspace::evidence::{
 };
 use crampet_workspace::runs::RunViewState;
 
-use super::ProjectWindow;
+use super::{ProjectWindow, SelectNextFile, SelectPreviousFile, ToggleQuickLook};
 use crate::presentation::{
     byte_count, evidence_kind_icon, evidence_kind_title, likeness_title, relative, result_tone,
     step_title,
@@ -166,6 +166,7 @@ impl ProjectWindow {
             );
         }
         let selection = model.selection.clone();
+        let mut list = self.file_list(cx);
         for (index, group) in groups.iter().enumerate() {
             let folded = model.is_folded(group);
             let name = group.flow_id.as_ref().map_or_else(
@@ -176,20 +177,23 @@ impl ProjectWindow {
                 },
             );
             let toggled = group.clone();
-            panel = panel.child(group_line(index, group, name, folded, theme).on_click(
-                cx.listener(move |window, _, _, cx| {
-                    if let Some(evidence) = window.model.evidence_mut() {
-                        evidence.toggle(&toggled);
-                    }
-                    cx.notify();
-                }),
-            ));
+            list = list.child(
+                group_line(index, group, name, folded, theme).on_click(cx.listener(
+                    move |window, _, _, cx| {
+                        if let Some(evidence) = window.model.evidence_mut() {
+                            evidence.toggle(&toggled);
+                        }
+                        cx.notify();
+                    },
+                )),
+            );
             if !folded {
                 for item in &group.items {
                     let path = item.path.clone();
-                    panel = panel.child(HairlineDivider).child(
+                    list = list.child(HairlineDivider).child(
                         file_line(item, selection.as_ref() == Some(&item.path), theme).on_click(
-                            cx.listener(move |window, _, _, cx| {
+                            cx.listener(move |window, _, gpui_window, cx| {
+                                gpui_window.focus(&window.evidence_focus, cx);
                                 if let Some(evidence) = window.model.evidence_mut() {
                                     evidence.selection = Some(path.clone());
                                 }
@@ -200,10 +204,30 @@ impl ProjectWindow {
                 }
             }
             if index + 1 < groups.len() {
-                panel = panel.child(HairlineDivider);
+                list = list.child(HairlineDivider);
             }
         }
-        panel
+        panel.child(list)
+    }
+
+    /// The files' rows, with a focus of their own, so the arrows and Space type as usual in the
+    /// search field above.
+    fn file_list(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .key_context("EvidenceFiles")
+            .track_focus(&self.evidence_focus)
+            .on_action(
+                cx.listener(|window, _: &SelectPreviousFile, _, cx| window.select_file(-1, cx)),
+            )
+            .on_action(cx.listener(|window, _: &SelectNextFile, _, cx| window.select_file(1, cx)))
+            .on_action(cx.listener(|window, _: &ToggleQuickLook, _, cx| {
+                if let Some(evidence) = window.model.evidence_mut() {
+                    evidence.toggle_quick_look();
+                }
+                cx.notify();
+            }))
     }
 
     /// The chosen file in the inspector: its step, a preview fit for its kind, and what to do

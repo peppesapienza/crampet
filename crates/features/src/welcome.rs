@@ -441,6 +441,28 @@ impl WelcomeView {
         Some(sheet("init-project", content, theme))
     }
 
+    /// Esc: out of the alert, or out of setting a folder up.
+    pub fn cancel_action(&mut self, cx: &mut Context<Self>) {
+        if self.opening.failure.take().is_none() {
+            self.initializing = None;
+            self.init_task = Task::ready(());
+        }
+        cx.notify();
+    }
+
+    /// Return: the alert's OK, or Set Up Project once the folder can be.
+    pub fn default_action(&mut self, cx: &mut Context<Self>) {
+        if self.opening.failure.take().is_some() {
+            cx.notify();
+        } else if self
+            .initializing
+            .as_ref()
+            .is_some_and(InitProjectModel::can_create)
+        {
+            self.create(cx);
+        }
+    }
+
     fn init_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let Some(model) = self.initializing.as_ref() else {

@@ -55,6 +55,18 @@ actions!(
         CancelSession,
         /// Esc: back from a flow or an agent's page, or out of a sheet.
         Back,
+        /// Return: a sheet's or an alert's main button.
+        DefaultAction,
+        /// File ▸ Save Flow (⌘S): the open flow's YAML.
+        SaveFlow,
+        /// View ▸ Toggle Sidebar (⌃⌘S).
+        ToggleSidebar,
+        /// ↑ in the evidence list.
+        SelectPreviousFile,
+        /// ↓ in the evidence list.
+        SelectNextFile,
+        /// Space in the evidence list, as in Finder.
+        ToggleQuickLook,
     ]
 );
 
@@ -111,6 +123,9 @@ pub struct ProjectWindow {
     pub model: ProjectWindowModel,
     pub(crate) columns: Columns,
     pub(crate) focus: FocusHandle,
+    /// The evidence list's, where the arrows and Space act on files.
+    pub(crate) evidence_focus: FocusHandle,
+    pub(crate) is_sidebar_hidden: bool,
     /// Runs each step to its end before the frame draws: the gallery's previews, which show a
     /// model as it is once loaded.
     pub(crate) preloading: bool,
@@ -169,6 +184,8 @@ impl ProjectWindow {
             model,
             columns: Columns::All,
             focus: cx.focus_handle(),
+            evidence_focus: cx.focus_handle(),
+            is_sidebar_hidden: false,
             preloading: false,
             opened: None,
             open_task: Task::ready(()),
@@ -555,6 +572,57 @@ impl ProjectWindow {
         cx.notify();
     }
 
+    /// Return: what a sheet's main button would do.
+    fn default_action(&mut self, cx: &mut Context<Self>) {
+        if self.dismiss_alert() {
+            cx.notify();
+        } else if self.new_run.is_some() {
+            self.start_new_run(cx);
+        } else if let Some(evidence) = self.model.evidence_mut()
+            && evidence.comparison.take().is_some()
+        {
+            cx.notify();
+        }
+    }
+
+    /// ⌘S on a flow open in the Flows screen, when its edit can be saved.
+    fn save_flow(&mut self, cx: &mut Context<Self>) {
+        if self.model.route() != Route::Flows {
+            return;
+        }
+        let Some(flows) = &mut self.model.flows else {
+            return;
+        };
+        let Some(id) = flows.opened_flow.clone() else {
+            return;
+        };
+        if flows.editor(&id).is_some_and(|editor| editor.can_save()) {
+            let step = Self::window_step(self.model.flows_step(|flows| flows.begin_save(&id)));
+            self.run(step, cx).detach();
+            cx.notify();
+        }
+    }
+
+    /// Moves through the evidence list.
+    fn select_file(&mut self, offset: isize, cx: &mut Context<Self>) {
+        if let (Some(session), Some(evidence)) = (&self.session, self.model.evidence_mut()) {
+            evidence.move_selection(offset, &session.run.state);
+            cx.notify();
+        }
+    }
+
+    fn dismiss_alert(&mut self) -> bool {
+        if self.model.run_setup.start_failure.take().is_some()
+            || self.model.authoring.failure.take().is_some()
+            || self.model.agent_role_failure.take().is_some()
+        {
+            return true;
+        }
+        self.model
+            .evidence_mut()
+            .is_some_and(|evidence| evidence.comparison_failure.take().is_some())
+    }
+
     /// The failures Swift shows in alerts: why a run didn't start, why a role's agent wasn't
     /// saved, why a comparison couldn't be made.
     fn alert(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -686,7 +754,20 @@ impl Render for ProjectWindow {
                     window.cancel_run(cx);
                 }
             }))
-            .on_action(cx.listener(|window, _: &Back, _, cx| window.back(cx)));
+            .on_action(cx.listener(|window, _: &Back, _, cx| window.back(cx)))
+            .on_action(cx.listener(|window, _: &DefaultAction, _, cx| window.default_action(cx)))
+            .on_action(cx.listener(|window, _: &SaveFlow, _, cx| window.save_flow(cx)))
+            .on_action(cx.listener(|window, _: &ToggleSidebar, _, cx| {
+                window.is_sidebar_hidden = !window.is_sidebar_hidden;
+                cx.notify();
+            }))
+            // The screen's main action works wherever the focus is in the window, as a SwiftUI
+            // keyboard shortcut does.
+            .on_action(cx.listener(|window, _: &crate::author::Confirm, _, cx| {
+                if window.model.route() == Route::Author {
+                    window.confirm(cx);
+                }
+            }));
         let root = match self.columns {
             Columns::Sidebar => root.child(self.sidebar(now, cx)),
             Columns::Detail => root.child(self.detail(now, window, cx)),
@@ -725,16 +806,16 @@ impl Render for ProjectWindow {
                                 )
                             }),
                     );
-                root.child(
+                let sidebar = (!self.is_sidebar_hidden).then(|| {
                     div()
                         .flex_none()
                         .w(px(SIDEBAR_WIDTH))
                         .h_full()
                         .border_r(Stroke::HAIRLINE)
                         .border_color(theme.hairline())
-                        .child(self.sidebar(now, cx)),
-                )
-                .child(detail)
+                        .child(self.sidebar(now, cx))
+                });
+                root.children(sidebar).child(detail)
             }
         };
         let sheets: Vec<AnyElement> = [

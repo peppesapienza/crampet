@@ -353,7 +353,7 @@ impl ProjectWindow {
     }
 
     /// ⌘↩: Author on the start form, else what the composer's primary button does now.
-    fn confirm(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn confirm(&mut self, cx: &mut Context<Self>) {
         let authoring = &self.model.authoring;
         if authoring.session().is_none() {
             if authoring.can_start() {

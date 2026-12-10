@@ -212,8 +212,7 @@ impl ProjectWindow {
                     .into_any_element();
                 divider.into_iter().chain(Some(line))
             }));
-        let selected: Vec<FlowId> = chosen.iter().map(|r| r.id().clone()).collect();
-        let every = selected.len() == rows.len();
+        let nothing_chosen = chosen.is_empty();
         let content = div()
             .flex()
             .flex_col()
@@ -268,15 +267,35 @@ impl ProjectWindow {
                         Button::new("new-run-start", "Run")
                             .kind(ButtonKind::Primary)
                             .icon(Icon::PlayFilled)
-                            .disabled(selected.is_empty())
-                            .on_click(cx.listener(move |window, _, _, cx| {
-                                window.new_run = None;
-                                let flows = if every { Vec::new() } else { selected.clone() };
-                                window.start_run(flows, cx);
-                            })),
+                            .disabled(nothing_chosen)
+                            .on_click(cx.listener(|window, _, _, cx| window.start_new_run(cx))),
                     ),
             );
         Some(sheet("new-run", content, theme))
+    }
+
+    /// The New Run sheet's Run button, and Return on it: the flows still chosen, if any.
+    pub(crate) fn start_new_run(&mut self, cx: &mut Context<Self>) {
+        let (Some(new_run), Some(flows)) = (&self.new_run, &self.model.flows) else {
+            return;
+        };
+        let rows = flows.rows();
+        let chosen: Vec<FlowId> = rows
+            .iter()
+            .filter(|r| !new_run.dropped.contains(r.id()))
+            .map(|r| r.id().clone())
+            .collect();
+        if chosen.is_empty() {
+            return;
+        }
+        // Every flow is asked for by naming none.
+        let flows = if chosen.len() == rows.len() {
+            Vec::new()
+        } else {
+            chosen
+        };
+        self.new_run = None;
+        self.start_run(flows, cx);
     }
 }
 
