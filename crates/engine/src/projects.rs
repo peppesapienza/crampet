@@ -14,7 +14,7 @@ use crampet_flows::{Flow, FlowLibrary, FlowRepository, FlowSummary};
 use crampet_persistence::{ProjectFolder, SqliteProjectRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, ProjectId};
-use crampet_projects::config::{Container, Device, IosDevice, Targets};
+use crampet_projects::config::{AgentProgram, AgentRole, Container, Device, IosDevice, Targets};
 use crampet_projects::{
     AppTarget, KnownProject, Project, ProjectConfig, ProjectDescriptor, ProjectInspector,
     ProjectRepository, XcodeApp, XcodeProjectReader,
@@ -125,6 +125,27 @@ impl Engine {
         self.init_project_with_config(root, config).await
     }
 
+    /// Makes `role` run on `program` with `model` (`None`: the defaults) in the project's
+    /// `crampet.yaml`, which is read afresh and written back in canonical form, its comments lost
+    /// (O4). Its budget stays. Returns the project with the new config; fails as `open_project`
+    /// when the file doesn't read, `INTERNAL` when it can't be written.
+    pub fn set_agent(
+        role: AgentRole,
+        program: Option<AgentProgram>,
+        model: Option<&str>,
+        project: &Project,
+    ) -> Result<Project, CrampetError> {
+        let folder = ProjectFolder::new(&project.root);
+        let current = folder.project()?.config;
+        let model = model
+            .map(trimming_whitespaces)
+            .filter(|model| !model.is_empty())
+            .map(str::to_owned);
+        let config = current.replacing(current.agents().setting(role, program, model));
+        folder.save(&config)?;
+        Ok(Project::new(folder.root, config))
+    }
+
     /// What the folder `root` holds: the kind of app, why, and for a native iOS app the apps its
     /// schemes build. Asks `xcodebuild` about each scheme, so it takes seconds; an unsupported
     /// kind is a finding, not an error. Fails with `INVALID_ARGS` when `root` isn't a folder,
@@ -179,6 +200,17 @@ fn pinning(device: &DeviceInfo) -> IosDevice {
             .first()
             .map(ToString::to_string),
     }
+}
+
+/// `trimmingCharacters(in: .whitespaces)`: spaces and tabs, not line breaks.
+fn trimming_whitespaces(text: &str) -> &str {
+    text.trim_matches(|c: char| {
+        c.is_whitespace()
+            && !matches!(
+                c,
+                '\n' | '\r' | '\u{0B}' | '\u{0C}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+            )
+    })
 }
 
 /// The engine's reader, which `ProjectInspector` takes by value.

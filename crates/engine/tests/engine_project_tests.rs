@@ -12,7 +12,7 @@ use crampet_flows::FlowSummary;
 use crampet_persistence::{IndexStore, ProjectFolder, SqliteProjectRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{FlowId, ProjectId};
-use crampet_projects::config::{Container, IosTarget, Targets};
+use crampet_projects::config::{AgentRole, Container, IosTarget, Targets};
 use crampet_projects::{ProjectConfig, ProjectKind, ProjectRepository};
 use support::PROJECT_ID;
 use support::flows::{SETTINGS, SIGN_IN, files as flows};
@@ -363,4 +363,26 @@ fn the_configuration_prints_without_the_environment() {
     assert!(!format!("{configuration:#?}").contains("4321"));
     assert!(!format!("{configuration}").contains("4321"));
     assert!(!format!("{:?}", Engine::new(configuration)).contains("4321"));
+}
+
+/// No Swift row: `Engine.setAgent` is the app's Agents screen's, which no Swift test covers.
+#[tokio::test]
+async fn setting_a_roles_agent_writes_it_to_the_projects_config() {
+    let engine = support::engine(&[]);
+    let project = engine
+        .open_project(&support::project(None, &flows(&[])))
+        .await
+        .unwrap();
+
+    let set = Engine::set_agent(AgentRole::Planner, None, Some(" opus\t"), &project).unwrap();
+    let written = engine.open_project(&project.root).await.unwrap();
+    let reset = Engine::set_agent(AgentRole::Planner, None, Some(" "), &set).unwrap();
+
+    assert_eq!(
+        set.config.agents().get(AgentRole::Planner).model.as_deref(),
+        Some("opus")
+    );
+    assert_eq!(written.config, set.config);
+    assert_eq!(reset.config.agents().get(AgentRole::Planner).model, None);
+    assert_eq!(reset.config.agents(), project.config.agents());
 }
