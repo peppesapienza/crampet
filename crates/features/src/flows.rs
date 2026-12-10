@@ -19,11 +19,11 @@ use crampet_execution::RecordedResult;
 use crampet_flows::Grade;
 use crampet_workspace::flows::{FlowRow, FlowsModel, FlowsPhase, StepRow};
 
-use crate::controls::{
-    ContentUnavailable, code_chip, column, progress, table_header, table_row, tag_chip,
-};
 use crate::presentation::{brief, grade_badge, grade_basis, relative, result_title, result_tone};
 use crate::window::ProjectWindow;
+use crampet_design_system::{
+    ContentUnavailable, Spinner, code_chip, column, table_header, table_row, tag_chip,
+};
 
 const TAGS: f32 = 150.;
 const STEPS: f32 = 44.;
@@ -65,7 +65,7 @@ impl ProjectWindow {
             return div().into_any_element();
         };
         match model.phase() {
-            FlowsPhase::Loading => progress(theme).into_any_element(),
+            FlowsPhase::Loading => Spinner::filling().into_any_element(),
             FlowsPhase::Failed(error) => {
                 ContentUnavailable::new("Can't Read the Flows", Icon::TriangleAlert)
                     .description(

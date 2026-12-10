@@ -5,7 +5,7 @@
 //! Dates are written in UTC, as `en_US` writes them: Foundation formats in the user's locale and
 //! time zone, which needs a dependency the rebuild hasn't taken (listed in #311's report).
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use crampet_design_system::Icon;
 use crampet_design_system::{SelectorGrade, StatusTone};
@@ -84,160 +84,9 @@ fn round_half_even(value: u128, unit: u128) -> u128 {
     }
 }
 
-// Dates
+// Dates: in the local time zone, as Foundation writes them (#317).
 
-/// `now`, `4m`, `2h`, `3d`, then the date: a sidebar row's age, as the prototype writes it.
-pub fn age(date: SystemTime, now: SystemTime) -> String {
-    let seconds = now.duration_since(date).unwrap_or_default().as_secs();
-    match seconds {
-        0..60 => "now".to_owned(),
-        60..3600 => format!("{}m", seconds / 60),
-        3600..86_400 => format!("{}h", seconds / 3600),
-        86_400..604_800 => format!("{}d", seconds / 86_400),
-        _ => {
-            let civil = Civil::of(date);
-            format!("{} {}", MONTHS[civil.month - 1], civil.day)
-        }
-    }
-}
-
-/// `2 minutes ago`, `yesterday`, `last week`: `.relative(presentation: .named)`, with
-/// `abbreviated` its `unitsStyle: .abbreviated` (`2 mins ago`). Foundation counts days by the
-/// calendar; this counts them by 24 hours.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss,
-    reason = "seconds and days, positive and far below 2^52"
-)]
-pub fn relative(date: SystemTime, now: SystemTime, abbreviated: bool) -> String {
-    let (seconds, future) = match now.duration_since(date) {
-        Ok(past) => (past.as_secs_f64(), false),
-        Err(ahead) => (ahead.duration().as_secs_f64(), true),
-    };
-    let round = |value: f64| value.round().max(1.0) as u64;
-    let (count, unit, short, last) = if seconds < 59.5 {
-        (seconds.round() as u64, "second", "sec", None)
-    } else if seconds < 3570. {
-        (round(seconds / 60.), "minute", "min", None)
-    } else if seconds < 84_600. {
-        (round(seconds / 3600.), "hour", "hr", None)
-    } else {
-        let days = round(seconds / 86_400.);
-        if days < 7 {
-            (days, "day", "day", Some(("yesterday", "tomorrow")))
-        } else if days < 28 {
-            (
-                round(days as f64 / 7.),
-                "week",
-                "wk",
-                Some(("last week", "next week")),
-            )
-        } else if days < 365 {
-            (
-                round(days as f64 / 30.),
-                "month",
-                "mo",
-                Some(("last month", "next month")),
-            )
-        } else {
-            (
-                round(days as f64 / 365.),
-                "year",
-                "yr",
-                Some(("last year", "next year")),
-            )
-        }
-    };
-    if count == 1
-        && let Some((past, ahead)) = last
-    {
-        let named = if future { ahead } else { past };
-        return match (abbreviated, unit) {
-            (true, "week") => named.replace("week", "wk"),
-            (true, "month") => named.replace("month", "mo"),
-            (true, "year") => named.replace("year", "yr"),
-            _ => named.to_owned(),
-        };
-    }
-    let unit = if abbreviated { short } else { unit };
-    // Foundation's abbreviations take an `s` too, but `mo` doesn't.
-    let plural = if count == 1 || unit == "mo" { "" } else { "s" };
-    if future {
-        format!("in {count} {unit}{plural}")
-    } else {
-        format!("{count} {unit}{plural} ago")
-    }
-}
-
-/// `Dec 12, 2026 at 1:40 AM`: `formatted(date: .abbreviated, time: .shortened)`.
-pub fn date_time(date: SystemTime) -> String {
-    let c = Civil::of(date);
-    let (hour, meridiem) = match c.hour {
-        0 => (12, "AM"),
-        1..12 => (c.hour, "AM"),
-        12 => (12, "PM"),
-        _ => (c.hour - 12, "PM"),
-    };
-    format!(
-        "{} {}, {} at {hour}:{:02} {meridiem}",
-        MONTHS[c.month - 1],
-        c.day,
-        c.year,
-        c.minute
-    )
-}
-
-/// `14:03:07`: a log line's time.
-pub fn clock(date: SystemTime) -> String {
-    let c = Civil::of(date);
-    format!("{:02}:{:02}:{:02}", c.hour, c.minute, c.second)
-}
-
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-/// A UTC date's fields (Howard Hinnant's `civil_from_days`).
-#[derive(Debug, PartialEq, Eq)]
-struct Civil {
-    year: i64,
-    month: usize,
-    day: u32,
-    hour: u64,
-    minute: u64,
-    second: u64,
-}
-
-impl Civil {
-    fn of(date: SystemTime) -> Self {
-        let seconds = date
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-        let (days, rest) = (
-            i64::try_from(seconds / 86_400).unwrap_or(0),
-            seconds % 86_400,
-        );
-        let z = days + 719_468;
-        let era = z.div_euclid(146_097);
-        let doe = z - era * 146_097;
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let day = doy - (153 * mp + 2) / 5 + 1;
-        let month = if mp < 10 { mp + 3 } else { mp - 9 };
-        let year = yoe + era * 400 + i64::from(month <= 2);
-        Self {
-            year,
-            month: usize::try_from(month).unwrap_or(1),
-            day: u32::try_from(day).unwrap_or(1),
-            hour: rest / 3600,
-            minute: rest % 3600 / 60,
-            second: rest % 60,
-        }
-    }
-}
+pub use crampet_design_system::dates::{age, clock, date_time, relative};
 
 // Sizes
 
@@ -741,60 +590,6 @@ mod tests {
         for (bytes, text) in cases {
             assert_eq!(byte_count(bytes), text, "{bytes} bytes");
         }
-    }
-
-    #[test]
-    fn ages_count_up_then_give_the_date() {
-        let now = UNIX_EPOCH + Duration::from_mins(29_950_000);
-        let ago = |s| now - Duration::from_secs(s);
-        assert_eq!(age(ago(59), now), "now");
-        assert_eq!(age(ago(4 * 60), now), "4m");
-        assert_eq!(age(ago(2 * 3600), now), "2h");
-        assert_eq!(age(ago(3 * 86_400), now), "3d");
-        assert_eq!(age(ago(30 * 86_400), now), "Nov 11");
-        assert_eq!(age(now + Duration::from_secs(5), now), "now");
-    }
-
-    #[test]
-    fn relative_dates_name_the_nearest_unit() {
-        let now = UNIX_EPOCH + Duration::from_mins(29_950_000);
-        let ago = |s| now - Duration::from_secs(s);
-        let cases = [
-            (10, "10 seconds ago", "10 secs ago"),
-            (60, "1 minute ago", "1 min ago"),
-            (125, "2 minutes ago", "2 mins ago"),
-            (3599, "1 hour ago", "1 hr ago"),
-            (7200, "2 hours ago", "2 hrs ago"),
-            (86_399, "yesterday", "yesterday"),
-            (172_800, "2 days ago", "2 days ago"),
-            (604_800, "last week", "last wk"),
-            (1_209_600, "2 weeks ago", "2 wks ago"),
-            (2_592_000, "last month", "last mo"),
-            (31_536_000, "last year", "last yr"),
-            (63_072_000, "2 years ago", "2 yrs ago"),
-        ];
-        for (seconds, named, abbreviated) in cases {
-            assert_eq!(relative(ago(seconds), now, false), named, "{seconds} s");
-            assert_eq!(
-                relative(ago(seconds), now, true),
-                abbreviated,
-                "{seconds} s"
-            );
-        }
-        assert_eq!(
-            relative(now + Duration::from_secs(5), now, false),
-            "in 5 seconds"
-        );
-    }
-
-    #[test]
-    fn dates_read_in_utc() {
-        let date = UNIX_EPOCH + Duration::from_mins(29_950_000);
-        assert_eq!(date_time(date), "Dec 11, 2026 at 2:40 PM");
-        assert_eq!(clock(date), "14:40:00");
-        assert_eq!(date_time(UNIX_EPOCH), "Jan 1, 1970 at 12:00 AM");
-        let leap = UNIX_EPOCH + Duration::from_hours(264_384);
-        assert_eq!(date_time(leap), "Feb 29, 2000 at 12:00 AM");
     }
 
     #[test]

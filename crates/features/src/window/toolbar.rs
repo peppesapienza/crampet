@@ -13,8 +13,9 @@ use crampet_design_system::{
 use crampet_workspace::window::Route;
 
 use super::{Menu, ProjectWindow, TOOLBAR_HEIGHT};
-use crate::controls::{MenuItem, MenuPill, chevron_right};
+use crate::controls::chevron_right;
 use crate::presentation::{agent_page_title, route_title, session_title};
+use crampet_design_system::{MenuItem, MenuPill};
 
 impl ProjectWindow {
     pub(super) fn toolbar(&mut self, cx: &mut Context<Self>) -> Div {

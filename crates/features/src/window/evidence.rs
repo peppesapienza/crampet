@@ -29,12 +29,12 @@ use crampet_workspace::evidence::{
 use crampet_workspace::runs::RunViewState;
 
 use super::ProjectWindow;
-use crate::controls::{code_chip, copyable_value, progress, sheet};
 use crate::presentation::{
     byte_count, evidence_kind_icon, evidence_kind_title, likeness_title, relative, result_tone,
     step_title,
 };
 use crate::sessions::report::failure_message;
+use crampet_design_system::{Spinner, code_chip, copyable_value, sheet};
 
 const KINDS: [EvidenceItemKind; 5] = [
     EvidenceItemKind::Snapshot,
@@ -57,7 +57,12 @@ impl ProjectWindow {
         let model = self.model.evidence()?;
         let mut content: Vec<AnyElement> = Vec::new();
         match model.phase() {
-            EvidencePhase::Loading => content.push(progress(theme).h(px(80.)).into_any_element()),
+            EvidencePhase::Loading => content.push(
+                div()
+                    .h(px(80.))
+                    .child(Spinner::filling())
+                    .into_any_element(),
+            ),
             EvidencePhase::Failed(error) => content.push(
                 Panel::new()
                     .child(failure_message(
@@ -706,7 +711,12 @@ fn preview(preview: Option<&Preview>, item: &EvidenceItem, theme: Theme) -> Vec<
                 .child(message.clone())
                 .into_any_element(),
         ],
-        None => vec![progress(theme).h(px(40.)).into_any_element()],
+        None => vec![
+            div()
+                .h(px(40.))
+                .child(Spinner::filling())
+                .into_any_element(),
+        ],
     }
 }
 

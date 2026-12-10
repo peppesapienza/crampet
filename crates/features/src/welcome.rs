@@ -26,9 +26,9 @@ use crampet_workspace::welcome::{
 };
 use crampet_workspace::window::{CheckoutReference, OpenProjectModel, ProjectOpening};
 
-use crate::controls::{ContentUnavailable, progress, radio, sheet};
 use crate::presentation::abbreviating_with_tilde;
 use crate::runtime::{self, drive};
+use crampet_design_system::{ContentUnavailable, Spinner, radio, sheet};
 
 pub const WIDTH: f32 = 800.;
 pub const HEIGHT: f32 = 520.;
@@ -498,7 +498,7 @@ impl WelcomeView {
                 .flex()
                 .items_center()
                 .gap(Space::MD)
-                .child(div().size(px(20.)).child(progress(theme)))
+                .child(Spinner::new().small())
                 .child(div().text_color(theme.ink_muted()).child(
                     "Looking at the project. Xcode lists its schemes, which takes a few seconds.",
                 ))
@@ -720,7 +720,7 @@ fn pending_row(item: Item, theme: Theme) -> Div {
         .items_start()
         .gap(Space::MD)
         .py(Space::SM)
-        .child(div().w(Space::LG).h(px(16.)).child(progress(theme)))
+        .child(div().w(Space::LG).child(Spinner::new().small()))
         .child(
             div()
                 .flex()

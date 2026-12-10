@@ -19,9 +19,10 @@ use crampet_projects::config::{AgentProgram, AgentRole, Agents};
 use crampet_workspace::settings::{AgentSignInModel, TestOutcome};
 use crampet_workspace::step::Step;
 
-use crate::controls::{checkbox, footnote, radio};
+use crate::controls::footnote;
 use crate::presentation::abbreviating_with_tilde;
 use crate::window::ProjectWindow;
+use crampet_design_system::{checkbox, radio};
 
 actions!(
     crampet,
@@ -405,20 +406,17 @@ impl ProjectWindow {
                             .px(Space::LG)
                             .py(Space::MD)
                             .child(div().text_color(theme.ink_subtle()).child("›_"))
-                            .child(
-                                div()
-                                    .code()
-                                    .min_w_0()
-                                    .child(crate::controls::copyable_value(
-                                        "copy-login",
-                                        command.to_owned(),
-                                        copied,
-                                        theme,
-                                        cx.listener(move |window, _, _, cx| {
-                                            window.copy(&value, cx);
-                                        }),
-                                    )),
-                            ),
+                            .child(div().code().min_w_0().child(
+                                crampet_design_system::copyable_value(
+                                    "copy-login",
+                                    command.to_owned(),
+                                    copied,
+                                    theme,
+                                    cx.listener(move |window, _, _, cx| {
+                                        window.copy(&value, cx);
+                                    }),
+                                ),
+                            )),
                     )
                     .into_any_element(),
             );

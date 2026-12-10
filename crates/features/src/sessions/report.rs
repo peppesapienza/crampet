@@ -20,11 +20,11 @@ use crampet_primitives::FlowId;
 use crampet_workspace::runs::{RunModel, RunViewState};
 use crampet_workspace::window::SessionTab;
 
-use crate::controls::code_chip;
 use crate::presentation::{
     PhaseMark, brief, brief_ms, elapsed, flow_tone, phase_marks, result_title, result_tone,
     run_setup_line, run_status_title, run_status_tone, run_title, step_tone,
 };
+use crampet_design_system::code_chip;
 
 /// What a view showing a run report does when it's used.
 pub trait ReportHost: Sized + 'static {

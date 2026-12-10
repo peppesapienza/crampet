@@ -35,9 +35,9 @@ use crampet_workspace::runs::RunModel;
 use crampet_workspace::step::Step;
 use crampet_workspace::window::{AgentPage, ProjectWindowModel, Route, SessionTab};
 
-use crate::controls::sheet;
 use crate::runtime::{self, drive};
 use crate::sessions::report::ReportHost;
+use crampet_design_system::sheet;
 
 pub use mirror::{INSPECTOR_SCALE, Mirror};
 

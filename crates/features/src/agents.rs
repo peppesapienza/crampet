@@ -16,8 +16,9 @@ use crampet_primitives::Keyword;
 use crampet_projects::config::{Agent, AgentProgram, AgentRole, Agents};
 use crampet_workspace::window::AgentPage;
 
-use crate::controls::{MenuItem, MenuPill, column, footnote, table_header, table_row};
+use crate::controls::footnote;
 use crate::window::ProjectWindow;
+use crampet_design_system::{MenuItem, MenuPill, column, table_header, table_row};
 
 const AGENT_COLUMN: f32 = 140.;
 const MODEL_COLUMN: f32 = 200.;

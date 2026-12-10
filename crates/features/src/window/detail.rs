@@ -11,9 +11,9 @@ use crampet_design_system::{ActiveTheme, Button, ButtonKind};
 use crampet_workspace::window::{Route, WindowPhase};
 
 use super::ProjectWindow;
-use crate::controls::{ContentUnavailable, progress};
 use crate::presentation::{route_icon, route_title};
 use crate::sessions::report::{ReportEvidence, RunReport};
+use crampet_design_system::{ContentUnavailable, Spinner};
 
 impl ProjectWindow {
     pub(super) fn detail(
@@ -24,7 +24,7 @@ impl ProjectWindow {
     ) -> Div {
         let theme = cx.theme();
         let screen: AnyElement = match self.model.phase() {
-            WindowPhase::Opening => progress(theme).into_any_element(),
+            WindowPhase::Opening => Spinner::filling().into_any_element(),
             WindowPhase::Failed(error) => ContentUnavailable::new(
                 format!("Can't Open {}", self.model.checkout.name()),
                 Icon::TriangleAlert,

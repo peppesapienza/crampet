@@ -17,8 +17,8 @@ use crampet_primitives::SessionId;
 use crampet_workspace::device::{DeviceMirrorModel, DeviceStreaming, MirrorPhase};
 
 use super::ProjectWindow;
-use crate::controls::sheet;
 use crate::runtime::{self, drive};
+use crampet_design_system::sheet;
 
 /// Readable at the inspector's width (spike #134).
 pub const INSPECTOR_SCALE: f64 = 0.33;

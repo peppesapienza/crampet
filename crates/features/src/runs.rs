@@ -18,14 +18,14 @@ use crampet_primitives::FlowId;
 use crampet_workspace::flows::FlowRow;
 use crampet_workspace::window::Route;
 
-use crate::controls::{
-    ContentUnavailable, checkbox, column, sheet, table_header, table_row, tag_chip,
-};
 use crate::presentation::{
     age, brief, elapsed, session_duration, session_flows_text, session_result_title, session_title,
     session_tone,
 };
 use crate::window::ProjectWindow;
+use crampet_design_system::{
+    ContentUnavailable, checkbox, column, sheet, table_header, table_row, tag_chip,
+};
 
 pub const PAGE_SIZE: usize = 25;
 const STARTED: f32 = 96.;

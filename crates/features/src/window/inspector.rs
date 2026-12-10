@@ -11,8 +11,8 @@ use crampet_workspace::flows::FlowsPhase;
 use crampet_workspace::window::{AgentPage, Route, SessionTab};
 
 use super::ProjectWindow;
-use crate::controls::copyable_value;
 use crate::presentation::abbreviating_with_tilde;
+use crampet_design_system::copyable_value;
 
 impl ProjectWindow {
     pub(super) fn inspector(&mut self, cx: &mut Context<Self>) -> Div {
