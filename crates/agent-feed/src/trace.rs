@@ -1,5 +1,6 @@
 //! `Trace.swift`: the lines of an agent's steps under its message (shadcn's Trace).
 
+use std::ops::Range;
 use std::time::Duration;
 
 use gpui::prelude::*;
@@ -118,8 +119,10 @@ pub struct TraceLine {
     id: ElementId,
     icon: Icon,
     title: SharedString,
+    target: Option<SharedString>,
     medium: bool,
     detail: Option<SharedString>,
+    code_detail: bool,
     status: TraceStatus,
     tint: Option<ColorToken>,
     reduce_motion: bool,
@@ -132,17 +135,35 @@ impl TraceLine {
             id: id.into(),
             icon,
             title: title.into(),
+            target: None,
             medium: false,
             detail: None,
+            code_detail: false,
             status: TraceStatus::Done,
             tint: None,
             reduce_motion: false,
         }
     }
 
+    /// What the step acted on, after the title in code type: `Tapped #home.continue`.
+    #[must_use]
+    pub fn target(mut self, target: impl Into<SharedString>) -> Self {
+        self.target = Some(target.into());
+        self
+    }
+
     #[must_use]
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
+        self.code_detail = false;
+        self
+    }
+
+    /// A detail that's an id, in code type: the flow a draft writes.
+    #[must_use]
+    pub fn code_detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
+        self.code_detail = true;
         self
     }
 
@@ -177,11 +198,13 @@ impl RenderOnce for TraceLine {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let tint = self.tint.map(|tint| theme.color(tint));
+        let (words, code) = titled(self.title, self.target);
         let title = div()
             .min_w_0()
             .when(self.medium, |title| title.font_weight(FontWeight::MEDIUM))
             .child(
-                Shimmer::new(self.id, self.title, self.status.title_color(&theme))
+                Shimmer::new(self.id, words, self.status.title_color(&theme))
+                    .code(code)
                     .active(self.status == TraceStatus::Running)
                     .reduce_motion(self.reduce_motion),
             );
@@ -215,11 +238,33 @@ impl RenderOnce for TraceLine {
                         div()
                             .flex_none()
                             .whitespace_nowrap()
-                            .text_style(TextStyle::Caption)
+                            .map(|line| {
+                                if self.code_detail {
+                                    line.code()
+                                } else {
+                                    line.text_style(TextStyle::Caption)
+                                }
+                            })
                             .text_color(self.status.detail_color(&theme))
                             .child(detail)
                     })),
             )
+    }
+}
+
+/// A line's words, `title target`, and which of them are the target.
+fn titled(
+    title: SharedString,
+    target: Option<SharedString>,
+) -> (SharedString, Option<Range<usize>>) {
+    match target {
+        Some(target) => {
+            let start = title.len() + 1;
+            let words = format!("{title} {target}");
+            let end = words.len();
+            (words.into(), Some(start..end))
+        }
+        None => (title, None),
     }
 }
 
@@ -391,6 +436,17 @@ impl RenderOnce for TraceDetail {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_target_follows_the_title_and_is_the_part_in_code() {
+        let (words, code) = titled("Tapped".into(), Some("#home.continue".into()));
+        assert_eq!(words, "Tapped #home.continue");
+        assert_eq!(&words[code.expect("a target")], "#home.continue");
+        assert_eq!(
+            titled("Read the screen".into(), None),
+            ("Read the screen".into(), None)
+        );
+    }
 
     #[test]
     fn a_disclosure_opens_while_running_until_the_person_chooses() {

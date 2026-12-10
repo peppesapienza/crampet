@@ -416,13 +416,21 @@ fn steps_summary(
         })
 }
 
+/// An action as a line, what it acted on in code type.
+fn action_line(id: ElementId, action: &TraceAction) -> TraceLine {
+    let title = action_title(action);
+    let line = TraceLine::new(id, action_icon(action), title.verb).status(action_status(action));
+    match title.target {
+        Some(target) => line.target(target),
+        None => line,
+    }
+}
+
 /// One step, as a trace line; one with more to read opens to it.
 fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
     match step {
         FeedStep::Action { action, .. } => {
-            let mut line =
-                TraceLine::new(id(key), action_icon(action), action_title(action).plain())
-                    .status(action_status(action));
+            let mut line = action_line(id(key), action);
             if let Some(note) = action_note(action) {
                 line = line.detail(note);
             }
@@ -460,7 +468,7 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
             };
             let mut line = TraceLine::new(id(key), Icon::FileText, title);
             if let Some(flow) = &row.flow_id {
-                line = line.detail(flow.to_string());
+                line = line.code_detail(flow.to_string());
             }
             match &row.draft {
                 Some(draft) if *attempt == row.draft_attempt => {
@@ -651,12 +659,7 @@ fn thumbnail(
 /// A screen at a size to read, with the action that left it.
 fn screen_detail(screen: &ActionScreen, cx: &App) -> AnyElement {
     let action = &screen.action;
-    let mut line = TraceLine::new(
-        "screen-detail-action",
-        action_icon(action),
-        action_title(action).plain(),
-    )
-    .status(action_status(action));
+    let mut line = action_line("screen-detail-action".into(), action);
     if let Some(note) = action_note(action) {
         line = line.detail(note);
     }

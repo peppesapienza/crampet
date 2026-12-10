@@ -11,11 +11,11 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{
     Animation, AnimationExt, App, ElementId, HighlightStyle, Hsla, Pixels, SharedString,
-    StyledText, Window, div, px,
+    StyledText, Window, combine_highlights, div, px,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-use crampet_design_system::ActiveTheme;
+use crampet_design_system::{ActiveTheme, Typeface};
 
 /// One sweep.
 pub const PERIOD: Duration = Duration::from_millis(1600);
@@ -92,6 +92,7 @@ pub struct Shimmer {
     id: ElementId,
     text: SharedString,
     color: Hsla,
+    code: Option<Range<usize>>,
     active: bool,
     reduce_motion: bool,
 }
@@ -104,9 +105,17 @@ impl Shimmer {
             id: id.into(),
             text: text.into(),
             color,
+            code: None,
             active: true,
             reduce_motion: false,
         }
+    }
+
+    /// The bytes of the text in the code face, such as the element an action names.
+    #[must_use]
+    pub fn code(mut self, range: Option<Range<usize>>) -> Self {
+        self.code = range;
+        self
     }
 
     #[must_use]
@@ -127,17 +136,37 @@ impl Shimmer {
 impl RenderOnce for Shimmer {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let line = div().min_w_0().truncate().text_color(self.color);
+        let code = self.code;
+        let family: Vec<(Range<usize>, SharedString)> = code
+            .clone()
+            .map(|range| (range, Typeface::Mono.family().into()))
+            .into_iter()
+            .collect();
+        let styled = StyledText::new(self.text.clone()).with_font_family_overrides(family);
         if !self.active || self.reduce_motion {
-            return line.child(self.text);
+            return line.child(styled.with_highlights(split_at(Vec::new(), code)));
         }
         let light = cx.theme().canvas();
-        let (text, color) = (self.text.clone(), self.color);
-        line.child(StyledText::new(self.text).with_animation(
+        let (text, color) = (self.text, self.color);
+        line.child(styled.with_animation(
             self.id,
             Animation::new(PERIOD).repeat(),
-            move |styled, progress| styled.with_highlights(runs_at(&text, color, light, progress)),
+            move |styled, progress| {
+                let lit = runs_at(&text, color, light, progress);
+                styled.with_highlights(split_at(lit, code.clone()))
+            },
         ))
     }
+}
+
+/// `highlights` with a run boundary at each end of `code`: GPUI changes a run's face only when
+/// the whole run is inside the range.
+fn split_at(
+    highlights: Vec<(Range<usize>, HighlightStyle)>,
+    code: Option<Range<usize>>,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    let code = code.map(|range| (range, HighlightStyle::default()));
+    combine_highlights(highlights, code).collect()
 }
 
 #[cfg(test)]
@@ -183,6 +212,24 @@ mod tests {
             .expect("the middle is lit");
         assert!(middle.l > 0.5, "{middle:?}");
         assert_eq!(runs_at("Turning on", ink, canvas, 0.).len(), 0);
+    }
+
+    #[test]
+    fn the_code_part_is_a_run_of_its_own() {
+        let ranges = |highlights: Vec<(Range<usize>, HighlightStyle)>| {
+            highlights
+                .into_iter()
+                .map(|(range, _)| range)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ranges(split_at(Vec::new(), Some(7..21))), vec![7..21]);
+        // A lit character across the boundary splits there.
+        let lit = vec![(6..9, HighlightStyle::color(gpui::red()))];
+        assert_eq!(ranges(split_at(lit, Some(7..21))), vec![6..7, 7..9, 9..21]);
+        assert_eq!(
+            ranges(split_at(Vec::new(), None)),
+            Vec::<Range<usize>>::new()
+        );
     }
 
     #[test]
