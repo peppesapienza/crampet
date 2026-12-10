@@ -1,5 +1,8 @@
 //! `Crampet`, the desktop app: the runtime and the `Engine`, then GPUI until the app quits.
 
+// Else Windows opens a console beside the installed app. Debug builds keep it, for their output.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::process::ExitCode;
 
 use crampet_app::App;

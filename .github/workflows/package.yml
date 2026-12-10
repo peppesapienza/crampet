@@ -1,0 +1,172 @@
+name: Package
+
+# The packages of the app and the CLI on the three OSes (D82, #322): built by scripts/package.sh,
+# then installed on a fresh runner, where the installed app opens (scripts/smoke-app.sh) and the
+# installed CLI answers. Nothing is signed or published: that's M13.
+#
+# Run by hand. GitHub only offers that once the workflow is on main, so it also runs on pull
+# requests that change the packaging.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/package.yml"
+      - "packaging/**"
+      - "scripts/package.sh"
+      - "scripts/build-driver-products.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # CrampetDriver needs Xcode 27, and the app macOS 27.
+        os: [xcode-27, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - run: rustup show active-toolchain
+      # GPUI's system libraries on Linux (docs/spikes/10-gpui.md).
+      - name: GPUI's Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libvulkan-dev
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo-packager
+        if: runner.os != 'macOS'
+        run: cargo install --locked cargo-packager@0.11.8
+      - name: Package
+        shell: bash
+        run: scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ runner.os }}
+          path: |
+            .build/package/out/*.zip
+            .build/package/out/*.deb
+            .build/package/out/*.AppImage
+            .build/package/out/*.msi
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-info-${{ runner.os }}
+          path: .build/package/debug-info
+          if-no-files-found: error
+
+  # A fresh runner: no build, no Rust, only the package and what it declares. The checkout is for
+  # the smoke script and the fixture it opens.
+  install:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-${{ runner.os }}
+          path: ${{ runner.temp }}/package
+
+      - name: Install on macOS
+        if: runner.os == 'macOS'
+        run: ditto -x -k "$RUNNER_TEMP"/package/*.zip /Applications
+      - name: The installed CLI
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --strict --deep /Applications/Crampet.app
+          cli=/Applications/Crampet.app/Contents/Helpers/crampet
+          "$cli" --version
+          # It finds the driver the bundle carries. Doctor may fail on what the runner lacks.
+          "$cli" doctor | tee "$RUNNER_TEMP/doctor.txt" || true
+          grep -F 'in the app bundle' "$RUNNER_TEMP/doctor.txt"
+      - name: Open the installed app
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: scripts/smoke-app.sh /Applications/Crampet.app/Contents/MacOS/Crampet "$RUNNER_TEMP/smoke"
+
+      # apt installs what the package depends on. The rest is what a desktop already has (a Vulkan
+      # driver), and an X server to open the app on.
+      - name: Install on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "$RUNNER_TEMP"/package/*.deb
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers xvfb xauth imagemagick
+      - name: The installed CLI
+        if: runner.os == 'Linux'
+        run: |
+          command -v crampet
+          crampet --version
+          test -d /usr/share/crampet/driver
+      - name: Open the installed app
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' \
+            scripts/smoke-app.sh /usr/bin/crampet-app "$RUNNER_TEMP/smoke/deb"
+      # Runners have no FUSE, so the AppImage unpacks itself to run.
+      - name: Open the AppImage
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        timeout-minutes: 5
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          image=$(echo "$RUNNER_TEMP"/package/*.AppImage)
+          chmod +x "$image"
+          (cd "$RUNNER_TEMP" && "$image" --appimage-extract >/dev/null)
+          "$RUNNER_TEMP/squashfs-root/usr/bin/crampet" --version
+          xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' \
+            scripts/smoke-app.sh "$image" "$RUNNER_TEMP/smoke/appimage"
+
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem "$env:RUNNER_TEMP\package\*.msi").FullName
+          $log = "$env:RUNNER_TEMP\msi.log"
+          $installer = Start-Process msiexec -Wait -PassThru `
+            -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$log`""
+          if ($installer.ExitCode -ne 0) { Get-Content $log -Tail 80; exit 1 }
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      # The PATH a new terminal would get: this step's was set before the install.
+      - name: The installed CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+          (Get-Command crampet).Source
+          crampet --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Open the installed app
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: bash
+        run: scripts/smoke-app.sh "/c/Program Files/Crampet/Crampet.exe" "$RUNNER_TEMP/smoke"
+
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-${{ runner.os }}
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: warn

@@ -1,0 +1,20 @@
+# cargo-packager's configuration for the MSI. scripts/package.sh fills in @VERSION@ and copies this
+# to .build/package/, which the relative paths start from.
+product-name = "Crampet"
+version = "@VERSION@"
+identifier = "app.peppe.Crampet"
+description = "Deterministic, self-healing e2e tests for mobile apps"
+authors = ["Crampet contributors"]
+publisher = "Crampet"
+copyright = "MIT License"
+category = "DeveloperTool"
+icons = ["../../packaging/icons/icon.ico"]
+out-dir = "out"
+binaries-dir = "stage"
+binaries = [{ path = "Crampet", main = true }]
+# NTFS folds case, so the CLI has its own folder (D78).
+resources = [{ src = "stage/cli/crampet.exe", target = "bin/crampet.exe" }]
+
+[wix]
+fragment-paths = ["../../packaging/windows/cli-path.wxs"]
+component-refs = ["CliOnPath"]

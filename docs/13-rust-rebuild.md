@@ -177,8 +177,9 @@ a decision each):
 - **Chrome and type per OS (D56–D58).** Native toolbars and Dynamic Type aren't available. D56–D58 were written for
   macOS (SF Pro and SF Mono, the Mac's window chrome). Each OS needs its answer: the system font where we can, or a
   bundled typeface on every OS.
-- **Packaging, per OS.** A notarised `Crampet.app` (Info.plist, icon, hardened runtime; ADR-0006 still means no
-  sandbox), a signed Windows installer and a Linux package. These replace the Xcode project.
+- **Packaging, per OS (D82).** `scripts/package.sh` builds `Crampet.app`, a `.deb` and an AppImage, or an MSI;
+  [packaging/README.md](../packaging/README.md) has the layouts. They're unsigned until M13, which signs and
+  notarises them. These replace the Xcode project.
 
 ## 7. Phases
 

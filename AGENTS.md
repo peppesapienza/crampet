@@ -290,6 +290,7 @@ cargo run -p crampet-app                           # the desktop app (CRAMPET_ST
 docker run --rm --init -v "$PWD":/src -w /src rust:1.100 cargo test --workspace   # the Linux run (--init reaps the process-tree tests' orphans)
 swift test --package-path packages/core --filter DriverContractTests        # the Swift side of contracts/driver
 scripts/parity/compare.sh --cli target/debug/crampet   # a CLI against contracts/baseline (--e2e --device-id <udid>: the soak)
+scripts/package.sh                                 # this OS's packages, into .build/package/ (packaging/README.md)
 
 # once per clone: enforce conventional commit messages
 git config core.hooksPath .githooks

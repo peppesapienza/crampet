@@ -1,0 +1,3 @@
+Crampet's device drivers go here (D55).
+
+CrampetDriver drives iOS simulators, which only a macOS host has, so this package carries none.

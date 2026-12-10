@@ -96,6 +96,10 @@ undocumented_unsafe_blocks = "warn"
 [profile.dev]
 debug = "line-tables-only"
 
+# For crash reports. scripts/package.sh strips it from what ships and keeps it aside (D82).
+[profile.release]
+debug = "line-tables-only"
+
 # GPUI's own: Zed's root [patch.crates-io] doesn't reach a downstream workspace, so the ones GPUI needs
 # are copied from it at the pinned rev (docs/spikes/10-gpui.md). Only the UI crates use them.
 [patch.crates-io]
