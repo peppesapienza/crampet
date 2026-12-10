@@ -1,0 +1,383 @@
+//! `Trace.swift`: the lines of an agent's steps under its message (shadcn's Trace).
+
+use gpui::prelude::*;
+use gpui::{AnyElement, App, ElementId, FontWeight, Hsla, SharedString, Window, div, px};
+
+use crampet_design_system::{
+    ActiveTheme, ColorToken, Radius, Space, Stroke, TextStyle, Theme, TypeStyled,
+};
+
+use crate::shimmer::Shimmer;
+
+/// Where a step an agent takes stands. The title says it too, in words, since colour and motion
+/// alone don't reach everyone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TraceStatus {
+    Done,
+    /// In progress: the title is in the present tense and shimmers.
+    Running,
+    Failed,
+    /// Done, with something to look at.
+    Warning,
+    /// Not started, as a plan's later step.
+    Pending,
+}
+
+impl TraceStatus {
+    pub const ALL: [Self; 5] = [
+        Self::Done,
+        Self::Running,
+        Self::Failed,
+        Self::Warning,
+        Self::Pending,
+    ];
+
+    /// The icon's colour; `tint` colours it when the status doesn't (a marked step's check).
+    pub fn icon_color(self, tint: Option<Hsla>, theme: &Theme) -> Hsla {
+        match self {
+            Self::Done => tint.unwrap_or_else(|| theme.ink_subtle()),
+            Self::Running => theme.running(),
+            Self::Failed => theme.fail(),
+            Self::Warning => theme.attention(),
+            Self::Pending => theme.ink_subtle(),
+        }
+    }
+
+    pub fn title_color(self, theme: &Theme) -> Hsla {
+        match self {
+            Self::Done | Self::Warning => theme.ink_muted(),
+            Self::Running => theme.ink(),
+            Self::Failed => theme.fail(),
+            Self::Pending => theme.ink_subtle(),
+        }
+    }
+
+    pub fn detail_color(self, theme: &Theme) -> Hsla {
+        match self {
+            Self::Failed => theme.fail().opacity(0.8),
+            _ => theme.ink_subtle(),
+        }
+    }
+}
+
+/// The lines of an agent's steps, on a hairline that ties them to the message above.
+#[derive(Default, IntoElement)]
+pub struct Trace {
+    children: Vec<AnyElement>,
+}
+
+impl std::fmt::Debug for Trace {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Trace").finish_non_exhaustive()
+    }
+}
+
+impl Trace {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl ParentElement for Trace {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Trace {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .gap(Space::XXS)
+            .w_full()
+            .pl(Space::MD)
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(Stroke::HAIRLINE)
+                    .bg(cx.theme().hairline()),
+            )
+            .children(self.children)
+    }
+}
+
+const LINE_MIN_HEIGHT: gpui::Pixels = px(22.);
+
+/// One step: an icon, a one-line title that truncates and a detail (a target, a count, a
+/// duration) that doesn't.
+#[derive(Debug, IntoElement)]
+pub struct TraceLine {
+    id: ElementId,
+    icon: SharedString,
+    title: SharedString,
+    medium: bool,
+    detail: Option<SharedString>,
+    status: TraceStatus,
+    tint: Option<ColorToken>,
+    reduce_motion: bool,
+}
+
+impl TraceLine {
+    /// `id` keeps a running line's shimmer across frames. `icon` is a glyph in place of Swift's
+    /// SF Symbol.
+    pub fn new(
+        id: impl Into<ElementId>,
+        icon: impl Into<SharedString>,
+        title: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            icon: icon.into(),
+            title: title.into(),
+            medium: false,
+            detail: None,
+            status: TraceStatus::Done,
+            tint: None,
+            reduce_motion: false,
+        }
+    }
+
+    #[must_use]
+    pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
+        self
+    }
+
+    #[must_use]
+    pub fn status(mut self, status: TraceStatus) -> Self {
+        self.status = status;
+        self
+    }
+
+    /// Colours the icon when the status doesn't: a marked step's check.
+    #[must_use]
+    pub fn tint(mut self, tint: ColorToken) -> Self {
+        self.tint = Some(tint);
+        self
+    }
+
+    /// The title in the medium weight, as a summary line's.
+    #[must_use]
+    pub fn medium(mut self) -> Self {
+        self.medium = true;
+        self
+    }
+
+    #[must_use]
+    pub fn reduce_motion(mut self, reduce: bool) -> Self {
+        self.reduce_motion = reduce;
+        self
+    }
+}
+
+impl RenderOnce for TraceLine {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = cx.theme();
+        let tint = self.tint.map(|tint| theme.color(tint));
+        let title = div()
+            .truncate()
+            .text_color(self.status.title_color(&theme))
+            .when(self.medium, |title| title.font_weight(FontWeight::MEDIUM))
+            .child(self.title);
+        div()
+            .flex()
+            .items_center()
+            .min_h(LINE_MIN_HEIGHT)
+            .min_w_0()
+            .text_style(TextStyle::Callout)
+            .child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(Space::SM)
+                    .min_w_0()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .justify_center()
+                            .w(Space::LG)
+                            .text_color(self.status.icon_color(tint, &theme))
+                            .child(self.icon),
+                    )
+                    .child(
+                        Shimmer::new(self.id, title)
+                            .active(self.status == TraceStatus::Running)
+                            .reduce_motion(self.reduce_motion),
+                    )
+                    .children(self.detail.map(|detail| {
+                        div()
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .text_style(TextStyle::Caption)
+                            .text_color(self.status.detail_color(&theme))
+                            .child(detail)
+                    })),
+            )
+    }
+}
+
+/// Whether a disclosure shows its content: the person's choice once they made one, else open
+/// while it runs.
+pub fn is_expanded(choice: Option<bool>, is_running: bool) -> bool {
+    choice.unwrap_or(is_running)
+}
+
+/// The person's choice, kept across frames by the disclosure's id.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DisclosureChoice(pub Option<bool>);
+
+/// A line that opens to more: a summary to its steps, a step to its output. Closed by default and
+/// open while it runs, until the person opens or closes it.
+#[derive(IntoElement)]
+pub struct TraceDisclosure {
+    id: ElementId,
+    is_running: bool,
+    label: AnyElement,
+    children: Vec<AnyElement>,
+}
+
+impl std::fmt::Debug for TraceDisclosure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TraceDisclosure")
+            .field("id", &self.id)
+            .field("is_running", &self.is_running)
+            .finish_non_exhaustive()
+    }
+}
+
+impl TraceDisclosure {
+    /// `id` keeps the person's choice across frames; it must be unique in the window.
+    pub fn new(id: impl Into<ElementId>, label: impl IntoElement) -> Self {
+        Self {
+            id: id.into(),
+            is_running: false,
+            label: label.into_any_element(),
+            children: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn running(mut self, is_running: bool) -> Self {
+        self.is_running = is_running;
+        self
+    }
+}
+
+impl ParentElement for TraceDisclosure {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for TraceDisclosure {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = cx.theme();
+        let choice =
+            window.use_keyed_state(self.id.clone(), cx, |_, _| DisclosureChoice::default());
+        let expanded = is_expanded(choice.read(cx).0, self.is_running);
+        let toggle = choice.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap(Space::XXS)
+            .w_full()
+            .child(
+                div()
+                    .id(self.id)
+                    .flex()
+                    .items_center()
+                    .gap(Space::SM)
+                    .px(Space::XS)
+                    .mx(-Space::XS)
+                    .rounded(Radius::CONTROL)
+                    .cursor_pointer()
+                    .hover(|row| row.bg(theme.raised()))
+                    .on_click(move |_, _, cx| {
+                        toggle.update(cx, |choice, cx| {
+                            choice.0 = Some(!expanded);
+                            cx.notify();
+                        });
+                    })
+                    .child(div().flex_1().min_w_0().child(self.label))
+                    .child(
+                        // `chevron.right`, turned down when open.
+                        div()
+                            .flex_none()
+                            .text_style(TextStyle::Caption2)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.ink_subtle())
+                            .child(if expanded { "⌄" } else { "›" }),
+                    ),
+            )
+            .when(expanded, |disclosure| {
+                disclosure.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(Space::XXS)
+                        .pl(Space::XL)
+                        .children(self.children),
+                )
+            })
+    }
+}
+
+/// A step's output under its line: a message, a log, a file.
+#[derive(Default, IntoElement)]
+pub struct TraceDetail {
+    children: Vec<AnyElement>,
+}
+
+impl std::fmt::Debug for TraceDetail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TraceDetail").finish_non_exhaustive()
+    }
+}
+
+impl TraceDetail {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl ParentElement for TraceDetail {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for TraceDetail {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = cx.theme();
+        div().w_full().pb(Space::XS).child(
+            div()
+                .w_full()
+                .px(Space::MD)
+                .py(Space::SM)
+                .rounded(Radius::CONTROL)
+                .bg(theme.raised())
+                .code()
+                .text_color(theme.ink_muted())
+                .children(self.children),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_disclosure_opens_while_running_until_the_person_chooses() {
+        assert!(!is_expanded(None, false));
+        assert!(is_expanded(None, true));
+        assert!(!is_expanded(Some(false), true));
+        assert!(is_expanded(Some(true), false));
+    }
+}

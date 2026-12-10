@@ -1130,6 +1130,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crampet-agent-feed"
+version = "0.1.0"
+dependencies = [
+ "crampet-design-system",
+ "gpui",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "crampet-agent-tools"
 version = "0.1.0"
 dependencies = [
@@ -1349,6 +1358,7 @@ dependencies = [
 name = "crampet-gallery"
 version = "0.1.0"
 dependencies = [
+ "crampet-agent-feed",
  "crampet-design-system",
  "gpui",
  "gpui_platform",

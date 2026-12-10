@@ -1,5 +1,5 @@
 //! The design system's pages, in the Swift `Gallery`'s order, then the components it previews on
-//! their own (layout, the device mirror, YAML).
+//! their own (layout, the device mirror, YAML) and the agent feed's gallery.
 
 use gpui::prelude::*;
 use gpui::{
@@ -16,6 +16,8 @@ use crampet_design_system::{
     SelectorGrade, SelectorGradeBadge, Shortcut, SnapshotWireframe, Space, StatusBadge, StatusDot,
     StatusTone, Stroke, TabPicker, TextField, TextInput, TextStyle, TypeStyled, WireframeBox, wash,
 };
+
+use crampet_agent_feed::AgentFeedGallery;
 
 use crate::GalleryPage;
 
@@ -65,6 +67,10 @@ pub fn design_system() -> Vec<GalleryPage> {
         GalleryPage {
             title: "YAML",
             render: yaml,
+        },
+        GalleryPage {
+            title: "Agent feed",
+            render: agent_feed,
         },
     ]
 }
@@ -647,5 +653,20 @@ fn yaml(_: &mut Window, cx: &mut App) -> AnyElement {
                 .text_color(theme.ink())
                 .child(StyledText::new(SAMPLE_YAML).with_highlights(highlights)),
         )
+        .into_any_element()
+}
+
+/// `AgentFeedGallery` at its Swift previews' size, 760 by 900.
+fn agent_feed(window: &mut Window, cx: &mut App) -> AnyElement {
+    let gallery = window.use_keyed_state("gallery-agent-feed", cx, AgentFeedGallery::new);
+    let theme = cx.theme();
+    div()
+        .w(px(760.))
+        .h(px(900.))
+        .flex_none()
+        .border(Stroke::HAIRLINE)
+        .border_color(theme.hairline())
+        .overflow_hidden()
+        .child(gallery)
         .into_any_element()
 }

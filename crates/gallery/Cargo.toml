@@ -1,6 +1,6 @@
 [package]
 name = "crampet-gallery"
-description = "The gallery: every component of the design system in each of its states, in a window (R-O6)"
+description = "The gallery: every component of the design system and the agent feed in each of its states, in a window (R-O6)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,7 @@ name = "gallery"
 path = "src/main.rs"
 
 [dependencies]
+crampet-agent-feed.workspace = true
 crampet-design-system.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true

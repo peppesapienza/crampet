@@ -187,8 +187,9 @@ pub const CRATES: &[Rule] = &[
         &["device", "engine", "execution", "flows", "projects"],
     ),
     rule("design-system", App, &[]),
-    // The design system's components in a window, in place of SwiftUI's previews (R-O6).
-    rule("gallery", App, &["design-system"]),
+    // The design system's and the agent feed's components in a window, in place of SwiftUI's
+    // previews (R-O6).
+    rule("gallery", App, &["agent-feed", "design-system"]),
     rule("agent-feed", App, &["design-system"]),
     rule(
         "features",

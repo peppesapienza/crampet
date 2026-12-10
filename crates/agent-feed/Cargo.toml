@@ -1,0 +1,20 @@
+[package]
+name = "crampet-agent-feed"
+description = "The agent feed on GPUI: messages, traces, the checklist, the review card and the composer (packages/ui's AgentFeed)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+crampet-design-system.workspace = true
+gpui.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+# GPUI's test context, for the feed's and the composer's tests in a window.
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true
