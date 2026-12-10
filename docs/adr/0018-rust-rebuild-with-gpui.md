@@ -66,7 +66,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Random bytes (a tool session's bearer token) | `SystemRandomNumberGenerator` | `getrandom` 0.4 (#300): the system's generator, as Swift's, for the token's 32 bytes; `rand` would add a PRNG nothing needs |
   | SHA-256 (the driver cache key, an app's fingerprint, checkout names) | CryptoKit `SHA256` | `sha2` 0.11 (#297): the same digests, so the Rust and Swift builds share the driver cache and DerivedData |
   | Property lists (an app's and the driver's `Info.plist`) | `PropertyListSerialization` | `plist` 1.10, no default features (#297): reads XML and binary plists |
-  | CLI parsing | swift-argument-parser | `clap` (derive) |
+  | CLI parsing | swift-argument-parser | `clap` (builder API, D79: the help and errors are rendered from a static spec to match swift-argument-parser byte for byte) |
   | Errors | `CrampetError` | the same shape `{ code, message, hint? }` as a struct with a closed `Code` enum; `thiserror` only inside adapters; no `anyhow` in libraries |
   | Per-OS paths (config, caches, data) | `~/Library/…` | `directories` (`~/Library/Application Support` on macOS, XDG on Linux, `%APPDATA%` on Windows) |
   | File locks (ADR-0016) | `flock` | `fs4` (`flock` on Unix, `LockFileEx` on Windows) |

@@ -225,17 +225,11 @@ domain crates assumes iOS.
 
 ## 10. Open questions
 
-R-O1 is decided (D74: migrate first, new features in Rust only), and R-O3 and R-O4 too (D76: a Zed pin, our own design system). The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
+R-O1 is decided (D74: migrate first, new features in Rust only), R-O3 and R-O4 too (D76: a Zed pin, our own design system), and R-O2, R-O5–R-O7, R-O9 and R-O12 are confirmed as written (D77). The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
 [11-decisions](11-decisions.md).
 
 | # | Question | Working assumption | Needed by |
 |---|---|---|---|
-| R-O2 | Where the Rust code lives during the rebuild | **Side by side in this repo** (`Cargo.toml`, `crates/`), on `main` | M4 |
-| R-O5 | `/v1` types in Swift: hand-written plus a contract, or generated | **Hand-written plus the JSON contract** | M4 |
-| R-O6 | The replacement for SwiftUI previews | **A `gallery` binary over the recorded sessions** | M7 |
-| R-O7 | Indentation | **`rustfmt` defaults (4 spaces), `max_width = 100`** | M4 |
 | R-O8 | How the session video is played without `AVPlayer` | **One cross-platform answer, decided after the M4 spike** | M7 |
-| R-O9 | Minimum Windows and Linux versions, and the Linux display servers | **Windows 11; Linux with glibc from the last two Ubuntu LTS releases, Wayland and X11** (what GPUI supports) | M5 |
 | R-O10 | How the app ships on Linux and Windows | **A signed MSI on Windows; AppImage and `.deb` on Linux**; Homebrew, winget and Flathub later | M7 |
 | R-O11 | Android driver: our own Kotlin APK, or Appium's UiAutomator2 server behind an adapter first | **Our own**, as for iOS (ADR-0002), so `/v1` stays one API | M10 |
-| R-O12 | Window chrome and typefaces on each OS (D56–D58 were written for macOS) | **The system font and the OS's own window controls on each OS; SF Pro and SF Mono stay on macOS** | M7 |

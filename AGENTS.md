@@ -41,7 +41,8 @@ map, conventions and parity checks are in [docs/13-rust-rebuild.md](docs/13-rust
 - **Rust layout:** a Cargo workspace at the root, with one crate per bounded context in `crates/<folder>`, named
   `crampet-<folder>` (`crates/flows` → `crampet-flows`). The dependency rule and the hard boundaries below hold for
   crates as they do for modules.
-- **Port, don't redesign.** A behaviour change the port uncovers gets its own issue. The open questions R-O2–R-O12
+- **Port, don't redesign.** A behaviour change the port uncovers gets its own issue. D79 says where the port may
+  differ from Swift, and D78 how it handles the OSes' differences. The questions still open
   ([13 §10](docs/13-rust-rebuild.md#10-open-questions)) are owner calls: follow their working assumption and don't
   settle them yourself.
 - Rust commands are under [Commands](#commands); `scripts/check.sh` runs them when the workspace, `contracts/` or the
