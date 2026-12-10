@@ -1,6 +1,7 @@
 //! `ClaudeCodeTurnTests`.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use crampet_agents::claude_code::{
     Authentication, Configuration, Conversation, McpServer, SystemPrompt, Turn,
@@ -25,6 +26,8 @@ fn device_role_arguments() {
         max_turns: Some(80),
         ..Turn::new("Log in", DIRECTORY)
     };
+    // The file goes where the code joins it, with the host's separator.
+    let config = Path::new(DIRECTORY).join(".crampet-mcp.json");
     assert_eq!(
         turn.arguments().unwrap(),
         [
@@ -49,7 +52,7 @@ fn device_role_arguments() {
             "80",
             "--strict-mcp-config",
             "--mcp-config",
-            "/tmp/session/.crampet-mcp.json",
+            &config.to_string_lossy(),
             "--allowedTools",
             "mcp__crampet__*",
         ]
