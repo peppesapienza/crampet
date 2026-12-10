@@ -26,6 +26,10 @@ pub(crate) enum Field {
     FlowYaml,
     /// The model id a role is pinned to, saved on Return.
     PinnedModel(AgentRole),
+    /// A step of the plan in review, by its identity.
+    PlanStep(u64),
+    /// The answer to the plan's question at this index.
+    PlanAnswer(usize),
 }
 
 #[derive(Default)]
@@ -57,6 +61,8 @@ impl Field {
             Field::ApiKey => "sk-ant-…",
             Field::FlowYaml => "",
             Field::PinnedModel(_) => "claude-opus-5-5",
+            Field::PlanStep(_) => "What the step does",
+            Field::PlanAnswer(_) => "Your answer",
         }
     }
 
@@ -79,6 +85,22 @@ impl Field {
                 flows.editor(&id).map(|editor| editor.text.clone())
             }
             Field::PinnedModel(role) => window.inputs.pinned.get(&role).cloned(),
+            Field::PlanStep(id) => {
+                let steps = &window.author.plan_edit.steps;
+                steps.iter().find(|s| s.id == id).map(|s| s.text.clone())
+            }
+            Field::PlanAnswer(index) => {
+                let question = plan_question(window, index)?;
+                Some(
+                    window
+                        .author
+                        .plan_edit
+                        .answers
+                        .get(&question)
+                        .cloned()
+                        .unwrap_or_default(),
+                )
+            }
         }
     }
 
@@ -114,7 +136,35 @@ impl Field {
             Field::PinnedModel(role) => {
                 window.inputs.pinned.insert(role, text.to_owned());
             }
+            Field::PlanStep(id) => {
+                let steps = &mut window.author.plan_edit.steps;
+                if let Some(step) = steps.iter_mut().find(|s| s.id == id) {
+                    text.clone_into(&mut step.text);
+                }
+            }
+            Field::PlanAnswer(index) => {
+                if let Some(question) = plan_question(window, index) {
+                    window
+                        .author
+                        .plan_edit
+                        .answers
+                        .insert(question, text.to_owned());
+                }
+            }
         }
+    }
+}
+
+/// The text of the plan's question at `index`, which its answer is kept by.
+fn plan_question(window: &ProjectWindow, index: usize) -> Option<String> {
+    let plan = window.model.authoring.state().plan.as_ref()?;
+    plan.questions.get(index).map(|q| q.text.clone())
+}
+
+impl Inputs {
+    /// Drops the inputs of `fields`, as their views leave for good.
+    pub(crate) fn forget(&mut self, fields: impl Fn(&Field) -> bool) {
+        self.entities.retain(|field, _| !fields(field));
     }
 }
 
@@ -134,6 +184,8 @@ impl ProjectWindow {
             input = match field {
                 Field::SecretValue | Field::ApiKey => input.secure(),
                 // `TextEditor` in a panel surface: the editor draws no chrome of its own.
+                // `TextField(axis: .vertical)`: it grows with what's typed.
+                Field::PlanStep(_) => input.multi_line(1..=8),
                 Field::FlowYaml => input
                     .multi_line(1..=usize::MAX)
                     .chrome(TextInputChrome::Plain)
@@ -199,7 +251,11 @@ impl ProjectWindow {
                     );
                 }
             }
-            Field::FlowSearch | Field::EvidenceQuery | Field::FlowYaml => {}
+            Field::FlowSearch
+            | Field::EvidenceQuery
+            | Field::FlowYaml
+            | Field::PlanStep(_)
+            | Field::PlanAnswer(_) => {}
         }
     }
 

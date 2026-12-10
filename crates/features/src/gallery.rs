@@ -13,6 +13,7 @@ use gpui::{AnyElement, AnyView, App, Global, Window, div, px};
 
 use crampet_device::{DeviceInfo, Snapshot};
 use crampet_engine::doctor::{Check, Item, Status};
+use crampet_engine::session_event::AuthoringState;
 use crampet_engine::{
     AgentSignIn, AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence,
     SessionKind, SessionSummary, SummaryFlow,
@@ -25,7 +26,7 @@ use crampet_projects::config::{AgentProgram, AgentRole, Container, IosTarget};
 use crampet_projects::{
     AppTarget, KnownProject, Project, ProjectConfig, ProjectDescriptor, ProjectKind,
 };
-use crampet_workspace::authoring::{AuthoringSessions, PreviewAuthoring};
+use crampet_workspace::authoring::{AuthoringModel, AuthoringSessions, PreviewAuthoring};
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming, FrameReplay};
 use crampet_workspace::evidence::{EvidenceReading, PreviewEvidence};
 use crampet_workspace::flows::FlowCatalog;
@@ -88,6 +89,24 @@ pub fn pages() -> Vec<Page> {
         ("Claude Code variables", |_, cx| {
             window_page("claude-code-variables", cx)
         }),
+        ("Author", |_, cx| window_page("author-start", cx)),
+        ("Author planning", |_, cx| {
+            author_page("author-planning", cx)
+        }),
+        ("Author plan review", |_, cx| {
+            author_page("author-plan-review", cx)
+        }),
+        ("Author exploring", |_, cx| {
+            author_page("author-exploring", cx)
+        }),
+        ("Author question", |_, cx| {
+            author_page("author-question", cx)
+        }),
+        ("Author walk review", |_, cx| {
+            author_page("author-walk-review", cx)
+        }),
+        ("Author save", |_, cx| author_page("author-save", cx)),
+        ("Author saved", |_, cx| author_page("author-saved", cx)),
         ("Recorded session", |_, cx| recorded_page(cx)),
         ("Welcome", |_, cx| welcome_page(false, cx)),
         ("Set up project", |_, cx| welcome_page(true, cx)),
@@ -157,6 +176,7 @@ fn show(
         "flows" | "flow-steps" | "flow-yaml" | "project-window" => Route::Flows,
         "runs" | "new-run" | "sidebar" => Route::Runs,
         "heal" => Route::HealInbox,
+        "author-start" => Route::Author,
         "environments" => Route::Environments,
         "agents" | "claude-code" | "claude-code-variables" => Route::Agents,
         "session-failed" => Route::Session(session("boot-timeout")),
@@ -181,6 +201,40 @@ fn show(
         _ => {}
     }
     window.settle(cx);
+}
+
+/// The Author screen's previews' frame.
+const AUTHOR: (f32, f32) = (820., 900.);
+
+/// `AuthorPreviews.swift`: the scripted session on the fixture's welcome screen
+/// (`authored-flow`), stopped at each state that waits for the person, at work, and at its end.
+fn author_page(key: &'static str, cx: &mut App) -> AnyElement {
+    let view = view(key, cx, |cx| {
+        let phase = match key {
+            "author-planning" => Some(AuthoringState::Planning),
+            "author-plan-review" => Some(AuthoringState::AwaitingPlanReview),
+            "author-exploring" => Some(AuthoringState::Exploring),
+            "author-question" => Some(AuthoringState::NeedsInput),
+            "author-walk-review" => Some(AuthoringState::AwaitingReview),
+            "author-save" => Some(AuthoringState::AwaitingSave),
+            _ => None,
+        };
+        let services = Previews::shared(cx);
+        cx.new(|cx| {
+            let model = ProjectWindowModel::new(
+                CheckoutReference::new(services.root.clone()),
+                services.clone(),
+            );
+            let mut window = ProjectWindow::preloaded(model, Columns::Detail, cx);
+            window.frame_width = Some(AUTHOR.0);
+            window.model.authoring = AuthoringModel::preview("authored-flow", phase);
+            window.model.set_route(Route::Author);
+            window.settle(cx);
+            window
+        })
+        .into()
+    });
+    framed(view, AUTHOR)
 }
 
 /// `LiveDeviceMirror`'s preview: the recorded frames, streaming, 260 wide on the sidebar.

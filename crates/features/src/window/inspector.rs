@@ -25,7 +25,11 @@ impl ProjectWindow {
             {
                 sections.push(section);
             }
-            sections.push(self.device_section(id, cx));
+            let is_over = self.is_session_over(id);
+            sections.push(self.device_section(is_over, cx));
+        }
+        if route == Route::Author {
+            sections.extend(self.author_inspector_sections(cx));
         }
         if route == Route::Runs {
             sections.push(crate::runs::summary_section(&self.model.sessions.sessions));

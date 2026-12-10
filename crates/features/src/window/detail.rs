@@ -56,9 +56,7 @@ impl ProjectWindow {
                     .description("Flows, recent pass rate and what needs your attention.")
                     .into_any_element()
             }
-            // The Author screen is the agent feed's (crates/agent-feed, #309) and isn't ported
-            // here (#311).
-            Route::Author => placeholder(Route::Author, "Author a flow from a journey in words."),
+            Route::Author => self.author_screen(window, cx),
             Route::Flows => self.flows_screen(window, cx),
             Route::Runs => self.runs_screen(now, cx),
             Route::HealInbox => placeholder(Route::HealInbox, "Heal proposals waiting for review."),

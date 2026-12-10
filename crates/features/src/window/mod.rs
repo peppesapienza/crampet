@@ -39,6 +39,7 @@ use crate::runtime::{self, drive};
 use crate::sessions::report::ReportHost;
 use crampet_design_system::sheet;
 
+pub use evidence::image_size;
 pub use mirror::{INSPECTOR_SCALE, Mirror};
 
 actions!(
@@ -91,6 +92,8 @@ pub(crate) enum Menu {
     Device,
     /// A role's model, on the Agents screen.
     Model(AgentRole),
+    /// The Author start form's environment.
+    AuthorEnvironment,
 }
 
 /// The New Run sheet: the flows the user dropped, so every flow is chosen to begin with.
@@ -141,6 +144,7 @@ pub struct ProjectWindow {
     )]
     pub(crate) agents_shown: Option<Option<AgentPage>>,
     pub(crate) inputs: inputs::Inputs,
+    pub(crate) author: crate::author::Author,
     /// The width it's drawn at when that isn't the OS window's, as in a gallery frame.
     pub frame_width: Option<f32>,
     /// The value `CopyableValue` copied last, which says "Copied" for a moment.
@@ -188,6 +192,7 @@ impl ProjectWindow {
             pinning: HashSet::new(),
             agents_shown: None,
             inputs: inputs::Inputs::default(),
+            author: crate::author::Author::default(),
             frame_width: None,
             copied: None,
             copied_task: Task::ready(()),
@@ -234,7 +239,7 @@ impl ProjectWindow {
     }
 
     /// A step of the window's model, applied while the window lives.
-    fn window_step(step: Step<ProjectWindowModel>) -> Step<Self> {
+    pub(crate) fn window_step(step: Step<ProjectWindowModel>) -> Step<Self> {
         step.lens(|window: &mut Self| Some(&mut window.model))
     }
 
@@ -269,6 +274,7 @@ impl ProjectWindow {
             }
         }
         self.sync_agents(cx);
+        self.sync_author(cx);
         self.sync_flows(cx);
         self.sync_session(cx);
         self.sync_evidence(cx);
@@ -399,11 +405,9 @@ impl ProjectWindow {
 
     /// The inspector's and the focus sheet's mirrors stream only while they're on screen.
     fn sync_mirrors(&mut self, cx: &mut Context<Self>) {
-        let session = match self.model.route() {
-            Route::Session(id) => Some(id),
-            _ => None,
-        };
-        let is_over = session.is_some_and(|id| self.is_session_over(id));
+        let (session, is_over) = self
+            .mirrored_session()
+            .map_or((None, false), |(id, is_over)| (Some(id), is_over));
         let inspector = self.model.is_inspector_presented && self.columns != Columns::Sidebar;
         let target = session.filter(|_| inspector);
         let streams = !is_over && !self.is_focus_presented;
@@ -432,7 +436,20 @@ impl ProjectWindow {
         );
     }
 
-    fn is_session_over(&self, id: SessionId) -> bool {
+    /// The session whose device the inspector mirrors, and whether it's over: the one on screen,
+    /// or the Author screen's.
+    pub(crate) fn mirrored_session(&self) -> Option<(SessionId, bool)> {
+        match self.model.route() {
+            Route::Session(id) => Some((id, self.is_session_over(id))),
+            Route::Author => Some((
+                *self.model.authoring.session()?,
+                self.model.authoring.state().is_over(),
+            )),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn is_session_over(&self, id: SessionId) -> bool {
         self.model
             .sessions
             .sessions
@@ -547,6 +564,14 @@ impl ProjectWindow {
                 ("Can't Start the Run", message(failure), |window| {
                     window.model.run_setup.start_failure = None;
                 })
+            } else if let Some(failure) = &self.model.authoring.failure {
+                (
+                    "Can't Do That",
+                    crate::author::failure_message(failure),
+                    |window| {
+                        window.model.authoring.failure = None;
+                    },
+                )
             } else if let Some(failure) = &self.model.agent_role_failure {
                 ("Can't Change the Agent", message(failure), |window| {
                     window.model.agent_role_failure = None;

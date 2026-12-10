@@ -156,9 +156,8 @@ impl Mirror {
 
 impl ProjectWindow {
     /// The inspector's Device section, with a way to enlarge it.
-    pub(super) fn device_section(&self, session: SessionId, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn device_section(&self, is_over: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let is_over = self.is_session_over(session);
         let enlarge = Button::new("enlarge", "Enlarge")
             .kind(ButtonKind::Ghost)
             .icon(Icon::Maximize2)
@@ -190,10 +189,7 @@ impl ProjectWindow {
             return None;
         }
         let theme = cx.theme();
-        let crampet_workspace::window::Route::Session(session) = self.model.route() else {
-            return None;
-        };
-        let is_over = self.is_session_over(session);
+        let (_, is_over) = self.mirrored_session()?;
         let content = div()
             .flex()
             .flex_col()

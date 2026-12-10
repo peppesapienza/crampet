@@ -11,6 +11,7 @@ pub mod runtime;
 pub mod settings;
 
 pub mod agents;
+pub mod author;
 pub mod claude_code;
 pub mod controls;
 pub mod flows;

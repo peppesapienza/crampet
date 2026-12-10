@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 directories.workspace = true
 async-trait.workspace = true
+crampet-agent-feed.workspace = true
 crampet-design-system.workspace = true
 crampet-device.workspace = true
 crampet-engine.workspace = true
