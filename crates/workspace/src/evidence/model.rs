@@ -16,6 +16,7 @@ use super::{
 };
 use crate::flows::StepRow;
 use crate::runs::RunViewState;
+use crate::step::Step;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum EvidencePhase {
@@ -157,20 +158,40 @@ impl EvidenceModel {
     /// they finish, so the tab calls this whenever another one has; dropping a load for a newer
     /// one leaves what the older found unapplied.
     pub async fn load(&mut self, run: &RunViewState) {
-        let files = match self.reader.evidence(&self.session).await {
-            Ok(evidence) => evidence.files,
-            Err(error) => {
-                self.phase = EvidencePhase::Failed(error);
-                return;
-            }
-        };
-        self.items = EvidenceItem::items(&files, run);
-        self.phase = EvidencePhase::Loaded;
-        if self.selection.is_none() {
-            self.selection = self.stops_first(run).map(|i| i.path.clone());
-        }
+        self.begin_load(run).run(self).await;
+    }
+
+    pub fn begin_load(&mut self, run: &RunViewState) -> Step<Self> {
+        let (reader, session, run) = (Arc::clone(&self.reader), self.session, run.clone());
+        Step::wait(
+            async move { reader.evidence(&session).await },
+            move |model: &mut Self, evidence| {
+                let files = match evidence {
+                    Ok(evidence) => evidence.files,
+                    Err(error) => {
+                        model.phase = EvidencePhase::Failed(error);
+                        return Step::Done;
+                    }
+                };
+                model.items = EvidenceItem::items(&files, &run);
+                model.phase = EvidencePhase::Loaded;
+                if model.selection.is_none() {
+                    model.selection = model.stops_first(&run).map(|i| i.path.clone());
+                }
+                let read = read_stops(
+                    Arc::clone(&model.reader),
+                    model.session,
+                    model.items.clone(),
+                    run,
+                );
+                Step::then(read, Self::finish_load)
+            },
+        )
+    }
+
+    fn finish_load(&mut self, stops: Vec<Stop>) {
         let stopped: HashSet<FlowId> = self.stops.iter().map(|s| s.flow_id.clone()).collect();
-        self.stops = self.read_stops(run).await;
+        self.stops = stops;
         // A flow that fails while the tab is open is what a reader looks at next, unless
         // they're already on where one stopped.
         if self.selected().is_none_or(|s| !s.is_divergence)
@@ -280,70 +301,96 @@ impl EvidenceModel {
 
     /// Reads the chosen file for the inspector.
     pub async fn load_preview(&mut self, run: &RunViewState) {
+        self.begin_preview(run).run(self).await;
+    }
+
+    pub fn begin_preview(&mut self, run: &RunViewState) -> Step<Self> {
         let Some(item) = self.selected().cloned() else {
             self.preview = None;
-            return;
+            return Step::Done;
         };
         let step = item
             .step
             .as_ref()
             .zip(item.flow_id.as_ref())
-            .and_then(|(step, flow)| run.step(step, flow));
-        let read = match item.kind {
-            EvidenceItemKind::Snapshot => {
-                let stopped = self
-                    .stops
-                    .iter()
-                    .find(|s| s.snapshot.as_ref().is_some_and(|s| s.path == item.path))
-                    .and_then(|s| s.preview.clone());
-                if let Some(stopped) = stopped {
-                    Preview::Snapshot(stopped)
-                } else {
-                    match self.reader.snapshot(&item.file).await {
-                        Ok(snapshot) => Preview::Snapshot(if item.is_divergence {
-                            SnapshotPreview::with_nearest(&snapshot, &nearest(step, &snapshot))
-                        } else {
-                            SnapshotPreview::new(&snapshot, step)
-                        }),
-                        Err(error) => Preview::Failed(error.message),
+            .and_then(|(step, flow)| run.step(step, flow))
+            .cloned();
+        let stopped = self
+            .stops
+            .iter()
+            .find(|s| s.snapshot.as_ref().is_some_and(|s| s.path == item.path))
+            .and_then(|s| s.preview.clone());
+        let reader = Arc::clone(&self.reader);
+        let path = item.path.clone();
+        let read = async move {
+            match item.kind {
+                EvidenceItemKind::Snapshot => {
+                    if let Some(stopped) = stopped {
+                        Preview::Snapshot(stopped)
+                    } else {
+                        match reader.snapshot(&item.file).await {
+                            Ok(snapshot) => Preview::Snapshot(if item.is_divergence {
+                                SnapshotPreview::with_nearest(
+                                    &snapshot,
+                                    &nearest(step.as_ref(), &snapshot),
+                                )
+                            } else {
+                                SnapshotPreview::new(&snapshot, step.as_ref())
+                            }),
+                            Err(error) => Preview::Failed(error.message),
+                        }
                     }
                 }
+                EvidenceItemKind::Screenshot => match contents(&item.file).await {
+                    Ok(bytes) => Preview::Screenshot(bytes),
+                    Err(error) => Preview::Failed(error.message),
+                },
+                EvidenceItemKind::Log => match Self::tail(&item.file, Self::LOG_LINES).await {
+                    Ok(lines) => Preview::Log(lines),
+                    Err(error) => Preview::Failed(error.message),
+                },
+                EvidenceItemKind::CrashReport | EvidenceItemKind::Other => Preview::File,
             }
-            EvidenceItemKind::Screenshot => match contents(&item.file).await {
-                Ok(bytes) => Preview::Screenshot(bytes),
-                Err(error) => Preview::Failed(error.message),
-            },
-            EvidenceItemKind::Log => match Self::tail(&item.file, Self::LOG_LINES).await {
-                Ok(lines) => Preview::Log(lines),
-                Err(error) => Preview::Failed(error.message),
-            },
-            EvidenceItemKind::CrashReport | EvidenceItemKind::Other => Preview::File,
         };
-        if self.selection.as_ref() == Some(&item.path) {
-            self.preview = Some(read);
-        }
+        Step::then(read, move |model: &mut Self, read| {
+            if model.selection.as_ref() == Some(&path) {
+                model.preview = Some(read);
+            }
+        })
     }
 
     /// The chosen stop's screen beside the same step's in its last green run.
     pub async fn compare(&mut self, stop: &Stop, run: &RunViewState) {
+        self.begin_compare(stop, run).run(self).await;
+    }
+
+    pub fn begin_compare(&mut self, stop: &Stop, run: &RunViewState) -> Step<Self> {
         let (Some(last_green), Some(path), Some(failing)) =
             (&stop.last_green, &stop.step, &stop.preview)
         else {
-            return;
+            return Step::Done;
         };
-        match self.reader.snapshot(&last_green.snapshot.file).await {
-            Ok(snapshot) => {
-                let green = SnapshotPreview::new(&snapshot, run.step(path, &stop.flow_id));
-                self.comparison = Some(Comparison {
-                    flow_id: stop.flow_id.clone(),
-                    step: path.clone(),
-                    green,
-                    failing: failing.clone(),
-                    last_green: last_green.clone(),
-                });
-            }
-            Err(error) => self.comparison_failure = Some(error.message),
-        }
+        let (last_green, path, failing) = (last_green.clone(), path.clone(), failing.clone());
+        let flow_id = stop.flow_id.clone();
+        let green_step = run.step(&path, &flow_id).cloned();
+        let reader = Arc::clone(&self.reader);
+        let file = last_green.snapshot.file.clone();
+        Step::then(
+            async move { reader.snapshot(&file).await },
+            move |model: &mut Self, snapshot| match snapshot {
+                Ok(snapshot) => {
+                    let green = SnapshotPreview::new(&snapshot, green_step.as_ref());
+                    model.comparison = Some(Comparison {
+                        flow_id,
+                        step: path,
+                        green,
+                        failing,
+                        last_green,
+                    });
+                }
+                Err(error) => model.comparison_failure = Some(error.message),
+            },
+        )
     }
 
     /// The first file where a flow stopped, else the first file.
@@ -361,77 +408,83 @@ impl EvidenceModel {
             .cloned()
     }
 
-    async fn read_stops(&self, run: &RunViewState) -> Vec<Stop> {
-        let mut found = Vec::new();
-        for flow in &run.flows {
-            let Some(result) = &flow.result else { continue };
-            if result.status == RunResultStatus::Passed {
-                continue;
-            }
-            let divergences: Vec<&EvidenceItem> = self
-                .items
-                .iter()
-                .filter(|i| i.flow_id.as_ref() == Some(&flow.id) && i.is_divergence)
-                .collect();
-            let latest = divergences.iter().map(|i| i.attempt).max();
-            let own: Vec<&&EvidenceItem> = divergences
-                .iter()
-                .filter(|i| Some(i.attempt) == latest)
-                .collect();
-            let stopped_step = result
-                .stopped_at
-                .as_ref()
-                .and_then(|path| run.step(path, &flow.id));
-            let mut stop = Stop {
-                flow_id: flow.id.clone(),
-                step: result.stopped_at.clone(),
-                error: result.error.clone(),
-                definition: stopped_step.map(StepRow::new),
-                screenshot: own
-                    .iter()
-                    .find(|i| i.kind == EvidenceItemKind::Screenshot)
-                    .map(|i| (**i).clone()),
-                snapshot: own
-                    .iter()
-                    .find(|i| i.kind == EvidenceItemKind::Snapshot)
-                    .map(|i| (**i).clone()),
-                preview: None,
-                nearest: Vec::new(),
-                last_green: None,
-            };
-            if let Some(file) = &stop.snapshot
-                && let Ok(snapshot) = self.reader.snapshot(&file.file).await
-            {
-                let nearest = nearest(stopped_step, &snapshot);
-                stop.preview = Some(SnapshotPreview::with_nearest(&snapshot, &nearest));
-                stop.nearest = nearest
-                    .iter()
-                    .map(|c| Candidate {
-                        title: c.node.title(),
-                        likenesses: c.likenesses.clone(),
-                    })
-                    .collect();
-            }
-            if let Some(path) = &result.stopped_at {
-                // A session the index doesn't know (a copied folder) has no history to compare
-                // with.
-                stop.last_green = self
-                    .reader
-                    .last_green_evidence(&flow.id, path, &self.session)
-                    .await
-                    .ok()
-                    .flatten();
-            }
-            found.push(stop);
-        }
-        found
-    }
-
     /// The last `lines` lines of `file`, read from its end: a run's log is hundreds of KB.
     pub async fn tail(file: &Path, lines: usize) -> Result<Vec<String>, CrampetError> {
         let file = file.to_path_buf();
         blocking(move || tail(&file, lines)).await
     }
+}
+
+/// Where each flow that didn't pass stopped, with what the session's files and the index say
+/// about it.
+async fn read_stops(
+    reader: Arc<dyn EvidenceReading>,
+    session: SessionId,
+    items: Vec<EvidenceItem>,
+    run: RunViewState,
+) -> Vec<Stop> {
+    let run = &run;
+    let mut found = Vec::new();
+    for flow in &run.flows {
+        let Some(result) = &flow.result else { continue };
+        if result.status == RunResultStatus::Passed {
+            continue;
+        }
+        let divergences: Vec<&EvidenceItem> = items
+            .iter()
+            .filter(|i| i.flow_id.as_ref() == Some(&flow.id) && i.is_divergence)
+            .collect();
+        let latest = divergences.iter().map(|i| i.attempt).max();
+        let own: Vec<&&EvidenceItem> = divergences
+            .iter()
+            .filter(|i| Some(i.attempt) == latest)
+            .collect();
+        let stopped_step = result
+            .stopped_at
+            .as_ref()
+            .and_then(|path| run.step(path, &flow.id));
+        let mut stop = Stop {
+            flow_id: flow.id.clone(),
+            step: result.stopped_at.clone(),
+            error: result.error.clone(),
+            definition: stopped_step.map(StepRow::new),
+            screenshot: own
+                .iter()
+                .find(|i| i.kind == EvidenceItemKind::Screenshot)
+                .map(|i| (**i).clone()),
+            snapshot: own
+                .iter()
+                .find(|i| i.kind == EvidenceItemKind::Snapshot)
+                .map(|i| (**i).clone()),
+            preview: None,
+            nearest: Vec::new(),
+            last_green: None,
+        };
+        if let Some(file) = &stop.snapshot
+            && let Ok(snapshot) = reader.snapshot(&file.file).await
+        {
+            let nearest = nearest(stopped_step, &snapshot);
+            stop.preview = Some(SnapshotPreview::with_nearest(&snapshot, &nearest));
+            stop.nearest = nearest
+                .iter()
+                .map(|c| Candidate {
+                    title: c.node.title(),
+                    likenesses: c.likenesses.clone(),
+                })
+                .collect();
+        }
+        if let Some(path) = &result.stopped_at {
+            // A session the index doesn't know (a copied folder) has no history to compare
+            // with.
+            stop.last_green = reader
+                .last_green_evidence(&flow.id, path, &session)
+                .await
+                .ok()
+                .flatten();
+        }
+        found.push(stop);
+    }
+    found
 }
 
 async fn contents(file: &Path) -> Result<Vec<u8>, CrampetError> {

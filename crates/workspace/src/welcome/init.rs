@@ -4,9 +4,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crampet_primitives::CrampetError;
-use crampet_projects::{AppTarget, ProjectDescriptor};
+use crampet_projects::{AppTarget, Project, ProjectDescriptor};
 
 use super::ProjectInitializing;
+use crate::step::Step;
 use crate::window::CheckoutReference;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -76,28 +77,54 @@ impl InitProjectModel {
     }
 
     pub async fn inspect(&mut self) {
+        self.begin_inspect().run(self).await;
+    }
+
+    pub fn begin_inspect(&mut self) -> Step<Self> {
         self.phase = InitPhase::Inspecting;
         self.failure = None;
-        match self.projects.inspect(&self.folder).await {
-            Ok(descriptor) => {
-                self.unsupported = descriptor.check_supported().err();
-                self.selected_target = descriptor.targets.first().cloned();
-                self.descriptor = Some(descriptor);
-            }
-            Err(error) => self.failure = Some(error),
-        }
-        self.phase = InitPhase::Ready;
+        let (projects, folder) = (Arc::clone(&self.projects), self.folder.clone());
+        Step::then(
+            async move { projects.inspect(&folder).await },
+            |model: &mut Self, inspected| {
+                match inspected {
+                    Ok(descriptor) => {
+                        model.unsupported = descriptor.check_supported().err();
+                        model.selected_target = descriptor.targets.first().cloned();
+                        model.descriptor = Some(descriptor);
+                    }
+                    Err(error) => model.failure = Some(error),
+                }
+                model.phase = InitPhase::Ready;
+            },
+        )
     }
 
     /// Writes `.crampet/` for the selected app. Returns the new project's checkout, or `None`
     /// with `failure` set.
     pub async fn create(&mut self) -> Option<CheckoutReference> {
+        let create = self.begin_create()?;
+        let created = create.await;
+        self.finish_create(created)
+    }
+
+    /// `create`'s write, to wait on away from the model; `None` when nothing can be created.
+    pub fn begin_create(
+        &mut self,
+    ) -> Option<impl Future<Output = Result<Project, CrampetError>> + Send + 'static> {
         if !self.can_create() {
             return None;
         }
         let target = self.selected_target.clone()?;
         self.phase = InitPhase::Creating;
-        let created = self.projects.init_project(&self.folder, target, None).await;
+        let (projects, folder) = (Arc::clone(&self.projects), self.folder.clone());
+        Some(async move { projects.init_project(&folder, target, None).await })
+    }
+
+    pub fn finish_create(
+        &mut self,
+        created: Result<Project, CrampetError>,
+    ) -> Option<CheckoutReference> {
         self.phase = InitPhase::Ready;
         match created {
             Ok(project) => Some(CheckoutReference::of(&project)),

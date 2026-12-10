@@ -5,12 +5,16 @@ mod list;
 mod recorded;
 mod replay;
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use crampet_engine::{SessionEntry, SessionSummary};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SessionId};
 use crampet_projects::Project;
 use tokio::sync::mpsc;
+
+use crate::step::Step;
 
 pub use list::SessionListModel;
 pub use recorded::RecordedSessionModel;
@@ -87,6 +91,32 @@ impl SessionEntries {
     fn ready(&mut self) -> Option<Result<SessionEntry, CrampetError>> {
         self.receiver.try_recv().ok()
     }
+
+    /// Waits for an entry, then takes everything else that has arrived with it; `None` once the
+    /// stream has ended. A failure comes after the entries read before it.
+    async fn batch(&mut self) -> Option<Batch> {
+        let mut batch = Batch::default();
+        match self.next().await? {
+            Ok(entry) => batch.entries.push(entry),
+            Err(error) => batch.failure = Some(error),
+        }
+        while batch.failure.is_none()
+            && let Some(entry) = self.ready()
+        {
+            match entry {
+                Ok(entry) => batch.entries.push(entry),
+                Err(error) => batch.failure = Some(error),
+            }
+        }
+        Some(batch)
+    }
+}
+
+/// The entries that arrived at once, and the failure that ended the stream after them.
+#[derive(Debug, Default)]
+pub(crate) struct Batch {
+    pub entries: Vec<SessionEntry>,
+    pub failure: Option<CrampetError>,
 }
 
 /// `SessionEvents+Following.swift`: reads `session`'s entries from number `seq` until it ends or
@@ -100,20 +130,58 @@ pub(crate) async fn follow(
     mut apply: impl FnMut(Vec<SessionEntry>),
 ) -> Result<(), CrampetError> {
     let mut entries = events.events(session, seq).await;
-    while let Some(first) = entries.next().await {
-        let mut batch = vec![first?];
-        while let Some(entry) = entries.ready() {
-            match entry {
-                Ok(entry) => batch.push(entry),
-                Err(error) => {
-                    apply(batch);
-                    return Err(error);
-                }
-            }
+    while let Some(batch) = entries.batch().await {
+        if !batch.entries.is_empty() {
+            apply(batch.entries);
         }
-        apply(batch);
+        if let Some(error) = batch.failure {
+            return Err(error);
+        }
     }
     Ok(())
+}
+
+/// `follow` as steps: each answer hands `apply` one batch, or `failed` the error that ended the
+/// stream, and waits for the next.
+pub(crate) fn following<M: 'static>(
+    events: Arc<dyn SessionEvents>,
+    session: SessionId,
+    seq: u64,
+    apply: impl Fn(&mut M, Vec<SessionEntry>) + Copy + Send + 'static,
+    failed: impl Fn(&mut M, CrampetError) + Copy + Send + 'static,
+) -> Step<M> {
+    Step::wait(
+        async move { events.events(&session, seq).await },
+        move |_, entries| next_batch(entries, apply, failed),
+    )
+}
+
+fn next_batch<M: 'static>(
+    mut entries: SessionEntries,
+    apply: impl Fn(&mut M, Vec<SessionEntry>) + Copy + Send + 'static,
+    failed: impl Fn(&mut M, CrampetError) + Copy + Send + 'static,
+) -> Step<M> {
+    Step::wait(
+        async move {
+            let batch = entries.batch().await;
+            (batch, entries)
+        },
+        move |model, (batch, entries)| {
+            let Some(batch) = batch else {
+                return Step::Done;
+            };
+            if !batch.entries.is_empty() {
+                apply(model, batch.entries);
+            }
+            match batch.failure {
+                Some(error) => {
+                    failed(model, error);
+                    Step::Done
+                }
+                None => next_batch(entries, apply, failed),
+            }
+        },
+    )
 }
 
 /// As Engine's `events` fails for a session it doesn't know.

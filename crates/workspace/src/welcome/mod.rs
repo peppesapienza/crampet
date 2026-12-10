@@ -13,6 +13,8 @@ use crampet_projects::{AppTarget, KnownProject, Project, ProjectDescriptor};
 use tokio::sync::mpsc;
 
 pub use doctor::DoctorModel;
+
+use crate::step::Step;
 pub use init::{InitPhase, InitProjectModel};
 
 /// Whether this machine has what Crampet needs: `Engine::doctor`, whose `DoctorRun` the app
@@ -79,7 +81,15 @@ impl RecentProjectsModel {
     }
 
     pub async fn load(&mut self) {
-        self.projects = self.recents.recent_projects().await;
+        self.begin_load().run(self).await;
+    }
+
+    pub fn begin_load(&mut self) -> Step<Self> {
+        let recents = Arc::clone(&self.recents);
+        Step::then(
+            async move { recents.recent_projects().await },
+            |model: &mut Self, projects| model.projects = projects,
+        )
     }
 }
 

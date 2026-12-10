@@ -10,6 +10,7 @@ use crampet_primitives::CrampetError;
 use tokio::sync::Notify;
 
 use super::AgentAccess;
+use crate::step::Step;
 
 /// How a test request ended.
 #[derive(Debug, Clone, PartialEq)]
@@ -123,24 +124,41 @@ impl AgentSignInModel {
     /// Reads where things stand. A change that can't affect `claude` or its login (the key, say)
     /// passes `reusing_claude`, so no process runs for it.
     pub async fn refresh(&mut self, reusing_claude: bool, refreshing_shell: bool) {
+        self.begin_refresh(reusing_claude, refreshing_shell)
+            .run(self)
+            .await;
+    }
+
+    pub fn begin_refresh(&mut self, reusing_claude: bool, refreshing_shell: bool) -> Step<Self> {
         let previous = if reusing_claude {
-            self.state.as_ref()
+            self.state.clone()
         } else {
             None
         };
-        let (state, command) = tokio::join!(
-            self.access.agent_sign_in(previous, refreshing_shell),
-            self.access.claude_login_command(),
-        );
-        self.state = Some(state);
-        self.login_command = command.ok();
+        let access = Arc::clone(&self.access);
+        Step::then(
+            async move {
+                tokio::join!(
+                    access.agent_sign_in(previous.as_ref(), refreshing_shell),
+                    access.claude_login_command(),
+                )
+            },
+            |model: &mut Self, (state, command)| {
+                model.state = Some(state);
+                model.login_command = command.ok();
+            },
+        )
     }
 
     /// Reads everything again, the login shell's variables included: after editing `~/.zshrc`
     /// or signing in from a terminal.
     pub async fn check_again(&mut self) {
+        self.begin_check_again().run(self).await;
+    }
+
+    pub fn begin_check_again(&mut self) -> Step<Self> {
         self.test_outcome = None;
-        self.refresh(false, true).await;
+        self.begin_refresh(false, true)
     }
 
     /// Forgets what was typed, as the screen closes.
@@ -150,28 +168,55 @@ impl AgentSignInModel {
     }
 
     pub async fn save_api_key(&mut self) {
-        let access = Arc::clone(&self.access);
-        let saved = access.save_api_key(&self.api_key_draft).await;
-        if saved.is_ok() {
-            self.api_key_draft.clear();
-        }
-        self.performed(true, saved).await;
+        self.begin_save_api_key().run(self).await;
+    }
+
+    pub fn begin_save_api_key(&mut self) -> Step<Self> {
+        let (access, key) = (Arc::clone(&self.access), self.api_key_draft.clone());
+        Step::wait(
+            async move { access.save_api_key(&key).await },
+            |model: &mut Self, saved| {
+                if saved.is_ok() {
+                    model.api_key_draft.clear();
+                }
+                model.performed(true, saved)
+            },
+        )
     }
 
     pub async fn remove_api_key(&mut self) {
-        let removed = self.access.remove_api_key().await;
-        self.performed(true, removed).await;
+        self.begin_remove_api_key().run(self).await;
+    }
+
+    pub fn begin_remove_api_key(&mut self) -> Step<Self> {
+        let access = Arc::clone(&self.access);
+        Self::changing(true, async move { access.remove_api_key().await })
     }
 
     pub async fn set_claude_path(&mut self, path: Option<&Path>) {
-        let set = self.access.set_claude_path(path).await;
-        self.performed(true, set).await;
+        self.begin_set_claude_path(path).run(self).await;
+    }
+
+    pub fn begin_set_claude_path(&mut self, path: Option<&Path>) -> Step<Self> {
+        let (access, path) = (Arc::clone(&self.access), path.map(Path::to_path_buf));
+        Self::changing(true, async move {
+            access.set_claude_path(path.as_deref()).await
+        })
     }
 
     /// `None` is the user's own `~/.claude`.
     pub async fn set_config_directory(&mut self, directory: Option<&Path>) {
-        let set = self.access.set_claude_config_directory(directory).await;
-        self.performed(false, set).await;
+        self.begin_set_config_directory(directory).run(self).await;
+    }
+
+    pub fn begin_set_config_directory(&mut self, directory: Option<&Path>) -> Step<Self> {
+        let access = Arc::clone(&self.access);
+        let directory = directory.map(Path::to_path_buf);
+        Self::changing(false, async move {
+            access
+                .set_claude_config_directory(directory.as_deref())
+                .await
+        })
     }
 
     /// Starts the add form with `name`: a preset's, or one to override from the login shell.
@@ -182,25 +227,43 @@ impl AgentSignInModel {
     }
 
     pub async fn add_variable(&mut self) {
+        self.begin_add_variable().run(self).await;
+    }
+
+    pub fn begin_add_variable(&mut self) -> Step<Self> {
         let is_secret = self.variable_is_secret || self.variable_must_be_secret();
-        let added = self
-            .access
-            .set_agent_variable(&self.variable_name, &self.variable_value, is_secret)
-            .await;
-        if added.is_ok() {
-            self.prepare_variable("", "", false);
-        }
-        self.performed(true, added).await;
+        let access = Arc::clone(&self.access);
+        let (name, value) = (self.variable_name.clone(), self.variable_value.clone());
+        Step::wait(
+            async move { access.set_agent_variable(&name, &value, is_secret).await },
+            |model: &mut Self, added| {
+                if added.is_ok() {
+                    model.prepare_variable("", "", false);
+                }
+                model.performed(true, added)
+            },
+        )
     }
 
     pub async fn remove_variable(&mut self, name: &str) {
-        let removed = self.access.remove_agent_variable(name).await;
-        self.performed(true, removed).await;
+        self.begin_remove_variable(name).run(self).await;
+    }
+
+    pub fn begin_remove_variable(&mut self, name: &str) -> Step<Self> {
+        let (access, name) = (Arc::clone(&self.access), name.to_owned());
+        Self::changing(
+            true,
+            async move { access.remove_agent_variable(&name).await },
+        )
     }
 
     pub async fn sign_out_of_claude(&mut self) {
-        let signed_out = self.access.sign_out_of_claude().await;
-        self.performed(false, signed_out).await;
+        self.begin_sign_out_of_claude().run(self).await;
+    }
+
+    pub fn begin_sign_out_of_claude(&mut self) -> Step<Self> {
+        let access = Arc::clone(&self.access);
+        Self::changing(false, async move { access.sign_out_of_claude().await })
     }
 
     /// What stops a `sign_in_with_claude` under way: the view keeps it, as the model is busy.
@@ -211,45 +274,81 @@ impl AgentSignInModel {
     /// Opens Claude Code's browser sign-in and waits for it; [`SignInCancel::cancel`] stops
     /// waiting.
     pub async fn sign_in_with_claude(&mut self) {
+        self.begin_sign_in_with_claude().run(self).await;
+    }
+
+    pub fn begin_sign_in_with_claude(&mut self) -> Step<Self> {
         if self.is_signing_in {
-            return;
+            return Step::Done;
         }
         self.is_signing_in = true;
-        // Only the sign-in is cancelled: the state is read again after it either way.
-        let cancelled = self.sign_in.0.notified();
-        let signed_in = tokio::select! {
-            biased;
-            () = cancelled => None,
-            signed_in = self.access.sign_in_with_claude() => Some(signed_in),
-        };
-        if let Some(Err(error)) = signed_in {
-            self.failure = Some(error);
-        }
-        self.test_outcome = None;
-        self.refresh(false, false).await;
-        self.is_signing_in = false;
+        // Made now, so a cancel before the job first runs still stops it.
+        let cancelled = Arc::clone(&self.sign_in.0).notified_owned();
+        let access = Arc::clone(&self.access);
+        Step::wait(
+            async move {
+                // Only the sign-in is cancelled: the state is read again after it either way.
+                tokio::select! {
+                    biased;
+                    () = cancelled => None,
+                    signed_in = access.sign_in_with_claude() => Some(signed_in),
+                }
+            },
+            |model: &mut Self, signed_in| {
+                if let Some(Err(error)) = signed_in {
+                    model.failure = Some(error);
+                }
+                model.test_outcome = None;
+                model
+                    .begin_refresh(false, false)
+                    .and_then(|model: &mut Self| {
+                        model.is_signing_in = false;
+                        Step::Done
+                    })
+            },
+        )
     }
 
     /// Sends one real request with what agents would use.
     pub async fn test(&mut self) {
+        self.begin_test().run(self).await;
+    }
+
+    pub fn begin_test(&mut self) -> Step<Self> {
         if self.is_testing {
-            return;
+            return Step::Done;
         }
         self.is_testing = true;
         self.test_outcome = None;
-        self.test_outcome = Some(match self.access.test_agent_sign_in().await {
-            Ok(()) => TestOutcome::Passed,
-            Err(error) => TestOutcome::Failed(error),
-        });
-        self.is_testing = false;
+        let access = Arc::clone(&self.access);
+        Step::then(
+            async move { access.test_agent_sign_in().await },
+            |model: &mut Self, tested| {
+                model.test_outcome = Some(match tested {
+                    Ok(()) => TestOutcome::Passed,
+                    Err(error) => TestOutcome::Failed(error),
+                });
+                model.is_testing = false;
+            },
+        )
+    }
+
+    /// Waits on a change to the settings, then reads them again.
+    fn changing(
+        reusing_claude: bool,
+        change: impl Future<Output = Result<(), CrampetError>> + Send + 'static,
+    ) -> Step<Self> {
+        Step::wait(change, move |model: &mut Self, changed| {
+            model.performed(reusing_claude, changed)
+        })
     }
 
     /// After a change to the settings, reads them again; what was tested no longer applies.
-    async fn performed(&mut self, reusing_claude: bool, change: Result<(), CrampetError>) {
+    fn performed(&mut self, reusing_claude: bool, change: Result<(), CrampetError>) -> Step<Self> {
         if let Err(error) = change {
             self.failure = Some(error);
         }
         self.test_outcome = None;
-        self.refresh(reusing_claude, false).await;
+        self.begin_refresh(reusing_claude, false)
     }
 }

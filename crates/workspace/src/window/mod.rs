@@ -149,8 +149,25 @@ impl OpenProjectModel {
 
     /// The checkout to open a window for, or `None` with `failure` set.
     pub async fn checkout(&mut self, folder: &Path) -> Option<CheckoutReference> {
+        let open = self.begin_checkout(folder);
+        let opened = open.await;
+        self.finish_checkout(opened)
+    }
+
+    /// `checkout`'s read, to wait on away from the model.
+    pub fn begin_checkout(
+        &mut self,
+        folder: &Path,
+    ) -> impl Future<Output = Result<Project, CrampetError>> + Send + 'static {
         self.is_opening = true;
-        let opened = self.projects.open_project(folder).await;
+        let (projects, folder) = (Arc::clone(&self.projects), folder.to_path_buf());
+        async move { projects.open_project(&folder).await }
+    }
+
+    pub fn finish_checkout(
+        &mut self,
+        opened: Result<Project, CrampetError>,
+    ) -> Option<CheckoutReference> {
         self.is_opening = false;
         match opened {
             Ok(project) => Some(CheckoutReference::of(&project)),

@@ -15,5 +15,6 @@ pub mod flows;
 pub mod runs;
 pub mod sessions;
 pub mod settings;
+pub mod step;
 pub mod welcome;
 pub mod window;

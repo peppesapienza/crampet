@@ -139,14 +139,29 @@ impl FlowEditor {
     /// Saves the text; the file then holds its canonical form, which the text becomes. Returns
     /// the flow saved, for the table to show.
     pub async fn save(&mut self) -> Option<Flow> {
+        let save = self.begin_save()?;
+        let saved = save.await;
+        self.finish_save(saved)
+    }
+
+    /// `save`'s write, to wait on away from the editor; `None` when there's nothing to save.
+    pub fn begin_save(
+        &mut self,
+    ) -> Option<impl Future<Output = Result<Flow, CrampetError>> + Send + 'static> {
         if !self.can_save() {
             return None;
         }
         self.is_saving = true;
-        let saved = self
-            .catalog
-            .save_flow(&self.text, Some(&self.flow_id), &self.project)
-            .await;
+        let (text, id, project) = (
+            self.text.clone(),
+            self.flow_id.clone(),
+            self.project.clone(),
+        );
+        let catalog = Arc::clone(&self.catalog);
+        Some(async move { catalog.save_flow(&text, Some(&id), &project).await })
+    }
+
+    pub fn finish_save(&mut self, saved: Result<Flow, CrampetError>) -> Option<Flow> {
         self.is_saving = false;
         match saved {
             Ok(flow) => {

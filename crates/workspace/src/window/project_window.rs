@@ -1,6 +1,6 @@
 //! `ProjectWindowModel.swift`.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
 use crampet_primitives::{CrampetError, FlowId, SessionId};
@@ -15,6 +15,7 @@ use crate::flows::{FlowCatalog, FlowsModel};
 use crate::runs::{RunLauncher, RunSetupModel};
 use crate::sessions::{SessionEvents, SessionListModel, SessionListing};
 use crate::settings::{AgentAccess, AgentConfiguring, AgentSignInModel};
+use crate::step::Step;
 
 /// What a project window needs from Engine: opening the checkout, its flows and its sessions.
 /// `crampet-app`'s Engine adapter implements every port.
@@ -105,6 +106,9 @@ pub struct ProjectWindowModel {
     pub agent_page: Option<AgentPage>,
     /// Why the last change to a role's agent or model wasn't saved; the user dismisses it.
     pub agent_role_failure: Option<CrampetError>,
+    /// Role changes waiting for the save under way.
+    agent_saves: VecDeque<(AgentRole, Option<AgentProgram>, Option<String>)>,
+    is_saving_agent: bool,
     /// The sessions this window started: the only ones this process can stop.
     started_here: HashSet<SessionId>,
     projects: Arc<dyn ProjectOpening>,
@@ -139,6 +143,8 @@ impl ProjectWindowModel {
             agents: AgentSignInModel::new(services.clone()),
             agent_page: None,
             agent_role_failure: None,
+            agent_saves: VecDeque::new(),
+            is_saving_agent: false,
             started_here: HashSet::new(),
             projects: services.clone(),
             catalog: services.clone(),
@@ -189,48 +195,124 @@ impl ProjectWindowModel {
     /// Opens the checkout again on every window, restored ones included: opening is cheap and
     /// reads `crampet.yaml` as it is now.
     pub async fn open(&mut self) {
+        self.begin_open().run(self).await;
+    }
+
+    pub fn begin_open(&mut self) -> Step<Self> {
         self.phase = WindowPhase::Opening;
         self.flows = None;
-        let project = match self.projects.open_project(&self.checkout.folder).await {
-            Ok(project) => project,
-            Err(error) => {
-                self.phase = WindowPhase::Failed(error);
-                return;
-            }
-        };
-        let mut flows = FlowsModel::new(project.clone(), Arc::clone(&self.catalog));
-        self.phase = WindowPhase::Opened(Box::new(project.clone()));
-        self.authoring.open(project.clone());
-        // For the sidebar's count, the flows; the Flows screen reads them again when it shows.
-        // The three share nothing, and the simulator list behind `run_setup` takes a process.
-        tokio::join!(
-            self.sessions.open(project.clone()),
-            self.run_setup.open(project),
-            flows.load(),
-        );
-        self.flows = Some(flows);
+        let (projects, folder) = (Arc::clone(&self.projects), self.checkout.folder.clone());
+        Step::wait(
+            async move { projects.open_project(&folder).await },
+            |model: &mut Self, opened| {
+                let project = match opened {
+                    Ok(project) => project,
+                    Err(error) => {
+                        model.phase = WindowPhase::Failed(error);
+                        return Step::Done;
+                    }
+                };
+                model.phase = WindowPhase::Opened(Box::new(project.clone()));
+                model.authoring.open(project.clone());
+                model.flows = Some(FlowsModel::new(project.clone(), Arc::clone(&model.catalog)));
+                // For the sidebar's count, the flows; the Flows screen reads them again when it
+                // shows. The three share nothing, and the simulator list behind `run_setup`
+                // takes a process.
+                Step::All(vec![
+                    model
+                        .sessions
+                        .begin_open(project.clone())
+                        .lens(Self::sessions),
+                    model.run_setup.begin_open(project).lens(Self::run_setup),
+                    model.flows_step(FlowsModel::begin_load),
+                ])
+            },
+        )
+    }
+
+    // Lenses: `Step::lens` takes one that may find nothing, as `flows_model` can.
+    #[allow(clippy::unnecessary_wraps)]
+    fn sessions(model: &mut Self) -> Option<&mut SessionListModel> {
+        Some(&mut model.sessions)
+    }
+
+    #[allow(clippy::unnecessary_wraps)]
+    fn run_setup(model: &mut Self) -> Option<&mut RunSetupModel> {
+        Some(&mut model.run_setup)
+    }
+
+    fn flows_model(model: &mut Self) -> Option<&mut FlowsModel> {
+        model.flows.as_mut()
+    }
+
+    /// A step of the Flows screen's model, which applies while the window keeps it.
+    pub fn flows_step(
+        &mut self,
+        step: impl FnOnce(&mut FlowsModel) -> Step<FlowsModel>,
+    ) -> Step<Self> {
+        self.flows
+            .as_mut()
+            .map_or(Step::Done, |flows| step(flows).lens(Self::flows_model))
+    }
+
+    /// The sidebar's sessions, read again.
+    pub fn begin_refresh_sessions(&mut self) -> Step<Self> {
+        self.sessions.begin_refresh().lens(Self::sessions)
     }
 
     /// Makes `role` run on `program` with `model` (`None`: the defaults) in the project's
-    /// `crampet.yaml`, and keeps the config that was written. Saves run one after another, as
-    /// each needs the model, so each reads the file the last one wrote.
+    /// `crampet.yaml`, and keeps the config that was written. Saves run one after another, each
+    /// reading the file the last one wrote, whoever started it.
     pub async fn set_agent(
         &mut self,
         role: AgentRole,
         program: Option<AgentProgram>,
         model: Option<&str>,
     ) {
-        let Some(project) = self.project() else {
-            return;
-        };
-        match self
-            .agent_configuration
-            .set_agent(role, program, model, project)
-            .await
-        {
-            Ok(project) => self.phase = WindowPhase::Opened(Box::new(project)),
-            Err(error) => self.agent_role_failure = Some(error),
+        self.begin_set_agent(role, program, model).run(self).await;
+    }
+
+    pub fn begin_set_agent(
+        &mut self,
+        role: AgentRole,
+        program: Option<AgentProgram>,
+        model: Option<&str>,
+    ) -> Step<Self> {
+        self.agent_saves
+            .push_back((role, program, model.map(str::to_owned)));
+        if self.is_saving_agent {
+            // The save under way starts this one when it's done.
+            return Step::Done;
         }
+        self.next_agent_save()
+    }
+
+    fn next_agent_save(&mut self) -> Step<Self> {
+        let Some((role, program, model)) = self.agent_saves.pop_front() else {
+            self.is_saving_agent = false;
+            return Step::Done;
+        };
+        let Some(project) = self.project().cloned() else {
+            self.agent_saves.clear();
+            self.is_saving_agent = false;
+            return Step::Done;
+        };
+        self.is_saving_agent = true;
+        let configuration = Arc::clone(&self.agent_configuration);
+        Step::wait(
+            async move {
+                configuration
+                    .set_agent(role, program, model.as_deref(), &project)
+                    .await
+            },
+            |window: &mut Self, saved| {
+                match saved {
+                    Ok(project) => window.phase = WindowPhase::Opened(Box::new(project)),
+                    Err(error) => window.agent_role_failure = Some(error),
+                }
+                window.next_agent_save()
+            },
+        )
     }
 
     pub fn retry(&mut self) {
@@ -239,12 +321,21 @@ impl ProjectWindowModel {
 
     /// Starts a run of `flows` (every flow when there are none) and shows its session.
     pub async fn start_run(&mut self, flows: Vec<FlowId>, tags: Vec<String>) {
-        let Some(id) = self.run_setup.start(flows, tags).await else {
-            return;
+        self.begin_start_run(flows, tags).run(self).await;
+    }
+
+    pub fn begin_start_run(&mut self, flows: Vec<FlowId>, tags: Vec<String>) -> Step<Self> {
+        let Some(launch) = self.run_setup.begin_start(flows, tags) else {
+            return Step::Done;
         };
-        self.started_here.insert(id);
-        self.set_route(Route::Session(id));
-        self.sessions.refresh().await;
+        Step::wait(launch, |model: &mut Self, launched| {
+            let Some(id) = model.run_setup.finish_start(launched) else {
+                return Step::Done;
+            };
+            model.started_here.insert(id);
+            model.set_route(Route::Session(id));
+            model.begin_refresh_sessions()
+        })
     }
 
     /// Shows the Author screen, with a new start form once the last session has ended.
@@ -263,20 +354,29 @@ impl ProjectWindowModel {
 
     /// The authoring session saved its flow: the Flows screen lists it.
     pub async fn authored_flow_saved(&mut self) {
-        if let Some(flows) = &mut self.flows {
-            flows.load().await;
-        }
+        self.flows_step(FlowsModel::begin_load).run(self).await;
     }
 
     /// Opens the flow the authoring session saved on the Flows screen.
     pub async fn show_authored_flow(&mut self) {
+        self.begin_show_authored_flow().run(self).await;
+    }
+
+    pub fn begin_show_authored_flow(&mut self) -> Step<Self> {
         let Some(saved) = self.authoring.state().saved.clone() else {
-            return;
+            return Step::Done;
         };
-        let Some(flows) = &mut self.flows else { return };
-        flows.load().await;
-        flows.opened_flow = Some(saved.flow_id);
-        self.set_route(Route::Flows);
+        if self.flows.is_none() {
+            return Step::Done;
+        }
+        self.flows_step(FlowsModel::begin_load)
+            .and_then(move |model: &mut Self| {
+                if let Some(flows) = &mut model.flows {
+                    flows.opened_flow = Some(saved.flow_id);
+                    model.set_route(Route::Flows);
+                }
+                Step::Done
+            })
     }
 
     /// Whether the session on screen is one this window started, which `cancel_run` can stop:
@@ -291,13 +391,20 @@ impl ProjectWindowModel {
 
     /// Stops the session on screen, if this window started it.
     pub async fn cancel_run(&mut self) {
+        self.begin_cancel_run().run(self).await;
+    }
+
+    pub fn begin_cancel_run(&mut self) -> Step<Self> {
         match self.route {
             Route::Session(id) if self.started_here.contains(&id) => {
-                self.run_setup.cancel(&id).await;
-                self.sessions.refresh().await;
+                Step::wait(self.run_setup.cancelling(id), |model: &mut Self, ()| {
+                    model.begin_refresh_sessions()
+                })
             }
-            Route::Author => self.authoring.cancel().await,
-            _ => {}
+            Route::Author => self.authoring.cancelling().map_or(Step::Done, |cancel| {
+                Step::then(cancel, |_: &mut Self, ()| {})
+            }),
+            _ => Step::Done,
         }
     }
 

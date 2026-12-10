@@ -7,6 +7,7 @@ use crampet_primitives::CrampetError;
 use crampet_projects::Project;
 
 use super::SessionListing;
+use crate::step::Step;
 
 /// The sidebar's Sessions section: the open project's sessions, newest first. The view asks for
 /// a new read when the window comes back to the front, as runs also start from the CLI.
@@ -67,16 +68,25 @@ impl SessionListModel {
 
     /// Lists the sessions of `project`, which later `refresh` calls list again.
     pub async fn open(&mut self, project: Project) {
-        if let Some(read) = self.opening(project) {
-            let answer = read.run().await;
-            self.apply(answer);
-        }
+        self.begin_open(project).run(self).await;
     }
 
     pub async fn refresh(&mut self) {
-        if let Some(read) = self.read() {
-            let answer = read.run().await;
-            self.apply(answer);
+        self.begin_refresh().run(self).await;
+    }
+
+    pub fn begin_open(&mut self, project: Project) -> Step<Self> {
+        Self::reading(self.opening(project))
+    }
+
+    pub fn begin_refresh(&mut self) -> Step<Self> {
+        Self::reading(self.read())
+    }
+
+    fn reading(read: Option<SessionsRead>) -> Step<Self> {
+        match read {
+            Some(read) => Step::then(read.run(), Self::apply),
+            None => Step::Done,
         }
     }
 

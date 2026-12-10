@@ -249,10 +249,19 @@ impl AuthoringModel {
     }
 
     pub async fn cancel(&self) {
-        let Some(session) = self.session else { return };
-        if self.can_cancel() {
-            self.control.cancel(&session).await;
+        if let Some(cancel) = self.cancelling() {
+            cancel.await;
         }
+    }
+
+    /// `cancel`, to wait on away from the model; `None` without a live session.
+    pub fn cancelling(&self) -> Option<impl Future<Output = ()> + Send + 'static> {
+        let session = self.session?;
+        if !self.can_cancel() {
+            return None;
+        }
+        let control = Arc::clone(&self.control);
+        Some(async move { control.cancel(&session).await })
     }
 
     /// Clears an ended session for the next one, keeping the environment.

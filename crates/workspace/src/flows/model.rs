@@ -4,11 +4,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crampet_execution::RecordedResult;
 use crampet_flows::{Flow, Grade};
 use crampet_primitives::{CrampetError, FlowId};
 use crampet_projects::Project;
 
 use super::{FlowCatalog, FlowEditor, FlowRow};
+use crate::step::Step;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FlowsPhase {
@@ -95,18 +97,32 @@ impl FlowsModel {
     /// Reads the flows and their last results afresh. The results are a nicety: without the run
     /// index the table shows the flows with none.
     pub async fn load(&mut self) {
-        let flows = match self.catalog.all_flows(&self.project).await {
-            Ok(flows) => flows,
+        self.begin_load().run(self).await;
+    }
+
+    pub fn begin_load(&mut self) -> Step<Self> {
+        let (catalog, project) = (Arc::clone(&self.catalog), self.project.clone());
+        Step::then(
+            async move {
+                let flows = catalog.all_flows(&project).await?;
+                let results = catalog.last_results(&project).await.unwrap_or_default();
+                Ok((flows, results))
+            },
+            Self::finish_load,
+        )
+    }
+
+    fn finish_load(
+        &mut self,
+        loaded: Result<(Vec<Flow>, HashMap<FlowId, RecordedResult>), CrampetError>,
+    ) {
+        let (flows, mut results) = match loaded {
+            Ok(loaded) => loaded,
             Err(error) => {
                 self.phase = FlowsPhase::Failed(error);
                 return;
             }
         };
-        let mut results = self
-            .catalog
-            .last_results(&self.project)
-            .await
-            .unwrap_or_default();
         self.rows = flows
             .into_iter()
             .map(|flow| {
@@ -152,11 +168,43 @@ impl FlowsModel {
 
     /// Saves the editor of `id` and shows the flow saved in the table: Swift's `onSaved`.
     pub async fn save(&mut self, id: &FlowId) {
-        let Some(editor) = self.editors.get_mut(id) else {
-            return;
+        self.begin_save(id).run(self).await;
+    }
+
+    pub fn begin_save(&mut self, id: &FlowId) -> Step<Self> {
+        let Some(save) = self.editors.get_mut(id).and_then(FlowEditor::begin_save) else {
+            return Step::Done;
         };
-        if let Some(flow) = editor.save().await {
-            self.replace_row(flow);
-        }
+        let id = id.clone();
+        Step::then(save, move |model: &mut Self, saved| {
+            let Some(editor) = model.editors.get_mut(&id) else {
+                return;
+            };
+            if let Some(flow) = editor.finish_save(saved) {
+                model.replace_row(flow);
+            }
+        })
+    }
+
+    /// The editor of `id` checks its text once typing pauses: a view starts it on each change,
+    /// dropping the one before.
+    pub fn begin_check_after_editing(&mut self, id: &FlowId) -> Step<Self> {
+        let id = id.clone();
+        Step::wait(
+            tokio::time::sleep(FlowEditor::TYPING_PAUSE),
+            move |model: &mut Self, ()| model.begin_check(&id),
+        )
+    }
+
+    pub fn begin_check(&mut self, id: &FlowId) -> Step<Self> {
+        let Some(check) = self.editors.get_mut(id).and_then(FlowEditor::begin_check) else {
+            return Step::Done;
+        };
+        let id = id.clone();
+        Step::then(check.run(), move |model: &mut Self, checked| {
+            if let Some(editor) = model.editors.get_mut(&id) {
+                editor.finish_check(checked);
+            }
+        })
     }
 }

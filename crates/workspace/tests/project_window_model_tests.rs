@@ -29,6 +29,7 @@ use crampet_workspace::flows::FlowCatalog;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
 use crampet_workspace::settings::{AgentAccess, AgentConfiguring, PreviewAgentAccess};
+use crampet_workspace::step::Step;
 use crampet_workspace::window::{
     CheckoutReference, ProjectOpening, ProjectWindowModel, Route, SessionTab,
 };
@@ -431,14 +432,10 @@ mod project_window_model_agent {
         let mut model = window(&FakeServices::new(false));
         model.open().await;
 
-        // Swift starts both at once and the model queues them; `set_agent` takes the model
-        // `&mut`, so the second can only start once the first is saved.
-        model
-            .set_agent(AgentRole::Planner, None, Some("opus"))
-            .await;
-        model
-            .set_agent(AgentRole::Operator, None, Some("haiku"))
-            .await;
+        // Both start before either is saved; the second waits for the first.
+        let planner = model.begin_set_agent(AgentRole::Planner, None, Some("opus"));
+        let driving = model.begin_set_agent(AgentRole::Operator, None, Some("haiku"));
+        Step::All(vec![planner, driving]).run(&mut model).await;
 
         assert_eq!(
             model_of(&model, AgentRole::Planner).as_deref(),

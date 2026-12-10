@@ -5,11 +5,12 @@ use std::sync::Arc;
 use crampet_primitives::{CrampetError, SessionId};
 
 use super::RunViewState;
-use crate::sessions::{SessionEvents, follow};
+use crate::sessions::{SessionEvents, following};
+use crate::step::Step;
 
 /// A run session as the Runs screen shows it: follows `SessionEvents` and folds each entry into
-/// `state`. Dropping `follow`'s future (leaving the screen) stops following while the session
-/// goes on in Engine.
+/// `state`. Dropping `follow`'s step (leaving the screen) stops following while the session goes
+/// on in Engine.
 #[derive(Debug)]
 pub struct RunModel {
     pub state: RunViewState,
@@ -17,6 +18,8 @@ pub struct RunModel {
     pub failure: Option<CrampetError>,
     sessions: Arc<dyn SessionEvents>,
     session: Option<SessionId>,
+    /// The latest `follow`: an earlier one's entries, still arriving, are dropped.
+    following: u64,
 }
 
 impl RunModel {
@@ -26,6 +29,7 @@ impl RunModel {
             failure: None,
             sessions,
             session: None,
+            following: 0,
         }
     }
 
@@ -33,24 +37,36 @@ impl RunModel {
     /// session again resumes after the last entry applied; another session starts from an empty
     /// state.
     pub async fn follow(&mut self, id: &SessionId) {
+        self.begin_follow(id).run(self).await;
+    }
+
+    pub fn begin_follow(&mut self, id: &SessionId) -> Step<Self> {
         if self.session.as_ref() != Some(id) {
             self.session = Some(*id);
             self.state = RunViewState::default();
         }
         self.failure = None;
-        let sessions = Arc::clone(&self.sessions);
-        let state = &mut self.state;
-        let seq = state.last_seq + 1;
-        let followed = follow(sessions.as_ref(), id, seq, |entries| {
-            let mut next = state.clone();
-            for entry in &entries {
-                next.apply(entry);
-            }
-            *state = next;
-        })
-        .await;
-        if let Err(error) = followed {
-            self.failure = Some(error);
-        }
+        self.following += 1;
+        let generation = self.following;
+        following(
+            Arc::clone(&self.sessions),
+            *id,
+            self.state.last_seq + 1,
+            move |model: &mut Self, entries| {
+                if model.following == generation {
+                    // Applied to a copy, so the view sees the batch at once or not at all.
+                    let mut next = model.state.clone();
+                    for entry in &entries {
+                        next.apply(entry);
+                    }
+                    model.state = next;
+                }
+            },
+            move |model: &mut Self, error| {
+                if model.following == generation {
+                    model.failure = Some(error);
+                }
+            },
+        )
     }
 }

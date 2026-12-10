@@ -8,6 +8,7 @@ use crampet_primitives::SessionId;
 
 use super::{Pacing, SessionReplay};
 use crate::runs::RunModel;
+use crate::step::Step;
 
 /// A session folder opened from disk, its run replayed as it was recorded: Debug ▸ Open Session
 /// Log… (#39), for a log Engine doesn't list, such as a copied one.
@@ -49,7 +50,13 @@ impl RecordedSessionModel {
     }
 
     pub async fn replay(&mut self) {
+        self.begin_replay().run(self).await;
+    }
+
+    pub fn begin_replay(&mut self) -> Step<Self> {
         let session = self.session;
-        self.run.follow(&session).await;
+        self.run
+            .begin_follow(&session)
+            .lens(|model: &mut Self| Some(&mut model.run))
     }
 }

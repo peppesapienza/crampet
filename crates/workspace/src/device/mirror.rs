@@ -1,12 +1,15 @@
 //! `DeviceMirrorModel.swift`.
 
+use std::pin::Pin;
 use std::sync::Arc;
 
 use crampet_device::DeviceFrame;
 use crampet_primitives::{CrampetError, SessionId, Size};
 use tokio::sync::Notify;
+use tokio::sync::futures::OwnedNotified;
 
-use super::{DeviceStreaming, FrameRate};
+use super::{DeviceFrames, DeviceStreaming, FrameRate};
+use crate::step::Step;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum MirrorPhase {
@@ -44,6 +47,8 @@ pub struct DeviceMirrorModel {
     devices: Arc<dyn DeviceStreaming>,
     session: Option<SessionId>,
     stop: MirrorStop,
+    /// The latest `mirror`: an earlier one's frames are dropped.
+    mirroring: u64,
 }
 
 impl DeviceMirrorModel {
@@ -56,6 +61,7 @@ impl DeviceMirrorModel {
             devices,
             session: None,
             stop: MirrorStop::default(),
+            mirroring: 0,
         }
     }
 
@@ -84,32 +90,70 @@ impl DeviceMirrorModel {
     /// [`MirrorStop::stop`]. Mirroring the same session again keeps its last frame on screen
     /// until a new one arrives; another session starts empty.
     pub async fn mirror(&mut self, id: &SessionId, scale: f64) {
+        self.begin_mirror(id, scale).run(self).await;
+    }
+
+    pub fn begin_mirror(&mut self, id: &SessionId, scale: f64) -> Step<Self> {
         self.begin(id);
-        let stop = Arc::clone(&self.stop.0);
-        let stopped = stop.notified();
-        tokio::pin!(stopped);
-        // Registered before the first await, so a stop while the stream opens isn't missed.
+        self.mirroring += 1;
+        let mirroring = self.mirroring;
+        let mut stopped = Box::pin(Arc::clone(&self.stop.0).notified_owned());
+        // Registered now, so a stop while the stream opens isn't missed.
         stopped.as_mut().enable();
-        let devices = Arc::clone(&self.devices);
-        let mut frames = tokio::select! {
-            biased;
-            () = &mut stopped => return self.stopped(),
-            frames = devices.frames(id, scale) => match frames {
-                Ok(frames) => frames,
-                Err(error) => return self.failed(error),
+        let (devices, id) = (Arc::clone(&self.devices), *id);
+        Step::wait(
+            async move {
+                let opened = tokio::select! {
+                    biased;
+                    () = &mut stopped => None,
+                    frames = devices.frames(&id, scale) => Some(frames),
+                };
+                (opened, stopped)
             },
-        };
-        loop {
-            tokio::select! {
-                biased;
-                () = &mut stopped => return self.stopped(),
-                frame = frames.next() => match frame {
-                    Some(Ok(frame)) => self.show(frame),
-                    Some(Err(error)) => return self.failed(error),
-                    None => return self.ended(),
-                },
-            }
-        }
+            move |model: &mut Self, (opened, stopped)| {
+                if model.mirroring != mirroring {
+                    return Step::Done;
+                }
+                match opened {
+                    None => model.stopped(),
+                    Some(Err(error)) => model.failed(error),
+                    Some(Ok(frames)) => return Self::next_frame(frames, stopped, mirroring),
+                }
+                Step::Done
+            },
+        )
+    }
+
+    fn next_frame(
+        mut frames: DeviceFrames,
+        mut stopped: Pin<Box<OwnedNotified>>,
+        mirroring: u64,
+    ) -> Step<Self> {
+        Step::wait(
+            async move {
+                let frame = tokio::select! {
+                    biased;
+                    () = &mut stopped => None,
+                    frame = frames.next() => Some(frame),
+                };
+                (frame, frames, stopped)
+            },
+            move |model: &mut Self, (frame, frames, stopped)| {
+                if model.mirroring != mirroring {
+                    return Step::Done;
+                }
+                match frame {
+                    None => model.stopped(),
+                    Some(None) => model.ended(),
+                    Some(Some(Err(error))) => model.failed(error),
+                    Some(Some(Ok(frame))) => {
+                        model.show(frame);
+                        return Self::next_frame(frames, stopped, mirroring);
+                    }
+                }
+                Step::Done
+            },
+        )
     }
 
     /// The start of a mirror of `id`: an empty one for another session; the last frame,

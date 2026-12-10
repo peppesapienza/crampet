@@ -9,6 +9,7 @@ use crampet_primitives::{CrampetError, FlowId, SessionId};
 use crampet_projects::Project;
 
 use super::RunLauncher;
+use crate::step::Step;
 
 /// What a run of the open checkout is set up with, the environment and the device the toolbar
 /// picks, and the starting and stopping of runs. `crampet.yaml` pins the model a run uses when no
@@ -53,6 +54,10 @@ impl RunSetupModel {
     /// Reads the project's environments and the simulators a run can pick. A device or
     /// environment picked for another project, or one that has gone, is dropped.
     pub async fn open(&mut self, project: Project) {
+        self.begin_open(project).run(self).await;
+    }
+
+    pub fn begin_open(&mut self, project: Project) -> Step<Self> {
         // A `BTreeMap`'s keys are sorted.
         self.environments = project.config.environments.keys().cloned().collect();
         if self
@@ -68,7 +73,15 @@ impl RunSetupModel {
         }
         self.pinned_model = project.config.device.ios.as_ref().map(|d| d.model.clone());
         self.project = Some(project);
-        match self.launcher.simulators().await {
+        let launcher = Arc::clone(&self.launcher);
+        Step::then(
+            async move { launcher.simulators().await },
+            Self::finish_open,
+        )
+    }
+
+    fn finish_open(&mut self, simulators: Result<Vec<DeviceInfo>, CrampetError>) {
+        match simulators {
             Ok(devices) => {
                 self.devices = devices;
                 self.devices_failure = None;
@@ -99,7 +112,19 @@ impl RunSetupModel {
     /// `tags`, in the picked environment on the picked device. Returns the session once queued;
     /// `None` when it didn't start, as `start_failure` says.
     pub async fn start(&mut self, flows: Vec<FlowId>, tags: Vec<String>) -> Option<SessionId> {
-        let project = self.project.as_ref()?;
+        let launch = self.begin_start(flows, tags)?;
+        let launched = launch.await;
+        self.finish_start(launched)
+    }
+
+    /// `start`'s launch, to wait on away from the model; `None` when there's no project or a run
+    /// is starting.
+    pub fn begin_start(
+        &mut self,
+        flows: Vec<FlowId>,
+        tags: Vec<String>,
+    ) -> Option<impl Future<Output = Result<SessionId, CrampetError>> + Send + 'static> {
+        let project = self.project.clone()?;
         if self.is_starting {
             return None;
         }
@@ -112,7 +137,11 @@ impl RunSetupModel {
             trigger: Trigger::App,
             ..RunRequest::default()
         };
-        let launched = self.launcher.launch(project, request).await;
+        let launcher = Arc::clone(&self.launcher);
+        Some(async move { launcher.launch(&project, request).await })
+    }
+
+    pub fn finish_start(&mut self, launched: Result<SessionId, CrampetError>) -> Option<SessionId> {
         self.is_starting = false;
         match launched {
             Ok(session) => Some(session),
@@ -121,6 +150,12 @@ impl RunSetupModel {
                 None
             }
         }
+    }
+
+    /// `cancel`, to wait on away from the model.
+    pub fn cancelling(&self, session: SessionId) -> impl Future<Output = ()> + Send + 'static {
+        let launcher = Arc::clone(&self.launcher);
+        async move { launcher.cancel(&session).await }
     }
 
     pub async fn cancel(&self, session: &SessionId) {
