@@ -429,6 +429,8 @@ fn flow_row(
                     div()
                         .code()
                         .text_color(theme.ink_subtle())
+                        .overflow_hidden()
+                        .text_ellipsis()
                         .child(row.id().to_string()),
                 ),
         )
