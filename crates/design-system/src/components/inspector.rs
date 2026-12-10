@@ -1,11 +1,12 @@
 //! `InspectorSection.swift`: a titled group in the window's inspector, as the prototype draws it:
 //! an uppercase caption over its rows, flat on the sidebar rather than in a grouped form's box.
 
+use gpui::Div;
 use gpui::prelude::*;
-use gpui::{AnyElement, App, SharedString, Window, div};
+use gpui::{AnyElement, App, ClickEvent, ElementId, SharedString, Stateful, Window, div, px};
 
 use crate::tokens::{Space, TextStyle, TypeStyled};
-use crate::{ActiveTheme, SectionLabel};
+use crate::{ActiveTheme, Icon, SectionLabel, Theme, Tooltip};
 
 #[derive(IntoElement)]
 pub struct InspectorSection {
@@ -104,8 +105,57 @@ impl RenderOnce for InspectorRow {
             .items_baseline()
             .gap(Space::MD)
             .w_full()
-            .child(div().text_color(theme.ink_subtle()).child(self.label))
+            .child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .text_color(theme.ink_subtle())
+                    .child(self.label),
+            )
             .child(div().flex_1().min_w(Space::MD))
-            .child(div().text_color(theme.ink()).text_right().child(self.value))
+            // The value gives way before the label, down to nothing, and truncates itself.
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_color(theme.ink())
+                    .text_right()
+                    .child(self.value),
+            )
     }
+}
+
+/// `CopyableValue`: a long value on one line, truncated in the middle, in full on hover, copied
+/// on click, and "Copied" for a moment after. The caller keeps which value was just copied.
+pub fn copyable_value(
+    id: impl Into<ElementId>,
+    shown: impl Into<SharedString>,
+    copied: bool,
+    theme: Theme,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let shown = shown.into();
+    div()
+        .id(id)
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis_middle()
+        .cursor_pointer()
+        .tooltip(Tooltip::text(shown.clone()))
+        .on_click(on_click)
+        .map(|value| {
+            if copied {
+                value
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(Space::XS)
+                    .text_color(theme.pass())
+                    .child(Icon::Check.image().size(px(12.)).color(theme.pass()))
+                    .child("Copied")
+            } else {
+                value.child(shown)
+            }
+        })
 }

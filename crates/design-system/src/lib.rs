@@ -7,6 +7,7 @@
 
 pub mod code;
 pub mod components;
+pub mod dates;
 pub mod icon;
 pub mod styles;
 pub mod text_input;

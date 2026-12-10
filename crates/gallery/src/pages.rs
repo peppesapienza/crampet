@@ -10,12 +10,14 @@ use gpui::{
 use crampet_design_system::code::yaml_syntax;
 use crampet_design_system::tokens::color::hex_string;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ColorToken, ControlSize, DeviceFrame, DeviceMirror,
-    DeviceMirrorStatus, Emphasis, HairlineDivider, Icon, InspectorRow, InspectorSection,
-    Interaction, Key, KeyHint, MirrorFrame, Modifiers, PageHeader, Panel, Radius, Rect,
-    SectionLabel, SelectorGrade, SelectorGradeBadge, Shortcut, SnapshotWireframe, Space,
-    StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextField, TextInput, TextStyle,
-    TypeStyled, WireframeBox, wash,
+    ActiveTheme, Button, ButtonKind, ColorToken, ContentUnavailable, ContextMenu, ControlSize,
+    DeviceFrame, DeviceMirror, DeviceMirrorStatus, Emphasis, Form, FormRow, FormSection,
+    HairlineDivider, Icon, InspectorRow, InspectorSection, Interaction, Key, KeyHint, MenuItem,
+    MenuPill, MirrorFrame, Modifiers, PageHeader, Panel, Radius, Rect, SectionLabel,
+    SegmentedControl, SelectorGrade, SelectorGradeBadge, Shortcut, SnapshotWireframe, Space,
+    Spinner, StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextField, TextInput,
+    TextStyle, Theme, Tooltip, TypeStyled, WireframeBox, checkbox, code_chip, copyable_value,
+    radio, table_header, table_row, tag_chip, wash,
 };
 
 use crampet_agent_feed::AgentFeedGallery;
@@ -64,6 +66,14 @@ pub fn design_system() -> Vec<GalleryPage> {
         GalleryPage {
             title: "Status",
             render: status,
+        },
+        GalleryPage {
+            title: "Controls",
+            render: controls,
+        },
+        GalleryPage {
+            title: "Form",
+            render: form,
         },
         GalleryPage {
             title: "Layout",
@@ -534,6 +544,159 @@ fn status(_: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
+/// The system controls `SwiftUI` gave the screens, drawn with the tokens.
+fn controls(window: &mut Window, cx: &mut App) -> AnyElement {
+    let theme = cx.theme();
+    let labelled = |control: Div, label: &'static str| {
+        div()
+            .flex()
+            .items_center()
+            .gap(Space::SM)
+            .text_style(TextStyle::Body)
+            .child(control)
+            .child(label)
+    };
+    let menu = || {
+        vec![
+            MenuItem::new("local", true, |_, _, _| {}),
+            MenuItem::new("staging", false, |_, _, _| {}),
+            MenuItem::new("Edit environments…", false, |_, _, _| {}).separated(),
+        ]
+    };
+    let tooltip = Tooltip::text("Run every flow in this environment on this device")(window, cx);
+    column()
+        .child(
+            section("Progress").child(
+                row()
+                    .gap(Space::XL)
+                    .child(Spinner::new().id("regular"))
+                    .child(Spinner::new().small().id("small")),
+            ),
+        )
+        .child(
+            section("Checkboxes and radios").child(
+                row()
+                    .gap(Space::LG)
+                    .child(labelled(checkbox(true, theme), "Checked"))
+                    .child(labelled(checkbox(false, theme), "Unchecked"))
+                    .child(labelled(radio(true, theme), "Selected"))
+                    .child(labelled(radio(false, theme), "Not selected")),
+            ),
+        )
+        .child(
+            section("Chips").child(
+                row()
+                    .child(tag_chip("smoke", false, theme))
+                    .child(tag_chip("payments", true, theme))
+                    .child(code_chip("id: add-card", false, theme))
+                    .child(code_chip("\"4242 4242\"", true, theme)),
+            ),
+        )
+        .child(section("Tooltip").child(row().child(tooltip)))
+        .child(
+            section("Menu pill, closed and open").child(
+                row()
+                    .gap(Space::XL)
+                    .items_start()
+                    .h(px(130.))
+                    .child(MenuPill::new("closed", "Environment", "local"))
+                    .child(MenuPill::new("open", "Environment", "local").open(true, menu())),
+            ),
+        )
+        .child(section("Context menu: a secondary click on the row").child(
+            div().w(px(420.)).child(ContextMenu::new(
+                "row-menu",
+                Panel::new().child("screen-03.png"),
+                vec![
+                    MenuItem::action("Quick Look", Icon::Eye, |_, _, _| {}),
+                    MenuItem::action("Open", Icon::SquareArrowOutUpRight, |_, _, _| {}),
+                    MenuItem::action("Show in Finder", Icon::Folder, |_, _, _| {}),
+                    MenuItem::action("Copy Path", Icon::Copy, |_, _, _| {}),
+                ],
+            )),
+        ))
+        .child(section("Table").child(sample_table(theme)))
+        .child(
+            section("Content unavailable").child(
+                div().w(px(420.)).h(px(240.)).child(
+                    ContentUnavailable::new("No flows yet", Icon::Waypoints)
+                        .description("Author one from a journey in words.")
+                        .action(
+                            Button::new("author-first", "Author a flow").kind(ButtonKind::Agent),
+                        ),
+                ),
+            ),
+        )
+        .into_any_element()
+}
+
+fn sample_table(theme: Theme) -> Div {
+    div()
+        .w(px(420.))
+        .rounded(Radius::PANEL)
+        .border(Stroke::HAIRLINE)
+        .border_color(theme.hairline())
+        .bg(theme.surface())
+        .overflow_hidden()
+        .child(table_header(theme).child("Flow"))
+        .child(HairlineDivider)
+        .child(
+            table_row("first", theme)
+                .text_style(TextStyle::Body)
+                .child("pay.add-card"),
+        )
+        .child(HairlineDivider)
+        .child(
+            table_row("second", theme)
+                .text_style(TextStyle::Body)
+                .child("pay.delete-card"),
+        )
+}
+
+/// `SettingsView`'s form: a segmented picker in a row, then a section of text.
+fn form(_: &mut Window, cx: &mut App) -> AnyElement {
+    let theme = cx.theme();
+    column()
+        .child(
+            section("Grouped form").child(
+                div().w(px(560.)).child(
+                    Form::new()
+                        .child(
+                            FormSection::new().child(FormRow::new(
+                                "Appearance",
+                                SegmentedControl::new("appearance", ["System", "Light", "Dark"])
+                                    .selected(0),
+                            )),
+                        )
+                        .child(FormSection::new().child(FormRow::text(
+                            div().text_color(theme.ink_muted()).child(
+                                "Agents and how they sign in are on the Agents screen of a \
+                                 project window.",
+                            ),
+                        ))),
+                ),
+            ),
+        )
+        .child(
+            section("Sections with a header, rows and a footer").child(
+                div().w(px(560.)).child(
+                    Form::new().child(
+                        FormSection::new()
+                            .header("Runs")
+                            .child(FormRow::new(
+                                "Heal",
+                                SegmentedControl::new("heal", ["Off", "Propose", "Apply"])
+                                    .selected(1),
+                            ))
+                            .child(FormRow::new("Verification runs", "3"))
+                            .footer("A heal is proposed after it passes every verification run."),
+                    ),
+                ),
+            ),
+        )
+        .into_any_element()
+}
+
 fn layout(_: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme();
     let table_row = |text: &'static str| {
@@ -581,6 +744,16 @@ fn layout(_: &mut Window, cx: &mut App) -> AnyElement {
                                 div().code().child("pay.delete-card"),
                             ))
                             .child(InspectorRow::new("Steps", "8"))
+                            .child(InspectorRow::new(
+                                "Folder",
+                                copyable_value(
+                                    "folder",
+                                    "~/Developer/crampet/fixtures/sample-ios-app",
+                                    false,
+                                    theme,
+                                    |_, _, _| {},
+                                ),
+                            ))
                             .child(InspectorRow::new(
                                 "Grade",
                                 SelectorGradeBadge::new(SelectorGrade::B),

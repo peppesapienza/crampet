@@ -49,10 +49,7 @@ macro_rules! icons {
 
             /// The icon for an SF Symbol packages/ui uses, as a port reads `systemImage:`.
             pub fn from_sf_symbol(symbol: &str) -> Option<Self> {
-                match symbol {
-                    $($($symbol)|* => Some(Self::$variant),)*
-                    _ => None,
-                }
+                Self::ALL.iter().copied().find(|icon| icon.sf_symbols().contains(&symbol))
             }
 
             pub fn svg(self) -> &'static [u8] {
@@ -101,6 +98,8 @@ icons! {
     Layers "layers" ["sparkles.rectangle.stack"];
     LayoutGrid "layout-grid" ["square.grid.2x2"];
     List "list" ["list.bullet.rectangle"];
+    // `ProgressView()`'s spinner, which isn't a symbol: [`crate::Spinner`] turns it.
+    LoaderCircle "loader-circle" [];
     ListOrdered "list-ordered" ["list.number"];
     ListTree "list-tree" ["list.bullet.indent"];
     LockFilled "lock-filled" ["lock.fill"];
@@ -175,6 +174,11 @@ enum Rotation {
         to: Radians,
         duration: Duration,
     },
+    /// A full turn every `period`, for as long as it's drawn.
+    Spinning {
+        id: ElementId,
+        period: Duration,
+    },
 }
 
 /// A drawn icon. Its colour is its own: an SVG doesn't inherit the text colour around it.
@@ -213,6 +217,16 @@ impl IconImage {
     #[must_use]
     pub fn rotate(mut self, angle: Radians) -> Self {
         self.rotation = Rotation::Fixed(angle);
+        self
+    }
+
+    /// Turns clockwise forever, a full turn every `period`, in step with every other spinner.
+    #[must_use]
+    pub fn spin(mut self, id: impl Into<ElementId>, period: Duration) -> Self {
+        self.rotation = Rotation::Spinning {
+            id: id.into(),
+            period,
+        };
         self
     }
 
@@ -268,6 +282,17 @@ impl RenderOnce for IconImage {
                     move |image, delta| {
                         let angle = Radians(from.0 + (to.0 - from.0) * delta);
                         image.with_transformation(Transformation::rotate(angle))
+                    },
+                )
+                .into_any_element(),
+            Rotation::Spinning { id, period } => image
+                .with_animation(
+                    id,
+                    Animation::new(period).repeat_synced(),
+                    |image, delta| {
+                        image.with_transformation(Transformation::rotate(Radians(
+                            std::f32::consts::TAU * delta,
+                        )))
                     },
                 )
                 .into_any_element(),
