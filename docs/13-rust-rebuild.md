@@ -161,6 +161,8 @@ a decision each):
 - **Two executors.** GPUI runs its own foreground and background executors. `Engine` runs on tokio. The app owns a
   tokio runtime on its own threads and bridges `Engine` streams into GPUI entities through channels that are read
   from `cx.spawn`. The spike measures the latency and shows that cancellation goes both ways.
+  The [spike](spikes/11-tokio-gpui-bridge.md)'s pattern is `crates/app`'s `bridge.rs`: dropping a call or a stream
+  on the UI side stops its work, except a write, which runs to its end.
 - **Previews (D61, D67).** GPUI has nothing like Xcode previews. The replacement is a `gallery` binary that opens
   each screen over the recorded sessions, which is where the design is decided (D67). It can be backed by
   screenshot tests later.

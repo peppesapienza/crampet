@@ -1,0 +1,36 @@
+[package]
+name = "crampet-app"
+description = "The desktop app's composition root: builds the Engine, owns the tokio runtime and implements crampet-workspace's ports over them (docs/13 §6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Not `Crampet`: `target/` would hold it and the CLI's `crampet` as one file where names ignore
+# case. Packaging renames it (D78).
+[[bin]]
+name = "crampet-app"
+path = "src/main.rs"
+
+[dependencies]
+async-trait.workspace = true
+crampet-device.workspace = true
+crampet-engine.workspace = true
+crampet-execution.workspace = true
+crampet-flows.workspace = true
+crampet-primitives.workspace = true
+crampet-projects.workspace = true
+crampet-workspace.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+crampet-agents.workspace = true
+crampet-device-test-support.workspace = true
+# GPUI's test context, to read Engine's streams from `cx.spawn` without a window.
+gpui = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

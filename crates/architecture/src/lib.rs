@@ -218,6 +218,7 @@ pub const CRATES: &[Rule] = &[
             "projects",
             "device",
             "flows",
+            "execution",
             "features",
             "workspace",
             "design-system",
