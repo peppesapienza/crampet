@@ -44,4 +44,4 @@ pub use status::{StatusBadge, StatusDot, StatusTone};
 pub use tab_picker::TabPicker;
 pub use table::{column, table_header, table_row};
 pub use toggle::{checkbox, radio};
-pub use tooltip::Tooltip;
+pub use tooltip::{Tooltip, help};

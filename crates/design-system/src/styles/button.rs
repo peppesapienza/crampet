@@ -7,7 +7,7 @@ use gpui::{
 };
 
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled, wash};
-use crate::{ActiveTheme, Icon, Theme};
+use crate::{ActiveTheme, Icon, Theme, Tooltip};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ButtonKind {
@@ -144,6 +144,7 @@ pub struct Button {
     icon_only: bool,
     enabled: bool,
     forced: Option<Interaction>,
+    help: Option<SharedString>,
     on_click: Option<ClickHandler>,
 }
 
@@ -171,6 +172,7 @@ impl Button {
             icon_only: false,
             enabled: true,
             forced: None,
+            help: None,
             on_click: None,
         }
     }
@@ -212,6 +214,13 @@ impl Button {
     #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.enabled = !disabled;
+        self
+    }
+
+    /// A tooltip, as `.help`; a disabled button shows it too.
+    #[must_use]
+    pub fn help(mut self, help: impl Into<SharedString>) -> Self {
+        self.help = Some(help.into());
         self
     }
 
@@ -263,6 +272,9 @@ impl RenderOnce for Button {
             .text_style(self.size.button_text())
             .font_weight(FontWeight::MEDIUM)
             .whitespace_nowrap();
+        if let Some(help) = self.help {
+            button = button.tooltip(Tooltip::text(help));
+        }
         if !self.enabled {
             button = button.opacity(DISABLED_OPACITY);
         }

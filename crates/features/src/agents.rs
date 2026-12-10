@@ -18,7 +18,7 @@ use crampet_workspace::window::AgentPage;
 
 use crate::controls::footnote;
 use crate::window::ProjectWindow;
-use crampet_design_system::{MenuItem, MenuPill, column, table_header, table_row};
+use crampet_design_system::{MenuItem, MenuPill, column, help, table_header, table_row};
 
 const AGENT_COLUMN: f32 = 140.;
 const MODEL_COLUMN: f32 = 200.;
@@ -302,10 +302,12 @@ impl ProjectWindow {
             )
             .child(
                 column(AGENT_COLUMN).child(
-                    // Codex joins with #198.
                     div()
                         .opacity(crampet_design_system::button::DISABLED_OPACITY)
-                        .child(MenuPill::new(("agent", role as usize), "", "Claude Code")),
+                        .child(
+                            MenuPill::new(("agent", role as usize), "", "Claude Code")
+                                .help("Codex joins with #198"),
+                        ),
                 ),
             )
             .child(
@@ -322,8 +324,9 @@ impl ProjectWindow {
                                 window.toggle_menu(crate::window::Menu::Model(role), cx);
                             })),
                     )
-                    // Return saves the id.
-                    .children(pinned_input),
+                    .children(pinned_input.map(|input| {
+                        help(("pinned", role as usize), "Press Return to save", input)
+                    })),
             )
     }
 }

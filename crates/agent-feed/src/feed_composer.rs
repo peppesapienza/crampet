@@ -10,7 +10,7 @@ use gpui::{
 
 use crampet_design_system::{
     ActiveTheme, Icon, Radius, Space, TextInput, TextInputChrome, TextInputEvent, TextStyle,
-    TypeStyled, focus_outline,
+    Tooltip, TypeStyled, focus_outline,
 };
 
 /// What the composer tells its owner.
@@ -186,6 +186,7 @@ impl Render for FeedComposer {
 #[derive(IntoElement)]
 pub struct StopButton {
     id: ElementId,
+    help: Option<SharedString>,
     on_click: Option<ClickHandler>,
 }
 
@@ -203,8 +204,15 @@ impl StopButton {
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
+            help: None,
             on_click: None,
         }
+    }
+
+    #[must_use]
+    pub fn help(mut self, help: impl Into<SharedString>) -> Self {
+        self.help = Some(help.into());
+        self
     }
 
     #[must_use]
@@ -230,6 +238,9 @@ impl RenderOnce for StopButton {
             .rounded_full()
             .bg(theme.ink())
             .cursor_pointer()
+            .when_some(self.help, |button, help| {
+                button.tooltip(Tooltip::text(help))
+            })
             // `stop.fill` at 9 pt.
             .child(
                 Icon::SquareFilled

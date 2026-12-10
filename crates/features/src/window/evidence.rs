@@ -11,8 +11,8 @@ use std::time::SystemTime;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Context, Div, FontWeight, Image, ImageFormat, ObjectFit, Pixels, SharedString, div,
-    img, px,
+    AnyElement, ClipboardItem, Context, Div, FontWeight, Image, ImageFormat, ObjectFit, Pixels,
+    SharedString, div, img, px,
 };
 
 use crampet_design_system::Icon;
@@ -34,7 +34,9 @@ use crate::presentation::{
     step_title,
 };
 use crate::sessions::report::failure_message;
-use crampet_design_system::{SelectableText, Spinner, code_chip, copyable_value, sheet};
+use crampet_design_system::{
+    ContextMenu, MenuItem, SelectableText, Spinner, Tooltip, code_chip, copyable_value, sheet,
+};
 
 const KINDS: [EvidenceItemKind; 5] = [
     EvidenceItemKind::Snapshot,
@@ -190,17 +192,19 @@ impl ProjectWindow {
             if !folded {
                 for item in &group.items {
                     let path = item.path.clone();
-                    list = list.child(HairlineDivider).child(
-                        file_line(item, selection.as_ref() == Some(&item.path), theme).on_click(
-                            cx.listener(move |window, _, gpui_window, cx| {
-                                gpui_window.focus(&window.evidence_focus, cx);
-                                if let Some(evidence) = window.model.evidence_mut() {
-                                    evidence.selection = Some(path.clone());
-                                }
-                                cx.notify();
-                            }),
-                        ),
-                    );
+                    let line = file_line(item, selection.as_ref() == Some(&item.path), theme)
+                        .on_click(cx.listener(move |window, _, gpui_window, cx| {
+                            gpui_window.focus(&window.evidence_focus, cx);
+                            if let Some(evidence) = window.model.evidence_mut() {
+                                evidence.selection = Some(path.clone());
+                            }
+                            cx.notify();
+                        }));
+                    list = list.child(HairlineDivider).child(ContextMenu::new(
+                        SharedString::from(format!("menu-{}", item.path)),
+                        line,
+                        file_menu(item, cx),
+                    ));
                 }
             }
             if index + 1 < groups.len() {
@@ -280,6 +284,7 @@ impl ProjectWindow {
                 copyable_value(
                     "copy-evidence",
                     item.name().to_owned(),
+                    file.clone(),
                     copied,
                     theme,
                     cx.listener(move |window, _, _, cx| window.copy(&value, cx)),
@@ -358,6 +363,7 @@ fn stop_panel(
         Button::new(("compare", index), "Compare with Last Green")
             .kind(ButtonKind::Ghost)
             .icon(Icon::Columns2)
+            .help("Show this screen beside the same step's in the last run that passed")
             .on_click(cx.listener(move |window, _, _, cx| {
                 let (Some(session), Some(evidence)) =
                     (&window.session, window.model.evidence_mut())
@@ -377,6 +383,7 @@ fn stop_panel(
             .id(("stop-screenshot", index))
             .flex_none()
             .cursor_pointer()
+            .tooltip(Tooltip::text(format!("Quick Look {}", shot.name())))
             .on_click(cx.listener(move |window, _, _, cx| {
                 if let Some(evidence) = window.model.evidence_mut() {
                     evidence.reveal(&item);
@@ -565,6 +572,32 @@ fn group_line(
                 .text_color(theme.ink_subtle())
                 .child(file_tally(group.items.len(), group.bytes())),
         )
+}
+
+/// What a secondary click on a file offers.
+fn file_menu(item: &EvidenceItem, cx: &mut Context<ProjectWindow>) -> Vec<MenuItem> {
+    let (path, file) = (item.path.clone(), item.file.clone());
+    let look = cx.listener(move |window, _, _, cx| {
+        if let Some(evidence) = window.model.evidence_mut() {
+            evidence.selection = Some(path.clone());
+            evidence.quick_look = Some(file.clone());
+        }
+        cx.notify();
+    });
+    let (opened, revealed) = (item.file.clone(), item.file.clone());
+    let copied = item.file.display().to_string();
+    vec![
+        MenuItem::action("Quick Look", Icon::Eye, look),
+        MenuItem::action("Open", Icon::SquareArrowOutUpRight, move |_, _, cx| {
+            cx.open_with_system(&opened);
+        }),
+        MenuItem::action("Show in Finder", Icon::Folder, move |_, _, cx| {
+            cx.reveal_path(&revealed);
+        }),
+        MenuItem::action("Copy Path", Icon::Copy, move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+        }),
+    ]
 }
 
 /// A file: its kind, step and intent, its name and size.

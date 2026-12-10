@@ -7,13 +7,13 @@
 use std::time::SystemTime;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, ElementId, FontWeight, Window, div, px};
+use gpui::{AnyElement, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, HairlineDivider, InspectorRow, InspectorSection, Page,
     PageHeader, SelectableText, SelectorGradeBadge, Space, StatusBadge, StatusTone, TabPicker,
-    TextStyle, Theme, TypeStyled, panel_surface, selectable_code_chip,
+    TextStyle, Theme, TypeStyled, help, panel_surface, selectable_code_chip,
 };
 use crampet_execution::RecordedResult;
 use crampet_flows::Grade;
@@ -451,7 +451,12 @@ fn flow_row(
         })
         .child(
             column(SELECTORS).child(match row.worst_grade() {
-                Some(grade) => SelectorGradeBadge::new(grade_badge(grade)).into_any_element(),
+                Some(grade) => help(
+                    SharedString::from(format!("worst-grade-{}", row.flow.id)),
+                    "The weakest selector in this flow",
+                    SelectorGradeBadge::new(grade_badge(grade)),
+                )
+                .into_any_element(),
                 None => div()
                     .text_color(theme.ink_subtle())
                     .child("–")
@@ -619,9 +624,11 @@ fn step_row(step: &StepRow, theme: Theme) -> Div {
                     badges.child(StatusBadge::new("optional", StatusTone::Neutral))
                 })
                 .when(step.is_locked, |badges| {
-                    badges.child(
+                    badges.child(help(
+                        id("locked"),
+                        "Locked: a heal can't change this step",
                         StatusBadge::new("locked", StatusTone::Neutral).icon(Icon::LockFilled),
-                    )
+                    ))
                 })
                 .children(
                     step.grade

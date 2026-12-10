@@ -343,6 +343,7 @@ impl ProjectWindow {
             .when(cancels, |header| {
                 header.child(
                     Button::new("cancel-authoring", "Cancel")
+                        .help("Stop the session; nothing is saved (⌘.)")
                         .kind(ButtonKind::Ghost)
                         .icon(Icon::X)
                         .icon_only()
@@ -440,6 +441,7 @@ impl ProjectWindow {
                 "Flow",
                 copyable_value(
                     "copy-authored-flow",
+                    value.clone(),
                     value,
                     copied,
                     theme,

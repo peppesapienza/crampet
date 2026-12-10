@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
-use crate::{ActiveTheme, HairlineDivider, Icon, Theme};
+use crate::{ActiveTheme, HairlineDivider, Icon, Theme, Tooltip};
 
 type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -161,6 +161,7 @@ pub struct MenuPill {
     label: SharedString,
     value: SharedString,
     open: bool,
+    help: Option<SharedString>,
     on_toggle: Option<Handler>,
     items: Vec<MenuItem>,
 }
@@ -186,9 +187,17 @@ impl MenuPill {
             label: label.into(),
             value: value.into(),
             open: false,
+            help: None,
             on_toggle: None,
             items: Vec::new(),
         }
+    }
+
+    /// A tooltip, as `.help`; none while the menu is open, which it would cover.
+    #[must_use]
+    pub fn help(mut self, help: impl Into<SharedString>) -> Self {
+        self.help = Some(help.into());
+        self
     }
 
     /// Open, with `items`.
@@ -230,6 +239,9 @@ impl RenderOnce for MenuPill {
                     .text_style(TextStyle::Callout)
                     .whitespace_nowrap()
                     .cursor_pointer()
+                    .when_some(self.help.filter(|_| !self.open), |pill, help| {
+                        pill.tooltip(Tooltip::text(help))
+                    })
                     .when_some(on_toggle, |pill, handler| {
                         pill.on_click(move |event, window, cx| handler(event, window, cx))
                     })

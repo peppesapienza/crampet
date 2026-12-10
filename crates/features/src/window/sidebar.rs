@@ -2,16 +2,17 @@
 //! session a `Route::Session` row. Flat rows on the `sidebar` token rather than the system's glass
 //! list, so the sidebar reads as the content does (D56).
 
+use std::path::Path;
 use std::time::SystemTime;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, FontWeight, Stateful, div, px};
+use gpui::{AnyElement, ClipboardItem, Context, Div, FontWeight, Stateful, div, px};
 
 use crate::presentation::abbreviating_with_tilde;
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, KeyHint, Radius, SectionLabel, Shortcut, Space, StatusDot,
-    StatusTone, Stroke, TextStyle, Theme, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ContextMenu, KeyHint, MenuItem, Radius, SectionLabel,
+    Shortcut, Space, StatusDot, StatusTone, Stroke, TextStyle, Theme, Tooltip, TypeStyled,
 };
 use crampet_engine::SessionSummary;
 use crampet_engine::sign_in::Credential;
@@ -23,6 +24,7 @@ use crate::presentation::{
     age, agent_page_title, route_icon, route_title, session_status_line, session_title,
     session_tone,
 };
+use crampet_design_system::dates::date_time;
 
 /// The rest are on the Runs page.
 const SESSION_LIMIT: usize = 6;
@@ -132,6 +134,7 @@ impl ProjectWindow {
             .icon(Icon::Plus)
             .icon_only()
             .size(crampet_design_system::ControlSize::Small)
+            .help("Author a flow from a journey in words (⌘N)")
             .disabled(self.model.project().is_none())
             .on_click(cx.listener(|window, _, _, cx| window.new_flow(cx)));
         rows.push(section_label("Sessions", Some(new_flow.into_any_element())).into_any_element());
@@ -156,6 +159,7 @@ impl ProjectWindow {
             rows.push(
                 sidebar_row(("session", index), route == place, theme)
                     .child(session_row(index, session, now, theme))
+                    .tooltip(Tooltip::text(date_time(session.started_at)))
                     .on_click(cx.listener(move |window, _, _, cx| window.set_route(place, cx)))
                     .into_any_element(),
             );
@@ -283,14 +287,20 @@ fn section_label(title: &'static str, accessory: Option<AnyElement>) -> Div {
 }
 
 /// The window's checkout: the project switcher's place once Engine lists checkouts (#132).
-fn checkout_header(window: &ProjectWindow, theme: Theme, cx: &mut Context<ProjectWindow>) -> Div {
+fn checkout_header(
+    window: &ProjectWindow,
+    theme: Theme,
+    cx: &mut Context<ProjectWindow>,
+) -> ContextMenu {
     let checkout = &window.model.checkout;
     let name = checkout.name();
     let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
     let folder = checkout.folder.display().to_string();
+    let menu = checkout_menu(&checkout.folder);
+    let help = format!("Show {folder} in Finder");
     let shown = abbreviating_with_tilde(&checkout.folder);
     let (subtle, muted) = (theme.ink_subtle(), theme.ink_muted());
-    div()
+    let header = div()
         .flex()
         .items_center()
         .gap(Space::SM)
@@ -334,11 +344,26 @@ fn checkout_header(window: &ProjectWindow, theme: Theme, cx: &mut Context<Projec
                         .cursor_pointer()
                         .hover(move |path| path.text_color(muted).underline())
                         .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.open_with_system(std::path::Path::new(&folder));
+                            cx.open_with_system(Path::new(&folder));
                         }))
+                        .tooltip(Tooltip::text(help))
                         .child(shown),
                 ),
-        )
+        );
+    ContextMenu::new("checkout-menu", header, menu)
+}
+
+/// What a secondary click on the checkout offers.
+fn checkout_menu(folder: &Path) -> Vec<MenuItem> {
+    let (shown, copied) = (folder.to_path_buf(), folder.display().to_string());
+    vec![
+        MenuItem::action("Show in Finder", Icon::Folder, move |_, _, cx| {
+            cx.open_with_system(&shown);
+        }),
+        MenuItem::action("Copy Path", Icon::Copy, move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+        }),
+    ]
 }
 
 /// The command palette's way in, as a search field. Disabled until the palette exists.
@@ -497,6 +522,7 @@ fn sidebar_footer(model: Option<String>, os: Option<String>, theme: Theme) -> Di
                         .kind(ButtonKind::Ghost)
                         .icon(Icon::Settings)
                         .icon_only()
+                        .help("Settings (⌘,)")
                         .on_click(|_, window, cx| {
                             window.dispatch_action(Box::new(crate::OpenSettings), cx);
                         }),

@@ -413,6 +413,7 @@ impl ProjectWindow {
                                 crampet_design_system::copyable_value(
                                     "copy-login",
                                     command.to_owned(),
+                                    command.to_owned(),
                                     copied,
                                     theme,
                                     cx.listener(move |window, _, _, cx| {

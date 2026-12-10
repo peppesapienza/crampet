@@ -21,7 +21,7 @@ use crampet_design_system::code::yaml_syntax;
 use crampet_design_system::components::device_frame::{CORNER_RADIUS_SHARE, DEFAULT_ASPECT_RATIO};
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, ColorToken, Icon, Radius, SelectableText, Space, StatusTone,
-    Stroke, TextStyle, TypeStyled,
+    Stroke, TextStyle, Tooltip, TypeStyled,
 };
 use crampet_engine::session_event::{TraceAction, TraceOutcome};
 use crampet_execution::RunResultStatus;
@@ -616,6 +616,10 @@ fn thumbnail(
                 .id(id(format!("thumbnail-{}", screen.path)))
                 .cursor_pointer()
                 .on_click(toggle)
+                .tooltip(Tooltip::text(format!(
+                    "After: {}. Click to enlarge.",
+                    action_title(&screen.action).plain()
+                )))
                 .child(picture(screen.file.as_ref(), THUMBNAIL_WIDTH, cx)),
         )
         .when(is_open, |thumb| {

@@ -749,6 +749,7 @@ fn layout(_: &mut Window, cx: &mut App) -> AnyElement {
                                 copyable_value(
                                     "folder",
                                     "~/Developer/crampet/fixtures/sample-ios-app",
+                                    "/Users/ana/Developer/crampet/fixtures/sample-ios-app",
                                     false,
                                     theme,
                                     |_, _, _| {},

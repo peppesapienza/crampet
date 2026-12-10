@@ -162,6 +162,7 @@ impl ProjectWindow {
             .kind(ButtonKind::Ghost)
             .icon(Icon::Maximize2)
             .icon_only()
+            .help("Show the device larger")
             .on_click(cx.listener(|window, _, _, cx| {
                 window.is_focus_presented = true;
                 cx.notify();

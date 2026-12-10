@@ -82,6 +82,7 @@ impl ProjectWindow {
             copyable_value(
                 "copy-folder",
                 shown,
+                folder.clone(),
                 copied,
                 theme,
                 cx.listener(move |window, _, _, cx| window.copy(&value, cx)),
@@ -95,6 +96,7 @@ impl ProjectWindow {
                 "Project ID",
                 copyable_value(
                     "copy-project-id",
+                    id.clone(),
                     id,
                     copied,
                     theme,

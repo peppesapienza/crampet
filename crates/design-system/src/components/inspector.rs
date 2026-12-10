@@ -125,16 +125,19 @@ impl RenderOnce for InspectorRow {
     }
 }
 
-/// `CopyableValue`: a long value on one line, truncated in the middle, in full on hover, copied
-/// on click, and "Copied" for a moment after. The caller keeps which value was just copied.
+/// `CopyableValue`: a long value on one line, truncated in the middle, `value` in full on hover,
+/// copied on click, and "Copied" for a moment after. The caller copies it and keeps which value
+/// was just copied; `shown` may be shorter than `value`, as `~/…` is.
 pub fn copyable_value(
     id: impl Into<ElementId>,
     shown: impl Into<SharedString>,
+    value: impl Into<SharedString>,
     copied: bool,
     theme: Theme,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let shown = shown.into();
+    let value = value.into();
     div()
         .id(id)
         .min_w_0()
@@ -142,7 +145,7 @@ pub fn copyable_value(
         .whitespace_nowrap()
         .text_ellipsis_middle()
         .cursor_pointer()
-        .tooltip(Tooltip::text(shown.clone()))
+        .tooltip(Tooltip::text(value))
         .on_click(on_click)
         .map(|value| {
             if copied {

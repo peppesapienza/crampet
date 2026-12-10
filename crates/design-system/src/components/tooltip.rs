@@ -1,7 +1,8 @@
-//! `.help`: what a control does, shown after the pointer rests on it.
+//! `.help`: what a control does, shown after the pointer rests on it. [`crate::Button`],
+//! [`crate::MenuPill`] and the like take it as `.help(…)`; [`help`] gives it to anything else.
 
 use gpui::prelude::*;
-use gpui::{AnyView, App, Context, SharedString, Window, div, px};
+use gpui::{AnyView, App, Context, Div, ElementId, SharedString, Stateful, Window, div, px};
 
 use crate::ActiveTheme;
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
@@ -19,12 +20,23 @@ impl Tooltip {
     }
 }
 
+/// `content` with `.help(text)`.
+pub fn help(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    content: impl IntoElement,
+) -> Stateful<Div> {
+    let text = text.into();
+    div().id(id).tooltip(Tooltip::text(text)).child(content)
+}
+
 impl Render for Tooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         // GPUI places it under the pointer; the system's sits about as far below.
         div().pl(Space::SM).pt(Space::LG).child(
             div()
+                .debug_selector(|| "tooltip".into())
                 .max_w(px(320.))
                 .px(Space::SM)
                 .py(Space::XXS)

@@ -421,6 +421,7 @@ fn question_card(
         .action(
             Button::new("dont-allow", "Don't Allow")
                 .kind(ButtonKind::Secondary)
+                .help("Tell the Operator no, with what you typed as the reason")
                 .disabled(is_busy)
                 .on_click(on_window(this, |window, cx| {
                     // What the person typed is the reason.

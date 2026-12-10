@@ -289,6 +289,8 @@ impl ProjectWindow {
                 author_button("author", !can_start, &action, cx, |this, cx| {
                     this.start_authoring(cx);
                 })
+                .help("Plan the journey, then walk it on the device (⌘↩)")
+                .into_any_element()
             })
         });
         let input = composer.read(cx).input().clone();
@@ -391,7 +393,7 @@ fn author_button(
     this: &WeakEntity<ProjectWindow>,
     cx: &App,
     action: impl Fn(&mut ProjectWindow, &mut Context<ProjectWindow>) + 'static,
-) -> AnyElement {
+) -> Button {
     let theme = cx.theme();
     Button::new(id, "Author")
         .kind(ButtonKind::Agent)
@@ -399,7 +401,6 @@ fn author_button(
         .trailing(KeyHint::shortcut(command_return()).on(hint_ink(ButtonKind::Agent, theme)))
         .disabled(disabled)
         .on_click(on_window(this, action))
-        .into_any_element()
 }
 
 /// The card's main action, on ⌘↩ as the start form's.
@@ -411,7 +412,7 @@ fn primary(
     this: &WeakEntity<ProjectWindow>,
     cx: &App,
     action: impl Fn(&mut ProjectWindow, &mut Context<ProjectWindow>) + 'static,
-) -> AnyElement {
+) -> Button {
     let theme = cx.theme();
     Button::new(id, title)
         .kind(ButtonKind::Primary)
@@ -419,7 +420,6 @@ fn primary(
         .trailing(KeyHint::shortcut(command_return()).on(hint_ink(ButtonKind::Primary, theme)))
         .disabled(disabled)
         .on_click(on_window(this, action))
-        .into_any_element()
 }
 
 /// What the composer's slots read: the session's state and the person's words, now.
@@ -496,6 +496,7 @@ fn with_slots(
                 let now = now(&b, cx);
                 Button::new("send-back-plan", "Send Back")
                     .kind(ButtonKind::Secondary)
+                    .help("Ask the Planner for another plan, with what to change")
                     .disabled(now.as_ref().is_none_or(|n| n.is_busy || n.is_empty))
                     .on_click(on_window(&b, |this, cx| this.send_words(revise, cx)))
                     .into_any_element()
@@ -503,6 +504,11 @@ fn with_slots(
             .action(move |_, cx| {
                 let now = now(&c, cx);
                 let disabled = now.as_ref().is_none_or(|n| n.is_busy || !n.can_approve);
+                let help = if now.as_ref().is_some_and(|n| n.can_approve) {
+                    "Walk this plan on the device (⌘↩)"
+                } else {
+                    "Answer the questions first (⌘↩)"
+                };
                 primary(
                     "approve-plan",
                     "Approve",
@@ -518,6 +524,8 @@ fn with_slots(
                         }
                     },
                 )
+                .help(help)
+                .into_any_element()
             }),
         Mode::Question => composer
             .accessory(move |_, cx| match now(&a, cx) {
@@ -537,6 +545,7 @@ fn with_slots(
                 let now = now(&b, cx);
                 Button::new("send-back-walk", "Send Back")
                     .kind(ButtonKind::Secondary)
+                    .help("Walk it again from a clean launch, with what to change")
                     .disabled(now.as_ref().is_none_or(|n| n.is_busy || n.is_empty))
                     .on_click(on_window(&b, |this, cx| this.send_words(reject, cx)))
                     .into_any_element()
@@ -554,12 +563,15 @@ fn with_slots(
                         this.author_reply(AuthoringReply::ApproveRecording, cx);
                     },
                 )
+                .help("Write the flow from this walk (⌘↩)")
+                .into_any_element()
             }),
         Mode::Save => composer
             .action(move |_, cx| {
                 let busy = now(&b, cx).is_none_or(|n| n.is_busy);
                 Button::new("discard", "Discard")
                     .kind(ButtonKind::Ghost)
+                    .help("End the session without saving")
                     .disabled(busy)
                     .on_click(on_window(
                         &b,
@@ -572,6 +584,8 @@ fn with_slots(
                 primary("save", "Save", Icon::Download, busy, &c, cx, |this, cx| {
                     this.author_reply(AuthoringReply::Save, cx);
                 })
+                .help("Add the flow to the project (⌘↩)")
+                .into_any_element()
             }),
         Mode::Ended => composer
             .accessory(move |_, cx| {
@@ -586,6 +600,7 @@ fn with_slots(
                 author_button("author-another", empty, &b, cx, |this, cx| {
                     this.send_words(start_another, cx);
                 })
+                .into_any_element()
             }),
         Mode::Working(_) => composer
             .accessory(move |_, cx| {
@@ -597,6 +612,7 @@ fn with_slots(
             })
             .action(move |_, _| {
                 StopButton::new("stop-authoring")
+                    .help("Stop the session; nothing is saved (⌘.)")
                     .on_click(on_window(
                         &b,
                         super::super::window::ProjectWindow::cancel_authoring,

@@ -7,7 +7,7 @@ use gpui::{AnyElement, App, FontWeight, Pixels, SharedString, Size, Window, div,
 
 use crate::components::device_frame::{self, DeviceFrame};
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
-use crate::{ActiveTheme, StatusBadge, StatusDot, StatusTone};
+use crate::{ActiveTheme, StatusBadge, StatusDot, StatusTone, Tooltip};
 
 /// What the mirror shows about its stream.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,8 +39,7 @@ impl DeviceMirrorStatus {
         }
     }
 
-    /// The LIVE badge's help: Swift shows it as a tooltip, which needs a view GPUI can't build
-    /// from a `RenderOnce` yet, so it's exposed for the app to place.
+    /// The LIVE badge's help.
     pub fn frame_rate_help(&self) -> Option<String> {
         match self {
             Self::Live(Some(rate)) => Some(format!("{rate:.1} frames a second")),
@@ -120,8 +119,12 @@ impl RenderOnce for DeviceMirror {
             .map(|row| match (&self.status, self.status.caption()) {
                 (DeviceMirrorStatus::Live(_), _) => row.child(
                     div()
+                        .id("live-badge")
                         .rounded(Radius::BADGE)
                         .bg(theme.sidebar())
+                        .when_some(self.status.frame_rate_help(), |badge, help| {
+                            badge.tooltip(Tooltip::text(help))
+                        })
                         .child(StatusBadge::new("LIVE", StatusTone::Fail)),
                 ),
                 (_, Some(caption)) if has_frame => row.child(

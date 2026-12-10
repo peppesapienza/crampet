@@ -8,7 +8,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, div, px};
 use crampet_design_system::Icon;
 use crampet_design_system::TypeStyled;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, KeyHint, Shortcut, Space, TextStyle, Theme,
+    ActiveTheme, Button, ButtonKind, KeyHint, Shortcut, Space, TextStyle, Theme, Tooltip,
 };
 use crampet_workspace::window::Route;
 
@@ -25,6 +25,7 @@ impl ProjectWindow {
             .kind(ButtonKind::Primary)
             .icon(Icon::PlayFilled)
             .trailing(KeyHint::shortcut(Shortcut::command('r')))
+            .help("Run every flow in this environment on this device")
             .disabled(!has_project || self.model.run_setup.is_starting)
             .on_click(cx.listener(|window, _, _, cx| window.start_run(Vec::new(), cx)));
         div()
@@ -44,6 +45,7 @@ impl ProjectWindow {
                     .kind(ButtonKind::Secondary)
                     .icon(Icon::Sparkles)
                     .disabled(!has_project)
+                    .help("Author a flow from a journey in words (⌘N)")
                     .on_click(cx.listener(|window, _, _, cx| window.new_flow(cx))),
             )
             .child(run)
@@ -52,6 +54,7 @@ impl ProjectWindow {
                     .kind(ButtonKind::Ghost)
                     .icon(Icon::PanelRight)
                     .icon_only()
+                    .help("Show or hide the inspector (⌥⌘I)")
                     .on_click(cx.listener(|window, _, _, cx| {
                         window.model.toggle_inspector();
                         cx.notify();
@@ -86,6 +89,7 @@ impl ProjectWindow {
             // The way back from a flow, as the page has no back button.
             vec![
                 link("crumb-flows", route_title(route))
+                    .tooltip(Tooltip::text("Back to the flows (Esc)"))
                     .on_click(cx.listener(|window, _, _, cx| {
                         if let Some(flows) = &mut window.model.flows {
                             flows.opened_flow = None;
@@ -99,6 +103,7 @@ impl ProjectWindow {
         } else if let (Route::Agents, Some(page)) = (route, self.model.agent_page) {
             vec![
                 link("crumb-agents", route_title(route))
+                    .tooltip(Tooltip::text("Back to the agents (Esc)"))
                     .on_click(cx.listener(|window, _, _, cx| {
                         window.model.agent_page = None;
                         cx.notify();
@@ -187,6 +192,7 @@ impl ProjectWindow {
             }
         }
         MenuPill::new("environment", "Env", value)
+            .help("The environment a run takes its variables and secrets from")
             .open(open, items)
             .on_toggle(cx.listener(|window, _, _, cx| window.toggle_menu(Menu::Environment, cx)))
     }
@@ -224,7 +230,12 @@ impl ProjectWindow {
                 items.push(if index == 0 { item.separated() } else { item });
             }
         }
+        let help = setup.devices_failure.as_ref().map_or_else(
+            || "The simulator a run uses".to_owned(),
+            |failure| failure.message.clone(),
+        );
         MenuPill::new("device", "Device", setup.device_title().to_owned())
+            .help(help)
             .open(open, items)
             .on_toggle(cx.listener(|window, _, _, cx| window.toggle_menu(Menu::Device, cx)))
     }
