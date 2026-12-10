@@ -49,9 +49,9 @@ gpui = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e56
 # compiles the Metal shaders at launch, so a build needs no Metal Toolchain (Xcode 27 ships it as a
 # separate download; docs/spikes/10-gpui.md). A release build should drop it.
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
-# The OS's credential store: the macOS Keychain, Windows' Credential Manager, and Linux's kernel
-# keyring (keyutils), which needs no system library at build time and no daemon at run time.
-keyring = { version = "3.6.3", features = ["apple-native", "linux-native", "windows-native"] }
+# The OS's credential store: the macOS Keychain, Windows' Credential Manager, and the Secret Service
+# on Linux (D78). `crypto-rust` and `tokio` keep it pure Rust: zbus, no libdbus.
+keyring = { version = "3.6.3", features = ["apple-native", "crypto-rust", "linux-native-async-persistent", "tokio", "windows-native"] }
 plist = { version = "1.10.5", default-features = false }
 regex = "1.13.1"
 # Loopback HTTP/1 only: no TLS, no system proxy, no HTTP/2.
