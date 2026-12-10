@@ -107,6 +107,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D77 | The rebuild's working assumptions R-O2, R-O5–R-O7, R-O9, R-O12 (confirmed) | [Product and stack](decisions/product-and-stack.md) |
 | D78 | Where the OSes differ in the Rust build (unsafe, env vars, ACLs, Linux keyring, Windows layout) | [Product and stack](decisions/product-and-stack.md) |
 | D79 | Where the Rust port may differ from the Swift baseline | [Product and stack](decisions/product-and-stack.md) |
+| D80 | Which icons the Rust app draws (Lucide, every OS) | [Mac app](decisions/app.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)
