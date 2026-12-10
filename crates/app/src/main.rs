@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 use crampet_app::App;
 use crampet_app::desktop::{self, Setup};
+use crampet_app::smoke::Smoke;
 use crampet_app::stored::Stored;
 use crampet_engine::EngineConfiguration;
 use gpui::QuitMode;
@@ -37,6 +38,9 @@ fn main() -> ExitCode {
         desktop::init(setup, cx);
         desktop::launch(cx);
         cx.activate(true);
+        if let Some(smoke) = Smoke::from_env() {
+            smoke.start(cx);
+        }
     });
     app.quit();
     ExitCode::SUCCESS

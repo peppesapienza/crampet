@@ -19,6 +19,7 @@ on:
       - "rust-toolchain.toml"
       - "rustfmt.toml"
       - ".github/workflows/rust.yml"
+      - "scripts/smoke-app.sh"
   push:
     branches: [main]
     paths: *rust
@@ -76,6 +77,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-x11-dev libwayland-dev \
             libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libvulkan-dev
+      # What the smoke run draws with and on: Mesa's software Vulkan (lavapipe), an X server and a
+      # Wayland compositor, each with something to take their screenshots.
+      - name: A display for the app
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers xvfb xauth \
+            imagemagick sway grim
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
@@ -86,6 +94,48 @@ jobs:
       - name: Build the app
         if: ${{ !cancelled() }}
         run: cargo build --locked -p crampet-app --bin crampet-app
+      # The app opened for real: Welcome and the fixture's project window, drawn and screenshotted
+      # (#320). Linux draws with lavapipe, Windows with its software adapter (WARP).
+      - name: Make the screen large enough
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Open the app
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        timeout-minutes: 5
+        shell: bash
+        run: scripts/smoke-app.sh target/debug/crampet-app "$RUNNER_TEMP/smoke"
+      - name: Open the app on X11
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        timeout-minutes: 5
+        run: |
+          xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' \
+            scripts/smoke-app.sh target/debug/crampet-app "$RUNNER_TEMP/smoke/x11"
+      - name: Open the app on Wayland
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        timeout-minutes: 5
+        run: |
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/wayland"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          echo 'output * resolution 1920x1080' > "$XDG_RUNTIME_DIR/sway.conf"
+          WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+            sway --config "$XDG_RUNTIME_DIR/sway.conf" > "$XDG_RUNTIME_DIR/sway.log" 2>&1 &
+          sway=$!
+          trap 'kill $sway; cat "$XDG_RUNTIME_DIR/sway.log"' EXIT
+          for _ in $(seq 30); do
+            socket=$(find "$XDG_RUNTIME_DIR" -name 'wayland-?' -type s)
+            [ -n "$socket" ] && break
+            sleep 1
+          done
+          WAYLAND_DISPLAY=$(basename "$socket") \
+            scripts/smoke-app.sh target/debug/crampet-app "$RUNNER_TEMP/smoke/wayland"
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.os }}
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: warn
       # The Rust CLI against the Swift baseline (contracts/baseline, #291), on each OS (D73).
       # Skipped until crates/cli exists. The soak (`--e2e`) needs a simulator: local only.
       - name: Parity with the Swift baseline

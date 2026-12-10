@@ -309,7 +309,7 @@ CI (`.github/workflows/ci.yml`, triggered by hand while the `xcode-27` runner's 
 are commented in place, and skip docs-only changes) runs the macOS commands above on that runner. E2E tests and the Linux checks below are not run in CI. A second workflow, `commits.yml`, checks
 commit messages (also manual for now; run `scripts/check-commit-range.sh --check-issues origin/main` locally). A third,
 `rust.yml`, runs the Rust commands on GitHub-hosted macOS, Linux and Windows runners for every PR that touches the
-workspace, `contracts/` or the fixtures; the Swift `DriverContractTests` stay local (`scripts/check.sh` runs them).
+workspace, `contracts/` or the fixtures, and opens the app on each, uploading screenshots (`scripts/smoke-app.sh`); the Swift `DriverContractTests` stay local (`scripts/check.sh` runs them).
 
 Boundary 10 (Linux-buildable modules) is enforced by two scripts you run yourself before touching a domain module's imports
 or dependencies:

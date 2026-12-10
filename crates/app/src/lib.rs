@@ -12,6 +12,7 @@ pub mod palette;
 pub mod quick_look;
 mod services;
 pub mod shell;
+pub mod smoke;
 pub mod stored;
 
 use std::io;
