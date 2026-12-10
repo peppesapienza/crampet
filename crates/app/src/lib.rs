@@ -1,11 +1,18 @@
 //! `crampet-app`: the desktop app's composition root (docs/13-rust-rebuild.md §6). It builds the
-//! `Engine`, owns the tokio runtime Engine runs on, and implements every port of
-//! `crampet-workspace` over the two. No business logic (boundary 1): each port method is one
-//! Engine call, moved to the runtime. The window, menus and command palette aren't here yet.
+//! `Engine`, owns the tokio runtime Engine runs on, implements every port of `crampet-workspace`
+//! over the two, and puts `crampet-features`' screens in windows with their menus, keys and
+//! command palette. No business logic (boundary 1): each port method is one Engine call, moved
+//! to the runtime.
 
+mod appearance;
 pub mod bridge;
+pub mod commands;
+pub mod desktop;
+pub mod palette;
 pub mod quick_look;
 mod services;
+pub mod shell;
+pub mod stored;
 
 use std::io;
 use std::sync::Arc;

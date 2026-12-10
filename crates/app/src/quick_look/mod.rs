@@ -48,6 +48,20 @@ impl FilePreview for DefaultApp {
     }
 }
 
+impl FilePreview for Box<dyn FilePreview> {
+    fn show(&mut self, file: &Path, cx: &App) -> Result<(), CrampetError> {
+        (**self).show(file, cx)
+    }
+
+    fn close(&mut self) {
+        (**self).close();
+    }
+
+    fn is_open(&self) -> bool {
+        (**self).is_open()
+    }
+}
+
 /// Keeps a preview in step with the evidence tab's model.
 #[derive(Debug, Default)]
 pub struct QuickLook<P = SystemPreview> {
