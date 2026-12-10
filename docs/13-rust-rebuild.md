@@ -166,16 +166,13 @@ a decision each):
 - **Previews (D61, D67).** GPUI has nothing like Xcode previews. The replacement is a `gallery` binary that opens
   each screen over the recorded sessions, which is where the design is decided (D67). It can be backed by
   screenshot tests later.
-- **The live mirror and video replay (D62).** Frames go into a GPUI image without copying, if possible. `AVPlayer`
-  isn't available, so we decide between decoding the video with AVFoundation through `objc2` and recording frames
-  instead of an mp4.
+- **The live mirror (D62).** Frames go into a GPUI image without copying, if possible. A recording opens in Quick
+  Look or the OS's default app, so the app has no decoder (D81).
 - **Chrome and type per OS (D56–D58).** Native toolbars and Dynamic Type aren't available. D56–D58 were written for
   macOS (SF Pro and SF Mono, the Mac's window chrome). Each OS needs its answer: the system font where we can, or a
   bundled typeface on every OS.
 - **Packaging, per OS.** A notarised `Crampet.app` (Info.plist, icon, hardened runtime; ADR-0006 still means no
   sandbox), a signed Windows installer and a Linux package. These replace the Xcode project.
-- **Video replay** has the same problem on every OS, which favours one cross-platform answer (a decoder we bundle,
-  or recorded frames) over a per-OS player.
 
 ## 7. Phases
 
@@ -227,11 +224,10 @@ domain crates assumes iOS.
 
 ## 10. Open questions
 
-R-O1 is decided (D74: migrate first, new features in Rust only), R-O3 and R-O4 too (D76: a Zed pin, our own design system), and R-O2, R-O5–R-O7, R-O9 and R-O12 are confirmed as written (D77). The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
+R-O1 is decided (D74: migrate first, new features in Rust only), R-O3 and R-O4 too (D76: a Zed pin, our own design system), and R-O2, R-O5–R-O7, R-O9 and R-O12 are confirmed as written (D77), and R-O8 is D81. The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
 [11-decisions](11-decisions.md).
 
 | # | Question | Working assumption | Needed by |
 |---|---|---|---|
-| R-O8 | How the session video is played without `AVPlayer` | **One cross-platform answer, decided after the M4 spike** | M7 |
 | R-O10 | How the app ships on Linux and Windows | **A signed MSI on Windows; AppImage and `.deb` on Linux**; Homebrew, winget and Flathub later | M7 |
 | R-O11 | Android driver: our own Kotlin APK, or Appium's UiAutomator2 server behind an adapter first | **Our own**, as for iOS (ADR-0002), so `/v1` stays one API | M10 |

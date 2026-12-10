@@ -108,6 +108,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D78 | Where the OSes differ in the Rust build (unsafe, env vars, ACLs, Linux keyring, Windows layout) | [Product and stack](decisions/product-and-stack.md) |
 | D79 | Where the Rust port may differ from the Swift baseline | [Product and stack](decisions/product-and-stack.md) |
 | D80 | Which icons the Rust app draws (Lucide, every OS) | [Mac app](decisions/app.md) |
+| D81 | How the Rust app plays a session's video (Quick Look or the default app) | [Mac app](decisions/app.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)
@@ -124,4 +125,4 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | O8 | Telemetry for OSS builds | **None by default**; opt-in only if ever added | M13 |
 | O9 | What the assertion-coverage lint warns about | **Closed (2026-11-22, D70)** | M2 |
 
-The Rust rebuild's open questions (R-O8, R-O10, R-O11; the others became D74, D76 and D77) are in [13-rust-rebuild §10](13-rust-rebuild.md#10-open-questions).
+The Rust rebuild's open questions (R-O10 and R-O11; the others became D74, D76, D77 and D81) are in [13-rust-rebuild §10](13-rust-rebuild.md#10-open-questions).
