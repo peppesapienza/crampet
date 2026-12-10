@@ -322,16 +322,18 @@ fn refuses() {
     }
 }
 
-/// D79: patterns with lookaround or a backreference, as Swift's `Regex` writes them, read.
+/// D79: patterns with lookahead or a backreference, as Swift's `Regex` writes them, read.
 #[test]
-fn reads_lookaround_and_backreferences_in_a_pattern() {
+fn reads_lookahead_and_backreferences_in_a_pattern() {
     for pattern in [
         r"(?=.*\d)\w+",
         r"(?!Error).*",
-        r"(?<=\$)\d+",
-        r"(?<!un)read",
         r"(\w+) \1",
         r"(?<word>\w+) \k<word>",
+        // Not lookbehind: an escaped parenthesis, a character class and a comment.
+        r"\(?<=a",
+        r"[(?<=]+",
+        r"a(?#(?<=)b",
     ] {
         let yaml = pattern.replace('\\', "\\\\");
         let flow = Flow::parse(
@@ -340,6 +342,34 @@ fn reads_lookaround_and_backreferences_in_a_pattern() {
         );
         assert!(flow.is_ok(), "{pattern}: {flow:?}");
         assert!(TextMatch::matching(pattern).is_ok(), "{pattern}");
+    }
+}
+
+/// D79: Swift 6.4's `Regex` refuses lookbehind, so the flow doesn't read here either.
+#[test]
+fn refuses_lookbehind_as_any_invalid_pattern() {
+    for pattern in [
+        r"(?<=\$)\d+",
+        r"(?<!un)read",
+        r"(?:x|(?<=y))z",
+        // The backslash is escaped, not the parenthesis.
+        r"\\(?<=a)",
+    ] {
+        let yaml = pattern.replace('\\', "\\\\");
+        let error = Flow::parse(
+            &with_selector(&format!("{{ text: {{ matches: \"{yaml}\" }} }}")),
+            None,
+        )
+        .expect_err(pattern);
+        assert_eq!(error.code, Code::FlowInvalid);
+        assert!(
+            error.message.contains(&format!(
+                "`{pattern}` isn't a valid regular expression: lookbehind is not currently \
+                 supported"
+            )),
+            "{}",
+            error.message
+        );
     }
 }
 

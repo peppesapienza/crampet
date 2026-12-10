@@ -126,17 +126,14 @@ fn normalises_both_sides_but_stays_case_sensitive() {
 }
 
 /// D79: what Swift's `Regex` reads beyond the `regex` crate; the answers are Swift 6.4's
-/// `wholeMatch`. Lookbehind isn't Swift's: `fancy-regex` reads it as well.
+/// `wholeMatch`.
 #[test]
-fn matches_takes_lookaround_and_backreferences() {
+fn matches_takes_lookahead_and_backreferences() {
     for (pattern, text, matches) in [
         (r"(?=.*\d)[a-z\d]+", "abc1", true),
         (r"(?=.*\d)[a-z\d]+", "abc", false),
         (r"(?!Error).*", "All good", true),
         (r"(?!Error).*", "Error: no", false),
-        (r"Total: \$(?<=\$)\d+", "Total: $42", true),
-        (r".*(?<!un)read", "3 read", true),
-        (r".*(?<!un)read", "3 unread", false),
         (r"(\w+) \1", "bye bye", true),
         (r"(\w+) \1", "bye now", false),
         (r"(?<word>\w+) \k<word>", "ha ha", true),

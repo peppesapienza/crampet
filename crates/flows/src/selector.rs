@@ -118,6 +118,33 @@ impl ElementSelector {
     }
 }
 
+/// Whether `pattern` opens a `(?<=` or `(?<!` group. The same characters escaped, in a character
+/// class or in a `(?#…)` comment are only text.
+fn has_lookbehind(pattern: &str) -> bool {
+    let mut characters = pattern.char_indices();
+    let mut classes = 0_usize;
+    while let Some((at, character)) = characters.next() {
+        match character {
+            '\\' => {
+                characters.next();
+            }
+            '[' => classes += 1,
+            ']' => classes = classes.saturating_sub(1),
+            '(' if classes == 0 => {
+                let group = &pattern[at..];
+                if group.starts_with("(?<=") || group.starts_with("(?<!") {
+                    return true;
+                }
+                if group.starts_with("(?#") {
+                    characters.find(|&(_, character)| character == ')');
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// How a string key compares (D16): exactly by default, after normalising both sides (trimmed,
 /// whitespace collapsed, Unicode NFC); `contains` and `matches` are opt-in and lower the
 /// selector's grade by one.
@@ -133,12 +160,20 @@ pub enum TextMatch {
 impl TextMatch {
     /// `FLOW_INVALID` when `pattern` isn't a valid regular expression.
     pub fn matching(pattern: &str) -> Result<Self, CrampetError> {
-        // `fancy-regex` for the lookaround and backreferences Swift's `Regex` reads (D79).
+        let invalid = |reason: &str| {
+            flow_invalid(format!(
+                "`{pattern}` isn't a valid regular expression: {reason}"
+            ))
+        };
+        // `fancy-regex` reads lookbehind and Swift's `Regex` doesn't: a flow one build refuses,
+        // the other must too (D79). The words are Swift's.
+        if has_lookbehind(pattern) {
+            return Err(invalid("lookbehind is not currently supported"));
+        }
+        // `fancy-regex` for the lookahead and backreferences Swift's `Regex` reads (D79).
         match fancy_regex::Regex::new(pattern) {
             Ok(_) => Ok(Self::Matches(pattern.to_owned())),
-            Err(error) => Err(flow_invalid(format!(
-                "`{pattern}` isn't a valid regular expression: {error}"
-            ))),
+            Err(error) => Err(invalid(&error.to_string())),
         }
     }
 
