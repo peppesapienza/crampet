@@ -27,6 +27,7 @@ use crampet_projects::config::Container;
 use crampet_projects::{AppTarget, Build, BuildStrategy, XcodeApp, XcodeProjectReader};
 use tokio::sync::watch;
 
+pub mod flows;
 pub mod runs;
 
 pub const PROJECT_ID: &str = "3F2504E0-4F89-41D3-9A0C-0305E82C3301";

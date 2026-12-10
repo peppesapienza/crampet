@@ -15,37 +15,7 @@ use crampet_primitives::{FlowId, ProjectId};
 use crampet_projects::config::{Container, IosTarget, Targets};
 use crampet_projects::{ProjectConfig, ProjectKind, ProjectRepository};
 use support::PROJECT_ID;
-
-pub const SIGN_IN: &str = r#"crampet: 0
-id: auth.sign-in
-name: Sign in
-intent: Sign in and land on Home
-tags: [auth, smoke]
-steps:
-  - id: s1
-    intent: Open the sign-in screen
-    tapOn:
-      selector: { id: "welcome.signIn" }
-"#;
-
-pub const SETTINGS: &str = "crampet: 0
-id: account.settings
-name: Open settings
-intent: Open the settings from Home
-env: [staging]
-steps:
-  - id: s1
-    intent: Sign in
-    runFlow:
-      ref: auth.sign-in
-";
-
-fn flows(files: &[(&str, &str)]) -> BTreeMap<String, String> {
-    files
-        .iter()
-        .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
-        .collect()
-}
+use support::flows::{SETTINGS, SIGN_IN, files as flows};
 
 fn engine_storing(store: PathBuf) -> Engine {
     Engine::new(EngineConfiguration::new(store, BTreeMap::new()))
@@ -393,33 +363,4 @@ fn the_configuration_prints_without_the_environment() {
     assert!(!format!("{configuration:#?}").contains("4321"));
     assert!(!format!("{configuration}").contains("4321"));
     assert!(!format!("{:?}", Engine::new(configuration)).contains("4321"));
-}
-
-/// `EngineFlowTests.allFlowsHaveTheirSteps`. The suite's other cases (saving and checking a
-/// flow, the last results per flow) are the app's Flows screen (#42), which comes with M7.
-#[tokio::test]
-async fn all_flows_have_their_steps() {
-    let engine = support::engine(&[]);
-    let project = engine
-        .open_project(&support::project(
-            None,
-            &flows(&[
-                ("auth/sign-in.flow.yaml", SIGN_IN),
-                ("settings.flow.yaml", SETTINGS),
-            ]),
-        ))
-        .await
-        .unwrap();
-
-    let all = engine.all_flows(&project).await.unwrap();
-
-    assert_eq!(
-        all.iter().map(|f| f.id.clone()).collect::<Vec<_>>(),
-        [FlowId::new("account.settings"), FlowId::new("auth.sign-in")]
-    );
-    assert_eq!(
-        all.iter().map(|f| f.steps.len()).collect::<Vec<_>>(),
-        [1, 1]
-    );
-    assert_eq!(all[1].tags, ["auth", "smoke"]);
 }

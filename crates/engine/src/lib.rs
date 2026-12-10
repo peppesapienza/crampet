@@ -22,6 +22,7 @@ mod devices;
 pub mod doctor;
 mod environments;
 mod evidence;
+mod flows;
 mod junit;
 mod live;
 mod live_session;
