@@ -4,6 +4,7 @@
 use std::time::SystemTime;
 
 use jiff::Timestamp;
+use jiff::civil::DateTime;
 pub use jiff::tz::TimeZone;
 
 /// Foundation puts a narrow no-break space before `AM`/`PM` since macOS 13.
@@ -48,37 +49,48 @@ pub fn clock_in(date: SystemTime, zone: &TimeZone) -> String {
 }
 
 fn format_in(date: SystemTime, zone: &TimeZone, format: &str) -> String {
+    local(date, zone).strftime(format).to_string()
+}
+
+/// What a calendar and a clock in `zone` show at `date`.
+fn local(date: SystemTime, zone: &TimeZone) -> DateTime {
     // A `SystemTime` past jiff's range (years ±9999) can't come from a session log.
-    Timestamp::try_from(date)
-        .unwrap_or(Timestamp::UNIX_EPOCH)
-        .to_zoned_datetime(zone.clone())
-        .strftime(format)
-        .to_string()
+    let timestamp = Timestamp::try_from(date).unwrap_or(Timestamp::UNIX_EPOCH);
+    zone.to_datetime(timestamp)
 }
 
 /// `2 minutes ago`, `yesterday`, `last week`: `.relative(presentation: .named)`, with
-/// `abbreviated` its `unitsStyle: .abbreviated` (`2 mins ago`). Foundation counts days by the
-/// calendar; this counts them by 24 hours.
+/// `abbreviated` its `unitsStyle: .abbreviated` (`2 mins ago`).
+pub fn relative(date: SystemTime, now: SystemTime, abbreviated: bool) -> String {
+    relative_in(date, now, abbreviated, &TimeZone::system())
+}
+
+/// As Foundation does, from 23½ hours on the clock it counts the calendar days between the two,
+/// so 25 hours ago is `2 days ago` just after midnight and `yesterday` just before it.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
     reason = "seconds and days, positive and far below 2^52"
 )]
-pub fn relative(date: SystemTime, now: SystemTime, abbreviated: bool) -> String {
+pub fn relative_in(
+    date: SystemTime,
+    now: SystemTime,
+    abbreviated: bool,
+    zone: &TimeZone,
+) -> String {
     let (seconds, future) = match now.duration_since(date) {
         Ok(past) => (past.as_secs_f64(), false),
         Err(ahead) => (ahead.duration().as_secs_f64(), true),
     };
     let round = |value: f64| value.round().max(1.0) as u64;
-    let (count, unit, short, last) = if seconds < 59.5 {
-        (seconds.round() as u64, "second", "sec", None)
-    } else if seconds < 3570. {
-        (round(seconds / 60.), "minute", "min", None)
-    } else if seconds < 84_600. {
-        (round(seconds / 3600.), "hour", "hr", None)
-    } else {
-        let days = round(seconds / 86_400.);
+    let (then, today) = (local(date, zone), local(now, zone));
+    // The clock's difference, not the elapsed time: a daylight-saving change parts them by an hour.
+    let on_the_clock = then.duration_until(today).as_secs().unsigned_abs();
+    let (count, unit, short, last) = if on_the_clock >= 84_600 {
+        let days = then.date().duration_until(today.date()).as_secs() / 86_400;
+        // Almost a day can pass within one date when the clocks go back.
+        let days = days.unsigned_abs().max(1);
         if days < 7 {
             (days, "day", "day", Some(("yesterday", "tomorrow")))
         } else if days < 28 {
@@ -103,6 +115,12 @@ pub fn relative(date: SystemTime, now: SystemTime, abbreviated: bool) -> String 
                 Some(("last year", "next year")),
             )
         }
+    } else if seconds < 59.5 {
+        (seconds.round() as u64, "second", "sec", None)
+    } else if seconds < 3570. {
+        (round(seconds / 60.), "minute", "min", None)
+    } else {
+        (round(seconds / 3600.), "hour", "hr", None)
     };
     if count == 1
         && let Some((past, ahead)) = last
@@ -171,17 +189,54 @@ mod tests {
             (63_072_000, "2 years ago", "2 yrs ago"),
         ];
         for (seconds, named, abbreviated) in cases {
-            assert_eq!(relative(ago(seconds), now, false), named, "{seconds} s");
-            assert_eq!(
-                relative(ago(seconds), now, true),
-                abbreviated,
-                "{seconds} s"
-            );
+            let relative = |short| relative_in(ago(seconds), now, short, &TimeZone::UTC);
+            assert_eq!(relative(false), named, "{seconds} s");
+            assert_eq!(relative(true), abbreviated, "{seconds} s");
         }
         assert_eq!(
-            relative(now + Duration::from_secs(5), now, false),
+            relative_in(now + Duration::from_secs(5), now, false, &TimeZone::UTC),
             "in 5 seconds"
         );
+    }
+
+    /// `then` as seen at `now`, both read off a clock in Melbourne.
+    fn seen(then: &str, now: &str) -> String {
+        let at = |civil: &str| {
+            let civil: DateTime = civil.parse().expect("a date and a time");
+            let timestamp = melbourne().to_timestamp(civil).expect("a time that exists");
+            UNIX_EPOCH + Duration::from_secs(timestamp.as_second().unsigned_abs())
+        };
+        relative_in(at(then), at(now), false, &melbourne())
+    }
+
+    // Every expectation here is what Foundation's `.relative(presentation: .named)` writes.
+    #[test]
+    fn days_are_the_calendar_s_either_side_of_midnight() {
+        let just_after = "2026-12-12T00:10";
+        assert_eq!(seen("2026-12-11T00:46", just_after), "23 hours ago");
+        assert_eq!(seen("2026-12-11T00:40", just_after), "yesterday");
+        assert_eq!(seen("2026-12-11T00:10", just_after), "yesterday");
+        assert_eq!(seen("2026-12-10T23:58", just_after), "2 days ago");
+        assert_eq!(seen("2026-12-09T23:40", just_after), "3 days ago");
+        let just_before = "2026-12-12T23:50";
+        assert_eq!(seen("2026-12-11T00:50", just_before), "yesterday");
+        assert_eq!(seen("2026-12-10T23:56", just_before), "2 days ago");
+        assert_eq!(seen("2026-12-13T23:50", just_after), "tomorrow");
+        assert_eq!(seen("2026-12-14T00:30", "2026-12-12T23:30"), "in 2 days");
+    }
+
+    #[test]
+    fn a_daylight_saving_change_leaves_the_calendar_s_days() {
+        // Melbourne's clocks skip 2 AM on Oct 4, 2026: that day has 23 hours.
+        assert_eq!(seen("2026-10-03T12:00", "2026-10-04T12:00"), "yesterday");
+        assert_eq!(seen("2026-10-03T12:00", "2026-10-04T11:45"), "yesterday");
+        assert_eq!(seen("2026-10-03T12:30", "2026-10-04T11:45"), "22 hours ago");
+        assert_eq!(seen("2026-10-03T12:00", "2026-10-05T11:00"), "2 days ago");
+        // They repeat 2 AM on Apr 5: that day has 25.
+        assert_eq!(seen("2026-04-04T12:00", "2026-04-05T12:00"), "yesterday");
+        assert_eq!(seen("2026-04-04T12:30", "2026-04-05T11:45"), "24 hours ago");
+        assert_eq!(seen("2026-04-05T00:10", "2026-04-05T23:50"), "yesterday");
+        assert_eq!(seen("2026-04-04T12:00", "2026-04-06T12:00"), "2 days ago");
     }
 
     #[test]
