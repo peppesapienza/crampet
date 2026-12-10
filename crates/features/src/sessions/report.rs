@@ -13,7 +13,7 @@ use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, HairlineDivider, KeyHint, Page, Panel, SelectableText,
     Shortcut, Space, StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextStyle, Theme,
-    TypeStyled, wash,
+    TypeStyled, panel_end, wash,
 };
 use crampet_engine::progress::LogLine;
 use crampet_engine::progress::{ProgressFlow, ProgressStep};
@@ -374,6 +374,7 @@ fn flows_panel<V: ReportHost>(
             .on_click(cx.listener(move |view: &mut V, _, _, cx| {
                 view.choose_flow(id.clone(), cx);
             }))
+            .when(index + 1 == state.flows.len(), panel_end)
             .into_any_element();
             divider.into_iter().chain(Some(line))
         }))
@@ -476,7 +477,9 @@ fn steps_panel(flow: &ProgressFlow, state: &RunViewState, theme: Theme) -> Panel
     // A step's path repeats in a called flow, so rows are told apart by position.
     panel.children(flow.steps.iter().enumerate().flat_map(|(index, step)| {
         let divider = (index > 0).then(|| HairlineDivider.into_any_element());
-        let line = step_line(index, step, state, step.flow_id != flow.id, theme).into_any_element();
+        let line = step_line(index, step, state, step.flow_id != flow.id, theme)
+            .when(index + 1 == flow.steps.len(), panel_end)
+            .into_any_element();
         divider.into_iter().chain(Some(line))
     }))
 }
@@ -628,6 +631,7 @@ fn log_panel(lines: &[LogLine], theme: Theme) -> Panel {
                 .px(Space::LG)
                 .py(Space::SM)
                 .bg(theme.canvas())
+                .map(panel_end)
                 .code_style(TextStyle::Caption)
                 .line_height(TextStyle::Caption.line_height() + Space::XXS)
                 .text_color(theme.ink_subtle())

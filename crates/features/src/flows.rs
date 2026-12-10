@@ -13,7 +13,7 @@ use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, HairlineDivider, InspectorRow, InspectorSection, Page,
     PageHeader, SelectableText, SelectorGradeBadge, Space, StatusBadge, StatusTone, TabPicker,
-    TextStyle, Theme, TypeStyled, help, panel_surface, selectable_code_chip,
+    TextStyle, Theme, TypeStyled, help, panel_end, panel_surface, selectable_code_chip,
 };
 use crampet_execution::RecordedResult;
 use crampet_flows::Grade;
@@ -203,14 +203,14 @@ impl ProjectWindow {
         for (index, row) in visible.iter().enumerate() {
             let id = row.id().clone();
             table = table.child(HairlineDivider).child(
-                flow_row(index, row, columns, now, theme).on_click(cx.listener(
-                    move |window, _, _, cx| {
+                flow_row(index, row, columns, now, theme)
+                    .when(index + 1 == visible.len(), panel_end)
+                    .on_click(cx.listener(move |window, _, _, cx| {
                         if let Some(flows) = &mut window.model.flows {
                             flows.opened_flow = Some(id.clone());
                         }
                         cx.notify();
-                    },
-                )),
+                    })),
             );
         }
         page.child(table).into_any_element()

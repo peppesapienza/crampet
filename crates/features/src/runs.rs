@@ -11,7 +11,8 @@ use gpui::{AnyElement, Context, Div, FontWeight, div, px};
 use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, HairlineDivider, InspectorRow, InspectorSection, Page,
-    PageHeader, Space, StatusBadge, StatusTone, TextStyle, Theme, TypeStyled, panel_surface,
+    PageHeader, Space, StatusBadge, StatusTone, TextStyle, Theme, TypeStyled, panel_end,
+    panel_surface,
 };
 use crampet_engine::SessionSummary;
 use crampet_primitives::FlowId;
@@ -76,12 +77,13 @@ impl ProjectWindow {
         );
         for (index, session) in sessions[range.clone()].iter().enumerate() {
             let route = Route::Session(session.id);
-            table =
-                table
-                    .child(HairlineDivider)
-                    .child(runs_row(index, session, now, theme).on_click(
-                        cx.listener(move |window, _, _, cx| window.set_route(route, cx)),
-                    ));
+            // The pager, when there is one, is the table's last row instead.
+            let is_last = pages <= 1 && index + 1 == range.len();
+            table = table.child(HairlineDivider).child(
+                runs_row(index, session, now, theme)
+                    .when(is_last, panel_end)
+                    .on_click(cx.listener(move |window, _, _, cx| window.set_route(route, cx))),
+            );
         }
         if pages > 1 {
             table = table.child(HairlineDivider).child(

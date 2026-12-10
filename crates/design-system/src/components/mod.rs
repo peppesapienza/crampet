@@ -33,7 +33,7 @@ pub use inspector::{InspectorRow, InspectorSection, copyable_value};
 pub use key_hint::{Key, KeyHint, Modifiers, Shortcut};
 pub use menu::{ContextMenu, MenuItem, MenuPill, menu_popup};
 pub use page::{Page, PageHeader};
-pub use panel::{HairlineDivider, Panel, panel_surface};
+pub use panel::{HairlineDivider, Panel, panel_end, panel_surface};
 pub use popover::Popover;
 pub use progress::{SPIN_PERIOD, Spinner};
 pub use section_label::SectionLabel;

@@ -111,6 +111,12 @@ impl RenderOnce for HairlineDivider {
     }
 }
 
+/// Rounds a panel's last row at the bottom, for one with a background of its own: GPUI clips
+/// to the panel's rectangle, not to its corners.
+pub fn panel_end<E: Styled>(row: E) -> E {
+    row.rounded_b(Radius::PANEL - Stroke::HAIRLINE)
+}
+
 /// The panel's surface, hairline and corners, for rows or an editor that is a panel without a
 /// title bar.
 pub fn panel_surface(element: Div, theme: &Theme) -> Div {

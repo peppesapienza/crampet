@@ -10,7 +10,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Window, actions, 
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, ControlSize, HairlineDivider, InspectorRow, InspectorSection,
     Page, Panel, Radius, SelectableText, Space, StatusBadge, StatusDot, StatusTone, TabPicker,
-    TextStyle, Theme, TypeStyled,
+    TextStyle, Theme, TypeStyled, panel_end,
 };
 use crampet_engine::AgentSignIn;
 use crampet_engine::sign_in::{AgentVariable, ApiKeySource, Credential, Login, VariableSource};
@@ -381,16 +381,19 @@ impl ProjectWindow {
                 theme,
             ))
             .child(HairlineDivider)
-            .child(order_row(
-                3,
-                rank,
-                "Claude account",
-                div()
-                    .child(state.map_or_else(|| " ".to_owned(), account_summary))
-                    .into_any_element(),
-                account_actions,
-                theme,
-            ));
+            .child(
+                order_row(
+                    3,
+                    rank,
+                    "Claude account",
+                    div()
+                        .child(state.map_or_else(|| " ".to_owned(), account_summary))
+                        .into_any_element(),
+                    account_actions,
+                    theme,
+                )
+                .map(panel_end),
+            );
         let mut sections = vec![
             order.into_any_element(),
             self.login_directory(theme, cx).into_any_element(),
@@ -496,6 +499,7 @@ impl ProjectWindow {
                         .into_any_element(),
                     theme,
                 )
+                .map(panel_end)
                 .on_click(cx.listener(move |window, _, _, cx| {
                     let chosen = isolated.clone();
                     window.sign_in(
@@ -623,6 +627,7 @@ impl ProjectWindow {
                 .px(Space::LG)
                 .py(Space::MD)
                 .bg(theme.canvas())
+                .map(panel_end)
                 .child(
                     div()
                         .flex()

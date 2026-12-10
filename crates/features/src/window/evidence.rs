@@ -19,7 +19,7 @@ use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, Emphasis, HairlineDivider, InspectorRow, InspectorSection,
     PageHeader, Panel, Radius, Rect, SnapshotWireframe, Space, StatusDot, StatusTone, Stroke,
-    TabPicker, TextStyle, Theme, TypeStyled, WireframeBox, wash,
+    TabPicker, TextStyle, Theme, TypeStyled, WireframeBox, panel_end, wash,
 };
 use crampet_primitives::{Keyword, Role};
 use crampet_workspace::evidence::{
@@ -105,6 +105,10 @@ impl ProjectWindow {
     }
 
     /// Every file of the session, grouped by flow, with filters by kind and a search.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one panel's layout, as its SwiftUI body"
+    )]
     fn files_panel(
         &self,
         groups: &[EvidenceGroup],
@@ -179,27 +183,34 @@ impl ProjectWindow {
                 },
             );
             let toggled = group.clone();
+            let is_last_group = index + 1 == groups.len();
             list = list.child(
-                group_line(index, group, name, folded, theme).on_click(cx.listener(
-                    move |window, _, _, cx| {
+                group_line(index, group, name, folded, theme)
+                    .when(
+                        is_last_group && (folded || group.items.is_empty()),
+                        panel_end,
+                    )
+                    .on_click(cx.listener(move |window, _, _, cx| {
                         if let Some(evidence) = window.model.evidence_mut() {
                             evidence.toggle(&toggled);
                         }
                         cx.notify();
-                    },
-                )),
+                    })),
             );
             if !folded {
-                for item in &group.items {
+                for (position, item) in group.items.iter().enumerate() {
                     let path = item.path.clone();
-                    let line = file_line(item, selection.as_ref() == Some(&item.path), theme)
-                        .on_click(cx.listener(move |window, _, gpui_window, cx| {
+                    let selected = selection.as_ref() == Some(&item.path);
+                    let is_last = is_last_group && position + 1 == group.items.len();
+                    let line = file_line(item, selected, is_last, theme).on_click(cx.listener(
+                        move |window, _, gpui_window, cx| {
                             gpui_window.focus(&window.evidence_focus, cx);
                             if let Some(evidence) = window.model.evidence_mut() {
                                 evidence.selection = Some(path.clone());
                             }
                             cx.notify();
-                        }));
+                        },
+                    ));
                     list = list.child(HairlineDivider).child(ContextMenu::new(
                         SharedString::from(format!("menu-{}", item.path)),
                         line,
@@ -601,7 +612,12 @@ fn file_menu(item: &EvidenceItem, cx: &mut Context<ProjectWindow>) -> Vec<MenuIt
 }
 
 /// A file: its kind, step and intent, its name and size.
-fn file_line(item: &EvidenceItem, selected: bool, theme: Theme) -> gpui::Stateful<Div> {
+fn file_line(
+    item: &EvidenceItem,
+    selected: bool,
+    ends_panel: bool,
+    theme: Theme,
+) -> gpui::Stateful<Div> {
     let mut hovered = theme.raised();
     hovered.a *= 0.6;
     div()
@@ -615,16 +631,17 @@ fn file_line(item: &EvidenceItem, selected: bool, theme: Theme) -> gpui::Statefu
         .py(Space::SM)
         .whitespace_nowrap()
         .cursor_pointer()
+        .when(ends_panel, panel_end)
         .map(|line| {
             if selected {
+                // A border, so the bar follows the corner when the row ends the panel.
                 line.bg(wash(theme.glacier())).child(
                     div()
                         .absolute()
-                        .left_0()
-                        .top_0()
-                        .bottom_0()
-                        .w(px(2.))
-                        .bg(theme.glacier()),
+                        .inset_0()
+                        .border_l(px(2.))
+                        .border_color(theme.glacier())
+                        .when(ends_panel, panel_end),
                 )
             } else {
                 line.hover(move |line| line.bg(hovered))
