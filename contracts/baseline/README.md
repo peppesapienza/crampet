@@ -81,6 +81,19 @@ passed runs wrote byte-identical shapes.
 
 `scripts/soak-fixture.sh --cli <binary>` runs the soak alone with either build.
 
+## Accepted differences
+
+Where the Rust build may differ from the Swift one (D79): only where no contract can tell, or where it's better for
+the user. A difference that isn't listed here is a bug in the port.
+
+| Difference | Swift | Rust |
+|---|---|---|
+| An MCP tool's invalid arguments: the text after `Invalid arguments for <tool>: ` | Swift's `DecodingError` | serde's wording |
+| The MCP endpoint's protocol errors: the bodies of a 405 and of an unknown method | the MCP Swift SDK's | `rmcp`'s |
+| Stopping the HTTP server with requests in flight | drops them | answers them, then closes their connections |
+| How the CLI's help and usage errors are made. The output doesn't differ, byte for byte, as the CLI cases check | swift-argument-parser | clap's builder API, rendered from a static spec |
+| The format of a window's restored route. No build reads the other's window state | SwiftUI's `Codable` form | its own |
+
 ## Portability
 
 The comparison is `crampet-parity` (`crates/parity`), so it runs on macOS, Linux and Windows; `compare.sh` builds
