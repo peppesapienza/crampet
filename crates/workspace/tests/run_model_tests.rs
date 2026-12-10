@@ -1,0 +1,109 @@
+//! `RunModelTests.swift`.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use crampet_engine::{RunOutcome, SessionState};
+use crampet_primitives::SessionId;
+use crampet_primitives::error::Code;
+use crampet_workspace::runs::{RunModel, RunViewState};
+use crampet_workspace::sessions::{Pacing, SessionEntries, SessionEvents, SessionReplay};
+
+/// Wraps another service and notes what was asked of it.
+#[derive(Debug)]
+struct RecordingEvents {
+    base: SessionReplay,
+    requests: Mutex<Vec<(SessionId, u64)>>,
+}
+
+#[async_trait]
+impl SessionEvents for RecordingEvents {
+    async fn events(&self, session: &SessionId, seq: u64) -> SessionEntries {
+        self.requests.lock().unwrap().push((*session, seq));
+        self.base.events(session, seq).await
+    }
+}
+
+#[tokio::test]
+async fn follows_a_session_to_its_end() {
+    let session = SessionId::new();
+    let mut model = RunModel::new(Arc::new(SessionReplay::fixture(
+        "boot-timeout",
+        session,
+        Pacing::Immediate,
+    )));
+    assert_eq!(model.state.phase(), SessionState::Queued);
+
+    model.follow(&session).await;
+
+    assert_eq!(model.state.phase(), SessionState::Error);
+    assert_eq!(model.state.outcome(), Some(RunOutcome::Error));
+    assert_eq!(
+        model.state.error.as_ref().map(|e| e.code),
+        Some(Code::Timeout)
+    );
+    assert_eq!(model.state.last_seq, 4);
+    assert!(model.failure.is_none());
+}
+
+#[tokio::test]
+async fn following_again_resumes_after_the_last_entry() {
+    let (session, other) = (SessionId::new(), SessionId::new());
+    let folder = SessionReplay::fixture_folder("boot-timeout");
+    let sessions = Arc::new(RecordingEvents {
+        base: SessionReplay::new(
+            HashMap::from([(session, folder.clone()), (other, folder)]),
+            Pacing::Immediate,
+        ),
+        requests: Mutex::default(),
+    });
+    let mut model = RunModel::new(sessions.clone());
+
+    model.follow(&session).await;
+    model.follow(&session).await;
+    model.follow(&other).await;
+
+    let from: Vec<u64> = sessions
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, seq)| *seq)
+        .collect();
+    assert_eq!(from, [1, 5, 1]);
+    assert_eq!(model.state.last_seq, 4);
+}
+
+#[tokio::test]
+async fn keeps_why_following_failed() {
+    let session = SessionId::new();
+    let mut model = RunModel::new(Arc::new(SessionReplay::folder(
+        PathBuf::from("/nonexistent/session"),
+        session,
+        Pacing::Immediate,
+    )));
+    model.follow(&session).await;
+    assert_eq!(
+        model.failure.as_ref().map(|e| e.code),
+        Some(Code::StorageFailed)
+    );
+    assert_eq!(model.state, RunViewState::default());
+}
+
+#[tokio::test]
+async fn an_unknown_session_fails_following() {
+    let session = SessionId::new();
+    let mut model = RunModel::new(Arc::new(SessionReplay::fixture(
+        "boot-timeout",
+        session,
+        Pacing::Immediate,
+    )));
+    model.follow(&SessionId::new()).await;
+    assert_eq!(
+        model.failure.as_ref().map(|e| e.code),
+        Some(Code::InvalidArguments)
+    );
+    assert_eq!(model.state, RunViewState::default());
+}

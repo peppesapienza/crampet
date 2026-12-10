@@ -1,0 +1,452 @@
+//! `ProjectWindowModelRunTests.swift`: a window's runs and authoring sessions, which it starts,
+//! shows and stops; and `ProjectWindowModelAgentTests`: the Agents screen's roles, saved through
+//! the window's model (#197).
+
+mod support;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use crampet_device::{DeviceInfo, Snapshot};
+use crampet_engine::{
+    AgentSignIn, AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence,
+    SessionSummary,
+};
+use crampet_execution::{RecordedResult, StepPath};
+use crampet_flows::Flow;
+use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, FlowId, SessionId};
+use crampet_projects::config::{AgentProgram, AgentRole};
+use crampet_projects::{Project, ProjectConfig};
+use crampet_workspace::authoring::AuthoringSessions;
+use crampet_workspace::device::{DeviceFrames, DeviceStreaming};
+use crampet_workspace::evidence::EvidenceReading;
+use crampet_workspace::flows::FlowCatalog;
+use crampet_workspace::runs::RunLauncher;
+use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
+use crampet_workspace::settings::{AgentAccess, AgentConfiguring, PreviewAgentAccess};
+use crampet_workspace::window::{
+    CheckoutReference, ProjectOpening, ProjectWindowModel, Route, SessionTab,
+};
+
+#[derive(Debug)]
+struct FakeServices {
+    session: SessionId,
+    cancelled: Mutex<Vec<SessionId>>,
+    listings: Mutex<usize>,
+    launch_fails: bool,
+    /// `crampet.yaml` as the last save left it.
+    saved_config: Mutex<Option<ProjectConfig>>,
+}
+
+impl FakeServices {
+    fn new(launch_fails: bool) -> Arc<Self> {
+        Arc::new(Self {
+            session: SessionId::new(),
+            cancelled: Mutex::default(),
+            listings: Mutex::new(0),
+            launch_fails,
+            saved_config: Mutex::default(),
+        })
+    }
+
+    fn cancelled(&self) -> Vec<SessionId> {
+        self.cancelled.lock().unwrap().clone()
+    }
+}
+
+fn unused() -> CrampetError {
+    CrampetError::new(Code::FlowInvalid, "unused")
+}
+
+#[async_trait]
+impl ProjectOpening for FakeServices {
+    async fn open_project(&self, folder: &Path) -> Result<Project, CrampetError> {
+        Ok(support::project_at(
+            folder.to_path_buf(),
+            &["local"],
+            Some("iPhone 17"),
+        ))
+    }
+}
+
+#[async_trait]
+impl RunLauncher for FakeServices {
+    async fn launch(
+        &self,
+        _project: &Project,
+        _request: RunRequest,
+    ) -> Result<SessionId, CrampetError> {
+        if self.launch_fails {
+            return Err(CrampetError::new(Code::InvalidArguments, "No value for X"));
+        }
+        Ok(self.session)
+    }
+
+    async fn cancel(&self, session: &SessionId) {
+        self.cancelled.lock().unwrap().push(*session);
+    }
+
+    async fn simulators(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
+        Ok(Vec::new())
+    }
+}
+
+#[async_trait]
+impl AuthoringSessions for FakeServices {
+    async fn start_authoring_session(
+        &self,
+        _project: &Project,
+        _request: AuthoringRequest,
+    ) -> Result<SessionId, CrampetError> {
+        Ok(self.session)
+    }
+
+    async fn reply(
+        &self,
+        _session: &SessionId,
+        _reply: AuthoringReply,
+    ) -> Result<(), CrampetError> {
+        Ok(())
+    }
+
+    async fn cancel(&self, session: &SessionId) {
+        self.cancelled.lock().unwrap().push(*session);
+    }
+}
+
+#[async_trait]
+impl SessionListing for FakeServices {
+    async fn sessions(
+        &self,
+        _project: &Project,
+        _limit: usize,
+    ) -> Result<Vec<SessionSummary>, CrampetError> {
+        *self.listings.lock().unwrap() += 1;
+        Ok(Vec::new())
+    }
+}
+
+#[async_trait]
+impl SessionEvents for FakeServices {
+    async fn events(&self, _session: &SessionId, _seq: u64) -> SessionEntries {
+        SessionEntries::of([])
+    }
+}
+
+#[async_trait]
+impl FlowCatalog for FakeServices {
+    async fn all_flows(&self, _project: &Project) -> Result<Vec<Flow>, CrampetError> {
+        Ok(Vec::new())
+    }
+
+    fn flows_folder(&self, project: &Project) -> PathBuf {
+        project.root.clone()
+    }
+
+    async fn last_results(
+        &self,
+        _project: &Project,
+    ) -> Result<HashMap<FlowId, RecordedResult>, CrampetError> {
+        Ok(HashMap::new())
+    }
+
+    async fn check_flow(
+        &self,
+        _yaml: &str,
+        _id: Option<&FlowId>,
+        _project: &Project,
+    ) -> Result<Flow, CrampetError> {
+        Err(unused())
+    }
+
+    async fn save_flow(
+        &self,
+        _yaml: &str,
+        _id: Option<&FlowId>,
+        _project: &Project,
+    ) -> Result<Flow, CrampetError> {
+        Err(unused())
+    }
+}
+
+#[async_trait]
+impl EvidenceReading for FakeServices {
+    async fn evidence(&self, _session: &SessionId) -> Result<SessionEvidence, CrampetError> {
+        Ok(SessionEvidence { files: Vec::new() })
+    }
+
+    async fn snapshot(&self, _file: &Path) -> Result<Snapshot, CrampetError> {
+        Err(CrampetError::new(Code::StorageFailed, "unused"))
+    }
+
+    async fn last_green_evidence(
+        &self,
+        _flow: &FlowId,
+        _step: &StepPath,
+        _session: &SessionId,
+    ) -> Result<Option<LastGreenEvidence>, CrampetError> {
+        Ok(None)
+    }
+}
+
+#[async_trait]
+impl DeviceStreaming for FakeServices {
+    async fn frames(
+        &self,
+        _session: &SessionId,
+        _scale: f64,
+    ) -> Result<DeviceFrames, CrampetError> {
+        Ok(DeviceFrames::channel().1)
+    }
+}
+
+#[async_trait]
+impl AgentConfiguring for FakeServices {
+    /// Reads the file, takes a while, then writes it, as Engine's does.
+    async fn set_agent(
+        &self,
+        role: AgentRole,
+        program: Option<AgentProgram>,
+        model: Option<&str>,
+        project: &Project,
+    ) -> Result<Project, CrampetError> {
+        let current = self
+            .saved_config
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(|| project.config.clone());
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let config = current.replacing(current.agents().setting(
+            role,
+            program,
+            model.map(str::to_owned),
+        ));
+        *self.saved_config.lock().unwrap() = Some(config.clone());
+        Ok(Project::new(project.root.clone(), config))
+    }
+}
+
+// Sign-in: the preview's, unused here.
+#[async_trait]
+impl AgentAccess for FakeServices {
+    async fn agent_sign_in(
+        &self,
+        previous: Option<&AgentSignIn>,
+        refreshing_shell: bool,
+    ) -> AgentSignIn {
+        PreviewAgentAccess
+            .agent_sign_in(previous, refreshing_shell)
+            .await
+    }
+    async fn save_api_key(&self, _key: &str) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    async fn remove_api_key(&self) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    async fn set_claude_path(&self, _path: Option<&Path>) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    async fn set_claude_config_directory(
+        &self,
+        _directory: Option<&Path>,
+    ) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    fn isolated_claude_config_directory(&self) -> Option<PathBuf> {
+        Some(PathBuf::from("/tmp/agents"))
+    }
+    async fn set_agent_variable(
+        &self,
+        _name: &str,
+        _value: &str,
+        _is_secret: bool,
+    ) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    async fn remove_agent_variable(&self, _name: &str) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    async fn claude_login_command(&self) -> Result<String, CrampetError> {
+        Ok("claude auth login".to_owned())
+    }
+    async fn sign_in_with_claude(&self) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    async fn sign_out_of_claude(&self) -> Result<(), CrampetError> {
+        Ok(())
+    }
+    async fn test_agent_sign_in(&self) -> Result<(), CrampetError> {
+        Ok(())
+    }
+}
+
+fn window(services: &Arc<FakeServices>) -> ProjectWindowModel {
+    ProjectWindowModel::new(
+        CheckoutReference::new(support::work_app()),
+        services.clone(),
+    )
+}
+
+mod project_window_model_run {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_started_run_is_shown_and_may_be_cancelled() {
+        let services = FakeServices::new(false);
+        let mut model = window(&services);
+        model.open().await;
+
+        model.start_run(Vec::new(), Vec::new()).await;
+
+        assert_eq!(model.route(), Route::Session(services.session));
+        assert!(model.can_cancel());
+        assert_eq!(*services.listings.lock().unwrap(), 2);
+
+        model.cancel_run().await;
+
+        assert_eq!(services.cancelled(), [services.session]);
+    }
+
+    #[tokio::test]
+    async fn a_session_this_window_didnt_start_isnt_cancelled() {
+        let services = FakeServices::new(false);
+        let mut model = window(&services);
+        model.open().await;
+        model.set_route(Route::Session(SessionId::new()));
+
+        assert!(!model.can_cancel());
+        model.cancel_run().await;
+
+        assert_eq!(
+            services.cancelled(),
+            [] as [crampet_primitives::SessionId; 0]
+        );
+    }
+
+    #[tokio::test]
+    async fn cancelling_off_a_session_page_does_nothing() {
+        let services = FakeServices::new(false);
+        let mut model = window(&services);
+        model.open().await;
+        model.start_run(Vec::new(), Vec::new()).await;
+        model.set_route(Route::Runs);
+
+        assert!(!model.can_cancel());
+        model.cancel_run().await;
+
+        assert_eq!(
+            services.cancelled(),
+            [] as [crampet_primitives::SessionId; 0]
+        );
+    }
+
+    #[tokio::test]
+    async fn the_author_screens_session_starts_on_the_toolbars_device_and_may_be_cancelled() {
+        let services = FakeServices::new(false);
+        let mut model = window(&services);
+        model.open().await;
+        assert_eq!(model.authoring.environment.as_deref(), Some("local"));
+
+        model.new_flow();
+        assert_eq!(model.route(), Route::Author);
+        assert!(!model.can_cancel());
+        model.authoring.intent = "Tap Continue".to_owned();
+        model.start_authoring().await;
+
+        assert_eq!(model.authoring.session(), Some(&services.session));
+        assert!(model.can_cancel());
+        model.cancel_run().await;
+        assert_eq!(services.cancelled(), [services.session]);
+    }
+
+    #[tokio::test]
+    async fn the_evidence_follows_the_session_on_screen() {
+        let mut model = window(&FakeServices::new(false));
+        let first = SessionId::new();
+        let second = SessionId::new();
+
+        model.set_route(Route::Session(first));
+        // Swift checks the same model by identity; here, a model kept keeps what was typed in it.
+        model.evidence_mut().expect("the session's evidence").query = "login".to_owned();
+        model.session_tab = SessionTab::Evidence;
+        model.set_route(Route::Session(first));
+        assert_eq!(model.evidence().map(|e| e.query.as_str()), Some("login"));
+        model.set_route(Route::Session(second));
+        assert_eq!(model.evidence().map(|e| e.session), Some(second));
+        assert_eq!(model.evidence().map(|e| e.query.as_str()), Some(""));
+        assert_eq!(model.session_tab, SessionTab::Evidence);
+        model.set_route(Route::Runs);
+        assert!(model.evidence().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_run_that_doesnt_start_stays_on_the_screen() {
+        let services = FakeServices::new(true);
+        let mut model = window(&services);
+        model.open().await;
+        model.set_route(Route::Runs);
+
+        model.start_run(Vec::new(), Vec::new()).await;
+
+        assert_eq!(model.route(), Route::Runs);
+        assert!(!model.can_cancel());
+        assert!(model.run_setup.start_failure.is_some());
+    }
+}
+
+mod project_window_model_agent {
+    use super::*;
+
+    fn model_of(model: &ProjectWindowModel, role: AgentRole) -> Option<String> {
+        model
+            .project()
+            .and_then(|p| p.config.agents().get(role).model)
+    }
+
+    #[tokio::test]
+    async fn a_roles_model_is_saved_and_the_new_config_kept() {
+        let mut model = window(&FakeServices::new(false));
+        model.open().await;
+
+        model
+            .set_agent(AgentRole::Planner, None, Some("opus"))
+            .await;
+
+        assert_eq!(
+            model_of(&model, AgentRole::Planner).as_deref(),
+            Some("opus")
+        );
+        assert!(model.agent_role_failure.is_none());
+    }
+
+    #[tokio::test]
+    async fn two_quick_changes_both_land() {
+        let mut model = window(&FakeServices::new(false));
+        model.open().await;
+
+        // Swift starts both at once and the model queues them; `set_agent` takes the model
+        // `&mut`, so the second can only start once the first is saved.
+        model
+            .set_agent(AgentRole::Planner, None, Some("opus"))
+            .await;
+        model
+            .set_agent(AgentRole::Operator, None, Some("haiku"))
+            .await;
+
+        assert_eq!(
+            model_of(&model, AgentRole::Planner).as_deref(),
+            Some("opus")
+        );
+        assert_eq!(
+            model_of(&model, AgentRole::Operator).as_deref(),
+            Some("haiku")
+        );
+    }
+}

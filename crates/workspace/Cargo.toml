@@ -1,0 +1,27 @@
+[package]
+name = "crampet-workspace"
+description = "The app's state: models, pure reducers over session events, routes and the ports the app wires to Engine (docs/13 §6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# No GPUI (docs/13-rust-rebuild.md §6): crampet-features renders this state, and it tests without
+# a window.
+[dependencies]
+async-trait.workspace = true
+crampet-device.workspace = true
+crampet-engine.workspace = true
+crampet-execution.workspace = true
+crampet-flows.workspace = true
+crampet-primitives.workspace = true
+crampet-projects.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
+
+[lints]
+workspace = true
