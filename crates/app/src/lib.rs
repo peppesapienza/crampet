@@ -4,6 +4,7 @@
 //! Engine call, moved to the runtime. The window, menus and command palette aren't here yet.
 
 pub mod bridge;
+pub mod quick_look;
 mod services;
 
 use std::io;

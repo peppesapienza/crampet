@@ -249,7 +249,11 @@ pub const EXCLUSIVE: &[(&str, &[&str])] = &[
 
 /// The only files that may lower `unsafe_code`, under `crates/` (D78): the FFI modules. Adding one
 /// is a decision, not a fix for this check.
-pub const UNSAFE_ALLOWED: &[&str] = &["persistence/src/index/ffi.rs", "processes/src/ffi.rs"];
+pub const UNSAFE_ALLOWED: &[&str] = &[
+    "app/src/quick_look/ffi.rs",
+    "persistence/src/index/ffi.rs",
+    "processes/src/ffi.rs",
+];
 
 const PREFIX: &str = "crampet-";
 const TEST_SUPPORT: &str = "-test-support";
