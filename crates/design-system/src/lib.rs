@@ -8,10 +8,12 @@
 pub mod code;
 pub mod components;
 pub mod styles;
+pub mod text_input;
 pub mod theme;
 pub mod tokens;
 
 pub use components::*;
 pub use styles::*;
+pub use text_input::{TextInput, TextInputChrome, TextInputEvent};
 pub use theme::{ActiveTheme, Theme};
 pub use tokens::*;

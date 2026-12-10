@@ -14,7 +14,7 @@ use crampet_design_system::{
     DeviceMirrorStatus, Emphasis, HairlineDivider, InspectorRow, InspectorSection, Interaction,
     Key, KeyHint, MirrorFrame, Modifiers, PageHeader, Panel, Radius, Rect, SectionLabel,
     SelectorGrade, SelectorGradeBadge, Shortcut, SnapshotWireframe, Space, StatusBadge, StatusDot,
-    StatusTone, Stroke, TabPicker, TextField, TextStyle, TypeStyled, WireframeBox, wash,
+    StatusTone, Stroke, TabPicker, TextField, TextInput, TextStyle, TypeStyled, WireframeBox, wash,
 };
 
 use crate::GalleryPage;
@@ -41,6 +41,10 @@ pub fn design_system() -> Vec<GalleryPage> {
         GalleryPage {
             title: "Fields and keys",
             render: fields,
+        },
+        GalleryPage {
+            title: "Text input",
+            render: text_input,
         },
         GalleryPage {
             title: "Status",
@@ -346,6 +350,47 @@ fn section_owned(title: &str) -> Div {
         .flex_col()
         .gap(Space::MD)
         .child(SectionLabel::new(title.to_owned()))
+}
+
+/// The text input (#310), live: Swift's previews show its fields only at rest, which the page
+/// before shows.
+fn text_input(window: &mut Window, cx: &mut App) -> AnyElement {
+    let single = window.use_keyed_state("gallery-single-line", cx, |_, cx| {
+        TextInput::new(cx).placeholder("Search flows")
+    });
+    let multi = window.use_keyed_state("gallery-multi-line", cx, |_, cx| {
+        TextInput::new(cx)
+            .placeholder("Describe a journey")
+            .multi_line(1..=4)
+    });
+    let filled = window.use_keyed_state("gallery-filled", cx, |_, cx| {
+        let mut input = TextInput::new(cx).placeholder("Describe a journey");
+        input.set_text("Add a card and pay with it", cx);
+        input
+    });
+    let disabled = window.use_keyed_state("gallery-disabled", cx, |_, cx| {
+        let mut input = TextInput::new(cx).placeholder("Disabled");
+        input.set_enabled(false, cx);
+        input
+    });
+    column()
+        .child(
+            section("Single line").child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(Space::MD)
+                    .w(px(360.))
+                    .child(single)
+                    .child(filled)
+                    .child(disabled),
+            ),
+        )
+        .child(
+            section("One to four lines: Shift-Return breaks a line")
+                .child(div().w(px(360.)).child(multi)),
+        )
+        .into_any_element()
 }
 
 fn fields(_: &mut Window, _: &mut App) -> AnyElement {

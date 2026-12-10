@@ -20,6 +20,7 @@ fn main() {
     let smoke = args.iter().any(|arg| arg == "--smoke");
     gpui_platform::application().run(move |cx: &mut App| {
         Theme::set(cx.window_appearance().into(), cx);
+        crampet_design_system::text_input::bind_keys(cx);
         let bounds = Bounds::centered(None, size(px(1180.), px(860.)), cx);
         let window = cx.open_window(
             WindowOptions {
