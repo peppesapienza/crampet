@@ -39,7 +39,7 @@ pub struct Setup {
 
 /// The OS's preview.
 pub fn system_preview() -> Box<dyn FilePreview> {
-    Box::new(SystemPreview::default())
+    Box::<SystemPreview>::default()
 }
 
 /// Which window: there's one of each.
