@@ -6,7 +6,8 @@
 #   scripts/smoke-app.sh <crampet-app binary> <output folder>
 #
 # On macOS and Windows it uses the session's screen. On Linux it needs DISPLAY (with ImageMagick's
-# `import`) or WAYLAND_DISPLAY (with `grim`, or `weston-screenshooter` when SMOKE_SHOOTER=weston).
+# `import`) or WAYLAND_DISPLAY (with `grim`). SMOKE_SHOOTER=x11 takes the X screen although the app
+# is on Wayland, for a compositor that runs in an X window.
 set -euo pipefail
 
 app=$1
@@ -25,13 +26,7 @@ screenshot() {
   case "$(uname -s)" in
     Darwin) screencapture -x "$1" ;;
     Linux)
-      if [ "${SMOKE_SHOOTER:-}" = weston ]; then
-        # It names the file itself and writes it where it runs.
-        local taken
-        taken=$(mktemp -d)
-        (cd "$taken" && weston-screenshooter)
-        mv "$taken"/*.png "$1"
-      elif [ -n "${WAYLAND_DISPLAY:-}" ]; then
+      if [ -n "${WAYLAND_DISPLAY:-}" ] && [ "${SMOKE_SHOOTER:-}" != x11 ]; then
         grim "$1"
       else
         import -window root "$1"

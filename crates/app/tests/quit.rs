@@ -79,7 +79,7 @@ fn tree() -> (ProcessCommand, PathBuf) {
             "@echo off\r\nstart /b cmd /c \"%~dp0grandchild.cmd\"\r\nping -n 100 127.0.0.1 >nul\r\n",
         )
         .unwrap();
-        ProcessCommand::new("cmd.exe", ["/c".into(), child.into_os_string()])
+        ProcessCommand::new("cmd.exe", ["/c".to_owned(), child.display().to_string()])
     };
     (command, beat)
 }
