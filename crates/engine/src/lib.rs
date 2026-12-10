@@ -23,6 +23,7 @@ pub mod doctor;
 mod environments;
 mod evidence;
 mod flows;
+mod frames;
 mod junit;
 mod live;
 mod live_session;

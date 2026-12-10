@@ -98,6 +98,7 @@ impl AuthoringPipeline {
         };
         let held = held.into_inner().unwrap_or_else(PoisonError::into_inner);
         // The driver gets its shutdown request and grace period, and the end is still logged.
+        self.session().device_stopped();
         if let Some(driver) = &held.driver {
             driver.stop().await;
         }
@@ -266,6 +267,7 @@ impl AuthoringPipeline {
             .await?;
         let driver: Arc<dyn LaunchedDriver> = Arc::from(prepared.driver);
         held.lock().unwrap_or_else(PoisonError::into_inner).driver = Some(Arc::clone(&driver));
+        session.device_up(driver.ui());
         session.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),
         })?;

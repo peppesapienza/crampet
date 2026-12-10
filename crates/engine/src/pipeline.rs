@@ -143,6 +143,7 @@ impl RunPipeline {
         };
         // The driver gets its shutdown request and grace period, and the end is still logged
         // and indexed.
+        self.session.device_stopped();
         if let Some(driver) = driver {
             driver.stop().await;
         }
@@ -180,6 +181,7 @@ impl RunPipeline {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .driver = Some(Arc::clone(&driver));
+        self.session.device_up(driver.ui());
         self.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),
         })?;

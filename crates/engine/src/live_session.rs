@@ -1,8 +1,9 @@
 //! `LiveSession.swift`: a session this engine runs, its event log and its followers.
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
+use crampet_device::UIDriver;
 use crampet_execution::RunResult;
 use crampet_persistence::{EventLog, SessionFolder, SessionLock};
 use crampet_primitives::{CrampetError, SecretRedaction, SessionId};
@@ -25,6 +26,14 @@ pub(crate) struct LiveSession {
     state: Mutex<State>,
     cancel: watch::Sender<bool>,
     ended: watch::Sender<bool>,
+    device: watch::Sender<DeviceState>,
+}
+
+/// Where the session's driver is, for `Engine::screen_frames`.
+enum DeviceState {
+    Pending,
+    Up(Arc<dyn UIDriver>),
+    Stopped,
 }
 
 struct State {
@@ -100,6 +109,7 @@ impl LiveSession {
             }),
             cancel: watch::channel(false).0,
             ended: watch::channel(false).0,
+            device: watch::channel(DeviceState::Pending).0,
         })
     }
 
@@ -173,6 +183,29 @@ impl LiveSession {
             followers.push(Follower { sender, next });
         }
         stream
+    }
+
+    pub(crate) fn device_up(&self, driver: Arc<dyn UIDriver>) {
+        self.device.send_replace(DeviceState::Up(driver));
+    }
+
+    pub(crate) fn device_stopped(&self) {
+        self.device.send_replace(DeviceState::Stopped);
+    }
+
+    /// The session's driver once it is up, waiting for it; `None` if it stopped or the session
+    /// ended without it.
+    pub(crate) async fn wait_for_device(&self) -> Option<Arc<dyn UIDriver>> {
+        let mut device = self.device.subscribe();
+        let mut ended = self.ended.subscribe();
+        tokio::select! {
+            _ = device.wait_for(|device| !matches!(device, DeviceState::Pending)) => {}
+            _ = ended.wait_for(|ended| *ended) => {}
+        }
+        match &*self.device.borrow() {
+            DeviceState::Up(driver) => Some(Arc::clone(driver)),
+            DeviceState::Pending | DeviceState::Stopped => None,
+        }
     }
 
     /// Asks the session's work to stop; `wait_until_ended` waits for it.
