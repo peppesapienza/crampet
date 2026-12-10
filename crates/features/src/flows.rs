@@ -7,13 +7,13 @@
 use std::time::SystemTime;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, FontWeight, Window, div, px};
+use gpui::{AnyElement, Context, Div, ElementId, FontWeight, Window, div, px};
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, HairlineDivider, InspectorRow, InspectorSection, Page,
-    PageHeader, SelectorGradeBadge, Space, StatusBadge, StatusTone, TabPicker, TextStyle, Theme,
-    TypeStyled, panel_surface,
+    PageHeader, SelectableText, SelectorGradeBadge, Space, StatusBadge, StatusTone, TabPicker,
+    TextStyle, Theme, TypeStyled, panel_surface, selectable_code_chip,
 };
 use crampet_execution::RecordedResult;
 use crampet_flows::Grade;
@@ -22,7 +22,7 @@ use crampet_workspace::flows::{FlowRow, FlowsModel, FlowsPhase, StepRow};
 use crate::presentation::{brief, grade_badge, grade_basis, relative, result_title, result_tone};
 use crate::window::ProjectWindow;
 use crampet_design_system::{
-    ContentUnavailable, Spinner, code_chip, column, table_header, table_row, tag_chip,
+    ContentUnavailable, Spinner, column, table_header, table_row, tag_chip,
 };
 
 const TAGS: f32 = 150.;
@@ -74,7 +74,10 @@ impl ProjectWindow {
                             .max_h(px(200.))
                             .overflow_y_scroll()
                             .code()
-                            .child(error.message.clone()),
+                            .child(SelectableText::new(
+                                "flows-error-text",
+                                error.message.clone(),
+                            )),
                     )
                     .action(
                         Button::new("flows-retry", "Try Again")
@@ -309,7 +312,7 @@ impl ProjectWindow {
                             .size(px(14.))
                             .color(theme.fail()),
                     )
-                    .child(problem)
+                    .child(SelectableText::new("yaml-problem", problem))
                     .into_any_element(),
             ),
             None if is_dirty => Some(
@@ -535,6 +538,7 @@ fn step_list(steps: &[StepRow], theme: Theme) -> Div {
 }
 
 fn step_row(step: &StepRow, theme: Theme) -> Div {
+    let id = |part: &str| ElementId::Name(format!("step-{}-{part}", step.id).into());
     div()
         .flex()
         .items_start()
@@ -555,7 +559,11 @@ fn step_row(step: &StepRow, theme: Theme) -> Div {
                 .flex_col()
                 .gap(Space::XS)
                 .min_w_0()
-                .child(div().text_color(theme.ink()).child(step.intent.clone()))
+                .child(
+                    div()
+                        .text_color(theme.ink())
+                        .child(SelectableText::new(id("intent"), step.intent.clone())),
+                )
                 .child(
                     div()
                         .flex()
@@ -565,29 +573,39 @@ fn step_row(step: &StepRow, theme: Theme) -> Div {
                             div()
                                 .code()
                                 .text_color(theme.glacier())
-                                .child(step.action.clone()),
+                                .child(SelectableText::new(id("action"), step.action.clone())),
                         )
-                        .children(step.selector.clone().map(|s| code_chip(s, false, theme)))
-                        .children(step.detail.clone().map(|d| code_chip(d, true, theme))),
+                        .children(
+                            step.selector
+                                .clone()
+                                .map(|s| selectable_code_chip(id("selector"), s, false, theme)),
+                        )
+                        .children(
+                            step.detail
+                                .clone()
+                                .map(|d| selectable_code_chip(id("detail"), d, true, theme)),
+                        ),
                 )
-                .children(step.fallbacks.iter().map(|fallback| {
+                .children(step.fallbacks.iter().enumerate().map(|(index, fallback)| {
                     div()
                         .flex()
                         .items_center()
                         .gap(Space::SM)
-                        .child(
-                            div()
-                                .code()
-                                .text_color(theme.ink_subtle())
-                                .child("fallback"),
-                        )
-                        .child(code_chip(fallback.clone(), false, theme))
+                        .child(div().code().text_color(theme.ink_subtle()).child(
+                            SelectableText::new(id(&format!("fallback-{index}")), "fallback"),
+                        ))
+                        .child(selectable_code_chip(
+                            id(&format!("fallback-{index}-selector")),
+                            fallback.clone(),
+                            false,
+                            theme,
+                        ))
                 }))
                 .children(step.note.clone().map(|note| {
                     div()
                         .text_style(TextStyle::Caption)
                         .text_color(theme.ink_subtle())
-                        .child(note)
+                        .child(SelectableText::new(id("note"), note))
                 })),
         )
         .child(div().flex_1().min_w(Space::MD))
@@ -667,7 +685,7 @@ pub fn inspector_sections(row: &FlowRow, theme: Theme) -> Vec<AnyElement> {
             last_run = last_run.child(div().text_color(theme.ink_subtle()).child("Never run"));
         }
     }
-    let names = |names: Vec<String>| -> AnyElement {
+    let names = |id: &'static str, names: Vec<String>| -> AnyElement {
         if names.is_empty() {
             div()
                 .text_style(TextStyle::Body)
@@ -677,7 +695,7 @@ pub fn inspector_sections(row: &FlowRow, theme: Theme) -> Vec<AnyElement> {
             div()
                 .code()
                 .text_right()
-                .children(names.into_iter().map(|name| div().child(name)))
+                .child(SelectableText::new(id, names.join("\n")))
                 .into_any_element()
         }
     };
@@ -691,9 +709,13 @@ pub fn inspector_sections(row: &FlowRow, theme: Theme) -> Vec<AnyElement> {
         InspectorSection::new("Needs")
             .child(InspectorRow::new(
                 "Variables",
-                names(row.flow.value_names()),
+                names("variable-names", row.flow.value_names()),
             ))
-            .child(InspectorRow::new("Secrets", names(row.flow.secret_names())))
+            .child(InspectorRow::new(
+                "Secrets",
+                // Their names; a flow holds no values.
+                names("secret-names", row.flow.secret_names()),
+            ))
             .child(InspectorRow::new("Environments", environments))
             .into_any_element(),
     ]

@@ -5,8 +5,8 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Context, Entity, FontWeight, Window, div};
 
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ColorToken, ControlSize, HairlineDivider, Icon, Space,
-    StatusTone, TextStyle, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ColorToken, ControlSize, HairlineDivider, Icon,
+    SelectableText, Space, StatusTone, TextStyle, TypeStyled,
 };
 
 use crate::feed::FeedItem;
@@ -119,10 +119,10 @@ fn trace() -> Trace {
                         .detail("needs your OK")
                         .status(TraceStatus::Failed),
                 )
-                .child(
-                    TraceDetail::new()
-                        .child("CONFIRMATION_REQUIRED: “Delete Account” is dangerous."),
-                ),
+                .child(TraceDetail::new().child(SelectableText::new(
+                    "blocked-output",
+                    "CONFIRMATION_REQUIRED: “Delete Account” is dangerous.",
+                ))),
             )
             .child(
                 TraceLine::new("marked", Icon::CircleCheckFilled, "Marked a step done")

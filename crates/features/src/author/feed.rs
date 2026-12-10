@@ -8,8 +8,8 @@ use std::time::SystemTime;
 
 use gpui::prelude::*;
 use gpui::{
-    Anchor, AnyElement, App, ElementId, FontWeight, ObjectFit, StyledText, WeakEntity, Window,
-    anchored, deferred, div, img, point, px,
+    Anchor, AnyElement, App, ElementId, FontWeight, ObjectFit, WeakEntity, Window, anchored,
+    deferred, div, img, point, px,
 };
 
 use crampet_agent_feed::feed::FeedItem as FeedRow;
@@ -20,8 +20,8 @@ use crampet_agent_feed::{
 use crampet_design_system::code::yaml_syntax;
 use crampet_design_system::components::device_frame::{CORNER_RADIUS_SHARE, DEFAULT_ASPECT_RATIO};
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ColorToken, Icon, Radius, Space, StatusTone, Stroke,
-    TextStyle, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ColorToken, Icon, Radius, SelectableText, Space, StatusTone,
+    Stroke, TextStyle, TypeStyled,
 };
 use crampet_engine::session_event::{TraceAction, TraceOutcome};
 use crampet_execution::RunResultStatus;
@@ -135,7 +135,12 @@ pub(crate) fn item(
             .upgrade()
             .and_then(|window| window.read(cx).author.rows.get(ix).cloned());
         match row {
-            Some(row) => draw(&row, &this, window, cx),
+            // The id keeps each row's text selections apart.
+            Some(row) => div()
+                .id(("author-row", ix))
+                .w_full()
+                .child(draw(&row, &this, window, cx))
+                .into_any_element(),
             None => div().into_any_element(),
         }
     }
@@ -285,7 +290,9 @@ fn draw_block(
     cx: &App,
 ) -> AnyElement {
     match block {
-        Block::Text(text) => div().child(text.clone()).into_any_element(),
+        Block::Text(text) => {
+            SelectableText::new(id(format!("{key}-said")), text.clone()).into_any_element()
+        }
         Block::Review { review, is_dropped } => {
             review::review(key, review, *is_dropped, cx).into_any_element()
         }
@@ -295,12 +302,18 @@ fn draw_block(
             } else {
                 div()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(question.text.clone())
+                    .child(SelectableText::new(
+                        id(format!("{key}-question")),
+                        question.text.clone(),
+                    ))
                     .into_any_element()
             }
         }
         // The walk's card lists its steps and checks, not what the Operator said of it.
-        Block::Recording { summary } => div().child(summary.clone()).into_any_element(),
+        Block::Recording { summary } => {
+            SelectableText::new(id(format!("{key}-summary-said")), summary.clone())
+                .into_any_element()
+        }
         Block::Plan { plan, is_revision } => {
             let title = if *is_revision {
                 "Revised the plan"
@@ -323,12 +336,12 @@ fn draw_block(
                             .pb(Space::XS)
                             .text_style(TextStyle::Callout)
                             .text_color(theme.ink_muted())
-                            .children(
-                                plan.intents
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(index, intent)| format!("{}. {intent}", index + 1)),
-                            ),
+                            .children(plan.intents.iter().enumerate().map(|(index, intent)| {
+                                SelectableText::new(
+                                    id(format!("{key}-intent-{index}")),
+                                    format!("{}. {intent}", index + 1),
+                                )
+                            })),
                     )
                     .into_any_element()
             };
@@ -416,7 +429,7 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
             match &action.message {
                 Some(message) if action.outcome == TraceOutcome::Failed => {
                     TraceDisclosure::new(id(format!("{key}-refusal")), line)
-                        .child(TraceDetail::new().child(message.clone()))
+                        .child(detail(key, message))
                         .into_any_element()
                 }
                 _ => line.into_any_element(),
@@ -433,7 +446,7 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
             let line = TraceLine::new(id(key), log_icon(*level), title).status(log_status(*level));
             if is_cut {
                 TraceDisclosure::new(id(format!("{key}-log")), line)
-                    .child(TraceDetail::new().child(message.clone()))
+                    .child(detail(key, message))
                     .into_any_element()
             } else {
                 line.into_any_element()
@@ -452,7 +465,7 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
             match &row.draft {
                 Some(draft) if *attempt == row.draft_attempt => {
                     TraceDisclosure::new(id(format!("{key}-draft")), line)
-                        .child(TraceDetail::new().child(yaml(draft)))
+                        .child(TraceDetail::new().child(yaml(id(format!("{key}-yaml")), draft)))
                         .into_any_element()
                 }
                 _ => line.into_any_element(),
@@ -481,29 +494,37 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
                     line = line.detail(format!("at {at}"));
                 }
                 TraceDisclosure::new(id(format!("{key}-verified")), line)
-                    .child(TraceDetail::new().child(verdict(verification)))
+                    .child(detail(key, &verdict(verification)))
                     .into_any_element()
             }
         }
     }
 }
 
+/// A step's output, to select.
+fn detail(key: &str, text: &str) -> TraceDetail {
+    TraceDetail::new().child(SelectableText::new(
+        id(format!("{key}-output")),
+        text.to_owned(),
+    ))
+}
+
 /// A flow's text in code type, its YAML coloured.
-pub(crate) fn yaml(text: &str) -> impl IntoElement + use<> {
-    YamlText(text.to_owned())
+pub(crate) fn yaml(id: ElementId, text: &str) -> impl IntoElement + use<> {
+    YamlText(id, text.to_owned())
 }
 
 #[derive(IntoElement)]
-struct YamlText(String);
+struct YamlText(ElementId, String);
 
 impl RenderOnce for YamlText {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let highlights = yaml_syntax::highlights(&self.0, &theme);
+        let highlights = yaml_syntax::highlights(&self.1, &theme);
         div()
             .w_full()
             .code()
-            .child(StyledText::new(self.0).with_highlights(highlights))
+            .child(SelectableText::new(self.0, self.1).highlights(highlights))
     }
 }
 

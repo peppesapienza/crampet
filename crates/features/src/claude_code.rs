@@ -9,8 +9,8 @@ use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Window, actions, 
 
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, ControlSize, HairlineDivider, InspectorRow, InspectorSection,
-    Page, Panel, Radius, Space, StatusBadge, StatusDot, StatusTone, TabPicker, TextStyle, Theme,
-    TypeStyled,
+    Page, Panel, Radius, SelectableText, Space, StatusBadge, StatusDot, StatusTone, TabPicker,
+    TextStyle, Theme, TypeStyled,
 };
 use crampet_engine::AgentSignIn;
 use crampet_engine::sign_in::{AgentVariable, ApiKeySource, Credential, Login, VariableSource};
@@ -184,10 +184,13 @@ impl ProjectWindow {
                     .text_style(TextStyle::Caption)
                     .text_color(theme.fail())
                     .text_right()
-                    .child(match &error.hint {
-                        Some(hint) => format!("{}. {hint}", error.message),
-                        None => error.message.clone(),
-                    }),
+                    .child(SelectableText::new(
+                        "test-failure",
+                        match &error.hint {
+                            Some(hint) => format!("{}. {hint}", error.message),
+                            None => error.message.clone(),
+                        },
+                    )),
             ),
             None => None,
         };

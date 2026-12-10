@@ -6,7 +6,8 @@ use gpui::{App, ElementId, FontWeight, SharedString, Window, div, px};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crampet_design_system::{
-    ActiveTheme, Icon, Radius, Space, StatusDot, StatusTone, Stroke, TextStyle, TypeStyled,
+    ActiveTheme, Icon, Radius, SelectableText, Space, StatusDot, StatusTone, Stroke, TextStyle,
+    TypeStyled,
 };
 
 /// What the person wrote, on the trailing side as a bubble: the feed's other voice.
@@ -41,7 +42,10 @@ impl RenderOnce for UserMessage {
                     .rounded_br(Radius::BADGE)
                     .text_style(TextStyle::Body)
                     .text_color(theme.ink())
-                    .child(self.text),
+                    .child(SelectableText::new(
+                        selection_id("user-message", &self.text),
+                        self.text,
+                    )),
             )
     }
 }
@@ -74,9 +78,18 @@ impl RenderOnce for UserNote {
                 .text_style(TextStyle::Callout)
                 .text_color(color)
                 .child(person)
-                .child(div().min_w_0().text_right().child(self.text)),
+                .child(div().min_w_0().text_right().child(SelectableText::new(
+                    selection_id("user-note", &self.text),
+                    self.text,
+                ))),
         )
     }
+}
+
+/// What keeps a bubble's selection: its words, since a feed's bubbles say different things and
+/// two that don't can share one.
+fn selection_id(kind: &str, text: &str) -> ElementId {
+    ElementId::Name(format!("{kind}-{text}").into())
 }
 
 /// The marker title's tracking, in points.

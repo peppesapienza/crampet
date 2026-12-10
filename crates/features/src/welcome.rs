@@ -13,8 +13,8 @@ use gpui::{
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, ControlSize, Panel, Radius, Space, StatusBadge, StatusDot,
-    StatusTone, TextStyle, Theme, TypeStyled,
+    ActiveTheme, Button, ButtonKind, ControlSize, Panel, Radius, SelectableText, Space,
+    StatusBadge, StatusDot, StatusTone, TextStyle, Theme, TypeStyled,
 };
 use crampet_engine::doctor::{Check, Item, Requirement, Status, Verdict};
 use crampet_primitives::CrampetError;
@@ -490,7 +490,9 @@ impl WelcomeView {
                 )
                 .child(evidence(descriptor, theme));
             detection = match model.unsupported() {
-                Some(unsupported) => detection.child(failure_label(unsupported, theme)),
+                Some(unsupported) => {
+                    detection.child(failure_label("unsupported", unsupported, theme))
+                }
                 None => detection.child(self.targets(descriptor.clone(), cx)),
             };
             if let Some(failure) = self
@@ -498,7 +500,7 @@ impl WelcomeView {
                 .as_ref()
                 .and_then(InitProjectModel::failure)
             {
-                detection = detection.child(failure_label(failure, theme));
+                detection = detection.child(failure_label("init-failure", failure, theme));
             }
             detection.into_any_element()
         } else if let Some(failure) = model.failure() {
@@ -507,7 +509,7 @@ impl WelcomeView {
                 .flex_col()
                 .items_start()
                 .gap(Space::MD)
-                .child(failure_label(failure, theme))
+                .child(failure_label("inspect-failure", failure, theme))
                 .child(
                     Button::new("init-try-again", "Try Again")
                         .kind(ButtonKind::Secondary)
@@ -765,6 +767,7 @@ fn doctor_row(check: &Check, theme: Theme) -> Div {
     } else {
         theme.ink_muted()
     };
+    let id = |part: &str| SharedString::from(format!("doctor-{}-{part}", check.item.title()));
     div()
         .flex()
         .items_start()
@@ -799,13 +802,13 @@ fn doctor_row(check: &Check, theme: Theme) -> Div {
                     div()
                         .text_style(TextStyle::Callout)
                         .text_color(summary_color)
-                        .child(check.summary.clone()),
+                        .child(SelectableText::new(id("summary"), check.summary.clone())),
                 )
                 .children(check.hint.clone().map(|hint| {
                     div()
                         .text_style(TextStyle::Callout)
                         .text_color(theme.ink())
-                        .child(hint)
+                        .child(SelectableText::new(id("hint"), hint))
                 })),
         )
 }
@@ -818,15 +821,16 @@ fn evidence(descriptor: &ProjectDescriptor, theme: Theme) -> Div {
         .p(Space::MD)
         .rounded(Radius::CONTROL)
         .bg(theme.surface())
-        .children(descriptor.evidence.iter().map(|line| {
+        .children(descriptor.evidence.iter().enumerate().map(|(index, line)| {
             div()
                 .code_style(TextStyle::Caption)
                 .text_color(theme.ink_muted())
-                .child(line.clone())
+                .child(SelectableText::new(("init-evidence", index), line.clone()))
         }))
 }
 
-fn failure_label(error: &CrampetError, theme: Theme) -> Div {
+fn failure_label(name: &str, error: &CrampetError, theme: Theme) -> Div {
+    let id = |part: &str| SharedString::from(format!("{name}-{part}"));
     div()
         .flex()
         .flex_col()
@@ -842,13 +846,13 @@ fn failure_label(error: &CrampetError, theme: Theme) -> Div {
                         .size(px(14.))
                         .color(theme.fail()),
                 )
-                .child(error.message.clone()),
+                .child(SelectableText::new(id("message"), error.message.clone())),
         )
         .children(error.hint.clone().map(|hint| {
             div()
                 .text_style(TextStyle::Callout)
                 .text_color(theme.ink_muted())
-                .child(hint)
+                .child(SelectableText::new(id("hint"), hint))
         }))
 }
 

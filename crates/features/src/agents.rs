@@ -8,7 +8,7 @@ use gpui::{AnyElement, Context, Div, Window, div, px};
 use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, HairlineDivider, InspectorRow, InspectorSection, Page, PageHeader, Panel, Radius,
-    Space, StatusBadge, StatusTone, Stroke, TextStyle, Theme, TypeStyled,
+    SelectableText, Space, StatusBadge, StatusTone, Stroke, TextStyle, Theme, TypeStyled,
 };
 use crampet_engine::AgentSignIn;
 use crampet_engine::sign_in::{ApiKeySource, Credential, Login};
@@ -402,7 +402,7 @@ pub fn inspector_sections(
                     .bg(theme.canvas())
                     .code_style(TextStyle::Caption)
                     .text_color(theme.ink_muted())
-                    .children(yaml.lines().map(|line| div().child(line.to_owned()))),
+                    .child(SelectableText::new("agents-yaml", yaml)),
             )
             .footer(
                 "Only what differs from the defaults is written. Commit it like any other change.",

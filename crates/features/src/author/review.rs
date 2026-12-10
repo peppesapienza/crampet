@@ -7,7 +7,7 @@ use gpui::{AnyElement, App, ElementId, FontWeight, Hsla, div, px};
 
 use crampet_agent_feed::{Trace, TraceDisclosure, TraceLine, TraceStatus};
 use crampet_design_system::{
-    ActiveTheme, HairlineDivider, Icon, Radius, Space, TextStyle, TypeStyled,
+    ActiveTheme, HairlineDivider, Icon, Radius, SelectableText, Space, TextStyle, TypeStyled,
 };
 use crampet_flows::{FlowDiff, Line};
 use crampet_workspace::authoring::{Change, ChangeKind, SynthesisReview};
@@ -63,7 +63,8 @@ pub(crate) fn review(key: &str, review: &SynthesisReview, is_dropped: bool, cx: 
                 .iter()
                 .map(|change| ChangeRow::of(change, cx)),
         )
-        .map(|row| row.draw(cx));
+        .enumerate()
+        .map(|(index, row)| row.draw(&format!("{key}-change-{index}"), cx));
     trace
         .child(
             div()
@@ -86,7 +87,7 @@ pub(crate) fn review(key: &str, review: &SynthesisReview, is_dropped: bool, cx: 
                     counted(changed_lines(&review.diff), "line")
                 )),
             )
-            .child(diff_view(&review.diff, cx)),
+            .child(diff_view(key, &review.diff, cx)),
         )
 }
 
@@ -185,13 +186,15 @@ impl ChangeRow {
         }
     }
 
-    fn draw(self, cx: &App) -> AnyElement {
+    fn draw(self, key: &str, cx: &App) -> AnyElement {
+        let text =
+            |part: &str, text: String| SelectableText::new(id(format!("{key}-{part}")), text);
         let theme = cx.theme();
         let mut title = div()
             .min_w_0()
             .truncate()
             .text_color(theme.ink_muted())
-            .child(self.title);
+            .child(text("title", self.title));
         if self.struck {
             title = title.line_through();
         }
@@ -215,7 +218,7 @@ impl ChangeRow {
                     .flex_none()
                     .code()
                     .text_color(theme.ink_subtle())
-                    .child(id)
+                    .child(text("id", id.clone()))
             }))
             .child(title)
             .children(self.detail.map(|detail| {
@@ -223,14 +226,14 @@ impl ChangeRow {
                     .flex_none()
                     .text_style(TextStyle::Caption)
                     .text_color(theme.ink_subtle())
-                    .child(detail)
+                    .child(text("detail", detail))
             }))
             .into_any_element()
     }
 }
 
 /// A flow's text as a unified diff: removed lines red, added green, each hunk after a rule.
-fn diff_view(diff: &FlowDiff, cx: &App) -> AnyElement {
+fn diff_view(key: &str, diff: &FlowDiff, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let mut lines: Vec<AnyElement> = Vec::new();
     for (index, hunk) in diff.hunks.iter().enumerate() {
@@ -269,11 +272,15 @@ fn diff_view(diff: &FlowDiff, cx: &App) -> AnyElement {
                             } else {
                                 theme.ink()
                             })
-                            .child(if text.is_empty() {
-                                " ".to_owned()
-                            } else {
-                                text.clone()
-                            }),
+                            .child(SelectableText::new(
+                                // The lines drawn so far: a different number for each.
+                                id(format!("{key}-line-{}", lines.len())),
+                                if text.is_empty() {
+                                    " ".to_owned()
+                                } else {
+                                    text.clone()
+                                },
+                            )),
                     )
                     .into_any_element(),
             );

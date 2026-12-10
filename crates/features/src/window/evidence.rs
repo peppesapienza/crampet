@@ -34,7 +34,7 @@ use crate::presentation::{
     step_title,
 };
 use crate::sessions::report::failure_message;
-use crampet_design_system::{Spinner, code_chip, copyable_value, sheet};
+use crampet_design_system::{SelectableText, Spinner, code_chip, copyable_value, sheet};
 
 const KINDS: [EvidenceItemKind; 5] = [
     EvidenceItemKind::Snapshot,
@@ -425,7 +425,7 @@ fn stop_panel(
             div()
                 .text_style(TextStyle::Callout)
                 .text_color(theme.fail())
-                .child(error.message.clone()),
+                .child(SelectableText::new("stop-error", error.message.clone())),
         );
     }
     if !stop.nearest.is_empty() {
@@ -715,7 +715,7 @@ fn preview(preview: Option<&Preview>, item: &EvidenceItem, theme: Theme) -> Vec<
                 .overflow_y_scroll()
                 .code_style(TextStyle::Caption)
                 .text_color(theme.ink_muted())
-                .children(lines.iter().map(|line| div().child(line.clone())))
+                .child(SelectableText::new("log-preview-text", lines.join("\n")))
                 .into_any_element(),
             div()
                 .text_style(TextStyle::Caption)
@@ -732,7 +732,7 @@ fn preview(preview: Option<&Preview>, item: &EvidenceItem, theme: Theme) -> Vec<
         Some(Preview::Failed(message)) => vec![
             div()
                 .text_color(theme.fail())
-                .child(message.clone())
+                .child(SelectableText::new("preview-failure", message.clone()))
                 .into_any_element(),
         ],
         None => vec![
@@ -924,31 +924,40 @@ pub fn comparison_view(comparison: &Comparison, name: &str, now: SystemTime, the
                     .child(caption),
             )
     };
-    let mut changes = div()
-        .flex()
-        .flex_col()
-        .gap(Space::SM)
-        .child(div().text_style(TextStyle::Headline).child("What Changed"));
+    let mut changes = div().flex().flex_col().gap(Space::SM).child(
+        div()
+            .text_style(TextStyle::Headline)
+            .child(SelectableText::new("what-changed", "What Changed")),
+    );
     if removed.is_empty() && added.is_empty() {
         changes = changes.child(
             div()
                 .text_style(TextStyle::Callout)
                 .text_color(theme.ink_subtle())
-                .child("The same elements, by role and name."),
+                .child(SelectableText::new(
+                    "no-changes",
+                    "The same elements, by role and name.",
+                )),
         );
     }
     changes = changes
-        .children(removed.iter().map(|e| {
+        .children(removed.iter().enumerate().map(|(index, e)| {
             div()
                 .code()
                 .text_color(theme.fail())
-                .child(format!("− {}", e.title))
+                .child(SelectableText::new(
+                    ("removed", index),
+                    format!("− {}", e.title),
+                ))
         }))
-        .children(added.iter().map(|e| {
+        .children(added.iter().enumerate().map(|(index, e)| {
             div()
                 .code()
                 .text_color(theme.pass())
-                .child(format!("+ {}", e.title))
+                .child(SelectableText::new(
+                    ("added", index),
+                    format!("+ {}", e.title),
+                ))
         }));
     div()
         .flex()

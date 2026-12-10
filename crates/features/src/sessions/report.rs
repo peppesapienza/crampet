@@ -3,15 +3,17 @@
 //! running one until another is clicked. With its evidence, an Evidence tab beside the run lists
 //! the files it wrote.
 
+use std::ops::Range;
 use std::time::SystemTime;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, px};
+use gpui::{AnyElement, Context, Div, FontWeight, HighlightStyle, SharedString, div, px};
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, HairlineDivider, KeyHint, Page, Panel, Shortcut, Space,
-    StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextStyle, Theme, TypeStyled, wash,
+    ActiveTheme, Button, ButtonKind, HairlineDivider, KeyHint, Page, Panel, SelectableText,
+    Shortcut, Space, StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextStyle, Theme,
+    TypeStyled, wash,
 };
 use crampet_engine::progress::LogLine;
 use crampet_engine::progress::{ProgressFlow, ProgressStep};
@@ -170,7 +172,7 @@ impl RunReport<'_> {
                             .whitespace_nowrap()
                             .overflow_hidden()
                             .text_ellipsis()
-                            .child(caption)
+                            .child(SelectableText::new("run-caption", caption))
                     })),
             )
             .child(div().flex_1().min_w(Space::MD))
@@ -466,14 +468,14 @@ fn steps_panel(flow: &ProgressFlow, state: &RunViewState, theme: Theme) -> Panel
                     .bg(wash(theme.fail()))
                     .text_style(TextStyle::Callout)
                     .text_color(theme.fail())
-                    .child(error.message.clone()),
+                    .child(SelectableText::new("flow-error", error.message.clone())),
             )
             .child(HairlineDivider);
     }
     // A step's path repeats in a called flow, so rows are told apart by position.
     panel.children(flow.steps.iter().enumerate().flat_map(|(index, step)| {
         let divider = (index > 0).then(|| HairlineDivider.into_any_element());
-        let line = step_line(step, state, step.flow_id != flow.id, theme).into_any_element();
+        let line = step_line(index, step, state, step.flow_id != flow.id, theme).into_any_element();
         divider.into_iter().chain(Some(line))
     }))
 }
@@ -483,7 +485,13 @@ fn steps_panel(flow: &ProgressFlow, state: &RunViewState, theme: Theme) -> Panel
     clippy::too_many_lines,
     reason = "one screen's layout, as its SwiftUI body"
 )]
-fn step_line(step: &ProgressStep, state: &RunViewState, is_called: bool, theme: Theme) -> Div {
+fn step_line(
+    index: usize,
+    step: &ProgressStep,
+    state: &RunViewState,
+    is_called: bool,
+    theme: Theme,
+) -> Div {
     let definition = state.definition(step);
     let background = match step.result.as_ref().map(|r| r.status) {
         None if !step.is_stopped => Some(wash(theme.running())),
@@ -580,7 +588,10 @@ fn step_line(step: &ProgressStep, state: &RunViewState, is_called: bool, theme: 
                             div()
                                 .text_style(TextStyle::Callout)
                                 .text_color(theme.fail())
-                                .child(error.message.clone())
+                                .child(SelectableText::new(
+                                    ("step-error", index),
+                                    error.message.clone(),
+                                ))
                         }),
                 ),
         )
@@ -590,50 +601,59 @@ fn step_line(step: &ProgressStep, state: &RunViewState, is_called: bool, theme: 
 
 /// The files the session wrote as evidence (D30): its own, then the shown flow's.
 fn evidence_panel(paths: &[&String], theme: Theme) -> Panel {
+    // One text, so a selection can span lines.
+    let text: Vec<&str> = paths.iter().map(|path| path.as_str()).collect();
     Panel::titled("Evidence")
         .trailing(count(paths.len(), "file", "files"))
         .child(
             div()
-                .flex()
-                .flex_col()
-                .gap(Space::XXS)
                 .px(Space::LG)
                 .py(Space::SM)
                 .code_style(TextStyle::Caption)
+                .line_height(TextStyle::Caption.line_height() + Space::XXS)
                 .text_color(theme.ink_muted())
-                .children(paths.iter().map(|path| div().child((*path).clone()))),
+                .child(SelectableText::new("evidence-paths", text.join("\n"))),
         )
 }
 
 /// The session's log as a console: each line's level in its colour, then its message.
 fn log_panel(lines: &[LogLine], theme: Theme) -> Panel {
+    let (text, levels) = log_text(lines, theme);
     Panel::titled("›_ Log")
         .trailing(count(lines.len(), "line", "lines"))
         .child(
             div()
-                .flex()
-                .flex_col()
-                .gap(Space::XXS)
+                .w_full()
                 .px(Space::LG)
                 .py(Space::SM)
                 .bg(theme.canvas())
                 .code_style(TextStyle::Caption)
+                .line_height(TextStyle::Caption.line_height() + Space::XXS)
                 .text_color(theme.ink_subtle())
-                .children(lines.iter().map(|line| {
-                    let color = crate::presentation::log_tone(line.level)
-                        .map_or_else(|| theme.ink_subtle(), |tone| tone.color(&theme));
-                    div()
-                        .flex()
-                        .gap(Space::SM)
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_color(color)
-                                .child(line.level.as_str()),
-                        )
-                        .child(div().min_w_0().child(line.message.clone()))
-                })),
+                .child(SelectableText::new("log", text).highlights(levels)),
         )
+}
+
+/// The log as one text, so a selection can span lines, and where each level is in it.
+fn log_text(lines: &[LogLine], theme: Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>) {
+    let mut text = String::new();
+    let mut levels = Vec::with_capacity(lines.len());
+    for line in lines {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        let level = line.level.as_str();
+        let color = crate::presentation::log_tone(line.level)
+            .map_or_else(|| theme.ink_subtle(), |tone| tone.color(&theme));
+        levels.push((
+            text.len()..text.len() + level.len(),
+            HighlightStyle::color(color),
+        ));
+        text.push_str(level);
+        text.push_str("  ");
+        text.push_str(&line.message);
+    }
+    (text, levels)
 }
 
 /// A failure in a panel: a red dot, what failed, and why.
@@ -661,7 +681,40 @@ pub fn failure_message(title: &str, text: &str, theme: Theme) -> Div {
                     div()
                         .text_style(TextStyle::Callout)
                         .text_color(theme.ink_muted())
-                        .child(text.to_owned()),
+                        .child(SelectableText::new(
+                            SharedString::from(format!("failure-text-{title}")),
+                            text.to_owned(),
+                        )),
                 ),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crampet_design_system::Appearance;
+    use crampet_engine::session_event::LogLevel;
+
+    #[test]
+    fn the_log_is_one_text_with_each_level_marked() {
+        let line = |level, message: &str| LogLine {
+            at: SystemTime::UNIX_EPOCH,
+            level,
+            message: message.to_owned(),
+        };
+        let (text, levels) = log_text(
+            &[
+                line(LogLevel::Info, "Booting"),
+                line(LogLevel::Error, "No simulator"),
+            ],
+            Theme::new(Appearance::Light),
+        );
+
+        assert_eq!(text, "info  Booting\nerror  No simulator");
+        let marked: Vec<&str> = levels
+            .iter()
+            .map(|(range, _)| &text[range.clone()])
+            .collect();
+        assert_eq!(marked, ["info", "error"]);
+    }
 }

@@ -10,7 +10,8 @@ use gpui::{AnyElement, App, FontWeight, WeakEntity, Window, div, px};
 
 use crampet_agent_feed::ReviewCard;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, Icon, Space, StatusDot, StatusTone, TextStyle, TypeStyled,
+    ActiveTheme, Button, ButtonKind, Icon, SelectableText, Space, StatusDot, StatusTone, TextStyle,
+    TypeStyled,
 };
 use crampet_engine::AuthoringReply;
 use crampet_engine::session_event::{AuthoringState, PlanRecord};
@@ -222,7 +223,10 @@ pub(crate) fn draw(
             let flow = saved.flow_id.clone();
             ReviewCard::new("Saved", Icon::CircleCheck)
                 .tone(StatusTone::Pass)
-                .child(div().code().child(format!(".crampet/flows/{}", saved.path)))
+                .child(div().code().child(SelectableText::new(
+                    "saved-path",
+                    format!(".crampet/flows/{}", saved.path),
+                )))
                 .action(
                     Button::new("show-in-flows", "Show in Flows")
                         .kind(ButtonKind::Secondary)
@@ -247,7 +251,7 @@ pub(crate) fn draw(
             );
             ReviewCard::new("The session failed", Icon::OctagonX)
                 .tone(StatusTone::Fail)
-                .child(div().child(message))
+                .child(div().child(SelectableText::new("session-failure", message)))
                 .children(
                     error
                         .as_ref()
@@ -394,7 +398,7 @@ fn question_card(
 ) -> AnyElement {
     if question.confirms.is_empty() {
         return ReviewCard::new("The Operator asks", Icon::MessageCircleQuestion)
-            .child(div().child(question.text.clone()))
+            .child(SelectableText::new("question", question.text.clone()))
             .into_any_element();
     }
     let warning = format!(
@@ -402,7 +406,7 @@ fn question_card(
         quoted(&question.confirms)
     );
     ReviewCard::new("The Operator needs your OK", Icon::ShieldCheck)
-        .child(div().child(question.text.clone()))
+        .child(SelectableText::new("question", question.text.clone()))
         .child(Warning(warning))
         // No keyboard shortcut: allowing a dangerous action takes a deliberate click.
         .action(
