@@ -11,6 +11,7 @@ publish.workspace = true
 # a window.
 [dependencies]
 async-trait.workspace = true
+caseless.workspace = true
 crampet-device.workspace = true
 crampet-engine.workspace = true
 crampet-execution.workspace = true

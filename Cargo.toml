@@ -16,6 +16,8 @@ publish = false
 # Keep this table sorted. Crates inside the workspace are listed here by path too.
 async-trait = "0.1.92"
 axum = { version = "0.8.9", default-features = false }
+# Full Unicode case folding (`ß` is `ss`) for the flow search, as `localizedStandardContains` (D79).
+caseless = "0.2.2"
 crampet-agents = { path = "crates/agents" }
 crampet-agent-feed = { path = "crates/agent-feed" }
 crampet-agent-tools = { path = "crates/agent-tools" }

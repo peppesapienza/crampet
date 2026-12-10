@@ -224,6 +224,26 @@ async fn search_ignores_accents() {
     assert_eq!(visible(&model), [] as [&str; 0]);
 }
 
+/// D79: case folding in full, so one letter can match two, either way round.
+#[tokio::test]
+async fn search_folds_case_in_full() {
+    let catalog = FakeCatalog::new();
+    catalog.replace(SIGN_IN.replace("name: Sign in", "name: Straße ﬁle"));
+    let mut model = loaded(catalog).await;
+    for search in ["strasse", "STRASSE", "straße", "STRAẞE", "file", "ﬁle"] {
+        model.search_text = search.to_owned();
+        assert_eq!(visible(&model), ["auth.sign-in"], "{search}");
+    }
+
+    let catalog = FakeCatalog::new();
+    catalog.replace(SIGN_IN.replace("name: Sign in", "name: Strasse file"));
+    let mut model = loaded(catalog).await;
+    for search in ["straße", "ﬁle"] {
+        model.search_text = search.to_owned();
+        assert_eq!(visible(&model), ["auth.sign-in"], "{search}");
+    }
+}
+
 #[tokio::test]
 async fn rows_carry_the_last_result() {
     let catalog = FakeCatalog::new();

@@ -56,9 +56,10 @@ impl FlowRow {
     }
 }
 
-/// `text` as search compares it: lower-cased and decomposed, its combining marks dropped.
+/// `text` as search compares it: case-folded in full (`ß` is `ss`, the `ﬁ` ligature `fi`) and
+/// decomposed, its combining marks dropped.
 fn folded(text: &str) -> String {
-    text.to_lowercase()
+    caseless::default_case_fold_str(text)
         .nfd()
         .filter(|character| !is_combining_mark(*character))
         .collect()
