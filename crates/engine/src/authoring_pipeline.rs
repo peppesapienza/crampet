@@ -790,3 +790,7 @@ impl Engine {
         self.drop_session(session, ended);
     }
 }
+
+#[cfg(test)]
+#[path = "authoring_pipeline_tests.rs"]
+mod tests;

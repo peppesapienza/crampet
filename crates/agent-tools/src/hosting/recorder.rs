@@ -88,8 +88,10 @@ impl TraceRecorder {
         state.1 = leaving.map(|screen| ScreenLeft { entry, screen });
     }
 
-    /// Redacts nothing itself: the entries `DeviceTools` builds are redacted already.
-    pub(crate) fn record(&self, entry: Entry) {
+    /// Redacts nothing itself: the entries `DeviceTools` builds are redacted already. Public only
+    /// for Engine's `TraceLog` tests, which Swift's `@testable` import reached it from.
+    #[doc(hidden)]
+    pub fn record(&self, entry: Entry) {
         self.lock().0.append(entry);
     }
 
