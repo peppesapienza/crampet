@@ -9,7 +9,7 @@ use crampet_device::{DeviceId, DeviceLocale};
 use crampet_engine::sign_in::{ApiKeySource, Credential, Login, VariableSource};
 use crampet_engine::{
     AgentSignIn, AuthoringReply, AuthoringRequest, DeviceRequest, DeviceToolResult,
-    DeviceWorkbench, Engine,
+    DeviceWorkbench, Engine, KeyStoreName,
 };
 use crampet_primitives::{CrampetError, FlowId, Keyword, SessionId};
 use crampet_projects::config::AgentRole;
@@ -203,7 +203,7 @@ impl AuthCommand {
                     };
                     engine.set_agent_variable(&name, &value, secret)?;
                     if secret || crampet_engine::sign_in::AgentVariable::is_always_secret(&name) {
-                        println!("Set {name} (in the Keychain)");
+                        println!("Set {name} (in {})", KeyStoreName::CURRENT.name);
                     } else {
                         println!("Set {name}");
                     }
@@ -282,14 +282,15 @@ fn rows(state: &AgentSignIn) -> [(&'static str, String); 3] {
     } else {
         format!("{} variables, none that sign in", state.variables.len())
     };
-    let key = if state.has_stored_key {
-        "saved in the Keychain"
+    let saved = if state.has_stored_key {
+        "saved"
     } else {
-        "none in the Keychain"
+        "none"
     };
+    let key = format!("{saved} in {}", KeyStoreName::CURRENT.name);
     [
         ("Environment variables", environment),
-        ("API key", key.to_owned()),
+        ("API key", key),
         ("Claude account", login_title(&state.login)),
     ]
 }
@@ -308,7 +309,9 @@ fn credential_title(credential: &Credential) -> String {
         Credential::ApiKey(ApiKeySource::Environment) => {
             "ANTHROPIC_API_KEY from the environment".to_owned()
         }
-        Credential::ApiKey(ApiKeySource::Keychain) => "the API key in the Keychain".to_owned(),
+        Credential::ApiKey(ApiKeySource::Keychain) => {
+            format!("the API key in {}", KeyStoreName::CURRENT.name)
+        }
         Credential::ClaudeLogin => "the Claude account".to_owned(),
         Credential::Missing => {
             "nothing: set a variable, save a key or run `crampet auth login`".to_owned()

@@ -6,6 +6,37 @@
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 
+/// What this OS calls the credential store, as a message names it (D82).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyStoreName {
+    /// As in "saved in …".
+    pub name: &'static str,
+    /// As in "unlock …", when it can't be read.
+    pub locked: &'static str,
+}
+
+impl KeyStoreName {
+    pub const MACOS: Self = Self {
+        name: "the Keychain",
+        locked: "the login Keychain",
+    };
+    pub const LINUX: Self = Self {
+        name: "the keyring",
+        locked: "the keyring",
+    };
+    pub const WINDOWS: Self = Self {
+        name: "Credential Manager",
+        locked: "Credential Manager",
+    };
+    pub const CURRENT: Self = if cfg!(target_os = "macos") {
+        Self::MACOS
+    } else if cfg!(target_os = "windows") {
+        Self::WINDOWS
+    } else {
+        Self::LINUX
+    };
+}
+
 /// Where the app keeps the Anthropic API key agents authenticate with when the agent variables
 /// have no `ANTHROPIC_API_KEY` (ADR-0012). Faked in tests.
 pub trait ApiKeyStore: Send + Sync {
@@ -43,7 +74,10 @@ impl KeychainApiKeyStore {
                 service: service.into(),
                 what: "the API key",
                 variable: Some("ANTHROPIC_API_KEY"),
-                hint: "Unlock the login Keychain, or set ANTHROPIC_API_KEY instead",
+                hint: format!(
+                    "Unlock {}, or set ANTHROPIC_API_KEY instead",
+                    KeyStoreName::CURRENT.locked
+                ),
             },
         }
     }
@@ -85,7 +119,7 @@ impl KeychainAgentSecretStore {
                 service: service.into(),
                 what: "an agent variable",
                 variable: None,
-                hint: "Unlock the login Keychain, then try again",
+                hint: format!("Unlock {}, then try again", KeyStoreName::CURRENT.locked),
             },
         }
     }
@@ -119,7 +153,7 @@ struct KeychainPasswords {
     what: &'static str,
     /// The env var that does without the store; `None` when it's the account's own name.
     variable: Option<&'static str>,
-    hint: &'static str,
+    hint: String,
 }
 
 impl KeychainPasswords {
@@ -165,11 +199,15 @@ impl KeychainPasswords {
                  Secret Service to keep it"
             )
         } else {
-            self.hint.to_owned()
+            self.hint.clone()
         };
         CrampetError::new(
             Code::StorageFailed,
-            format!("Can't {action} {} in the Keychain: {error}", self.what),
+            format!(
+                "Can't {action} {} in {}: {error}",
+                self.what,
+                KeyStoreName::CURRENT.name
+            ),
         )
         .with_hint(hint)
     }
@@ -183,4 +221,23 @@ fn off_runtime<T: Send>(call: impl FnOnce() -> T + Send) -> T {
     }
     std::thread::scope(|scope| scope.spawn(call).join())
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_os_names_its_own_credential_store() {
+        let named = |store: KeyStoreName| (store.name, store.locked);
+        assert_eq!(
+            named(KeyStoreName::MACOS),
+            ("the Keychain", "the login Keychain")
+        );
+        assert_eq!(named(KeyStoreName::LINUX), ("the keyring", "the keyring"));
+        assert_eq!(
+            named(KeyStoreName::WINDOWS),
+            ("Credential Manager", "Credential Manager")
+        );
+    }
 }

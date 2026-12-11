@@ -615,7 +615,7 @@ fn controls(window: &mut Window, cx: &mut App) -> AnyElement {
                 "row-menu",
                 Panel::new().child("screen-03.png"),
                 vec![
-                    MenuItem::action("Quick Look", Icon::Eye, |_, _, _| {}),
+                    MenuItem::action(PlatformText::CURRENT.preview, Icon::Eye, |_, _, _| {}),
                     MenuItem::action("Open", Icon::SquareArrowOutUpRight, |_, _, _| {}),
                     MenuItem::action(
                         PlatformText::CURRENT.show_in_file_manager,

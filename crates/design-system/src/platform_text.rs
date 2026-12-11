@@ -14,6 +14,12 @@ pub struct PlatformText {
     pub reveal_in_file_manager: &'static str,
     /// The same for a file, or in a menu.
     pub show_in_file_manager: &'static str,
+    /// The credential store, as in "saved in …".
+    pub key_store: &'static str,
+    /// The same as a label of its own.
+    pub key_store_name: &'static str,
+    /// The command that previews a file: Quick Look, or where there's none, the default app (D81).
+    pub preview: &'static str,
     keys: KeyStyle,
 }
 
@@ -32,6 +38,9 @@ impl PlatformText {
         file_manager: "Finder",
         reveal_in_file_manager: "Reveal in Finder",
         show_in_file_manager: "Show in Finder",
+        key_store: "the Keychain",
+        key_store_name: "Keychain",
+        preview: "Quick Look",
         keys: KeyStyle::Symbols,
     };
 
@@ -41,6 +50,9 @@ impl PlatformText {
         file_manager: "Files",
         reveal_in_file_manager: "Show in Files",
         show_in_file_manager: "Show in Files",
+        key_store: "the keyring",
+        key_store_name: "keyring",
+        preview: "Open",
         keys: KeyStyle::Names,
     };
 
@@ -48,6 +60,8 @@ impl PlatformText {
         file_manager: "File Explorer",
         reveal_in_file_manager: "Show in File Explorer",
         show_in_file_manager: "Show in File Explorer",
+        key_store: "Credential Manager",
+        key_store_name: "Credential Manager",
         ..Self::LINUX
     };
 
@@ -59,6 +73,11 @@ impl PlatformText {
     } else {
         Self::LINUX
     };
+
+    /// Whether a file has a preview of its own, apart from opening it.
+    pub fn has_quick_look(self) -> bool {
+        self.keys == KeyStyle::Symbols
+    }
 
     /// A shortcut as this OS writes it. Off macOS the app binds Ctrl where it binds ⌘ there.
     pub fn shortcut(self, shortcut: Shortcut) -> String {
@@ -175,6 +194,11 @@ mod tests {
         .map(|shortcut| table.shortcut(shortcut))
     }
 
+    fn store_and_preview(table: PlatformText) -> ([&'static str; 3], bool) {
+        let words = [table.key_store, table.key_store_name, table.preview];
+        (words, table.has_quick_look())
+    }
+
     fn words(table: PlatformText) -> [&'static str; 5] {
         [
             table.this_computer,
@@ -199,6 +223,10 @@ mod tests {
             ]
         );
         assert_eq!(hints(table), ["⌘K", "⌘.", "⌘,", "⌘↩", "⌥⌘I", "⎋", "←"]);
+        assert_eq!(
+            store_and_preview(table),
+            (["the Keychain", "Keychain", "Quick Look"], true)
+        );
         // Modifiers in the order macOS menus draw them.
         let all = Shortcut::new(Key::Character('r'), ALL);
         assert_eq!(table.shortcut(all), "⌃⌥⇧⌘R");
@@ -231,6 +259,10 @@ mod tests {
         );
         let all = Shortcut::new(Key::Character('r'), ALL);
         assert_eq!(table.shortcut(all), "Ctrl+Alt+Shift+R");
+        assert_eq!(
+            store_and_preview(table),
+            (["the keyring", "keyring", "Open"], false)
+        );
     }
 
     #[test]
@@ -247,5 +279,9 @@ mod tests {
             ]
         );
         assert_eq!(hints(table), hints(PlatformText::LINUX));
+        assert_eq!(
+            store_and_preview(table),
+            (["Credential Manager", "Credential Manager", "Open"], false)
+        );
     }
 }

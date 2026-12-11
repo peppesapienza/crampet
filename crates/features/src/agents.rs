@@ -7,8 +7,9 @@ use gpui::{AnyElement, Context, Div, Window, div, px};
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, HairlineDivider, InspectorRow, InspectorSection, Page, PageHeader, Panel, Radius,
-    SelectableText, Space, StatusBadge, StatusTone, Stroke, TextStyle, Theme, TypeStyled,
+    ActiveTheme, HairlineDivider, InspectorRow, InspectorSection, Page, PageHeader, Panel,
+    PlatformText, Radius, SelectableText, Space, StatusBadge, StatusTone, Stroke, TextStyle, Theme,
+    TypeStyled,
 };
 use crampet_engine::AgentSignIn;
 use crampet_engine::sign_in::{ApiKeySource, Credential, Login};
@@ -106,7 +107,9 @@ pub fn program_detail(state: Option<&AgentSignIn>) -> String {
         Credential::ApiKey(ApiKeySource::Environment) => {
             "ANTHROPIC_API_KEY from the environment".to_owned()
         }
-        Credential::ApiKey(ApiKeySource::Keychain) => "API key in the Keychain".to_owned(),
+        Credential::ApiKey(ApiKeySource::Keychain) => {
+            format!("API key in {}", PlatformText::CURRENT.key_store)
+        }
         Credential::CloudProvider(name) => name,
         Credential::Missing => "Installed. Sign in to use it.".to_owned(),
     }

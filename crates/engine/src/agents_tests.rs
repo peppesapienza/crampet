@@ -710,13 +710,11 @@ async fn listing_reads_no_secret_and_a_locked_one_stays_listed() {
 
     let error = engine.claude_setup().configuration().await.unwrap_err();
     assert_eq!(error.code, Code::StorageFailed);
-    assert!(
-        error
-            .message
-            .starts_with("Can't read GATEWAY_TOKEN from the Keychain"),
-        "{}",
-        error.message
+    let start = format!(
+        "Can't read GATEWAY_TOKEN from {}",
+        crate::KeyStoreName::CURRENT.name
     );
+    assert!(error.message.starts_with(&start), "{}", error.message);
 }
 
 #[tokio::test]

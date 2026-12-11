@@ -308,7 +308,7 @@ impl ProjectWindow {
                 .flex()
                 .gap(Space::SM)
                 .child(
-                    Button::new("quick-look", "Quick Look")
+                    Button::new("quick-look", PlatformText::CURRENT.preview)
                         .kind(ButtonKind::Secondary)
                         .icon(Icon::Eye)
                         .on_click(cx.listener(|window, _, _, cx| {
@@ -394,7 +394,11 @@ fn stop_panel(
             .id(("stop-screenshot", index))
             .flex_none()
             .cursor_pointer()
-            .tooltip(Tooltip::text(format!("Quick Look {}", shot.name())))
+            .tooltip(Tooltip::text(format!(
+                "{} {}",
+                PlatformText::CURRENT.preview,
+                shot.name()
+            )))
             .on_click(cx.listener(move |window, _, _, cx| {
                 if let Some(evidence) = window.model.evidence_mut() {
                     evidence.reveal(&item);
@@ -597,8 +601,11 @@ fn file_menu(item: &EvidenceItem, cx: &mut Context<ProjectWindow>) -> Vec<MenuIt
     });
     let (opened, revealed) = (item.file.clone(), item.file.clone());
     let copied = item.file.display().to_string();
-    vec![
-        MenuItem::action("Quick Look", Icon::Eye, look),
+    // Without Quick Look, previewing a file is opening it: one item for both.
+    let quick_look = PlatformText::CURRENT
+        .has_quick_look()
+        .then(|| MenuItem::action(PlatformText::CURRENT.preview, Icon::Eye, look));
+    let rest = [
         MenuItem::action("Open", Icon::SquareArrowOutUpRight, move |_, _, cx| {
             cx.open_with_system(&opened);
         }),
@@ -612,7 +619,8 @@ fn file_menu(item: &EvidenceItem, cx: &mut Context<ProjectWindow>) -> Vec<MenuIt
         MenuItem::action("Copy Path", Icon::Copy, move |_, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
         }),
-    ]
+    ];
+    quick_look.into_iter().chain(rest).collect()
 }
 
 /// A file: its kind, step and intent, its name and size.
@@ -780,7 +788,10 @@ fn preview(preview: Option<&Preview>, item: &EvidenceItem, theme: Theme) -> Vec<
         Some(Preview::File) => vec![
             div()
                 .text_color(theme.ink_subtle())
-                .child("Quick Look shows this file.")
+                .child(format!(
+                    "{} shows this file.",
+                    PlatformText::CURRENT.preview
+                ))
                 .into_any_element(),
         ],
         Some(Preview::Failed(message)) => vec![

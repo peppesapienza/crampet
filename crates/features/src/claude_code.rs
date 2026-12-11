@@ -96,7 +96,9 @@ fn method(credential: &Credential) -> String {
     match credential {
         Credential::ClaudeLogin => "Claude account".to_owned(),
         Credential::ApiKey(ApiKeySource::Environment) => "API key (environment)".to_owned(),
-        Credential::ApiKey(ApiKeySource::Keychain) => "API key (Keychain)".to_owned(),
+        Credential::ApiKey(ApiKeySource::Keychain) => {
+            format!("API key ({})", PlatformText::CURRENT.key_store_name)
+        }
         Credential::CloudProvider(name) => name.clone(),
         Credential::Missing => "Not signed in".to_owned(),
     }
@@ -267,19 +269,22 @@ impl ProjectWindow {
         let state = model.state();
         let rank = state.and_then(|s| credential_rank(&s.credential()));
         let has_key = state.is_some_and(|s| s.has_stored_key);
-        let key_detail: AnyElement = match state.and_then(|s| s.keychain_problem.as_ref()) {
-            Some(problem) => div()
-                .text_color(theme.fail())
-                .child(problem.message.clone())
-                .into_any_element(),
-            None => div()
-                .child(if has_key {
-                    "Saved in the Keychain"
-                } else {
-                    "Pay per token, saved in the Keychain"
-                })
-                .into_any_element(),
+        let saved = if has_key {
+            "Saved"
+        } else {
+            "Pay per token, saved"
         };
+        let key_detail: AnyElement =
+            if let Some(problem) = state.and_then(|s| s.keychain_problem.as_ref()) {
+                div()
+                    .text_color(theme.fail())
+                    .child(problem.message.clone())
+                    .into_any_element()
+            } else {
+                div()
+                    .child(format!("{saved} in {}", PlatformText::CURRENT.key_store))
+                    .into_any_element()
+            };
         let key_actions: Vec<AnyElement> = if has_key {
             vec![
                 Button::new("remove-key", "Remove")
@@ -661,7 +666,10 @@ impl ProjectWindow {
                                     ))
                                 })
                                 .child(checkbox(is_secret, theme))
-                                .child("Secret: keep it in the Keychain"),
+                                .child(format!(
+                                    "Secret: keep it in {}",
+                                    PlatformText::CURRENT.key_store
+                                )),
                         )
                         .child(div().flex_1().min_w(Space::MD))
                         .child(
@@ -698,9 +706,12 @@ impl ProjectWindow {
         );
         sections.push(
             footnote(
-                "Your login shell's variables are read-only here: add the same name to override \
-                 one. A secret's value stays in the Keychain and never shows. From the CLI, a \
-                 variable set for one command wins over all of these.",
+                format!(
+                    "Your login shell's variables are read-only here: add the same name to \
+                     override one. A secret's value stays in {} and never shows. From the CLI, a \
+                     variable set for one command wins over all of these.",
+                    PlatformText::CURRENT.key_store
+                ),
                 theme,
             )
             .into_any_element(),

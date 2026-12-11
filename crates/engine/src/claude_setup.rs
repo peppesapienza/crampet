@@ -9,7 +9,7 @@ use std::sync::Arc;
 use crampet_agents::claude_code::{
     Authentication, ClaudeCodeCli, Configuration, is_agent_variable, is_secret_agent_variable,
 };
-use crampet_agents::{AgentSecretStore, ApiKeyStore, LoginShellReading};
+use crampet_agents::{AgentSecretStore, ApiKeyStore, KeyStoreName, LoginShellReading};
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use crampet_processes::ProcessRunner;
@@ -136,16 +136,20 @@ impl ClaudeSetup {
         let value = self.secrets.value(name).map_err(|error| {
             CrampetError::new(
                 Code::StorageFailed,
-                format!("Can't read {name} from the Keychain: {error}"),
+                format!(
+                    "Can't read {name} from {}: {error}",
+                    KeyStoreName::CURRENT.name
+                ),
             )
             .with_hint(format!(
-                "Unlock the Keychain and allow Crampet, or set {name} again"
+                "Unlock {} and allow Crampet, or set {name} again",
+                KeyStoreName::CURRENT.name
             ))
         })?;
         value.ok_or_else(|| {
             CrampetError::new(
                 Code::StorageFailed,
-                format!("{name} is missing from the Keychain"),
+                format!("{name} is missing from {}", KeyStoreName::CURRENT.name),
             )
             .with_hint(format!("Set {name} again, or remove it"))
         })

@@ -51,6 +51,7 @@ use crampet_projects::{Project, ProjectRepository};
 pub use adapters::{Adapters, PlatformAdapters, ios_needs_a_mac};
 pub use authoring_request::{AuthoringHandle, AuthoringReply, AuthoringRequest};
 pub use configuration::EngineConfiguration;
+pub use crampet_agents::KeyStoreName;
 pub use device_workbench::{DeviceRequest, DeviceToolResult, DeviceWorkbench, WorkbenchTool};
 pub use doctor::{DoctorReport, DoctorRun};
 pub use environments::{ValueSummary, value_summary};
