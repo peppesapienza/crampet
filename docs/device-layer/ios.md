@@ -39,12 +39,13 @@ first whose supported device types include the model wins. The simulator is name
 `drivers/ios/CrampetDriver.xcodeproj` contains:
 - `CrampetDriverHost`: an empty iOS app that XCTest UI tests need as a host.
 - `CrampetDriverUITests`: one long-running test method, `testServe()`. It starts an HTTP/1.1 server
-  (`CrampetHTTP`, SwiftNIO; [ADR-0011](../adr/0011-shared-processes-and-http-modules.md)) on `127.0.0.1:<port>` and serves until told to stop. Only the XCTest-bound
-  parts live in the bundle; the server and router come from the `Driver` module's `Server/` folder and are
+  (SwiftNIO; [ADR-0011](../adr/0011-shared-processes-and-http-modules.md)) on `127.0.0.1:<port>` and serves until told to stop. Only the XCTest-bound
+  parts live in the bundle; the server and router come from the `CrampetDriverCore` package and are
   unit-tested on macOS without a simulator. Simulators share the host
   network stack, so the host connects to localhost directly.
-- It depends on the `Driver` module (`CrampetDriver`, from `packages/core`) for request/response types and the server. This is the one
-  benefit of all-Swift that removes a whole class of contract bugs: host and driver share `Codable` types.
+- `drivers/ios/CrampetDriverCore` holds the `/v1` types, the router and the HTTP server, and depends on SwiftNIO
+  only. The hosts have their own types: `contracts/driver/` keeps the two ends in step. Until the cutover the Swift
+  host's are `packages/core`'s `Driver` module.
 
 ### Build & launch
 In `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`):
@@ -54,9 +55,9 @@ In `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`):
    cache under `~/Library/Application Support/Crampet/driver/` (D55). An install ships the products already built
    (`DriverProducts`) and uses them as they are, with no build (D55 as amended 2026-10-19, #138).
    - Cache entry: `<crampet-version>/<xcode-build>/<hash>/`, where the version is `Crampet.version` (Primitives, the
-     CLI's `--version` too) and the hash is SHA-256 over everything the build reads from the repo: `drivers/ios` (with
-     the project's `Package.resolved`), the modules it compiles (`packages/core/Sources/Driver`,
-     `packages/core/Sources/HTTP`, `packages/core/Sources/Primitives`) and `packages/core/Package.swift`, ignoring `xcuserdata` and Markdown (16 hex digits). The app and the
+     CLI's `--version` too) and the hash is SHA-256 over everything the build reads from the repo: the project (with
+     its `Package.resolved`), `CrampetDriverHost`, `CrampetDriverUITests` and `CrampetDriverCore`'s sources and
+     manifest, all under `drivers/ios`, ignoring `xcuserdata` and Markdown (16 hex digits). The app and the
      CLI of one version share a build, two versions never do, and in a checkout, where the version stays put, the
      hash catches a driver change. A new Xcode or any change to those means one rebuild; everything else is a cache
      hit (~0.1 s). Skew that slips through anyway is caught by the protocol version check at connect (step 3).
@@ -68,8 +69,8 @@ In `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`):
      place atomically. Package clones are shared by a version's keys in `<crampet-version>/SourcePackages/`, never
      across versions, which may pin other dependency versions and build at the same time.
    - Cold build: 18–23 s measured (2026-09-30, Xcode 27.0), about 20 s warm and about 110 s cold with the package
-     clone (2026-10-19). The first build also clones the core package's dependencies (~550 MB, all of them, though
-     the driver only needs `Driver`). That is the dev path: installs ship the built products, so users never wait
+     clone (2026-10-19). The first build also clones the package's dependencies (SwiftNIO and what it pins).
+     That is the dev path: installs ship the built products, so users never wait
      for it (O1, closed by D55). `crampet doctor` builds it the same way.
 2. Per device session, `DriverProcess` picks a free loopback port and a random token and runs
    `xcodebuild test-without-building -xctestrun <file> -destination id=<udid>
@@ -100,8 +101,8 @@ finds a folder, and the first candidate that has what it needs wins:
 3. The checkout `crampet` was compiled in (`#filePath`), which is what `scripts/crampet` (`swift run` in `apps/cli`) uses.
 4. Otherwise `BUILD_FAILED`, listing where it looked, with a hint to set `CRAMPET_DRIVER_SOURCES`.
 
-A sources folder counts only if it has `packages/core/Package.swift`, `drivers/ios/CrampetDriver.xcodeproj` and the
-`packages/core/Sources/Driver`, `Sources/HTTP` and `Sources/Primitives` folders (the requirements are [below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
+A sources folder counts only if it has what the build reads (the requirements are
+[below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
 with the Engine's environment (D44) and build into the same cache (`<store>/driver`). `crampet doctor` shows the
 folder, whether it holds sources or the built driver, and why it was picked ("Driver location"). The
 executable, the environment and the checkout are parameters, so the unit tests lay out each install in a temporary
@@ -154,11 +155,10 @@ that goes back to the owner. If they carry, the install candidates stop acceptin
 #### A `CRAMPET_DRIVER_SOURCES` folder
 For driver development and CI, where the driver is built on first use into the cache. Only for those: users of the
 CLI and the app never build the driver (D55).
-- It is shaped like the repo, since `CrampetDriver.xcodeproj` references the package at `../../packages/core`:
-  `drivers/ios/` (without `xcuserdata`) and a `packages/core/Package.swift` that declares the `CrampetDriver` and
-  `CrampetHTTP` products. Those need `packages/core/Sources/Driver`, `Sources/HTTP` and `Sources/Primitives`. SwiftPM wants every target a
-  manifest declares to have its folder, so the folder has either the repo's manifest with all the folders it names
-  or a trimmed manifest declaring only those three. A checkout is the usual case.
+- It is shaped like the repo: `drivers/ios/` (without `xcuserdata`), with `CrampetDriver.xcodeproj`,
+  `CrampetDriverHost`, `CrampetDriverUITests` and `CrampetDriverCore`'s `Package.swift` and `Sources`. A checkout is
+  the usual case. Until the cutover the Swift host also asks for `packages/core`'s `Package.swift` and its `Driver`,
+  `HTTP` and `Primitives` folders, which the build no longer reads.
 - The driver project's `project.xcworkspace/xcshareddata/swiftpm/Package.resolved` pins every package the manifest
   needs. Builds use only those pins and never rewrite the file (#157). A package with no pin is still resolved,
   without being written down, so the cache key doesn't see it: after adding a dependency, update the pins with

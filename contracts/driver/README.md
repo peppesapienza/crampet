@@ -1,7 +1,7 @@
 # The driver API's `/v1` contract
 
 The exact bytes of the driver API on the wire, generated from the Swift types in
-`packages/core/Sources/Driver/API` with the encoder both ends use (`JSONEncoder.driver`: sorted keys,
+`drivers/ios/CrampetDriverCore/Sources/CrampetDriverCore/API` with the encoder both ends use (`JSONEncoder.driver`: sorted keys,
 Foundation's escaping and number formatting). Each file is compact JSON with no trailing newline.
 The protocol itself is in [docs/08-interfaces.md §1](../../docs/08-interfaces.md).
 
@@ -21,7 +21,8 @@ The protocol itself is in [docs/08-interfaces.md §1](../../docs/08-interfaces.m
 Every reader decodes each file and re-encodes it to the same bytes, and fails to decode every
 `invalid/` file:
 
-- Swift: `packages/core/Tests/DriverTests/DriverContractTests.swift`.
+- The iOS driver: `drivers/ios/CrampetDriverCore/Tests/CrampetDriverCoreTests/DriverContractTests.swift`.
+  Until the cutover, the Swift host's copy in `packages/core/Tests/DriverTests` reads them too.
 - Rust: `crates/driver-api/tests/contract.rs` (`crampet-driver-api`).
 - The Android driver (M10) will read the same files.
 
@@ -33,8 +34,8 @@ The files come from the values listed in `DriverContractTests.swift`. After chan
 or a listed value:
 
 ```bash
-CRAMPET_WRITE_CONTRACTS=1 swift test --package-path packages/core --filter DriverContractTests
-swift test --package-path packages/core --filter DriverContractTests   # check what was written
+CRAMPET_WRITE_CONTRACTS=1 swift test --package-path drivers/ios/CrampetDriverCore --filter DriverContractTests
+swift test --package-path drivers/ios/CrampetDriverCore --filter DriverContractTests   # check what was written
 cargo nextest run -p crampet-driver-api
 ```
 

@@ -63,15 +63,14 @@ touches "$linux_pattern" && checks+=(linux-imports)
 touches '^packages/(core|ui)/' && checks+=(ui)
 touches '^(packages/core|apps/cli)/' && checks+=(cli)
 touches '^(packages/(core|ui)|apps/macos)/' && checks+=(app)
-touches '^(drivers/ios|packages/core/Sources/Driver)/' && checks+=(driver)
+touches '^drivers/ios/' && checks+=(driver)
 touches '^fixtures/sample-ios-app/' && checks+=(fixture)
 # The Rust workspace (docs/13-rust-rebuild.md): its crates, and the golden files and contracts its
 # tests read. nextest also runs crampet-architecture's dependency-rule test.
 rust_pattern='^(Cargo\.(toml|lock)|rust-toolchain\.toml|rustfmt\.toml|clippy\.toml|crates/|contracts/|fixtures/)'
 touches "$rust_pattern" && checks+=(rust-fmt rust-clippy rust-test)
-# The Swift side of the driver's /v1 contract reads the same files as crampet-driver-api (a core
-# change runs it with the rest of core's tests).
-touches '^contracts/driver/' && ! touches '^packages/core/' && checks+=(driver-contract)
+# The driver's Swift package, whose contract tests read the same /v1 files as crampet-driver-api.
+touches '^(drivers/ios/CrampetDriverCore|contracts/driver)/' && checks+=(driver-contract)
 $e2e && checks+=(e2e)
 $parity && checks+=(parity)
 [[ -n "$(git rev-list --no-merges "$base..HEAD")" ]] && checks+=(commits)
@@ -116,7 +115,7 @@ run_check() {
     rust-fmt) cargo fmt --all --check ;;
     rust-clippy) cargo clippy --workspace --all-targets --locked -- -D warnings ;;
     rust-test) cargo nextest run --workspace --locked --no-tests=pass ;;
-    driver-contract) swift test --package-path packages/core --filter DriverContractTests ;;
+    driver-contract) swift test --package-path drivers/ios/CrampetDriverCore ;;
     e2e) CRAMPET_E2E=1 swift test --package-path packages/core ;;
     parity) run_parity ;;
     commits) scripts/check-commit-range.sh "$base" ;;

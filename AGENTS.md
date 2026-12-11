@@ -289,7 +289,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p crampet-app                           # the desktop app (CRAMPET_STORE=<folder> for a scratch store)
 docker run --rm --init -v "$PWD":/src -w /src rust:1.100 cargo test --workspace   # the Linux run (--init reaps the process-tree tests' orphans)
-swift test --package-path packages/core --filter DriverContractTests        # the Swift side of contracts/driver
+swift test --package-path drivers/ios/CrampetDriverCore                     # the driver's package, contracts/driver included
 scripts/parity/compare.sh --cli target/debug/crampet   # a CLI against contracts/baseline (--e2e --device-id <udid>: the soak)
 scripts/package.sh                                 # this OS's packages, into .build/package/ (packaging/README.md)
 
