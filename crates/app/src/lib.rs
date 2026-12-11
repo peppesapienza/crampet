@@ -9,6 +9,7 @@ pub mod bridge;
 pub mod commands;
 mod decorations;
 pub mod desktop;
+pub mod log;
 pub mod palette;
 pub mod quick_look;
 mod services;
@@ -97,7 +98,7 @@ impl App {
             .runtime
             .block_on(async { tokio::time::timeout(QUIT_PATIENCE, self.engine.shutdown()).await });
         if ended.is_err() {
-            eprintln!("warning: a session didn't stop in time; its processes are killed");
+            tracing::warn!("a session didn't stop in time; its processes are killed");
         }
         self.runtime.shutdown_timeout(Duration::from_secs(1));
     }

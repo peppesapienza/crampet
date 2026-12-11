@@ -22,6 +22,8 @@ actions!(
         Hide,
         HideOthers,
         ShowAll,
+        /// Help ▸ Open Log File: the app's own log, in the OS's default app.
+        OpenLogFile,
         /// Debug ▸ Open Session Log…, in debug builds.
         OpenSessionLog,
     ]
@@ -144,6 +146,7 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action("Cancel Session", CancelSession),
             ],
         ),
+        menu("Help", vec![MenuItem::action("Open Log File", OpenLogFile)]),
         menu(
             "Window",
             vec![
@@ -191,6 +194,7 @@ pub fn palette_commands() -> Vec<Command> {
         command("Toggle Sidebar", ToggleSidebar),
         command("Toggle Inspector", ToggleInspector),
         command("Settings…", OpenSettings),
+        command("Open Log File", OpenLogFile),
         command("Close Window", CloseWindow),
         command("Quit Crampet", Quit),
     ];

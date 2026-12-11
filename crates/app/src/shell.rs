@@ -128,7 +128,7 @@ impl Shell {
         let (checkout, state) = project.update(cx, |project, cx| {
             let before = quick_look_file(project);
             if let Err(error) = quick_look.follow(project.model.evidence_mut(), cx) {
-                eprintln!("warning: {}", error.message);
+                tracing::warn!("{}", error.message);
             }
             if quick_look_file(project) != before {
                 cx.notify();

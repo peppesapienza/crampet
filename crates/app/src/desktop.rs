@@ -20,7 +20,9 @@ use gpui::{
 };
 use tokio::runtime::Handle;
 
-use crate::commands::{self, Hide, HideOthers, OpenProject, OpenSessionLog, Quit, ShowAll};
+use crate::commands::{
+    self, Hide, HideOthers, OpenLogFile, OpenProject, OpenSessionLog, Quit, ShowAll,
+};
 use crate::quick_look::{FilePreview, SystemPreview};
 use crate::shell::{Content, Shell};
 use crate::stored::{Stored, WindowState};
@@ -92,6 +94,9 @@ pub fn init(setup: Setup, cx: &mut App) {
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(|_: &OpenSettings, cx| open_settings(cx));
     cx.on_action(|_: &OpenProject, cx| choose_project(cx));
+    cx.on_action(|_: &OpenLogFile, cx| {
+        cx.open_with_system(&crate::log::file(cx.global::<Desktop>().stored.store()));
+    });
     cx.on_action(|_: &OpenSessionLog, cx| choose_session_log(cx));
     cx.on_window_closed(|cx, id| {
         let desktop = cx.global_mut::<Desktop>();
@@ -332,7 +337,7 @@ fn open(
     });
     cx.spawn(async move |cx| {
         if let Err(error) = window.await {
-            eprintln!("error: couldn't open a window: {error:#}");
+            tracing::error!("couldn't open a window: {error:#}");
             cx.update(|cx| cx.global_mut::<Desktop>().opening.remove(&key));
         }
     })

@@ -76,6 +76,10 @@ needs.
 - Debug ▸ Open Session Log… (debug builds) opens any session folder in a Recorded Session window, for a log Engine
   doesn't list (a copied one, or one run with `--artifacts-dir`). It replays the folder's `events.ndjson` through
   `Engine`, so the app never depends on `persistence`.
+- **The log** is `app.log` in the store (`CRAMPET_STORE` moves it), beside `app.json`: the app's warnings and errors,
+  which nobody sees on stderr from the Dock. Each file stops at 1 MiB and starts over, keeping one `app.log.1`, so it
+  never takes more than 2 MiB. Help ▸ Open Log File, or the palette's Open Log File, opens it in the OS's default
+  app. Messages are the redacted text of `CrampetError`s; the setup is `crates/app/src/log.rs`. The CLI keeps stderr.
 - Welcome opens again when the last project window closes; the app decides when to quit.
 
 ## Design system
