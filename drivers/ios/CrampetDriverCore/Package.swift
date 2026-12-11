@@ -3,9 +3,8 @@
 import PackageDescription
 
 // What CrampetDriver compiles besides its XCUITest bundle: the /v1 wire types, the router and the
-// loopback server it's served through. Apart from the hosts' packages, so the driver is all the
-// Swift they need (docs/13-rust-rebuild.md). One module, with a name no module of packages/core
-// has: Crampet.xcworkspace opens both until the cutover.
+// loopback server it's served through. One module; the host's side of the wire types is the
+// driver-api crate, and contracts/driver/ keeps the two in step.
 let package = Package(
   name: "CrampetDriverCore",
   platforms: [

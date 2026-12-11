@@ -22,7 +22,6 @@ Every reader decodes each file and re-encodes it to the same bytes, and fails to
 `invalid/` file:
 
 - The iOS driver: `drivers/ios/CrampetDriverCore/Tests/CrampetDriverCoreTests/DriverContractTests.swift`.
-  Until the cutover, the Swift host's copy in `packages/core/Tests/DriverTests` reads them too.
 - Rust: `crates/driver-api/tests/contract.rs` (`crampet-driver-api`).
 - The Android driver (M10) will read the same files.
 
