@@ -10,8 +10,8 @@ use gpui::{
 };
 
 use crampet_design_system::{
-    ActiveTheme, ColorToken, Icon, QUARTER_TURN, Radius, Space, Stroke, TextStyle, Theme,
-    TypeStyled,
+    ActiveTheme, ColorToken, Icon, QUARTER_TURN, Radius, SelectableText, Space, Stroke, TextStyle,
+    Theme, TypeStyled,
 };
 
 use crate::shimmer::Shimmer;
@@ -118,6 +118,10 @@ const LINE_MIN_HEIGHT: gpui::Pixels = px(22.);
 /// One step: an icon, a one-line title that truncates and a detail (a target, a count, a
 /// duration) that doesn't.
 #[derive(Debug, IntoElement)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent modifiers, each set by its own builder method"
+)]
 pub struct TraceLine {
     id: ElementId,
     icon: Icon,
@@ -129,6 +133,7 @@ pub struct TraceLine {
     status: TraceStatus,
     tint: Option<ColorToken>,
     reduce_motion: bool,
+    selectable: bool,
 }
 
 impl TraceLine {
@@ -145,7 +150,16 @@ impl TraceLine {
             status: TraceStatus::Done,
             tint: None,
             reduce_motion: false,
+            selectable: false,
         }
+    }
+
+    /// Its title and detail can be selected and copied. Not for a disclosure's label, which a
+    /// click opens.
+    #[must_use]
+    pub fn selectable(mut self) -> Self {
+        self.selectable = true;
+        self
     }
 
     /// What the step acted on, after the title in code type: `Tapped #home.continue`.
@@ -202,6 +216,7 @@ impl RenderOnce for TraceLine {
         let theme = cx.theme();
         let tint = self.tint.map(|tint| theme.color(tint));
         let (words, code) = titled(self.title, self.target);
+        let detail_id = ElementId::NamedChild(self.id.clone().into(), "detail".into());
         let title = div()
             .min_w_0()
             .when(self.medium, |title| title.font_weight(FontWeight::MEDIUM))
@@ -209,7 +224,8 @@ impl RenderOnce for TraceLine {
                 Shimmer::new(self.id, words, self.status.title_color(&theme))
                     .code(code)
                     .active(self.status == TraceStatus::Running)
-                    .reduce_motion(self.reduce_motion),
+                    .reduce_motion(self.reduce_motion)
+                    .selectable(self.selectable),
             );
         div()
             .flex()
@@ -249,7 +265,13 @@ impl RenderOnce for TraceLine {
                                 }
                             })
                             .text_color(self.status.detail_color(&theme))
-                            .child(detail)
+                            .map(|line| {
+                                if self.selectable {
+                                    line.child(SelectableText::new(detail_id, detail))
+                                } else {
+                                    line.child(detail)
+                                }
+                            })
                     })),
             )
     }

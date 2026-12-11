@@ -15,7 +15,7 @@ use gpui::{
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-use crampet_design_system::{ActiveTheme, Typeface};
+use crampet_design_system::{ActiveTheme, SelectableText, Typeface};
 
 /// One sweep.
 pub const PERIOD: Duration = Duration::from_millis(1600);
@@ -95,6 +95,7 @@ pub struct Shimmer {
     code: Option<Range<usize>>,
     active: bool,
     reduce_motion: bool,
+    selectable: bool,
 }
 
 impl Shimmer {
@@ -108,7 +109,15 @@ impl Shimmer {
             code: None,
             active: true,
             reduce_motion: false,
+            selectable: false,
         }
+    }
+
+    /// The text can be selected and copied, as [`SelectableText`] is.
+    #[must_use]
+    pub fn selectable(mut self, selectable: bool) -> Self {
+        self.selectable = selectable;
+        self
     }
 
     /// The bytes of the text in the code face, such as the element an action names.
@@ -137,17 +146,32 @@ impl RenderOnce for Shimmer {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let line = div().min_w_0().truncate().text_color(self.color);
         let code = self.code;
+        let still = !self.active || self.reduce_motion;
+        let light = cx.theme().canvas();
+        let (text, color) = (self.text.clone(), self.color);
+        if self.selectable {
+            let id = ElementId::NamedChild(self.id.clone().into(), "title".into());
+            let selectable = SelectableText::new(id, text.clone()).code(code);
+            if still {
+                return line.child(selectable);
+            }
+            return line.child(selectable.with_animation(
+                self.id,
+                Animation::new(PERIOD).repeat(),
+                move |selectable, progress| {
+                    selectable.highlights(runs_at(&text, color, light, progress))
+                },
+            ));
+        }
         let family: Vec<(Range<usize>, SharedString)> = code
             .clone()
             .map(|range| (range, Typeface::Mono.family().into()))
             .into_iter()
             .collect();
         let styled = StyledText::new(self.text.clone()).with_font_family_overrides(family);
-        if !self.active || self.reduce_motion {
+        if still {
             return line.child(styled.with_highlights(split_at(Vec::new(), code)));
         }
-        let light = cx.theme().canvas();
-        let (text, color) = (self.text, self.color);
         line.child(styled.with_animation(
             self.id,
             Animation::new(PERIOD).repeat(),

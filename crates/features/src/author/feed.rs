@@ -172,6 +172,7 @@ fn id(name: impl std::fmt::Display) -> ElementId {
 fn running_line(key: &str, live: &LiveWork) -> TraceLine {
     TraceLine::new(id(format!("{key}-running")), Icon::Ellipsis, live.title)
         .status(TraceStatus::Running)
+        .selectable()
 }
 
 fn draw_item(row: &ItemRow, this: &WeakEntity<ProjectWindow>, cx: &App) -> AnyElement {
@@ -323,7 +324,7 @@ fn draw_block(
             let line =
                 TraceLine::new(id(format!("{key}-plan")), Icon::ListOrdered, title).detail(steps);
             let content = if awaits_card {
-                line.into_any_element()
+                line.selectable().into_any_element()
             } else {
                 let theme = cx.theme();
                 TraceDisclosure::new(id(format!("{key}-plan-disclosure")), line)
@@ -439,13 +440,14 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
                         .child(detail(key, message))
                         .into_any_element()
                 }
-                _ => line.into_any_element(),
+                _ => line.selectable().into_any_element(),
             }
         }
         FeedStep::StepMarked(intent) => {
             TraceLine::new(id(key), Icon::CircleCheckFilled, "Marked a step done")
                 .detail(intent.clone())
                 .tint(ColorToken::Pass)
+                .selectable()
                 .into_any_element()
         }
         FeedStep::Log(level, message) => {
@@ -456,7 +458,7 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
                     .child(detail(key, message))
                     .into_any_element()
             } else {
-                line.into_any_element()
+                line.selectable().into_any_element()
             }
         }
         FeedStep::Draft { attempt } => {
@@ -475,7 +477,7 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
                         .child(TraceDetail::new().child(yaml(id(format!("{key}-yaml")), draft)))
                         .into_any_element()
                 }
-                _ => line.into_any_element(),
+                _ => line.selectable().into_any_element(),
             }
         }
         FeedStep::Verified { verification, .. } => {
@@ -489,6 +491,7 @@ fn step_line(key: &str, step: &FeedStep, row: &ItemRow) -> AnyElement {
                 )
                 .detail(brief_ms(result.duration_ms))
                 .tint(ColorToken::Pass)
+                .selectable()
                 .into_any_element()
             } else {
                 let mut line = TraceLine::new(
@@ -646,7 +649,7 @@ fn screen_detail(screen: &ActionScreen, cx: &App) -> AnyElement {
         .flex_col()
         .gap(Space::MD)
         .w(px(DETAIL_WIDTH))
-        .child(line)
+        .child(line.selectable())
         .child(picture(screen.file.as_ref(), DETAIL_WIDTH, cx))
         .when_some(screen.file.clone(), |detail, (file, _)| {
             let reveal = file.clone();

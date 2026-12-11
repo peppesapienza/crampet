@@ -4,11 +4,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crampet_agent_feed::{Feed, FeedComposer, FeedComposerEvent, TraceDisclosure, UserMessage};
-use crampet_design_system::text_input;
+use crampet_agent_feed::{
+    Feed, FeedComposer, FeedComposerEvent, TraceDisclosure, TraceLine, UserMessage,
+};
+use crampet_design_system::{Icon, text_input};
 use gpui::prelude::*;
 use gpui::{
-    Context, Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, Window, div, px,
+    Context, Entity, Focusable, Modifiers, MouseButton, MouseDownEvent, TestAppContext,
+    VisualTestContext, Window, div, point, px,
 };
 
 fn feed(cx: &mut TestAppContext) -> (Entity<Feed>, &mut VisualTestContext) {
@@ -201,4 +204,54 @@ fn a_disclosure_s_line_opens_and_closes_its_own_content(cx: &mut TestAppContext)
     cx.simulate_click(label, Modifiers::default());
     cx.run_until_parked();
     assert!(cx.debug_bounds("first-content").is_none());
+}
+
+struct Lines;
+
+impl Render for Lines {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(600.)).flex().flex_col().child(
+            div().debug_selector(|| "line".into()).child(
+                TraceLine::new("read", Icon::Eye, "Read the screen")
+                    .detail("elements")
+                    .selectable(),
+            ),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_selectable_lines_title_and_detail_can_be_copied(cx: &mut TestAppContext) {
+    cx.update(text_input::bind_keys);
+    let (_, cx) = cx.add_window_view(|_, _| Lines);
+    cx.run_until_parked();
+    let line = cx.debug_bounds("line").expect("the line is drawn");
+    let copy = if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-c"
+    };
+    // A drag from one edge of the line to the other starts in the icon's room, so it's two
+    // clicks along it that find each text.
+    let mut taken = Vec::new();
+    let mut x = line.left();
+    while x < line.right() {
+        let position = point(x, line.center().y);
+        cx.simulate_event(MouseDownEvent {
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+            click_count: 3,
+            first_mouse: false,
+        });
+        cx.simulate_mouse_up(position, MouseButton::Left, Modifiers::default());
+        cx.simulate_keystrokes(copy);
+        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+            && !taken.contains(&text)
+        {
+            taken.push(text);
+        }
+        x += px(4.);
+    }
+    assert_eq!(taken, ["Read the screen", "elements"]);
 }

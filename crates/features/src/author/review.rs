@@ -30,7 +30,7 @@ pub(crate) fn review(key: &str, review: &SynthesisReview, is_dropped: bool, cx: 
     if let Some(tally) = tally(review).filter(|_| !review.is_empty()) {
         line = line.detail(tally);
     }
-    let mut trace = Trace::new().child(line);
+    let mut trace = Trace::new().child(line.selectable());
     if is_dropped {
         trace = trace.child(
             TraceLine::new(
@@ -39,7 +39,8 @@ pub(crate) fn review(key: &str, review: &SynthesisReview, is_dropped: bool, cx: 
                 "Its changes failed verification and were dropped",
             )
             .detail("the walk's draft is verified instead")
-            .status(TraceStatus::Warning),
+            .status(TraceStatus::Warning)
+            .selectable(),
         );
     }
     if review.is_empty() {

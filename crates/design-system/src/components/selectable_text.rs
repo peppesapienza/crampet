@@ -14,8 +14,8 @@ use gpui::{
     SharedString, StyledText, TextAlign, TextLayout, Window, combine_highlights, div, point,
 };
 
-use crate::ActiveTheme;
 use crate::text_input::{Copy, SelectAll, SelectionUnit, TextBuffer};
+use crate::{ActiveTheme, Typeface};
 
 const KEY_CONTEXT: &str = "SelectableText";
 
@@ -40,6 +40,7 @@ pub struct SelectableText {
     id: ElementId,
     text: SharedString,
     highlights: Vec<(Range<usize>, HighlightStyle)>,
+    code: Option<Range<usize>>,
 }
 
 impl std::fmt::Debug for SelectableText {
@@ -57,7 +58,15 @@ impl SelectableText {
             id: id.into(),
             text: text.into(),
             highlights: Vec::new(),
+            code: None,
         }
+    }
+
+    /// The bytes of the text in the code face, such as the element a trace line names.
+    #[must_use]
+    pub fn code(mut self, range: Option<Range<usize>>) -> Self {
+        self.code = range;
+        self
     }
 
     /// Ranges styled apart from the rest, such as a log line's level: byte ranges of the text,
@@ -149,6 +158,18 @@ impl RenderOnce for SelectableText {
                 )
             });
         let highlights: Vec<_> = combine_highlights(self.highlights, selected).collect();
+        // GPUI changes a run's face only when the whole run is inside the range, so the code
+        // part needs a run boundary at each end.
+        let bounds = self
+            .code
+            .clone()
+            .map(|range| (range, HighlightStyle::default()));
+        let highlights: Vec<_> = combine_highlights(highlights, bounds).collect();
+        let families: Vec<(Range<usize>, SharedString)> = self
+            .code
+            .map(|range| (range, Typeface::Mono.family().into()))
+            .into_iter()
+            .collect();
         let copy = state.clone();
         let select_all = state.clone();
         div()
@@ -169,7 +190,9 @@ impl RenderOnce for SelectableText {
             })
             .child(Body {
                 state,
-                text: StyledText::new(text.clone()).with_highlights(highlights),
+                text: StyledText::new(text.clone())
+                    .with_font_family_overrides(families)
+                    .with_highlights(highlights),
                 source: text,
             })
     }
