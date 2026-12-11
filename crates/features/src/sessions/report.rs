@@ -175,7 +175,8 @@ impl RunReport<'_> {
                             .text_color(theme.ink_subtle())
                             .whitespace_nowrap()
                             .overflow_hidden()
-                            .text_ellipsis()
+                            // Its end tells one run's folder from another's.
+                            .text_ellipsis_start()
                             .child(SelectableText::new("run-caption", caption))
                     })),
             )

@@ -344,11 +344,21 @@ fn offset_at(
     source.len()
 }
 
-/// Where an offset in the text as drawn is in `source`. They differ when it's truncated: from the
-/// ellipsis on, it stands for the rest of the text.
+/// Where an offset in the text as drawn is in `source`. They differ when it's truncated: the
+/// ellipsis stands for all the text on its side that was cut.
 fn in_source(drawn: &str, source: &str, offset: usize) -> usize {
     if drawn == source {
         return offset.min(source.len());
+    }
+    if let Some(end) = drawn.strip_prefix('…')
+        && source.ends_with(end)
+    {
+        let ellipsis = drawn.len() - end.len();
+        return if offset < ellipsis {
+            0
+        } else {
+            source.len() - drawn.len().saturating_sub(offset)
+        };
     }
     let same = drawn
         .char_indices()
@@ -369,5 +379,14 @@ mod tests {
         assert_eq!(in_source("abc…", "abcdefgh", 2), 2);
         assert_eq!(in_source("abc…", "abcdefgh", 3), 3);
         assert_eq!(in_source("abc…", "abcdefgh", 6), 8);
+    }
+
+    #[test]
+    fn an_offset_before_a_leading_ellipsis_takes_the_start_of_the_text() {
+        // The ellipsis is three bytes: "…fgh" is six.
+        assert_eq!(in_source("…fgh", "abcdefgh", 0), 0);
+        assert_eq!(in_source("…fgh", "abcdefgh", 3), 5);
+        assert_eq!(in_source("…fgh", "abcdefgh", 4), 6);
+        assert_eq!(in_source("…fgh", "abcdefgh", 6), 8);
     }
 }
