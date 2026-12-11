@@ -91,8 +91,10 @@ fn intents(flow: &Flow) -> Vec<&str> {
     flow.steps.iter().map(|step| step.intent.as_str()).collect()
 }
 
-// The trace and the whole flow file it becomes, as Swift's test has them.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the trace and the whole flow file it becomes, side by side"
+)]
 #[test]
 fn signs_in_and_opens_settings() {
     let welcome = screen(vec![
@@ -593,10 +595,7 @@ fn writes_a_point_only_for_a_tap() {
     let scroll = bare(Kind::Scroll {
         direction: ScrollDirection::Down,
     });
-    for entries in [
-        vec![Entry::Action(fill)],
-        vec![scroll, Entry::Action(tap.clone())],
-    ] {
+    for entries in [vec![Entry::Action(fill)], vec![scroll, Entry::Action(tap)]] {
         let error = draft(&plan(&["Go"]), entries).unwrap_err();
         assert_eq!(error.code, Code::InvalidArguments);
     }

@@ -524,7 +524,11 @@ async fn tap_scrolls_a_target_clear_of_the_tab_bar() {
                 break;
             }
             let (x, from) = (screen.screen.width / 2.0, screen.screen.height / 2.0);
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a swipe of a few hundred points"
+            )]
             let duration = Duration::from_millis((shift.abs() * 10.0) as u64);
             driver
                 .swipe(Point::new(x, from), Point::new(x, from - shift), duration)

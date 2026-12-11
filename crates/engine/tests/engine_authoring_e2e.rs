@@ -26,7 +26,7 @@ fn repo() -> PathBuf {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a simulator and claude: CRAMPET_E2E=1"]
-#[allow(clippy::too_many_lines)] // The Swift test, step for step.
+#[expect(clippy::too_many_lines, reason = "one session, step by step")]
 async fn authors_a_flow_that_then_runs() {
     if std::env::var("CRAMPET_E2E").as_deref() != Ok("1") {
         return;

@@ -129,7 +129,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(index, label)| {
-                #[allow(clippy::cast_precision_loss)]
+                #[expect(clippy::cast_precision_loss, reason = "a handful of rows")]
                 let y = index as f64 * 40.0;
                 ElementNode::new(
                     ElementRef::new(index + 2),

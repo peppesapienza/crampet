@@ -99,7 +99,7 @@ impl XcodeProjectReader for NoXcode {
 pub(crate) struct HostProbe {
     #[cfg_attr(
         not(target_os = "macos"),
-        allow(dead_code, reason = "only macOS has a driver to locate")
+        expect(dead_code, reason = "only macOS has a driver to locate")
     )]
     configuration: EngineConfiguration,
     claude: ClaudeSetup,

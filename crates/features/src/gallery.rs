@@ -347,7 +347,7 @@ impl Previews {
         previews
     }
 
-    #[allow(clippy::too_many_lines, reason = "the fixtures, read in one place")]
+    #[expect(clippy::too_many_lines, reason = "the fixtures, read in one place")]
     fn new(cx: &App) -> Self {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample-ios-app");
         let root = root.canonicalize().unwrap_or(root);

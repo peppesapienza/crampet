@@ -1,5 +1,5 @@
 //! What the simulator suites share.
-#![allow(dead_code)] // Each test binary uses its own part.
+#![allow(dead_code, reason = "each test binary uses its own part")]
 
 use std::collections::HashMap;
 use std::future::Future;

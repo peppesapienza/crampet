@@ -165,12 +165,18 @@ impl<'de> Deserialize<'de> for Value {
                 Ok(Value::Int(value))
             }
 
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "an integer past i64 is read as a double"
+            )]
             fn visit_u64<E>(self, value: u64) -> Result<Value, E> {
                 Ok(i64::try_from(value).map_or(Value::Double(value as f64), Value::Int))
             }
 
-            #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the guard keeps it inside i64"
+            )]
             fn visit_f64<E>(self, value: f64) -> Result<Value, E> {
                 let whole = value.fract() == 0.0 && value.abs() < 9.2e18;
                 Ok(if whole {

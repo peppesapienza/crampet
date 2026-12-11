@@ -92,7 +92,7 @@ fn device_viewer_prefers_device_hub() {
     assert_eq!(xcode.device_viewer_app(|_| true), Some(device_hub));
     assert_eq!(
         xcode.device_viewer_app(|path| path == simulator),
-        Some(simulator.clone())
+        Some(simulator)
     );
     assert_eq!(xcode.device_viewer_app(|_| false), None);
 }

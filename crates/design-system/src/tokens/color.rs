@@ -37,7 +37,7 @@ impl From<gpui::WindowAppearance> for Appearance {
 pub const WASH_OPACITY: f32 = 0.12;
 
 macro_rules! tokens {
-    ($($(#[$doc:meta])* $variant:ident $method:ident $swift:literal light $light:literal dark $dark:literal;)*) => {
+    ($($(#[$doc:meta])* $variant:ident $method:ident $name:literal light $light:literal dark $dark:literal;)*) => {
         /// A colour token. [`ColorToken::name`] gives its camel-case name (`hairlineStrong`).
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum ColorToken {
@@ -51,7 +51,7 @@ macro_rules! tokens {
             /// The asset catalog's name for it.
             pub fn name(self) -> &'static str {
                 match self {
-                    $(Self::$variant => $swift,)*
+                    $(Self::$variant => $name,)*
                 }
             }
 

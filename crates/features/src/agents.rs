@@ -116,7 +116,7 @@ pub fn program_detail(state: Option<&AgentSignIn>) -> String {
 }
 
 impl ProjectWindow {
-    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
+    #[expect(clippy::too_many_lines, reason = "one screen's layout")]
     pub(crate) fn agents_screen(
         &mut self,
         window: &mut Window,
@@ -281,7 +281,7 @@ impl ProjectWindow {
         };
         // The input is reset whenever the role's saved model changes, the first render included.
         if self.inputs.pinned_from.get(&role) != Some(&agent.model) {
-            self.inputs.pinned_from.insert(role, agent.model.clone());
+            self.inputs.pinned_from.insert(role, agent.model);
             self.inputs.pinned.insert(role, pinned_id);
         }
         let pinned_input = (choice == ModelChoice::Pinned)

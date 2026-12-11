@@ -43,7 +43,7 @@ impl AuthoringReport {
     }
 
     /// Takes in the session's next entry and returns the lines that show it.
-    #[allow(clippy::too_many_lines)] // One arm per event, as the Swift build's switch.
+    #[expect(clippy::too_many_lines, reason = "one arm per event")]
     pub fn record(&mut self, entry: &SessionEntry) -> Vec<String> {
         self.awaits_reply = false;
         match &entry.event {

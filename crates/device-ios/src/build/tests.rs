@@ -656,7 +656,7 @@ fn one_root_is_one_checkout_however_it_is_spelled() {
     let root = test.root();
     let bare = root.to_string_lossy().into_owned();
     let spellings = [
-        root.clone(),
+        root,
         PathBuf::from(format!("{bare}/")),
         PathBuf::from(format!("{bare}/.")),
         PathBuf::from(format!("{bare}//")),

@@ -3,7 +3,14 @@
 //! authentication, and the decoded stream-json transcripts.
 
 // The turns and commands compare POSIX paths, so on Windows only the rest runs.
-#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(unix),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "the turns and commands compare POSIX paths"
+    )
+)]
 
 mod support;
 
@@ -247,7 +254,7 @@ fn operator(
 }
 
 /// Each case's turns, as the role built them: `GoldenGeneration.turns()`.
-#[allow(clippy::too_many_lines)] // One list of cases, as in the generator.
+#[expect(clippy::too_many_lines, reason = "one list of cases")]
 async fn turns() -> Vec<(&'static str, Turn)> {
     let mut cases = Vec::new();
     for (name, request, budget) in [

@@ -273,7 +273,7 @@ pub(crate) fn draw(
 
 /// The plan's steps to edit, move and remove, and its questions to answer; the flows it runs
 /// first and the values it needs above them.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "the editor's three parts, in one view"
 )]

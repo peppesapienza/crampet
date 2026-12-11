@@ -185,8 +185,10 @@ fn duration(milliseconds: i64, range: &RangeInclusive<i64>) -> Result<Duration, 
 impl DeviceTools {
     /// The tools that move around the app and look at it beyond `observe`; `relaunch` only when
     /// the host can launch the app.
-    // One list, in the order the agent is offered the tools.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one list, in the order the agent is offered the tools"
+    )]
     pub(crate) fn navigation_tools(&self) -> Result<Vec<AgentTool>, CrampetError> {
         let mut tools = vec![
             self.tool(
@@ -196,7 +198,7 @@ impl DeviceTools {
                 NO_ARGUMENTS,
                 |tools, _: Empty| async move {
                     let frame = tools.screenshot(0.5).await?;
-                    #[allow(clippy::cast_possible_truncation)]
+                    #[expect(clippy::cast_possible_truncation, reason = "a screen's pixels, far inside i64")]
                     let (width, height) = (frame.size.width as i64, frame.size.height as i64);
                     Ok(
                         ToolOutput::text(format!("Screenshot, {width}×{height} pixels."))

@@ -128,7 +128,7 @@ fn quitting_cancels_a_run_and_stops_its_processes(cx: &mut TestAppContext) {
         PlatformAdapters {
             builds: Arc::new(EndlessBuild(command)),
             devices: platform.device.clone(),
-            drivers: platform.drivers.clone(),
+            drivers: platform.drivers,
         },
         FakeXcode::default(),
     ));

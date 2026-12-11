@@ -46,7 +46,7 @@ async fn frames_stream_over_the_client() {
         times.push(frame.captured_at);
     }
     assert!(times.windows(2).all(|pair| pair[0] < pair[1]), "{times:?}");
-    #[allow(clippy::float_cmp)] // Sent as given, never computed.
+    #[expect(clippy::float_cmp, reason = "sent as given, never computed")]
     let at_the_scale_asked = taken(&scales).iter().all(|scale| *scale == 0.5);
     assert!(at_the_scale_asked);
 }

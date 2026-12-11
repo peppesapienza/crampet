@@ -171,7 +171,7 @@ async fn screen_frames_arrive_in_order_at_the_requested_rate() {
                 }
             }
             let seconds = start.expect("a frame").elapsed().as_secs_f64();
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(clippy::cast_precision_loss, reason = "a few hundred frames")]
             let fps = (received.len() - 1) as f64 / seconds;
             println!("▸ {} frames, {fps:.1} fps", received.len());
 
@@ -366,7 +366,7 @@ struct StreamedFrames {
 }
 
 impl StreamedFrames {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred frames")]
     fn fps(&self) -> f64 {
         self.captured_at.len() as f64 / self.duration.as_secs_f64().max(0.001)
     }

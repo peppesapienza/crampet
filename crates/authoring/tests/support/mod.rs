@@ -1,6 +1,6 @@
 //! What the tests share: screens to trace actions on, and a draft's steps.
 // Each test binary uses a part of it.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 pub mod session;
 

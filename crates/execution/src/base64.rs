@@ -50,7 +50,7 @@ pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
 pub(crate) mod optional {
     use serde::{Deserialize, Deserializer, Serializer};
 
-    #[allow(clippy::ref_option)]
+    #[expect(clippy::ref_option, reason = "serde's `with` signature")]
     pub(crate) fn serialize<S: Serializer>(
         data: &Option<Vec<u8>>,
         serializer: S,

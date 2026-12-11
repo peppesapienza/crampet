@@ -158,7 +158,11 @@ pub mod swift_duration {
     pub fn serialize<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
         let attoseconds =
             i128::try_from(duration.as_nanos()).unwrap_or(i128::MAX) * ATTOSECONDS_PER_NANOSECOND;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the two halves of the number, as Swift splits an Int128"
+        )]
         let halves = ((attoseconds >> 64) as i64, attoseconds as u64);
         halves.serialize(serializer)
     }

@@ -55,7 +55,7 @@ touches() { $all || grep -qE "$1" <<<"$changed"; }
 rust_pattern='^(Cargo\.(toml|lock)|rust-toolchain\.toml|rustfmt\.toml|\.config/|crates/|contracts/|fixtures/)'
 
 checks=()
-touches "$rust_pattern" && checks+=(rust-fmt rust-clippy rust-test)
+touches "$rust_pattern" && checks+=(rust-fmt rust-clippy rust-doc rust-test)
 touches '^(Cargo\.(toml|lock)|deny\.toml|crates/[^/]+/Cargo\.toml)' && checks+=(rust-deps)
 touches '^(\.swift-format$|(drivers/ios|fixtures/sample-ios-app)/.*\.swift$)' && checks+=(format)
 touches '^drivers/ios/' && checks+=(driver)
@@ -99,7 +99,14 @@ run_check() {
         -destination 'generic/platform=iOS Simulator' "${xcodebuild_flags[@]}" build
       ;;
     rust-fmt) cargo fmt --all --check ;;
-    rust-clippy) cargo clippy --workspace --all-targets --locked -- -D warnings ;;
+    rust-clippy)
+      cargo clippy --workspace --all-targets --locked -- -D warnings &&
+        # Tests may unwrap; what ships says what it expected.
+        cargo clippy --workspace --lib --bins --locked -- -D warnings -D clippy::unwrap_used
+      ;;
+    rust-doc)
+      RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --document-private-items --locked
+      ;;
     rust-deps) cargo deny --locked check ;;
     rust-test) cargo nextest run --workspace --locked --no-tests=pass ;;
     driver-contract) swift test --package-path drivers/ios/CrampetDriverCore ;;

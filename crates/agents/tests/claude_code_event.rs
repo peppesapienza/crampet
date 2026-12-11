@@ -99,7 +99,7 @@ fn decodes_the_result() {
     assert_eq!(result.session_id, "fec49b07");
     assert!(!result.is_error);
     assert_eq!(result.text.as_deref(), Some("Done."));
-    #[allow(clippy::float_cmp)] // Parsed, never computed.
+    #[expect(clippy::float_cmp, reason = "parsed, never computed")]
     let cost = result.cost_usd == 0.0421;
     assert!(cost);
     assert_eq!(result.turns, 4);

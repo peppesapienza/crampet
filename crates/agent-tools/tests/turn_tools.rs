@@ -265,8 +265,7 @@ async fn mark_step_records_a_boundary() {
     );
 }
 
-// One Swift test, ported whole.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one scenario, start to end")]
 /// Spike S5's journey on a fixture-like sign-in screen, through the tools and then synthesis:
 /// the trace the tools record is one the `Synthesizer` drafts the expected flow from.
 #[tokio::test(flavor = "multi_thread")]

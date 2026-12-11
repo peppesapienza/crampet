@@ -105,7 +105,7 @@ impl ProjectWindow {
         }
     }
 
-    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
+    #[expect(clippy::too_many_lines, reason = "one screen's layout")]
     fn flow_table(&mut self, window: &Window, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
         let search = self.input(crate::window::inputs::Field::FlowSearch, cx);
         let Some(model) = &self.model.flows else {

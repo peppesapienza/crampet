@@ -136,7 +136,7 @@ impl RenderOnce for Checklist {
             );
         }
         let (done, total) = progress(&self.sections);
-        #[allow(clippy::cast_precision_loss, reason = "a plan's steps")]
+        #[expect(clippy::cast_precision_loss, reason = "a plan's steps")]
         let fraction = done as f32 / total.max(1) as f32;
         let bar = div()
             .flex_none()

@@ -276,10 +276,6 @@ pub(crate) fn quoted(labels: &[String]) -> String {
         .join(", ")
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "a block reads its item's row and where it sits in the turn"
-)]
 fn draw_block(
     key: &str,
     block: &Block,

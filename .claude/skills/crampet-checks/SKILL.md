@@ -15,10 +15,12 @@ scripts/check.sh --list    # shows which checks it would run
 
 - It picks checks from the paths changed since `origin/main` (committed, staged and untracked).
 - `--base <ref>` when your branch stacks on another one. `--all` runs everything.
-- The Rust checks (`rust-fmt`, `rust-clippy`, `rust-test`: `cargo nextest`, which also runs the
+- The Rust checks (`rust-fmt`, `rust-clippy`, `rust-doc`, `rust-test`: `cargo nextest`, which also runs the
   dependency-rule test) run when `Cargo.toml`, `Cargo.lock`, the toolchain files, `crates/`,
   `contracts/` or `fixtures/` change: the crates' tests read those golden files. The script finds
   rustup's cargo itself.
+- `rust-deps` (`cargo deny`, installed with `cargo install --locked cargo-deny`) runs when a manifest, `Cargo.lock` or
+  `deny.toml` changes.
 - The Swift checks (`format`, `driver`, `fixture`) run when the iOS driver or the fixture app change,
   and need a Mac. A change to the driver's package or `contracts/driver/` also runs its tests
   (`driver-contract`).

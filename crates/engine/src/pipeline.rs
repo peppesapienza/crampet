@@ -32,7 +32,7 @@ impl Engine {
     /// `redaction`'s secrets hidden (D43). `building` is called before the build starts,
     /// `preparing_device` once the builds are done, before the device is touched. On failure
     /// nothing is left running.
-    #[allow(clippy::too_many_arguments)] // The Swift build's signature: two phase callbacks.
+    #[expect(clippy::too_many_arguments, reason = "two phase callbacks")]
     pub(crate) async fn prepare_device(
         &self,
         project: &Project,

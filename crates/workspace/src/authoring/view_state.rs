@@ -243,7 +243,7 @@ impl AuthoringViewState {
     }
 
     /// Takes in the event, and returns the line the timeline shows for it, if any.
-    #[allow(clippy::too_many_lines)] // One arm per event, as the Swift build's switch.
+    #[expect(clippy::too_many_lines, reason = "one arm per event")]
     fn item(&mut self, event: &SessionEvent, time: SystemTime) -> Option<Item> {
         match event {
             SessionEvent::AuthoringStarted {

@@ -27,8 +27,7 @@ fn transition(from: State, input: Input, to: State, facts: Vec<Event>) -> Transi
     }
 }
 
-// One table, as Swift's `transitions` is.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one table")]
 fn transitions() -> Vec<Transition> {
     let mut transitions = vec![
         transition(

@@ -1,7 +1,7 @@
 //! What the ported Swift test target shares: the fixture's flows and short ways to build values.
 
-#![allow(clippy::too_many_lines)] // Ported Swift tests keep their cases in one place.
-#![allow(dead_code)]
+#![allow(clippy::too_many_lines, reason = "a test keeps its cases in one place")]
+#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::BTreeMap;
 use std::fs;

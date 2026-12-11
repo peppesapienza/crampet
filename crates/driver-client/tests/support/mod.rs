@@ -2,7 +2,7 @@
 //! 404 `UNKNOWN_COMMAND`, 400 `INVALID_ARGS`, the envelope) over handlers the test sets, or a
 //! handler that answers whatever bytes the test wants.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::HashMap;
 use std::future::Future;

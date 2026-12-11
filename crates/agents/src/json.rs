@@ -80,9 +80,9 @@ pub(crate) fn integer(number: &serde_json::Number) -> Option<i64> {
     }
     let float = number.as_f64()?;
     // -2^63 is exact as an f64; 2^63 is past the range.
-    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_precision_loss, reason = "-2^63 is exact as an f64")]
     let in_range = float.fract() == 0.0 && float >= i64::MIN as f64 && float < -(i64::MIN as f64);
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "`in_range` checked it")]
     in_range.then_some(float as i64)
 }
 

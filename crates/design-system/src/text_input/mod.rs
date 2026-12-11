@@ -508,7 +508,7 @@ impl TextInput {
         }
     }
 
-    #[allow(clippy::unused_self, reason = "an action listener's signature")]
+    #[expect(clippy::unused_self, reason = "an action listener's signature")]
     fn show_character_palette(
         &mut self,
         _: &ShowCharacterPalette,
@@ -996,7 +996,7 @@ impl Element for TextElement {
             let count = InputLayout::shape(&text, &runs, font_size, line_height, width, window)
                 .map_or(1, |layout| layout.visual_lines());
             let shown = count.clamp(*lines.start(), *lines.end());
-            #[allow(clippy::cast_precision_loss, reason = "a handful of lines")]
+            #[expect(clippy::cast_precision_loss, reason = "a handful of lines")]
             let height = line_height * shown as f32;
             size(width.unwrap_or_default(), height)
         });

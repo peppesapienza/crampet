@@ -270,7 +270,11 @@ fn step_id(value: &Value) -> Option<StepId> {
 }
 
 /// RFC 6902 equality: numbers compare by value, so `1` is `1.0`.
-#[allow(clippy::cast_precision_loss, clippy::float_cmp)]
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::float_cmp,
+    reason = "a YAML integer equals the same double, as RFC 6902 compares numbers"
+)]
 fn is_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Int(int), Value::Double(double)) | (Value::Double(double), Value::Int(int)) => {

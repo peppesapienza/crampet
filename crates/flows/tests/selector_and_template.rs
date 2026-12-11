@@ -1,7 +1,7 @@
 //! Ported from `SelectorAndTemplateTests` (`ElementSelectorGradeTests`, `TemplateTests`,
 //! `FlowVariableNamesTests`).
 
-#![allow(clippy::too_many_lines)] // Ported Swift tests keep their cases in one place.
+#![allow(clippy::too_many_lines, reason = "a test keeps its cases in one place")]
 
 mod support;
 

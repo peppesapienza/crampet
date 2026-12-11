@@ -1,5 +1,5 @@
 //! What the tests share: temporary folders, expectations and a probe for settled work.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::fs;
 use std::path::{Path, PathBuf};

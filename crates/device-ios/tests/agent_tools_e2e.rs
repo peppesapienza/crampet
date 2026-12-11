@@ -21,8 +21,10 @@ const SIGNED_IN: [&str; 2] = ["-crampetSkipLogin", "-crampetDisableAnimations"];
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a simulator: CRAMPET_E2E=1"]
-// One scripted session, as the Swift test is: splitting it would relaunch the fixture per part.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one scripted session: splitting it would relaunch the fixture per part"
+)]
 async fn navigation_tools_drive_the_fixture() {
     if !enabled() {
         return;

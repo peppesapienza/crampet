@@ -91,6 +91,16 @@ missing_errors_doc = "allow"
 must_use_candidate = "allow"
 # Every `unsafe` block says why it's sound (D78); crates/architecture says where they may be.
 undocumented_unsafe_blocks = "warn"
+# A lint is turned off with `#[expect]` and a reason, so it says why and goes once it's not needed.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"
+redundant_clone = "warn"
+todo = "warn"
+unimplemented = "warn"
+
+[workspace.lints.cargo]
+unused_dependencies = "warn"
 
 [profile.dev]
 debug = "line-tables-only"

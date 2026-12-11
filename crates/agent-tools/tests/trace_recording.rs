@@ -99,8 +99,7 @@ async fn records_a_tap_on_the_screen_it_started_from() {
     assert_ne!(traced.screen().await, before);
 }
 
-// One Swift test, ported whole.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one scenario, start to end")]
 #[tokio::test(flavor = "multi_thread")]
 async fn records_every_tool_that_acts_or_waits() {
     let relauncher = Arc::new(FakeRelauncher::default());

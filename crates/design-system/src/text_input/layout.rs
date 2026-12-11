@@ -85,7 +85,7 @@ impl InputLayout {
         paragraph.wrap_boundaries().len() + 1
     }
 
-    #[allow(clippy::cast_precision_loss, reason = "a text input's lines")]
+    #[expect(clippy::cast_precision_loss, reason = "a text input's lines")]
     fn height_of(&self, rows: usize) -> Pixels {
         self.line_height * rows as f32
     }

@@ -246,7 +246,7 @@ async fn driver_serves_the_fixture_app() {
 /// `bug-crash-settings` variant crashes (Swift `fatalError`) when Settings › About opens.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a simulator: CRAMPET_E2E=1"]
-#[allow(clippy::too_many_lines)] // One step after another, as the Swift test.
+#[expect(clippy::too_many_lines, reason = "one step after another")]
 async fn simctl_collects_evidence() {
     if !enabled() {
         return;

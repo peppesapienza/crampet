@@ -493,7 +493,7 @@ fn steps_panel(flow: &ProgressFlow, state: &RunViewState, theme: Theme) -> Panel
 }
 
 /// A step as it ran: its path, intent, action and selector, and its result.
-#[allow(clippy::too_many_lines, reason = "one screen's layout")]
+#[expect(clippy::too_many_lines, reason = "one screen's layout")]
 fn step_line(
     index: usize,
     step: &ProgressStep,
@@ -585,7 +585,6 @@ fn step_line(
                         .children(
                             definition
                                 .detail
-                                .clone()
                                 .map(|detail| code_chip(detail, true, theme)),
                         )
                 }))

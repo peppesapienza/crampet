@@ -33,7 +33,7 @@ fn summaries(entries: &[SessionEntry]) -> Vec<String> {
 // A run
 
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // One run, checked as the Swift test checks it.
+#[expect(clippy::too_many_lines, reason = "one run, checked step by step")]
 async fn a_run_goes_through_its_states_and_records_everything() {
     let (engine, platform, project) = set_up(Setup::default()).await;
 

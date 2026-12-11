@@ -154,8 +154,10 @@ pub fn fitting_label(rect: Rect, lines: &[Rect]) -> Option<usize> {
 /// A label cut short, or one over a smaller box (a bar's title over its buttons, a container's
 /// over its fields), reads as noise: the tree beside it names them all. Of two boxes the same size
 /// (a cell and its button), the one drawn later keeps its label.
-// Equal areas only come from boxes with the same frame, so exact equality is the test meant.
-#[allow(clippy::float_cmp)]
+#[expect(
+    clippy::float_cmp,
+    reason = "equal areas only come from boxes with the same frame, so exact equality is the test meant"
+)]
 pub fn label_is_covered(index: usize, rects: &[Rect], line: Rect) -> bool {
     let area = rects[index].area();
     rects.iter().enumerate().any(|(other, rect)| {

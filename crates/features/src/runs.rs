@@ -131,7 +131,7 @@ impl ProjectWindow {
 
     /// Picks the flows of a run: every one to begin with, narrowed by hand or by a tag. The
     /// environment and the device are the toolbar's, shown here as the line they make.
-    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
+    #[expect(clippy::too_many_lines, reason = "one screen's layout")]
     pub(crate) fn new_run_sheet(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dropped = &self.new_run.as_ref()?.dropped;
         let flows = self.model.flows.as_ref()?;

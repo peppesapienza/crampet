@@ -307,7 +307,7 @@ impl Element for Body {
 }
 
 /// The offset in `source` nearest to `position`: its start above the text, its end below.
-#[allow(clippy::cast_precision_loss, reason = "a text's rows")]
+#[expect(clippy::cast_precision_loss, reason = "a text's rows")]
 fn offset_at(
     layout: &TextLayout,
     source: &str,

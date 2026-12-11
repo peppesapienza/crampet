@@ -108,7 +108,7 @@ impl ProjectWindow {
     }
 
     /// Every file of the session, grouped by flow, with filters by kind and a search.
-    #[allow(clippy::too_many_lines, reason = "one panel's layout")]
+    #[expect(clippy::too_many_lines, reason = "one panel's layout")]
     fn files_panel(
         &self,
         groups: &[EvidenceGroup],
@@ -351,7 +351,7 @@ impl ProjectWindow {
 
 /// Where a flow stopped: its screen, the step and its error, what the screen held nearest to what
 /// the step looked for, and the last run that passed it.
-#[allow(clippy::too_many_lines, reason = "one screen's layout")]
+#[expect(clippy::too_many_lines, reason = "one screen's layout")]
 fn stop_panel(
     index: usize,
     stop: &Stop,
@@ -806,7 +806,7 @@ fn fitted_width(ratio: f32) -> Pixels {
 
 /// The boxes the wireframe draws: elements with a name, a mark or a surface of their own, so the
 /// layout reads without every container's outline.
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     reason = "points on a screen, far inside f32"
 )]
@@ -850,7 +850,7 @@ pub fn wireframe(snapshot: &SnapshotPreview, width: Pixels) -> SnapshotWireframe
     SnapshotWireframe::new(screen_size(snapshot), boxes, width)
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     reason = "points on a screen, far inside f32"
 )]
@@ -859,7 +859,7 @@ fn screen_size(snapshot: &SnapshotPreview) -> gpui::Size<f32> {
 }
 
 /// The tree's line for an element: indented, its role in the accent, its mark's colour behind.
-#[allow(clippy::cast_precision_loss, reason = "a tree's depth")]
+#[expect(clippy::cast_precision_loss, reason = "a tree's depth")]
 fn tree_line(element: &PreviewElement, theme: Theme) -> Div {
     let background = match element.mark {
         Some(Mark::Matched) => Some(wash(theme.glacier())),
@@ -940,7 +940,7 @@ fn evidence_image(file: &Path, width: impl FnOnce(f32) -> Pixels, theme: Theme) 
 }
 
 /// A PNG's or a JPEG's size in pixels, from its header.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "an image's pixels, far inside f32"
 )]

@@ -248,7 +248,7 @@ impl FakeDevice {
                 listed += 1.0;
                 y
             } else {
-                #[allow(clippy::cast_precision_loss)]
+                #[expect(clippy::cast_precision_loss, reason = "a handful of snapshots")]
                 let moved = 10.0 * state.snapshots.min(element.moves_until_snapshot) as f64;
                 let y = 100.0 + stacked * 60.0 + moved;
                 stacked += 1.0;
@@ -460,7 +460,7 @@ impl UIDriver for FakeDevice {
             ElementAction::TypeText { text, replace } => {
                 let mode = if *replace { "replacing" } else { "appending" };
                 state.log.push(format!("type {mode} into {query}"));
-                let key = element.identifier.clone().unwrap_or_default();
+                let key = element.identifier.unwrap_or_default();
                 let before = if *replace {
                     String::new()
                 } else {
@@ -486,7 +486,7 @@ impl UIDriver for FakeDevice {
     ) -> Result<(), CrampetError> {
         let mut state = self.state();
         state.log.push("swipe".to_owned());
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(clippy::cast_precision_loss, reason = "a handful of rows")]
         let list_length = self
             .screens
             .get(&state.screen)

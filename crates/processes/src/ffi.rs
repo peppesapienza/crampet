@@ -1,7 +1,7 @@
 //! The crate's only `unsafe`: `setsid` before `exec` on Unix, and Job Objects on Windows. The
 //! workspace denies `unsafe_code`; this module alone allows it, each block with its SAFETY
 //! argument (#294 leaves the owner to confirm the scope).
-#![allow(unsafe_code)]
+#![allow(unsafe_code, reason = "one of the FFI modules D78 allows `unsafe` in")]
 
 #[cfg(unix)]
 pub(crate) use unix::start_session;

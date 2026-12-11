@@ -46,7 +46,10 @@ fn refs_of(found: &Match<'_>) -> Vec<String> {
 }
 
 /// A `located` answer naming one element, as `Option` compares with it.
-#[allow(clippy::unnecessary_wraps)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "what `located` returns, to compare with"
+)]
 fn one(r#ref: &str) -> Option<String> {
     Some(r#ref.to_owned())
 }

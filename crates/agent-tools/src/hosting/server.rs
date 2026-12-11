@@ -277,8 +277,10 @@ impl SessionTools {
     }
 }
 
-// The trait's methods return futures; `list_tools` happens not to await.
-#[allow(clippy::unused_async_trait_impl)]
+#[expect(
+    clippy::unused_async_trait_impl,
+    reason = "the trait's methods return futures; `list_tools` happens not to await"
+)]
 impl ServerHandler for SessionTools {
     fn get_info(&self) -> ServerConfig {
         let mut capabilities = ServerCapabilities::builder().enable_tools().build();

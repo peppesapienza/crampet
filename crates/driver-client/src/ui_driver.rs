@@ -328,7 +328,10 @@ impl IntoDevice for AppStatus {
 impl IntoDevice for ScreenFrame {
     type Device = DeviceFrame;
 
-    #[allow(clippy::cast_precision_loss)] // A screen's pixels are far below 2^52.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a screen's pixels are far below 2^52"
+    )]
     fn into_device(self) -> DeviceFrame {
         DeviceFrame {
             jpeg: self.jpeg,

@@ -177,7 +177,10 @@ prompts, and the CLI's surface (`contracts/baseline/`).
   - `.githooks/commit-msg` enforces this through `scripts/check-commit-message.sh`. Enable it once per clone with
     `git config core.hooksPath .githooks` (a worktree shares the clone's config).
   - `scripts/check-commit-range.sh origin/main` checks a branch's commits; CI's `commits.yml` adds `--check-issues`.
-- Formatting and lints: `rustfmt` (`max_width = 100`) and `clippy -D warnings` (pedantic).
+- Formatting and lints: `rustfmt` (`max_width = 100`) and `clippy -D warnings` (pedantic). Turn a lint off where it
+  fires, with `#[expect(…, reason = "…")]`, not `#[allow]`: it warns once it's no longer needed. `#[allow]` is for one
+  that fires only in some builds. Code that ships doesn't `unwrap`: it returns an error, or says with `expect` why it
+  can't fail. A poisoned lock is taken anyway (`unwrap_or_else(PoisonError::into_inner)`).
 - Comments say *why*, not *what*: a constraint, a measured fact, a decision (`D21`, `ADR-0013`), a gotcha or an
   invariant the code can't show. Don't write one that restates a name or signature, narrates the next line, or
   repeats a doc in `docs/`: link it instead. Keep doc comments to one to three lines; reach for a bulleted block only
@@ -210,6 +213,8 @@ prompts, and the CLI's surface (`contracts/baseline/`).
   never add two. The app is its own design reference (D67): check a screen in the `gallery` over the recorded
   sessions.
 - Dependencies are deliberately few: ADR-0018 lists them, and adding one beyond that list needs a line there.
+  `cargo deny check` holds them to `deny.toml`: no known vulnerability or yanked release, and only the licences and
+  git sources it lists.
 - Tests: `cargo nextest`. Tests that need a simulator or Xcode are `#[ignore]`d and skip unless `CRAMPET_E2E=1`.
   One simulator runs one XCUITest session at a time: parallel E2E runs (two worktrees, two agents) each pass their
   own simulator's UDID in `CRAMPET_E2E_DEVICE_ID` (default: an "iPhone 17").
@@ -235,6 +240,7 @@ cargo build --workspace
 cargo nextest run --workspace                      # every crate's tests, the dependency-rule test included
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo deny check                                   # vulnerabilities, licences, sources (cargo install --locked cargo-deny)
 cargo run -p crampet-cli --bin crampet -- --help   # the CLI from its sources
 cargo run -p crampet-app                           # the desktop app (CRAMPET_STORE=<folder> for a scratch store)
 cargo run -p crampet-gallery --bin gallery         # every component and screen, over recorded data

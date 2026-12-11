@@ -215,7 +215,7 @@ async fn fetches_a_frame() {
     let mut router = Router::new();
     // Echoes the payload in the size, so the test sees what arrived.
     router.handle_raw(ScreenFrameCommand, |payload: FramePayload| async move {
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "whole percentages")]
         Ok(ScreenFrame {
             jpeg: vec![0xFF, 0xD8, 0xFF, 0xD9],
             width: (payload.scale * 100.0) as i64,

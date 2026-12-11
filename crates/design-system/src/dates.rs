@@ -67,7 +67,7 @@ pub fn relative(date: SystemTime, now: SystemTime, abbreviated: bool) -> String 
 
 /// As Foundation does, from 23½ hours on the clock it counts the calendar days between the two,
 /// so 25 hours ago is `2 days ago` just after midnight and `yesterday` just before it.
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,

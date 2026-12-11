@@ -209,7 +209,7 @@ fn form(lifted: bool) -> Vec<Element> {
         .into_iter()
         .enumerate()
         .map(|(index, element)| {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(clippy::cast_precision_loss, reason = "a handful of fields")]
             let y = top - 40.0 + index as f64 * 40.0;
             element.frame(Rect::new(0.0, y, 100.0, 40.0))
         })

@@ -1,7 +1,7 @@
 //! The crate's only `unsafe` (D78): macOS's Quick Look panel. The panel takes what it shows from
 //! the first responder in the key or main window's chain that agrees to control it, so a
 //! responder of ours is linked in right after the window. GPUI's views don't need to know.
-#![allow(unsafe_code)]
+#![allow(unsafe_code, reason = "one of the FFI modules D78 allows `unsafe` in")]
 
 use std::cell::RefCell;
 use std::path::Path;

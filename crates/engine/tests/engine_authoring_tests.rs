@@ -643,7 +643,7 @@ async fn within_a_minute<T>(test: impl Future<Output = T>) -> T {
 // A whole session
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // The Swift test, step for step.
+#[expect(clippy::too_many_lines, reason = "one session, step by step")]
 async fn a_session_goes_from_the_intent_to_a_saved_flow() {
     within_a_minute(async {
         let agents = ScriptedAgents::new(
@@ -918,7 +918,7 @@ fn ask_which(client: Client, _: Issues) -> Pin<Box<dyn Future<Output = ()> + Sen
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // The Swift test, step for step.
+#[expect(clippy::too_many_lines, reason = "one session, step by step")]
 async fn a_rejected_recording_starts_over_from_a_clean_launch() {
     within_a_minute(async {
         let plan = r#"{"intents":["Tap Continue"],"reusedFlows":["app.home"],"vars":[],"secrets":[],"openQuestions":[]}"#;

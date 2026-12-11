@@ -1,7 +1,7 @@
 //! The crate's only `unsafe`: a file control rusqlite doesn't wrap. The workspace denies
 //! `unsafe_code`; this module alone allows it, as `crampet-processes`' does (#294 leaves the
 //! owner to confirm the scope).
-#![allow(unsafe_code)]
+#![allow(unsafe_code, reason = "one of the FFI modules D78 allows `unsafe` in")]
 
 use std::ffi::c_int;
 

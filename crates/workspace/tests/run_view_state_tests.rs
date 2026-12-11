@@ -170,7 +170,7 @@ fn counts_flows_by_how_they_ended() {
 #[test]
 fn ignores_results_no_step_and_no_flow_are_waiting_for() {
     let before = state(vec![changed(SessionState::Executing)]);
-    let mut after = before.clone();
+    let mut after = before;
     after.apply(&entry(2, SystemTime::now(), started("s1", flow(), "")));
     after.apply(&entry(
         3,

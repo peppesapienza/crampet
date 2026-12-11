@@ -133,12 +133,18 @@ impl Report {
         println!("SKIP  {line}");
     }
 
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only a Mac has a baseline to compare a soak with")
+    )]
     fn note(line: &str) {
         println!("NOTE  {line}");
     }
 
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only a Mac has a baseline to compare a soak with")
+    )]
     fn median(&mut self, what: &str, now: &str, baseline: &str, unit: Unit) {
         let unit_symbol = unit.symbol();
         match Median::compare(now, baseline, unit) {

@@ -95,7 +95,7 @@ fn refuses_to_approve_while_a_question_is_open() {
     assert_eq!(session.state(), State::AwaitingPlanReview);
 
     let answered = Plan::with(
-        asking.intents.clone(),
+        asking.intents,
         vec![],
         vec![],
         vec![],

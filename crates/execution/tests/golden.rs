@@ -191,7 +191,10 @@ fn every_recorded_snapshot_round_trips() {
 fn swift_spelling(value: Value) -> Value {
     match value {
         Value::Number(number) => match number.as_f64() {
-            #[allow(clippy::cast_possible_truncation, clippy::float_cmp)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the guard keeps it inside i64"
+            )]
             Some(float) if number.is_f64() && float.fract() == 0.0 && float.abs() < 1e15 => {
                 Value::from(float as i64)
             }

@@ -4,7 +4,7 @@
 //! inspector.
 //!
 //! The view's own state (the composer's words, the plan as the person edits it, the screen shown
-//! larger) is [`Author`], kept by the window; [`ProjectWindow::sync_author`] starts its tasks.
+//! larger) is `Author`, kept by the window; `ProjectWindow::sync_author` starts its tasks.
 
 mod cards;
 mod composer;
@@ -46,7 +46,7 @@ gpui::actions!(
 
 /// The Author screen's state beside the window's model.
 #[derive(Default)]
-#[allow(
+#[expect(
     clippy::option_option,
     reason = "off the screen, or on it with a value or none, as `onChange` compares"
 )]

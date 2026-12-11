@@ -50,7 +50,10 @@ impl Mirror {
     /// Starts, keeps or stops the stream of the mirror in `slot` for `target` (a session, and
     /// whether it streams). The same session
     /// keeps its last frame. While `preloading`, it runs until the first frame, for the gallery.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "where the mirror lives, whom it follows, and how it streams"
+    )]
     pub fn sync<V: 'static>(
         view: &mut V,
         slot: fn(&mut V) -> &mut Option<Mirror>,
@@ -115,7 +118,7 @@ impl Mirror {
     }
 
     /// What the design system's mirror shows: the newest frame under a LIVE badge, or a still.
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         reason = "points on a screen, far inside f32"
     )]

@@ -1,6 +1,10 @@
 //! What the tests share: screens to match selectors on, and `FakeDevice`.
 // Each test binary uses a part of it.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    unused_imports,
+    reason = "each test binary uses some of the support"
+)]
 
 mod fake_device;
 
@@ -11,7 +15,6 @@ use crampet_device::{ElementNode, ElementRef, Snapshot, Traits};
 use crampet_flows::{ElementSelector, SelectorKeys, Template, TextMatch};
 use crampet_primitives::{Keyword, Rect, Role, Size};
 
-#[allow(unused_imports)]
 pub use fake_device::{FakeDevice, FakeElement};
 
 /// A selector with `keys`, which must make one.
@@ -20,13 +23,19 @@ pub fn selector(keys: SelectorKeys) -> ElementSelector {
 }
 
 /// `"literal"`: an exact match. In an `Option` for `SelectorKeys`' fields.
-#[allow(clippy::unnecessary_wraps)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the type `SelectorKeys` has for its fields"
+)]
 pub fn equals(literal: &str) -> Option<TextMatch> {
     Some(TextMatch::Equals(Template::literal(literal)))
 }
 
 /// An exact match of a template with variables.
-#[allow(clippy::unnecessary_wraps)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the type `SelectorKeys` has for its fields"
+)]
 pub fn equals_template(template: &str) -> Option<TextMatch> {
     Some(TextMatch::Equals(
         Template::new(template).expect("a template"),

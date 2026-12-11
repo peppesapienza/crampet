@@ -119,7 +119,7 @@ impl WelcomeView {
         self.doctor_task = self.run(step, cx);
     }
 
-    #[allow(clippy::unnecessary_wraps, reason = "a lens's signature")]
+    #[expect(clippy::unnecessary_wraps, reason = "a lens's signature")]
     fn doctor_lens(view: &mut Self) -> Option<&mut DoctorModel> {
         Some(&mut view.doctor)
     }
@@ -176,7 +176,7 @@ impl WelcomeView {
 
     /// Opens the project `folder` is in. The window stays meanwhile, its buttons disabled, so
     /// there's nothing to cancel.
-    #[allow(clippy::needless_pass_by_value, reason = "a chosen folder's handler")]
+    #[expect(clippy::needless_pass_by_value, reason = "a chosen folder's handler")]
     pub fn open(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         let read = self.opening.begin_checkout(&folder);
         let step = Step::then(read, |view: &mut Self, opened| {

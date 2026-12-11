@@ -267,7 +267,7 @@ async fn cancelling_interrupts_and_keeps_the_final_result() {
     let result = tokio::time::timeout(Duration::from_secs(5), finished(&events))
         .await
         .unwrap();
-    #[allow(clippy::float_cmp)] // Parsed, never computed.
+    #[expect(clippy::float_cmp, reason = "parsed, never computed")]
     let cost = result.cost_usd == 0.0421;
     assert!(cost);
     assert_eq!(claude.signals(), ["SIGINT"]);

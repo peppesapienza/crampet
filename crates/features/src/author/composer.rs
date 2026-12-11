@@ -426,7 +426,7 @@ fn primary(
 }
 
 /// What the composer's slots read: the session's state and the person's words, now.
-#[allow(
+#[expect(
     clippy::struct_excessive_bools,
     reason = "what the composer reads off the session's state"
 )]
@@ -474,7 +474,7 @@ fn empty() -> AnyElement {
 }
 
 /// The composer's hint and actions for `mode`, each reading the session as it is when drawn.
-#[allow(clippy::too_many_lines, reason = "one arm per composer")]
+#[expect(clippy::too_many_lines, reason = "one arm per composer")]
 fn with_slots(
     composer: FeedComposer,
     mode: &Mode,

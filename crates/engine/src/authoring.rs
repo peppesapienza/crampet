@@ -41,7 +41,7 @@ impl Engine {
     /// - `STORAGE_FAILED` when the session's log can't be written.
     ///
     /// Needs a Tokio runtime: the session runs as a task of its own.
-    #[allow(clippy::too_many_lines)] // Ported step for step, in the Swift build's order.
+    #[expect(clippy::too_many_lines, reason = "one step after another, in order")]
     pub async fn start_authoring(
         &self,
         project: &Project,

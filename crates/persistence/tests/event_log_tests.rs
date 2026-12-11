@@ -152,7 +152,7 @@ fn survives_a_torn_last_line() {
     reopened.close().unwrap();
 
     assert_eq!(next.seq, 4);
-    let mut expected = before.clone();
+    let mut expected = before;
     expected.push(next.clone());
     assert_eq!(entries(&path, 1), expected);
     assert_eq!(entries(&path, 4), [next]);

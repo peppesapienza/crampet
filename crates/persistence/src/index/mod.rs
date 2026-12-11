@@ -119,7 +119,7 @@ impl IndexStore {
     }
 
     /// Runs `updates` in one `IMMEDIATE` transaction, committed if it returns `Ok`. Errors from
-    /// SQLite become `STORAGE_FAILED` "Couldn't <action>: …"; a `CrampetError` passes through.
+    /// SQLite become `STORAGE_FAILED` `Couldn't <action>: …`; a `CrampetError` passes through.
     pub async fn write<T: Send + 'static>(
         &self,
         action: impl Into<String>,

@@ -15,8 +15,10 @@ impl FrameRate {
     pub fn per_second(&self) -> Option<f64> {
         let (first, last) = (self.captures.first()?, self.captures.last()?);
         let span = last.duration_since(*first).ok().filter(|s| !s.is_zero())?;
-        // A handful of frames: far below where `f64` loses precision.
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a handful of frames: far below where `f64` loses precision"
+        )]
         let intervals = (self.captures.len() - 1) as f64;
         Some(intervals / span.as_secs_f64())
     }

@@ -317,7 +317,7 @@ fn step(
 }
 
 /// What the Swift generator did, call for call.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one call per line of the Swift generator"
 )]

@@ -27,8 +27,11 @@ impl Shown for Duration {
     fn shown(&self) -> String {
         // Rounded half away from zero, as Swift's `rounded()`.
         let tenths = (self.as_secs_f64() * 10.0).round();
-        // Whole tenths of a duration, which is never negative and never near `u64::MAX`.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "whole tenths of a duration, which is never negative and never near `u64::MAX`"
+        )]
         let tenths = tenths as u64;
         let (minutes, rest) = (tenths / 600, tenths % 600);
         let seconds = format!("{}.{} s", rest / 10, rest % 10);

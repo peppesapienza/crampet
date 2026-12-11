@@ -205,7 +205,10 @@ fn element(query: ElementQuery, expected_frame: Option<Rect>) -> ElementTarget {
 /// does (another drift or fallback, no app, a volume button, a depth, the main actor, a
 /// screenshot, shutting down): the client alone sends those.
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // One table of calls and the files they send.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one table of calls and the files they send"
+)]
 async fn the_port_sends_the_contracts_requests() {
     let timeout = Duration::from_secs(3);
     let acts = [
@@ -417,7 +420,7 @@ fn nodes(snapshot: &Snapshot) -> Vec<(String, Traits)> {
 }
 
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // One check per response file.
+#[expect(clippy::too_many_lines, reason = "one check per response file")]
 async fn every_response_decodes_into_the_device_value() {
     let frame_at = Rect::new(24.0, 612.0, 342.0, 50.0);
     assert_eq!(

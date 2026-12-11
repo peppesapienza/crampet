@@ -89,9 +89,11 @@ struct WideUnits(Duration);
 
 impl fmt::Display for WideUnits {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // Foundation rounds the smallest unit shown. A budget's time is positive and far below
-        // `u64::MAX` seconds.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a budget's time is positive and far below `u64::MAX` seconds"
+        )]
         let total = (self.0.as_secs_f64().round()) as u64;
         let (hours, minutes, seconds) = (total / 3600, total / 60 % 60, total % 60);
         let parts: Vec<String> = [(hours, "hour"), (minutes, "minute"), (seconds, "second")]

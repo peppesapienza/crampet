@@ -56,11 +56,18 @@ impl Median {
 /// How many of `runs` soak runs may fail: the baseline's rate over as many runs, plus one, since
 /// a loaded Mac breaks a run now and then (a `simctl launch` timeout).
 pub fn allowed_failures(runs: u64, baseline_passed: u64, baseline_runs: u64) -> u64 {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a soak has tens of runs, far inside f64"
+    )]
     let allowed =
         (baseline_runs as f64 - baseline_passed as f64) * runs as f64 / baseline_runs as f64 + 1.0;
     // awk's `%d` truncates.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "awk's `%d` truncates too"
+    )]
     let allowed = allowed.max(0.0) as u64;
     allowed
 }

@@ -21,7 +21,7 @@ fn selected(spec: &DeviceSpec, devices: &[DeviceInfo]) -> Option<DeviceId> {
     spec.select(devices).map(|device| device.id.clone())
 }
 
-#[allow(clippy::unnecessary_wraps)] // compared with `select`'s result
+#[expect(clippy::unnecessary_wraps, reason = "compared with `select`'s result")]
 fn id(raw: &str) -> Option<DeviceId> {
     Some(DeviceId::new(raw))
 }

@@ -221,7 +221,7 @@ mod optional_date {
     use crampet_primitives::wire::iso8601;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    #[allow(clippy::ref_option)]
+    #[expect(clippy::ref_option, reason = "serde's `with` signature")]
     pub(super) fn serialize<S: Serializer>(
         date: &Option<SystemTime>,
         serializer: S,

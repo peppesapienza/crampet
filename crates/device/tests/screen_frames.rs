@@ -119,7 +119,7 @@ impl ScreenOnlyDriver for FrameDriver {
         if let Some(failure) = (self.failure)(call) {
             return Err(failure);
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "a handful of frames")]
         let last = call as u8;
         Ok(DeviceFrame {
             jpeg: vec![0xFF, 0xD8, last],

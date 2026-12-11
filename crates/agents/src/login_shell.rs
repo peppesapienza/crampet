@@ -1,7 +1,7 @@
 //! The agent variables the user's login shell exports (ADR-0017).
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -115,7 +115,7 @@ impl Default for LoginShell {
 impl LoginShellReading for LoginShell {
     async fn agent_variables(&self, refresh: bool) -> BTreeMap<String, String> {
         let mut read = {
-            let mut cached = self.read.lock().expect("the login shell's lock");
+            let mut cached = self.read.lock().unwrap_or_else(PoisonError::into_inner);
             match cached.as_ref() {
                 Some(read) if !refresh => read.clone(),
                 _ => {

@@ -219,7 +219,7 @@ impl ChangeRow {
                     .flex_none()
                     .code()
                     .text_color(theme.ink_subtle())
-                    .child(text("id", id.clone()))
+                    .child(text("id", id))
             }))
             .child(title)
             .children(self.detail.map(|detail| {

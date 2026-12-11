@@ -3,7 +3,7 @@
 //!
 //! [`ProjectWindow`] holds the [`ProjectWindowModel`] and the views' own state: the session page's
 //! run, the mirrors, the sheets, the pickers. Their tasks are started by
-//! [`ProjectWindow::sync`]: each render compares what a task was started for with what's on
+//! `ProjectWindow::sync`: each render compares what a task was started for with what's on
 //! screen, and starts it again, or drops it, which stops it.
 
 mod detail;
@@ -112,7 +112,7 @@ pub(crate) struct NewRun {
 }
 
 /// A checkout's window (D60).
-#[allow(clippy::struct_excessive_bools, reason = "the views' own state")]
+#[expect(clippy::struct_excessive_bools, reason = "the views' own state")]
 pub struct ProjectWindow {
     pub model: ProjectWindowModel,
     pub(crate) columns: Columns,
@@ -147,7 +147,7 @@ pub struct ProjectWindow {
     /// The roles whose model the user is typing an id for.
     pub(crate) pinning: HashSet<AgentRole>,
     /// What the Agents screen showed at the last render, to see it come and go.
-    #[allow(
+    #[expect(
         clippy::option_option,
         reason = "off the screen, or on its list or a page"
     )]

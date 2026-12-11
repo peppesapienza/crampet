@@ -118,7 +118,7 @@ const LINE_MIN_HEIGHT: gpui::Pixels = px(22.);
 /// One step: an icon, a one-line title that truncates and a detail (a target, a count, a
 /// duration) that doesn't.
 #[derive(Debug, IntoElement)]
-#[allow(
+#[expect(
     clippy::struct_excessive_bools,
     reason = "independent modifiers, each set by its own builder method"
 )]
@@ -356,7 +356,7 @@ impl RenderOnce for TraceDisclosure {
             window.use_keyed_state(self.id.clone(), cx, |_, _| DisclosureChoice::default());
         let chose = choice.read(cx).0.is_some();
         let expanded = is_expanded(choice.read(cx).0, self.is_running);
-        let toggle = choice.clone();
+        let toggle = choice;
         // Distinct for each disclosure: its siblings would otherwise share one fade.
         let fade = ElementId::from((self.id.clone(), "content"));
         div()

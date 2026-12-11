@@ -1,6 +1,6 @@
 //! What several suites share: the fake project the Swift tests' `Project.fake` builds.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

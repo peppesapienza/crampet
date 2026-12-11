@@ -174,7 +174,7 @@ impl EvidenceModel {
                 model.items = EvidenceItem::items(&files, &run);
                 model.phase = EvidencePhase::Loaded;
                 if model.selection.is_none() {
-                    model.selection = model.stops_first(&run).map(|i| i.path.clone());
+                    model.selection = model.stops_first(&run).map(|i| i.path);
                 }
                 let read = read_stops(
                     Arc::clone(&model.reader),

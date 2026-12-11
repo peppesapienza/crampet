@@ -34,8 +34,10 @@ impl InteractionTrace {
     }
 }
 
-// An action is most of a trace's entries, so boxing it would save nothing.
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "an action is most of a trace's entries, so boxing it would save nothing"
+)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(from = "EntryWire", into = "EntryWire")]
 pub enum Entry {
@@ -259,7 +261,10 @@ pub enum Check {
 
 // Wire mirrors: Swift's synthesized `Codable` shapes.
 
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the wire form of `Entry`, which isn't boxed either"
+)]
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 enum EntryWire {

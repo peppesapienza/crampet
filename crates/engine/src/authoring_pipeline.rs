@@ -235,7 +235,7 @@ impl AuthoringPipeline {
 
     /// The device, the app where the plan's reused flows leave it, and the Operator on one tool
     /// session over it.
-    #[allow(clippy::too_many_lines)] // Ported step for step, in the Swift build's order.
+    #[expect(clippy::too_many_lines, reason = "one step after another, in order")]
     async fn prepare(&self, plan: &Plan, held: &Mutex<Held>) -> Result<Exploration, CrampetError> {
         if let Some(name) = plan
             .vars
@@ -363,7 +363,7 @@ impl AuthoringPipeline {
         });
         let mut agent = OperatorAgent::new(
             Arc::clone(&self.backend),
-            McpServer::new(endpoint.url.clone(), endpoint.token.clone()),
+            McpServer::new(endpoint.url.clone(), endpoint.token),
             &self.scratch,
             host,
         );

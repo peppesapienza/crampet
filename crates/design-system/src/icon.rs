@@ -1,10 +1,9 @@
 //! The app's icons (D80): Lucide's SVGs (ISC, notice in `assets/lucide/LICENSE`, shipped as
 //! [`LUCIDE_LICENSE`]), bundled here and the same on every OS, since SF Symbols may only be used
-//! on Apple platforms. The screens were designed with SF Symbols, and each maps to its closest
-//! Lucide icon in [`Icon::from_sf_symbol`]; the table below is that mapping.
+//! on Apple platforms.
 //!
-//! Lucide has no filled set. An SF Symbol's `.fill` variant maps to a `…-filled` file derived from
-//! the Lucide icon: its outline filled, and any mark inside it (a check, a cross) cut out.
+//! Lucide has no filled set: a `…-filled` file is derived from the Lucide icon, its outline filled
+//! and any mark inside it (a check, a cross) cut out.
 
 use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
@@ -24,12 +23,12 @@ pub const LUCIDE_LICENSE: &str = include_str!("../assets/lucide/LICENSE");
 pub const LUCIDE_VERSION: &str = "0.469.0";
 
 macro_rules! icons {
-    ($($variant:ident $file:literal [$($symbol:literal),*];)*) => {
+    ($($variant:ident $file:literal;)*) => {
         /// An icon: `Icon::Sparkles.image().size(px(12.)).color(theme.agent())`.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum Icon {
             $(
-                #[doc = concat!("`", $file, "`, for SF Symbols ", $("`", $symbol, "` ",)*)]
+                #[doc = concat!("`", $file, "`")]
                 $variant,
             )*
         }
@@ -42,16 +41,6 @@ macro_rules! icons {
                 match self { $(Self::$variant => $file,)* }
             }
 
-            /// The SF Symbols this icon stands for.
-            pub fn sf_symbols(self) -> &'static [&'static str] {
-                match self { $(Self::$variant => &[$($symbol),*],)* }
-            }
-
-            /// The icon for an SF Symbol, by its name.
-            pub fn from_sf_symbol(symbol: &str) -> Option<Self> {
-                Self::ALL.iter().copied().find(|icon| icon.sf_symbols().contains(&symbol))
-            }
-
             pub fn svg(self) -> &'static [u8] {
                 match self {
                     $(Self::$variant => include_bytes!(concat!("../assets/lucide/", $file, ".svg")),)*
@@ -62,81 +51,81 @@ macro_rules! icons {
 }
 
 icons! {
-    ArrowUp "arrow-up" ["arrow.up"];
-    BadgeCheckFilled "badge-check-filled" ["checkmark.seal.fill"];
-    BadgeXFilled "badge-x-filled" ["xmark.seal.fill"];
-    Bandage "bandage" ["bandage"];
-    Camera "camera" ["camera"];
-    Check "check" ["checkmark"];
-    ChevronDown "chevron-down" ["chevron.down"];
-    ChevronLeft "chevron-left" ["chevron.left", "chevron.backward"];
-    ChevronRight "chevron-right" ["chevron.right"];
-    Circle "circle" ["circle"];
-    CircleCheck "circle-check" ["checkmark.circle"];
-    CircleCheckFilled "circle-check-filled" ["checkmark.circle.fill"];
-    CircleDotFilled "circle-dot-filled" ["circle.inset.filled", "largecircle.fill.circle", "record.circle"];
-    CircleMinus "circle-minus" ["minus.circle"];
-    CirclePlay "circle-play" ["play.circle"];
-    CircleX "circle-x" ["xmark.circle"];
-    Clock "clock" ["clock"];
-    Columns2 "columns-2" ["rectangle.split.2x1"];
-    Copy "copy" ["doc.on.doc"];
-    Download "download" ["tray.and.arrow.down"];
-    Ellipsis "ellipsis" ["ellipsis"];
-    Eye "eye" ["eye"];
-    File "file" ["doc"];
-    FileSearch "file-search" ["doc.text.magnifyingglass"];
-    FileText "file-text" ["doc.text"];
-    Film "film" ["film"];
-    Folder "folder" ["folder"];
-    Hand "hand" ["hand.draw"];
-    Hourglass "hourglass" ["hourglass"];
-    Image "image" ["photo"];
-    Info "info" ["info.circle"];
-    KeyRound "key-round" ["key"];
-    Keyboard "keyboard" ["keyboard.chevron.compact.down"];
-    Layers "layers" ["sparkles.rectangle.stack"];
-    LayoutGrid "layout-grid" ["square.grid.2x2"];
-    List "list" ["list.bullet.rectangle"];
+    ArrowUp "arrow-up";
+    BadgeCheckFilled "badge-check-filled";
+    BadgeXFilled "badge-x-filled";
+    Bandage "bandage";
+    Camera "camera";
+    Check "check";
+    ChevronDown "chevron-down";
+    ChevronLeft "chevron-left";
+    ChevronRight "chevron-right";
+    Circle "circle";
+    CircleCheck "circle-check";
+    CircleCheckFilled "circle-check-filled";
+    CircleDotFilled "circle-dot-filled";
+    CircleMinus "circle-minus";
+    CirclePlay "circle-play";
+    CircleX "circle-x";
+    Clock "clock";
+    Columns2 "columns-2";
+    Copy "copy";
+    Download "download";
+    Ellipsis "ellipsis";
+    Eye "eye";
+    File "file";
+    FileSearch "file-search";
+    FileText "file-text";
+    Film "film";
+    Folder "folder";
+    Hand "hand";
+    Hourglass "hourglass";
+    Image "image";
+    Info "info";
+    KeyRound "key-round";
+    Keyboard "keyboard";
+    Layers "layers";
+    LayoutGrid "layout-grid";
+    List "list";
     // The spinner, which isn't an SF Symbol: [`crate::Spinner`] turns it.
-    LoaderCircle "loader-circle" [];
-    ListOrdered "list-ordered" ["list.number"];
-    ListTree "list-tree" ["list.bullet.indent"];
-    LockFilled "lock-filled" ["lock.fill"];
-    Maximize2 "maximize-2" ["arrow.up.left.and.arrow.down.right"];
-    MessageCircleQuestion "message-circle-question" ["questionmark.bubble"];
-    MessageCircleWarning "message-circle-warning" ["exclamationmark.bubble"];
-    Minus "minus" ["minus"];
-    OctagonAlert "octagon-alert" ["exclamationmark.octagon"];
-    OctagonX "octagon-x" ["xmark.octagon"];
-    Package "package" ["shippingbox"];
-    PanelLeft "panel-left" ["sidebar.leading"];
-    PanelRight "panel-right" ["sidebar.trailing"];
-    PlayFilled "play-filled" ["play.fill"];
-    Plus "plus" ["plus"];
-    Pointer "pointer" ["hand.tap"];
-    RotateCw "rotate-cw" ["arrow.clockwise"];
-    Search "search" ["magnifyingglass"];
-    Server "server" ["server.rack"];
-    Settings "settings" ["gearshape"];
-    ShieldCheck "shield-check" ["checkmark.shield"];
-    SlidersHorizontal "sliders-horizontal" ["slider.horizontal.3"];
-    Smartphone "smartphone" ["iphone"];
-    Sparkles "sparkles" ["sparkles"];
-    SquareArrowOutUpRight "square-arrow-out-up-right" ["arrow.up.forward.app"];
-    SquareFilled "square-filled" ["stop.fill"];
-    SquarePlay "square-play" ["play.square"];
-    SquarePlus "square-plus" ["plus.square.dashed"];
-    Terminal "terminal" ["terminal"];
-    TextCursorInput "text-cursor-input" ["character.cursor.ibeam"];
-    TriangleAlert "triangle-alert" ["exclamationmark.triangle"];
-    TriangleAlertFilled "triangle-alert-filled" ["exclamationmark.triangle.fill"];
-    Undo2 "undo-2" ["arrow.uturn.backward"];
-    UserFilled "user-filled" ["person.fill"];
-    WandSparkles "wand-sparkles" ["wand.and.stars"];
-    Waypoints "waypoints" ["point.3.connected.trianglepath.dotted"];
-    Wrench "wrench" ["wrench.adjustable"];
-    X "x" ["xmark"];
+    LoaderCircle "loader-circle";
+    ListOrdered "list-ordered";
+    ListTree "list-tree";
+    LockFilled "lock-filled";
+    Maximize2 "maximize-2";
+    MessageCircleQuestion "message-circle-question";
+    MessageCircleWarning "message-circle-warning";
+    Minus "minus";
+    OctagonAlert "octagon-alert";
+    OctagonX "octagon-x";
+    Package "package";
+    PanelLeft "panel-left";
+    PanelRight "panel-right";
+    PlayFilled "play-filled";
+    Plus "plus";
+    Pointer "pointer";
+    RotateCw "rotate-cw";
+    Search "search";
+    Server "server";
+    Settings "settings";
+    ShieldCheck "shield-check";
+    SlidersHorizontal "sliders-horizontal";
+    Smartphone "smartphone";
+    Sparkles "sparkles";
+    SquareArrowOutUpRight "square-arrow-out-up-right";
+    SquareFilled "square-filled";
+    SquarePlay "square-play";
+    SquarePlus "square-plus";
+    Terminal "terminal";
+    TextCursorInput "text-cursor-input";
+    TriangleAlert "triangle-alert";
+    TriangleAlertFilled "triangle-alert-filled";
+    Undo2 "undo-2";
+    UserFilled "user-filled";
+    WandSparkles "wand-sparkles";
+    Waypoints "waypoints";
+    Wrench "wrench";
+    X "x";
 }
 
 impl Icon {
@@ -308,18 +297,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_icon_has_its_svg_and_its_own_symbols() {
-        let mut symbols = HashSet::new();
+    fn every_icon_has_an_svg_of_its_own() {
+        let mut files = HashSet::new();
         for icon in Icon::ALL {
             let svg = std::str::from_utf8(icon.svg()).expect("UTF-8");
             assert!(svg.contains("<svg"), "{}", icon.file());
             assert!(svg.contains("lucide"), "{} names its source", icon.file());
-            for symbol in icon.sf_symbols() {
-                assert!(symbols.insert(*symbol), "{symbol} is mapped twice");
-                assert_eq!(Icon::from_sf_symbol(symbol), Some(*icon));
-            }
+            assert!(files.insert(icon.file()), "{} is listed twice", icon.file());
         }
-        assert_eq!(Icon::from_sf_symbol("not.a.symbol"), None);
     }
 
     #[test]

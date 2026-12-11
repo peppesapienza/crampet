@@ -152,7 +152,6 @@ impl ProjectWindow {
             .into_any_element()
     }
 
-    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
     /// The page's header, and what the last test request came to, if one was sent.
     fn claude_code_header(
         &self,
@@ -231,7 +230,7 @@ impl ProjectWindow {
         (header, outcome)
     }
 
-    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
+    #[expect(clippy::too_many_lines, reason = "one screen's layout")]
     fn sign_in_tab(&mut self, theme: Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let api_key = self.input(crate::window::inputs::Field::ApiKey, cx);
         let model = &self.model.agents;
@@ -417,7 +416,7 @@ impl ProjectWindow {
         let other_shown = other
             .as_deref()
             .map_or_else(String::new, abbreviating_with_tilde);
-        let isolated = other.clone();
+        let isolated = other;
         Panel::titled("Claude login")
             .trailing(div().code().child("CLAUDE_CONFIG_DIR"))
             .child(
@@ -534,7 +533,7 @@ impl ProjectWindow {
         )
     }
 
-    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
+    #[expect(clippy::too_many_lines, reason = "one screen's layout")]
     fn variables_tab(&mut self, theme: Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         use crate::window::inputs::Field;
         let name_input = self.input(Field::VariableName, cx).into_any_element();

@@ -29,8 +29,7 @@ pub enum Key {
 }
 
 /// A shortcut: a key and its modifiers.
-// One flag per modifier key.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(clippy::struct_excessive_bools, reason = "one flag per modifier key")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Modifiers {
     pub control: bool,

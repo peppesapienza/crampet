@@ -229,12 +229,18 @@ impl ProjectWindowModel {
     }
 
     // Lenses: `Step::lens` takes one that may find nothing, as `flows_model` can.
-    #[allow(clippy::unnecessary_wraps)]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "a lens may find nothing, as `flows_model` can"
+    )]
     fn sessions(model: &mut Self) -> Option<&mut SessionListModel> {
         Some(&mut model.sessions)
     }
 
-    #[allow(clippy::unnecessary_wraps)]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "a lens may find nothing, as `flows_model` can"
+    )]
     fn run_setup(model: &mut Self) -> Option<&mut RunSetupModel> {
         Some(&mut model.run_setup)
     }

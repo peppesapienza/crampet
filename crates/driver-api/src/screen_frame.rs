@@ -120,7 +120,10 @@ impl DriverRawBody for ScreenFrame {
             .captured_at
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
-        #[allow(clippy::cast_possible_truncation)] // Milliseconds since 1970 fit an i64.
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "milliseconds since 1970 fit an i64"
+        )]
         let captured_at = (since_epoch.as_secs_f64() * 1000.0).round() as i64;
         [
             (header::WIDTH, self.width.to_string()),

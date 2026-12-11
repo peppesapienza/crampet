@@ -94,7 +94,7 @@ impl AuthCommand {
         Ok((name.to_owned(), value))
     }
 
-    #[allow(clippy::too_many_lines)] // One arm per subcommand, as the Swift build's.
+    #[expect(clippy::too_many_lines, reason = "one arm per subcommand")]
     pub async fn execute(self) -> Result<u8, CrampetError> {
         let engine = engine()?;
         match self {

@@ -425,7 +425,7 @@ impl LoggedEvent for SessionEvent {
     /// texts). Ids, paths, states, environment names, a step's intent and a flow's text come from
     /// Crampet or the flow files, never from a secret's value, and are left alone, so a flow's
     /// text stays its version (D23).
-    #[allow(clippy::too_many_lines)] // One arm per event, as Swift's switch.
+    #[expect(clippy::too_many_lines, reason = "one arm per event")]
     fn redacting_secrets(&self, redaction: &SecretRedaction) -> Self {
         if redaction.is_empty() {
             return self.clone();

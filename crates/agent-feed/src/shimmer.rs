@@ -28,7 +28,7 @@ pub const LIGHT_OPACITY: f32 = 0.75;
 /// How far through a sweep the clock is at `elapsed`, from 0 up to 1.
 pub fn progress_at(elapsed: Duration) -> f32 {
     let period = PERIOD.as_secs_f64();
-    #[allow(clippy::cast_possible_truncation, reason = "a fraction of one")]
+    #[expect(clippy::cast_possible_truncation, reason = "a fraction of one")]
     let progress = (elapsed.as_secs_f64() % period / period) as f32;
     progress
 }
@@ -66,13 +66,13 @@ pub fn runs_at(
     progress: f32,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
     let characters: Vec<(usize, &str)> = text.grapheme_indices(true).collect();
-    #[allow(clippy::cast_precision_loss, reason = "a line's characters")]
+    #[expect(clippy::cast_precision_loss, reason = "a line's characters")]
     let count = characters.len().max(1) as f32;
     characters
         .into_iter()
         .enumerate()
         .filter_map(|(index, (start, character))| {
-            #[allow(clippy::cast_precision_loss, reason = "a line's characters")]
+            #[expect(clippy::cast_precision_loss, reason = "a line's characters")]
             let at = (index as f32 + 0.5) / count;
             let lit = light_at(at, progress);
             (lit > 0.).then(|| {

@@ -31,7 +31,10 @@ fn golden() -> HashMap<String, String> {
 fn normalized(value: Value) -> Value {
     match value {
         Value::Number(number) => match number.as_f64() {
-            #[allow(clippy::cast_possible_truncation, clippy::float_cmp)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the guard keeps it inside i64"
+            )]
             Some(float) if float.fract() == 0.0 && float.abs() < 1e15 => Value::from(float as i64),
             _ => Value::Number(number),
         },

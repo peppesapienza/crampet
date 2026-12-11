@@ -26,7 +26,7 @@ use crampet_design_system::dates::date_time;
 const SESSION_LIMIT: usize = 12;
 
 impl ProjectWindow {
-    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
+    #[expect(clippy::too_many_lines, reason = "one screen's layout")]
     pub(super) fn sidebar(&mut self, now: SystemTime, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme();
         let route = self.model.route();

@@ -1,6 +1,6 @@
 //! What the agent tools' tests share: an MCP client, `NavigationDriver`, `TracedTools`, and the
 //! `fill_secret` tests' sign-in fakes, which the trace tests use too.
-#![allow(dead_code)] // Each test binary uses its own part.
+#![allow(dead_code, reason = "each test binary uses its own part")]
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

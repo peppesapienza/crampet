@@ -351,7 +351,7 @@ pub fn stacking(elements: &[Element], system: &[Element], generation: u64) -> Sn
     let mut node = |element: &Element, index: usize| {
         let r#ref = ElementRef::new(next);
         next += 1;
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(clippy::cast_precision_loss, reason = "a handful of rows")]
         let y = index as f64 * 40.0;
         ElementNode {
             identifier: element.identifier.clone(),

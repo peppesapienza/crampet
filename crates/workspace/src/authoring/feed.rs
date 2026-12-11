@@ -142,7 +142,7 @@ struct FeedBuilder<'a> {
 }
 
 impl FeedBuilder<'_> {
-    #[allow(clippy::too_many_lines)] // One arm per timeline item, as the Swift build's switch.
+    #[expect(clippy::too_many_lines, reason = "one arm per timeline item")]
     fn add(&mut self, entry: &Entry) {
         match &entry.item {
             Item::Phase(phase) => {

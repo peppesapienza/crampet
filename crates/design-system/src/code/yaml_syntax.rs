@@ -274,12 +274,12 @@ fn is_word(grapheme: &str) -> bool {
 
 /// `true`, `false`, `null`, `~`, or a number, hexadecimal floats, `inf` and `nan` included.
 fn is_plain_value(word: &str) -> bool {
-    ["true", "false", "null", "~"].contains(&word) || swift_parses_double(word)
+    ["true", "false", "null", "~"].contains(&word) || is_number(word)
 }
 
 /// `Double(_:)` reads decimal and hexadecimal floats, `inf`/`infinity` and `nan`, any case, with
 /// a sign; Rust's parser reads all of them but the hexadecimal ones.
-fn swift_parses_double(word: &str) -> bool {
+fn is_number(word: &str) -> bool {
     if word.parse::<f64>().is_ok() {
         return true;
     }
