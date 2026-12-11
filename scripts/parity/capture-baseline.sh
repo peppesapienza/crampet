@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Captures the Swift build's behaviour into contracts/baseline/ (#291), the reference the Rust port
-# is measured against (docs/13-rust-rebuild.md §8). See contracts/baseline/README.md.
+# Captures the CLI's behaviour into contracts/baseline/ (#291), what later builds are compared with
+# (docs/13-rust-rebuild.md §8). See contracts/baseline/README.md. The test inventory in
+# contracts/baseline/tests is the Swift build's, kept as it was.
 #
-#   scripts/parity/capture-baseline.sh                  # tests, CLI surface, golden files
+#   scripts/parity/capture-baseline.sh                  # CLI surface, golden files
 #   scripts/parity/capture-baseline.sh --e2e --device-id <udid> [--runs 20]   # and the run path
-#   scripts/parity/capture-baseline.sh --only cli       # one part: tests, cli, golden or run
-#   scripts/parity/capture-baseline.sh --cli <crampet>  # a CLI already built (default: builds apps/cli)
+#   scripts/parity/capture-baseline.sh --only cli       # one part: cli, golden or run
+#   scripts/parity/capture-baseline.sh --cli <crampet>  # a CLI already built (default: builds this one)
 #
 # The run path needs a simulator of its own (--device-id) and
 # fixtures/sample-ios-app/.crampet/env/local.env (any non-empty TEST_USER_EMAIL and
@@ -27,7 +28,7 @@ while [[ $# -gt 0 ]]; do
     --e2e) e2e=1; shift ;;
     --runs) runs="${2:?--runs needs a number}"; shift 2 ;;
     --device-id) device="${2:?--device-id needs a udid}"; shift 2 ;;
-    --only) only="${2:?--only needs tests, cli, golden or run}"; shift 2 ;;
+    --only) only="${2:?--only needs cli, golden or run}"; shift 2 ;;
     -h | --help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "error: unknown option '$1' (see --help)" >&2; exit 2 ;;
   esac
@@ -44,31 +45,16 @@ rm -rf "$work"
 mkdir -p "$work" "$parity_baseline"
 
 if [[ -z "$cli" ]] && { wants cli || wants run; }; then
-  echo "building the Swift CLI…"
-  swift build --package-path "$parity_root/apps/cli" --product crampet >"$work/cli-build.log" 2>&1 || {
+  echo "building the CLI…"
+  cargo build --locked --manifest-path "$parity_root/Cargo.toml" -p crampet-cli --bin crampet \
+    >"$work/cli-build.log" 2>&1 || {
     echo "error: the CLI didn't build; see $work/cli-build.log" >&2
     exit 2
   }
-  cli="$(swift build --package-path "$parity_root/apps/cli" --show-bin-path)/crampet"
+  cli="${CARGO_TARGET_DIR:-$parity_root/target}/debug/crampet"
 fi
 
-# 1. The test inventory: every @Test of the three packages, with its result on this commit.
-if wants tests; then
-  reports=()
-  for package in packages/core packages/ui apps/cli; do
-    name="${package//\//-}"
-    echo "testing ${package}…"
-    swift test --package-path "$parity_root/$package" --xunit-output "$work/$name.xml" \
-      >"$work/$name-test.log" 2>&1
-    echo "  exit $? (log: $work/$name-test.log)"
-    reports+=("$work/$name-swift-testing.xml")
-  done
-  rm -rf "$parity_baseline/tests"
-  python3 "$here/inventory.py" "$parity_baseline/tests" "${reports[@]}" || exit 2
-  column -t "$parity_baseline/tests/summary.tsv"
-fi
-
-# 2. The CLI's surface: help for every command, the error cases, inspect over the fixture.
+# 1. The CLI's surface: help for every command, the error cases, inspect over the fixture.
 if wants cli; then
   echo "capturing the CLI surface…"
   rm -rf "$parity_baseline/cli"
@@ -81,14 +67,14 @@ if wants cli; then
   echo "  $(wc -l <"$parity_baseline/cli/cases.tsv" | tr -d ' ') cases"
 fi
 
-# 3. Golden files: the inputs the Rust tests read, with their hashes.
+# 2. Golden files: the inputs the Rust tests read, with their hashes.
 if wants golden; then
   echo "hashing the golden files…"
   parity_golden >"$parity_baseline/golden.tsv"
   echo "  $(($(wc -l <"$parity_baseline/golden.tsv") - 1)) files"
 fi
 
-# 4. The run path on the simulator: the soak, then the shape of what the runs wrote.
+# 3. The run path on the simulator: the soak, then the shape of what the runs wrote.
 if ((e2e)) && wants run; then
   echo "running the soak (${runs} runs on ${device})…"
   rm -rf "$parity_baseline/run"

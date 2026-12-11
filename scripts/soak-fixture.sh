@@ -6,8 +6,7 @@
 #   scripts/soak-fixture.sh                      # 20 runs; Crampet picks or creates the simulator
 #   scripts/soak-fixture.sh --runs 5 --device-id <udid>
 #   scripts/soak-fixture.sh --out <dir>          # logs and runs.tsv (default .build/soak)
-#   scripts/soak-fixture.sh --cli <crampet>      # this CLI binary, such as the Rust build (default:
-#                                                # builds the Swift CLI in apps/cli); see #291
+#   scripts/soak-fixture.sh --cli <crampet>      # this CLI binary (default: builds this checkout's)
 #
 # Exits 0 only when every run passed.
 set -uo pipefail
@@ -37,11 +36,12 @@ fi
 mkdir -p "$out"
 
 if [[ -z "$crampet" ]]; then
-  swift build --package-path "$root/apps/cli" --product crampet >"$out/build.log" 2>&1 || {
+  cargo build --locked --manifest-path "$root/Cargo.toml" -p crampet-cli --bin crampet \
+    >"$out/build.log" 2>&1 || {
     echo "error: the CLI didn't build; see $out/build.log" >&2
     exit 2
   }
-  crampet="$(swift build --package-path "$root/apps/cli" --show-bin-path)/crampet"
+  crampet="${CARGO_TARGET_DIR:-$root/target}/debug/crampet"
 elif [[ ! -x "$crampet" ]]; then
   echo "error: --cli $crampet isn't an executable" >&2
   exit 2

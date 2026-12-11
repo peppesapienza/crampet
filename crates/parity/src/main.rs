@@ -1,4 +1,4 @@
-//! `crampet-parity`: measures a crampet binary against the Swift baseline in contracts/baseline
+//! `crampet-parity`: measures a crampet binary against the baseline in contracts/baseline
 //! (#291). `scripts/parity/compare.sh` runs it; contracts/baseline/README.md says what's compared.
 
 use std::path::{Path, PathBuf};
@@ -11,7 +11,7 @@ use crampet_parity::tolerance::{Median, Unit};
 use crampet_parity::{Layout, tolerance};
 
 const USAGE: &str = "\
-Measures a crampet binary against the Swift baseline in contracts/baseline/ (#291): reruns the
+Measures a crampet binary against the baseline in contracts/baseline/ (#291): reruns the
 CLI cases (and, with --e2e, the soak) with it and diffs. See contracts/baseline/README.md.
 
   scripts/parity/compare.sh --cli target/debug/crampet

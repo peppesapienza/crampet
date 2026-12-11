@@ -24,8 +24,8 @@ pub struct Store {
 }
 
 impl Store {
-    /// The store the CLI under test writes to: `CRAMPET_STORE` when set, else the macOS default the
-    /// Swift build and the Rust one share.
+    /// The store the CLI under test writes to: `CRAMPET_STORE` when set, else the macOS
+    /// default.
     pub fn machine(layout: &Layout) -> Result<Self, String> {
         let folder = if let Some(store) = std::env::var_os("CRAMPET_STORE") {
             PathBuf::from(store)

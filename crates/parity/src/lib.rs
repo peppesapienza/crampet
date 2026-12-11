@@ -1,5 +1,5 @@
-//! `scripts/parity/compare.sh` and the half of `lib.sh` it uses, in Rust so the Rust CLI is
-//! measured against the Swift baseline on macOS, Linux and Windows (D73, #291).
+//! `scripts/parity/compare.sh` and the half of `lib.sh` it uses, in Rust so the CLI is
+//! measured against the baseline on macOS, Linux and Windows (D73, #291).
 //! `contracts/baseline/README.md` says what's compared; `capture-baseline.sh` still writes the
 //! baseline with `lib.sh`, so a change to the normaliser, the cases or the run shape goes in both.
 

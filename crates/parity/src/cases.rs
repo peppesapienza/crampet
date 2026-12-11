@@ -68,9 +68,9 @@ impl Case {
 
     /// Why this host can't give the baseline's output for the case, if it can't. The fixture is
     /// an iOS app: `inspect` reads it with Xcode, and `run` checks the host can run it before the
-    /// environment or the flow, as the Swift build's `startRun` does, so off macOS all three
-    /// answer that iOS needs a Mac (D73). On macOS, `inspect` needs an Xcode that reads the
-    /// fixture's project.
+    /// environment or the flow, as `Engine::start_run` does, so off macOS all three answer that
+    /// iOS needs a Mac (D73). On macOS, `inspect` needs an Xcode that reads the fixture's
+    /// project.
     pub fn host_dependency(&self) -> Option<String> {
         const NEEDS_A_MAC: [&str; 3] = ["inspect-fixture", "run-unknown-env", "run-unknown-flow"];
         if !NEEDS_A_MAC.contains(&self.name.as_str()) {

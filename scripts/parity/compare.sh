@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Measures a crampet binary against the Swift baseline in contracts/baseline/ (#291): reruns the
+# Measures a crampet binary against the baseline in contracts/baseline/ (#291): reruns the
 # CLI cases (and, with --e2e, the soak) with it and diffs. See contracts/baseline/README.md.
 #
 #   scripts/parity/compare.sh --cli target/debug/crampet
@@ -19,9 +19,8 @@ cargo build --locked --manifest-path "$root/Cargo.toml" -p crampet-parity >"$log
   echo "error: crampet-parity didn't build" >&2
   exit 2
 }
-# Without --e2e the candidate gets a scratch store, so it can't read or change this machine's (the
-# Swift build's sessions and index); the Swift CLI ignores the variable. The soak keeps the shared
-# store unless CRAMPET_STORE is set, since the Swift build can only write there.
+# Without --e2e the candidate gets a scratch store, so it can't read or change this machine's
+# sessions and index. The soak keeps the machine's store unless CRAMPET_STORE is set.
 if [[ " $* " != *" --e2e "* ]]; then
   export CRAMPET_STORE="${CRAMPET_STORE:-$root/.build/parity/store}"
 fi

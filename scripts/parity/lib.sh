@@ -11,7 +11,7 @@ parity_fixture="$parity_root/fixtures/sample-ios-app"
 # The fixture's project id, from its crampet.yaml: the machine store keeps its sessions here.
 parity_project_id="$(sed -n 's/^  id: //p' "$parity_fixture/.crampet/crampet.yaml")"
 # The machine store the CLI writes to: `$CRAMPET_STORE` when set (compare.sh sets a scratch one, so
-# a candidate never touches this machine's), else the macOS default the Swift build uses.
+# a candidate never touches this machine's), else the macOS default.
 parity_store="${CRAMPET_STORE:-$HOME/Library/Application Support/Crampet}"
 
 # Wall-clock seconds with milliseconds (macOS `date` has no %N).
@@ -47,8 +47,8 @@ parity_normalise() {
 }
 
 # The CLI cases: `name<TAB>arguments`, run from an empty scratch folder (<TMP>). In the arguments,
-# @FIXTURE is the sample app's folder and @TMP the scratch folder. Error cases mirror
-# apps/cli/Tests/CLITests; `help-*` cases are added by parity_help_cases from the CLI's own help.
+# @FIXTURE is the sample app's folder and @TMP the scratch folder. `help-*` cases are added by
+# parity_help_cases from the CLI's own help.
 parity_static_cases() {
   cat <<'EOF'
 version	--version
