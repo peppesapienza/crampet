@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use crampet_app::App;
 use crampet_app::desktop::{self, Setup};
+use crampet_app::log;
 use crampet_app::smoke::Smoke;
 use crampet_app::stored::Stored;
 use crampet_engine::EngineConfiguration;
@@ -20,11 +21,12 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    log::init(configuration.store());
     let stored = Stored::load(configuration.store());
     let app = match App::start(configuration) {
         Ok(app) => app,
         Err(error) => {
-            eprintln!("error: {error}");
+            tracing::error!("{error}");
             return ExitCode::FAILURE;
         }
     };

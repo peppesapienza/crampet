@@ -74,6 +74,9 @@ serde_json = { version = "1.0.157", features = ["preserve_order"] }
 sha2 = "0.11.3"
 tokio = "1.54.1"
 tokio-util = "0.7.20"
+tracing = "0.1.41"
+# `fmt` only: no `env-filter` (its regex), no `chrono`; the app logs at one level (#333).
+tracing-subscriber = { version = "0.3.20", default-features = false, features = ["fmt", "std"] }
 unicode-normalization = "0.1.26"
 unicode-segmentation = "1.13.3"
 uuid = { version = "1.29.3", features = ["v4"] }
