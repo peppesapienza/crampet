@@ -16,10 +16,12 @@ use gpui::{
 };
 
 use crampet_design_system::Icon;
+use crampet_design_system::components::device_frame::aspect_ratio;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, Emphasis, HairlineDivider, InspectorRow, InspectorSection,
-    PageHeader, Panel, PlatformText, Radius, Rect, SnapshotWireframe, Space, StatusDot, StatusTone,
-    Stroke, TabPicker, TextStyle, Theme, TypeStyled, WireframeBox, panel_end, wash,
+    ActiveTheme, Button, ButtonKind, DisclosureGroup, Emphasis, HairlineDivider, InspectorRow,
+    InspectorSection, PageHeader, Panel, PlatformText, Radius, Rect, SnapshotWireframe, Space,
+    StatusDot, StatusTone, Stroke, TabPicker, TextStyle, Theme, TypeStyled, WireframeBox,
+    panel_end, wash,
 };
 use crampet_primitives::{Keyword, Role};
 use crampet_workspace::evidence::{
@@ -37,6 +39,9 @@ use crate::sessions::report::failure_message;
 use crampet_design_system::{
     ContextMenu, MenuItem, SelectableText, Spinner, Tooltip, code_chip, copyable_value, sheet,
 };
+
+/// The tallest the inspector's preview gets.
+const PREVIEW_HEIGHT: f32 = 420.;
 
 const KINDS: [EvidenceItemKind; 5] = [
     EvidenceItemKind::Snapshot,
@@ -406,7 +411,7 @@ fn stop_panel(
                 }
                 cx.notify();
             }))
-            .child(evidence_image(&shot.file, px(150.), theme))
+            .child(evidence_image(&shot.file, |_| px(150.), theme))
     });
     let mut details = div().flex().flex_col().gap(Space::MD).flex_1().min_w_0();
     if let Some(definition) = &stop.definition {
@@ -732,8 +737,10 @@ fn preview(preview: Option<&Preview>, item: &EvidenceItem, theme: Theme) -> Vec<
                 div()
                     .flex()
                     .justify_center()
-                    .max_h(px(420.))
-                    .child(wireframe(snapshot, px(super::INSPECTOR_WIDTH - 32.)))
+                    .child(wireframe(
+                        snapshot,
+                        fitted_width(aspect_ratio(Some(screen_size(snapshot)))),
+                    ))
                     .into_any_element(),
             ];
             if let Some(marked) = snapshot.elements.iter().find(|e| e.mark.is_some()) {
@@ -750,23 +757,22 @@ fn preview(preview: Option<&Preview>, item: &EvidenceItem, theme: Theme) -> Vec<
                 );
             }
             elements.push(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(Space::XXS)
-                    .child(
-                        div()
-                            .text_color(theme.ink())
-                            .child(format!("Elements ({})", snapshot.elements.len())),
-                    )
-                    .children(snapshot.elements.iter().map(|e| tree_line(e, theme)))
-                    .into_any_element(),
+                // Each file's own, so another snapshot's starts closed.
+                DisclosureGroup::new(
+                    SharedString::from(format!("elements-{}", item.path)),
+                    format!("Elements ({})", snapshot.elements.len()),
+                )
+                .children(snapshot.elements.iter().map(|e| tree_line(e, theme)))
+                .into_any_element(),
             );
             elements
         }
         Some(Preview::Screenshot(_)) => {
             vec![
-                evidence_image(&item.file, px(super::INSPECTOR_WIDTH - 32.), theme)
+                div()
+                    .flex()
+                    .justify_center()
+                    .child(evidence_image(&item.file, fitted_width, theme))
                     .into_any_element(),
             ]
         }
@@ -807,6 +813,12 @@ fn preview(preview: Option<&Preview>, item: &EvidenceItem, theme: Theme) -> Vec<
                 .into_any_element(),
         ],
     }
+}
+
+/// The width at which a screen of `ratio` fits the inspector both ways. A wireframe and a shot
+/// take their height from their width, so a `max_h` around them would only let them overflow.
+fn fitted_width(ratio: f32) -> Pixels {
+    px((super::INSPECTOR_WIDTH - 32.).min(PREVIEW_HEIGHT * ratio))
 }
 
 /// The boxes the wireframe draws: elements with a name, a mark or a surface of their own, so the
@@ -852,11 +864,15 @@ pub fn wireframe(snapshot: &SnapshotPreview, width: Pixels) -> SnapshotWireframe
             Some(shape)
         })
         .collect();
-    SnapshotWireframe::new(
-        gpui::size(snapshot.screen.width as f32, snapshot.screen.height as f32),
-        boxes,
-        width,
-    )
+    SnapshotWireframe::new(screen_size(snapshot), boxes, width)
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "points on a screen, far inside f32"
+)]
+fn screen_size(snapshot: &SnapshotPreview) -> gpui::Size<f32> {
+    gpui::size(snapshot.screen.width as f32, snapshot.screen.height as f32)
 }
 
 /// The tree's line for an element: indented, its role in the accent, its mark's colour behind.
@@ -899,13 +915,14 @@ fn tree_line(element: &PreviewElement, theme: Theme) -> Div {
 
 /// A screenshot from the session's folder, in the shape of the glass; a raised stand-in while it
 /// doesn't read.
-fn evidence_image(file: &Path, width: Pixels, theme: Theme) -> Div {
+fn evidence_image(file: &Path, width: impl FnOnce(f32) -> Pixels, theme: Theme) -> Div {
     let bytes = std::fs::read(file).ok();
     let size = bytes.as_deref().and_then(image_size);
     let ratio = size.map_or(
         crampet_design_system::components::device_frame::DEFAULT_ASPECT_RATIO,
         |(w, h)| w / h,
     );
+    let width = width(ratio);
     let radius = width * crampet_design_system::components::device_frame::CORNER_RADIUS_SHARE;
     let frame = div()
         .relative()
