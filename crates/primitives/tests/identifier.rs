@@ -1,4 +1,4 @@
-//! Ported from `Tests/PrimitivesTests/IdentifierTests.swift`: ids wrapping a UUID encode as its
+//! Ids: ids wrapping a UUID encode as its
 //! string, as the ids wrapping a string do.
 
 use std::collections::BTreeMap;

@@ -1,4 +1,4 @@
-//! Child processes (`packages/core/Sources/Processes`), shared infrastructure (ADR-0011): only
+//! Child processes, shared infrastructure (ADR-0011): only
 //! adapters and `engine` use it. [`ProcessRunner`] runs commands to completion, or starts
 //! long-running children that log to a file (`start`) or stream stdout line by line
 //! (`start_streaming`); [`ProcessRunning`] lets tests substitute a fake.

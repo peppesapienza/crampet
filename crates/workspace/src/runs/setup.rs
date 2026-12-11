@@ -1,5 +1,3 @@
-//! `RunSetupModel.swift`.
-
 use std::sync::Arc;
 
 use crampet_device::{DeviceId, DeviceInfo};

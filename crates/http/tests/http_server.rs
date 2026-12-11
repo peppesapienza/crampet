@@ -1,4 +1,4 @@
-//! `HTTPTests/HTTPServerTests.swift`, case by case; `reqwest` stands in for `URLSession`.
+//! The server, over real connections made with `reqwest`.
 
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};

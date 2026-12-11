@@ -1,4 +1,4 @@
-//! `AgentSignInModelTests.swift`: the Claude Code page of the Agents screen on an access that
+//! The Claude Code page of the Agents screen on an access that
 //! keeps a login and a key in memory.
 
 use std::collections::BTreeMap;

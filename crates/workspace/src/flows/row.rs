@@ -1,5 +1,3 @@
-//! `FlowRow.swift`.
-
 use crampet_execution::RecordedResult;
 use crampet_flows::{Flow, Grade};
 use crampet_primitives::FlowId;

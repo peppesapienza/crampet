@@ -1,4 +1,4 @@
-//! `HTTPServer.swift` on axum.
+//! The server, on axum.
 
 use std::future::Future;
 use std::net::{Ipv4Addr, SocketAddr};

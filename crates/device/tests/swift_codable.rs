@@ -1,7 +1,6 @@
 //! Not in the Swift suite: the serde shapes against what Swift's `Codable` writes for the same
-//! values. `fixtures/swift-codable.tsv` is the output of `fixtures/swift-codable.swift`, built
-//! against `packages/core/Sources/{Primitives,Device}` and encoding as `JSONEncoder.sessionFiles`
-//! does (sorted keys, ISO 8601 dates). Each line is decoded, re-encoded and compared as JSON
+//! values. `fixtures/swift-codable.tsv` is what the Swift build's types
+//! wrote, encoded as its session files were (sorted keys, ISO 8601 dates). Each line is decoded, re-encoded and compared as JSON
 //! values: key order and how a whole float is spelled (`44` against `44.0`) are the writer's
 //! business (Persistence), not the shape's.
 

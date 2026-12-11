@@ -1,4 +1,4 @@
-//! `EngineFlowTests.swift`: browsing and editing a project's flows through Engine, as the app's
+//! Browsing and editing a project's flows through Engine, as the app's
 //! Flows screen does (#42).
 
 mod support;

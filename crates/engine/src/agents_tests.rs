@@ -1,7 +1,6 @@
-//! `EngineAgentsTests.swift`: how agents authenticate, through the use cases Settings calls, with
-//! a fake `claude` script, a Keychain in memory and a fake login shell. Unit tests, as Swift's
-//! were `@testable`: they read `ClaudeSetup::configuration`. Unix only: the fake is a shell
-//! script.
+//! How agents authenticate, through the use cases Settings calls, with a fake `claude` script, a
+//! Keychain in memory and a fake login shell. Unit tests: they read `ClaudeSetup::configuration`.
+//! Unix only: the fake is a shell script.
 
 use std::collections::{BTreeMap, HashMap};
 use std::os::unix::fs::PermissionsExt;

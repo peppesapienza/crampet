@@ -1,4 +1,4 @@
-//! `AuthoringFeedTests.swift`: the feed over `authored-flow`, and the grouping rules it doesn't
+//! The feed over `authored-flow`, and the grouping rules it doesn't
 //! reach.
 
 mod support;

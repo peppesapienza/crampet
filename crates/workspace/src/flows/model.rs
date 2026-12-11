@@ -1,5 +1,3 @@
-//! `FlowsModel.swift`.
-
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;

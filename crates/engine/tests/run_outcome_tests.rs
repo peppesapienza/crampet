@@ -1,5 +1,3 @@
-//! `RunOutcomeTests.swift`.
-
 use crampet_engine::RunOutcome;
 use crampet_engine::session_event::{FlowRecord, SessionState};
 use crampet_execution::RunResultStatus;

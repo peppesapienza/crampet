@@ -1,4 +1,4 @@
-//! `Engine+Agents.swift`: how agents authenticate, for the app's Settings, `crampet auth` and
+//! How agents authenticate, for the app's Settings, `crampet auth` and
 //! `doctor` (ADR-0012, ADR-0017). The key, the secrets, the `claude` path and the config
 //! directory are stored here; the Claude login is Claude Code's, which this only starts and reads
 //! the status of. No value Engine returns holds the key, the token or a secret.

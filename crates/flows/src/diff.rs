@@ -167,7 +167,7 @@ fn hunks(edits: &[(Line, usize, usize)], context: usize) -> Vec<Hunk> {
 }
 
 /// The offsets `old` loses and `new` gains: Swift's `new.difference(from: old)`, a port of the
-/// standard library's linear-space Myers diff (`Diffing.swift`, `_linearSpaceMyers`), so that
+/// standard library's linear-space Myers diff (`_linearSpaceMyers`), so that
 /// among equally short edits it picks the same one. Checked against Swift by `tests/golden.rs`.
 fn difference(old: &[&str], new: &[&str]) -> (Vec<usize>, Vec<usize>) {
     let mut removed = Vec::new();

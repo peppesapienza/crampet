@@ -1,4 +1,4 @@
-//! `JSONValue.swift`, and the bytes Foundation's `JSONEncoder` writes with `.sortedKeys` and
+//! A JSON value, and the bytes Foundation's `JSONEncoder` writes with `.sortedKeys` and
 //! `.withoutEscapingSlashes`: what the MCP config file and a decoded tool input or structured
 //! answer re-encode to. `serde_json` alone sorts keys, escapes control characters and writes
 //! doubles differently; these are crampet-driver-api's measured rules (its `wire` module), which

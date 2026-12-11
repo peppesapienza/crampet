@@ -1,5 +1,3 @@
-//! `AuthCommandTests.swift`.
-
 use crampet_cli::commands::AuthCommand;
 
 #[test]

@@ -1,4 +1,4 @@
-//! `EngineProjectTests.swift`: opening, creating and inspecting projects, and reading their
+//! Opening, creating and inspecting projects, and reading their
 //! flows, through Engine (D45).
 
 mod support;

@@ -1,4 +1,4 @@
-//! `EngineAuthoringTests.swift`: authoring sessions on a fake platform with scripted agents:
+//! Authoring sessions on a fake platform with scripted agents:
 //! every state from the intent to the saved flow, driven through `reply` as `crampet author`
 //! drives it, and what the log, `trace.json` and the project's flows hold afterwards.
 

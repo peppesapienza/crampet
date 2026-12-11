@@ -1,5 +1,3 @@
-//! `RunCommandTests.swift`.
-
 mod support;
 
 use std::collections::BTreeMap;

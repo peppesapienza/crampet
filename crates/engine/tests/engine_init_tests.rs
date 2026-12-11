@@ -1,4 +1,4 @@
-//! `EngineInitTests.swift`: `crampet init`'s use case: the inspected app, a new id and a pinned
+//! `crampet init`'s use case: the inspected app, a new id and a pinned
 //! device (D49), written so that opening the project reads them back.
 
 mod support;

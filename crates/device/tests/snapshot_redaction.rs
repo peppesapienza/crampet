@@ -1,4 +1,4 @@
-//! Ported from `Tests/DeviceTests/SnapshotRedactionTests.swift`.
+//! Redacting secrets from snapshots.
 
 use std::time::SystemTime;
 

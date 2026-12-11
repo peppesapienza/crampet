@@ -1,4 +1,4 @@
-//! `ClaudeSetup.swift`: where `claude` is and how it authenticates, from the settings, the
+//! Where `claude` is and how it authenticates, from the settings, the
 //! Keychain, the login shell and the environment; shared by Engine's use cases and `doctor`
 //! (ADR-0017).
 

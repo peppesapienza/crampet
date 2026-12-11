@@ -1,6 +1,6 @@
-//! Every command's help and arguments, as the Swift build declared them with swift-argument-parser
-//! (`apps/cli/Sources/crampet`): the help pages and usage errors are a contract the parity
-//! baseline checks byte for byte (`contracts/baseline/cli`), so they're data here, rendered by
+//! Every command's help and arguments, as the Swift build declared them with
+//! swift-argument-parser: the help pages and usage errors are a contract the parity baseline
+//! checks byte for byte (`contracts/baseline/cli`), so they're data here, rendered by
 //! `help` and matched by `parse`.
 
 /// `crampet --version`.

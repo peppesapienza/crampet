@@ -1,4 +1,4 @@
-//! `Engine+Runs.swift`: run sessions (docs/03-domain-model.md, Run session).
+//! Run sessions (docs/03-domain-model.md, Run session).
 //!
 //! `start_run` checks what it's asked for and queues the session; the session builds, prepares
 //! the device and runs its flows on its own, recording each step in its event log, which `events`

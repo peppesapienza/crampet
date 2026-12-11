@@ -1,4 +1,4 @@
-//! ProjectFolderTests.swift: a project's checkout on disk, creating its `.crampet` folder and
+//! A project's checkout on disk, creating its `.crampet` folder and
 //! finding it again.
 
 mod support;

@@ -1,5 +1,3 @@
-//! `ProjectWindowModel.swift`.
-
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 

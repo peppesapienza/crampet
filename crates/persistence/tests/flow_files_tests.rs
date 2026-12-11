@@ -1,5 +1,3 @@
-//! FlowFilesTests.swift.
-
 mod support;
 
 use std::fs;

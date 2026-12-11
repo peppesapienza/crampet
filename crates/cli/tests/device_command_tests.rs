@@ -1,4 +1,4 @@
-//! `DeviceCommandTests.swift`. The prompt's output tests (`theToolListGivesEachFirstSentence`,
+//! `crampet device`. The prompt's output tests (`theToolListGivesEachFirstSentence`,
 //! `helpNamesATool`) run over `device_input::Tool`, the workbench's tools.
 
 mod support;

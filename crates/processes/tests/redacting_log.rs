@@ -1,4 +1,4 @@
-//! `RedactingLogTests.swift`'s process case; the others are unit tests in `src/redacting_log.rs`.
+//! Redacting a real process's log; the other cases are unit tests in `src/redacting_log.rs`.
 #![cfg(unix)]
 
 use crampet_primitives::SecretRedaction;

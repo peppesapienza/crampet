@@ -1,4 +1,4 @@
-//! `TraceLogTests.swift`: tool calls log, turns write `trace.json`, and a restart starts both
+//! Tool calls log, turns write `trace.json`, and a restart starts both
 //! over.
 
 use std::collections::HashMap;

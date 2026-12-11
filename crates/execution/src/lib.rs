@@ -1,9 +1,9 @@
 //! The Execution context (core domain): the `Run` aggregate, the deterministic `Runner` and
 //! `SelectorMatcher`. Never calls an LLM (boundary 4). See docs/device-layer/interfaces.md §1.1.
 //!
-//! Ported from `packages/core/Sources/Execution` (#278). The serde shapes of results, divergences
-//! and runs match the Swift `Codable` output (`tests/golden/serde.tsv`), and the matcher answers
-//! as Swift's for every fixture flow's selectors (`tests/golden/selector-table.tsv`).
+//! The serde shapes of results, divergences and runs are the ones the Swift build wrote
+//! (`tests/golden/serde.tsv`), and the matcher answers as it did for every fixture flow's
+//! selectors (`tests/golden/selector-table.tsv`).
 
 mod base64;
 mod evidence;

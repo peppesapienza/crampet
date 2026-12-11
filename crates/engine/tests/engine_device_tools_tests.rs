@@ -1,4 +1,4 @@
-//! `EngineDeviceToolsTests.swift`: `Engine::open_device`, a device prepared as a run does, and
+//! `Engine::open_device`, a device prepared as a run does, and
 //! the device tools called by name on a fake platform.
 
 mod support;

@@ -1,11 +1,10 @@
 //! The dependency rule (AGENTS.md boundaries 2, 3, 10 and 11, docs/13-rust-rebuild.md §4),
-//! checked on the crate graph `cargo metadata` reports. It replaces `scripts/check-linux-imports.sh`:
-//! the test in `tests/` runs with `cargo nextest run --workspace` on every OS.
+//! checked on the crate graph `cargo metadata` reports: the test in `tests/` runs with
+//! `cargo nextest run --workspace` on every OS.
 //!
 //! Two tables say what's allowed. [`CRATES`] classifies every crate of the crate map, built or
-//! not, and lists the workspace crates it may use: the Swift module graph
-//! (`packages/core/Package.swift`, `apps/cli`, `packages/ui`), plus `primitives` for everyone. A
-//! crate that isn't in it fails until it's classified. [`Kind`] says, per kind, which kinds it
+//! not, and lists the workspace crates it may use, plus `primitives` for everyone. A crate that
+//! isn't in it fails until it's classified. [`Kind`] says, per kind, which kinds it
 //! may depend on and which third-party crates; [`EXCLUSIVE`] keeps a library to the one crate
 //! that wraps it (ADR-0013's rule for YAML, and the like).
 

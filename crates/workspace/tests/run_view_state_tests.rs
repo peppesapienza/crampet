@@ -1,4 +1,4 @@
-//! `RunViewStateTests.swift`: the reducer on a few events, for what the recorded log doesn't
+//! The reducer on a few events, for what the recorded log doesn't
 //! show: a failing flow, a session that ends in an error, a step that no one started.
 
 mod support;

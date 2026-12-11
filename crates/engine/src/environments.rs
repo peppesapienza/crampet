@@ -1,4 +1,4 @@
-//! `Engine+Environments.swift`: a project's environments (D39–D41), the names of the variables
+//! A project's environments (D39–D41), the names of the variables
 //! and secrets each one gives, and its gitignored `.crampet/env/<name>.env`. These use cases
 //! return names, never values: values are read only by the runner and `fill_secret` (boundary 7).
 

@@ -1,4 +1,4 @@
-//! Ported from `Tests/PrimitivesTests/CrampetErrorTests.swift`.
+//! `CrampetError`.
 
 use std::fmt;
 

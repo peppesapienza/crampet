@@ -1,6 +1,5 @@
-//! `ProjectWindowModelRunTests.swift`: a window's runs and authoring sessions, which it starts,
-//! shows and stops; and `ProjectWindowModelAgentTests`: the Agents screen's roles, saved through
-//! the window's model (#197).
+//! A window's runs and authoring sessions, which it starts, shows and stops; and the Agents
+//! screen's roles, saved through the window's model (#197).
 
 mod support;
 

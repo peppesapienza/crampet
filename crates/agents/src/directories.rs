@@ -1,5 +1,3 @@
-//! `FileManager+Directories.swift`.
-
 use std::path::Path;
 
 use crampet_primitives::CrampetError;

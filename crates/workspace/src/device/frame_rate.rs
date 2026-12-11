@@ -1,5 +1,3 @@
-//! `FrameRate.swift`.
-
 use std::time::{Duration, SystemTime};
 
 /// How fast frames arrive, over the last few seconds of their capture times, for the mirror's

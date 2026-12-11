@@ -1,6 +1,5 @@
-//! What the agent tools' tests share: Swift's `Tests/AgentToolsTests/Support` (an MCP client,
-//! `NavigationDriver`, `TracedTools`) and `FillSecretTests`' sign-in fakes, which the trace tests
-//! use too.
+//! What the agent tools' tests share: an MCP client, `NavigationDriver`, `TracedTools`, and the
+//! `fill_secret` tests' sign-in fakes, which the trace tests use too.
 #![allow(dead_code)] // Each test binary uses its own part.
 
 use std::collections::HashMap;

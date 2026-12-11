@@ -1,4 +1,4 @@
-//! SnapshotFileTests.swift: a snapshot as an evidence file, one element per line (D65).
+//! A snapshot as an evidence file, one element per line (D65).
 
 mod support;
 

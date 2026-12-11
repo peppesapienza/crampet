@@ -1,4 +1,4 @@
-//! `ClaudeCodeCLI+Turn.swift`: one `claude -p` run and the files it writes.
+//! One `claude -p` run and the files it writes.
 
 use std::collections::BTreeMap;
 use std::fmt;

@@ -1,5 +1,4 @@
-//! Fakes of crampet-device's ports for tests, here and in other crates. Ported from
-//! `packages/core/Tests/DeviceTestSupport` (#277).
+//! Fakes of crampet-device's ports for tests, here and in other crates.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};

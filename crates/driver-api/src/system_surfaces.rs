@@ -1,4 +1,4 @@
-//! Health, app state, snapshot request, alerts, buttons and screenshots (`SystemSurfaces.swift`).
+//! Health, app state, snapshot request, alerts, buttons and screenshots.
 
 use crampet_primitives::Platform;
 use serde::{Deserialize, Serialize};

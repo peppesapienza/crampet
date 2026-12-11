@@ -1,8 +1,8 @@
 //! Persistence (docs/02-architecture.md §5): a checkout's `.crampet` folder (`ProjectFolder`),
 //! its flow files, the machine's store with `crampet.sqlite` (`IndexStore`) and the sessions'
 //! folders: NDJSON event logs, evidence, traces and locks. Flow files and event logs stay the
-//! source of truth; the index is rebuildable (D37). Everything here reads and writes what the
-//! Swift build does, byte for byte where the files are shared (13 §2).
+//! source of truth; the index is rebuildable (D37). The formats are contracts (13 §2): what the
+//! Swift build wrote still opens.
 
 mod flow_files;
 pub mod index;

@@ -24,8 +24,7 @@ pub use runs::SqliteRunRepository;
 /// (docs/02-architecture.md §5). It can be rebuilt from the sessions' event logs (D37), so it's
 /// never the only copy of anything.
 ///
-/// One file per machine, shared by the app and the CLI, and by the Swift and Rust builds until
-/// the cutover: WAL mode, so readers never wait, and `IMMEDIATE` write transactions that take the
+/// One file per machine, shared by the app and the CLI: WAL mode, so readers never wait, and `IMMEDIATE` write transactions that take the
 /// lock before reading, waiting up to `BUSY_TIMEOUT` for another process's write instead of
 /// failing on a lock upgrade. Only Engine writes, through the repositories.
 #[derive(Clone)]

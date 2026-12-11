@@ -1,4 +1,4 @@
-//! `RunRequest.swift`: what `crampet run` asks for, and the run session it starts.
+//! What `crampet run` asks for, and the run session it starts.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

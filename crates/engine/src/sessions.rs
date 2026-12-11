@@ -1,4 +1,4 @@
-//! `Engine+Sessions.swift`, `SessionLiveness.swift` and `SessionSummary.swift`: past sessions.
+//! Past sessions.
 //!
 //! The index lists a project's, and a session's folder in the store holds its log. A run session
 //! is indexed once its device is ready (`runStarted`), so one that failed before that isn't
@@ -271,7 +271,7 @@ pub(crate) fn unknown_session(session: &SessionId) -> CrampetError {
     .with_hint("List a project's sessions with `sessions(of:)`.")
 }
 
-/// `SessionLivenessTests.swift` (ADR-0016): a session whose log has no end is lost when its lock
+/// ADR-0016: a session whose log has no end is lost when its lock
 /// is free, or, for one without a lock, when its log has been quiet for an hour.
 #[cfg(test)]
 mod tests {

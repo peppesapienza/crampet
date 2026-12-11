@@ -1,4 +1,4 @@
-//! `EngineAuthoringE2ETests.swift`: a whole authoring session on the fixture with the real
+//! A whole authoring session on the fixture with the real
 //! `claude` (the user's own login, a few cents) and a simulator: plan, explore, synthesize,
 //! verify, save, then the saved flow runs as `crampet run` would. The human's side answers every
 //! prompt as a hurried reviewer would. It works on a copy of the fixture, so the saved flow never

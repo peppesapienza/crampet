@@ -1,4 +1,4 @@
-//! `SubprocessChild.swift`: a long-running child of `ProcessRunner`, stopped with its whole tree.
+//! A long-running child of `ProcessRunner`, stopped with its whole tree.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

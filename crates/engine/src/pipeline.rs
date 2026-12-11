@@ -1,5 +1,3 @@
-//! `RunPipeline.swift` and `Engine+Preparing.swift`.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};

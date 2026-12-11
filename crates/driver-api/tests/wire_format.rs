@@ -1,4 +1,4 @@
-//! Ported from `Tests/DriverTests/WireFormatTests.swift`, case by case.
+//! The wire format.
 
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashSet};

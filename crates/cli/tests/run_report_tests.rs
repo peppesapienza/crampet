@@ -1,5 +1,3 @@
-//! `RunReportTests.swift`.
-
 use std::collections::VecDeque;
 use std::time::{Duration, SystemTime};
 

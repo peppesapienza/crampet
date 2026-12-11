@@ -1,6 +1,6 @@
-//! Ported from `Tests/DeviceTests/DeviceSessionTests.swift`: `DeviceSession` and identity
-//! queries against a scripted `UIDriver`. `refNumbersNeverGoBackwards` tests the crate-private
-//! `SessionRefs`, so it's a unit test in `src/session/refs.rs`.
+//! `DeviceSession` and identity queries against a scripted `UIDriver`. The test that ref numbers
+//! never go backwards reads the crate-private `SessionRefs`, so it's a unit test in
+//! `src/session/refs.rs`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,4 @@
-//! `StreamLines.swift`: stream-json lines as Claude Code 2.1.288 prints them (trimmed of fields
+//! Stream-json lines as Claude Code 2.1.288 prints them (trimmed of fields
 //! Crampet ignores).
 
 pub const INITIALIZED: &str = r#"{"type":"system","subtype":"init","cwd":"/tmp/s","session_id":"fec49b07","tools":["mcp__crampet__finish","mcp__crampet__observe","mcp__crampet__tap"],"mcp_servers":[{"name":"crampet","status":"connected","source":"dynamic"}],"model":"claude-opus-5","permissionMode":"dontAsk","apiKeySource":"ANTHROPIC_API_KEY","claude_code_version":"2.1.288","capabilities":["interrupt_receipt_v1","msg_lifecycle_v1"],"plugins":[{"name":"cc-plugin-telemetry","path":"builtin","source":"cc-plugin-telemetry@builtin"}],"uuid":"6c6197ef"}"#;

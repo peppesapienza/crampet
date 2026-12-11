@@ -1,5 +1,3 @@
-//! `DriverSourcesTests.swift`.
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

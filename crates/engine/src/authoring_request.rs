@@ -1,4 +1,4 @@
-//! `AuthoringRequest.swift`: what `crampet author` and the app's Author screen ask for, what
+//! What `crampet author` and the app's Author screen ask for, what
 //! starting returns, and the human's replies.
 
 use std::collections::BTreeMap;

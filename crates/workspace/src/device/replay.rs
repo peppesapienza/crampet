@@ -1,5 +1,3 @@
-//! `FrameReplay.swift`.
-
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 

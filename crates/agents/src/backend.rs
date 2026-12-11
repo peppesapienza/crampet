@@ -1,4 +1,4 @@
-//! `AgentBackend.swift`: what a role runs a turn on.
+//! What a role runs a turn on.
 
 use std::future::Future;
 use std::pin::Pin;

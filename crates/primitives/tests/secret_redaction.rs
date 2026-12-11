@@ -1,5 +1,4 @@
-//! Ported from `Tests/PrimitivesTests/SecretRedactionTests.swift`, plus `Secret<T>`, which the
-//! Swift tree doesn't have (each secret-holding type redacts itself there).
+//! Secret redaction, and `Secret<T>`.
 
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, RedactingSecrets, Secret, SecretRedaction};

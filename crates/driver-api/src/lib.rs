@@ -1,6 +1,5 @@
-//! The `/v1` driver API's wire types (published language), ported from
-//! `packages/core/Sources/Driver/API` (#280). The host's client uses them; the iOS driver keeps its
-//! Swift copy, and `contracts/driver/` holds both in step: every file there decodes and
+//! The `/v1` driver API's wire types (published language). The host's client uses them; the iOS
+//! driver keeps its Swift copy (`drivers/ios/CrampetDriverCore`), and `contracts/driver/` holds both in step: every file there decodes and
 //! re-encodes to the same bytes here and in Swift's `DriverContractTests` (13 §8). The protocol
 //! is in docs/08-interfaces.md §1.
 //!

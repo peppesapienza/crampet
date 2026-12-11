@@ -1,5 +1,5 @@
 //! How the index's columns hold the domain's values, as the Swift build's GRDB records wrote
-//! them (IndexRecords.swift): dates as seconds since the reference date, durations in whole
+//! them: dates as seconds since the reference date, durations in whole
 //! milliseconds, enums by raw value.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

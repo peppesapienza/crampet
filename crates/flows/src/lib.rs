@@ -3,7 +3,7 @@
 //! coverage lint and the `FlowRepository` port. Maestro export comes in M5. See
 //! docs/04-flow-format.md.
 //!
-//! Ported from `packages/core/Sources/Flows` (#275). The canonical writer's output is a contract
+//! The canonical writer's output is a contract
 //! (O4, 13 §2): every flow in the repo reads and is written back byte for byte (`tests/golden.rs`).
 
 mod app_launch;

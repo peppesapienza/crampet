@@ -1,5 +1,5 @@
-//! Not in the Swift suite: the port against the Swift build's own answers, generated once by
-//! `golden/generate.swift` (see its header).
+//! Not in the Swift suite: the port against the Swift build's own answers, recorded once
+//! in `golden/`.
 //! - `selector-table.tsv`: for each step of the fixture's flows with a selector, what Swift's
 //!   `SelectorMatcher` matched (and `nearest` found) on each screen of `snapshots.json`: the
 //!   sample app's screens as the driver normalises them, built after its `SwiftUI`, and the fake

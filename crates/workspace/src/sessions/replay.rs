@@ -1,5 +1,3 @@
-//! `SessionReplay.swift`.
-
 use std::collections::HashMap;
 #[cfg(debug_assertions)]
 use std::path::Path;

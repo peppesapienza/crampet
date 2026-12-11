@@ -1,5 +1,4 @@
-//! `ProcessesTests/ProcessRunnerTests.swift`, case by case. Unix only, like the Swift tests: they
-//! run `/bin/sh`. Windows has its own cases in `tree.rs`.
+//! `ProcessRunner`. Unix only: the tests run `/bin/sh`. Windows has its own cases in `tree.rs`.
 #![cfg(unix)]
 
 use std::time::{Duration, Instant};

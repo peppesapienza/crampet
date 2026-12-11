@@ -1,5 +1,3 @@
-//! `DeviceMirrorModel.swift`.
-
 use std::pin::Pin;
 use std::sync::Arc;
 

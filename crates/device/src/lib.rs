@@ -2,9 +2,8 @@
 //! `UIDriver` ports and `DeviceSession`. No simctl, adb or HTTP here; those are adapters. See
 //! docs/05-device-layer.md.
 //!
-//! Ported from `packages/core/Sources/Device` (#277). The serde shapes match the Swift `Codable`
-//! output as the session files write it (`JSONEncoder.sessionFiles`, ISO 8601 dates), and the
-//! agent view's text is the Swift one, character for character (13 §2).
+//! The serde shapes are the session files' (sorted keys, ISO 8601 dates), as the Swift build
+//! wrote them, and the agent view's text is a contract, character for character (13 §2).
 //!
 //! Ports are `async_trait` traits, so they can be held as `Arc<dyn Trait>` (13 §5).
 

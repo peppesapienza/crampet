@@ -1,4 +1,4 @@
-//! `DoctorTests.swift`: `doctor`'s checks against a fake probe, each one passing and each one
+//! `doctor`'s checks against a fake probe, each one passing and each one
 //! failing. `anErrorThatIsntACrampetErrorShowsItsDescription` has no Rust counterpart: a probe
 //! fails only with a `CrampetError`. The two that read the live adapters and the engine's
 //! description are in the engine's own tests.

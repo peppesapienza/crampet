@@ -1,4 +1,4 @@
-//! `Engine+Adapters.swift`: the adapters Engine's use cases reach the platform through.
+//! The adapters Engine's use cases reach the platform through.
 
 use std::collections::HashMap;
 use std::fmt;

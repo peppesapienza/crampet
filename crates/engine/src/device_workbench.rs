@@ -1,4 +1,4 @@
-//! `Engine+DeviceTools.swift` and `DeviceWorkbench.swift`: a device session without an agent
+//! A device session without an agent
 //! (docs/08-interfaces.md §4, `crampet device`). The same preparation as a run, then the device
 //! tools an agent gets, called from outside. `crampet mcp` (#60) serves these same tools over MCP.
 

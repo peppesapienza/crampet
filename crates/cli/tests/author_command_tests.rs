@@ -1,5 +1,3 @@
-//! `AuthorCommandTests.swift`.
-
 mod support;
 
 use std::collections::{BTreeMap, HashMap, VecDeque};

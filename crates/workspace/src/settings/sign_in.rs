@@ -1,5 +1,3 @@
-//! `AgentSignInModel.swift`.
-
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

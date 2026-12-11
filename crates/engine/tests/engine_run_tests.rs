@@ -1,4 +1,4 @@
-//! `EngineRunTests.swift`: run sessions on a fake platform: the state machine, what's logged,
+//! Run sessions on a fake platform: the state machine, what's logged,
 //! indexed and kept as evidence, replaying and following the log, and cancelling.
 //! `theEngineKeepsOnlyTheLastEndedSessionsFolders` is in the engine's `started` module.
 

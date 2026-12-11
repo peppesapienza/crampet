@@ -1,5 +1,3 @@
-//! `ClaudeCodeCLI+LoginStatus.swift`.
-
 use serde::Deserialize;
 
 use crate::claude_code::result::open_set;

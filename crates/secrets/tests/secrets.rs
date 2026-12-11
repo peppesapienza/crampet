@@ -1,4 +1,4 @@
-//! Ported from `Tests/SecretsTests/SecretsTests.swift`: an environment's file, the env-var and
+//! An environment's file, the env-var and
 //! file chains Engine uses for secrets and variables, and that none of them shows a secret when
 //! printed.
 

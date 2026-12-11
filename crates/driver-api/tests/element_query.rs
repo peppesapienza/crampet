@@ -1,4 +1,4 @@
-//! Ported from `Tests/DriverTests/ElementQueryTests.swift`, case by case.
+//! `ElementQuery`'s wire form and rules.
 
 use crampet_driver_api::{ElementQuery, ElementType, wire};
 

@@ -1,4 +1,4 @@
-//! `/v1/screen/frame` (`ScreenFrame.swift`). A capture costs ~100 ms whatever `scale` is (spike
+//! `/v1/screen/frame`. A capture costs ~100 ms whatever `scale` is (spike
 //! #134): `scale` and `quality` only save encoding and bandwidth.
 
 use std::collections::BTreeMap;

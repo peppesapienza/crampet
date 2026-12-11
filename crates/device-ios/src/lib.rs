@@ -1,4 +1,4 @@
-//! The iOS device adapter (`packages/core/Sources/DeviceIOS`, #297): implements the Device
+//! The iOS device adapter (#297): implements the Device
 //! context's ports for iOS simulators, and Projects' build ports, on `xcrun simctl` and
 //! `xcodebuild` through `crampet-processes`. See docs/05-device-layer.md.
 //!

@@ -1,4 +1,4 @@
-//! Ported from `Tests/PrimitivesTests/GeometryTests.swift`.
+//! Geometry.
 
 use crampet_primitives::Rect;
 

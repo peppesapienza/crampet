@@ -1,5 +1,5 @@
-//! Ported from `Tests/DeviceTests/AgentViewTests.swift`: the agent view's text is a contract
-//! (13 §2), so every expected string is the Swift test's, unchanged.
+//! The agent view's text is a contract (13 §2), so every expected string here is one the Swift
+//! build's tests had, unchanged.
 
 use std::time::SystemTime;
 
@@ -359,7 +359,7 @@ fn lists_system_surfaces_after_the_app() {
 
 /// Not in the Swift suite: text the cases above don't reach (cutting at 120 grapheme clusters,
 /// non-ASCII control characters, a non-ASCII identifier, a long identifier), against what the
-/// Swift build prints for the same snapshot (`fixtures/agent-view-text.swift`).
+/// Swift build printed for the same snapshot (`fixtures/agent-view-text.txt`).
 #[test]
 fn cuts_and_escapes_text_as_the_swift_build_does() {
     let long = "👍🏽".repeat(118) + "🇮🇹é";

@@ -1,4 +1,4 @@
-//! `EngineEnvironmentTests.swift`: importing and listing an environment's values through
+//! Importing and listing an environment's values through
 //! Engine, as the CLI and the app do.
 
 mod support;

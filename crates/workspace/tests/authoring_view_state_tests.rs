@@ -1,4 +1,4 @@
-//! `AuthoringViewStateTests.swift`: the reducer over `authored-flow`, a scripted session
+//! The reducer over `authored-flow`, a scripted session
 //! recorded from Engine's authoring pipeline (read in place): the plan sent back once, then
 //! answered and approved; a dangerous tap allowed once; the recording approved, polished by the
 //! Synthesiser pass, verified and saved. Then a few events for what it doesn't show.

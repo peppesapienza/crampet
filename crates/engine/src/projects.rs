@@ -1,4 +1,4 @@
-//! `Engine+Projects.swift`: projects and their flows (D45).
+//! Projects and their flows (D45).
 //!
 //! Opening a project is cheap: it reads `crampet.yaml` and records where the project is;
 //! inspecting, which asks `xcodebuild`, is a call of its own. Later calls take the `Project`

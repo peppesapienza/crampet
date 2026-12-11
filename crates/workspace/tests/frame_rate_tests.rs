@@ -1,5 +1,3 @@
-//! `FrameRateTests.swift`.
-
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crampet_workspace::device::FrameRate;

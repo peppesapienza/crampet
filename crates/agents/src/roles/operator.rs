@@ -1,5 +1,3 @@
-//! `OperatorAgent.swift`.
-
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

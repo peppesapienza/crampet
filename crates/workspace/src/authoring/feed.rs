@@ -1,5 +1,3 @@
-//! `AuthoringFeed.swift`.
-
 use std::collections::HashMap;
 use std::time::SystemTime;
 

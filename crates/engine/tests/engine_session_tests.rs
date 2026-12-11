@@ -1,4 +1,4 @@
-//! `EngineSessionTests.swift`: past sessions, the project's list from the index, and following
+//! Past sessions, the project's list from the index, and following
 //! one by id from its folder, as an engine that didn't run it (a relaunched app) does.
 
 mod support;

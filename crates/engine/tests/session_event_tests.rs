@@ -1,4 +1,4 @@
-//! `SessionEventTests.swift`: what a run session writes to `events.ndjson`, through
+//! What a run session writes to `events.ndjson`, through
 //! persistence's `EventLog` (D42, D43, D46); and the recorded sessions of
 //! `fixtures/recordings/sessions`, which must read and write back byte for byte (13 §2).
 
@@ -572,8 +572,8 @@ fn recorded_sessions() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/recordings/sessions")
 }
 
-/// 13 §2: every recorded session reads as typed events and writes back to the same bytes, so the
-/// Swift app reads what the Rust build writes and the other way round.
+/// 13 §2: every recorded session reads as typed events and writes back to the same bytes, so what
+/// the Swift build logged still opens.
 #[test]
 fn recorded_sessions_round_trip_byte_for_byte() {
     let mut checked = Vec::new();

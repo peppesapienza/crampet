@@ -1,4 +1,4 @@
-//! `LoginShell.swift`: the agent variables the user's login shell exports (ADR-0017).
+//! The agent variables the user's login shell exports (ADR-0017).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};

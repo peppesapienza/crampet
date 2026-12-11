@@ -1,4 +1,4 @@
-//! `EvidenceModelTests.swift`: the Evidence tab's model on a run whose second flow failed where
+//! The Evidence tab's model on a run whose second flow failed where
 //! an alert's button was renamed.
 
 mod support;

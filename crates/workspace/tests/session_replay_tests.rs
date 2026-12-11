@@ -1,4 +1,4 @@
-//! `SessionReplayTests.swift`: the replay service on the log of a run whose simulator didn't
+//! The replay service on the log of a run whose simulator didn't
 //! boot, four entries minutes apart in the log.
 
 use std::collections::HashMap;

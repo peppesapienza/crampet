@@ -1,5 +1,3 @@
-//! `SynthesisReview.swift`.
-
 use crampet_flows::{Flow, FlowDiff, Step};
 use crampet_primitives::Keyword;
 

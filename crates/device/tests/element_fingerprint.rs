@@ -1,4 +1,4 @@
-//! Ported from `Tests/DeviceTests/ElementFingerprintTests.swift`.
+//! Element fingerprints.
 
 use std::time::Duration;
 

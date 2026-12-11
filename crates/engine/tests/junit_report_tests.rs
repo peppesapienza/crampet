@@ -1,4 +1,4 @@
-//! `JUnitReportTests.swift`. There's no XML parser among the workspace's dependencies, so the
+//! The `JUnit` report. There's no XML parser among the workspace's dependencies, so the
 //! report is checked as text: the Swift build's renderer and this one write the same lines.
 
 use std::fs;

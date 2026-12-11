@@ -1,5 +1,3 @@
-//! `EvidenceModel.swift`.
-
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};

@@ -1,5 +1,3 @@
-//! EventLogTests.swift.
-
 mod support;
 
 use std::fs::{self, OpenOptions};

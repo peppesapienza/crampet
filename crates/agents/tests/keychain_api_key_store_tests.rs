@@ -1,4 +1,4 @@
-//! `KeychainAPIKeyStoreTests.swift`: the real Keychain, under a service of its own that each test
+//! The real Keychain, under a service of its own that each test
 //! removes. Behind `CRAMPET_E2E=1` as the simulator suites are: a CI runner may have no unlocked
 //! login Keychain, and a write then fails or waits for a prompt.
 //!

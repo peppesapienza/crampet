@@ -1,5 +1,3 @@
-//! `EngineDevicesTests.swift`.
-
 mod support;
 
 use std::sync::Arc;

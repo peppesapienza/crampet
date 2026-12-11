@@ -1,4 +1,4 @@
-//! `DriverProcessTests.swift`: supervision without a simulator. The fake runner "launches" an
+//! Supervision without a simulator. The fake runner "launches" an
 //! in-process driver serving health and shutdown on the port and token passed through the
 //! environment.
 

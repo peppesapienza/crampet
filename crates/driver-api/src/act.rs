@@ -1,4 +1,4 @@
-//! `/v1/act` and `/v1/swipe` (`Act.swift`). Swift's synthesised `Codable` for an enum with
+//! `/v1/act` and `/v1/swipe`. Swift's synthesised `Codable` for an enum with
 //! associated values is `{"case":{…labels…}}`, and `{"case":{}}` without them: struct variants
 //! (empty ones included) give serde the same shape.
 

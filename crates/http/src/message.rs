@@ -1,4 +1,4 @@
-//! `HTTPMessage.swift`: a whole request and response, bodies included.
+//! A whole request and response, bodies included.
 
 use std::collections::BTreeMap;
 

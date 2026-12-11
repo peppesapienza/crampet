@@ -1,4 +1,4 @@
-//! `SessionEvent+Authoring.swift`: the payloads of an authoring session's events, in the log's
+//! The payloads of an authoring session's events, in the log's
 //! own types (D46): Authoring's `Plan` and `AuthoringSession`'s state and Device's trace can
 //! change without changing the format.
 

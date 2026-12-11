@@ -1,4 +1,4 @@
-//! Fakes shared by the tests: `FakeClaude.swift`, `FakeBackend.swift`, `StreamLines.swift`.
+//! Fakes shared by the tests: a fake `claude`, a fake backend and stream-json lines.
 
 #![allow(dead_code)] // Each test binary uses its own part.
 

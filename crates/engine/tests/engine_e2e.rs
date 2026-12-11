@@ -1,4 +1,4 @@
-//! `EngineE2ETests.swift`: `crampet init`, `inspect` and `build` on a copy of the fixture, with
+//! `crampet init`, `inspect` and `build` on a copy of the fixture, with
 //! the real `xcodebuild` and `simctl` (no simulator boots).
 //!
 //!     CRAMPET_E2E=1 cargo nextest run -p crampet-engine --test engine_e2e --run-ignored all

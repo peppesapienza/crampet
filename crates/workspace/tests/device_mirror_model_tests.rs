@@ -1,4 +1,4 @@
-//! `DeviceMirrorModelTests.swift`: the live mirror on canned frames, or frames a test sends.
+//! The live mirror on canned frames, or frames a test sends.
 //!
 //! Swift reads the model from the test while `mirror` runs in a `Task`; here `mirror` borrows
 //! the model, so a test runs it beside a driver in `tokio::join!` and looks once it stops, or

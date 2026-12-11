@@ -1,4 +1,4 @@
-//! `WelcomeModelTests.swift`: the init wizard, the recent projects and the doctor, on canned
+//! The init wizard, the recent projects and the doctor, on canned
 //! answers for everything Welcome asks of Engine.
 
 mod support;

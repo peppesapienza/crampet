@@ -1,4 +1,4 @@
-//! `DeviceInfo+Choosing.swift`: which simulator a project pins, and what to say when there's none.
+//! Which simulator a project pins, and what to say when there's none.
 //! Built on every host: Engine pins and lists simulators through whichever lifecycle it has.
 
 use std::collections::BTreeSet;

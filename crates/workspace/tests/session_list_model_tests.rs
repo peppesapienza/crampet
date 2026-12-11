@@ -1,5 +1,3 @@
-//! `SessionListModelTests.swift`.
-
 mod support;
 
 use std::sync::{Arc, Mutex};

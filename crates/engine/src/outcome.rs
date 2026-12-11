@@ -1,5 +1,3 @@
-//! `RunOutcome.swift`.
-
 use crampet_execution::RunResultStatus;
 
 use crate::session_event::{FlowRecord, SessionState};

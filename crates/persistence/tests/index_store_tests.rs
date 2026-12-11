@@ -1,4 +1,4 @@
-//! IndexStoreTests.swift: the index file, its versioned migrations, applied once, and the
+//! The index file, its versioned migrations, applied once, and the
 //! projects it knows.
 
 mod support;

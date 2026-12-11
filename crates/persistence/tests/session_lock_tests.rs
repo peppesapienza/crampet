@@ -1,5 +1,3 @@
-//! SessionLockTests.swift.
-
 mod support;
 
 use crampet_persistence::SessionLock;

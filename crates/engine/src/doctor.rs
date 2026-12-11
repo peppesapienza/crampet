@@ -1,4 +1,4 @@
-//! `DoctorReport.swift` and `Engine+Doctor.swift`: whether this machine has what Crampet needs.
+//! Whether this machine has what Crampet needs.
 //!
 //! The adapters that own each tool do the probing and say what's wrong (device-ios for Xcode,
 //! simctl and the driver build, agents for `claude`); this module only runs the checks and

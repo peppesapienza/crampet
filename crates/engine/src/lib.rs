@@ -2,9 +2,7 @@
 //! composition of contexts with adapters. The app and the CLI call only this (boundary 1); it may
 //! depend on every other crate. See docs/08-interfaces.md §3.
 //!
-//! Ported from `packages/core/Sources/Engine` (#298): the façade and the run path (M5). Authoring,
-//! agents' sign-in and the device workbench come with M6. Use cases are grouped by topic in their
-//! own modules, as `Engine+<Topic>.swift` are.
+//! Use cases are grouped by topic in their own modules.
 
 mod adapters;
 mod agent_stores;

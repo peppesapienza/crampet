@@ -1,4 +1,4 @@
-//! `AuthoringControl.swift`: a running authoring session's `AuthoringSession` and both sides that
+//! A running authoring session's `AuthoringSession` and both sides that
 //! move it. The pipeline feeds in what the agents and the device returned (`apply`, `asked`), and
 //! `Engine::reply` the human's replies (`reply`). Every input is logged before the call returns,
 //! so a reply that returned is in the log, and one that failed (`INVALID_ARGS`) changed nothing.

@@ -1,4 +1,4 @@
-//! Ported from `Tests/DeviceTests/OSVersionTests.swift`.
+//! `OSVersion`.
 
 use std::collections::HashSet;
 

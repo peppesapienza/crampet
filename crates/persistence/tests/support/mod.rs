@@ -1,4 +1,4 @@
-//! Support/TemporaryFolder.swift, Expectations.swift and SettledProbe.swift.
+//! What the tests share: temporary folders, expectations and a probe for settled work.
 #![allow(dead_code)]
 
 use std::fs;

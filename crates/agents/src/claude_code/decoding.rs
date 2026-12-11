@@ -1,7 +1,6 @@
-//! Decoding of stream-json lines into the public model (`ClaudeCodeEvent+Decoding.swift`). The wire
-//! shapes stay private to this file. Each reader is as strict as Swift's `Decodable` with
-//! `.convertFromSnakeCase`: a required field missing or an optional one of the wrong type fails
-//! its whole shape, `null` reads as absent, and `try?` in Swift is `.ok()` here.
+//! Decoding of stream-json lines into the public model. The wire shapes stay private to this file.
+//! Each reader is strict: a required field missing or an optional one of the wrong type fails its
+//! whole shape, and `null` reads as absent.
 
 use std::collections::BTreeMap;
 use std::time::Duration;

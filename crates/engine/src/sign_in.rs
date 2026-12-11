@@ -1,4 +1,4 @@
-//! `AgentSignIn.swift`: what the app and `crampet auth` show of how agents authenticate
+//! What the app and `crampet auth` show of how agents authenticate
 //! (`Engine::agent_sign_in`). No value holds a key, a token or a secret variable's value.
 
 use std::path::PathBuf;

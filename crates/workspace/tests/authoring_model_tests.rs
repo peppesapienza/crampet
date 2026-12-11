@@ -1,4 +1,4 @@
-//! `AuthoringModelTests.swift`: the Author screen's model on a fake engine: what it asks to
+//! The Author screen's model on a fake engine: what it asks to
 //! start, the replies its buttons send, and following the recorded session.
 
 mod support;

@@ -1,4 +1,4 @@
-//! Ported from `Tests/DeviceTests/ScreenFramesTests.swift`: `ScreenFrames` against a driver whose
+//! `ScreenFrames` against a driver whose
 //! captures take as long as a test says and fail when it says.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

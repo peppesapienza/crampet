@@ -1,4 +1,4 @@
-//! The `/v1` commands (`DriverCommands.swift`). Each is a unit type naming its method, path,
+//! The `/v1` commands. Each is a unit type naming its method, path,
 //! payload and result, so sending the wrong payload or reading the wrong result is a compile
 //! error, as with Swift's `driver.send(.act, payload)`.
 

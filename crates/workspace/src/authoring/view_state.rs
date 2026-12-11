@@ -1,5 +1,3 @@
-//! `AuthoringViewState.swift`.
-
 use std::time::SystemTime;
 
 use crampet_engine::session_event::{

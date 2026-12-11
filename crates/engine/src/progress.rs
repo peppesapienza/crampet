@@ -1,5 +1,3 @@
-//! `RunProgress.swift`, `RunProgress+Verdicts.swift` and `RunProgress+Evidence.swift`.
-
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, SystemTime};
 

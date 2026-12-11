@@ -1,4 +1,4 @@
-//! RunRepositoryTests.swift: `SqliteRunRepository` on an in-memory index: runs, results with
+//! `SqliteRunRepository` on an in-memory index: runs, results with
 //! their steps, and flow versions stored once (D23).
 
 mod support;

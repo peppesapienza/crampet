@@ -1,4 +1,4 @@
-//! `Engine+Frames.swift`: a running session's device as frames, for the app's live mirror (D62).
+//! A running session's device as frames, for the app's live mirror (D62).
 
 use std::sync::Arc;
 

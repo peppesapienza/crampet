@@ -1,5 +1,5 @@
-//! The agent tools adapter (`packages/core/Sources/AgentTools`, #300): the MCP endpoint agents act
-//! on a device through (docs/06-agents.md §2, docs/08-interfaces.md §2).
+//! The agent tools adapter (#300): the MCP endpoint agents act on a device through
+//! (docs/06-agents.md §2, docs/08-interfaces.md §2).
 //!
 //! - `hosting`: `AgentToolServer`, one MCP server per tool session with its own path and bearer
 //!   token (ADR-0011), on rmcp's stateless JSON transport over crampet-http; `SecretScope`, which

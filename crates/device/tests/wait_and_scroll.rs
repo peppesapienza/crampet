@@ -1,4 +1,4 @@
-//! Ported from `Tests/DeviceTests/WaitAndScrollTests.swift`: `DeviceSession`'s waits
+//! `DeviceSession`'s waits
 //! (`wait_until`, `wait_until_foreground`) and `scroll`, against drivers that turn pages or
 //! report app states.
 

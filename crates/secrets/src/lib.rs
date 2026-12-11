@@ -2,8 +2,6 @@
 //! `EnvironmentFile` is an environment's gitignored `.crampet/env/<name>.env`; `ProjectSecrets`
 //! implements crampet-projects' `SecretProvider` and `ProjectVariables` resolves `${vars.NAME}`.
 //! No type prints a secret's value (boundary 7). See docs/02-architecture.md.
-//!
-//! Ported from `packages/core/Sources/Secrets` (#296).
 
 mod contents;
 mod env_names;

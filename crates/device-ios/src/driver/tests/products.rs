@@ -1,5 +1,3 @@
-//! `DriverProductsTests.swift`.
-
 use std::fmt::Write;
 
 use crampet_primitives::error::Code;

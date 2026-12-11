@@ -1,4 +1,4 @@
-//! The Swift build's output, byte for byte where it's text (`golden/generate.swift` writes it):
+//! The Swift build's output, byte for byte where it's text, as `golden/` recorded it:
 //! the roles' prompts and schemas, the turn each role builds, the `claude` commands for each
 //! authentication, and the decoded stream-json transcripts.
 

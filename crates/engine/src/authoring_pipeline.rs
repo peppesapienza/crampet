@@ -1,4 +1,4 @@
-//! `AuthoringPipeline.swift`: an authoring session's work, once `start_authoring` has checked its
+//! An authoring session's work, once `start_authoring` has checked its
 //! inputs (docs/03-domain-model.md, Authoring session). It acts in each state the session is in
 //! and feeds the result to `AuthoringControl`, and waits in the states that wait for the human.
 //!

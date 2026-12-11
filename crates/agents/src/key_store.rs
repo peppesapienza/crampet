@@ -1,6 +1,6 @@
-//! `APIKeyStore.swift`: the ports, and the stores on the OS's credential store through `keyring`
+//! The ports, and the stores on the OS's credential store through `keyring`
 //! (ADR-0018): generic passwords in the login Keychain on macOS, the same items the Swift build
-//! reads and writes, so either build sees what the other saved (#303). Credential Manager on
+//! wrote, so what it saved is still found (#303). Credential Manager on
 //! Windows, the Secret Service on Linux (D78).
 
 use crampet_primitives::CrampetError;

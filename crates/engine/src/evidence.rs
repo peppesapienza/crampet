@@ -1,4 +1,4 @@
-//! `Engine+Evidence.swift`: a session's evidence files, where its folder is, and the last green
+//! A session's evidence files, where its folder is, and the last green
 //! run's evidence that triage and the app's Evidence tab compare a failure with.
 
 use std::path::{Path, PathBuf};

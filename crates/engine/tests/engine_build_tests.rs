@@ -1,4 +1,4 @@
-//! `EngineBuildTests.swift`: `build` hands the config's target and the checkout to the build
+//! `build` hands the config's target and the checkout to the build
 //! strategy (D47).
 
 mod support;

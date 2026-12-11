@@ -119,7 +119,7 @@ pub(crate) struct Batch {
     pub failure: Option<CrampetError>,
 }
 
-/// `SessionEvents+Following.swift`: reads `session`'s entries from number `seq` until it ends or
+/// Reads `session`'s entries from number `seq` until it ends or
 /// the stream fails. Each answer hands `apply` everything that has arrived at once as one batch,
 /// or `failed` the error that ended the stream, and waits for the next. A past session's log
 /// arrives at once: applied an entry at a time, a view would draw every step appearing. The

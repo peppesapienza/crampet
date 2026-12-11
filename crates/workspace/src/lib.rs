@@ -1,5 +1,5 @@
-//! `crampet-workspace`: the app's state and its pure transitions, ported from
-//! `packages/ui/Sources/Workspace` (docs/13-rust-rebuild.md §6). No GPUI: `crampet-features`
+//! `crampet-workspace`: the app's state and its pure transitions
+//! (docs/13-rust-rebuild.md §6). No GPUI: `crampet-features`
 //! binds views to these models, and `crampet-app` wires each port trait to `Engine`.
 //!
 //! Swift's `@MainActor @Observable` classes are structs here whose intents take `&mut self`;

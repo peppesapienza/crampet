@@ -1,4 +1,4 @@
-//! `Support/TestProjects.swift`, `FakeAdapters.swift` and `FakeRunAdapters.swift`: folders,
+//! Folders,
 //! projects and engines for Engine's tests, each new and in the temporary directory, and fakes
 //! of every adapter.
 

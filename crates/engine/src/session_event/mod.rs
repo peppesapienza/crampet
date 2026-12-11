@@ -1,4 +1,4 @@
-//! `SessionEvent.swift`: what a session writes to its `events.ndjson`, one per line in
+//! What a session writes to its `events.ndjson`, one per line in
 //! `EventLog`'s envelope (D42), and what `Engine::events` streams: the session's history, which
 //! its UI state and the index (D37) are projections of.
 //!

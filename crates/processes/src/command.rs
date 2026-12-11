@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 
-/// A subprocess to run, as `ProcessCommand.swift`.
+/// A subprocess to run.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ProcessCommand {
     pub executable: PathBuf,

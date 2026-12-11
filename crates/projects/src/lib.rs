@@ -2,8 +2,8 @@
 //! environments and inspector, and the `BuildStrategy`, `SecretProvider`, `ProjectRepository` and
 //! `XcodeProjectReader` ports. See docs/03-domain-model.md.
 //!
-//! Ported from `packages/core/Sources/Projects` (#276). `crampet.yaml` is a contract (13 §2): the
-//! reader and the canonical writer match the Swift ones byte for byte.
+//! `crampet.yaml` is a contract (13 §2): the reader and the canonical writer keep to the bytes
+//! the Swift build read and wrote.
 
 pub mod config;
 mod descriptor;

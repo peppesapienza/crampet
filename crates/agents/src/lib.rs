@@ -9,7 +9,7 @@
 //!   (`prompts/`, the Swift build's files byte for byte), and the roles behind crampet-authoring's
 //!   ports (`PlannerAgent`, `OperatorAgent`, `SynthesisReviewerAgent`).
 //!
-//! Ported from `packages/core/Sources/Agents` (#299). See docs/06-agents.md.
+//! See docs/06-agents.md.
 
 mod backend;
 pub mod claude_code;

@@ -1,4 +1,4 @@
-//! `ProjectConfig+Contexts.swift`: `crampet.yaml`'s sections, mapped to the types of the contexts
+//! `crampet.yaml`'s sections, mapped to the types of the contexts
 //! that use them. Projects keeps them as plain settings so it doesn't depend on those contexts
 //! (docs/03-domain-model.md, Projects).
 
@@ -94,7 +94,7 @@ pub(crate) fn device_spec(
     }
 }
 
-/// `RunnerConfigurationTests.swift`: the runner's and the device's inputs come from
+/// The runner's and the device's inputs come from
 /// `crampet.yaml`.
 #[cfg(test)]
 mod tests {

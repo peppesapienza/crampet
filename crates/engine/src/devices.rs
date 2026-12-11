@@ -1,5 +1,3 @@
-//! `Engine+Devices.swift`.
-
 use crampet_device::DeviceInfo;
 use crampet_device_ios::available;
 use crampet_primitives::{CrampetError, Platform};

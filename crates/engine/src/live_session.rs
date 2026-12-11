@@ -1,4 +1,4 @@
-//! `LiveSession.swift`: a session this engine runs, its event log and its followers.
+//! A session this engine runs, its event log and its followers.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;

@@ -1,4 +1,4 @@
-//! `RecordedRunTests.swift`: the reducer and the model on what Engine really logged (D61).
+//! The reducer and the model on what Engine really logged (D61).
 //! `fixture-flows` is `crampet run` of the sample app's six flows, all green; `cancelled-run`
 //! the same run cancelled during its first step; and `orphaned-run` a run whose process died
 //! mid-step: its log has no end, and the replay gives it the `abandoned` one Engine's stream

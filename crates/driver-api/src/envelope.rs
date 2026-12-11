@@ -1,4 +1,4 @@
-//! The request and response envelopes and the protocol's errors (`DriverCommand.swift`).
+//! The request and response envelopes and the protocol's errors.
 
 use std::fmt;
 

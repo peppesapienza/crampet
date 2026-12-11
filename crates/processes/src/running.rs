@@ -1,4 +1,4 @@
-//! `ProcessRunning.swift`: the runner and the running child as traits, so tests can substitute
+//! The runner and the running child as traits, so tests can substitute
 //! fakes (13 §5).
 
 use std::fmt::Debug;

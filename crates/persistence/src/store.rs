@@ -18,8 +18,8 @@ pub fn index_file(location: &std::path::Path) -> PathBuf {
 }
 
 /// The store: `$CRAMPET_STORE` when it's set and not empty, otherwise `Crampet` in the OS's data
-/// folder, `~/Library/Application Support/Crampet` on macOS (the Swift build's, so both builds
-/// share sessions, 13 §8), `$XDG_DATA_HOME/Crampet` on Linux and `%APPDATA%\Crampet` on Windows
+/// folder, `~/Library/Application Support/Crampet` on macOS (where the Swift build kept its
+/// sessions, 13 §2), `$XDG_DATA_HOME/Crampet` on Linux and `%APPDATA%\Crampet` on Windows
 /// (ADR-0018). Nothing is created until it's written to. `STORAGE_FAILED` when there's no home
 /// folder to put it in.
 pub fn default_location() -> Result<PathBuf, CrampetError> {

@@ -2,8 +2,7 @@
 //! `Role`/`Permission` vocabulary Device and Flows share (D18). Value types only; anything more
 //! belongs to a context. See docs/03-domain-model.md.
 //!
-//! Ported from `packages/core/Sources/Primitives` (#274). The serde shapes match the Swift
-//! `Codable` output byte for byte: other crates and the JSON contracts depend on them.
+//! The serde shapes are the ones the Swift build wrote, byte for byte: other crates and the JSON contracts depend on them.
 
 pub mod error;
 mod geometry;

@@ -1,5 +1,3 @@
-//! `StepRow.swift`.
-
 use crampet_flows::Step;
 use crampet_flows::{Action, AlertResponse, AppLaunch, Grade, Mode, StepId};
 use crampet_primitives::Keyword;

@@ -1,7 +1,6 @@
 use crampet_primitives::SecretRedaction;
 
-/// A child's output on its way to a log file, with secrets redacted line by line, as
-/// `RedactingLog.swift`: only whole lines are redacted and written; the rest waits for its newline.
+/// A child's output on its way to a log file, with secrets redacted line by line: only whole lines are redacted and written; the rest waits for its newline.
 #[derive(Debug)]
 pub(crate) struct RedactingLog {
     redaction: SecretRedaction,
@@ -47,7 +46,7 @@ impl RedactingLog {
     }
 }
 
-/// `RedactingLogTests.swift`'s unit cases; the process case is in `tests/redacting_log.rs`.
+/// The unit cases; the process case is in `tests/redacting_log.rs`.
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,5 +1,3 @@
-//! `XcodeTests.swift` and `XcodebuildProjectReaderTests.swift`.
-
 use std::path::{Path, PathBuf};
 
 use crampet_primitives::error::Code;

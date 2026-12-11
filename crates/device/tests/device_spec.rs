@@ -1,5 +1,4 @@
-//! Ported from `Tests/DeviceTests/DeviceSpecTests.swift` (`DeviceSpecTests` and
-//! `DeviceLocaleTests`).
+//! `DeviceSpec` and `DeviceLocale`.
 
 use crampet_device::{DeviceId, DeviceInfo, DeviceLocale, DeviceSpec, DeviceState, OsVersion};
 

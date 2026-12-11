@@ -1,4 +1,4 @@
-//! `ClaudeCodeCLI+Configuration.swift`: which `claude`, which config directory, how it
+//! Which `claude`, which config directory, how it
 //! authenticates.
 
 use std::collections::BTreeMap;

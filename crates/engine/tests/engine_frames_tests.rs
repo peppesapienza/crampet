@@ -1,4 +1,4 @@
-//! `EngineFramesTests.swift`: `Engine::screen_frames`, a running session's device as frames, on
+//! `Engine::screen_frames`, a running session's device as frames, on
 //! a fake platform whose driver hangs on a snapshot, so the run lasts until the test cancels it.
 
 mod support;

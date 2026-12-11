@@ -1,5 +1,3 @@
-//! SessionStoreTests.swift.
-
 mod support;
 
 use std::fs;

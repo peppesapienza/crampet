@@ -1,4 +1,4 @@
-//! What the simulator suites share: Swift's `E2E` (`Tests/DeviceIOSTests/Support/E2E.swift`).
+//! What the simulator suites share.
 #![allow(dead_code)] // Each test binary uses its own part.
 
 use std::collections::HashMap;
@@ -40,7 +40,7 @@ pub fn repo() -> PathBuf {
     DriverSources::compiled_checkout()
 }
 
-/// `.build/e2e-rust`: the Swift suites' `.build/e2e` would share their driver cache and builds.
+/// Where the suites build the driver and the fixture.
 pub fn output() -> PathBuf {
     repo().join(".build/e2e-rust")
 }

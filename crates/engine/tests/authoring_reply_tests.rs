@@ -1,5 +1,3 @@
-//! `AuthoringReplyTests.swift`.
-
 use crampet_engine::AuthoringReply;
 
 #[test]

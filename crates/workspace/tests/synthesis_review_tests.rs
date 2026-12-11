@@ -1,4 +1,4 @@
-//! `SynthesisReviewTests.swift`: what the Synthesiser pass changed, by step: the review's cases
+//! What the Synthesiser pass changed, by step: the review's cases
 //! the fixture doesn't reach.
 
 use crampet_workspace::authoring::{Change, ChangeKind, SynthesisReview};

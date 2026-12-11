@@ -3,8 +3,8 @@
 //! `Explorer` and `SynthesisReviewer` ports that crampet-agents implements: traits only, no model
 //! here (boundaries 3, 4). See docs/06-agents.md.
 //!
-//! Ported from `packages/core/Sources/Authoring` (#279). Synthesis is a contract: `tests/golden/`
-//! holds traces with the drafts the Swift build wrote for them.
+//! Synthesis is a contract: `tests/golden/` holds traces with the drafts the Swift build wrote
+//! for them.
 
 mod event;
 mod explorer;

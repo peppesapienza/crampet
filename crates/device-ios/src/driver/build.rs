@@ -26,7 +26,7 @@ use crate::toolchain::{Xcode, build_failure, xcodebuild};
 ///
 /// Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself),
 /// moved into place atomically so a crashed or concurrent build never leaves a half-written
-/// entry. The layout is Swift's, so both builds keep their drivers in one cache.
+/// entry. The layout is the one the Swift build used, so the cache it filled is still read.
 #[derive(Debug, Clone)]
 pub struct DriverBuild {
     /// Repo-shaped root holding `SOURCE_FOLDERS`, `PROJECT` and `MANIFEST`.

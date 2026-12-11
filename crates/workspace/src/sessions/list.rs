@@ -1,5 +1,3 @@
-//! `SessionListModel.swift`.
-
 use std::sync::Arc;
 
 use crampet_engine::SessionSummary;

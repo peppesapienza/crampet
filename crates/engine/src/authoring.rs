@@ -1,4 +1,4 @@
-//! `Engine+Authoring.swift`: authoring sessions (docs/03-domain-model.md, Authoring session;
+//! Authoring sessions (docs/03-domain-model.md, Authoring session;
 //! D50). `start_authoring` checks what it's asked for and starts the session, which plans,
 //! explores and synthesizes on its own and waits for the human's `reply` at each review. It's
 //! followed with `events` and stopped with `cancel`, as a run is. Only crampet-agents runs

@@ -1,4 +1,4 @@
-//! `Engine+Flows.swift`: browsing and editing a project's flows, as the app's Flows screen does
+//! Browsing and editing a project's flows, as the app's Flows screen does
 //! (#42).
 
 use std::collections::HashMap;

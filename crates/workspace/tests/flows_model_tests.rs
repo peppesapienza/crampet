@@ -1,5 +1,3 @@
-//! `FlowsModelTests.swift`.
-
 mod support;
 
 use std::collections::{BTreeMap, HashMap};

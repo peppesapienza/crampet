@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ElementType;
 
-/// The app's raw tree and the system surfaces (`Snapshot.swift`). Mapping to roles, refs and
+/// The app's raw tree and the system surfaces. Mapping to roles, refs and
 /// pruning happen on the host (docs/device-layer/snapshot-normalisation.md).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

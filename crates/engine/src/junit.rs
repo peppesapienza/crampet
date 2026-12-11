@@ -1,4 +1,4 @@
-//! `JUnitReport.swift`: a run session as `JUnit` XML, which CI systems read. One testcase per flow
+//! A run session as `JUnit` XML, which CI systems read. One testcase per flow
 //! the run selected or skipped, rendered from `RunProgress::verdicts` like `crampet run`'s
 //! summary (D51), so it says only what the log says and can be written again for a past session.
 //! Behaviour: docs/08-interfaces.md §4.

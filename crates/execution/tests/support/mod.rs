@@ -1,5 +1,4 @@
-//! What the tests share: screens to match selectors on, and `FakeDevice` (ported from
-//! `Tests/ExecutionTests/Support/FakeDevice.swift`).
+//! What the tests share: screens to match selectors on, and `FakeDevice`.
 // Each test binary uses a part of it.
 #![allow(dead_code)]
 

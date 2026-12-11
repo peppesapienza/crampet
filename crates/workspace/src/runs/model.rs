@@ -1,5 +1,3 @@
-//! `RunModel.swift`.
-
 use std::sync::Arc;
 
 use crampet_primitives::{CrampetError, SessionId};

@@ -1,4 +1,4 @@
-//! `MachineSettings.swift`: what this machine's user has set for Crampet, in `settings.json` in
+//! What this machine's user has set for Crampet, in `settings.json` in
 //! the store, read by the app and the CLI alike.
 
 use std::fs::{self, File, OpenOptions};
