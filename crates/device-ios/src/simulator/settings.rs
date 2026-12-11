@@ -50,6 +50,25 @@ impl SimctlLifecycle {
             )
             .await?;
         }
+        // Unconditional, not tied to a setting: it isn't a preference of the flow but a condition
+        // of the driver. XCUITest types like a hardware keyboard, and with automatic minimization
+        // on iOS parks the software keyboard below the screen for good (`KEYBOARD_NOT_READY`, D53;
+        // `auth.otp` failed on iOS 27.2, 2026-12-11, with it at 1). Writing it off takes effect at
+        // once on a booted device, without a reboot: all six fixture flows passed after it (#327).
+        // iOS writes 1 back at XCUITest's first keystroke after a boot, so it's set on every
+        // prepare, not once per device.
+        self.defaults(
+            &[
+                "write",
+                "com.apple.keyboard.preferences",
+                "AutomaticMinimizationEnabled",
+                "-bool",
+                "NO",
+            ],
+            id,
+            true,
+        )
+        .await?;
         Ok(())
     }
 

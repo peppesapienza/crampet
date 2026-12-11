@@ -391,6 +391,20 @@ async fn boot_sets_the_locale_and_reboots_only_when_it_differs() {
     assert_eq!(settled.xcrun_arguments().len(), 4);
 }
 
+fn keyboard_write() -> Vec<String> {
+    strings(&[
+        "simctl",
+        "spawn",
+        "U",
+        "defaults",
+        "write",
+        "com.apple.keyboard.preferences",
+        "AutomaticMinimizationEnabled",
+        "-bool",
+        "NO",
+    ])
+}
+
 #[tokio::test]
 async fn preventing_system_prompts_switches_password_auto_fill() {
     let runner = FakeProcessRunner::default();
@@ -424,7 +438,16 @@ async fn preventing_system_prompts_switches_password_auto_fill() {
             value,
         ])
     };
-    assert_eq!(runner.xcrun_arguments(), [write("NO"), write("YES")]);
+    assert_eq!(
+        runner.xcrun_arguments(),
+        [
+            write("NO"),
+            keyboard_write(),
+            write("YES"),
+            keyboard_write(),
+            keyboard_write()
+        ]
+    );
 }
 
 #[tokio::test]
@@ -617,18 +640,19 @@ async fn prepare_sets_appearance_and_status_bar() {
                 "--dataNetwork",
                 "wifi",
             ]),
+            keyboard_write(),
         ]
     );
 }
 
 #[tokio::test]
-async fn prepare_leaves_unset_settings_alone() {
+async fn prepare_switches_keyboard_minimization_off_even_with_no_settings() {
     let runner = FakeProcessRunner::default();
     SimctlLifecycle::new(runner.clone())
         .prepare(&device(), &DeviceSettings::default())
         .await
         .unwrap();
-    assert_eq!(runner.commands(), []);
+    assert_eq!(runner.xcrun_arguments(), [keyboard_write()]);
 }
 
 #[tokio::test]
