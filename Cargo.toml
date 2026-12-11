@@ -48,13 +48,13 @@ directories = "6.0.0"
 fancy-regex = "0.21.0"
 fs4 = "1.1.1"
 getrandom = "0.4.3"
-# Zed's monorepo at one revision (D76, ADR-0018): crates.io's gpui lags Zed by a year. A bump is its own
-# issue, and re-copies the [patch.crates-io] entries below from Zed's root Cargo.toml at the new rev.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0" }
+# Zed's GPUI from its own repository (D76, ADR-0018). Pre-1.0, so a minor release can break: a bump is
+# its own issue, and re-reads the "Optional Dependency Patches" in its README for the entries below.
+gpui = "0.3.0"
 # `font-kit`: without it macOS gets a no-op text system and draws no text at all. `runtime_shaders`:
 # compiles the Metal shaders at launch, so a build needs no Metal Toolchain (Xcode 27 ships it as a
 # separate download; docs/spikes/10-gpui.md). A release build should drop it.
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "1a851b9fd32756e5652e08bbdf3677bc96ee58c0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
 # The OS's credential store: the macOS Keychain, Windows' Credential Manager, and the Secret Service
 # on Linux (D78). `crypto-rust` and `tokio` keep it pure Rust: zbus, no libdbus.
 # Dates in the local time zone, as Foundation formats them (ADR-0018).
@@ -100,9 +100,7 @@ debug = "line-tables-only"
 [profile.release]
 debug = "line-tables-only"
 
-# GPUI's own: Zed's root [patch.crates-io] doesn't reach a downstream workspace, so the ones GPUI needs
-# are copied from it at the pinned rev (docs/spikes/10-gpui.md). Only the UI crates use them.
+# Cargo ignores a dependency's own [patch] section, so these are copied from GPUI 0.3.0's README.
 [patch.crates-io]
-async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
 calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
 khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }

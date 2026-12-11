@@ -221,7 +221,7 @@ domain crates assumes iOS.
 
 | Risk | Mitigation |
 |---|---|
-| GPUI API churn and lagging crates.io releases | Pin a git revision in the workspace; upgrade on purpose, one issue per bump |
+| GPUI API churn before 1.0 | Upgrade on purpose, one issue per bump |
 | GPUI lacks a widget we need (text editing, tables, accessibility) | our own, or ported from gpui-base (Apache-2.0) onto our pinned GPUI (D76); the gaps are listed in [spike 13](spikes/13-gpui-kit.md) |
 | The canonical YAML writer differs by a byte from Yams' output | M4's exit is byte-for-byte round-trips over every fixture; an own emitter if the library's can't be made exact |
 | The Swift and Rust driver types drift | the shared JSON contract (§8), run in both test suites |

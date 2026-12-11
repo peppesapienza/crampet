@@ -74,7 +74,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | Per-OS paths (config, caches, data) | `~/Library/…` | `directories` (`~/Library/Application Support` on macOS, XDG on Linux, `%APPDATA%` on Windows) |
   | File locks (ADR-0016) | `flock` | `fs4` (`flock` on Unix, `LockFileEx` on Windows) in `crampet-persistence` and `crampet-engine`; `crampet-device-ios` uses std's `File::lock` (#312) |
   | The API key and secret agent variables (ADR-0012, ADR-0017) | Security (`KeychainAPIKeyStore`, `KeychainAgentSecretStore`) | **`keyring`** 3 (#303), in `crampet-agents`: `apple-native` (the same login-Keychain generic passwords the Swift build reads and writes), `windows-native` (Credential Manager) and, on Linux, the Secret Service over D-Bus (D78, #312): `linux-native-async-persistent`, `crypto-rust` and `tokio`, which go through `zbus`, pure Rust, so nothing needs `libdbus` to build. Where no Secret Service answers (headless machines, CI), saving fails with a hint to set the environment variable |
-  | UI | SwiftUI | `gpui` and `gpui_platform` from Zed's monorepo, pinned to an exact git revision (D76; [spike 10](../spikes/10-gpui.md) used `1a851b9f`); no gpui-kit or gpui-component, hard widgets are ours |
+  | UI | SwiftUI | `gpui` and `gpui_platform` 0.3 from crates.io (D76, #328), with the dependency patches its README lists; a git pin of Zed's monorepo until 2026-12-11; no gpui-kit or gpui-component, hard widgets are ours |
   | Quick Look for evidence files | `.quickLookPreview` | **`objc2`** 0.6 with **`objc2-app-kit`**, **`objc2-foundation`** and **`objc2-quick-look-ui`** 0.3 (#317), in `crampet-app` on macOS only: `QLPreviewPanel`, which GPUI doesn't wrap. GPUI already builds on the first three. Linux and Windows open the file in its default app through GPUI |
   | Packaging (a build tool, not a crate dependency) | the Xcode project | **`cargo-packager`** 0.11.8 (D82, #322) for the `.deb`, the AppImage and the MSI; a script builds the macOS bundle, since cargo-packager can't put the CLI in `Contents/Helpers/` (D55) |
 
@@ -103,8 +103,8 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
 + GPUI draws on the GPU, which suits the live device mirror and long agent feeds.
 − Two languages on the host until the cutover. Swift stays for good in the iOS driver and the fixture, and Kotlin
   joins with the Android driver.
-− GPUI is pre-1.0 and tracks Zed. Its API moves, its docs are thin and its crates.io releases lag the repo. We pin
-  a revision and budget time for upgrades.
+− GPUI is pre-1.0 and tracks Zed. Its API moves, and a minor release can
+  break. We upgrade on purpose and budget time for it.
 − We lose what SwiftUI and AppKit give for free: Xcode previews (D61 and D67 need a replacement, see
   [13 §6](../13-rust-rebuild.md#6-the-gpui-app)), Dynamic Type (D58), native toolbars and `AVPlayer` for the session
   video (D62). Each one needs its own design.
