@@ -8,12 +8,7 @@ use sha2::{Digest, Sha256};
 use crate::Layout;
 
 /// The folders `git ls-files` lists.
-const TRACKED: &[&str] = &[
-    "fixtures",
-    "packages/ui/Fixtures",
-    "packages/core/Sources/Agents/Prompts",
-    "contracts",
-];
+const TRACKED: &[&str] = &["fixtures", "crates/agents/prompts", "contracts"];
 
 /// A tracked file's category, or `None` when it isn't a golden file. Bash's `case` globs, whose
 /// `*` crosses `/`.
@@ -33,11 +28,11 @@ pub fn category(path: &str) -> Option<&'static str> {
         || glob("fixtures/", "/.crampet/.gitignore")
     {
         Some("config")
-    } else if glob("packages/ui/Fixtures/", "/events.ndjson") {
+    } else if glob("fixtures/recordings/", "/events.ndjson") {
         Some("session")
-    } else if path.starts_with("packages/ui/Fixtures/") {
+    } else if path.starts_with("fixtures/recordings/") {
         Some("evidence")
-    } else if path.starts_with("packages/core/Sources/Agents/Prompts/") {
+    } else if path.starts_with("crates/agents/prompts/") {
         Some("prompt")
     } else {
         None
@@ -104,17 +99,14 @@ mod tests {
             ),
             ("fixtures/sample-ios-app/SampleApp/App.swift", None),
             (
-                "packages/ui/Fixtures/sessions/x/events.ndjson",
+                "fixtures/recordings/sessions/x/events.ndjson",
                 Some("session"),
             ),
             (
-                "packages/ui/Fixtures/sessions/x/frames/001.jpg",
+                "fixtures/recordings/sessions/x/frames/001.jpg",
                 Some("evidence"),
             ),
-            (
-                "packages/core/Sources/Agents/Prompts/planner.md",
-                Some("prompt"),
-            ),
+            ("crates/agents/prompts/planner.md", Some("prompt")),
         ] {
             assert_eq!(category(path), expected, "{path}");
         }

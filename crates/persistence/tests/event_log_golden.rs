@@ -1,5 +1,5 @@
 //! `events.ndjson` against the Swift build's: every recorded session in
-//! `packages/ui/Fixtures/sessions` reads back, and appending its events again, at their times,
+//! `fixtures/recordings/sessions` reads back, and appending its events again, at their times,
 //! writes the same bytes (D42, D46). The events are kept as JSON values: their types
 //! (`SessionEvent`) are Engine's and come with its port.
 
@@ -26,8 +26,7 @@ impl LoggedEvent for Recorded {
 }
 
 fn sessions() -> Vec<PathBuf> {
-    let root =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/ui/Fixtures/sessions");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/recordings/sessions");
     let mut sessions: Vec<PathBuf> = fs::read_dir(root)
         .unwrap()
         .map(|entry| entry.unwrap().path())

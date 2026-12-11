@@ -1,6 +1,6 @@
 //! `SessionEventTests.swift`: what a run session writes to `events.ndjson`, through
 //! persistence's `EventLog` (D42, D43, D46); and the recorded sessions of
-//! `packages/ui/Fixtures/sessions`, which must read and write back byte for byte (13 §2).
+//! `fixtures/recordings/sessions`, which must read and write back byte for byte (13 §2).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -569,7 +569,7 @@ fn only_terminal_authoring_states_end_a_session() {
 }
 
 fn recorded_sessions() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/ui/Fixtures/sessions")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/recordings/sessions")
 }
 
 /// 13 §2: every recorded session reads as typed events and writes back to the same bytes, so the

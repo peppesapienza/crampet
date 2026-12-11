@@ -1,7 +1,7 @@
 //! Not in the Swift suite: synthesis against the Swift build's own drafts. `golden/generate.swift`
 //! wrote each case once: a trace (`<name>.trace.json`, as a session folder's `trace.json` has
 //! it), its header, plan and variables (`cases.json`), and what Swift's `Synthesizer` made of it,
-//! `<name>.flow.yaml` or `<name>.error`. No recorded session in packages/ui/Fixtures/sessions
+//! `<name>.flow.yaml` or `<name>.error`. No recorded session in fixtures/recordings/sessions
 //! keeps a trace, so the cases are built there.
 
 use std::collections::{BTreeMap, HashMap};

@@ -205,8 +205,7 @@ parity_stats() {
 #   prompt    the agents' prompts and JSON schemas  contract contracts/ (the driver's, once there)
 parity_golden() {
   printf 'category\tpath\tsha256\n'
-  (cd "$parity_root" && git ls-files -- fixtures packages/ui/Fixtures \
-    packages/core/Sources/Agents/Prompts contracts) |
+  (cd "$parity_root" && git ls-files -- fixtures crates/agents/prompts contracts) |
     while read -r path; do
       local category=""
       case "$path" in
@@ -214,9 +213,9 @@ parity_golden() {
         contracts/*) category=contract ;;
         fixtures/*.flow.yaml) category=flow ;;
         fixtures/*/.crampet/crampet.yaml | fixtures/*/.crampet/.gitignore) category=config ;;
-        packages/ui/Fixtures/*/events.ndjson) category=session ;;
-        packages/ui/Fixtures/*) category=evidence ;;
-        packages/core/Sources/Agents/Prompts/*) category=prompt ;;
+        fixtures/recordings/*/events.ndjson) category=session ;;
+        fixtures/recordings/*) category=evidence ;;
+        crates/agents/prompts/*) category=prompt ;;
         *) continue ;;
       esac
       printf '%s\t%s\t%s\n' "$category" "$path" "$(shasum -a 256 "$parity_root/$path" | cut -d' ' -f1)"

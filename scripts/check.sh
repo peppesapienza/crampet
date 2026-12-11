@@ -67,7 +67,7 @@ touches '^(drivers/ios|packages/core/Sources/Driver)/' && checks+=(driver)
 touches '^fixtures/sample-ios-app/' && checks+=(fixture)
 # The Rust workspace (docs/13-rust-rebuild.md): its crates, and the golden files and contracts its
 # tests read. nextest also runs crampet-architecture's dependency-rule test.
-rust_pattern='^(Cargo\.(toml|lock)|rust-toolchain\.toml|rustfmt\.toml|clippy\.toml|crates/|contracts/|fixtures/|packages/ui/Fixtures/)'
+rust_pattern='^(Cargo\.(toml|lock)|rust-toolchain\.toml|rustfmt\.toml|clippy\.toml|crates/|contracts/|fixtures/)'
 touches "$rust_pattern" && checks+=(rust-fmt rust-clippy rust-test)
 # The Swift side of the driver's /v1 contract reads the same files as crampet-driver-api (a core
 # change runs it with the rest of core's tests).

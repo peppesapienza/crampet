@@ -47,12 +47,12 @@ impl SessionReplay {
         Self::new(HashMap::from([(session, folder.into())]), pacing)
     }
 
-    /// The log at `packages/ui/Fixtures/sessions/<name>/`, found from this checkout's sources: for
+    /// The log at `fixtures/recordings/sessions/<name>/`, found from this checkout's sources: for
     /// previews and tests, so release builds carry no build machine's path.
     #[cfg(debug_assertions)]
     pub fn fixture_folder(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/ui/Fixtures/sessions")
+            .join("../../fixtures/recordings/sessions")
             .join(name)
     }
 

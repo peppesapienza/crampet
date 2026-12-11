@@ -1,4 +1,4 @@
-//! The screens in the gallery (R-O6), over the recorded sessions in `packages/ui/Fixtures` and
+//! The screens in the gallery (R-O6), over the recorded sessions in `fixtures/recordings` and
 //! the sample app's flows: what Swift's previews showed, and a page for each screen they didn't.
 //! Each page's view is made once, loaded to its end, and kept in a global.
 

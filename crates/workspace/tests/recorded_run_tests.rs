@@ -2,7 +2,7 @@
 //! `fixture-flows` is `crampet run` of the sample app's six flows, all green; `cancelled-run`
 //! the same run cancelled during its first step; and `orphaned-run` a run whose process died
 //! mid-step: its log has no end, and the replay gives it the `abandoned` one Engine's stream
-//! does (ADR-0016). The logs are read in place from `packages/ui/Fixtures/sessions/`.
+//! does (ADR-0016). The logs are read in place from `fixtures/recordings/sessions/`.
 
 use std::collections::HashSet;
 use std::sync::Arc;

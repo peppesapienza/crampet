@@ -31,7 +31,7 @@ impl FrameReplay {
         }
     }
 
-    /// The frames at `packages/ui/Fixtures/sessions/<name>/frames/`, found from this checkout's
+    /// The frames at `fixtures/recordings/sessions/<name>/frames/`, found from this checkout's
     /// sources.
     #[cfg(debug_assertions)]
     pub fn fixture(name: &str, rate: f64, loops: bool) -> Self {

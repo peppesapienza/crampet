@@ -334,7 +334,7 @@ impl AuthoringModel {
 
 #[cfg(debug_assertions)]
 impl AuthoringModel {
-    /// The recorded session `fixture` (`packages/ui/Fixtures/sessions/`), replayed to its end or
+    /// The recorded session `fixture` (`fixtures/recordings/sessions/`), replayed to its end or
     /// through the entry that first reaches `phase`, for previews.
     pub fn preview(
         fixture: &str,

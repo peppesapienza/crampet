@@ -18,8 +18,7 @@ scripts/check.sh --list    # shows which checks it would run
 - `--base <ref>` when your branch stacks on another one. `--all` runs everything.
 - The Rust checks (`rust-fmt`, `rust-clippy`, `rust-test`: `cargo nextest`, which also runs the
   dependency-rule test) run when `Cargo.toml`, `Cargo.lock`, the toolchain files, `crates/`,
-  `contracts/`, `fixtures/` or `packages/ui/Fixtures/` change: the crates' tests read those golden
-  files. A `contracts/driver/` change also runs the Swift `DriverContractTests` (`driver-contract`),
+  `contracts/` or `fixtures/` change: the crates' tests read those golden files. A `contracts/driver/` change also runs the Swift `DriverContractTests` (`driver-contract`),
   unless a core change already runs all of core's tests. The script finds rustup's cargo itself.
 - `--parity` builds the Rust CLI (`crates/cli`) and runs `scripts/parity/compare.sh` against
   `contracts/baseline/`; with `--e2e` it runs the soak on `CRAMPET_E2E_DEVICE_ID` too. Until a Rust

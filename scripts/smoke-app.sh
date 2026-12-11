@@ -48,7 +48,7 @@ rm -f "$out"/*.ready "$out"/*.shot
 CRAMPET_STORE=$(native "$store") \
   CRAMPET_SMOKE=$(native "$out") \
   CRAMPET_SMOKE_PROJECT=$(native "$root/fixtures/sample-ios-app") \
-  CRAMPET_SMOKE_SESSION=$(native "$root/packages/ui/Fixtures/sessions/fixture-flows") \
+  CRAMPET_SMOKE_SESSION=$(native "$root/fixtures/recordings/sessions/fixture-flows") \
   "$app" >"$out/app.log" 2>&1 &
 pid=$!
 
