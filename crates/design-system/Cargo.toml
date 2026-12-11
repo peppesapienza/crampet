@@ -15,7 +15,6 @@ unicode-segmentation.workspace = true
 [dev-dependencies]
 # GPUI's test context, for the text input's tests in a window.
 gpui = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true
 
 [lints]
 workspace = true

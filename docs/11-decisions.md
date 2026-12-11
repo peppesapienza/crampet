@@ -103,13 +103,14 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D73 | Host platforms (macOS, Linux, Windows; Android and React Native) | [Product and stack](decisions/product-and-stack.md) |
 | D74 | The Swift build during the rebuild: migrate first, new features in Rust | [Product and stack](decisions/product-and-stack.md) |
 | D75 | What stopping a child process stops in the Rust build (the whole tree) | [Product and stack](decisions/product-and-stack.md) |
-| D76 | Where GPUI comes from, and whose components (Zed pin, own design system) | [Product and stack](decisions/product-and-stack.md) |
+| D76 | Where GPUI comes from, and whose components (its own releases, own design system) | [Product and stack](decisions/product-and-stack.md) |
 | D77 | The rebuild's working assumptions R-O2, R-O5–R-O7, R-O9, R-O12 (confirmed) | [Product and stack](decisions/product-and-stack.md) |
 | D78 | Where the OSes differ in the Rust build (unsafe, env vars, ACLs, Linux keyring, Windows layout) | [Product and stack](decisions/product-and-stack.md) |
 | D79 | Where the Rust port may differ from the Swift baseline | [Product and stack](decisions/product-and-stack.md) |
 | D80 | Which icons the Rust app draws (Lucide, every OS) | [Mac app](decisions/app.md) |
 | D81 | How the Rust app plays a session's video (Quick Look or the default app) | [Mac app](decisions/app.md) |
 | D82 | How the Rust app is packaged on each OS (R-O10) | [Product and stack](decisions/product-and-stack.md) |
+| D83 | What the Rust app looks like (amends D56, D58, D77) | [Mac app](decisions/app.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)

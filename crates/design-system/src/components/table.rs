@@ -2,10 +2,10 @@
 //! a fixed width.
 
 use gpui::prelude::*;
-use gpui::{Div, ElementId, FontWeight, Stateful, div, px};
+use gpui::{Div, ElementId, Stateful, div, px};
 
 use crate::Theme;
-use crate::tokens::{Space, TextStyle, TypeStyled};
+use crate::tokens::{Height, Space, TextStyle, TypeStyled};
 
 pub fn table_row(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
     let raised = theme.raised();
@@ -15,8 +15,8 @@ pub fn table_row(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
         .items_center()
         .gap(Space::MD)
         .w_full()
-        .px(Space::MD)
-        .py(Space::SM)
+        .px(Space::LG)
+        .min_h(Height::ROW)
         .cursor_pointer()
         .hover(move |row| row.bg(raised))
 }
@@ -27,10 +27,9 @@ pub fn table_header(theme: Theme) -> Div {
         .items_center()
         .gap(Space::MD)
         .w_full()
-        .px(Space::MD)
-        .py(Space::SM)
+        .px(Space::LG)
+        .h(Height::ROW)
         .text_style(TextStyle::Caption)
-        .font_weight(FontWeight::MEDIUM)
         .text_color(theme.ink_subtle())
         .whitespace_nowrap()
 }

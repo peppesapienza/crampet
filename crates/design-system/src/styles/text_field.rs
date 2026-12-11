@@ -5,38 +5,26 @@
 //! field around a value or its placeholder, in each state, so that widget only adds editing.
 
 use gpui::prelude::*;
-use gpui::{App, Div, Hsla, Pixels, SharedString, Window, div, px, transparent_black};
+use gpui::{App, Div, Pixels, SharedString, Window, div, px};
 
 use crate::styles::button::DISABLED_OPACITY;
-use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled, wash};
+use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
 use crate::{ActiveTheme, Theme};
 
-/// A step taller than a regular button (28), as the prototype's fields are.
-pub const FIELD_HEIGHT: Pixels = px(30.);
+/// As tall as a regular button, so the two line up in a bar.
+pub const FIELD_HEIGHT: Pixels = px(26.);
 
-/// A field's outline: a hairline at rest, the glacier border and its wash ring once focused. Every
-/// field draws its focus through this. `content` is the field; the ring sits outside it.
+/// A field's outline: a hairline at rest, the accent once focused. Every field draws its focus
+/// through this, and nothing outside its edge, so fields align with what's beside them.
 pub fn focus_outline(content: Div, focused: bool, radius: Pixels, theme: &Theme) -> Div {
-    let (border, ring) = focus_colors(focused, theme);
-    div()
-        .rounded(radius + Stroke::FOCUS_RING)
-        .border(Stroke::FOCUS_RING)
-        .border_color(ring)
-        .child(
-            content
-                .rounded(radius)
-                .border(Stroke::HAIRLINE)
-                .border_color(border),
-        )
-}
-
-/// The border and the ring around it.
-pub fn focus_colors(focused: bool, theme: &Theme) -> (Hsla, Hsla) {
-    if focused {
-        (theme.glacier(), wash(theme.glacier()))
-    } else {
-        (theme.hairline_strong(), transparent_black())
-    }
+    content
+        .rounded(radius)
+        .border(Stroke::HAIRLINE)
+        .border_color(if focused {
+            theme.glacier()
+        } else {
+            theme.hairline_strong()
+        })
 }
 
 #[derive(Debug, IntoElement)]
@@ -84,7 +72,7 @@ impl RenderOnce for TextField {
             .flex()
             .items_center()
             .min_h(FIELD_HEIGHT)
-            .px(Space::MD)
+            .px(Space::SM)
             .bg(theme.canvas())
             .text_style(TextStyle::Body)
             .text_color(if empty {

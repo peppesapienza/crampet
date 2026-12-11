@@ -198,6 +198,7 @@ impl ProjectWindow {
                     .child(footnote("Later", theme)),
             );
         let mut page = Page::new("agents")
+            .readable()
             .header(PageHeader::new(
                 "Agents",
                 "The coding agents that author and heal flows. Runs never use one.",

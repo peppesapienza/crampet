@@ -134,7 +134,9 @@ pub fn byte_count(bytes: u64) -> String {
 /// has finished.
 pub fn session_title(summary: &SessionSummary) -> String {
     match summary.flows.as_slice() {
-        [] => date_time(summary.started_at),
+        // The lists that show it say when beside it.
+        [] if summary.state.is_terminal() => "No flows ran".to_owned(),
+        [] => "Starting".to_owned(),
         [flow] => flow.id.to_string(),
         flows => format!("{} flows", flows.len()),
     }

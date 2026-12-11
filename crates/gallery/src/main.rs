@@ -23,6 +23,7 @@ fn main() {
     let smoke = args.iter().any(|arg| arg == "--smoke");
     gpui_platform::application().run(move |cx: &mut App| {
         Theme::set(cx.window_appearance().into(), cx);
+        crampet_design_system::tokens::load_fonts(cx);
         crampet_design_system::text_input::bind_keys(cx);
         crampet_features::runtime::Runtime::init(cx);
         let bounds = Bounds::centered(None, size(px(WIDTH), px(860.)), cx);
@@ -70,7 +71,10 @@ fn screenshots(dir: &std::path::Path) {
     let mut cx = HeadlessAppContext::with_platform(text_system, Arc::new(()), || {
         gpui_platform::current_headless_renderer()
     });
-    cx.update(crampet_features::runtime::Runtime::init);
+    cx.update(|cx| {
+        crampet_features::runtime::Runtime::init(cx);
+        crampet_design_system::tokens::load_fonts(cx);
+    });
     let window: AnyWindowHandle = cx
         .open_window(size(px(WIDTH), px(1100.)), |_, cx| {
             cx.new(|_| Gallery::new("Design system", pages::all()))

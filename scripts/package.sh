@@ -56,6 +56,12 @@ esac
 
 cargo build --release --locked --bin crampet-app --bin crampet
 
+# The icons' and the code font's licences, which have to come with them.
+mkdir "$stage/licenses"
+for asset in lilex lucide; do
+  cp "crates/design-system/assets/$asset/LICENSE" "$stage/licenses/$asset.txt"
+done
+
 # cargo-packager reads its configuration beside the staged files.
 packager() {
   sed "s/@VERSION@/$version/" "packaging/$os/packager.toml" >"$package/packager.toml"
@@ -79,6 +85,7 @@ macos() {
   strip "$app/Contents/MacOS/Crampet" "$app/Contents/Helpers/crampet"
 
   ditto "$driver" "$app/Contents/Resources/driver"
+  cp -R "$stage/licenses" "$app/Contents/Resources/licenses"
   sed -e "s/@VERSION@/$version/" -e "s/@BUILD@/${BUILD:-1}/" \
     -e "s/@MIN_MACOS@/$MACOSX_DEPLOYMENT_TARGET/" \
     packaging/macos/Info.plist >"$app/Contents/Info.plist"

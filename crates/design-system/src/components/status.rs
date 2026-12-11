@@ -3,12 +3,9 @@
 //! (the design system never imports the domain, ADR-0014).
 
 use gpui::prelude::*;
-use gpui::{
-    Animation, AnimationExt, App, ElementId, FontWeight, Hsla, Pixels, SharedString, Window, div,
-    px, transparent_black,
-};
+use gpui::{Animation, AnimationExt, App, ElementId, Hsla, Pixels, SharedString, Window, div, px};
 
-use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled, motion, wash};
+use crate::tokens::{TextStyle, TypeStyled, motion};
 use crate::{ActiveTheme, Icon, Theme};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -50,8 +47,8 @@ impl StatusTone {
     }
 }
 
-const DOT_DIAMETER: Pixels = px(8.);
-/// How far the pulse grows, as the prototype's 6 pt ring around an 8 pt dot.
+const DOT_DIAMETER: Pixels = px(6.);
+/// How far the pulse grows, enough to notice at the edge of sight.
 const PULSE_SCALE: f32 = 2.5;
 const PULSE_START_OPACITY: f32 = 0.55;
 
@@ -119,10 +116,9 @@ impl RenderOnce for StatusDot {
     }
 }
 
-const BADGE_HEIGHT: Pixels = px(20.);
-
-/// A status in words on its tone's wash: `StatusBadge::new("Executing", StatusTone::Running)`.
-/// The caller owns the words.
+/// A status in words: `StatusBadge::new("Executing", StatusTone::Running)`.
+/// The caller owns the words. Only what needs a look is in colour: a list where everything passed
+/// is quiet, and the one failure in it isn't (D83).
 #[derive(Debug, IntoElement)]
 pub struct StatusBadge {
     title: SharedString,
@@ -151,13 +147,16 @@ impl StatusBadge {
 impl RenderOnce for StatusBadge {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let neutral = self.tone == StatusTone::Neutral;
         let color = self.tone.color(&theme);
+        let quiet = matches!(
+            self.tone,
+            StatusTone::Neutral | StatusTone::Pass | StatusTone::Agent
+        );
         let marker = match self.icon {
             Some(icon) => icon
                 .image()
-                .size(Icon::small_size_for(TextStyle::Caption))
-                .color(if neutral { theme.ink_muted() } else { color })
+                .size(Icon::small_size_for(TextStyle::Callout))
+                .color(color)
                 .into_any_element(),
             None => {
                 StatusDot::new(ElementId::Name(self.title.clone()), self.tone).into_any_element()
@@ -167,25 +166,10 @@ impl RenderOnce for StatusBadge {
             .flex()
             .flex_none()
             .items_center()
-            .gap(Space::XS)
-            .h(BADGE_HEIGHT)
-            .px(Space::SM)
-            .rounded(Radius::BADGE)
-            .text_style(TextStyle::Caption)
-            .font_weight(FontWeight::MEDIUM)
+            .gap(px(6.))
+            .text_style(TextStyle::Callout)
             .whitespace_nowrap()
-            .text_color(if neutral { theme.ink_muted() } else { color })
-            .bg(if neutral {
-                transparent_black()
-            } else {
-                wash(color)
-            })
-            // A neutral badge has no hue to wash with, so it's outlined instead.
-            .when(neutral, |badge| {
-                badge
-                    .border(Stroke::HAIRLINE)
-                    .border_color(theme.hairline_strong())
-            })
+            .text_color(if quiet { theme.ink_muted() } else { color })
             .child(marker)
             .child(self.title)
     }

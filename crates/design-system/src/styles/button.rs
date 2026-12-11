@@ -11,7 +11,7 @@ use crate::{ActiveTheme, Icon, Theme, Tooltip};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ButtonKind {
-    /// The one main action of a screen: ink on light, accent-lit dark on dark.
+    /// The one main action of a screen, in the accent's tint.
     Primary,
     Secondary,
     /// Toolbar and row actions, and Cancel.
@@ -45,16 +45,16 @@ impl ControlSize {
     pub fn button_height(self) -> Pixels {
         px(match self {
             Self::Mini => 20.,
-            Self::Small => 24.,
-            Self::Regular => 28.,
-            Self::Large => 32.,
+            Self::Small => 22.,
+            Self::Regular => 26.,
+            Self::Large => 30.,
         })
     }
 
     pub fn button_padding(self) -> Pixels {
         match self {
             Self::Mini | Self::Small => Space::SM,
-            Self::Regular | Self::Large => Space::MD,
+            Self::Regular | Self::Large => px(10.),
         }
     }
 
@@ -260,7 +260,7 @@ impl RenderOnce for Button {
             .flex_none()
             .items_center()
             .justify_center()
-            .gap(Space::SM)
+            .gap(px(6.))
             .h(height)
             .min_w(if self.icon_only { height } else { px(0.) })
             .when_padded(!self.icon_only, self.size.button_padding())

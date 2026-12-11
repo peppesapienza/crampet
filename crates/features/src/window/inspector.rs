@@ -27,6 +27,7 @@ impl ProjectWindow {
             }
             let is_over = self.is_session_over(id);
             sections.push(self.device_section(is_over, cx));
+            sections.push(self.session_section(&id.to_string(), cx));
         }
         if route == Route::Author {
             sections.extend(self.author_inspector_sections(cx));
@@ -69,6 +70,25 @@ impl ProjectWindow {
                     .children(sections),
             ),
         )
+    }
+
+    /// The session's id, which `crampet run --output` and its folder are named after.
+    fn session_section(&self, id: &str, cx: &mut Context<Self>) -> AnyElement {
+        let copied = self.is_copied(id);
+        let value = id.to_owned();
+        InspectorSection::new("Session")
+            .child(InspectorRow::new(
+                "ID",
+                copyable_value(
+                    "copy-session-id",
+                    id.to_owned(),
+                    id.to_owned(),
+                    copied,
+                    cx.theme(),
+                    cx.listener(move |window, _, _, cx| window.copy(&value, cx)),
+                ),
+            ))
+            .into_any_element()
     }
 
     fn checkout_section(&mut self, cx: &mut Context<Self>) -> AnyElement {

@@ -48,17 +48,16 @@ impl ParentElement for InspectorSection {
 
 impl RenderOnce for InspectorSection {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        // The prototype's 16 pt under the title, with rows and the footer on the scale's 8.
         div()
             .flex()
             .flex_col()
             .w_full()
-            .child(div().pb(Space::LG).child(SectionLabel::new(self.title)))
+            .child(div().pb(Space::SM).child(SectionLabel::new(self.title)))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(Space::SM)
+                    .gap(px(6.))
                     .text_style(TextStyle::Callout)
                     .children(self.children),
             )

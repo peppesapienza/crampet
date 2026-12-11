@@ -47,7 +47,7 @@ impl SelectorGrade {
     }
 }
 
-const SIDE: Pixels = px(20.);
+const SIDE: Pixels = px(18.);
 
 /// A selector's grade as a letter in a tinted square: `SelectorGradeBadge::new(SelectorGrade::B)`.
 #[derive(Debug, IntoElement)]

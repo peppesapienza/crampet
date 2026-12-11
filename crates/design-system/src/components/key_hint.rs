@@ -5,7 +5,7 @@
 use gpui::prelude::*;
 use gpui::{App, Hsla, SharedString, Window, div};
 
-use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
+use crate::tokens::{Radius, Space, TextStyle, TypeStyled};
 use crate::{ActiveTheme, PlatformText};
 
 /// A key, as `SwiftUI`'s `KeyEquivalent`s the app uses.
@@ -72,12 +72,9 @@ impl Shortcut {
     }
 }
 
-/// `SwiftUI`'s hierarchical styles, relative to the ink a key cap sits on, so a cap inside a primary
-/// button takes the button's ink. These are macOS's label opacities (secondary, quaternary,
-/// quinary); the gallery is where they're checked against the Swift previews.
-const SECONDARY: f32 = 0.5;
+/// Relative to the ink a key cap sits on, so a cap inside a primary button takes the button's ink.
+const SECONDARY: f32 = 0.7;
 const QUATERNARY: f32 = 0.1;
-const QUINARY: f32 = 0.05;
 
 #[derive(Debug, IntoElement)]
 pub struct KeyHint {
@@ -108,15 +105,11 @@ impl KeyHint {
 impl RenderOnce for KeyHint {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let ink = self.ink.unwrap_or_else(|| cx.theme().ink());
-        // A second hairline under the cap makes its bottom edge thicker, as a key cap's is.
         div()
             .flex_none()
             .px(Space::XS)
             .rounded(Radius::BADGE)
-            .border(Stroke::HAIRLINE)
-            .border_b(Stroke::HAIRLINE * 2.)
-            .border_color(ink.opacity(QUATERNARY))
-            .bg(ink.opacity(QUINARY))
+            .bg(ink.opacity(QUATERNARY))
             .text_style(TextStyle::Caption)
             .text_color(ink.opacity(SECONDARY))
             .child(self.keys)

@@ -11,8 +11,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, div, px};
 use crampet_design_system::Icon;
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, HairlineDivider, InspectorRow, InspectorSection, Page,
-    PageHeader, Space, StatusBadge, StatusTone, TextStyle, Theme, TypeStyled, panel_end,
-    panel_surface,
+    PageHeader, Space, StatusBadge, StatusTone, TextStyle, Theme, TypeStyled, panel_surface,
 };
 use crampet_engine::SessionSummary;
 use crampet_primitives::FlowId;
@@ -29,7 +28,7 @@ use crampet_design_system::{
 };
 
 pub const PAGE_SIZE: usize = 25;
-const STARTED: f32 = 96.;
+const STARTED: f32 = 72.;
 const RESULT: f32 = 120.;
 const FLOWS: f32 = 56.;
 const DURATION: f32 = 72.;
@@ -47,7 +46,7 @@ impl ProjectWindow {
         let theme = cx.theme();
         let header = PageHeader::new("Runs", "Every run of this project, newest first").action(
             Button::new("new-run", "New Run")
-                .kind(ButtonKind::Primary)
+                .kind(ButtonKind::Ghost)
                 .icon(Icon::PlayFilled)
                 .disabled(self.model.flows.is_none() || self.model.run_setup.is_starting)
                 .on_click(cx.listener(|window, _, _, cx| {
@@ -55,7 +54,7 @@ impl ProjectWindow {
                     cx.notify();
                 })),
         );
-        let page = Page::new("runs").header(header);
+        let page = Page::new("runs").flush().header(header);
         let sessions = &self.model.sessions.sessions;
         if sessions.is_empty() {
             return page
@@ -67,7 +66,7 @@ impl ProjectWindow {
         }
         let (current, range) = page_range(self.runs_page, sessions.len());
         let pages = sessions.len().div_ceil(PAGE_SIZE);
-        let mut table = panel_surface(div().flex().flex_col().w_full(), &theme).child(
+        let mut table = div().flex().flex_col().w_full().child(
             table_header(theme)
                 .child(column(STARTED).child("Started"))
                 .child(div().flex_1().child("Selection"))
@@ -77,13 +76,12 @@ impl ProjectWindow {
         );
         for (index, session) in sessions[range.clone()].iter().enumerate() {
             let route = Route::Session(session.id);
-            // The pager, when there is one, is the table's last row instead.
-            let is_last = pages <= 1 && index + 1 == range.len();
-            table = table.child(HairlineDivider).child(
-                runs_row(index, session, now, theme)
-                    .when(is_last, panel_end)
-                    .on_click(cx.listener(move |window, _, _, cx| window.set_route(route, cx))),
-            );
+            table =
+                table
+                    .child(HairlineDivider)
+                    .child(runs_row(index, session, now, theme).on_click(
+                        cx.listener(move |window, _, _, cx| window.set_route(route, cx)),
+                    ));
         }
         if pages > 1 {
             table = table.child(HairlineDivider).child(
@@ -91,8 +89,8 @@ impl ProjectWindow {
                     .flex()
                     .items_center()
                     .gap(Space::MD)
-                    .px(Space::MD)
-                    .py(Space::SM)
+                    .px(Space::LG)
+                    .py(Space::XS)
                     .child(
                         div()
                             .text_style(TextStyle::Caption)
@@ -129,7 +127,7 @@ impl ProjectWindow {
                     ),
             );
         }
-        page.child(table).into_any_element()
+        page.child(table.child(HairlineDivider)).into_any_element()
     }
 
     /// Picks the flows of a run: every one to begin with, narrowed by hand or by a tag. The
@@ -330,7 +328,6 @@ fn runs_row(
             div()
                 .flex_1()
                 .min_w_0()
-                .font_weight(FontWeight::MEDIUM)
                 .text_color(theme.ink())
                 .whitespace_nowrap()
                 .overflow_hidden()

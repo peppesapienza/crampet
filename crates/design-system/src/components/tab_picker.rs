@@ -3,10 +3,10 @@
 //! second design (D56).
 
 use gpui::prelude::*;
-use gpui::{App, ElementId, SharedString, Window, div};
+use gpui::{App, ElementId, SharedString, Window, div, px};
 
 use crate::ActiveTheme;
-use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
+use crate::tokens::{Radius, Space, TextStyle, TypeStyled};
 
 type SelectHandler = Box<dyn Fn(usize, &mut Window, &mut App) + 'static>;
 
@@ -62,31 +62,24 @@ impl RenderOnce for TabPicker {
             .flex()
             .flex_none()
             .gap(Space::XXS)
-            .p(Space::XXS)
-            .rounded(Radius::GROUP)
-            .bg(theme.surface())
-            .border(Stroke::HAIRLINE)
-            .border_color(theme.hairline())
             .children(self.tabs.into_iter().enumerate().map(|(index, title)| {
                 let selected = index == self.selected;
                 let on_select = on_select.clone();
                 div()
                     .id(index)
-                    .px(Space::MD)
-                    .py(Space::XS)
+                    .flex()
+                    .items_center()
+                    .h(px(24.))
+                    .px(Space::SM)
                     .rounded(Radius::CONTROL)
-                    .border(Stroke::HAIRLINE)
                     .text_style(TextStyle::Callout)
+                    .cursor_pointer()
                     .when_else(
                         selected,
+                        |tab| tab.bg(theme.raised()).text_color(theme.ink()),
                         |tab| {
-                            tab.bg(theme.raised())
-                                .border_color(theme.hairline_strong())
-                                .text_color(theme.ink())
-                        },
-                        |tab| {
-                            tab.border_color(gpui::transparent_black())
-                                .text_color(theme.ink_muted())
+                            tab.text_color(theme.ink_muted())
+                                .hover(|tab| tab.text_color(theme.ink()))
                         },
                     )
                     .when_some(on_select, |tab, on_select| {

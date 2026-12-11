@@ -38,12 +38,12 @@ time for them, then stops the runtime, which kills every process tree still runn
 - **One window per checkout** (D60). A `Project` is a checkout (D45), so two worktrees of one project can be open
   side by side, each with its own sessions, selection and inspector. What's restored on relaunch (the open windows,
   each one's route and inspector, the appearance) is `app.json` in the store, so a `CRAMPET_STORE` has its own.
-- **Switching checkouts.** Planned (#132): the project switcher at the sidebar's top, and ⌘K, list the project's
-  checkouts, then recent projects. Until then the sidebar's top shows only the window's checkout.
+- **Switching checkouts.** Planned (#132): the project switcher in the title bar, and ⌘K, list the project's
+  checkouts, then recent projects. Until then the title bar shows only the window's checkout.
 - **Welcome**: recent projects, Open…, Init, a doctor summary. It opens when no project window is open.
 - **Settings**: appearance (Light / Dark / System, dark by default: D57). Planned: the default device and budgets.
   How agents sign in lives on each window's Agents screen (#197), next to the roles that use them.
-- **Agents** (under Settings in every project window's sidebar, each agent program a row below it, #197,
+- **Agents** (a place in every project window's sidebar; the status bar opens Claude Code's page, #197,
   [ADR-0017](adr/0017-own-claude-login-by-default.md)): the agent programs (Claude Code; Codex with #198) and, per
   role, its agent and model, saved to `crampet.yaml` (`Engine::set_agent`, shared with the team and CI). Claude
   Code's page shows the sign-in order (agent variables, the stored API key, the Claude account with its email and
@@ -52,13 +52,14 @@ time for them, then stops the runtime, which kills every process tree still runn
   ones set here, secrets in the OS's credential store, presets for Bedrock, Vertex and a base URL).
 - **Commands** are declared once (`crates/app/src/commands.rs`), with their keys, the menu bar and what the palette
   lists. GPUI draws a menu bar only on macOS: elsewhere the keys and the palette do its work.
-- **In a window:** the sidebar shows the checkout, then the project's places (Overview, Author, Flows, Runs, Heal
-  Inbox, Environments), then a Settings section (Agents, and each agent program with a dot once it can sign in),
-  above its sessions, each with a status dot (as Conductor lists workspaces). The inspector holds context: the live
+- **In a window:** the sidebar shows the project's places (Overview, Author, Flows, Runs, Heal Inbox, Environments,
+  Agents) above its latest sessions, one line each with a status dot (as Conductor lists workspaces). The inspector holds context: the live
   device, a step's evidence, a session's cost. The selection is a `Route` on the window's model.
-- **Toolbar** (drawn flat over the columns: D56): breadcrumbs in place of the title, the environment and device
-  pickers, New flow, Run, the inspector toggle. Each window has the OS's own title bar; where a Wayland compositor
-  draws none (GNOME), the app draws its own.
+- **Bars** (D83). The title bar holds the project, the environment and device pickers, New Flow and Run; the status
+  bar holds the checkout's path, Claude Code's sign-in, Settings and the panes' toggles. On macOS the title bar is the
+  app's own, under the traffic lights, and a window without one (Welcome, Settings, a recorded session) gets a strip
+  with its title. Elsewhere each window has the OS's title bar above; where a Wayland compositor draws none (GNOME),
+  the app draws it. A page opened inside another starts its header with the way back (`Flows ›`).
 
 ## State & the Engine seam
 Each session's model follows `Engine::events` for as long as its view is on screen, so leaving the screen cancels the
@@ -80,16 +81,16 @@ needs.
 ## Design system
 `design-system` holds every value a view uses; no view writes a literal color, size or radius. The values are in
 `crates/design-system/src/tokens/`, whose doc comments say what each token is for.
-- **Color**: slightly cool neutrals with hairline borders instead of shadows, a primary button that's ink on light and a dark, accent-lit fill on dark, one accent
+- **Color**: slate neutrals with the canvas the deepest pane, hairline borders instead of shadows, a primary button that's a tint of the accent, one accent
   (glacier teal: focus, links, agent activity, never status), and a separate semantic set (pass, fail or
   destructive, running, needs input). Each token has a designed dark and light value (D57), checked in both themes in
-  the gallery.
-- **Type** (D58): the system's UI and monospaced fonts on each OS (SF Pro and SF Mono on macOS), at the sizes of the
-  text styles the design was made with; ids, selectors, YAML and logs are the same styles monospaced.
+  the gallery; a test holds every ink to WCAG AA on the panes it's read on.
+- **Type** (D83): the system's UI font on each OS at 13 pt and below for everything but a window's own title; ids,
+  selectors, YAML and logs are the same styles in Lilex, bundled so code looks the same everywhere.
 - **Space and shape:** Tailwind's 4 pt spacing scale (2, 4, 8, 12, 16, 24, 32), each step used as it is, a few
   named radii and capsules, 1 pt hairline borders. Shadows only on floating layers (palette, toasts, popovers).
-- **Layout:** every page of the content column is a `Page` with a `PageHeader`, its groups are `Panel`s, titled or
-  not, and the sidebar and inspector label their groups with one `SectionLabel`, so a change to any of them reaches
+- **Layout:** every page of the content column is a `Page` with a `PageHeader`. Pages of rows are flush, edge to edge;
+  pages of settings keep a readable width, with their groups in `Panel`s, and the sidebar and inspector label their groups with one `SectionLabel`, so a change to any of them reaches
   every screen.
 - **Domain-free:** the design system can't see the domain, so badges take its own status tone and selector grade, and
   `features` maps session, run and step states to them; a run's verdict comes from Engine's `RunOutcome`, so the app
@@ -103,8 +104,8 @@ needs.
    shows the kind, the evidence, and the schemes with their bundle ids.
 2. **Overview.** Planned (a placeholder now): the project's flows, recent pass rate, selector debt and pending
    proposals; what needs attention (an agent's question, a proposal, weak selectors); recent runs.
-3. **Author** (#41, first half). New Flow (the toolbar, the sidebar's +, ⌘N) opens it. A start form takes the
-   intent in a composer, with an environment beside it; the device is the toolbar's. `Engine::start_authoring`
+3. **Author** (#41, first half). New Flow (the title bar, the sidebar's +, ⌘N) opens it. A start form takes the
+   intent in a composer, with an environment beside it; the device is the title bar's. `Engine::start_authoring`
    starts the session, which the window keeps while other places are on screen. The session is an agent feed
    (the `agent-feed` crate) folded from its events: your intent, then each agent's turn
    under its name (Planner, Operator, Synthesiser; Crampet for its own steps), with its steps folded into a trace
@@ -132,7 +133,7 @@ needs.
    place, as the window keeps the flows' model. Planned: a History tab, Export to Maestro and Run Flow (shown in a
    flow's header, disabled).
 5. **Runs** (#43). The table lists every session of the project, newest first: started, what ran, result, flows
-   passed, duration. Run in the toolbar (⌘R) runs every flow in the environment and on the device its two pickers
+   passed, duration. Run in the title bar (⌘R) runs every flow in the environment and on the device its two pickers
    hold (the environments `crampet.yaml` declares, the simulators from `Engine::simulators`, by default the model it
    pins); New Run picks flows by hand or by tag. Both open the new session, whose page is the live progress: state
    rail, flows, the chosen flow's steps, the evidence files and the log. Its header carries the run's time, counting

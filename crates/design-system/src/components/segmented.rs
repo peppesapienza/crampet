@@ -68,8 +68,8 @@ impl RenderOnce for SegmentedControl {
             .flex_none()
             .h(px(24.))
             .rounded(Radius::CONTROL)
-            .bg(theme.hairline_strong())
-            .text_style(TextStyle::Body)
+            .bg(theme.raised())
+            .text_style(TextStyle::Callout)
             .children(self.segments.into_iter().enumerate().map(|(index, title)| {
                 let chosen = index == selected;
                 // The hairline sits between two segments that aren't chosen.
@@ -87,8 +87,12 @@ impl RenderOnce for SegmentedControl {
                     .cursor_pointer()
                     .when_else(
                         chosen,
-                        |segment| segment.bg(theme.glacier()).text_color(theme.canvas()),
-                        |segment| segment.text_color(theme.ink()),
+                        |segment| {
+                            segment
+                                .bg(theme.primary_action())
+                                .text_color(theme.primary_action_ink())
+                        },
+                        |segment| segment.text_color(theme.ink_muted()),
                     )
                     .when(divided, |segment| {
                         segment.child(
@@ -98,7 +102,7 @@ impl RenderOnce for SegmentedControl {
                                 .top(px(6.))
                                 .bottom(px(6.))
                                 .w(px(1.))
-                                .bg(theme.ink_subtle()),
+                                .bg(theme.hairline_strong()),
                         )
                     })
                     .when_some(on_select, |segment, on_select| {

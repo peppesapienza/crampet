@@ -1,7 +1,7 @@
 //! Small pills that carry a word or a value inside a row.
 
 use gpui::prelude::*;
-use gpui::{Div, ElementId, SharedString, div};
+use gpui::{Div, ElementId, SharedString, div, px};
 
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
 use crate::{SelectableText, Theme};
@@ -9,14 +9,15 @@ use crate::{SelectableText, Theme};
 pub fn tag_chip(tag: impl Into<SharedString>, selected: bool, theme: Theme) -> Div {
     div()
         .flex_none()
-        .px(Space::SM)
-        .py(Space::XXS)
+        .px(px(6.))
+        .py(Stroke::HAIRLINE)
         .rounded(Radius::BADGE)
         .text_style(TextStyle::Caption)
         .whitespace_nowrap()
         .map(|chip| {
             if selected {
-                chip.bg(theme.glacier()).text_color(theme.canvas())
+                chip.bg(theme.primary_action())
+                    .text_color(theme.primary_action_ink())
             } else {
                 chip.bg(theme.raised()).text_color(theme.ink_muted())
             }
@@ -43,11 +44,9 @@ fn chip_frame(is_value: bool, theme: Theme) -> Div {
     div()
         .flex_none()
         .min_w_0()
-        .px(Space::SM)
+        .px(Space::XS)
         .rounded(Radius::BADGE)
-        .border(Stroke::HAIRLINE)
-        .border_color(theme.hairline())
-        .bg(theme.canvas())
+        .bg(theme.raised())
         .text_color(if is_value {
             theme.glacier()
         } else {

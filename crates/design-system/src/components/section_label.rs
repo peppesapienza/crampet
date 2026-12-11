@@ -7,8 +7,8 @@ use gpui::{App, FontWeight, SharedString, Window, div};
 use crate::ActiveTheme;
 use crate::tokens::{TextStyle, TypeStyled};
 
-/// Swift tracks the caption 0.7 pt apart; GPUI has no letter spacing yet, so it's set tight
-/// (flagged on #302).
+/// The name of a group of rows, in sentence case: capitals would need the letter spacing GPUI
+/// doesn't have.
 #[derive(Debug, IntoElement)]
 pub struct SectionLabel {
     title: SharedString,
@@ -28,6 +28,6 @@ impl RenderOnce for SectionLabel {
             .text_style(TextStyle::Caption)
             .font_weight(FontWeight::MEDIUM)
             .text_color(cx.theme().ink_subtle())
-            .child(SharedString::from(self.title.to_uppercase()))
+            .child(self.title)
     }
 }

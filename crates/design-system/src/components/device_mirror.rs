@@ -109,6 +109,15 @@ impl RenderOnce for DeviceMirror {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let has_frame = self.frame.is_some();
+        // A session that's over won't draw a screen: a line says so, not an empty phone.
+        if !has_frame && self.status == DeviceMirrorStatus::Ended {
+            return div()
+                .w_full()
+                .text_style(TextStyle::Callout)
+                .text_color(theme.ink_subtle())
+                .children(self.status.caption())
+                .into_any_element();
+        }
         // Above the screen, not on it: a badge over the picture would cover its status bar.
         let status_row = div()
             .flex()
@@ -152,6 +161,7 @@ impl RenderOnce for DeviceMirror {
             .gap(Space::SM)
             .child(status_row)
             .child(screen)
+            .into_any_element()
     }
 }
 

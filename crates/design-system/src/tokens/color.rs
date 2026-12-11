@@ -1,5 +1,6 @@
-//! `Color+Tokens.swift` and `Colors.xcassets`: each token has a designed light and dark value (D57).
-//! tests/tokens.rs checks every one against the Swift build's.
+//! The colours: each token has a designed light and dark value (D57). Panes are told apart by tone
+//! first and by a hairline second, so the canvas is the deepest (or whitest) and what sits on it
+//! steps away from it (D83). tests/tokens.rs holds every ink to WCAG AA on the panes it's read on.
 
 use gpui::{Hsla, Rgba, rgb};
 
@@ -79,33 +80,33 @@ macro_rules! tokens {
 }
 
 tokens! {
-    Canvas canvas "canvas" light 0xFB_FB_FC dark 0x0B_0B_0D;
+    Canvas canvas "canvas" light 0xFF_FF_FF dark 0x16_18_1D;
     /// The sidebar, the inspector and side panels: the system's chrome painted flat (D56).
-    Sidebar sidebar "sidebar" light 0xF4_F4_F6 dark 0x0F_0F_12;
-    Surface surface "surface" light 0xFF_FF_FF dark 0x13_13_17;
+    Sidebar sidebar "sidebar" light 0xF5_F6_F8 dark 0x1B_1E_24;
+    Surface surface "surface" light 0xFA_FB_FC dark 0x1E_21_28;
     /// Selected rows, inputs, and hovered or pressed controls.
-    Raised raised "raised" light 0xF0_F0_F3 dark 0x1A_1A_1F;
+    Raised raised "raised" light 0xE8_EB_F0 dark 0x2A_2E_37;
     /// Borders do the work shadows would: only floating layers get a shadow.
-    Hairline hairline "hairline" light 0xE4_E4_E9 dark 0x24_24_2B;
-    HairlineStrong hairline_strong "hairlineStrong" light 0xD3_D3_DA dark 0x33_33_3C;
-    Ink ink "ink" light 0x16_16_1A dark 0xED_ED_F1;
-    InkMuted ink_muted "inkMuted" light 0x55_55_5F dark 0xA0_A0_AB;
-    InkSubtle ink_subtle "inkSubtle" light 0x8A_8A_95 dark 0x6C_6C_78;
+    Hairline hairline "hairline" light 0xE0_E3_E9 dark 0x2A_2E_37;
+    HairlineStrong hairline_strong "hairlineStrong" light 0xC9_CE_D7 dark 0x3D_42_4F;
+    Ink ink "ink" light 0x1D_21_28 dark 0xDC_DF_E6;
+    InkMuted ink_muted "inkMuted" light 0x53_5A_68 dark 0xA6_AC_B9;
+    InkSubtle ink_subtle "inkSubtle" light 0x69_70_7F dark 0x83_8A_9A;
     /// The one accent: focus, links and agent activity, never status.
-    Glacier glacier "glacier" light 0x0F_8F_84 dark 0x5F_D4_C6;
+    Glacier glacier "glacier" light 0x0B_77_6D dark 0x63_C9_BD;
     /// Accents beside glacier that only tell agents apart (an agent's badge), never status.
-    Iris iris "iris" light 0x6E_5F_D6 dark 0xA9_9B_FF;
-    Ember ember "ember" light 0xC2_6A_1F dark 0xF0_A3_5E;
-    /// The primary button: ink on light, a dark fill lit by the accent on dark, so the one main
-    /// action stands out without a white block in the dark chrome.
-    PrimaryAction primary_action "primaryAction" light 0x16_16_1A dark 0x10_2E_2B;
-    PrimaryActionInk primary_action_ink "primaryActionInk" light 0xFB_FB_FC dark 0x5F_D4_C6;
-    Pass pass "pass" light 0x1F_9D_55 dark 0x4C_C8_7F;
+    Iris iris "iris" light 0x64_55_C9 dark 0xA9_9E_F2;
+    Ember ember "ember" light 0xA8_57_14 dark 0xE6_A3_63;
+    /// The primary button: the accent as a tint under its own ink, so the one main action stands out
+    /// in either appearance without a solid block in the chrome.
+    PrimaryAction primary_action "primaryAction" light 0xD5_EE_EA dark 0x21_43_42;
+    PrimaryActionInk primary_action_ink "primaryActionInk" light 0x0A_5A_52 dark 0x8F_E3_D8;
+    Pass pass "pass" light 0x1A_7A_45 dark 0x62_BE_88;
     /// Failed, and destructive actions.
-    Fail fail "fail" light 0xD9_3F_3F dark 0xF2_6D_6D;
-    Running running "running" light 0x2F_6F_E0 dark 0x6E_A8_FF;
+    Fail fail "fail" light 0xC4_31_31 dark 0xEC_74_74;
+    Running running "running" light 0x28_60_C8 dark 0x7A_AB_F5;
     /// Needs input: an agent's question, a proposal waiting for review.
-    Attention attention "attention" light 0xB7_79_1F dark 0xF2_B8_4B;
+    Attention attention "attention" light 0x8A_58_0B dark 0xE2_B2_4C;
     /// YAML in the editor and code views: keys, quoted strings, and plain values (numbers,
     /// booleans, null).
     SyntaxKey syntax_key "syntaxKey" light 0x2F_5F_B3 dark 0x8F_B8_FF;

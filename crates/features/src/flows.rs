@@ -7,13 +7,13 @@
 use std::time::SystemTime;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+use gpui::{AnyElement, Context, Div, ElementId, SharedString, Window, div, px};
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, HairlineDivider, InspectorRow, InspectorSection, Page,
+    ActiveTheme, Button, ButtonKind, HairlineDivider, Height, InspectorRow, InspectorSection, Page,
     PageHeader, PlatformText, SelectableText, SelectorGradeBadge, Space, StatusBadge, StatusTone,
-    TabPicker, TextStyle, Theme, TypeStyled, help, panel_end, panel_surface, selectable_code_chip,
+    Stroke, TabPicker, TextStyle, Theme, Tooltip, TypeStyled, help, selectable_code_chip,
 };
 use crampet_execution::RecordedResult;
 use crampet_flows::Grade;
@@ -21,6 +21,7 @@ use crampet_workspace::flows::{FlowRow, FlowsModel, FlowsPhase, StepRow};
 
 use crate::presentation::{brief, grade_badge, grade_basis, relative, result_title, result_tone};
 use crate::window::ProjectWindow;
+use crate::window::toolbar::back_link;
 use crampet_design_system::{
     ContentUnavailable, Spinner, column, table_header, table_row, tag_chip,
 };
@@ -114,17 +115,13 @@ impl ProjectWindow {
             return div().into_any_element();
         };
         let folder = model.folder();
-        let header = PageHeader::new(
-            "Flows",
-            ".crampet/flows · read fresh from disk on every visit",
-        )
-        .action(
+        let header = PageHeader::new("Flows", ".crampet/flows").action(
             Button::new("reveal-flows", PlatformText::CURRENT.reveal_in_file_manager)
-                .kind(ButtonKind::Secondary)
+                .kind(ButtonKind::Ghost)
                 .icon(Icon::Folder)
                 .on_click(move |_, _, cx| cx.reveal_path(&folder)),
         );
-        let mut page = Page::new("flows").header(header);
+        let mut page = Page::new("flows").flush().header(header);
         if model.rows().is_empty() {
             return page
                 .child(
@@ -140,6 +137,8 @@ impl ProjectWindow {
             .flex()
             .items_center()
             .gap(Space::SM)
+            .px(Space::LG)
+            .py(Space::SM)
             .child(div().w(px(240.)).child(search))
             .children(model.tags().into_iter().enumerate().map(|(index, tag)| {
                 let selected = selected_tag.as_ref() == Some(&tag);
@@ -178,42 +177,47 @@ impl ProjectWindow {
                 )
                 .into_any_element();
         }
-        // The detail's width less the page's padding: what `onGeometryChange` measured.
+        // The detail's width: GPUI can't read a laid-out one.
         let window_width = self
             .frame_width
             .unwrap_or_else(|| f32::from(window.viewport_size().width));
-        let width = window_width - self.side_columns_width() - 48.;
+        let width = window_width - self.side_columns_width();
         let columns = FlowColumns::new(width.max(1.));
         let now = SystemTime::now();
-        let mut table = panel_surface(div().flex().flex_col().w_full(), &theme).child(
-            table_header(theme)
-                .child(div().flex_1().child("Flow"))
-                .when(columns.shows_tags, |row| {
-                    row.child(column(TAGS).child("Tags"))
-                })
-                .when(columns.shows_steps, |row| {
-                    row.child(column(STEPS).text_right().child("Steps"))
-                })
-                .child(column(SELECTORS).child("Selectors"))
-                .child(column(LAST_RUN).child("Last Run"))
-                .when(columns.shows_duration, |row| {
-                    row.child(column(DURATION).text_right().child("Duration"))
-                }),
-        );
+        let mut table = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .child(HairlineDivider)
+            .child(
+                table_header(theme)
+                    .child(div().flex_1().child("Flow"))
+                    .when(columns.shows_tags, |row| {
+                        row.child(column(TAGS).child("Tags"))
+                    })
+                    .when(columns.shows_steps, |row| {
+                        row.child(column(STEPS).text_right().child("Steps"))
+                    })
+                    .child(column(SELECTORS).child("Selectors"))
+                    .child(column(LAST_RUN).child("Last Run"))
+                    .when(columns.shows_duration, |row| {
+                        row.child(column(DURATION).text_right().child("Duration"))
+                    }),
+            );
         for (index, row) in visible.iter().enumerate() {
             let id = row.id().clone();
             table = table.child(HairlineDivider).child(
-                flow_row(index, row, columns, now, theme)
-                    .when(index + 1 == visible.len(), panel_end)
-                    .on_click(cx.listener(move |window, _, _, cx| {
+                flow_row(index, row, columns, now, theme).on_click(cx.listener(
+                    move |window, _, _, cx| {
                         if let Some(flows) = &mut window.model.flows {
                             flows.opened_flow = Some(id.clone());
                         }
                         cx.notify();
-                    })),
+                    },
+                )),
             );
         }
-        page.child(table).into_any_element()
+        page.child(table.child(HairlineDivider)).into_any_element()
     }
 
     /// A flow in full: its header, then its steps or its YAML.
@@ -233,6 +237,10 @@ impl ProjectWindow {
             .flex()
             .items_center()
             .gap(Space::SM)
+            .px(Space::SM)
+            .py(Space::XS)
+            .border_b(Stroke::HAIRLINE)
+            .border_color(theme.hairline())
             .child(
                 TabPicker::new("flow-tab", ["Steps", "YAML"])
                     .selected(editor_view)
@@ -271,8 +279,21 @@ impl ProjectWindow {
             self.yaml_editor(&id, theme, cx)
         };
         // The steps scroll in their panel and the editor on its own, under the header and tabs.
+        let back = back_link(
+            "crumb-flows",
+            "Flows",
+            "Back to the flows (Esc)",
+            theme,
+            cx.listener(|window, _, _, cx| {
+                if let Some(flows) = &mut window.model.flows {
+                    flows.opened_flow = None;
+                }
+                cx.notify();
+            }),
+        );
         Page::fixed("flow-detail")
-            .header(flow_header(row, theme))
+            .flush()
+            .header(flow_header(row).leading(back))
             .child(tabs)
             .child(content)
             .into_any_element()
@@ -329,16 +350,16 @@ impl ProjectWindow {
         div()
             .flex()
             .flex_col()
-            .gap(Space::SM)
             .flex_1()
             .min_h_0()
             .child(
-                panel_surface(div(), &theme)
+                div()
                     .id("flow-yaml")
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .p(Space::SM)
+                    .px(Space::LG)
+                    .py(Space::SM)
                     .child(input),
             )
             .child(
@@ -346,6 +367,10 @@ impl ProjectWindow {
                     .flex()
                     .items_center()
                     .gap(Space::SM)
+                    .px(Space::LG)
+                    .h(Height::BAR)
+                    .border_t(Stroke::HAIRLINE)
+                    .border_color(theme.hairline())
                     .children(note)
                     .child(div().flex_1())
                     .child(
@@ -408,31 +433,34 @@ fn flow_row(
     theme: Theme,
 ) -> gpui::Stateful<Div> {
     table_row(("flow-row", index), theme)
+        .tooltip(Tooltip::text(row.id().to_string()))
         .text_color(theme.ink())
         .child(
             div()
                 .flex()
-                .flex_col()
-                .gap(Space::XXS)
+                .items_center()
+                .gap(Space::SM)
                 .flex_1()
                 .min_w_0()
                 .whitespace_nowrap()
                 .child(
                     div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.ink())
+                        .min_w_0()
                         .overflow_hidden()
                         .text_ellipsis()
+                        .text_color(theme.ink())
                         .child(row.flow.name.clone()),
                 )
-                .child(
-                    div()
-                        .code()
-                        .text_color(theme.ink_subtle())
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .child(row.id().to_string()),
-                ),
+                // A narrow column is the name's; the id is in the row's tooltip and the detail.
+                .when(columns.shows_steps, |cell| {
+                    cell.child(
+                        div()
+                            .flex_none()
+                            .code_style(TextStyle::Caption)
+                            .text_color(theme.ink_subtle())
+                            .child(row.id().to_string()),
+                    )
+                }),
         )
         .when(columns.shows_tags, |line| {
             line.child(
@@ -507,21 +535,16 @@ fn last_result(result: Option<&RecordedResult>, now: SystemTime, theme: Theme) -
 }
 
 /// The flow's name, id and intent, and what can be done with it.
-fn flow_header(row: &FlowRow, theme: Theme) -> PageHeader {
-    let _ = theme;
+fn flow_header(row: &FlowRow) -> PageHeader {
     // Disabled: the Maestro exporter doesn't exist yet, and Run Flow isn't wired to the window's
     // run yet.
-    PageHeader::new(
-        row.flow.name.clone(),
-        format!("{}  ·  {}", row.id(), row.flow.intent),
-    )
-    .action(
+    PageHeader::new(row.flow.name.clone(), row.flow.intent.clone()).action(
         div()
             .flex()
             .gap(Space::SM)
             .child(
                 Button::new("export-maestro", "Export to Maestro")
-                    .kind(ButtonKind::Secondary)
+                    .kind(ButtonKind::Ghost)
                     .disabled(true),
             )
             .child(
@@ -534,14 +557,16 @@ fn flow_header(row: &FlowRow, theme: Theme) -> PageHeader {
 }
 
 fn step_list(steps: &[StepRow], theme: Theme) -> Div {
-    panel_surface(div().flex().flex_col().w_full(), &theme).children(
-        steps.iter().enumerate().flat_map(|(index, step)| {
+    div()
+        .flex()
+        .flex_col()
+        .w_full()
+        .children(steps.iter().enumerate().flat_map(|(index, step)| {
             let divider = (index > 0).then(|| HairlineDivider.into_any_element());
             divider
                 .into_iter()
                 .chain(Some(step_row(step, theme).into_any_element()))
-        }),
-    )
+        }))
 }
 
 fn step_row(step: &StepRow, theme: Theme) -> Div {
@@ -550,8 +575,8 @@ fn step_row(step: &StepRow, theme: Theme) -> Div {
         .flex()
         .items_start()
         .gap(Space::MD)
-        .px(Space::MD)
-        .py(Space::MD)
+        .px(Space::LG)
+        .py(Space::SM)
         .child(
             div()
                 .flex_none()

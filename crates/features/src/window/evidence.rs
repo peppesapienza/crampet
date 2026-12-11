@@ -18,10 +18,10 @@ use gpui::{
 use crampet_design_system::Icon;
 use crampet_design_system::components::device_frame::aspect_ratio;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, DisclosureGroup, Emphasis, HairlineDivider, InspectorRow,
-    InspectorSection, PageHeader, Panel, PlatformText, Radius, Rect, SnapshotWireframe, Space,
-    StatusDot, StatusTone, Stroke, TabPicker, TextStyle, Theme, TypeStyled, WireframeBox,
-    panel_end, wash,
+    ActiveTheme, Button, ButtonKind, DisclosureGroup, Emphasis, HairlineDivider, Height,
+    InspectorRow, InspectorSection, PageHeader, Panel, PlatformText, Radius, Rect,
+    SnapshotWireframe, Space, StatusDot, StatusTone, Stroke, TabPicker, TextStyle, Theme,
+    TypeStyled, WireframeBox, wash,
 };
 use crampet_primitives::{Keyword, Role};
 use crampet_workspace::evidence::{
@@ -72,6 +72,7 @@ impl ProjectWindow {
             ),
             EvidencePhase::Failed(error) => content.push(
                 Panel::new()
+                    .flush()
                     .child(failure_message(
                         "Can't Read the Evidence",
                         &error.message,
@@ -83,6 +84,10 @@ impl ProjectWindow {
                 if run.running().is_some() && !run.phase().is_terminal() {
                     content.push(
                         div()
+                            .px(Space::LG)
+                            .py(Space::SM)
+                            .border_b(Stroke::HAIRLINE)
+                            .border_color(theme.hairline())
                             .text_style(TextStyle::Callout)
                             .text_color(theme.ink_subtle())
                             .child("A flow's files are written when it finishes.")
@@ -99,14 +104,7 @@ impl ProjectWindow {
                 );
             }
         }
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .gap(Space::LG)
-                .children(content)
-                .into_any_element(),
-        )
+        Some(div().flex().flex_col().children(content).into_any_element())
     }
 
     /// Every file of the session, grouped by flow, with filters by kind and a search.
@@ -150,6 +148,7 @@ impl ProjectWindow {
                 }
             });
         let mut panel = Panel::titled("Files")
+            .flush()
             .trailing(file_tally(model.count(), model.bytes()))
             .child(
                 div()
@@ -188,26 +187,21 @@ impl ProjectWindow {
                 },
             );
             let toggled = group.clone();
-            let is_last_group = index + 1 == groups.len();
             list = list.child(
-                group_line(index, group, name, folded, theme)
-                    .when(
-                        is_last_group && (folded || group.items.is_empty()),
-                        panel_end,
-                    )
-                    .on_click(cx.listener(move |window, _, _, cx| {
+                group_line(index, group, name, folded, theme).on_click(cx.listener(
+                    move |window, _, _, cx| {
                         if let Some(evidence) = window.model.evidence_mut() {
                             evidence.toggle(&toggled);
                         }
                         cx.notify();
-                    })),
+                    },
+                )),
             );
             if !folded {
-                for (position, item) in group.items.iter().enumerate() {
+                for item in &group.items {
                     let path = item.path.clone();
                     let selected = selection.as_ref() == Some(&item.path);
-                    let is_last = is_last_group && position + 1 == group.items.len();
-                    let line = file_line(item, selected, is_last, theme).on_click(cx.listener(
+                    let line = file_line(item, selected, theme).on_click(cx.listener(
                         move |window, _, gpui_window, cx| {
                             gpui_window.focus(&window.evidence_focus, cx);
                             if let Some(evidence) = window.model.evidence_mut() {
@@ -513,7 +507,8 @@ fn stop_panel(
                     .to_owned(),
             }),
     );
-    Panel::titled(format!("⊗ Where It Stopped · {name}"))
+    Panel::titled(format!("Where It Stopped · {name}"))
+        .flush()
         .trailing(
             div()
                 .flex()
@@ -551,8 +546,10 @@ fn group_line(
         .items_center()
         .gap(Space::MD)
         .px(Space::LG)
-        .py(Space::SM)
-        .bg(theme.raised())
+        .h(Height::ROW)
+        .border_b(Stroke::HAIRLINE)
+        .border_color(theme.hairline())
+        .hover(move |line| line.bg(theme.raised()))
         .whitespace_nowrap()
         .cursor_pointer()
         .child(
@@ -629,12 +626,7 @@ fn file_menu(item: &EvidenceItem, cx: &mut Context<ProjectWindow>) -> Vec<MenuIt
 }
 
 /// A file: its kind, step and intent, its name and size.
-fn file_line(
-    item: &EvidenceItem,
-    selected: bool,
-    ends_panel: bool,
-    theme: Theme,
-) -> gpui::Stateful<Div> {
+fn file_line(item: &EvidenceItem, selected: bool, theme: Theme) -> gpui::Stateful<Div> {
     let mut hovered = theme.raised();
     hovered.a *= 0.6;
     div()
@@ -648,17 +640,14 @@ fn file_line(
         .py(Space::SM)
         .whitespace_nowrap()
         .cursor_pointer()
-        .when(ends_panel, panel_end)
         .map(|line| {
             if selected {
-                // A border, so the bar follows the corner when the row ends the panel.
                 line.bg(wash(theme.glacier())).child(
                     div()
                         .absolute()
                         .inset_0()
                         .border_l(px(2.))
-                        .border_color(theme.glacier())
-                        .when(ends_panel, panel_end),
+                        .border_color(theme.glacier()),
                 )
             } else {
                 line.hover(move |line| line.bg(hovered))
@@ -1044,10 +1033,8 @@ pub fn comparison_view(comparison: &Comparison, name: &str, now: SystemTime, the
     div()
         .flex()
         .flex_col()
-        .gap(Space::LG)
         .min_w(px(760.))
         .min_h(px(520.))
-        .p(Space::XL)
         .bg(theme.canvas())
         .child(PageHeader::new(
             format!("{name} · {}", comparison.step),
@@ -1058,6 +1045,7 @@ pub fn comparison_view(comparison: &Comparison, name: &str, now: SystemTime, the
                 .flex()
                 .items_start()
                 .gap(Space::XL)
+                .p(Space::LG)
                 .child(screen(
                     &comparison.green,
                     format!(

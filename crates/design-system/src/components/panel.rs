@@ -5,13 +5,14 @@
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Div, FontWeight, SharedString, Window, div};
 
-use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
+use crate::tokens::{Height, Radius, Space, Stroke, TextStyle, TypeStyled};
 use crate::{ActiveTheme, Theme};
 
 #[derive(IntoElement)]
 pub struct Panel {
     title: Option<SharedString>,
     trailing: Option<AnyElement>,
+    flush: bool,
     children: Vec<AnyElement>,
 }
 
@@ -29,6 +30,7 @@ impl Panel {
         Self {
             title: None,
             trailing: None,
+            flush: false,
             children: Vec::new(),
         }
     }
@@ -39,6 +41,13 @@ impl Panel {
             title: Some(title.into()),
             ..Self::new()
         }
+    }
+
+    /// A section of a [flush page](crate::Page::flush) rather than a box on it.
+    #[must_use]
+    pub fn flush(mut self) -> Self {
+        self.flush = true;
+        self
     }
 
     /// On the title bar's trailing edge, in the subtle ink.
@@ -64,7 +73,15 @@ impl ParentElement for Panel {
 impl RenderOnce for Panel {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let panel = panel_surface(div().flex().flex_col().w_full(), &theme);
+        let panel = div().flex().flex_col().w_full();
+        let flush = self.flush;
+        let panel = if flush {
+            panel
+                .border_b(Stroke::HAIRLINE)
+                .border_color(theme.hairline())
+        } else {
+            panel_surface(panel, &theme)
+        };
         match self.title {
             Some(title) => panel
                 .child(
@@ -72,8 +89,9 @@ impl RenderOnce for Panel {
                         .flex()
                         .items_center()
                         .gap(Space::SM)
-                        .px(Space::LG)
-                        .py(Space::SM)
+                        .px(if flush { Space::LG } else { Space::MD })
+                        .min_h(Height::ROW + Space::XS)
+                        .when(flush, |bar| bar.bg(theme.sidebar()))
                         .whitespace_nowrap()
                         .child(
                             div()

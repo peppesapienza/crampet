@@ -567,7 +567,14 @@ impl WelcomeView {
                             }))
                     })
                     .child(radio(selected, theme))
-                    .child(div().text_color(theme.ink()).child(label))
+                    // A long scheme or bundle id wraps inside the sheet.
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(theme.ink())
+                            .child(label),
+                    )
             });
         div()
             .flex()

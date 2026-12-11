@@ -110,6 +110,7 @@ icons! {
     OctagonAlert "octagon-alert" ["exclamationmark.octagon"];
     OctagonX "octagon-x" ["xmark.octagon"];
     Package "package" ["shippingbox"];
+    PanelLeft "panel-left" ["sidebar.leading"];
     PanelRight "panel-right" ["sidebar.trailing"];
     PlayFilled "play-filled" ["play.fill"];
     Plus "plus" ["plus"];

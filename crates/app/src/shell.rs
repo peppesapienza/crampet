@@ -285,7 +285,13 @@ impl Render for Shell {
                 })),
             Content::Settings(_) | Content::Recorded(_) => root,
         };
-        let content = decorations::framed(self.view(), self.title.clone().into(), window, cx);
+        let content = decorations::framed(
+            self.view(),
+            self.title.clone().into(),
+            matches!(self.content, Content::Project(_)),
+            window,
+            cx,
+        );
         root.child(content).children(self.palette().cloned())
     }
 }

@@ -1,5 +1,4 @@
-//! `Space.swift` and `Radius.swift`: spacing, corner radii and line widths, in points (GPUI's
-//! logical pixels).
+//! Spacing, row and bar heights, corner radii and line widths, in points (GPUI's logical pixels).
 
 use gpui::{Pixels, px};
 
@@ -35,13 +34,13 @@ pub struct Radius;
 
 impl Radius {
     /// Badges, key caps, tags.
-    pub const BADGE: Pixels = px(4.);
+    pub const BADGE: Pixels = px(3.);
     /// Buttons and fields.
-    pub const CONTROL: Pixels = px(6.);
+    pub const CONTROL: Pixels = px(5.);
     /// Groups of controls: a segmented tab bar, a toolbar cluster.
-    pub const GROUP: Pixels = px(8.);
-    pub const PANEL: Pixels = px(10.);
-    pub const SHEET: Pixels = px(12.);
+    pub const GROUP: Pixels = px(6.);
+    pub const PANEL: Pixels = px(8.);
+    pub const SHEET: Pixels = px(10.);
 
     pub const ALL: [(&str, Pixels); 5] = [
         ("badge", Self::BADGE),
@@ -58,11 +57,19 @@ pub struct Stroke;
 
 impl Stroke {
     pub const HAIRLINE: Pixels = px(1.);
-    /// A focused field's ring, outside its border.
-    pub const FOCUS_RING: Pixels = px(3.);
 
-    pub const ALL: [(&str, Pixels); 2] = [
-        ("hairline", Self::HAIRLINE),
-        ("focusRing", Self::FOCUS_RING),
-    ];
+    pub const ALL: [(&str, Pixels); 1] = [("hairline", Self::HAIRLINE)];
+}
+
+/// The heights everything in a window lines up on (D83).
+#[derive(Debug, Clone, Copy)]
+pub struct Height;
+
+impl Height {
+    /// A single-line row of a list or a table.
+    pub const ROW: Pixels = px(28.);
+    /// A strip at the top of a pane: its title and actions, or a section's name.
+    pub const BAR: Pixels = px(36.);
+    pub const TITLE_BAR: Pixels = px(38.);
+    pub const STATUS_BAR: Pixels = px(26.);
 }

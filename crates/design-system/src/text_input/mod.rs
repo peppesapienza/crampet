@@ -692,7 +692,7 @@ impl Render for TextInput {
                     .items_center()
                     .w_full()
                     .min_h(FIELD_HEIGHT)
-                    .px(Space::MD)
+                    .px(Space::SM)
                     // A field of several lines keeps the single line's margin above and below.
                     .py((FIELD_HEIGHT - self.style.line_height()) / 2.)
                     .bg(theme.canvas())

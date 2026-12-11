@@ -11,9 +11,9 @@ use gpui::{AnyElement, Context, Div, FontWeight, HighlightStyle, SharedString, d
 
 use crampet_design_system::Icon;
 use crampet_design_system::{
-    ActiveTheme, Button, ButtonKind, HairlineDivider, KeyHint, Page, Panel, SelectableText,
-    Shortcut, Space, StatusBadge, StatusDot, StatusTone, Stroke, TabPicker, TextStyle, Theme,
-    TypeStyled, panel_end, wash,
+    ActiveTheme, Button, ButtonKind, HairlineDivider, Height, KeyHint, Page, PageHeader, Panel,
+    SelectableText, Shortcut, Space, StatusBadge, StatusDot, StatusTone, Stroke, TabPicker,
+    TextStyle, Theme, TypeStyled, wash,
 };
 use crampet_engine::progress::LogLine;
 use crampet_engine::progress::{ProgressFlow, ProgressStep};
@@ -61,7 +61,10 @@ pub struct RunReport<'a> {
     pub run: &'a RunModel,
     /// The page's title before any flow has started.
     pub title: SharedString,
+    /// Where a recorded log is.
     pub caption: Option<SharedString>,
+    /// The way back to the page this one opened from.
+    pub back: Option<AnyElement>,
     /// Stops the session; a page that can't has none, as a recorded log's.
     pub can_cancel: bool,
     pub chosen: Option<&'a FlowId>,
@@ -84,41 +87,63 @@ impl std::fmt::Debug for RunReport<'_> {
 impl RunReport<'_> {
     pub fn render<V: ReportHost>(self, cx: &mut Context<V>) -> Page {
         let theme = cx.theme();
-        let state = &self.run.state;
-        let mut page = Page::new("run-report")
-            .header(self.header(theme, cx))
-            .child(phase_stepper(state, theme));
+        let mut this = self;
+        let header = this.header(theme, cx);
+        let state = &this.run.state;
+        let mut page = Page::new("run-report").flush().header(header);
+        if let Some(caption) = this.caption.clone() {
+            page = page.child(
+                bar(theme)
+                    .code_style(TextStyle::Caption)
+                    .text_color(theme.ink_subtle())
+                    // Its end tells one run's folder from another's.
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .text_ellipsis_start()
+                            .child(SelectableText::new("run-caption", caption)),
+                    ),
+            );
+        }
+        // A run that got through says so in its header.
+        let marks = phase_marks(state);
+        if marks.iter().any(|(_, mark)| *mark != PhaseMark::Done) {
+            page = page.child(phase_stepper(marks, theme));
+        }
         let mut evidence_content = None;
         let mut shows_evidence = false;
-        let has_evidence = self.evidence.is_some();
-        if let Some(evidence) = self.evidence {
+        let has_evidence = this.evidence.is_some();
+        if let Some(evidence) = this.evidence.take() {
             shows_evidence = evidence.tab == SessionTab::Evidence;
             evidence_content = evidence.content;
             let view = cx.entity().downgrade();
             page = page.child(
-                TabPicker::new(
-                    "session-tab",
-                    ["Run".to_owned(), format!("Evidence {}", evidence.count)],
-                )
-                .selected(usize::from(shows_evidence))
-                .on_select(move |index, _, cx| {
-                    let tab = if index == 0 {
-                        SessionTab::Run
-                    } else {
-                        SessionTab::Evidence
-                    };
-                    let _ = view.update(cx, |view, cx| view.select_tab(tab, cx));
-                }),
+                bar(theme).px(Space::SM).child(
+                    TabPicker::new(
+                        "session-tab",
+                        ["Run".to_owned(), format!("Evidence {}", evidence.count)],
+                    )
+                    .selected(usize::from(shows_evidence))
+                    .on_select(move |index, _, cx| {
+                        let tab = if index == 0 {
+                            SessionTab::Run
+                        } else {
+                            SessionTab::Evidence
+                        };
+                        let _ = view.update(cx, |view, cx| view.select_tab(tab, cx));
+                    }),
+                ),
             );
         }
         if shows_evidence {
             page.children(evidence_content)
         } else {
-            page.children(run_content(self.run, self.chosen, has_evidence, theme, cx))
+            page.children(run_content(this.run, this.chosen, has_evidence, theme, cx))
         }
     }
 
-    fn header<V: ReportHost>(&self, theme: Theme, cx: &mut Context<V>) -> Div {
+    fn header<V: ReportHost>(&mut self, theme: Theme, cx: &mut Context<V>) -> PageHeader {
         let state = &self.run.state;
         let title = run_title(state).map_or_else(|| self.title.clone(), SharedString::from);
         let clock = match state.duration() {
@@ -139,64 +164,39 @@ impl RunReport<'_> {
                 ))
                 .on_click(cx.listener(|view: &mut V, _, _, cx| view.cancel_session(cx)))
         });
-        div()
-            .flex()
-            .items_start()
-            .gap(Space::LG)
-            .w_full()
-            .child(
+        let mut header = PageHeader::new(title, run_setup_line(state)).action(StatusBadge::new(
+            run_status_title(state),
+            run_status_tone(state),
+        ));
+        if let Some(back) = self.back.take() {
+            header = header.leading(back);
+        }
+        if let Some(clock) = clock {
+            header = header.action(
                 div()
-                    .flex()
-                    .flex_col()
-                    .gap(Space::XXS)
-                    .min_w_0()
-                    .child(
-                        div()
-                            .text_style(TextStyle::Title2)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.ink())
-                            .whitespace_nowrap()
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .text_style(TextStyle::Callout)
-                            .text_color(theme.ink_subtle())
-                            .whitespace_nowrap()
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .child(run_setup_line(state)),
-                    )
-                    .children(self.caption.clone().map(|caption| {
-                        div()
-                            .code_style(TextStyle::Caption)
-                            .text_color(theme.ink_subtle())
-                            .whitespace_nowrap()
-                            .overflow_hidden()
-                            // Its end tells one run's folder from another's.
-                            .text_ellipsis_start()
-                            .child(SelectableText::new("run-caption", caption))
-                    })),
-            )
-            .child(div().flex_1().min_w(Space::MD))
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(Space::SM)
-                    .child(StatusBadge::new(
-                        run_status_title(state),
-                        run_status_tone(state),
-                    ))
-                    .children(
-                        clock.map(|clock| div().code().text_color(theme.ink_subtle()).child(clock)),
-                    )
-                    .children(cancel),
-            )
+                    .code_style(TextStyle::Caption)
+                    .text_color(theme.ink_subtle())
+                    .child(clock),
+            );
+        }
+        match cancel {
+            Some(cancel) => header.action(cancel),
+            None => header,
+        }
     }
+}
+
+/// A strip under the page's header.
+fn bar(theme: Theme) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .w_full()
+        .min_h(Height::BAR)
+        .px(Space::LG)
+        .border_b(Stroke::HAIRLINE)
+        .border_color(theme.hairline())
+        .whitespace_nowrap()
 }
 
 fn run_content<V: ReportHost>(
@@ -211,6 +211,7 @@ fn run_content<V: ReportHost>(
     if let Some(failure) = &run.failure {
         content.push(
             Panel::new()
+                .flush()
                 .child(failure_message(
                     "Can't Read the Log",
                     &failure.message,
@@ -222,6 +223,7 @@ fn run_content<V: ReportHost>(
     if let Some(error) = &state.error {
         content.push(
             Panel::new()
+                .flush()
                 .child(failure_message("The Session Failed", &error.message, theme))
                 .into_any_element(),
         );
@@ -264,14 +266,13 @@ fn shown_flow<'a>(state: &'a RunViewState, chosen: Option<&FlowId>) -> Option<&'
 }
 
 /// The session's state machine as a rail: Queued → Building → Preparing Device → Executing →
-/// Completed, with where an error or a cancel stopped it.
-fn phase_stepper(state: &RunViewState, theme: Theme) -> Div {
-    let marks = phase_marks(state);
-    div()
-        .flex()
-        .items_center()
-        .gap(Space::SM)
-        .overflow_hidden()
+/// Completed, with where an error or a cancel stopped it. It wraps in a narrow window.
+fn phase_stepper(marks: Vec<(&'static str, PhaseMark)>, theme: Theme) -> Div {
+    bar(theme)
+        .flex_wrap()
+        .gap_x(Space::SM)
+        .gap_y(Space::XS)
+        .py(Space::XS)
         .children(
             marks
                 .into_iter()
@@ -280,7 +281,7 @@ fn phase_stepper(state: &RunViewState, theme: Theme) -> Div {
                     let rail = (index > 0).then(|| {
                         div()
                             .flex_none()
-                            .w(Space::XL)
+                            .w(Space::LG)
                             .h(Stroke::HAIRLINE)
                             .bg(theme.hairline_strong())
                             .into_any_element()
@@ -293,14 +294,14 @@ fn phase_stepper(state: &RunViewState, theme: Theme) -> Div {
 }
 
 fn phase_mark(index: usize, title: &'static str, mark: PhaseMark, theme: Theme) -> Div {
-    const DIAMETER: f32 = 18.;
+    const DIAMETER: f32 = 14.;
     let (fill, stroke) = match mark {
         PhaseMark::Done => (Some(wash(theme.pass())), theme.pass()),
         PhaseMark::Failed => (Some(wash(theme.fail())), theme.fail()),
         PhaseMark::Now => (None, theme.running()),
         PhaseMark::Stopped | PhaseMark::Pending => (None, theme.hairline_strong()),
     };
-    let glyph = |icon: Icon, color| icon.image().size(px(10.)).color(color).into_any_element();
+    let glyph = |icon: Icon, color| icon.image().size(px(9.)).color(color).into_any_element();
     let inner = match mark {
         PhaseMark::Done => Some(glyph(Icon::Check, theme.pass())),
         PhaseMark::Failed => Some(glyph(Icon::X, theme.fail())),
@@ -328,7 +329,7 @@ fn phase_mark(index: usize, title: &'static str, mark: PhaseMark, theme: Theme) 
                 .justify_center()
                 .size(px(DIAMETER))
                 .rounded_full()
-                .border(px(1.5))
+                .border(Stroke::HAIRLINE)
                 .border_color(stroke)
                 .when_some(fill, gpui::Styled::bg)
                 .children(inner),
@@ -363,9 +364,8 @@ fn flows_panel<V: ReportHost>(
     if let Some(duration) = state.duration() {
         tally = format!("{tally} · {}", brief(duration));
     }
-    Panel::titled("Flows")
-        .trailing(tally)
-        .children(state.flows.iter().enumerate().flat_map(|(index, flow)| {
+    Panel::titled("Flows").flush().trailing(tally).children(
+        state.flows.iter().enumerate().flat_map(|(index, flow)| {
             let divider = (index > 0).then(|| HairlineDivider.into_any_element());
             let id = flow.id.clone();
             let line = flow_line(
@@ -378,10 +378,10 @@ fn flows_panel<V: ReportHost>(
             .on_click(cx.listener(move |view: &mut V, _, _, cx| {
                 view.choose_flow(id.clone(), cx);
             }))
-            .when(index + 1 == state.flows.len(), panel_end)
             .into_any_element();
             divider.into_iter().chain(Some(line))
-        }))
+        }),
+    )
 }
 
 /// A flow of the run: its status, name and id, verdict and time.
@@ -406,6 +406,10 @@ fn flow_line(
             StatusBadge::new(result_title(result.status), result_tone(result.status))
                 .into_any_element(),
             div()
+                // Wide enough for minutes, so the verdicts line up.
+                .w(px(56.))
+                .flex_none()
+                .text_right()
                 .code()
                 .text_color(theme.ink_subtle())
                 .child(brief_ms(result.duration_ms))
@@ -427,7 +431,7 @@ fn flow_line(
         .items_center()
         .gap(Space::MD)
         .px(Space::LG)
-        .py(Space::SM)
+        .h(Height::ROW)
         .cursor_pointer()
         .when_some(background, gpui::Styled::bg)
         .when(!is_chosen, |line| line.hover(move |line| line.bg(hovered)))
@@ -435,7 +439,7 @@ fn flow_line(
         .child(
             div()
                 .flex()
-                .items_baseline()
+                .items_center()
                 .gap(Space::SM)
                 .min_w_0()
                 .overflow_hidden()
@@ -463,7 +467,9 @@ fn steps_panel(flow: &ProgressFlow, state: &RunViewState, theme: Theme) -> Panel
     let title = state
         .name(&flow.id)
         .map_or_else(|| flow.id.to_string(), str::to_owned);
-    let mut panel = Panel::titled(title).trailing(div().code().child(flow.id.to_string()));
+    let mut panel = Panel::titled(title)
+        .flush()
+        .trailing(div().code().child(flow.id.to_string()));
     if let Some(error) = flow.result.as_ref().and_then(|r| r.error.as_ref()) {
         panel = panel
             .child(
@@ -481,9 +487,7 @@ fn steps_panel(flow: &ProgressFlow, state: &RunViewState, theme: Theme) -> Panel
     // A step's path repeats in a called flow, so rows are told apart by position.
     panel.children(flow.steps.iter().enumerate().flat_map(|(index, step)| {
         let divider = (index > 0).then(|| HairlineDivider.into_any_element());
-        let line = step_line(index, step, state, step.flow_id != flow.id, theme)
-            .when(index + 1 == flow.steps.len(), panel_end)
-            .into_any_element();
+        let line = step_line(index, step, state, step.flow_id != flow.id, theme).into_any_element();
         divider.into_iter().chain(Some(line))
     }))
 }
@@ -524,7 +528,7 @@ fn step_line(
                         .text_color(theme.ink_subtle())
                         .child(brief_ms(result.duration_ms)),
                 )
-                .child(glyph.image().size(px(15.)).color(color))
+                .child(glyph.image().size(px(13.)).color(color))
                 .into_any_element()
         }
         None => StatusBadge::new(
@@ -612,6 +616,7 @@ fn evidence_panel(paths: &[&String], theme: Theme) -> Panel {
     // One text, so a selection can span lines.
     let text: Vec<&str> = paths.iter().map(|path| path.as_str()).collect();
     Panel::titled("Evidence")
+        .flush()
         .trailing(count(paths.len(), "file", "files"))
         .child(
             div()
@@ -627,7 +632,8 @@ fn evidence_panel(paths: &[&String], theme: Theme) -> Panel {
 /// The session's log as a console: each line's level in its colour, then its message.
 fn log_panel(lines: &[LogLine], theme: Theme) -> Panel {
     let (text, levels) = log_text(lines, theme);
-    Panel::titled("›_ Log")
+    Panel::titled("Log")
+        .flush()
         .trailing(count(lines.len(), "line", "lines"))
         .child(
             div()
@@ -635,7 +641,6 @@ fn log_panel(lines: &[LogLine], theme: Theme) -> Panel {
                 .px(Space::LG)
                 .py(Space::SM)
                 .bg(theme.canvas())
-                .map(panel_end)
                 .code_style(TextStyle::Caption)
                 .line_height(TextStyle::Caption.line_height() + Space::XXS)
                 .text_color(theme.ink_subtle())

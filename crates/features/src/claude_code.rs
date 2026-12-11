@@ -9,8 +9,8 @@ use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Window, actions, 
 
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, ControlSize, HairlineDivider, InspectorRow, InspectorSection,
-    Page, Panel, PlatformText, Radius, SelectableText, Space, StatusBadge, StatusDot, StatusTone,
-    TabPicker, TextStyle, Theme, TypeStyled, panel_end,
+    Page, PageHeader, Panel, PlatformText, Radius, SelectableText, Space, StatusBadge, StatusDot,
+    StatusTone, TabPicker, TextStyle, Theme, TypeStyled, panel_end,
 };
 use crampet_engine::AgentSignIn;
 use crampet_engine::sign_in::{AgentVariable, ApiKeySource, Credential, Login, VariableSource};
@@ -22,6 +22,7 @@ use crampet_workspace::step::Step;
 use crate::controls::footnote;
 use crate::presentation::abbreviating_with_tilde;
 use crate::window::ProjectWindow;
+use crate::window::toolbar::back_link;
 use crampet_design_system::{checkbox, radio};
 
 actions!(
@@ -141,8 +142,11 @@ impl ProjectWindow {
         } else {
             self.variables_tab(theme, cx)
         };
+        let (header, outcome) = self.claude_code_header(theme, cx);
         Page::new("claude-code")
-            .header(self.claude_code_header(theme, cx))
+            .readable()
+            .header(header)
+            .children(outcome)
             .child(picker)
             .children(content)
             .into_any_element()
@@ -152,7 +156,12 @@ impl ProjectWindow {
         clippy::too_many_lines,
         reason = "one screen's layout, as its SwiftUI body"
     )]
-    fn claude_code_header(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    /// The page's header, and what the last test request came to, if one was sent.
+    fn claude_code_header(
+        &self,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> (PageHeader, Option<Div>) {
         let model = &self.model.agents;
         let state = model.state();
         let program = match state.map(|s| &s.claude) {
@@ -182,10 +191,8 @@ impl ProjectWindow {
             ),
             Some(TestOutcome::Failed(error)) => Some(
                 div()
-                    .max_w(px(320.))
                     .text_style(TextStyle::Caption)
                     .text_color(theme.fail())
-                    .text_right()
                     .child(SelectableText::new(
                         "test-failure",
                         match &error.hint {
@@ -196,67 +203,35 @@ impl ProjectWindow {
             ),
             None => None,
         };
-        div()
-            .flex()
-            .items_start()
-            .gap(Space::LG)
-            .w_full()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(Space::XXS)
-                    .min_w_0()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(Space::SM)
-                            .text_style(TextStyle::Title2)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Claude Code")
-                            .child(badge),
-                    )
-                    .child(
-                        div()
-                            .code()
-                            .text_color(theme.ink_subtle())
-                            .whitespace_nowrap()
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .child(program),
-                    ),
+        let back = back_link(
+            "crumb-agents",
+            "Agents",
+            "Back to the agents",
+            theme,
+            cx.listener(|window, _, _, cx| {
+                window.model.agent_page = None;
+                cx.notify();
+            }),
+        );
+        let header = PageHeader::new("Claude Code", program)
+            .leading(back)
+            .action(badge)
+            .action(
+                Button::new("check-again", "Check Again")
+                    .kind(ButtonKind::Ghost)
+                    .on_click(cx.listener(|window, _, _, cx| {
+                        window.sign_in(AgentSignInModel::begin_check_again, cx);
+                    })),
             )
-            .child(div().flex_1().min_w(Space::MD))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_end()
-                    .gap(Space::XS)
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(Space::SM)
-                            .child(
-                                Button::new("check-again", "Check Again")
-                                    .kind(ButtonKind::Secondary)
-                                    .on_click(cx.listener(|window, _, _, cx| {
-                                        window.sign_in(AgentSignInModel::begin_check_again, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("test-request", "Send a Test Request")
-                                    .kind(ButtonKind::Secondary)
-                                    .disabled(model.is_testing() || !model.can_test())
-                                    .on_click(cx.listener(|window, _, _, cx| {
-                                        window.sign_in(AgentSignInModel::begin_test, cx);
-                                    })),
-                            ),
-                    )
-                    .children(outcome),
-            )
+            .action(
+                Button::new("test-request", "Send a Test Request")
+                    .kind(ButtonKind::Secondary)
+                    .disabled(model.is_testing() || !model.can_test())
+                    .on_click(cx.listener(|window, _, _, cx| {
+                        window.sign_in(AgentSignInModel::begin_test, cx);
+                    })),
+            );
+        (header, outcome)
     }
 
     #[allow(

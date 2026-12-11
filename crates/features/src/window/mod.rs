@@ -12,7 +12,7 @@ pub(crate) mod inputs;
 mod inspector;
 mod mirror;
 mod sidebar;
-mod toolbar;
+pub(crate) mod toolbar;
 
 use std::collections::HashSet;
 use std::time::{Duration, SystemTime};
@@ -70,13 +70,10 @@ actions!(
     ]
 );
 
-/// The sidebar's width, as `navigationSplitViewColumnWidth(min: 200, ideal: 248, max: 320)`
-/// opens it.
-pub const SIDEBAR_WIDTH: f32 = 248.;
-/// The inspector's, as `inspectorColumnWidth(min: 240, ideal: 280, max: 400)` opens it.
+/// The sidebar's width.
+pub const SIDEBAR_WIDTH: f32 = 232.;
+/// The inspector's.
 pub const INSPECTOR_WIDTH: f32 = 280.;
-/// The unified toolbar's height on macOS 26.
-pub const TOOLBAR_HEIGHT: f32 = 52.;
 
 /// What part of the window to draw: all of it, or one column, as the gallery shows them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -773,20 +770,28 @@ impl Render for ProjectWindow {
             Columns::Detail => root.child(self.detail(now, window, cx)),
             Columns::Inspector => root.child(self.inspector(cx)),
             Columns::All => {
-                let detail = div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .child(self.toolbar(cx))
+                let pane = |width: f32| div().flex_none().w(px(width)).h_full();
+                let sidebar = (!self.is_sidebar_hidden).then(|| {
+                    pane(SIDEBAR_WIDTH)
+                        .border_r(Stroke::HAIRLINE)
+                        .border_color(theme.hairline())
+                        .child(self.sidebar(now, cx))
+                });
+                let inspector = self.model.is_inspector_presented.then(|| {
+                    pane(INSPECTOR_WIDTH)
+                        .border_l(Stroke::HAIRLINE)
+                        .border_color(theme.hairline())
+                        .child(self.inspector(cx))
+                });
+                root.flex_col()
+                    .child(self.title_bar(window, cx))
                     .child(
                         div()
                             .flex()
                             .flex_1()
                             .min_h_0()
-                            .border_t(Stroke::HAIRLINE)
-                            .border_color(theme.hairline())
+                            .w_full()
+                            .children(sidebar)
                             .child(
                                 div()
                                     .flex_1()
@@ -794,28 +799,9 @@ impl Render for ProjectWindow {
                                     .h_full()
                                     .child(self.detail(now, window, cx)),
                             )
-                            .when(self.model.is_inspector_presented, |columns| {
-                                columns.child(
-                                    div()
-                                        .flex_none()
-                                        .w(px(INSPECTOR_WIDTH))
-                                        .h_full()
-                                        .border_l(Stroke::HAIRLINE)
-                                        .border_color(theme.hairline())
-                                        .child(self.inspector(cx)),
-                                )
-                            }),
-                    );
-                let sidebar = (!self.is_sidebar_hidden).then(|| {
-                    div()
-                        .flex_none()
-                        .w(px(SIDEBAR_WIDTH))
-                        .h_full()
-                        .border_r(Stroke::HAIRLINE)
-                        .border_color(theme.hairline())
-                        .child(self.sidebar(now, cx))
-                });
-                root.children(sidebar).child(detail)
+                            .children(inspector),
+                    )
+                    .child(self.status_bar(cx))
             }
         };
         let sheets: Vec<AnyElement> = [

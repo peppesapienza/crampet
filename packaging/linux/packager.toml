@@ -33,7 +33,7 @@ depends = [
   "libxkbcommon0",
 ]
 # D55's path. cargo-packager's `resources` would go to usr/lib/crampet-app/.
-files = { "stage/driver" = "usr/share/crampet/driver" }
+files = { "stage/driver" = "usr/share/crampet/driver", "stage/licenses" = "usr/share/crampet/licenses" }
 
 [appimage]
-files = { "stage/driver" = "usr/share/crampet/driver" }
+files = { "stage/driver" = "usr/share/crampet/driver", "stage/licenses" = "usr/share/crampet/licenses" }

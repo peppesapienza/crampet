@@ -95,6 +95,7 @@ impl Render for RecordedSessionView {
             run: &self.model.run,
             title: name.into(),
             caption: Some(caption),
+            back: None,
             can_cancel: false,
             chosen: self.chosen.as_ref(),
             evidence: None,

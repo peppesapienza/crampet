@@ -15,7 +15,11 @@ out-dir = "out"
 binaries-dir = "stage"
 binaries = [{ path = "Crampet", main = true }]
 # NTFS folds case, so the CLI has its own folder (D78).
-resources = [{ src = "stage/cli/crampet.exe", target = "bin/crampet.exe" }]
+resources = [
+  { src = "stage/cli/crampet.exe", target = "bin/crampet.exe" },
+  { src = "stage/licenses/lilex.txt", target = "licenses/lilex.txt" },
+  { src = "stage/licenses/lucide.txt", target = "licenses/lucide.txt" },
+]
 
 [wix]
 component-refs = ["CliOnPath"]

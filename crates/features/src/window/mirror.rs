@@ -24,11 +24,9 @@ use crampet_design_system::sheet;
 pub const INSPECTOR_SCALE: f64 = 0.33;
 /// Sharp at the focus view's size where the inspector's 0.33 isn't (spike #134).
 pub const FOCUS_SCALE: f64 = 0.5;
-/// The inspector's column, less its padding.
-const INSPECTOR_MIRROR_WIDTH: f32 = super::INSPECTOR_WIDTH - 32.;
-/// The mirror is as tall as its screen: a phone in a narrow column would be taller than the
-/// window.
-const MAX_HEIGHT: f32 = 560.;
+/// Narrower than the inspector's column, so a phone's whole screen shows in a window of the size
+/// the app opens.
+const INSPECTOR_MIRROR_WIDTH: f32 = 232.;
 
 /// A mirror's model and the stream it runs.
 pub struct Mirror {
@@ -168,15 +166,20 @@ impl ProjectWindow {
                 cx.notify();
             }));
         let mirror = self.mirror.as_ref().map(|mirror| {
-            mirror
-                .view(is_over, px(INSPECTOR_MIRROR_WIDTH))
-                .accessory(enlarge)
+            let view = mirror.view(is_over, px(INSPECTOR_MIRROR_WIDTH));
+            // Nothing to enlarge once the session is over without a picture.
+            if is_over && mirror.model.jpeg().is_none() {
+                view
+            } else {
+                view.accessory(enlarge)
+            }
         });
         InspectorSection::new("Device")
             .child(
                 div()
-                    .max_h(px(MAX_HEIGHT))
-                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .items_center()
                     .text_color(theme.ink_muted())
                     .children(mirror),
             )

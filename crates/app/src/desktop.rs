@@ -82,6 +82,7 @@ pub fn init(setup: Setup, cx: &mut App) {
         opening: HashSet::new(),
         checkouts: OpenCheckouts::default(),
     });
+    crampet_design_system::tokens::load_fonts(cx);
     crampet_design_system::text_input::bind_keys(cx);
     cx.bind_keys(commands::bindings());
     cx.set_menus(commands::menus());
@@ -308,7 +309,8 @@ fn open(
     let registered = key.clone();
     let window = cx.open_window(options, move |window, cx| {
         // A window sized to its content makes room for a title bar of ours.
-        if decorations::are_ours(window) {
+        let has_own_bar = matches!(registered, Key::Project(_));
+        if decorations::draws_bar(window, has_own_bar) {
             let content = window.viewport_size();
             window.resize(size(
                 content.width,
@@ -357,14 +359,16 @@ fn opened(window: OpenWindow, cx: &mut App) {
     }
 }
 
-/// A window with the OS's own title bar and controls (D77), centred.
+/// A window with the OS's own controls, centred. Its title bar is the OS's too (D77), except on
+/// macOS, where ours runs under the traffic lights (D83).
 fn resizable(title: &str, width: f32, height: f32, cx: &App) -> WindowOptions {
     let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
             title: Some(title.to_owned().into()),
-            ..TitlebarOptions::default()
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(decorations::TRAFFIC_LIGHTS),
         }),
         // Where Linux's desktops group the app's windows.
         app_id: Some("dev.crampet.app".to_owned()),

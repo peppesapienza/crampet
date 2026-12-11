@@ -9,4 +9,5 @@
 | Linux | `.deb`, AppImage | `usr/bin/crampet-app` | `usr/bin/crampet` | `usr/share/crampet/driver/` |
 | Windows | MSI | `Crampet.exe` | `bin\crampet.exe`, on `PATH` | none: iOS needs a macOS host |
 
+The bundled icons' and font's licences are in a `licenses` folder beside the driver (`licenses\` on Windows).
 Packages are unsigned (ad hoc on macOS) until M13. The icons are placeholders.

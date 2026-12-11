@@ -6,5 +6,5 @@ pub mod motion;
 pub mod type_scale;
 
 pub use color::{Appearance, ColorToken, WASH_OPACITY, wash};
-pub use metrics::{Radius, Space, Stroke};
-pub use type_scale::{TextStyle, TypeStyled, Typeface};
+pub use metrics::{Height, Radius, Space, Stroke};
+pub use type_scale::{LILEX_LICENSE, TextStyle, TypeStyled, Typeface, load_fonts};

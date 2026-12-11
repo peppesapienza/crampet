@@ -11,6 +11,7 @@ use crampet_design_system::{ActiveTheme, Button, ButtonKind};
 use crampet_workspace::window::{Route, WindowPhase};
 
 use super::ProjectWindow;
+use super::toolbar::back_link;
 use crate::presentation::{route_icon, route_title};
 use crate::sessions::report::{ReportEvidence, RunReport};
 use crampet_design_system::{ContentUnavailable, Spinner};
@@ -65,7 +66,7 @@ impl ProjectWindow {
                 "Each environment's variables and secrets, by name only.",
             ),
             Route::Agents => self.agents_screen(window, cx),
-            Route::Session(id) => {
+            Route::Session(_) => {
                 let evidence_content = self.evidence_tab(cx);
                 let Some(session) = &self.session else {
                     return div().into_any_element();
@@ -75,10 +76,18 @@ impl ProjectWindow {
                     tab: self.model.session_tab,
                     content: evidence_content,
                 });
+                let back = back_link(
+                    "crumb-runs",
+                    "Runs",
+                    "Back to the runs",
+                    cx.theme(),
+                    cx.listener(|window, _, _, cx| window.set_route(Route::Runs, cx)),
+                );
                 RunReport {
                     run: &session.run,
                     title: "Session".into(),
-                    caption: Some(id.to_string().into()),
+                    caption: None,
+                    back: Some(back.into_any_element()),
                     can_cancel: self.model.can_cancel(),
                     chosen: session.chosen.as_ref(),
                     evidence,

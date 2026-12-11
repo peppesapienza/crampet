@@ -128,9 +128,8 @@ The app runs on macOS, Linux (Wayland and X11) and Windows, like Zed. What neede
   them, then stops the runtime, which kills every process tree still running (D75).
 - **The live mirror (D62).** Frames go into a GPUI image without copying, if possible. A recording opens in Quick
   Look or the OS's default app, so the app has no decoder (D81).
-- **Chrome and type per OS (D56–D58).** Native toolbars and Dynamic Type aren't available. D56–D58 were written for
-  macOS (SF Pro and SF Mono, the Mac's window chrome). Each OS needs its answer: the system font where we can, or a
-  bundled typeface on every OS.
+- **Chrome and type per OS (D83).** Native toolbars and Dynamic Type aren't available, so the app draws its own title
+  and status bars, with each OS's system font for text and the bundled Lilex for code.
 - **Packaging, per OS (D82).** `scripts/package.sh` builds `Crampet.app`, a `.deb` and an AppImage, or an MSI;
   [packaging/README.md](../packaging/README.md) has the layouts. They're unsigned until M13, which signs and
   notarises them.
@@ -174,7 +173,7 @@ The Swift build can't run any more, so what it did is kept as files, and the tes
 
 ## 10. Open questions
 
-R-O1 is decided (D74: migrate first, new features in Rust only), R-O3 and R-O4 too (D76: a Zed pin, our own design system), and R-O2, R-O5–R-O7, R-O9 and R-O12 are confirmed as written (D77), R-O8 is D81 and R-O10 is D82. The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
+R-O1 is decided (D74: migrate first, new features in Rust only), R-O3 and R-O4 too (D76: GPUI from crates.io, our own design system), and R-O2, R-O5–R-O7, R-O9 and R-O12 are confirmed as written (D77), R-O8 is D81 and R-O10 is D82. The rest are owner calls. Each one has a working assumption in bold until it's decided, and a decision moves it to
 [11-decisions](11-decisions.md).
 
 | # | Question | Working assumption | Needed by |
