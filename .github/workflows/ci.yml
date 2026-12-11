@@ -1,18 +1,20 @@
 name: CI
 
-# Docs-only changes can't break the build, so they don't spend macOS minutes.
+# The Swift that isn't built by rust.yml: the iOS driver and the fixture app, which need Xcode.
 # Disabled while the runner credits are exhausted: it only runs when started by hand from the
 # Actions tab. To re-enable, restore the triggers below and drop `workflow_dispatch`.
 on:
   workflow_dispatch:
   # pull_request:
-  #   paths-ignore: &docs
-  #     - "docs/**"
-  #     - "**.md"
-  #     - LICENSE
+  #   paths: &swift
+  #     - "drivers/ios/**"
+  #     - "fixtures/sample-ios-app/**"
+  #     - "contracts/driver/**"
+  #     - ".swift-format"
+  #     - ".github/workflows/ci.yml"
   # push:
   #   branches: [main]
-  #   paths-ignore: *docs
+  #   paths: *swift
 
 permissions:
   contents: read
@@ -22,12 +24,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The package, the macOS app, the iOS driver and the fixture app.
-  # Boundary 10 (Linux-buildable modules) is checked locally, not here: see AGENTS.md › Commands.
-  # The packages need macOS 27 (packages/, apps/), hence the Xcode 27 runner image.
-  macos:
+  ios:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -36,41 +35,12 @@ jobs:
           xcodebuild -version
           swift --version
 
-      # Keyed on the resolved dependencies: they dominate a cold build, and our own sources are
-      # rebuilt either way. Saved once per key (a hit is never re-saved); PRs fall back to main's.
-      - name: Restore build cache
-        id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            packages/core/.build
-            packages/ui/.build
-            apps/cli/.build
-            ~/Library/Developer/Xcode/DerivedData
-          key: macos-xcode27-${{ hashFiles('**/Package.swift', '**/Package.resolved') }}
-          restore-keys: macos-xcode27-
-
       - name: Format lint
-        run: >
-          swift format lint -r --strict
-          packages/core/Package.swift packages/core/Sources packages/core/Tests
-          packages/ui/Package.swift packages/ui/Sources packages/ui/Tests
-          apps/cli/Package.swift apps/cli/Sources apps/cli/Tests
-          apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app
+        run: swift format lint -r --strict drivers/ios fixtures/sample-ios-app
 
-      - name: Core tests
-        run: swift test --package-path packages/core
-
-      - name: UI tests
-        run: swift test --package-path packages/ui
-
-      - name: CLI tests
-        run: swift test --package-path apps/cli
-
-      - name: Build macOS app
-        run: >
-          xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac
-          -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+      # The driver's package, and its side of the /v1 contract (contracts/driver).
+      - name: Driver package tests
+        run: swift test --package-path drivers/ios/CrampetDriverCore
 
       - name: Build iOS driver
         run: >
@@ -81,14 +51,3 @@ jobs:
         run: >
           xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp
           -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-
-      - name: Save build cache
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            packages/core/.build
-            packages/ui/.build
-            apps/cli/.build
-            ~/Library/Developer/Xcode/DerivedData
-          key: ${{ steps.cache.outputs.cache-primary-key }}

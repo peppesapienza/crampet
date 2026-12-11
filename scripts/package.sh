@@ -43,7 +43,7 @@ mkdir -p "$stage" "$out" "$debug"
 case "$(uname -s)" in
   Darwin)
     os=macos
-    # The floor stays at the Swift app's until the cutover (D78).
+    # The floor the Swift app had (Q11, D78).
     export MACOSX_DEPLOYMENT_TARGET=27.0
     ;;
   Linux) os=linux ;;

@@ -6,9 +6,9 @@
 #   scripts/check.sh                 # changes since origin/main, committed or not
 #   scripts/check.sh --base <ref>    # since another base
 #   scripts/check.sh --all           # every check, whatever changed
-#   scripts/check.sh --fix           # `swift format -i` and `cargo fmt` first
+#   scripts/check.sh --fix           # `cargo fmt` and `swift format -i` first
 #   scripts/check.sh --e2e           # also the simulator suites (set CRAMPET_E2E_DEVICE_ID to your own)
-#   scripts/check.sh --parity        # also the Rust CLI against contracts/baseline (scripts/parity)
+#   scripts/check.sh --parity        # also the CLI against contracts/baseline (scripts/parity)
 #   scripts/check.sh --list          # print the checks it would run, run nothing
 set -uo pipefail
 
@@ -38,10 +38,8 @@ mkdir -p "$logs"
 # rustup's cargo, for a shell whose profile doesn't put it on PATH.
 command -v cargo >/dev/null || { [[ -f "$HOME/.cargo/env" ]] && source "$HOME/.cargo/env"; }
 
-# The paths swift format covers (AGENTS.md, Commands).
-format_paths=(packages/core/Package.swift packages/core/Sources packages/core/Tests
-  packages/ui/Package.swift packages/ui/Sources packages/ui/Tests apps/cli/Package.swift
-  apps/cli/Sources apps/cli/Tests apps/macos/CrampetMac drivers/ios fixtures/sample-ios-app)
+# What swift format covers: the Swift that's left, the iOS driver and the fixture app.
+format_paths=(drivers/ios fixtures/sample-ios-app)
 
 # Committed changes since the merge base, plus staged, unstaged and untracked ones.
 changed="$( {
@@ -52,23 +50,15 @@ changed="$( {
 
 touches() { $all || grep -qE "$1" <<<"$changed"; }
 
-source scripts/linux-modules.sh
-linux_pattern="^packages/core/(Package\.swift|Sources/($(IFS='|'; echo "${linux_modules[*]}"))/)"
+# The Rust workspace: its crates, and the golden files and contracts its tests read. nextest also
+# runs crampet-architecture's dependency-rule test.
+rust_pattern='^(Cargo\.(toml|lock)|rust-toolchain\.toml|rustfmt\.toml|\.config/|crates/|contracts/|fixtures/)'
 
-# Core feeds every other package, so a core change runs their tests and the app build too.
 checks=()
-touches '\.swift$' && checks+=(format)
-touches '^packages/core/' && checks+=(core)
-touches "$linux_pattern" && checks+=(linux-imports)
-touches '^packages/(core|ui)/' && checks+=(ui)
-touches '^(packages/core|apps/cli)/' && checks+=(cli)
-touches '^(packages/(core|ui)|apps/macos)/' && checks+=(app)
+touches "$rust_pattern" && checks+=(rust-fmt rust-clippy rust-test)
+touches '^(\.swift-format$|(drivers/ios|fixtures/sample-ios-app)/.*\.swift$)' && checks+=(format)
 touches '^drivers/ios/' && checks+=(driver)
 touches '^fixtures/sample-ios-app/' && checks+=(fixture)
-# The Rust workspace (docs/13-rust-rebuild.md): its crates, and the golden files and contracts its
-# tests read. nextest also runs crampet-architecture's dependency-rule test.
-rust_pattern='^(Cargo\.(toml|lock)|rust-toolchain\.toml|rustfmt\.toml|clippy\.toml|crates/|contracts/|fixtures/)'
-touches "$rust_pattern" && checks+=(rust-fmt rust-clippy rust-test)
 # The driver's Swift package, whose contract tests read the same /v1 files as crampet-driver-api.
 touches '^(drivers/ios/CrampetDriverCore|contracts/driver)/' && checks+=(driver-contract)
 $e2e && checks+=(e2e)
@@ -85,10 +75,13 @@ if $list; then
 fi
 
 if $fix; then
-  echo "▸ swift format -i"
-  swift format -i -r "${format_paths[@]}"
   echo "▸ cargo fmt"
   cargo fmt --all
+  # Only a Mac has the Swift toolchain these need.
+  if command -v swift >/dev/null; then
+    echo "▸ swift format -i"
+    swift format -i -r "${format_paths[@]}"
+  fi
 fi
 
 xcodebuild_flags=(-quiet CODE_SIGNING_ALLOWED=NO)
@@ -96,14 +89,6 @@ xcodebuild_flags=(-quiet CODE_SIGNING_ALLOWED=NO)
 run_check() {
   case "$1" in
     format) swift format lint -r --strict "${format_paths[@]}" ;;
-    core) swift test --package-path packages/core ;;
-    linux-imports) scripts/check-linux-imports.sh ;;
-    ui) swift test --package-path packages/ui ;;
-    cli) swift test --package-path apps/cli ;;
-    app)
-      xcodebuild -project apps/macos/CrampetMac.xcodeproj -scheme CrampetMac \
-        -destination 'platform=macOS' "${xcodebuild_flags[@]}" build
-      ;;
     driver)
       xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver \
         -destination 'generic/platform=iOS Simulator' "${xcodebuild_flags[@]}" build-for-testing
@@ -116,21 +101,18 @@ run_check() {
     rust-clippy) cargo clippy --workspace --all-targets --locked -- -D warnings ;;
     rust-test) cargo nextest run --workspace --locked --no-tests=pass ;;
     driver-contract) swift test --package-path drivers/ios/CrampetDriverCore ;;
-    e2e) CRAMPET_E2E=1 swift test --package-path packages/core ;;
+    # One test at a time: a simulator runs one XCUITest session.
+    e2e) CRAMPET_E2E=1 cargo nextest run --workspace --locked --run-ignored only --test-threads 1 ;;
     parity) run_parity ;;
     commits) scripts/check-commit-range.sh "$base" ;;
   esac
 }
 
-# The Rust CLI (crampet-cli's `crampet`) against the Swift baseline, once it exists; with --e2e,
-# the soak too, on $CRAMPET_E2E_DEVICE_ID. contracts/baseline/README.md says what's compared.
+# The CLI (crampet-cli's `crampet`) against the baseline; with --e2e, the soak too, on
+# $CRAMPET_E2E_DEVICE_ID. contracts/baseline/README.md says what's compared.
 run_parity() {
-  if [[ ! -f crates/cli/Cargo.toml ]]; then
-    echo "no Rust CLI yet (crates/cli): nothing to compare with contracts/baseline"
-    return 77
-  fi
   cargo build --locked -p crampet-cli --bin crampet || return
-  local args=(--cli "$root/target/debug/crampet")
+  local args=(--cli "${CARGO_TARGET_DIR:-$root/target}/debug/crampet")
   if $e2e; then
     args+=(--e2e --device-id "${CRAMPET_E2E_DEVICE_ID:?--parity --e2e needs CRAMPET_E2E_DEVICE_ID}")
   fi
@@ -144,10 +126,7 @@ for check in "${checks[@]}"; do
   start=$SECONDS
   run_check "$check" >"$logs/$check.log" 2>&1
   code=$?
-  # 77 (automake's "skipped"): the check has nothing to run yet.
-  if ((code == 77)); then
-    results+=("skip  $check: $(tail -n 1 "$logs/$check.log")")
-  elif ((code == 0)); then
+  if ((code == 0)); then
     results+=("pass  $check ($((SECONDS - start))s)")
   else
     results+=("FAIL  $check ($((SECONDS - start))s)  .build/checks/$check.log")

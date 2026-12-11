@@ -17,6 +17,7 @@ on:
       - "Cargo.lock"
       - "rust-toolchain.toml"
       - "rustfmt.toml"
+      - ".config/nextest.toml"
       - ".github/workflows/rust.yml"
       - "scripts/smoke-app.sh"
   push:
@@ -155,11 +156,11 @@ jobs:
           name: smoke-${{ matrix.os }}
           path: ${{ runner.temp }}/smoke
           if-no-files-found: warn
-      # The Rust CLI against the Swift baseline (contracts/baseline, #291), on each OS (D73).
-      # Skipped until crates/cli exists. The soak (`--e2e`) needs a simulator: local only.
-      - name: Parity with the Swift baseline
+      # The CLI against the baseline (contracts/baseline, #291), on each OS (D73). The soak
+      # (`--e2e`) needs a simulator: local only.
+      - name: Parity with the baseline
         # Also after failed tests, so one run shows both.
-        if: ${{ !cancelled() && hashFiles('crates/cli/Cargo.toml') != '' }}
+        if: ${{ !cancelled() }}
         shell: bash
         # A scratch store, as compare.sh gives the candidate: a case mustn't read or change the
         # runner's. Cases that need a macOS host print SKIP elsewhere (Case::host_dependency).
