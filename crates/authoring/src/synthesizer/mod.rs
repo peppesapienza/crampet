@@ -240,30 +240,26 @@ impl Draft {
             }),
             Kind::Fill { text: typed } => {
                 let text = self.template(typed)?;
-                let shown = if self.variables.contains_key(typed) {
-                    text.to_string()
+                // The intent is prose for people and agents: it names the field, never a placeholder.
+                let description = if self.variables.contains_key(typed) {
+                    format!("Type into {target_name}")
                 } else {
-                    quoted(typed)
+                    format!("Type {} into {target_name}", quoted(typed))
                 };
-                self.add_on(
-                    action.target(),
-                    false,
-                    format!("Type {shown} into {target_name}"),
-                    |target| {
-                        Ok(Action::InputText(InputText::new(
-                            Some(target),
-                            text,
-                            Mode::Replace,
-                        )))
-                    },
-                )
+                self.add_on(action.target(), false, description, |target| {
+                    Ok(Action::InputText(InputText::new(
+                        Some(target),
+                        text,
+                        Mode::Replace,
+                    )))
+                })
             }
             Kind::FillSecret { name: secret } => {
                 let text = Template::new(&format!("${{secrets.{secret}}}"))?;
                 self.add_on(
                     action.target(),
                     false,
-                    format!("Type {text} into {target_name}"),
+                    format!("Type into {target_name}"),
                     |target| {
                         Ok(Action::InputText(InputText::new(
                             Some(target),
@@ -614,7 +610,8 @@ fn grade_note(selector: &ElementSelector) -> Option<String> {
     }
 }
 
-/// How a step's description names an element: what a user reads first.
+/// How a step's description names an element: what a user reads first. A label or text that
+/// is a `${…}` placeholder (redaction put it there) is skipped: intents are prose, never templates.
 fn name(fingerprint: &ElementFingerprint) -> String {
     [
         &fingerprint.label,
@@ -623,7 +620,7 @@ fn name(fingerprint: &ElementFingerprint) -> String {
     ]
     .into_iter()
     .flatten()
-    .find(|text| !crate::is_blank(text))
+    .find(|text| !crate::is_blank(text) && !text.contains("${"))
     .map_or_else(
         || format!("the {}", fingerprint.role.as_str()),
         |text| quoted(text),
