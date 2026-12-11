@@ -77,6 +77,7 @@ The plan, the phases and the open questions are in [13-rust-rebuild](../13-rust-
   | UI | SwiftUI | `gpui` and `gpui_platform` 0.3 from crates.io (D76, #328), with the dependency patches its README lists; a git pin of Zed's monorepo until 2026-12-11; no gpui-kit or gpui-component, hard widgets are ours |
   | The code typeface (an asset, not a crate) | SF Mono | **Lilex** 2.601 (OFL 1.1), bundled in `crampet-design-system` beside Lucide's icons (D83, #329): one code face on every OS |
   | Quick Look for evidence files | `.quickLookPreview` | **`objc2`** 0.6 with **`objc2-app-kit`**, **`objc2-foundation`** and **`objc2-quick-look-ui`** 0.3 (#317), in `crampet-app` on macOS only: `QLPreviewPanel`, which GPUI doesn't wrap. GPUI already builds on the first three. Linux and Windows open the file in its default app through GPUI |
+  | Checking the dependencies (a CI tool, not a crate dependency) | — | **`cargo-deny`** (#330): known vulnerabilities, yanked releases, licences and sources, by `deny.toml` |
   | Packaging (a build tool, not a crate dependency) | the Xcode project | **`cargo-packager`** 0.11.8 (D82, #322) for the `.deb`, the AppImage and the MSI; a script builds the macOS bundle, since cargo-packager can't put the CLI in `Contents/Helpers/` (D55) |
 
 ## Alternatives considered

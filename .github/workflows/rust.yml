@@ -17,6 +17,7 @@ on:
       - "Cargo.lock"
       - "rust-toolchain.toml"
       - "rustfmt.toml"
+      - "deny.toml"
       - ".config/nextest.toml"
       - ".github/workflows/rust.yml"
       - "scripts/smoke-app.sh"
@@ -52,6 +53,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Known vulnerabilities, yanked releases, licences and where the crates come from (deny.toml).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - run: cargo deny --locked check
 
   # Every job runs on the runner's VM, not in a `container:`, so PID 1 is systemd (Linux) or launchd
   # (macOS) and reaps orphans. crampet-processes' tree tests (crates/processes/tests/tree.rs) need

@@ -56,6 +56,7 @@ rust_pattern='^(Cargo\.(toml|lock)|rust-toolchain\.toml|rustfmt\.toml|\.config/|
 
 checks=()
 touches "$rust_pattern" && checks+=(rust-fmt rust-clippy rust-test)
+touches '^(Cargo\.(toml|lock)|deny\.toml|crates/[^/]+/Cargo\.toml)' && checks+=(rust-deps)
 touches '^(\.swift-format$|(drivers/ios|fixtures/sample-ios-app)/.*\.swift$)' && checks+=(format)
 touches '^drivers/ios/' && checks+=(driver)
 touches '^fixtures/sample-ios-app/' && checks+=(fixture)
@@ -99,6 +100,7 @@ run_check() {
       ;;
     rust-fmt) cargo fmt --all --check ;;
     rust-clippy) cargo clippy --workspace --all-targets --locked -- -D warnings ;;
+    rust-deps) cargo deny --locked check ;;
     rust-test) cargo nextest run --workspace --locked --no-tests=pass ;;
     driver-contract) swift test --package-path drivers/ios/CrampetDriverCore ;;
     # One test at a time: a simulator runs one XCUITest session.
