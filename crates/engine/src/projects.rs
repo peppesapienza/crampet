@@ -2,8 +2,8 @@
 //!
 //! Opening a project is cheap: it reads `crampet.yaml` and records where the project is;
 //! inspecting, which asks `xcodebuild`, is a call of its own. Later calls take the `Project`
-//! opening returned, with its config as it was opened (open it again to see an edit). Flow files
-//! are read afresh on every call: they're the source of truth.
+//! opening returned; the use cases that depend on the config read `crampet.yaml` again when they
+//! start (`Engine::reload`). Flow files are read afresh on every call: they're the source of truth.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -36,6 +36,17 @@ impl Engine {
         let project = ProjectFolder::containing(folder)?.project()?;
         self.opened(&project).await;
         Ok(project)
+    }
+
+    /// `project` with `crampet.yaml` read again from its checkout, so an edit made since it was
+    /// opened is seen (D45); there's no file watcher. The use cases that depend on the config
+    /// call this when they start, and a caller that shows config-derived info can call it to
+    /// refresh that. Fails with `INVALID_ARGS` when the folder no longer holds `.crampet`, `CONFIG_INVALID`
+    /// when the file doesn't read, which leaves `project` usable once the file is fixed.
+    pub fn reload(project: &Project) -> Result<Project, CrampetError> {
+        let folder = ProjectFolder::new(&project.root);
+        folder.check_exists()?;
+        folder.project()
     }
 
     /// The projects this machine has opened, the most recent 20 first, at the folder each was
