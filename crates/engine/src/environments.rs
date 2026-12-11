@@ -73,7 +73,6 @@ impl Engine {
         environment: Option<&str>,
         project: &Project,
     ) -> Result<Vec<ValueSummary>, CrampetError> {
-        ProjectFolder::new(&project.root).check_exists()?;
         let file = environment
             .map(|name| Self::environment_file(name, project))
             .transpose()?;
@@ -107,10 +106,9 @@ impl Engine {
         environment: &str,
         project: &Project,
     ) -> Result<EnvironmentFile, CrampetError> {
-        let folder = ProjectFolder::new(&project.root);
-        folder.check_exists()?;
+        let project = Self::reload(project)?;
         Ok(EnvironmentFile::new(
-            &folder.directory(),
+            &ProjectFolder::new(&project.root).directory(),
             environment,
             project.config.environment(environment)?.clone(),
         ))

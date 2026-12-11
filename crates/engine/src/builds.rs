@@ -1,4 +1,3 @@
-use crampet_persistence::ProjectFolder;
 use crampet_primitives::{CrampetError, Platform};
 use crampet_projects::{Build, Project};
 
@@ -16,7 +15,7 @@ impl Engine {
         platform: Platform,
         force: bool,
     ) -> Result<Build, CrampetError> {
-        ProjectFolder::new(&project.root).check_exists()?;
+        let project = &Self::reload(project)?;
         let target = project.config.targets.target(platform)?;
         self.adapters()
             .on(platform)?
