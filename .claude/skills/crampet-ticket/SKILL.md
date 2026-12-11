@@ -37,10 +37,10 @@ session that started you overrides any step here.
   thing. If the brief puts an issue on hold, don't build it, even if it looks small.
 - **Shared files:** several sessions edit at once. Keep changes to the shared seams additive and
   small, and never reorder or reformat them:
-  - `Engine.swift`
-  - the app shell (`ProjectWindow*`)
-  - `Package.swift`
-  - tool registries such as `DeviceTools.swift`
+  - `crates/engine/src/lib.rs`
+  - the app shell (`crates/features/src/window/`)
+  - the root `Cargo.toml` and `Cargo.lock`
+  - tool registries in `crates/agent-tools`
   - the big docs (06, 08, 09)
 
 ## 4. Use your own simulator

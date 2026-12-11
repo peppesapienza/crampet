@@ -68,7 +68,7 @@ for b in <branches-with-a-remote>; do git push origin --delete $b; done'
 - Never `--force` a worktree remove. If it refuses because of changes, keep that worktree and say so.
 - A local-only branch has no remote: `git push origin --delete` errors with "remote ref does not exist". That's
   fine, ignore it.
-- A worktree folder can survive `git worktree remove` when a build (Xcode indexer, `swift-build`) is writing
+- A worktree folder can survive `git worktree remove` when a build (`cargo`, the Xcode indexer) is writing
   into it. Check `pgrep -fl <name>`; once it's gone, `rm -rf` that one folder under `.claude/worktrees/`.
 - Don't touch the user's current branch, an open PR's branch, or a dirty worktree.
 
