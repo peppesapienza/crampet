@@ -143,6 +143,7 @@ drivers/ios/                     CrampetDriver: a host app + UI-test bundle serv
 drivers/android/                 (future) Kotlin instrumentation driver, same HTTP API
 spikes/                          throwaway spike code (findings go to docs/spikes/)
 fixtures/sample-ios-app/         SwiftUI fixture app for spikes, contract tests and evals
+fixtures/recordings/             recorded sessions the Rust tests and previews read
 docs/                            design docs + ADRs (docs/adr/)
 ```
 

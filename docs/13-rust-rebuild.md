@@ -150,7 +150,7 @@ The UI package's split carries over as crates, so the reducers and the design sy
 
 | Today (`packages/ui`) | Crate | Notes |
 |---|---|---|
-| `Workspace` (models, pure reducers, routes, service traits) | `crampet-workspace` | **No GPUI dependency**: reducers over `SessionEvent`s, tested with `cargo test` over `packages/ui/Fixtures/sessions/` (D61) |
+| `Workspace` (models, pure reducers, routes, service traits) | `crampet-workspace` | **No GPUI dependency**: reducers over `SessionEvent`s, tested with `cargo test` over `fixtures/recordings/sessions/` (D61) |
 | `DesignSystem` | `crampet-design-system` | tokens, styles, domain-free components on GPUI |
 | `AgentFeed` | `crampet-agent-feed` | |
 | `Features` | `crampet-features` | the screens |
@@ -202,7 +202,10 @@ domain crates assumes iOS.
 ## 8. How parity is checked
 
 - **Golden files.** The flows, `crampet.yaml` files, recorded `events.ndjson` sessions and evidence folders in
-  `fixtures/` and `packages/ui/Fixtures/` are inputs to the Rust tests: decode, re-encode, compare bytes.
+  `fixtures/` are inputs to the Rust tests: decode, re-encode, compare bytes. The recorded sessions in
+  `fixtures/recordings/` are the Rust build's copy of `packages/ui/Fixtures/`, which goes with the Swift tree.
+- **Golden generators.** `crates/*/tests/golden/generate.swift` wrote the crates' golden outputs from the Swift
+  code. They need the Swift tree, so they can't run after the cutover: the outputs stay as the record.
 - **The driver contract.** `contracts/driver/` holds a request and a response JSON for each `/v1` command and error.
   The Rust `crampet-driver-api` tests and the Swift driver package's tests both decode and re-encode them.
 - **Ported tests.** Each Swift test target has a Rust counterpart. A test is ported with its cases, not
