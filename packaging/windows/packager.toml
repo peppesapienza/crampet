@@ -1,5 +1,7 @@
 # cargo-packager's configuration for the MSI. scripts/package.sh fills in @VERSION@ and copies this
 # to .build/package/, which the relative paths start from.
+# Without `name`, cargo-packager 0.11.8 takes this file for a folder while looking for one.
+name = "crampet"
 product-name = "Crampet"
 version = "@VERSION@"
 identifier = "app.peppe.Crampet"
