@@ -1,77 +1,93 @@
-//! Every SF Symbol the Swift app names has its Lucide icon (D80). The Swift tree goes at the
-//! cutover (M8); until then this reads it, so a symbol added there can't be missed here.
-
-use std::path::Path;
+//! Every SF Symbol the Swift app names has its Lucide icon (D80).
 
 use crampet_design_system::Icon;
 
-/// Symbols chosen in a `switch` rather than written at `systemImage:`, which the scan can't see.
-const IN_SWITCHES: &[&str] = &[
-    "hand.tap",
-    "character.cursor.ibeam",
-    "key",
-    "hand.draw",
-    "chevron.backward",
-    "exclamationmark.bubble",
-    "keyboard.chevron.compact.down",
+/// What `packages/ui` named, at `systemImage:` and `systemName:` or in a `switch`, recorded at
+/// the cutover (M8): the Swift tree is frozen, so the list is complete.
+const SF_SYMBOLS: &[&str] = &[
     "arrow.clockwise",
-    "hourglass",
-    "eye",
-    "camera",
-    "wrench.adjustable",
-    "exclamationmark.triangle",
-    "xmark.octagon",
-    "info.circle",
-    "sparkles.rectangle.stack",
-    "point.3.connected.trianglepath.dotted",
-    "square.grid.2x2",
-    "slider.horizontal.3",
+    "arrow.up",
+    "arrow.up.forward.app",
+    "arrow.up.left.and.arrow.down.right",
+    "arrow.uturn.backward",
     "bandage",
-    "play.circle",
-    "doc",
-    "photo",
-    "list.bullet.indent",
-    "record.circle",
-    "terminal",
-    "exclamationmark.octagon",
-    "largecircle.fill.circle",
+    "camera",
+    "character.cursor.ibeam",
+    "checkmark",
+    "checkmark.circle",
+    "checkmark.circle.fill",
+    "checkmark.seal.fill",
+    "checkmark.shield",
+    "chevron.backward",
+    "chevron.down",
+    "chevron.left",
+    "chevron.right",
     "circle",
+    "circle.inset.filled",
+    "clock",
+    "doc",
+    "doc.on.doc",
+    "doc.text",
+    "doc.text.magnifyingglass",
+    "ellipsis",
+    "exclamationmark.bubble",
+    "exclamationmark.octagon",
+    "exclamationmark.triangle",
+    "exclamationmark.triangle.fill",
+    "eye",
+    "film",
+    "folder",
+    "gearshape",
+    "hand.draw",
+    "hand.tap",
+    "hourglass",
+    "info.circle",
+    "iphone",
+    "key",
+    "keyboard.chevron.compact.down",
+    "largecircle.fill.circle",
+    "list.bullet.indent",
+    "list.bullet.rectangle",
+    "list.number",
+    "lock.fill",
+    "magnifyingglass",
+    "minus",
+    "minus.circle",
+    "person.fill",
+    "photo",
+    "play.circle",
+    "play.fill",
+    "play.square",
+    "plus",
+    "plus.square.dashed",
+    "point.3.connected.trianglepath.dotted",
+    "questionmark.bubble",
+    "record.circle",
+    "rectangle.split.2x1",
+    "server.rack",
+    "shippingbox",
+    "sidebar.trailing",
+    "slider.horizontal.3",
+    "sparkles",
+    "sparkles.rectangle.stack",
+    "square.grid.2x2",
+    "stop.fill",
+    "terminal",
+    "tray.and.arrow.down",
+    "wand.and.stars",
+    "wrench.adjustable",
+    "xmark",
+    "xmark.circle",
+    "xmark.octagon",
+    "xmark.seal.fill",
 ];
 
-fn swift_files(dir: &Path, files: &mut Vec<std::path::PathBuf>) {
-    for entry in std::fs::read_dir(dir).expect("a folder").flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            swift_files(&path, files);
-        } else if path.extension().is_some_and(|ext| ext == "swift") {
-            files.push(path);
-        }
-    }
-}
-
 #[test]
-fn every_sf_symbol_in_packages_ui_has_an_icon() {
-    let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/ui/Sources");
-    let mut missing: Vec<String> = IN_SWITCHES
+fn every_sf_symbol_the_swift_app_named_has_an_icon() {
+    let missing: Vec<&str> = SF_SYMBOLS
         .iter()
+        .copied()
         .filter(|symbol| Icon::from_sf_symbol(symbol).is_none())
-        .map(ToString::to_string)
         .collect();
-    if sources.is_dir() {
-        let mut files = Vec::new();
-        swift_files(&sources, &mut files);
-        for file in files {
-            let text = std::fs::read_to_string(&file).expect("a Swift file");
-            for marker in ["systemName: \"", "systemImage: \""] {
-                for (start, _) in text.match_indices(marker) {
-                    let rest = &text[start + marker.len()..];
-                    let symbol = &rest[..rest.find('"').expect("a closing quote")];
-                    if Icon::from_sf_symbol(symbol).is_none() {
-                        missing.push(format!("{symbol} ({})", file.display()));
-                    }
-                }
-            }
-        }
-    }
     assert!(missing.is_empty(), "no Lucide icon for {missing:#?}");
 }
