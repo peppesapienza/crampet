@@ -53,6 +53,11 @@ impl Stored {
         Self { file, contents }
     }
 
+    /// The store this was loaded from.
+    pub fn store(&self) -> &Path {
+        self.file.parent().unwrap_or(Path::new(""))
+    }
+
     pub fn appearance(&self) -> Appearance {
         self.contents.appearance.unwrap_or(Appearance::STANDARD)
     }
@@ -106,7 +111,7 @@ impl Stored {
     /// A failure is reported and nothing else: what's lost is where the windows were.
     fn save(&self) {
         if let Err(error) = self.write() {
-            eprintln!("warning: couldn't save {}: {error}", self.file.display());
+            tracing::warn!("couldn't save {}: {error}", self.file.display());
         }
     }
 
