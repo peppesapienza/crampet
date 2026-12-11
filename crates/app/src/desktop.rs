@@ -1,4 +1,4 @@
-//! The app's windows, as `CrampetApp.swift` declares them: Welcome, one window per checkout
+//! The app's windows: Welcome, one window per checkout
 //! (D60), Settings and a recorded session. A GPUI global holds which are open.
 
 use std::collections::HashSet;

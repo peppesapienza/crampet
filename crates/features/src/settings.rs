@@ -1,4 +1,4 @@
-//! `SettingsView.swift`: the Settings window, the appearance (D57). How agents sign in is on
+//! The Settings window, the appearance (D57). How agents sign in is on
 //! each project window's Agents screen (#197). The app stores the setting and applies it to every
 //! window: the view emits the choice.
 

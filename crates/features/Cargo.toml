@@ -1,6 +1,6 @@
 [package]
 name = "crampet-features"
-description = "The app's screens on GPUI, bound to crampet-workspace's models (packages/ui's Features, docs/13 §6)"
+description = "The app's screens on GPUI, bound to crampet-workspace's models (docs/13 §6)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

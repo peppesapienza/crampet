@@ -1,4 +1,4 @@
-//! `AgentFeedGallery.swift`: every agent feed component in one made-up session, to review them
+//! Every agent feed component in one made-up session, to review them
 //! in both themes apart from any screen.
 
 use gpui::prelude::*;

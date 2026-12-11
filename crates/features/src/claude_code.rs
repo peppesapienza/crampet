@@ -1,4 +1,4 @@
-//! `ClaudeCodeView.swift`: Claude Code's page on the Agents screen (ADR-0017). The sign-in order,
+//! Claude Code's page on the Agents screen (ADR-0017). The sign-in order,
 //! the login's directory, the `claude` program, and the agents' variables.
 //!
 //! The folder and file panels (Choose…) are the platform's: crampet-app answers
@@ -152,10 +152,7 @@ impl ProjectWindow {
             .into_any_element()
     }
 
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one screen's layout, as its SwiftUI body"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
     /// The page's header, and what the last test request came to, if one was sent.
     fn claude_code_header(
         &self,
@@ -234,10 +231,7 @@ impl ProjectWindow {
         (header, outcome)
     }
 
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one screen's layout, as its SwiftUI body"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
     fn sign_in_tab(&mut self, theme: Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let api_key = self.input(crate::window::inputs::Field::ApiKey, cx);
         let model = &self.model.agents;
@@ -272,7 +266,7 @@ impl ProjectWindow {
             ]
         } else {
             vec![
-                // Return saves it, as Swift's `.onSubmit`.
+                // Return saves it.
                 div().w(px(180.)).child(api_key).into_any_element(),
                 Button::new("save-key", "Save")
                     .kind(ButtonKind::Secondary)
@@ -540,10 +534,7 @@ impl ProjectWindow {
         )
     }
 
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one screen's layout, as its SwiftUI body"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
     fn variables_tab(&mut self, theme: Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         use crate::window::inputs::Field;
         let name_input = self.input(Field::VariableName, cx).into_any_element();
@@ -599,7 +590,7 @@ impl ProjectWindow {
                 .child(HairlineDivider);
         }
         let must_be_secret = model.variable_must_be_secret();
-        // The value is secure when secret, as Swift's `SecureField`.
+        // The value is hidden when secret.
         panel = panel.child(
             div()
                 .flex()
@@ -881,7 +872,7 @@ fn variable_row(
         .children(action)
 }
 
-/// The Claude Code page's inspector, as the prototype's: what agents would sign in with now, and
+/// The Claude Code page's inspector: what agents would sign in with now, and
 /// which roles run on it.
 pub fn inspector_sections(
     agents: &Agents,

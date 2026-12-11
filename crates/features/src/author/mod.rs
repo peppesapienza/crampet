@@ -1,11 +1,10 @@
-//! `Features/Author` (#41, #316): a journey in words, then the session as a feed of the agents'
+//! The Author screen (#41, #316): a journey in words, then the session as a feed of the agents'
 //! turns and the person's decisions, over one composer whose buttons are the replies
 //! `crampet author`'s prompts send. The device runs on the toolbar's pick and shows in the
 //! inspector.
 //!
-//! What Swift kept in the views' `@State` (the composer's words, the plan as the person edits it,
-//! the screen shown larger) is [`Author`], kept by the window; its `.task(id:)`s are
-//! [`ProjectWindow::sync_author`].
+//! The view's own state (the composer's words, the plan as the person edits it, the screen shown
+//! larger) is [`Author`], kept by the window; [`ProjectWindow::sync_author`] starts its tasks.
 
 mod cards;
 mod composer;
@@ -52,21 +51,22 @@ gpui::actions!(
     reason = "off the screen, or on it with a value or none, as `onChange` compares"
 )]
 pub(crate) struct Author {
-    /// The session followed, while the screen shows: `.task(id: authoring.session)`.
+    /// The session followed, while the screen shows.
     follow_key: Option<SessionId>,
     follow_task: Option<Task<()>>,
-    /// `.task(id: isMissingScreens ? lastSeq : -screens.count)`.
+    /// What the screens were last loaded for: the log's last event while some are missing, else
+    /// how many there are.
     screens_key: Option<(SessionId, bool, u64)>,
     screens_task: Option<Task<()>>,
-    /// The saved flow at the last render, for `.onChange(of: state.saved)`.
+    /// The saved flow at the last render, to see it change.
     saved_seen: Option<Option<Saved>>,
-    /// The plan `plan_edit` was made from: `.onChange(of: state.plan, initial: true)`.
+    /// The plan `plan_edit` was made from; another one resets the edit.
     plan_for: Option<Option<PlanRecord>>,
     pub(crate) plan_edit: PlanEdit,
     /// The plan editor's inputs, in the order it draws them.
     pub(crate) step_inputs: Vec<(u64, Entity<TextInput>)>,
     pub(crate) answer_inputs: Vec<Entity<TextInput>>,
-    /// The composer's words, as Swift's `@State reply`.
+    /// The composer's words.
     pub(crate) reply: String,
     /// The session the feed shows; another one starts a new feed.
     feed_for: Option<SessionId>,
@@ -123,7 +123,7 @@ pub(crate) fn on_window(
 }
 
 impl ProjectWindow {
-    /// The Author screen's tasks, as its views' `.task(id:)` and `.onChange` start them.
+    /// Starts the Author screen's tasks, and again when what each was started for changes.
     pub(crate) fn sync_author(&mut self, cx: &mut Context<Self>) {
         let shows = self.model.route() == Route::Author;
         let session = self.model.authoring.session().copied();

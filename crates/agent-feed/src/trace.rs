@@ -1,4 +1,4 @@
-//! `Trace.swift`: the lines of an agent's steps under its message (shadcn's Trace).
+//! The lines of an agent's steps under its message (shadcn's Trace).
 
 use std::ops::Range;
 use std::time::Duration;
@@ -293,7 +293,7 @@ fn titled(
     }
 }
 
-/// How long opening or closing takes, as `.snappy(duration: 0.2)`.
+/// How long opening or closing takes.
 const DISCLOSE: Duration = Duration::from_millis(200);
 
 /// Whether a disclosure shows its content: the person's choice once they made one, else open
@@ -394,7 +394,7 @@ impl RenderOnce for TraceDisclosure {
                             (QUARTER_TURN, Radians(0.))
                         };
                         if chose {
-                            // Turned as the person opens or closes it, over Swift's 0.2 s.
+                            // Turned as the person opens or closes it.
                             chevron.rotate_animated(
                                 ("chevron", usize::from(expanded)),
                                 from,
@@ -413,8 +413,7 @@ impl RenderOnce for TraceDisclosure {
                     .gap(Space::XXS)
                     .pl(Space::XL)
                     .children(self.children);
-                // `.transition(.opacity)`, which only a person's click animates: what's open
-                // because it runs is just there.
+                // It fades in only on a person's click: what's open because it runs is just there.
                 if chose {
                     disclosure.child(content.with_animation(
                         fade,

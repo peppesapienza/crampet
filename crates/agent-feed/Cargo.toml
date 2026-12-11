@@ -1,6 +1,6 @@
 [package]
 name = "crampet-agent-feed"
-description = "The agent feed on GPUI: messages, traces, the checklist, the review card and the composer (packages/ui's AgentFeed)"
+description = "The agent feed on GPUI: messages, traces, the checklist, the review card and the composer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

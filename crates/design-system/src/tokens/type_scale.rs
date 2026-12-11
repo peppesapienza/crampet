@@ -125,13 +125,13 @@ pub trait TypeStyled: Styled + Sized {
         self.typeface(style, Typeface::System)
     }
 
-    /// `style` in the monospaced face, as Swift's `.monospaced()`.
+    /// `style` in the monospaced face.
     #[must_use]
     fn code_style(self, style: TextStyle) -> Self {
         self.typeface(style, Typeface::Mono)
     }
 
-    /// Swift's `Font.code`: ids, selectors, YAML and logs.
+    /// The code style: ids, selectors, YAML and logs.
     #[must_use]
     fn code(self) -> Self {
         self.code_style(TextStyle::Callout)

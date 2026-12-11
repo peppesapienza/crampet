@@ -1,4 +1,4 @@
-//! `YAMLSyntaxTests.swift`, case for case.
+//! The YAML highlighter's tokens.
 
 use crampet_design_system::code::yaml_syntax;
 

@@ -1,9 +1,8 @@
-//! `YAMLSyntax.swift`: YAML's tokens for highlighting, found line by line without parsing, so text
+//! YAML's tokens for highlighting, found line by line without parsing, so text
 //! that doesn't read yet (while it's typed) still colours: keys, quoted strings, plain values and
 //! comments.
 //!
-//! It walks grapheme clusters, as Swift walks `Character`s: a `\r\n` is one of them, so a line ends
-//! at a lone `\n` only, as in Swift.
+//! It walks grapheme clusters, so a `\r\n` is one character and a line ends at a lone `\n` only.
 
 use std::ops::Range;
 
@@ -22,7 +21,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Swift's case name, as the tests print a token.
+    /// The name the tests print a token by.
     pub fn name(self) -> &'static str {
         match self {
             Self::Key => "key",
@@ -83,8 +82,7 @@ pub fn highlights(text: &str, theme: &Theme) -> Vec<(Range<usize>, HighlightStyl
         .collect()
 }
 
-/// One line's graphemes, indexed as Swift indexes its `Substring`: `0..len()`, where `len()` is
-/// the line's end.
+/// One line's graphemes, indexed `0..len()`, where `len()` is the line's end.
 struct Line<'a> {
     graphemes: &'a [(usize, &'a str)],
     end_byte: usize,
@@ -183,7 +181,7 @@ struct Walk<'l, 'a> {
     line: &'l Line<'a>,
     tokens: Vec<Token>,
     word_start: Option<usize>,
-    /// Inside `[…]` or `{…}`, where plain values stay uncoloured, as the prototype draws them.
+    /// Inside `[…]` or `{…}`, where plain values stay uncoloured.
     in_flow: bool,
     /// Where a block mapping's value starts, after a key's `: `.
     block_value: Option<usize>,
@@ -265,7 +263,7 @@ fn one_of(grapheme: &str, set: &str) -> bool {
     matches!((chars.next(), chars.next()), (Some(c), None) if set.contains(c))
 }
 
-/// Swift's `isLetter || isNumber || "_-.~".contains(_)`, on the cluster's first scalar.
+/// A letter, a number or one of `_-.~`, judged by the cluster's first scalar.
 fn is_word(grapheme: &str) -> bool {
     one_of(grapheme, "_-.~")
         || grapheme
@@ -274,7 +272,7 @@ fn is_word(grapheme: &str) -> bool {
             .is_some_and(|c| c.is_alphabetic() || c.is_numeric())
 }
 
-/// `true`, `false`, `null`, `~`, or what Swift's `Double(_:)` reads as a number.
+/// `true`, `false`, `null`, `~`, or a number, hexadecimal floats, `inf` and `nan` included.
 fn is_plain_value(word: &str) -> bool {
     ["true", "false", "null", "~"].contains(&word) || swift_parses_double(word)
 }
@@ -325,7 +323,7 @@ mod tests {
 
     #[test]
     fn a_crlf_is_one_character() {
-        // Swift sees `\r\n` as one Character, not a `\n`: the text is one line.
+        // `\r\n` is one grapheme, not a `\n`: the text is one line.
         let text = "a: 1\r\nb: 2";
         let kinds: Vec<Kind> = tokens(text).into_iter().map(|token| token.kind).collect();
         assert_eq!(kinds, [Kind::Key, Kind::String]);

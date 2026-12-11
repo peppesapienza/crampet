@@ -1,4 +1,4 @@
-//! `ProjectDetail.swift` and `PlaceholderScreen.swift`: the route's screen once the checkout is
+//! The route's screen once the checkout is
 //! open. Native chrome, flat content (D56): the detail sits on the canvas.
 
 use std::time::SystemTime;

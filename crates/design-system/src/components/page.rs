@@ -1,6 +1,6 @@
-//! `Page.swift`: a page of the window's content column, its header then its content, inside the
-//! prototype's margins; and `PageHeader`, a page's title over a subtle line with its actions on the
-//! trailing edge, as the prototype's `h-row`.
+//! A page of the window's content column, its header then its content, inside the
+//! page's margins; and `PageHeader`, a page's title over a subtle line with its actions on the
+//! trailing edge.
 
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ElementId, Pixels, SharedString, Styled, Window, div, px, relative};

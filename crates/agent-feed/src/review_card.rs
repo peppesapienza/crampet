@@ -1,4 +1,4 @@
-//! `ReviewCard.swift`: what the session waits on, at the feed's end: a question, an action to
+//! What the session waits on, at the feed's end: a question, an action to
 //! allow, work to approve (shadcn's Confirmation).
 
 use gpui::prelude::*;

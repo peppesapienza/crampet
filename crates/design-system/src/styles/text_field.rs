@@ -1,4 +1,4 @@
-//! `CrampetTextFieldStyle.swift` and `FocusOutline.swift`: a field's chrome. Focus shows as a
+//! A field's chrome. Focus shows as a
 //! glacier ring, the accent's job (docs/09-macos-app.md).
 //!
 //! GPUI has no text field (spike 10): typing is the M7 text-input widget's (D76). This draws the

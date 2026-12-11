@@ -1,6 +1,5 @@
-//! What the app remembers between launches, where `SwiftUI` kept it for the Mac app: the
-//! appearance (`@AppStorage`), the project windows that were open (window restoration) and what
-//! each showed (`@SceneStorage`). One JSON file in the machine's store, so a scratch
+//! What the app remembers between launches: the appearance, the project windows that were open
+//! and what each showed. One JSON file in the machine's store, so a scratch
 //! `CRAMPET_STORE` gets its own.
 
 use std::io;

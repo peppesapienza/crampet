@@ -1,4 +1,4 @@
-//! `DeviceFrame.swift`: a picture of a device's screen in the shape of its glass, a recorded JPEG
+//! A picture of a device's screen in the shape of its glass, a recorded JPEG
 //! frame drawn at its own aspect ratio inside a hairline.
 
 use std::sync::Arc;
@@ -22,8 +22,8 @@ pub fn aspect_ratio(pixel_size: Option<Size<f32>>) -> f32 {
     }
 }
 
-/// Swift fits the frame to its container's width and reads the width back to round the glass;
-/// GPUI styles can't read a laid-out width, so the caller gives it.
+/// The glass's rounding follows the width, and GPUI styles can't read a laid-out width, so the
+/// caller gives it.
 #[derive(Debug, Clone, IntoElement)]
 pub struct DeviceFrame {
     image: Arc<Image>,
@@ -32,8 +32,7 @@ pub struct DeviceFrame {
 }
 
 impl DeviceFrame {
-    /// `pixel_size` gives the aspect ratio. GPUI decodes the JPEG once per distinct frame, as
-    /// Swift's `.equatable()` skips one that hasn't changed.
+    /// `pixel_size` gives the aspect ratio. GPUI decodes the JPEG once per distinct frame.
     pub fn new(jpeg: impl Into<Vec<u8>>, pixel_size: Size<f32>, width: Pixels) -> Self {
         Self {
             image: Arc::new(Image::from_bytes(ImageFormat::Jpeg, jpeg.into())),

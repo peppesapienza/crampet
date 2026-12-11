@@ -1,5 +1,5 @@
 //! The gallery (R-O6): every component of the design system in each of its states, in both
-//! appearances, in place of `SwiftUI`'s previews. A page is a title and a function that draws it,
+//! appearances, in place of previews. A page is a title and a function that draws it,
 //! so a later crate (agent-feed, features) adds its own by passing more [`GalleryPage`]s to
 //! [`Gallery::new`].
 

@@ -30,7 +30,7 @@ pub struct TextBuffer {
     reversed: bool,
     marked: Option<Range<usize>>,
     multi_line: bool,
-    /// A secret (`SecureField`): shown as bullets, never copied or printed (boundary 7).
+    /// A secret: shown as bullets, never copied or printed (boundary 7).
     secure: bool,
 }
 

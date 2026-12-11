@@ -1,5 +1,5 @@
 //! The screens in the gallery (R-O6), over the recorded sessions in `fixtures/recordings` and
-//! the sample app's flows: what Swift's previews showed, and a page for each screen they didn't.
+//! the sample app's flows: a page for each screen.
 //! Each page's view is made once, loaded to its end, and kept in a global.
 
 use std::collections::HashMap;
@@ -203,10 +203,10 @@ fn show(
     window.settle(cx);
 }
 
-/// The Author screen's previews' frame.
+/// The Author screen's frame.
 const AUTHOR: (f32, f32) = (820., 900.);
 
-/// `AuthorPreviews.swift`: the scripted session on the fixture's welcome screen
+/// The scripted session on the fixture's welcome screen
 /// (`authored-flow`), stopped at each state that waits for the person, at work, and at its end.
 fn author_page(key: &'static str, cx: &mut App) -> AnyElement {
     let view = view(key, cx, |cx| {
@@ -237,7 +237,7 @@ fn author_page(key: &'static str, cx: &mut App) -> AnyElement {
     framed(view, AUTHOR)
 }
 
-/// `LiveDeviceMirror`'s preview: the recorded frames, streaming, 260 wide on the sidebar.
+/// The live mirror: the recorded frames, streaming, 260 wide on the sidebar.
 struct LiveDevice {
     mirror: Option<Mirror>,
 }

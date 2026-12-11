@@ -1,4 +1,4 @@
-//! `AuthoringViewState+Presentation.swift`: the Author screen's words, tones and identities for
+//! The Author screen's words, tones and identities for
 //! what the session's log holds. The design system and the agent feed never see the domain
 //! (ADR-0014), so authoring states map to them here.
 
@@ -10,7 +10,7 @@ use crampet_engine::session_event::{AuthoringState, LogLevel, TraceAction, Trace
 use crampet_execution::RunResultStatus;
 use crampet_workspace::authoring::{AuthoringViewState, FeedKind, PlanProgress, Verification};
 
-/// `1 step`, `2 steps`: what Swift's `^[…](inflect: true)` writes.
+/// `1 step`, `2 steps`.
 pub fn counted(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("1 {noun}")
@@ -443,7 +443,7 @@ pub fn excerpt(text: &str) -> String {
     }
 }
 
-/// Swift's `split(whereSeparator: \.isNewline).first`: empty lines are skipped.
+/// The first line that has anything on it, at any Unicode line break.
 fn first_line(text: &str) -> &str {
     text.split([
         '\n', '\r', '\u{2028}', '\u{2029}', '\u{0B}', '\u{0C}', '\u{85}',
@@ -485,7 +485,7 @@ pub fn verdict(verification: &Verification) -> String {
     }
 }
 
-/// The status as the log writes it, where Swift quoted its raw value.
+/// The status as the log writes it.
 fn raw_status(status: RunResultStatus) -> &'static str {
     match status {
         RunResultStatus::Passed => "passed",

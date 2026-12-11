@@ -1,5 +1,5 @@
 //! The words and key hints that differ by OS (D82), in one table per OS so each can be tested on
-//! any. macOS's are the Swift app's.
+//! any.
 
 use crate::components::key_hint::{Key, Modifiers, Shortcut};
 

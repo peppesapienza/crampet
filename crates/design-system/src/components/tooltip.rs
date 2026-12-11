@@ -1,4 +1,4 @@
-//! `.help`: what a control does, shown after the pointer rests on it. [`crate::Button`],
+//! A tooltip: what a control does, shown after the pointer rests on it. [`crate::Button`],
 //! [`crate::MenuPill`] and the like take it as `.help(…)`; [`help`] gives it to anything else.
 
 use gpui::prelude::*;
@@ -20,7 +20,7 @@ impl Tooltip {
     }
 }
 
-/// `content` with `.help(text)`.
+/// `content` with `text` as its tooltip.
 pub fn help(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,

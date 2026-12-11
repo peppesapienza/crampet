@@ -1,7 +1,7 @@
 //! The app's icons (D80): Lucide's SVGs (ISC, notice in `assets/lucide/LICENSE`, shipped as
 //! [`LUCIDE_LICENSE`]), bundled here and the same on every OS, since SF Symbols may only be used
-//! on Apple platforms. Each SF Symbol packages/ui uses maps to its closest Lucide icon in
-//! [`Icon::from_sf_symbol`]; the table below is that mapping.
+//! on Apple platforms. The screens were designed with SF Symbols, and each maps to its closest
+//! Lucide icon in [`Icon::from_sf_symbol`]; the table below is that mapping.
 //!
 //! Lucide has no filled set. An SF Symbol's `.fill` variant maps to a `…-filled` file derived from
 //! the Lucide icon: its outline filled, and any mark inside it (a check, a cross) cut out.
@@ -42,12 +42,12 @@ macro_rules! icons {
                 match self { $(Self::$variant => $file,)* }
             }
 
-            /// The SF Symbols this icon stands for in the Swift app.
+            /// The SF Symbols this icon stands for.
             pub fn sf_symbols(self) -> &'static [&'static str] {
                 match self { $(Self::$variant => &[$($symbol),*],)* }
             }
 
-            /// The icon for an SF Symbol packages/ui uses, as a port reads `systemImage:`.
+            /// The icon for an SF Symbol, by its name.
             pub fn from_sf_symbol(symbol: &str) -> Option<Self> {
                 Self::ALL.iter().copied().find(|icon| icon.sf_symbols().contains(&symbol))
             }
@@ -98,7 +98,7 @@ icons! {
     Layers "layers" ["sparkles.rectangle.stack"];
     LayoutGrid "layout-grid" ["square.grid.2x2"];
     List "list" ["list.bullet.rectangle"];
-    // `ProgressView()`'s spinner, which isn't a symbol: [`crate::Spinner`] turns it.
+    // The spinner, which isn't an SF Symbol: [`crate::Spinner`] turns it.
     LoaderCircle "loader-circle" [];
     ListOrdered "list-ordered" ["list.number"];
     ListTree "list-tree" ["list.bullet.indent"];
@@ -214,7 +214,7 @@ impl IconImage {
         self
     }
 
-    /// Turned clockwise by `angle`, as `.rotationEffect` in `SwiftUI`.
+    /// Turned clockwise by `angle`.
     #[must_use]
     pub fn rotate(mut self, angle: Radians) -> Self {
         self.rotation = Rotation::Fixed(angle);
@@ -231,7 +231,7 @@ impl IconImage {
         self
     }
 
-    /// Turns from `from` to `to` over `duration`, as `.rotationEffect` under `.animation`. A new
+    /// Turns from `from` to `to` over `duration`. A new
     /// `id` starts the turn again, so key it by the state it turns to.
     #[must_use]
     pub fn rotate_animated(
@@ -276,7 +276,7 @@ impl RenderOnce for IconImage {
                 to,
                 duration,
             } => image
-                // Ease out, as SwiftUI's `.snappy` settles.
+                // Ease out, so the turn settles rather than stops.
                 .with_animation(
                     id,
                     Animation::new(duration).with_easing(ease_out_quint()),

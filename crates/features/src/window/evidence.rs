@@ -1,4 +1,4 @@
-//! `EvidenceTab.swift`, `EvidenceInspector.swift` and `SnapshotComparisonView.swift`: a session's
+//! A session's
 //! evidence (D26, D30). Where each flow that didn't pass stopped, then every file the run wrote,
 //! grouped by flow; the inspector previews the chosen one.
 //!
@@ -108,10 +108,7 @@ impl ProjectWindow {
     }
 
     /// Every file of the session, grouped by flow, with filters by kind and a search.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one panel's layout, as its SwiftUI body"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one panel's layout")]
     fn files_panel(
         &self,
         groups: &[EvidenceGroup],
@@ -354,10 +351,7 @@ impl ProjectWindow {
 
 /// Where a flow stopped: its screen, the step and its error, what the screen held nearest to what
 /// the step looked for, and the last run that passed it.
-#[allow(
-    clippy::too_many_lines,
-    reason = "one screen's layout, as its SwiftUI body"
-)]
+#[allow(clippy::too_many_lines, reason = "one screen's layout")]
 fn stop_panel(
     index: usize,
     stop: &Stop,

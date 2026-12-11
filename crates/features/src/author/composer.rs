@@ -1,4 +1,4 @@
-//! `AuthorComposer.swift` and `AuthorStart`: the session's one composer, whose prompt and buttons
+//! The session's one composer, whose prompt and buttons
 //! follow what the session waits on, each button the reply `crampet author`'s prompt sends. While
 //! an agent works it's closed and stops the session; once the session ends it starts the next
 //! one. Before a session, the start form's composer holds the journey.
@@ -235,7 +235,7 @@ impl ProjectWindow {
             .size_full()
             .px(Space::XL)
             .bg(theme.canvas())
-            // Swift's `Spacer()` above and two below.
+            // One share of the free height above and two below.
             .child(div().flex_1())
             .child(
                 div()
@@ -428,7 +428,7 @@ fn primary(
 /// What the composer's slots read: the session's state and the person's words, now.
 #[allow(
     clippy::struct_excessive_bools,
-    reason = "what Swift's composer read off its state"
+    reason = "what the composer reads off the session's state"
 )]
 struct Now {
     is_busy: bool,
@@ -474,10 +474,7 @@ fn empty() -> AnyElement {
 }
 
 /// The composer's hint and actions for `mode`, each reading the session as it is when drawn.
-#[allow(
-    clippy::too_many_lines,
-    reason = "one arm per composer, as Swift's switch"
-)]
+#[allow(clippy::too_many_lines, reason = "one arm per composer")]
 fn with_slots(
     composer: FeedComposer,
     mode: &Mode,

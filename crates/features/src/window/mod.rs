@@ -1,8 +1,8 @@
-//! `ProjectWindow.swift` and the window's columns: a checkout's window (D60), with places and
+//! A checkout's window and its columns (D60), with places and
 //! sessions in the sidebar, the route's screen in the detail, and context in the inspector.
 //!
-//! [`ProjectWindow`] holds the [`ProjectWindowModel`] and what Swift kept in the views' `@State`:
-//! the session page's run, the mirrors, the sheets, the pickers. Swift's `.task(id:)`s are
+//! [`ProjectWindow`] holds the [`ProjectWindowModel`] and the views' own state: the session page's
+//! run, the mirrors, the sheets, the pickers. Their tasks are started by
 //! [`ProjectWindow::sync`]: each render compares what a task was started for with what's on
 //! screen, and starts it again, or drops it, which stops it.
 
@@ -112,10 +112,7 @@ pub(crate) struct NewRun {
 }
 
 /// A checkout's window (D60).
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "what Swift kept in the views' @State"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "the views' own state")]
 pub struct ProjectWindow {
     pub model: ProjectWindowModel,
     pub(crate) columns: Columns,
@@ -147,9 +144,9 @@ pub struct ProjectWindow {
     pub(crate) flow_tab: usize,
     /// The Claude Code page's tab: Sign In or Variables.
     pub(crate) agent_tab: usize,
-    /// The roles whose model the user is typing an id for, as Swift's `isPinning`.
+    /// The roles whose model the user is typing an id for.
     pub(crate) pinning: HashSet<AgentRole>,
-    /// What the Agents screen showed at the last render, for its `.task` and `.onDisappear`.
+    /// What the Agents screen showed at the last render, to see it come and go.
     #[allow(
         clippy::option_option,
         reason = "off the screen, or on its list or a page"
@@ -257,8 +254,7 @@ impl ProjectWindow {
         step.lens(|window: &mut Self| Some(&mut window.model))
     }
 
-    /// An intent a button or a menu sends: it goes on after the call returns, as Swift's
-    /// `Task { await … }` does.
+    /// An intent a button or a menu sends: it goes on after the call returns.
     pub(crate) fn perform(
         &mut self,
         intent: impl FnOnce(&mut ProjectWindowModel) -> Step<ProjectWindowModel>,
@@ -269,16 +265,15 @@ impl ProjectWindow {
         cx.notify();
     }
 
-    /// Restarts each task whose reason changed, and drops each whose view left: what Swift's
-    /// `.task(id:)` modifiers do as the views come and go.
+    /// Restarts each task whose reason changed, and drops each whose view left.
     fn sync(&mut self, cx: &mut Context<Self>) {
-        // `.task(id: model.openAttempt) { await model.open() }`
+        // Opens the checkout, again on each retry.
         if self.opened != Some(self.model.open_attempt()) {
             self.opened = Some(self.model.open_attempt());
             let step = Self::window_step(self.model.begin_open());
             self.open_task = self.run(step, cx);
         }
-        // The sidebar's `.task { if model.agents.state == nil { await model.agents.refresh() } }`
+        // The sidebar shows the sign-in, so it's read once if nothing has.
         if !self.agents_refreshed {
             self.agents_refreshed = true;
             if self.model.agents.state().is_none() {
@@ -296,8 +291,8 @@ impl ProjectWindow {
         self.sync_ticker(cx);
     }
 
-    /// `AgentsView`'s `.task { await model.agents.refresh() }` each time the list shows, and
-    /// `ClaudeCodeView`'s refresh when nothing's read yet, with the draft discarded as it goes.
+    /// Refreshes the agents each time their list shows, and on Claude Code's page when nothing's
+    /// read yet; leaving that page discards its draft.
     fn sync_agents(&mut self, cx: &mut Context<Self>) {
         let shown = (self.model.route() == Route::Agents).then_some(self.model.agent_page);
         if shown == self.agents_shown {
@@ -330,7 +325,7 @@ impl ProjectWindow {
         self.perform(|window| window.begin_set_agent(role, program, model), cx);
     }
 
-    /// `FlowsView`'s `.task { await model.load() }`: read fresh from disk on every visit.
+    /// The flows are read fresh from disk on every visit.
     fn sync_flows(&mut self, cx: &mut Context<Self>) {
         let shows = self.model.route() == Route::Flows && self.model.flows.is_some();
         if shows && !self.flows_shown {
@@ -620,7 +615,7 @@ impl ProjectWindow {
             .is_some_and(|evidence| evidence.comparison_failure.take().is_some())
     }
 
-    /// The failures Swift shows in alerts: why a run didn't start, why a role's agent wasn't
+    /// The failures shown in alerts: why a run didn't start, why a role's agent wasn't
     /// saved, why a comparison couldn't be made.
     fn alert(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = cx.theme();
@@ -758,8 +753,7 @@ impl Render for ProjectWindow {
                 window.is_sidebar_hidden = !window.is_sidebar_hidden;
                 cx.notify();
             }))
-            // The screen's main action works wherever the focus is in the window, as a SwiftUI
-            // keyboard shortcut does.
+            // The screen's main action works wherever the focus is in the window.
             .on_action(cx.listener(|window, _: &crate::author::Confirm, _, cx| {
                 if window.model.route() == Route::Author {
                     window.confirm(cx);

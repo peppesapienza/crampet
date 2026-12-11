@@ -1,4 +1,4 @@
-//! `AgentsView.swift`: the Agents screen (#197). The coding agents this machine can run, then
+//! The Agents screen (#197). The coding agents this machine can run, then
 //! which agent and model each of the project's roles uses. Signing in is this machine's; the
 //! roles are the project's `crampet.yaml`, shared with the team and CI.
 
@@ -116,10 +116,7 @@ pub fn program_detail(state: Option<&AgentSignIn>) -> String {
 }
 
 impl ProjectWindow {
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one screen's layout, as its SwiftUI body"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
     pub(crate) fn agents_screen(
         &mut self,
         window: &mut Window,
@@ -282,7 +279,7 @@ impl ProjectWindow {
         } else {
             String::new()
         };
-        // `.onChange(of: agent.model, initial: true) { pinnedID = … }`
+        // The input is reset whenever the role's saved model changes, the first render included.
         if self.inputs.pinned_from.get(&role) != Some(&agent.model) {
             self.inputs.pinned_from.insert(role, agent.model.clone());
             self.inputs.pinned.insert(role, pinned_id);
@@ -365,7 +362,7 @@ fn program_tile(initial: &'static str, theme: Theme) -> Div {
         .child(initial)
 }
 
-/// The Agents screen's inspector, as the prototype's: who runs the roles, the `agents:` section a
+/// The Agents screen's inspector: who runs the roles, the `agents:` section a
 /// change saves, and what differs between agents.
 pub fn inspector_sections(
     agents: &Agents,

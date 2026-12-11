@@ -5,7 +5,7 @@ use gpui::{Div, ElementId, SharedString, div, px};
 
 use crate::tokens::{Radius, Space, Stroke, TextStyle, TypeStyled};
 use crate::{SelectableText, Theme};
-/// A tag, quiet unless it's the filter (`TagChip.swift`).
+/// A tag, quiet unless it's the filter.
 pub fn tag_chip(tag: impl Into<SharedString>, selected: bool, theme: Theme) -> Div {
     div()
         .flex_none()

@@ -1,4 +1,4 @@
-//! `LiveDeviceMirror.swift` and `DeviceFocusView.swift`: a session's device live (D62). It streams
+//! A session's device live (D62). It streams
 //! only while it is on screen, so hiding the inspector or leaving the session stops the capture,
 //! and not while another mirror shows the device.
 
@@ -48,7 +48,7 @@ impl std::fmt::Debug for Mirror {
 
 impl Mirror {
     /// Starts, keeps or stops the stream of the mirror in `slot` for `target` (a session, and
-    /// whether it streams): `.task(id: StreamKey(session:, isStreaming:))`. The same session
+    /// whether it streams). The same session
     /// keeps its last frame. While `preloading`, it runs until the first frame, for the gallery.
     #[allow(clippy::too_many_arguments)]
     pub fn sync<V: 'static>(

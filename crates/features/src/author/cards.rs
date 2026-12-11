@@ -1,4 +1,4 @@
-//! `AuthorCards.swift`: what the session waits on at the feed's end, or how it ended. The replies
+//! What the session waits on at the feed's end, or how it ended. The replies
 //! with words go through the composer; the card holds what's only the card's: the plan's fields,
 //! Allow Once.
 
@@ -275,7 +275,7 @@ pub(crate) fn draw(
 /// first and the values it needs above them.
 #[allow(
     clippy::too_many_lines,
-    reason = "the editor's three parts, as Swift's one view"
+    reason = "the editor's three parts, in one view"
 )]
 fn plan_editor(plan: &PlanRecord, this: &WeakEntity<ProjectWindow>, cx: &App) -> AnyElement {
     let theme = cx.theme();

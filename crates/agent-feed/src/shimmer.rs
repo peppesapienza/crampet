@@ -1,9 +1,9 @@
-//! `Shimmer.swift`: a light that sweeps across a line of text while it's active, for work in
+//! A light that sweeps across a line of text while it's active, for work in
 //! progress (shadcn's Shimmer).
 //!
-//! Swift masks the light by the content, so only the glyphs catch it. GPUI can't mask a paint by
-//! an element, so the light is the text's own colour, run by run: each character is lit by the
-//! band over it, which is the mask at the grain of a character.
+//! Only the glyphs should catch the light, and GPUI can't mask a paint by an element, so the light
+//! is the text's own colour, run by run: each character is lit by the band over it, which is the
+//! mask at the grain of a character.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -46,7 +46,7 @@ pub fn band_offset(progress: f32, width: Pixels) -> Pixels {
 }
 
 /// How lit a point `at` (a share of the width) is at `progress`: 0 outside the band, rising to 1
-/// at its middle, as Swift's clear-light-clear gradient.
+/// at its middle, like a clear-light-clear gradient.
 pub fn light_at(at: f32, progress: f32) -> f32 {
     let left = -BAND_SHARE + (1. + BAND_SHARE) * progress;
     let inside = (at - left) / BAND_SHARE;
@@ -133,8 +133,8 @@ impl Shimmer {
         self
     }
 
-    /// Still, as Swift is under Reduce Motion: the words say it's running too. GPUI doesn't read
-    /// the setting yet, so the app passes it.
+    /// Still, for Reduce Motion: the words say it's running too. GPUI doesn't read the setting
+    /// yet, so the app passes it.
     #[must_use]
     pub fn reduce_motion(mut self, reduce: bool) -> Self {
         self.reduce_motion = reduce;

@@ -218,7 +218,7 @@ impl ProjectWindow {
         cx.notify();
     }
 
-    /// `Env local ⌄`, as the prototype's.
+    /// `Env local ⌄`.
     fn environment_picker(&self, cx: &mut Context<Self>) -> MenuPill {
         let setup = &self.model.run_setup;
         let value = setup

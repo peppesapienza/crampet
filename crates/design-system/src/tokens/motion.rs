@@ -1,15 +1,14 @@
-//! How long things move. `SwiftUI` keeps these inside the views; they're tokens here so the gallery
-//! and tests/tokens.rs can name them.
+//! How long things move.
 
 use std::time::Duration;
 
-/// One beat of a running or needs-input status dot's pulse (`StatusDot.swift`).
+/// One beat of a running or needs-input status dot's pulse.
 pub const STATUS_DOT_PULSE: Duration = Duration::from_millis(1600);
 
-/// Every duration with the Swift file it comes from.
+/// Every duration with the component it times.
 pub const ALL: [(&str, Duration); 1] = [("StatusDot", STATUS_DOT_PULSE)];
 
-/// `SwiftUI`'s `.easeOut`: CSS's `cubic-bezier(0, 0, 0.58, 1)`, `progress` and the result in 0…1.
+/// Ease out: CSS's `cubic-bezier(0, 0, 0.58, 1)`, `progress` and the result in 0…1.
 pub fn ease_out(progress: f32) -> f32 {
     // Control points (0, 0) and (0.58, 1): x(t) = 3(1-t)t²·0.58 + t³ and y(t) = 3(1-t)t² + t³.
     // x is monotonic, so bisection finds the t where x(t) = progress.

@@ -1,4 +1,4 @@
-//! The design tokens (packages/ui's `Tokens`): colours, spacing, radii, strokes, type and motion.
+//! The design tokens: colours, spacing, radii, strokes, type and motion.
 
 pub mod color;
 pub mod metrics;

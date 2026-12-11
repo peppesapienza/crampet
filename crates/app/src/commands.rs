@@ -1,6 +1,5 @@
-//! The app's commands in one place: their keys, the menu bar and what the palette lists, as
-//! `ProjectCommands.swift` and the screens' `.keyboardShortcut`s declare them. `secondary` is ⌘
-//! on macOS and Ctrl elsewhere.
+//! The app's commands in one place: their keys, the menu bar and what the palette lists.
+//! `secondary` is ⌘ on macOS and Ctrl elsewhere.
 
 use crampet_design_system::text_input::{Copy, Cut, Paste, SelectAll};
 use crampet_features::author::Confirm;

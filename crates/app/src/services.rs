@@ -1,5 +1,5 @@
-//! Every port of `crampet-workspace` over `Engine`: Swift's `Engine+<Port>.swift`, here on a
-//! type of the app's, which also moves each call to the runtime. A call that only reads, or
+//! Every port of `crampet-workspace` over `Engine`, on a type of the app's, which also moves each
+//! call to the runtime. A call that only reads, or
 //! waits for the user, stops when its future is dropped; one that writes runs to its end.
 
 use std::collections::HashMap;

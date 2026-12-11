@@ -1,9 +1,6 @@
-//! The agent feed (packages/ui's `AgentFeed`, #309): the components an agent session is shown
+//! The agent feed (#309): the components an agent session is shown
 //! with, on the design system alone (13 §6). Messages, traces and cards are plain values; the feed
 //! itself is GPUI's `list` (D76), and the composer types into the design system's `TextInput`.
-//!
-//! Icons are glyphs standing in for Swift's SF Symbols, as the design system's are, until the app
-//! has icons.
 
 pub mod agent_message;
 pub mod checklist;

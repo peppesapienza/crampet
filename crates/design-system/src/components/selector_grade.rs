@@ -1,4 +1,4 @@
-//! `SelectorGradeBadge.swift`: a selector's robustness, A (best) to F. Mirrors the domain's
+//! A selector's robustness, A (best) to F. Mirrors the domain's
 //! `ElementSelector.Grade`, which the design system can't import (ADR-0014); Features maps one to
 //! the other.
 

@@ -1,4 +1,4 @@
-//! `UserMessage.swift`: the person's side of the feed, the markers between its stretches and the
+//! The person's side of the feed, the markers between its stretches and the
 //! chips over it.
 
 use gpui::prelude::*;

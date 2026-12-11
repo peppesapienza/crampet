@@ -1,4 +1,4 @@
-//! `StatusTone.swift`, `StatusDot.swift` and `StatusBadge.swift`: a status at a glance, in the
+//! A status at a glance, in the
 //! design system's own words. Workspace and Features map session, run and step states to a tone
 //! (the design system never imports the domain, ADR-0014).
 
@@ -71,8 +71,8 @@ impl StatusDot {
         }
     }
 
-    /// No pulse, as Swift does when the system asks to reduce motion. GPUI doesn't read that
-    /// setting yet, so the app passes it.
+    /// No pulse, for when the system asks to reduce motion. GPUI doesn't read that setting yet,
+    /// so the app passes it.
     #[must_use]
     pub fn reduce_motion(mut self, reduce: bool) -> Self {
         self.reduce_motion = reduce;

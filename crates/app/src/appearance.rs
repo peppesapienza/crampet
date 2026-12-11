@@ -4,7 +4,7 @@
 use crampet_workspace::window::Appearance;
 use gpui::App;
 
-/// Sets `NSApp.appearance`, as the Swift app does: `None` follows the system.
+/// Sets `NSApp.appearance`, so the native chrome matches: `None` follows the system.
 #[cfg(target_os = "macos")]
 pub(crate) fn set_native(appearance: Appearance, cx: &mut App) {
     use objc2::MainThreadMarker;

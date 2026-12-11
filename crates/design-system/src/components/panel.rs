@@ -1,5 +1,5 @@
-//! `Panel.swift`: a flat content panel, surface on canvas, a hairline instead of a shadow (D56).
-//! On its own its content is padded; under a title bar, as the prototype's `panel-h`, the content
+//! A flat content panel, surface on canvas, a hairline instead of a shadow (D56).
+//! On its own its content is padded; under a title bar the content
 //! is rows that pad themselves, as a table's.
 
 use gpui::prelude::*;

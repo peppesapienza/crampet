@@ -1,4 +1,4 @@
-//! `FeedComposer.swift`: the one place a person replies to an agent session (shadcn's Prompt
+//! The one place a person replies to an agent session (shadcn's Prompt
 //! Input): words, a hint on the leading side and the actions the session takes now on the
 //! trailing one. While an agent works the field is closed and its prompt says what it's doing.
 
@@ -16,8 +16,8 @@ use crampet_design_system::{
 /// What the composer tells its owner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FeedComposerEvent {
-    /// Return with words in the field: what Swift's `.onSubmit` on the composer reads. The field
-    /// keeps them; the owner clears it with `set_text` once it sent them.
+    /// Return with words in the field. The field keeps them; the owner clears it with `set_text`
+    /// once it sent them.
     Submitted(String),
 }
 
@@ -46,11 +46,11 @@ impl std::fmt::Debug for FeedComposer {
 
 impl EventEmitter<FeedComposerEvent> for FeedComposer {}
 
-/// The lines the field shows, as Swift's `.lineLimit(1...6)`.
+/// The lines the field shows.
 pub const LINES: std::ops::RangeInclusive<usize> = 1..=6;
 
 impl FeedComposer {
-    /// An editable composer, focused as Swift's `.onAppear` focuses it.
+    /// An editable composer, focused.
     pub fn new(
         prompt: impl Into<SharedString>,
         window: &mut Window,
@@ -120,7 +120,7 @@ impl FeedComposer {
         self.editable
     }
 
-    /// Opens or closes the field; opening focuses it, as Swift's `.onChange(of: isEditable)`.
+    /// Opens or closes the field; opening focuses it.
     pub fn set_editable(&mut self, editable: bool, window: &mut Window, cx: &mut Context<Self>) {
         if editable && !self.editable {
             let handle = self.input.focus_handle(cx);

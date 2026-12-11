@@ -1,4 +1,4 @@
-//! `CrampetButtonStyle.swift`: Crampet's buttons. Height follows the control size.
+//! Crampet's buttons. Height follows the control size.
 
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement,
@@ -31,7 +31,7 @@ impl ButtonKind {
     ];
 }
 
-/// `SwiftUI`'s `ControlSize`.
+/// A control's size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ControlSize {
     Mini,
@@ -77,7 +77,7 @@ pub enum Interaction {
     Pressed,
 }
 
-/// The colours of a button of `kind` in `interaction`, as Swift's `Styled` picks them.
+/// The colours of a button of `kind` in `interaction`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ButtonColors {
     pub foreground: Hsla,
@@ -189,7 +189,7 @@ impl Button {
         self
     }
 
-    /// An icon before the title, as `Button("New flow", systemImage: "sparkles")`.
+    /// An icon before the title.
     #[must_use]
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
@@ -217,7 +217,7 @@ impl Button {
         self
     }
 
-    /// A tooltip, as `.help`; a disabled button shows it too.
+    /// A tooltip; a disabled button shows it too.
     #[must_use]
     pub fn help(mut self, help: impl Into<SharedString>) -> Self {
         self.help = Some(help.into());

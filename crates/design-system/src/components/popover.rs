@@ -1,4 +1,4 @@
-//! `.popover`: content beside what opened it, until a click anywhere else.
+//! A popover: content beside what opened it, until a click anywhere else.
 
 use std::cell::Cell;
 use std::rc::Rc;

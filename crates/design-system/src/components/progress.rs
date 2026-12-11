@@ -1,4 +1,4 @@
-//! `ProgressView()` without a value: the indeterminate spinner. macOS draws fading spokes; GPUI
+//! The indeterminate spinner. macOS draws fading spokes; GPUI
 //! has no arcs to fade, so a ring with a gap turns instead, once a second.
 
 use std::time::Duration;
@@ -28,7 +28,7 @@ impl Spinner {
         }
     }
 
-    /// Centred in all the room it's given, as `ProgressView()` alone in a screen.
+    /// Centred in all the room it's given.
     pub fn filling() -> Self {
         Self {
             filling: true,
@@ -36,7 +36,7 @@ impl Spinner {
         }
     }
 
-    /// `.controlSize(.small)`: 16 pt.
+    /// The small size: 16 pt.
     #[must_use]
     pub fn small(mut self) -> Self {
         self.size = px(16.);

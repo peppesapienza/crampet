@@ -1,4 +1,4 @@
-//! `Picker` in `.pickerStyle(.segmented)`: equal segments on a track, the chosen one filled with
+//! A segmented picker: equal segments on a track, the chosen one filled with
 //! the accent as the system fills it, hairlines between the others. [`crate::TabPicker`] is the
 //! flatter one the screens switch tabs with (D56).
 

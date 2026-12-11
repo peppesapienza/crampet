@@ -1,4 +1,4 @@
-//! `AuthorSynthesisReview.swift`: what the Synthesiser pass changed in the draft written from the
+//! What the Synthesiser pass changed in the draft written from the
 //! walk: each step it added, removed or changed, then the flow's text as a diff, for the person
 //! to read before saving.
 

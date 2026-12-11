@@ -1,4 +1,4 @@
-//! The controls' styles (packages/ui's `Styles`): buttons and fields.
+//! The controls' styles: buttons and fields.
 
 pub mod button;
 pub mod text_field;

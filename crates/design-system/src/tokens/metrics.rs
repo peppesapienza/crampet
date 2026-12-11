@@ -16,7 +16,7 @@ impl Space {
     pub const XL: Pixels = px(24.);
     pub const XXL: Pixels = px(32.);
 
-    /// Every step with Swift's name, smallest first.
+    /// Every step with its name, smallest first.
     pub const ALL: [(&str, Pixels); 7] = [
         ("xxs", Self::XXS),
         ("xs", Self::XS),

@@ -1,4 +1,4 @@
-//! `AuthorFeedItems.swift` and `AuthorScreens.swift`: the session's feed as rows the agent feed
+//! The session's feed as rows the agent feed
 //! draws. Each row is made from the session when it moves and kept by the window; the feed's list
 //! draws it from there, so a card's fields and buttons read the window as it is.
 

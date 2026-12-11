@@ -1,5 +1,5 @@
-//! The design system's pages, in the Swift `Gallery`'s order, then the components it previews on
-//! their own (layout, the device mirror, YAML) and the agent feed's gallery.
+//! The design system's pages: the tokens and components, then layout, the device mirror, YAML and
+//! the agent feed's gallery.
 
 use gpui::prelude::*;
 use gpui::{
@@ -115,7 +115,7 @@ fn column() -> Div {
     div().flex().flex_col().gap(Space::XL)
 }
 
-/// A sample's name, small and mono, as the Swift gallery labels a row.
+/// A sample's name, small and mono.
 fn caption(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .code_style(TextStyle::Caption)
@@ -126,7 +126,7 @@ fn caption(text: impl Into<SharedString>, cx: &App) -> Div {
 const SWATCH_WIDTH: gpui::Pixels = px(132.);
 const SWATCH_HEIGHT: gpui::Pixels = px(44.);
 
-/// Every token, the two Swift's gallery leaves out (the primary button's) included.
+/// Every colour token.
 fn color(_: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme();
     row()
@@ -291,8 +291,8 @@ fn scales(_: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// Each kind at rest, hovered, pressed and disabled, at each size; then the Swift gallery's
-/// buttons with an icon and a key hint.
+/// Each kind at rest, hovered, pressed and disabled, at each size; then buttons with an icon and
+/// a key hint.
 fn buttons(_: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme();
     let title = |kind: ButtonKind| match kind {
@@ -381,8 +381,7 @@ fn section_owned(title: &str) -> Div {
         .child(SectionLabel::new(title.to_owned()))
 }
 
-/// The text input (#310), live: Swift's previews show its fields only at rest, which the page
-/// before shows.
+/// The text input (#310), live; the page before shows its fields at rest.
 fn text_input(window: &mut Window, cx: &mut App) -> AnyElement {
     let single = window.use_keyed_state("gallery-single-line", cx, |_, cx| {
         TextInput::new(cx).placeholder("Search flows")
@@ -551,7 +550,7 @@ fn status(_: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// The system controls `SwiftUI` gave the screens, drawn with the tokens.
+/// The controls GPUI doesn't have, drawn with the tokens.
 fn controls(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme();
     let labelled = |control: Div, label: &'static str| {
@@ -777,7 +776,7 @@ fn layout(_: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// DeviceMirror.swift's preview frame: a pale screen with a teal card.
+/// The device mirror's sample frame: a pale screen with a teal card.
 const SAMPLE_FRAME: &[u8] = include_bytes!("../assets/sample-frame.jpg");
 const MIRROR_WIDTH: gpui::Pixels = px(130.);
 
@@ -872,7 +871,7 @@ fn yaml(_: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// `AgentFeedGallery` at its Swift previews' size, 760 by 900.
+/// `AgentFeedGallery` at 760 by 900.
 fn agent_feed(window: &mut Window, cx: &mut App) -> AnyElement {
     let gallery = window.use_keyed_state("gallery-agent-feed", cx, AgentFeedGallery::new);
     let theme = cx.theme();

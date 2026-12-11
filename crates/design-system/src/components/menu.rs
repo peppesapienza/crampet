@@ -1,4 +1,4 @@
-//! Menus: a pop-up `Picker`'s pill ([`MenuPill`]), `.contextMenu` ([`ContextMenu`]), and the list
+//! Menus: a pop-up picker's pill ([`MenuPill`]), a context menu ([`ContextMenu`]), and the list
 //! of choices both open ([`menu_popup`]).
 
 use std::rc::Rc;
@@ -19,7 +19,7 @@ pub struct MenuItem {
     pub title: SharedString,
     /// A check mark before it, as a picker marks its value.
     pub checked: bool,
-    /// Before the title, as a `Button(_, systemImage:)` in a menu.
+    /// Before the title.
     pub icon: Option<Icon>,
     pub on_click: Handler,
     /// A divider above it.
@@ -153,7 +153,7 @@ fn menu_list(items: Vec<MenuItem>, theme: Theme, close: Option<Handler>) -> impl
         )
 }
 
-/// The prototype's picker: its label in subtle type, then the choice and a chevron, in a pill
+/// A picker: its label in subtle type, then the choice and a chevron, in a pill
 /// that opens its menu. The caller keeps whether it's open.
 #[derive(IntoElement)]
 pub struct MenuPill {
@@ -193,7 +193,7 @@ impl MenuPill {
         }
     }
 
-    /// A tooltip, as `.help`; none while the menu is open, which it would cover.
+    /// A tooltip; none while the menu is open, which it would cover.
     #[must_use]
     pub fn help(mut self, help: impl Into<SharedString>) -> Self {
         self.help = Some(help.into());
@@ -257,7 +257,7 @@ impl RenderOnce for MenuPill {
     }
 }
 
-/// `.contextMenu`: a secondary click on the content opens `items` where it was clicked; a choice
+/// A context menu: a secondary click on the content opens `items` where it was clicked; a choice
 /// or a click elsewhere closes them. The open menu is element state, so the caller keeps nothing.
 #[derive(IntoElement)]
 pub struct ContextMenu {

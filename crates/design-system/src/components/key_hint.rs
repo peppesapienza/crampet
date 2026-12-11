@@ -1,4 +1,4 @@
-//! `KeyHint.swift`: a keyboard shortcut as a key cap, `KeyHint::shortcut(shortcut)` from the same
+//! A keyboard shortcut as a key cap, `KeyHint::shortcut(shortcut)` from the same
 //! [`Shortcut`] a command uses, so the hint can't drift from the menu, and reads as the OS writes
 //! it.
 
@@ -8,7 +8,7 @@ use gpui::{App, Hsla, SharedString, Window, div};
 use crate::tokens::{Radius, Space, TextStyle, TypeStyled};
 use crate::{ActiveTheme, PlatformText};
 
-/// A key, as `SwiftUI`'s `KeyEquivalent`s the app uses.
+/// A key the app's shortcuts use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Key {
     Return,
@@ -28,8 +28,8 @@ pub enum Key {
     Character(char),
 }
 
-/// A shortcut: a key and its modifiers, as `SwiftUI`'s `KeyboardShortcut`.
-// One flag per modifier key, as `SwiftUI`'s `EventModifiers` has.
+/// A shortcut: a key and its modifiers.
+// One flag per modifier key.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Modifiers {
@@ -61,7 +61,7 @@ impl Shortcut {
         )
     }
 
-    /// `SwiftUI`'s `.cancelAction`: Escape.
+    /// The shortcut that cancels: Escape.
     pub fn cancel_action() -> Self {
         Self::new(Key::Escape, Modifiers::default())
     }

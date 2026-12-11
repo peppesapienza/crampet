@@ -1,4 +1,4 @@
-//! `DeviceMirror.swift`: the device live (D62), the newest frame in a [`DeviceFrame`] under a LIVE
+//! The device live (D62), the newest frame in a [`DeviceFrame`] under a LIVE
 //! badge, or a still stand-in for the screen while there is none. View-only: the model that
 //! streams the frames is Workspace's; this takes plain values.
 
@@ -187,7 +187,7 @@ fn placeholder(
         .bg(theme.raised())
         .border(Stroke::HAIRLINE)
         .border_color(theme.hairline())
-        // GPUI has no spinner; the running dot's pulse stands in for SwiftUI's small ProgressView.
+        // GPUI has no spinner; the running dot's pulse stands in for one.
         .when(*status == DeviceMirrorStatus::Waiting, |placeholder| {
             placeholder.child(StatusDot::new("waiting", StatusTone::Running))
         })

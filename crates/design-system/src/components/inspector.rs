@@ -1,4 +1,4 @@
-//! `InspectorSection.swift`: a titled group in the window's inspector, as the prototype draws it:
+//! A titled group in the window's inspector:
 //! an uppercase caption over its rows, flat on the sidebar rather than in a grouped form's box.
 
 use gpui::Div;
@@ -71,8 +71,7 @@ impl RenderOnce for InspectorSection {
     }
 }
 
-/// An inspector row, Swift's `.inspector` labeled-content style: the name subtle on the leading
-/// edge, the value on the trailing one.
+/// An inspector row: the name subtle on the leading edge, the value on the trailing one.
 #[derive(IntoElement)]
 pub struct InspectorRow {
     label: SharedString,

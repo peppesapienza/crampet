@@ -1,6 +1,6 @@
 [package]
 name = "crampet-design-system"
-description = "Crampet's design system on GPUI: tokens, styles and domain-free components (packages/ui's DesignSystem)"
+description = "Crampet's design system on GPUI: tokens, styles and domain-free components"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

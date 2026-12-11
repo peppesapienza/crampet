@@ -1,4 +1,4 @@
-//! `.sheet`: the content in a raised panel over a scrim, centred on the window.
+//! A sheet: the content in a raised panel over a scrim, centred on the window.
 
 use gpui::prelude::*;
 use gpui::{AnyElement, ElementId, Hsla, deferred, div};

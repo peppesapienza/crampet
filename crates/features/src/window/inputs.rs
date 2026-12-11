@@ -1,5 +1,5 @@
-//! The window's text inputs, where Swift bound a `TextField` to a model's string: each is an
-//! entity the window keeps, made the first time its view shows. Typing writes the model's string;
+//! The window's text inputs, each bound to a model's string: an entity the window keeps, made the
+//! first time its view shows. Typing writes the model's string;
 //! a string the model changes (a variable added, a model saved) is written back to the input.
 
 use std::collections::HashMap;
@@ -35,11 +35,11 @@ pub(crate) enum Field {
 #[derive(Default)]
 pub(crate) struct Inputs {
     entities: HashMap<Field, (Entity<TextInput>, Subscription)>,
-    /// What each pinned-model input holds while the user types, as Swift's `@State pinnedID`.
+    /// What each pinned-model input holds while the user types.
     pub(crate) pinned: HashMap<AgentRole, String>,
     /// The saved model each `pinned` was last reset from.
     pub(crate) pinned_from: HashMap<AgentRole, Option<String>>,
-    /// The YAML's check after a typing pause, restarted by each edit as `.task(id: editor.text)`.
+    /// The YAML's check after a typing pause, restarted by each edit.
     check: Option<Task<()>>,
 }
 
@@ -183,9 +183,9 @@ impl ProjectWindow {
             let mut input = TextInput::new(cx).placeholder(SharedString::from(field.placeholder()));
             input = match field {
                 Field::SecretValue | Field::ApiKey => input.secure(),
-                // `TextEditor` in a panel surface: the editor draws no chrome of its own.
-                // `TextField(axis: .vertical)`: it grows with what's typed.
+                // It grows with what's typed.
                 Field::PlanStep(_) => input.multi_line(1..=8),
+                // In a panel surface: the editor draws no chrome of its own.
                 Field::FlowYaml => input
                     .multi_line(1..=usize::MAX)
                     .chrome(TextInputChrome::Plain)
@@ -216,7 +216,7 @@ impl ProjectWindow {
         input
     }
 
-    /// Return in an input, as Swift's `.onSubmit`.
+    /// Return in an input.
     fn submit(&mut self, field: Field, cx: &mut Context<Self>) {
         match field {
             Field::PinnedModel(role) => {
@@ -259,7 +259,7 @@ impl ProjectWindow {
         }
     }
 
-    /// `.task(id: editor.text) { await editor.checkAfterEditing() }`: each edit restarts it.
+    /// Checks the text after a typing pause; each edit restarts it.
     fn check_after_editing(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self
             .model

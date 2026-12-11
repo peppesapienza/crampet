@@ -1,4 +1,4 @@
-//! Dates as Foundation writes them in `en_US`, read in the system's time zone (`TimeZone.current`).
+//! Dates as Foundation writes them in `en_US`, read in the system's time zone.
 //! Each function has an `_in` twin that takes the zone, for tests and previews.
 
 use std::time::SystemTime;
@@ -10,7 +10,7 @@ pub use jiff::tz::TimeZone;
 /// Foundation puts a narrow no-break space before `AM`/`PM` since macOS 13.
 const MERIDIEM_SPACE: char = '\u{202F}';
 
-/// `now`, `4m`, `2h`, `3d`, then `Dec 12`: a sidebar row's age, as the prototype writes it.
+/// `now`, `4m`, `2h`, `3d`, then `Dec 12`: a sidebar row's age.
 pub fn age(date: SystemTime, now: SystemTime) -> String {
     age_in(date, now, &TimeZone::system())
 }

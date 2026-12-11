@@ -1,5 +1,5 @@
-//! `SectionLabel.swift`: the uppercase caption over a group of rows, in the sidebar and the
-//! inspector alike, as the prototype's `ititle`.
+//! The uppercase caption over a group of rows, in the sidebar and the
+//! inspector alike.
 
 use gpui::prelude::*;
 use gpui::{App, FontWeight, SharedString, Window, div};

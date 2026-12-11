@@ -1,4 +1,4 @@
-//! `RecordedSessionView.swift`: a recorded session's run, replayed from its event log. Debug ▸
+//! A recorded session's run, replayed from its event log. Debug ▸
 //! Open Session Log… (#39), kept for a log Engine doesn't list; listed sessions open in the
 //! project window.
 
@@ -34,8 +34,7 @@ impl std::fmt::Debug for RecordedSessionView {
 }
 
 impl RecordedSessionView {
-    /// `location` is a session folder, or the `events.ndjson` in one. The replay starts here, as
-    /// the view's `.task { await model.replay() }`.
+    /// `location` is a session folder, or the `events.ndjson` in one. The replay starts here.
     pub fn new(location: &Path, cx: &mut Context<Self>) -> Self {
         let mut model = RecordedSessionModel::new(location);
         let replay = model

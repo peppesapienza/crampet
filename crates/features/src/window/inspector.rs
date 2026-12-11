@@ -1,4 +1,4 @@
-//! `WindowInspector.swift`: the window's context column, chosen by the route. A session's device
+//! The window's context column, chosen by the route. A session's device
 //! and chosen evidence file, the runs' summary, on Flows the selector debt, the agents' roles or
 //! sign-in, then the checkout.
 

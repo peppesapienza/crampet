@@ -1,4 +1,4 @@
-//! `SnapshotWireframe.swift`: a device's screen drawn as the frames of its elements, from a
+//! A device's screen drawn as the frames of its elements, from a
 //! snapshot rather than a picture: what a step saw, with the element it matched filled and the
 //! ones nearest to a miss dashed. It takes plain rects, so it knows nothing of snapshots.
 //!
@@ -25,7 +25,7 @@ pub enum Emphasis {
     Nearest,
 }
 
-/// A rect in points, origin top-left, as Swift's `CGRect`.
+/// A rect in points, origin top-left.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Rect {
     pub x: f32,
@@ -165,8 +165,8 @@ pub fn label_is_covered(index: usize, rects: &[Rect], line: Rect) -> bool {
     })
 }
 
-/// Swift sizes the canvas to the screen's aspect ratio inside its container; the caller gives the
-/// width here, as for a [`DeviceFrame`](crate::DeviceFrame).
+/// The canvas keeps the screen's aspect ratio at the width the caller gives, as a
+/// [`DeviceFrame`](crate::DeviceFrame) does.
 #[derive(Debug, Clone, IntoElement)]
 pub struct SnapshotWireframe {
     screen: Size<f32>,
@@ -268,7 +268,7 @@ fn paint_box(
     } else {
         clear
     };
-    // GPUI dashes with its own pattern, not Swift's 3-on-2-off.
+    // The dash pattern is GPUI's own.
     let (fill, stroke, width, style) = match wireframe_box.emphasis {
         Emphasis::Plain => (clear, theme.hairline_strong(), px(1.), BorderStyle::Solid),
         Emphasis::Matched => (

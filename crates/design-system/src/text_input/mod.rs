@@ -14,14 +14,14 @@
 // either express or implied. See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! A text input (#310): Swift's `TextField`, which GPUI doesn't have (D76). One or more lines,
+//! A text input (#310), which GPUI doesn't have (D76). One or more lines,
 //! typing and the IME through [`EntityInputHandler`], the keys [`bind_keys`] binds, the clipboard,
 //! a placeholder and focus. Its editing logic is [`TextBuffer`], tested without a window.
 //!
-//! It draws in the `TextField` style (`CrampetTextFieldStyle.swift`), or plain inside chrome of
-//! its caller's, as the feed's composer is (`.textFieldStyle(.plain)`). It can be a secret
-//! (`SecureField`, #314), or colour its text with runs its caller computes on each edit (the flow
-//! editor's `TextEditor` over `YAMLSyntax`).
+//! It draws in the text field style ([`crate::styles::text_field`]), or plain inside chrome of
+//! its caller's, as the feed's composer is. It can be a secret (#314), or colour its text with
+//! runs its caller computes on each edit (the flow editor, over
+//! [`yaml_syntax`](crate::code::yaml_syntax)).
 
 mod buffer;
 mod layout;
@@ -129,14 +129,14 @@ pub fn bind_keys(cx: &mut App) {
 pub enum TextInputEvent {
     /// The text changed: typed, deleted, pasted or composed.
     Changed,
-    /// Return, as Swift's `.onSubmit`.
+    /// Return.
     Submitted,
 }
 
 /// How the input draws around its text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextInputChrome {
-    /// `CrampetTextFieldStyle`: canvas, a hairline, the focus ring.
+    /// A field's own chrome: canvas, a hairline, the focus ring.
     #[default]
     Field,
     /// The text alone, for a caller that draws the chrome (the feed's composer).
@@ -159,7 +159,7 @@ pub struct TextInput {
     /// How many lines it shows, growing with its text; past the last it scrolls.
     lines: RangeInclusive<usize>,
     style: TextStyle,
-    /// In the code typeface, as Swift's `.font(.code)` on the flow editor.
+    /// In the code typeface, for the flow editor.
     code: bool,
     chrome: TextInputChrome,
     enabled: bool,
@@ -221,9 +221,8 @@ impl TextInput {
         self
     }
 
-    /// Several lines, wrapping: it shows `lines.start()` at least and `lines.end()` at most, as
-    /// Swift's `.lineLimit(1...6)` on a vertical field. Return still submits; Shift-Return and
-    /// Option-Return break the line.
+    /// Several lines, wrapping: it shows `lines.start()` at least and `lines.end()` at most.
+    /// Return still submits; Shift-Return and Option-Return break the line.
     #[must_use]
     pub fn multi_line(mut self, lines: RangeInclusive<usize>) -> Self {
         let text = self.buffer.text().to_owned();
@@ -234,7 +233,7 @@ impl TextInput {
         self
     }
 
-    /// A secret, as `SecureField`: one line of bullets, no copy or cut, and the value kept out of
+    /// A secret: one line of bullets, no copy or cut, and the value kept out of
     /// `Debug` and the accessibility tree (boundary 7). Typing, the IME and paste work as usual.
     #[must_use]
     pub fn secure(mut self) -> Self {
@@ -833,7 +832,7 @@ struct Prepaint {
     caret: Option<PaintQuad>,
 }
 
-/// The macOS prompt colour in a focused field, measured from Swift's previews in a key window:
+/// The prompt colour of a focused macOS text field, measured from the system's in a key window:
 /// a neutral grey between `inkSubtle` and `inkMuted`, not a Crampet token.
 pub fn placeholder_color(theme: Theme) -> Hsla {
     match theme.appearance {

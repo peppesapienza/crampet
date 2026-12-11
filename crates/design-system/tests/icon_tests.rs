@@ -1,9 +1,8 @@
-//! Every SF Symbol the Swift app names has its Lucide icon (D80).
+//! Every SF Symbol the screens were designed with has its Lucide icon (D80).
 
 use crampet_design_system::Icon;
 
-/// What `packages/ui` named, at `systemImage:` and `systemName:` or in a `switch`, recorded at
-/// the cutover (M8): the Swift tree is frozen, so the list is complete.
+/// The symbols the mapping has to cover.
 const SF_SYMBOLS: &[&str] = &[
     "arrow.clockwise",
     "arrow.up",

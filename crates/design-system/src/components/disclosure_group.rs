@@ -1,4 +1,4 @@
-//! `DisclosureGroup`: a label with a chevron before it, closed until it's clicked.
+//! [`DisclosureGroup`]: a label with a chevron before it, closed until it's clicked.
 
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ElementId, SharedString, Window, div, px};

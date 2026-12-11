@@ -1,8 +1,8 @@
-//! `FlowsView.swift`, `FlowTable.swift` and `FlowDetailView.swift`: the checkout's flows (screen
+//! The checkout's flows (screen
 //! 4). A table to browse, and a flow's steps and YAML to read and edit.
 //!
 //! The YAML is shown highlighted and read-only until #310's text input lands; Revert and Save act
-//! on the editor's text as Swift's do.
+//! on the editor's text.
 
 use std::time::SystemTime;
 
@@ -105,10 +105,7 @@ impl ProjectWindow {
         }
     }
 
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one screen's layout, as its SwiftUI body"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
     fn flow_table(&mut self, window: &Window, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
         let search = self.input(crate::window::inputs::Field::FlowSearch, cx);
         let Some(model) = &self.model.flows else {

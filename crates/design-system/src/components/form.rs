@@ -1,5 +1,5 @@
-//! `Form` in `.formStyle(.grouped)`: sections of rows on rounded fills, a hairline between rows,
-//! the way the system's Settings draw them.
+//! A grouped form: sections of rows on rounded fills, a hairline between rows, the way the
+//! system's Settings draw them.
 
 use gpui::prelude::*;
 use gpui::{AnyElement, App, SharedString, Window, div, px};

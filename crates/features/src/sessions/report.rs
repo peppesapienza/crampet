@@ -1,4 +1,4 @@
-//! `RunReportView.swift`: a run session's page, as the prototype's run. What ran and where, the
+//! A run session's page. What ran and where, the
 //! session's phases, its flows, the chosen flow's steps and the log. The chosen flow is the
 //! running one until another is clicked. With its evidence, an Evidence tab beside the run lists
 //! the files it wrote.
@@ -493,10 +493,7 @@ fn steps_panel(flow: &ProgressFlow, state: &RunViewState, theme: Theme) -> Panel
 }
 
 /// A step as it ran: its path, intent, action and selector, and its result.
-#[allow(
-    clippy::too_many_lines,
-    reason = "one screen's layout, as its SwiftUI body"
-)]
+#[allow(clippy::too_many_lines, reason = "one screen's layout")]
 fn step_line(
     index: usize,
     step: &ProgressStep,

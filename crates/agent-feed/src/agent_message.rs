@@ -1,4 +1,4 @@
-//! `AgentMessage.swift`: who speaks, as a badge, and one agent turn.
+//! Who speaks, as a badge, and one agent turn.
 
 use gpui::prelude::*;
 use gpui::{AnyElement, App, FontWeight, SharedString, Window, div, px};

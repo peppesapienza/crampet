@@ -1,7 +1,7 @@
 //! Where the models' jobs run: tokio, held as a GPUI global (docs/spikes/11-tokio-gpui-bridge.md).
 //! A view drives an intent's [`Step`] with [`drive`]: each job runs on tokio, and its answer is
 //! applied to the view on GPUI's thread, which then draws again. Dropping the returned task stops
-//! the jobs, as leaving a `SwiftUI` `.task` cancels it.
+//! the jobs.
 //!
 //! `gpui_tokio`'s pattern (spawn, abort on drop), not the crate: it would pull Zed's `util`.
 

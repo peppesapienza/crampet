@@ -1,3 +1,3 @@
-//! Code views' support (packages/ui's `Code`).
+//! Code views' support.
 
 pub mod yaml_syntax;

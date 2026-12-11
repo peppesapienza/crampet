@@ -26,10 +26,7 @@ use crampet_design_system::dates::date_time;
 const SESSION_LIMIT: usize = 12;
 
 impl ProjectWindow {
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one screen's layout, as its SwiftUI body"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one screen's layout")]
     pub(super) fn sidebar(&mut self, now: SystemTime, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme();
         let route = self.model.route();
@@ -142,7 +139,7 @@ impl ProjectWindow {
             )
     }
 
-    /// A place's count, as the prototype shows it: the flows, the environments; none while unknown
+    /// A place's count: the flows, the environments; none while unknown
     /// or zero.
     fn count(&self, place: Route) -> Option<usize> {
         let count = match place {

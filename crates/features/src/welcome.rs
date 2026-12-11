@@ -51,7 +51,7 @@ impl<T: ProjectOpening + ProjectInitializing + RecentProjectListing + Doctoring 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Opened(pub CheckoutReference);
 
-/// `WelcomeView.swift`.
+/// The Welcome window: open a project, or one opened before.
 pub struct WelcomeView {
     pub opening: OpenProjectModel,
     pub recents: RecentProjectsModel,
@@ -79,8 +79,7 @@ impl std::fmt::Debug for WelcomeView {
 impl EventEmitter<Opened> for WelcomeView {}
 
 impl WelcomeView {
-    /// Reads the recent projects and runs the doctor unless it has a report, as the window's two
-    /// `.task`s do when it appears.
+    /// Reads the recent projects and runs the doctor unless it has a report.
     pub fn new(projects: Arc<impl WelcomeServices>, cx: &mut Context<Self>) -> Self {
         Self::make(projects, false, cx)
     }
@@ -114,7 +113,7 @@ impl WelcomeView {
         view
     }
 
-    /// `.task { await doctor.checkIfNeeded() }`, each time the window appears.
+    /// Runs the doctor unless it has a report; called each time the window appears.
     pub fn check_doctor_if_needed(&mut self, cx: &mut Context<Self>) {
         let step = self.doctor.begin_check_if_needed().lens(Self::doctor_lens);
         self.doctor_task = self.run(step, cx);

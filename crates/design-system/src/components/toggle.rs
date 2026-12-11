@@ -1,5 +1,4 @@
-//! A checkbox's box and a radio button, as `.toggleStyle(.checkbox)` and a radio group's
-//! `Picker` draw them. The caller lays out the label and takes the click.
+//! A checkbox's box and a radio button. The caller lays out the label and takes the click.
 
 use gpui::prelude::*;
 use gpui::{Div, FontWeight, div, px};

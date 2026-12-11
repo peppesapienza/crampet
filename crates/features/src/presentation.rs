@@ -1,9 +1,8 @@
-//! How the domain reads on screen: the Swift `+Presentation` extensions (`SessionSummary`,
-//! `RunViewState`, `RunResult`, `FlowRow`, `Evidence`, `Route`) and the Foundation formats they
-//! use. Pure, so each is tested without a window.
+//! How the domain reads on screen: the words, tones and formats for sessions, runs, results,
+//! flows, evidence and routes. Pure, so each is tested without a window.
 //!
-//! Dates are written in UTC, as `en_US` writes them: Foundation formats in the user's locale and
-//! time zone, which needs a dependency the rebuild hasn't taken (listed in #311's report).
+//! Dates are written in UTC, as `en_US` writes them: the user's locale and time zone need a
+//! dependency the app hasn't taken (listed in #311's report).
 
 use std::time::Duration;
 
@@ -45,8 +44,7 @@ pub fn brief_ms(milliseconds: i64) -> String {
 }
 
 /// `59s`, `1h 5s`, `1d 1h`: how long a session has run, in whole seconds and its first two
-/// units that aren't zero, so a run left behind reads `1d 1h` rather than `1,461m`
-/// (`ElapsedTime.swift`).
+/// units that aren't zero, so a run left behind reads `1d 1h` rather than `1,461m`.
 pub fn elapsed(duration: Duration) -> String {
     let seconds = round_half_even(duration.as_millis(), 1000);
     let units: [(u128, &str); 4] = [(86_400, "d"), (3600, "h"), (60, "m"), (1, "s")];
@@ -130,7 +128,7 @@ pub fn byte_count(bytes: u64) -> String {
 
 // Sessions
 
-/// What ran, as the prototype names a session: the flow, or how many; the start time before any
+/// What ran: the flow, or how many; the start time before any
 /// has finished.
 pub fn session_title(summary: &SessionSummary) -> String {
     match summary.flows.as_slice() {
@@ -441,7 +439,7 @@ pub fn evidence_kind_title(kind: EvidenceItemKind) -> &'static str {
     }
 }
 
-/// The kind's glyph, standing in for its SF Symbol.
+/// The kind's icon.
 pub fn evidence_kind_icon(kind: EvidenceItemKind) -> Icon {
     match kind {
         EvidenceItemKind::Snapshot => Icon::ListTree,
@@ -494,7 +492,7 @@ pub fn route_title(route: Route) -> &'static str {
     }
 }
 
-/// The route's glyph, standing in for its SF Symbol.
+/// The route's icon.
 pub fn route_icon(route: Route) -> Icon {
     match route {
         Route::Overview => Icon::LayoutGrid,

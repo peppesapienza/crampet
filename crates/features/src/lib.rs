@@ -1,7 +1,6 @@
-//! `crampet-features`: the app's screens on GPUI, ported from `packages/ui/Sources/Features`
-//! (docs/13-rust-rebuild.md §6). Each view holds the `crampet-workspace` models it shows, where
-//! Swift's held `@Observable` ones, and runs their intents with [`runtime::drive`]; the tasks a
-//! `SwiftUI` `.task` owned are fields that stop when dropped.
+//! `crampet-features`: the app's screens on GPUI (docs/13-rust-rebuild.md §6). Each view holds the
+//! `crampet-workspace` models it shows and runs their intents with [`runtime::drive`]; a view's
+//! tasks are fields that stop when dropped.
 //!
 //! `crampet-app` makes the windows, the menus and the storage that outlive them; this crate is
 //! what's inside a window.

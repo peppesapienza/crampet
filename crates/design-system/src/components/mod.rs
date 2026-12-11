@@ -1,4 +1,4 @@
-//! The components (packages/ui's `Components`): plain values in, no domain types (ADR-0014).
+//! The components: plain values in, no domain types (ADR-0014).
 
 pub mod chips;
 pub mod content_unavailable;

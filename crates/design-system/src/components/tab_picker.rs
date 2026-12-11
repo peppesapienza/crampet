@@ -1,4 +1,4 @@
-//! `TabPicker.swift`: tabs as a flat segmented control, the selected tab raised with a strong
+//! Tabs as a flat segmented control, the selected tab raised with a strong
 //! hairline, on a surface group. The system's segmented picker draws in glass, which reads as a
 //! second design (D56).
 

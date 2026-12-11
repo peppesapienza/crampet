@@ -33,12 +33,12 @@ impl From<gpui::WindowAppearance> for Appearance {
 }
 
 /// The tint behind text of a token's colour (badges, a failed step's row), so status reads without
-/// a second, hand-picked colour per token: Swift's `Color.wash`.
+/// a second, hand-picked colour per token.
 pub const WASH_OPACITY: f32 = 0.12;
 
 macro_rules! tokens {
     ($($(#[$doc:meta])* $variant:ident $method:ident $swift:literal light $light:literal dark $dark:literal;)*) => {
-        /// A colour token, named as Swift names it (`hairlineStrong`) by [`ColorToken::name`].
+        /// A colour token. [`ColorToken::name`] gives its camel-case name (`hairlineStrong`).
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum ColorToken {
             $($(#[$doc])* $variant,)*

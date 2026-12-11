@@ -1,6 +1,6 @@
-//! `Feed.swift`: an agent session as a feed, one readable column of messages, traces and the card
+//! An agent session as a feed, one readable column of messages, traces and the card
 //! that waits, over a docked composer. It's read from its end, so it opens there and stays there
-//! as it grows: GPUI's `list` following its tail, as Swift's bottom scroll anchors.
+//! as it grows: GPUI's `list` following its tail.
 
 use std::rc::Rc;
 
@@ -52,7 +52,7 @@ impl Feed {
         }
     }
 
-    /// Docks `composer` under the column, as Swift's bottom safe-area inset.
+    /// Docks `composer` under the column.
     #[must_use]
     pub fn composer(mut self, composer: impl Into<AnyView>) -> Self {
         self.composer = Some(composer.into());
@@ -112,7 +112,7 @@ impl Render for Feed {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let items = self.items.clone();
         let last = items.len().saturating_sub(1);
-        // Swift's column: `Space.lg` above and below, `Space.md` between rows.
+        // The column: `Space::LG` above and below, `Space::MD` between rows.
         let rows = list(self.list.clone(), move |ix, window, cx| {
             div()
                 .w_full()

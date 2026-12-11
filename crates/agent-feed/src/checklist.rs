@@ -1,4 +1,4 @@
-//! `Checklist.swift`: the session's plan as a strip pinned above its feed (shadcn's Plan and
+//! The session's plan as a strip pinned above its feed (shadcn's Plan and
 //! Queue): how far it got, and each step ticked off.
 
 use gpui::prelude::*;
@@ -64,7 +64,7 @@ pub fn progress(sections: &[Vec<ChecklistItem>]) -> (usize, usize) {
 }
 
 const PROGRESS_WIDTH: Pixels = px(80.);
-/// macOS's small linear `ProgressView`.
+/// A small linear progress bar, the size of macOS's.
 const PROGRESS_HEIGHT: Pixels = px(4.);
 /// The plan's strip. Sections, such as the plan's steps and the stages after them, are split by a
 /// hairline. Before there are steps, it says where the plan is instead.

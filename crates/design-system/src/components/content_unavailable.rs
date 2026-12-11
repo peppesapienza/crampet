@@ -1,4 +1,4 @@
-//! `ContentUnavailableView`: an icon, a title, what's wrong, and what to do, centred.
+//! A screen with nothing to show: an icon, a title, what's wrong, and what to do, centred.
 
 use gpui::prelude::*;
 use gpui::{AnyElement, App, FontWeight, SharedString, Window, div, px};
