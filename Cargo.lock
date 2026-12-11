@@ -1155,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-agent-feed"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "crampet-design-system",
  "gpui",
@@ -1164,7 +1164,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-agent-tools"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-agents"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-authoring",
@@ -1205,7 +1205,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-app"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-agents",
@@ -1234,14 +1234,14 @@ dependencies = [
 
 [[package]]
 name = "crampet-architecture"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "crampet-authoring"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-device",
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-cli"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "clap",
  "crampet-device",
@@ -1269,7 +1269,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-design-system"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "gpui",
  "jiff 1.1.0",
@@ -1279,7 +1279,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-device"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-device-test-support",
@@ -1292,7 +1292,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-device-ios"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-agent-tools",
@@ -1318,7 +1318,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-device-test-support"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-device",
@@ -1328,7 +1328,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-driver-api"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "crampet-primitives",
  "serde",
@@ -1337,7 +1337,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-driver-client"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-engine"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-agent-tools",
@@ -1380,7 +1380,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-execution"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-device",
@@ -1398,7 +1398,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-features"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-agent-feed",
@@ -1417,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-flows"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "crampet-primitives",
  "crampet-yaml",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-gallery"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "crampet-agent-feed",
  "crampet-design-system",
@@ -1439,7 +1439,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-healing"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "crampet-flows",
  "crampet-primitives",
@@ -1448,7 +1448,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-http"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "crampet-primitives",
@@ -1458,7 +1458,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-parity"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "regex",
  "rusqlite",
@@ -1468,7 +1468,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-persistence"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-device",
@@ -1487,7 +1487,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-primitives"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1496,7 +1496,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-processes"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-primitives",
@@ -1507,7 +1507,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-projects"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-primitives",
@@ -1520,7 +1520,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-secrets"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-primitives",
@@ -1531,7 +1531,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-workspace"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "caseless",
@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "crampet-yaml"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "crampet-primitives",
  "saphyr-parser",

@@ -4,23 +4,20 @@ name: Package
 # then installed on a fresh runner, where the installed app opens (scripts/smoke-app.sh) and the
 # installed CLI answers. Nothing is signed or published: that's M13.
 #
-# Run by hand. GitHub only offers that once the workflow is on main, so it also runs on pull
-# requests that change the packaging.
+# Run by hand, or by adding the `package` label to a pull request (remove it and add it again for
+# another run): the xcode-27 runner is paid for, so a push doesn't start one.
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - ".github/workflows/package.yml"
-      - "packaging/**"
-      - "scripts/package.sh"
-      - "scripts/build-driver-products.sh"
+    types: [labeled]
 
 permissions:
   contents: read
 
-# A run takes a while, so a newer push waits for it instead of cancelling it.
+# A run takes a while, so a newer one waits for it. Another label's run, which skips its jobs, has a
+# group of its own: it would take the place of a queued one.
 concurrency:
-  group: package-${{ github.event.pull_request.number || github.ref }}
+  group: package-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: false
 
 env:
@@ -29,6 +26,7 @@ env:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'package'
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +73,7 @@ jobs:
   # the smoke script and the fixture it opens.
   install:
     needs: build
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     strategy:
       fail-fast: false
       matrix:

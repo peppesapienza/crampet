@@ -4,7 +4,7 @@
 //! `help` and matched by `parse`.
 
 /// `crampet --version`.
-pub const VERSION: &str = "0.0.1";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug)]
 pub struct Spec {
