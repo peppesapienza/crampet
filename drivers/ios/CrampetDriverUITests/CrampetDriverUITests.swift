@@ -1,6 +1,4 @@
-import CrampetDriver
-import CrampetHTTP
-import CrampetPrimitives
+import CrampetDriverCore
 import Synchronization
 import XCTest
 

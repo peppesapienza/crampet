@@ -22,8 +22,12 @@ impl Fixture {
             root: Temporary::folder("crampet-driver-build"),
         };
         for (path, contents) in [
-            ("packages/core/Package.swift", "// package"),
+            ("drivers/ios/CrampetDriverCore/Package.swift", "// package"),
             ("drivers/ios/CrampetDriver.xcodeproj/project.pbxproj", "{}"),
+            (
+                "drivers/ios/CrampetDriverHost/CrampetDriverHostApp.swift",
+                "// host",
+            ),
             (
                 "drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift",
                 "// driver",
@@ -34,13 +38,8 @@ impl Fixture {
                 "ui state",
             ),
             (
-                "packages/core/Sources/Driver/API/DriverCommand.swift",
+                "drivers/ios/CrampetDriverCore/Sources/CrampetDriverCore/API/DriverCommand.swift",
                 "// api",
-            ),
-            ("packages/core/Sources/HTTP/HTTPServer.swift", "// http"),
-            (
-                "packages/core/Sources/Primitives/CrampetError.swift",
-                "// primitives",
             ),
         ] {
             fixture.write(contents, path);
@@ -83,7 +82,7 @@ fn fake_xcodebuild(exit_code: i32) -> FakeProcessRunner {
     })
 }
 
-/// Everything the driver compiles or pins counts (#157); other modules don't.
+/// Everything the driver compiles or pins counts (#157); nothing else does.
 #[test]
 fn source_hash_tracks_driver_sources_only() {
     let fixture = Fixture::new();
@@ -97,26 +96,31 @@ fn source_hash_tracks_driver_sources_only() {
         "other",
         "drivers/ios/CrampetDriver.xcodeproj/xcuserdata/me.xcuserdatad/state",
     );
-    fixture.write("unrelated", "packages/core/Sources/Flows/Flow.swift");
+    for unrelated in [
+        "drivers/ios/CrampetDriverCore/Tests/CrampetDriverCoreTests/GeometryTests.swift",
+        "drivers/ios/CrampetDriverCore/.build/debug.yaml",
+    ] {
+        fixture.write("unrelated", unrelated);
+    }
     assert_eq!(
         build.source_hash().unwrap(),
         original,
-        "docs, user state and other modules don't count"
+        "docs, user state, the package's tests and its build folder don't count"
     );
 
-    fixture.write(
-        "// api v2",
-        "packages/core/Sources/Driver/API/DriverCommand.swift",
-    );
-    let changed = build.source_hash().unwrap();
-    assert_ne!(changed, original);
-
-    let mut previous = changed;
+    let mut previous = original;
     for (path, contents) in [
-        ("packages/core/Sources/HTTP/HTTPServer.swift", "// http v2"),
         (
-            "packages/core/Sources/Primitives/CrampetError.swift",
-            "// primitives v2",
+            "drivers/ios/CrampetDriverCore/Sources/CrampetDriverCore/API/DriverCommand.swift",
+            "// api v2",
+        ),
+        (
+            "drivers/ios/CrampetDriverCore/Package.swift",
+            "// package v2",
+        ),
+        (
+            "drivers/ios/CrampetDriverHost/CrampetDriverHostApp.swift",
+            "// host v2",
         ),
         (
             "drivers/ios/CrampetDriver.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",

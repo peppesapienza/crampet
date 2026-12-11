@@ -75,10 +75,7 @@ fn make_sources(folder: &Path) {
     ] {
         write(folder, path, "");
     }
-    for source in DriverBuild::SOURCE_FOLDERS
-        .iter()
-        .filter(|s| s.starts_with("packages/"))
-    {
+    for source in DriverBuild::SOURCE_FOLDERS {
         std::fs::create_dir_all(folder.join(source)).unwrap();
     }
 }
@@ -162,9 +159,9 @@ fn an_environment_variable_without_sources_fails() {
         layout.override_folder().display()
     )));
     let hint = error.hint.unwrap();
-    assert!(hint.contains(
-        "packages/core/Sources/Driver, packages/core/Sources/HTTP and packages/core/Sources/Primitives"
-    ));
+    assert!(
+        hint.contains("drivers/ios/CrampetDriverUITests and drivers/ios/CrampetDriverCore/Sources")
+    );
     assert!(hint.contains("unset it"));
 }
 
@@ -311,8 +308,9 @@ fn an_incomplete_candidate_is_skipped() {
     make_sources(&layout.checkout());
     make_binary(&layout.brew_binary());
     make_sources(&layout.brew_sources());
-    std::fs::remove_dir_all(layout.brew_sources().join("packages/core/Sources/Driver")).unwrap();
-    write(&layout.brew_sources(), "packages/core/Sources/Driver", "");
+    let package = "drivers/ios/CrampetDriverCore/Sources";
+    std::fs::remove_dir_all(layout.brew_sources().join(package)).unwrap();
+    write(&layout.brew_sources(), package, "");
     let found = layout.locate(Some(&layout.brew_binary()), &[]).unwrap();
     assert_eq!(found.origin, SourcesOrigin::Checkout);
     assert_eq!(found.root, layout.checkout());

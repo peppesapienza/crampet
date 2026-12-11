@@ -17,6 +17,9 @@
       location = "group:drivers/ios/CrampetDriver.xcodeproj">
    </FileRef>
    <FileRef
+      location = "group:drivers/ios/CrampetDriverCore">
+   </FileRef>
+   <FileRef
       location = "group:fixtures/sample-ios-app/SampleApp.xcodeproj">
    </FileRef>
 </Workspace>

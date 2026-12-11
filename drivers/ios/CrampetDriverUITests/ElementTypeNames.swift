@@ -1,14 +1,14 @@
-import CrampetDriver
+import CrampetDriverCore
 import XCTest
 
 /// Maps `XCUIElement.ElementType` to the wire's `ElementType` (`RawSnapshot.Node.elementType`,
-/// `ElementQuery.elementType`). The wire type is qualified as `CrampetDriver.ElementType` so it
+/// `ElementQuery.elementType`). The wire type is qualified as `CrampetDriverCore.ElementType` so it
 /// can't be confused with `XCUIElement.ElementType` inside this extension.
 extension XCUIElement.ElementType {
   /// Reverse of `wireType`, derived from it so there's one list. Raw values without a known case
   /// come back as the `type<rawValue>` fallback and are skipped.
-  private static let byWireType: [CrampetDriver.ElementType: XCUIElement.ElementType] = {
-    var types: [CrampetDriver.ElementType: XCUIElement.ElementType] = [:]
+  private static let byWireType: [CrampetDriverCore.ElementType: XCUIElement.ElementType] = {
+    var types: [CrampetDriverCore.ElementType: XCUIElement.ElementType] = [:]
     for raw in UInt(0)...255 {
       guard let type = XCUIElement.ElementType(rawValue: raw), !type.isUnmapped else { continue }
       types[type.wireType] = type
@@ -20,7 +20,7 @@ extension XCUIElement.ElementType {
   /// A switch rather than a table so the compiler warns ("switch must be exhaustive") when a new
   /// SDK adds a case. Only a warning: `@unknown default` downgrades it, and Swift 6.4's
   /// `-warnings-as-errors` doesn't escalate it (checked 2026-09-30), so watch the build log.
-  var wireType: CrampetDriver.ElementType {
+  var wireType: CrampetDriverCore.ElementType {
     switch self {
     case .any: .any
     case .other: .other
@@ -105,7 +105,7 @@ extension XCUIElement.ElementType {
     case .tab: .tab
     case .touchBar: .touchBar
     case .statusItem: .statusItem
-    @unknown default: CrampetDriver.ElementType(rawValue: "type\(rawValue)")
+    @unknown default: CrampetDriverCore.ElementType(rawValue: "type\(rawValue)")
     }
   }
 
@@ -113,7 +113,7 @@ extension XCUIElement.ElementType {
   var isUnmapped: Bool { wireType.rawValue == "type\(rawValue)" }
 
   /// Nil for values this driver doesn't know (e.g. another platform's class name).
-  init?(wireType: CrampetDriver.ElementType) {
+  init?(wireType: CrampetDriverCore.ElementType) {
     guard let type = Self.byWireType[wireType] else { return nil }
     self = type
   }

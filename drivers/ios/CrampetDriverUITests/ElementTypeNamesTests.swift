@@ -1,4 +1,4 @@
-import CrampetDriver
+import CrampetDriverCore
 import XCTest
 
 /// Checks the `XCUIElement.ElementType` ↔ wire `ElementType` mapping. Needs no app or driver env.
@@ -20,7 +20,7 @@ final class ElementTypeNamesTests: XCTestCase {
     XCTAssertEqual(Set(mapped.map(\.wireType)).count, mapped.count)
   }
 
-  /// `CrampetDriver.ElementType` declares 83 iOS constants; keep them in step with the switch.
+  /// `CrampetDriverCore.ElementType` declares 83 iOS constants; keep them in step with the switch.
   func testCoversTheIOSVocabulary() {
     XCTAssertEqual(mapped.count, 83)
     XCTAssertEqual(XCUIElement.ElementType.button.wireType, .button)

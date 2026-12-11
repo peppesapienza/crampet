@@ -1,5 +1,4 @@
-import CrampetDriver
-import CrampetPrimitives
+import CrampetDriverCore
 import XCTest
 
 /// Re-resolves the target by identity at action time and acts on the element itself

@@ -1,5 +1,4 @@
-import CrampetDriver
-import CrampetPrimitives
+import CrampetDriverCore
 import ObjectiveC
 import UIKit
 import XCTest

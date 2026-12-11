@@ -13,7 +13,7 @@
   "packages": [
     {
       "kind": "local",
-      "path": "../../packages/core",
+      "path": "CrampetDriverCore",
     },
   ],
   "files": [
@@ -80,10 +80,7 @@
       ],
       "package-product-members": [
         {
-          "product-name": "CrampetDriver",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "product-name": "CrampetHTTP",
+          "product-name": "CrampetDriverCore",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

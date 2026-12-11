@@ -26,7 +26,7 @@ use crate::toolchain::{Xcode, build_failure, xcodebuild};
 ///
 /// Only `Build/Products` is kept (an `.xctestrun` references its products relative to itself),
 /// moved into place atomically so a crashed or concurrent build never leaves a half-written
-/// entry. The layout and key are Swift's, so both share a cache.
+/// entry. The layout is Swift's, so both builds keep their drivers in one cache.
 #[derive(Debug, Clone)]
 pub struct DriverBuild {
     /// Repo-shaped root holding `SOURCE_FOLDERS`, `PROJECT` and `MANIFEST`.
@@ -48,16 +48,17 @@ pub struct DriverBuildProduct {
 
 impl DriverBuild {
     /// What the build reads below `source_root`: the folders its key hashes (the driver project
-    /// with its `Package.resolved`, and every module it compiles), the project inside them, and
-    /// the manifest declaring those modules. `DriverSources::locate` checks for the same.
+    /// with its `Package.resolved`, its targets and the package they compile), and that package's
+    /// manifest. `DriverSources::locate` checks for the same. The package's tests and `.build`
+    /// folder aren't among them.
     pub const SOURCE_FOLDERS: [&str; 4] = [
-        "drivers/ios",
-        "packages/core/Sources/Driver",
-        "packages/core/Sources/HTTP",
-        "packages/core/Sources/Primitives",
+        Self::PROJECT,
+        "drivers/ios/CrampetDriverHost",
+        "drivers/ios/CrampetDriverUITests",
+        "drivers/ios/CrampetDriverCore/Sources",
     ];
     pub const PROJECT: &str = "drivers/ios/CrampetDriver.xcodeproj";
-    pub const MANIFEST: &str = "packages/core/Package.swift";
+    pub const MANIFEST: &str = "drivers/ios/CrampetDriverCore/Package.swift";
 
     pub fn new(source_root: impl Into<PathBuf>) -> Self {
         Self::with_runner(source_root, ProcessRunner::default())
@@ -201,7 +202,7 @@ impl DriverBuild {
     }
 
     /// SHA-256 over the relative path and contents of every file the driver build reads from
-    /// this repo: `SOURCE_FOLDERS` and `Package.swift`. Ignores `xcuserdata`, `.DS_Store` and
+    /// this repo: `SOURCE_FOLDERS` and `MANIFEST`. Ignores `xcuserdata`, `.DS_Store` and
     /// Markdown.
     pub fn source_hash(&self) -> Result<String, CrampetError> {
         let mut paths = vec![Self::MANIFEST.to_owned()];

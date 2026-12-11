@@ -1,5 +1,5 @@
-//! `Tests/DeviceIOSTests/Support`: a process runner that replays canned output, a running process
-//! that exits on cue, and the Swift suite's captured fixtures.
+//! A process runner that replays canned output, a running process that exits on cue, and captured
+//! `simctl` output.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -315,51 +315,18 @@ pub(crate) fn argument_after(command: &ProcessCommand, flag: &str) -> String {
     command.arguments[index + 1].clone()
 }
 
-/// The Swift suites' captured simctl output, read from `Support/SimctlFixtures.swift` so both
-/// suites share one copy.
+/// `simctl` output captured on a Mac, the same as the Swift suites'.
 pub(crate) mod simctl_fixtures {
-    use std::sync::OnceLock;
-
     pub(crate) const BOOTED_IPHONE_17: &str = "434520FE-6536-47E8-BAEF-84D1A8A00F6D";
     pub(crate) const IPHONE_17_ON_IOS_26: &str = "D67F0145-631B-4118-AFA0-5300AF417F51";
 
     /// `simctl list -j devicetypes devices`.
     pub(crate) fn devices() -> &'static str {
-        static DEVICES: OnceLock<String> = OnceLock::new();
-        DEVICES.get_or_init(|| super::swift_raw_literal("SimctlFixtures.swift", "devices"))
+        include_str!("../tests/fixtures/simctl-devices.json")
     }
 
     /// `simctl list -j runtimes`.
     pub(crate) fn runtimes() -> &'static str {
-        static RUNTIMES: OnceLock<String> = OnceLock::new();
-        RUNTIMES.get_or_init(|| super::swift_raw_literal("SimctlFixtures.swift", "runtimes"))
+        include_str!("../tests/fixtures/simctl-runtimes.json")
     }
-}
-
-/// `packages/core/Tests/DeviceIOSTests/<file>`.
-pub(crate) fn swift_test_file(file: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../packages/core/Tests/DeviceIOSTests")
-        .join(file)
-}
-
-/// The value of `static let <name> = #""" … """#` in a Swift support file, with the indentation
-/// of its closing delimiter removed, as Swift does.
-pub(crate) fn swift_raw_literal(file: &str, name: &str) -> String {
-    let path = swift_test_file(&format!("Support/{file}"));
-    let source = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-    let opening = format!("static let {name} = #\"\"\"\n");
-    let start = source
-        .find(&opening)
-        .unwrap_or_else(|| panic!("no {name} in {file}"))
-        + opening.len();
-    let body = &source[start..];
-    let end = body.find("\"\"\"#").expect("a closing delimiter");
-    let (text, closing_line) = body[..end].rsplit_once('\n').expect("a multi-line literal");
-    let indent = closing_line.len();
-    text.lines()
-        .map(|line| line.get(indent..).unwrap_or(line.trim_start()))
-        .collect::<Vec<_>>()
-        .join("\n")
 }

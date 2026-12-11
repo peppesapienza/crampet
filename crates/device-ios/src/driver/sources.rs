@@ -66,9 +66,9 @@ impl DriverSources {
             // `~` too: a quoted or env-file value reaches us unexpanded.
             let root = standardized(&absolute(&expand_tilde(path)));
             if !has_driver_sources(&root) {
-                let needed: Vec<&str> = [DriverBuild::MANIFEST, DriverBuild::PROJECT]
+                let needed: Vec<&str> = [DriverBuild::MANIFEST]
                     .into_iter()
-                    .chain(DriverBuild::SOURCE_FOLDERS.into_iter().skip(1))
+                    .chain(DriverBuild::SOURCE_FOLDERS)
                     .collect();
                 return Err(CrampetError::new(
                     Code::ConfigInvalid,
