@@ -59,7 +59,8 @@ cargo build --release --locked --bin crampet-app --bin crampet
 # cargo-packager reads its configuration beside the staged files.
 packager() {
   sed "s/@VERSION@/$version/" "packaging/$os/packager.toml" >"$package/packager.toml"
-  cargo packager --config "$package/packager.toml" --formats "$1"
+  # --verbose: a failing tool's output, WiX's above all, shows only then.
+  cargo packager --config "$package/packager.toml" --formats "$1" --verbose
 }
 
 macos() {
@@ -114,7 +115,22 @@ linux() {
     mkdir "$stage/driver"
     cp packaging/linux/driver-README "$stage/driver/README"
   fi
+  appimage_launcher
   packager deb,appimage
+}
+
+# cargo-packager 0.11.8 downloads the AppImage's launcher with mode 0744, which appimagetool
+# refuses. It keeps one that's already there, so put it there with the right mode first.
+appimage_launcher() {
+  local tools launcher
+  tools=${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage
+  launcher=AppRun-$(uname -m)
+  mkdir -p "$tools"
+  if [ ! -f "$tools/$launcher" ]; then
+    curl -fsSL -o "$tools/$launcher" \
+      "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/$launcher"
+  fi
+  chmod 755 "$tools/$launcher"
 }
 
 windows() {

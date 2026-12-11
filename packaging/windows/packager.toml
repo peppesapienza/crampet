@@ -18,5 +18,20 @@ binaries = [{ path = "Crampet", main = true }]
 resources = [{ src = "stage/cli/crampet.exe", target = "bin/crampet.exe" }]
 
 [wix]
-fragment-paths = ["../../packaging/windows/cli-path.wxs"]
 component-refs = ["CliOnPath"]
+# Puts the CLI's folder on the machine's PATH, and takes it off on uninstall (D78). Inline:
+# cargo-packager 0.11.8 hands WiX a fragment file as a `\\?\` path, which it can't open.
+fragments = ['''
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="CliOnPath" Guid="8F0B2C5E-4B7A-4D0E-9C61-2D5E7A1F3B94" Win64="yes">
+        <CreateFolder />
+        <Environment Id="CrampetCliPath" Name="PATH" Value="[INSTALLDIR]bin" Action="set"
+                     Part="last" Permanent="no" System="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
+''']
