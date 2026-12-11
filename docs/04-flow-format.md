@@ -23,14 +23,12 @@ Design goals:
 5. **Exportable** to Maestro YAML (lossy where noted), never dependent on it. Maestro support is export-only (no import).
 6. **Platform-neutral**, with per-platform selector overrides, so Android can be added later without a new format.
 7. **Canonical serialisation.** Crampet writes flows with deterministic key order and formatting, so patches produce
-   minimal diffs. YAML comments are **not preserved** (Yams can't round-trip them). Put human notes in `note:` fields.
+   minimal diffs. YAML comments are **not preserved** (the canonical writer rewrites the whole file). Put human notes in `note:` fields.
 
 Why our own format instead of Maestro YAML: [ADR-0003](adr/0003-own-flow-ir-maestro-export.md).
 
-In code: the `Flows` module (`Flow(yaml:source:)` reads, `flow.yaml` writes canonically);
-`Step`, `Step.Action`, `ElementSelector` (not `Selector`, which Objective-C already defines), `Template`; a
-project's flows as a set are a `FlowLibrary`, loaded and saved through the `FlowRepository` port
-(see [The project's flows](#the-projects-flows)).
+In code: the `flows` crate (`Flow::parse` reads, `Flow::yaml` writes canonically); a project's flows as a set are a
+`FlowLibrary`, loaded and saved through the `FlowRepository` port (see [The project's flows](#the-projects-flows)).
 
 ## Example
 
@@ -302,7 +300,7 @@ API_HOST=staging.example.com
 SECRET_TEST_USER_PASSWORD=…
 ```
 
-- **The file** (`EnvironmentFile`, in the `Secrets` adapter) is dotenv: `NAME=value` lines, `#` comments, values
+- **The file** (`EnvironmentFile`, in the `secrets` adapter) is dotenv: `NAME=value` lines, `#` comments, values
   bare or quoted, all text. Every entry must be one the environment declares (a variable under `vars:`, `SECRET_` and
   a secret under `secrets:`), else `CONFIG_INVALID` naming the line by number, never its text. It's gitignored
   (`env/*.env` in `.crampet/.gitignore`) and written owner-only; `crampet env import <file> --env <name>` merges a
@@ -312,17 +310,17 @@ SECRET_TEST_USER_PASSWORD=…
   var `SECRET_NAME` (the prefix is its allow-list), then the file. An empty value is unset.
 - A name can't be both a variable and a secret, and every name is `[A-Za-z_][A-Za-z0-9_]*` (`CONFIG_INVALID`).
 - **Selecting one**: `crampet run --env <name>` must name an environment `crampet.yaml` declares
-  (`ProjectConfig.environment(named:)`; otherwise `INVALID_ARGS` listing them). An environment's name is letters,
+  (`ProjectConfig::environment`; otherwise `INVALID_ARGS` listing them). An environment's name is letters,
   digits, `-` and `_`. **Without `--env` the run has no environment**: its variables are only the `--var`s, its
   secrets only the `SECRET_<NAME>` env vars.
 - **A flow's `env`** restricts it to those environments; no `env` means any. A run without an environment runs only
   the flows that name none. **The restriction is transitive**: a flow can't run where a flow it calls can't, so a flow
-  that calls `auth.login` (`env: [staging]`) is staging-only too (`FlowLibrary.restriction(of:in:)`).
-- **Selection** (`FlowLibrary.selecting(ids:tags:environment:)`) leaves out the flows that can't run in the run's
+  that calls `auth.login` (`env: [staging]`) is staging-only too (`FlowLibrary::restriction`).
+- **Selection** (`FlowLibrary::selecting`) leaves out the flows that can't run in the run's
   environment: picked by tag or as every flow, they're **skipped** and reported with the reason
   (`it calls auth.login, which runs only in staging`); named with `--flow`, they're an `INVALID_ARGS` error, since
   they were asked for.
-- **Before the run starts**, `Variables.check(_:in:)` (Execution) checks that every `${vars.X}` the selected flows and
+- **Before the run starts**, `Variables::check` (`execution`) checks that every `${vars.X}` the selected flows and
   the flows they call use has a value: from `--var`, an env var or the environment's file, or in a called flow from its
   `runFlow` step's `vars`. Otherwise it's `INVALID_ARGS` naming each variable and the flows and steps that use it
   (`No value for ${vars.TEST_USER_EMAIL} (auth.login step s2)`). Secrets are only fetched when a step types one
@@ -339,19 +337,17 @@ v1 supports HTTP only. Scripts are deliberately excluded.
   rewrites the whole file (heals, re-synthesis) and would drop anything it doesn't model.
 - **Read by the schema.** A value is read as the kind its key expects, so `yes` is the text "yes" where text is
   expected. Flags are `true` or `false` only; whole numbers are YAML integers.
-- **Each IR type reads itself** through its `Decodable` conformance; `Flow(yaml:)` decodes Yams' node tree and turns
-  an error's coding path into the file, line, column and step id, with the shared `YAML` module that also reads
-  `crampet.yaml` ([ADR-0013](adr/0013-shared-yaml-module.md)). The canonical writer spells keys with the same
-  `CodingKeys`, so the two can't disagree.
+- **Each IR type reads itself** from the `yaml` crate's node tree, which gives an error its file, line, column and
+  step id; the same crate reads `crampet.yaml` ([ADR-0013](adr/0013-shared-yaml-module.md)).
 - **`crampet: 0` is unstable**: the format may change between Crampet releases, and an older file may need editing.
   From `1` on, breaking changes bump the major, and Crampet upgrades older files through the canonical writer.
 
 ## The project's flows
 
 A project's flows are every `*.flow.yaml` file under `.crampet/flows/`, at any depth. In code, the `FlowRepository`
-port (Flows) loads them as a `FlowLibrary` and saves one; `FlowFiles` (Persistence) implements it on disk.
+port (`flows`) loads them as a `FlowLibrary` and saves one; `FlowFiles` (`persistence`) implements it on disk.
 - **A flow's identity is its `id`, not its file** (D31). A file can be anywhere; moving it changes nothing. A new flow
-  is saved at the path its id implies (`auth.login` → `auth/login.flow.yaml`, `FlowID.filePath`), an existing one over
+  is saved at the path its id implies (`auth.login` → `auth/login.flow.yaml`, `FlowFilePath::file_path`), an existing one over
   its own file. Saving refuses when that path holds another flow.
 - **They're loaded and checked as a set** (D32). Loading fails with `FLOW_INVALID` when any file doesn't read (with its
   file, line and step id), two files have the same id, or a `runFlow` calls an id no flow has (with the file, line
@@ -359,11 +355,11 @@ port (Flows) loads them as a `FlowLibrary` and saves one; `FlowFiles` (Persisten
   new flow first, and writes nothing if it doesn't hold.
 - **A run uses the library it loaded**: `FlowLibrary` is the runner's `FlowSource`, so the flows a run calls don't change
   under it.
-- **Selection** (`crampet run --flow … --tag … --env …`, `FlowLibrary.selecting(ids:tags:environment:)`): the flows
+- **Selection** (`crampet run --flow … --tag … --env …`, `FlowLibrary::selecting`): the flows
   whose id is one of the `--flow`s or that have one of the `--tag`s, in id order; every flow when neither is given. An
   id or a tag no flow has is `INVALID_ARGS`, so a typo can't quietly run fewer flows. Flows that can't run in the
   run's environment are then left out ([Environments](#environments-d40-d41)).
-- **Assertion coverage is linted, not enforced** (D70, `Flow.coverageWarnings`): a flow with nothing asserted after its
+- **Assertion coverage is linted, not enforced** (D70, `Flow::coverage_warnings`): a flow with nothing asserted after its
   last action, or a long run of actions with no assertion between them, reads, runs and saves, with a warning in the
   draft's review and at the start of each run that selects it or a flow that calls it.
 
@@ -403,23 +399,23 @@ and a heal's diff shows only what changed:
   patch keeps meaning what it says if steps move. Other lists take an index or `-` (`…/fallbacks/0`).
   `add` and `move` to `/steps/{id=s5}` insert *before* s5, as RFC's array index does; `/steps/-` appends.
 - **Ops:** all six, `add`, `remove`, `replace`, `move`, `copy` and `test`. `test` compares numbers by value.
-- **Applying** (`patch.applied(to: flow)`) runs the ops in order, all or none. The result is then read as strictly
-  as a flow file, by the same `Decodable` code. So a patch can't produce what a file couldn't say: an empty
+- **Applying** (`FlowPatch::applied`) runs the ops in order, all or none. The result is then read as strictly
+  as a flow file, by the same decoding code. So a patch can't produce what a file couldn't say: an empty
   `fallbacks`, a number written as text, an optional locked step. Errors are `FLOW_INVALID`:
   - an op that doesn't apply is named with its position: `Patch operation 2 (remove /steps/{id=s9}): No step has
     the id s9`;
   - a result that doesn't read is located by pointer: ``patched flow at /steps/{id=s4}/tapOn: `selector` is
     missing``.
-- **Values** are the file's data as JSON (`YAMLValue` in the `YAML` module). Text stays text: `"500"` for
+- **Values** are the file's data as JSON (the `yaml` crate's `Value`). Text stays text: `"500"` for
   `timeoutMs` is an error, as it is in a file.
 - **No version in the patch** (D23). Whoever keeps a patch keeps its base flow's canonical text, and the patch is
-  stale once the current flow's `yaml` differs from it. A proposal's diff is `FlowDiff(base:patched:)` of the base
-  text and the patched flow's `yaml`. `unified(path:)` spells it as a `git apply`-able unified diff, which is
+  stale once the current flow's `yaml` differs from it. A proposal's diff is a `FlowDiff` of the base
+  text and the patched flow's `yaml`. `unified` spells it as a `git apply`-able unified diff, which is
   how CI writes a proposal's `.patch` file.
 - What a heal may change (no weakening `locked` or assertion steps, size limits) is Healing's rule, not the patch's
   ([07 Pipeline](07-healing.md#pipeline)), and what an authoring review may change is Authoring's (`ReviewPatch`,
   [06 §1](06-agents.md#the-synthesiser-pass)). To check it, an op's `path` and `from` are `Pointer`s that name their
-  `step` and their `tokensInStep`.
+  `step` and their `tokens_in_step`.
 
 ## Maestro export (lossy points)
 

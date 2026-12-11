@@ -1,8 +1,8 @@
 # 06 — Agents
 
 > **Map** (read a section, not the file)
-> - §1 roles (synthesis is deterministic first, LLM second) · §2 device tools served by `AgentTools`
-> - §3 `ClaudeCodeCLI`, MCP transport · §4 models and budgets · §5 context management · §6 evals
+> - §1 roles (synthesis is deterministic first, LLM second) · §2 device tools served by `agent-tools`
+> - §3 `ClaudeCodeCli`, MCP transport · §4 models and budgets · §5 context management · §6 evals
 
 All LLM usage lives in `CrampetAgents`. A **role** is made of: a system prompt (a resource file), a tool
 allow-list, an input contract, an output contract (JSON Schema), a model and a budget. The engine calls roles;
@@ -25,25 +25,25 @@ Keychain key come first when set (§3, Auth).
 | **Code surgeon** (phase 2) | code-repair | flow(s), selector-debt report or regression evidence | unified diff + rationale | Claude Code built-in Read/Grep/Glob (read-only), then Edit, **inside a git worktree** of the app repo |
 
 ### The Planner
-`PlannerAgent` (`Sources/Agents/Roles`, #28) implements the Authoring `Planner` port over an `AgentBackend`: one
-structured turn on the role's model with no tools (`--tools ""`, no MCP server), `AgentRole.planner`'s prompt
+`PlannerAgent` (`crates/agents/src/roles`, #28) implements the `authoring` crate's `Planner` port over an `AgentBackend`: one
+structured turn on the role's model with no tools (`--tools ""`, no MCP server), `AgentRole::Planner`'s prompt
 (`Prompts/planner.md`) and schema (`Prompts/planner.schema.json`). It runs in one fixed empty directory under the
 scratch directory it's given, so Claude Code's transcripts of its calls land in one folder.
-- **Input** (`PlanRequest.prompt`): the intent, the project's flows (`id: name — intent`), the `${vars}` and
+- **Input** (`PlannerAgent::prompt`): the intent, the project's flows (`id: name — intent`), the `${vars}` and
   `${secrets}` names its environments declare, and in a revision the previous plan, with its answers, and the person's
   feedback. The person's and the project's text is in tags and the prompt calls it data.
 - **Output** is refused with `AGENT_OUTPUT_INVALID` when it's missing, isn't the schema, breaks `Plan`'s invariants,
-  or uses a flow, var or secret the request lacks (`Plan.check(against:)`, so a value can't pass for a name). Nothing
+  or uses a flow, var or secret the request lacks (`Plan::check`, so a value can't pass for a name). Nothing
   retries: the caller decides. In a revision, the questions the person already answered stay in the plan with their
   answers, whether or not the model asks them again.
 - **Failures** from the turn: `is_error` is `AGENT_BACKEND_UNAVAILABLE` with Claude Code's message (a bad key);
   `error_max_budget_usd` and `error_max_turns` are `BUDGET_EXCEEDED` (a budget exists only if `maxBudgetUSD` is
-  given, D38); cancelling throws `CancellationError`, even though `ClaudeCodeCLI.run` returns the cancelled turn's
+  given, D38); cancelling stops the call, even though `ClaudeCodeCli::run` returns the cancelled turn's
   result, which isn't an answer.
 - The port returns only the `Plan`, so the call's cost isn't recorded.
 
 ### The Operator
-`OperatorAgent` (`Sources/Agents/Roles`, #29) implements the Authoring `Explorer` port: one `claude` invocation per
+`OperatorAgent` (`crates/agents/src/roles`, #29) implements the `Explorer` port: one `claude` invocation per
 turn on the role's model, with `Prompts/operator.md`, no built-in tools and the session's MCP tool endpoint as its only
 tools (boundary 8). Engine makes one per authoring session and gives it what only Engine sees, as closures
 (`OperatorAgent.Host`): how the turn ended as the tools recorded it, each invocation's spend for the `ToolBudget`, and
@@ -71,10 +71,10 @@ every `ClaudeCodeEvent` for the narration and the event log (`system/init` names
   turn is refused with `BUDGET_EXCEEDED` once one is spent.
 
 ### The Synthesiser pass
-`SynthesisReviewerAgent` (`Sources/Agents/Roles`, #30) implements the Authoring `SynthesisReviewer` port the same way:
-one toolless structured turn on `AgentRole.synthesizer` (`Prompts/synthesizer.md`, `Prompts/synthesizer.schema.json`),
+`SynthesisReviewerAgent` (`crates/agents/src/roles`, #30) implements the `SynthesisReviewer` port the same way:
+one toolless structured turn on `AgentRole::Synthesizer` (`Prompts/synthesizer.md`, `Prompts/synthesizer.schema.json`),
 in a fixed `synthesizer` directory under the scratch directory. Its failures are the Planner's.
-- **Input** (`ReviewRequest.prompt`): the draft's canonical YAML, the approved plan's steps and the Operator's last
+- **Input** (`SynthesisReviewerAgent::prompt`): the draft's canonical YAML, the approved plan's steps and the Operator's last
   `finish` summary with its proposed checks in words, each in a tag, as data. A closing tag inside the data is broken
   up, for every role, since screen text reaches the summary.
 - **Output** is `{ operations: [...] }`, a `FlowPatch`, which the port returns as a `ReviewPatch`: the patch checked
@@ -106,9 +106,12 @@ in a fixed `synthesizer` directory under the scratch directory. Its failures are
 2. The **Synthesiser pass** then polishes names and intents, proposes final assertions, and flags likely-optional
    steps. Its output is a patch on the draft, so every LLM change is reviewable.
 
-## 2. Device tools (served by `AgentTools`)
+<!-- docs/decisions links to the anchor this heading had before the crate was renamed -->
+<a id="2-device-tools-served-by-agenttools"></a>
 
-The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`Sources/AgentTools/Tools/`), whose
+## 2. Device tools (served by `agent-tools`)
+
+The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`crates/agent-tools/src/tools/`), whose
 tool descriptions and input schemas are the reference for parameters. Planned: `propose_patch` (M11) and `observe`'s
 `scope`.
 
@@ -189,32 +192,32 @@ each new entry after every tool call (`crampet device` records none). What's rec
   nor do invalid arguments or a spent budget: nothing was tried on the device.
 - `mark_step`'s boundary, `finish` with its resolved assertions (synthesis reads the last), and `ask_user`'s question
   as a note, so the human's reply (which the host records) follows it. A rejected recording's trace is forgotten
-  (`TraceRecorder.restart`) and the walk recorded again from a clean launch.
+  (`TraceRecorder::restart`) and the walk recorded again from a clean launch.
 - Every string is redacted through the scope as it's recorded, the screens included (boundary 7).
 
 How a turn ended is the last `finish` or `ask_user` it called, which the host takes once per turn
-(`DeviceTools.takeTurnEnd`) and maps to the `Explorer` port's outcome: the Operator in Agents can't see the tools
-(boundary 3). The host starts each turn with `DeviceTools.beginTurn`, which forgets the end and the refused labels an
+(`DeviceTools::take_turn_end`) and maps to the `Explorer` port's outcome: the Operator in `agents` can't see the tools
+(boundary 3). The host starts each turn with `DeviceTools::begin_turn`, which forgets the end and the refused labels an
 earlier turn that threw or was cancelled left behind.
 
-## 3. `ClaudeCodeCLI`
+## 3. `ClaudeCodeCli`
 
-One child process per agent turn, `claude -p` in stream-json, its arguments built by `ClaudeCodeCLI.Turn`
-(`Sources/Agents/ClaudeCode/ClaudeCodeCLI+Turn.swift`, verified in [S4](spikes/04-claude-code.md)). What the flags
+One child process per agent turn, `claude -p` in stream-json, its arguments built by `Turn`
+(`crates/agents/src/claude_code/turn.rs`, verified in [S4](spikes/04-claude-code.md)). What the flags
 guarantee:
 - `--tools ""`: no built-in tools at all; device roles reach the device only through `--strict-mcp-config` with
   Crampet's MCP server and `--allowedTools "mcp__crampet__*"`, under `--permission-mode dontAsk`.
 - `--system-prompt` replaces Claude Code's prompt for every role (S4 finding 12; below).
 - The cwd is an empty per-session directory; the environment is an allow-list (below).
-- `--bare` only for `.apiKey` and `.cloudProvider` (`Authentication.isBare`): it never reads OAuth, so a
-  `.claudeLogin` turn runs without it, and the user's hooks and CLAUDE.md load too (ADR-0017).
+- `--bare` only with an API key or a cloud provider: it never reads OAuth, so a
+  login turn runs without it, and the user's hooks and CLAUDE.md load too (ADR-0017).
 - The prompt comes right after `-p`: `--tools`, `--allowedTools` and `--mcp-config` take several values and would
   swallow a trailing prompt.
 - The MCP config (URL + `Authorization: Bearer <token>`) is a 0600 file, so the token isn't on the command line.
 - **Environment:** not inherited. `claude` gets `PATH`, `HOME`, `TMPDIR`, user, shell, locale and proxy/CA
   variables, then the agent variables ([ADR-0017](adr/0017-own-claude-login-by-default.md): the login shell's auth
   variables, the ones set in Crampet, the process's), then the credentials, and `CLAUDE_CONFIG_DIR` when one is
-  chosen. Only auth variables are taken from the shell and the process (`ClaudeCodeCLI.isAgentVariable`), so a parent
+  chosen. Only auth variables are taken from the shell and the process (`is_agent_variable`), so a parent
   Claude Code session's `ANTHROPIC_BASE_URL`, tokens and session ids don't leak in; a user sets anything else
   (a gateway's `ANTHROPIC_BASE_URL`) in Crampet by name.
 - **`CLAUDE_CONFIG_DIR`** is unset by default: agents run on the user's own `~/.claude` (ADR-0017), its login, and
@@ -229,18 +232,18 @@ guarantee:
   `system/init` provides feature detection (`capabilities`, `claude_code_version`, `mcp_servers`; fail fast if
   `crampet` didn't connect). `assistant`, `stream_event` and `user` messages feed the UI narration. The final `result` provides
   `total_cost_usd`, usage and session id. `system/api_retry` feeds a retry indicator.
-- **Cancellation:** cancelling the Swift task sends SIGINT, which ends the turn cleanly (SIGTERM leaves it
+- **Cancellation:** cancelling the turn sends SIGINT, which ends the turn cleanly (SIGTERM leaves it
   unfinished); the result Claude Code reports on its way out is kept, so the cost counts. SIGTERM after
-  `interruptGracePeriod`.
+  `interrupt_grace_period`.
 - **Failures:** a bad or missing key is a normal `result` with `is_error: true` (exit 0); `claude` missing or exiting
   without a result is `AGENT_BACKEND_UNAVAILABLE`.
 - **System prompt:** `--system-prompt` replaces Claude Code's default (a coding-assistant prompt, ~6–8k tokens), so
   behaviour depends only on Crampet's prompts and doesn't shift with Claude Code versions. Role prompts are resources in
-  `Sources/Agents/Prompts/` (`AgentRole.systemPrompt()`; the Operator's is `operator.md`). With real screens the
+  `crates/agents/prompts/` (the Operator's is `operator.md`). With real screens the
   prompt is long enough to cache: in S5, Sonnet read almost all of its input from the cache.
-- **Budgets:** `ToolBudget` (AgentTools) holds the session's `agents.<role>.budget`. Time runs from the tool
+- **Budgets:** `ToolBudget` (`agent-tools`) holds the session's `agents.<role>.budget`. Time runs from the tool
   session's start; turns and dollars come from each invocation's result (`num_turns`, `total_cost_usd`), which the
-  host adds with `add(turns:usd:)`, so a resumed conversation counts every invocation's. Once a limit is reached, the MCP tools refuse with `BUDGET_EXCEEDED`, telling the agent to
+  host adds with `add`, so a resumed conversation counts every invocation's. Once a limit is reached, the MCP tools refuse with `BUDGET_EXCEEDED`, telling the agent to
   call `finish`; planned: the host reads `exceeded` and SIGINTs the turn after a grace period. The CLI's own `--max-turns` and `--max-budget-usd` are a backstop (S4: they stop the loop with
   `error_max_turns` / `error_max_budget_usd`; the dollar cap can overshoot by one API call).
 - **Security:** under `--bare` (key and cloud turns) no hooks, CLAUDE.md or keychain reads; a login turn has no
@@ -248,18 +251,18 @@ guarantee:
   hooks (with `~/.claude`, the default, they load: ADR-0017); `--strict-mcp-config` keeps out other MCP servers.
   Device roles get no built-in tools (`--tools ""`). Only the Code surgeon runs with cwd in a **git worktree** of the
   user's repo, never their working copy.
-- **Auth** (`ClaudeCodeCLI.Configuration.Authentication`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md),
+- **Auth** (`Authentication` in `claude_code/configuration.rs`, [ADR-0012](adr/0012-claude-login-in-crampets-config-dir.md),
   [ADR-0017](adr/0017-own-claude-login-by-default.md)), in this order:
-  1. the agent variables: `.cloudProvider` when `CLAUDE_CODE_USE_BEDROCK` or `…_VERTEX` is on (Bedrock's or Vertex's
-     standard variables), else `.apiKey` from `ANTHROPIC_API_KEY`;
-  2. `.apiKey` from the Keychain (saved from the app: `KeychainAPIKeyStore`, `dev.crampet.anthropic-api-key`), read
+  1. the agent variables: a cloud provider when `CLAUDE_CODE_USE_BEDROCK` or `…_VERTEX` is on (Bedrock's or Vertex's
+     standard variables), else an API key from `ANTHROPIC_API_KEY`;
+  2. an API key from the Keychain (saved from the app: `KeychainApiKeyStore`, `dev.crampet.anthropic-api-key`), read
      only when the variables give neither;
-  3. `.claudeLogin`, the user's own Claude login in the config directory (`~/.claude` unless another is chosen),
+  3. the Claude login, the user's own Claude login in the config directory (`~/.claude` unless another is chosen),
      made with Anthropic's `claude auth login`; Claude Code keeps the token in its own Keychain entry and Crampet
      never sees it.
 
-  `.apiKey` and `.cloudProvider` run under `--bare` and never print their values; `--bare` never reads OAuth, so
-  `.claudeLogin` turns drop it. The agent variables come from the login shell (`LoginShell`: `$SHELL -l -i -c env`
+  API-key and cloud turns run under `--bare` and never print their values; `--bare` never reads OAuth, so
+  login turns drop it. The agent variables come from the login shell (`LoginShell`: `$SHELL -l -i -c env`
   in a session of its own, so a terminal's zsh doesn't stop itself; once per process, 5 s at most, not on CI), then
   the ones set in Crampet (values in `settings.json`, a secret's in the Keychain under `dev.crampet.agent-variable`),
   then the process, which wins.
@@ -275,18 +278,18 @@ to do when it fails: sign in again, or check the key. Crampet never offers its o
 tokens.
 - **Transcripts:** the Claude session transcript path is stored in the session artifacts for debugging.
 
-`AgentBackend` (`Sources/Agents/AgentBackend.swift`) is the smallest seam the roles need: one turn in, its result
-out; `ClaudeCodeCLI` conforms and tests replace it. It still speaks Claude Code's `Turn` and result (ADR-0007 has
+`AgentBackend` (`crates/agents/src/backend.rs`) is the smallest seam the roles need: one turn in, its result
+out; `ClaudeCodeCli` implements it and tests replace it. It still speaks Claude Code's `Turn` and result (ADR-0007 has
 one backend); it is generalised, with an ADR, with a second backend, together with the sign-in. It keeps the door
-open for a `MessagesAPIBackend` (direct HTTP from Swift) if the CLI becomes a limitation for latency, caching control
+open for a `MessagesAPIBackend` (direct HTTP) if the CLI becomes a limitation for latency, caching control
 or commercial packaging.
 
 ### MCP transport
 MCP over HTTP is served **inside** the Crampet process (app or CLI), so tool calls land directly in the engine that
 owns the device session, trace and event log, with no extra IPC ([ADR-0011](adr/0011-shared-processes-and-http-modules.md)).
-- The MCP Swift SDK's `StatelessHTTPServerTransport` handles the protocol: one JSON response per POST, no SSE stream.
-  It doesn't open a socket; `CrampetHTTP` (SwiftNIO, loopback only) does.
-- Each agent session gets its own MCP `Server` + transport, routed by path (`/mcp/<session>`) and guarded by a
+- `rmcp`'s streamable HTTP service handles the protocol, stateless: one JSON response per POST, no SSE stream. It
+  is mounted on an axum server bound to loopback only (`crates/agent-tools/src/hosting/server.rs`).
+- Each agent session gets its own MCP service, routed by path (`/mcp/<session>`) and guarded by a
   per-session bearer token.
 
 Planned (M13): `crampet mcp` (stdio) runs a standalone engine exposing the same device tools, so any MCP client
@@ -297,7 +300,7 @@ Planned (M13): `crampet mcp` (stdio) runs a standalone engine exposing the same 
 Per-role config in `crampet.yaml` (`agents.<role>.agent / model / budget`, roles `planner`, `operator`,
 `synthesizer`, `triage`, `healer`, and `agents.default.agent` for the roles that don't say;
 [03 `crampet.yaml`](03-domain-model.md#crampetyaml)). `crampet author --model` overrides it for one session
-(`AuthoringRequest.models`). Planned: `heal --model`, and prompts and defaults for the roles past `planner`, `operator` and `synthesizer`. Budgets live there only (D38): the
+(`AuthoringRequest::models`). Planned: `heal --model`, and prompts and defaults for the roles past `planner`, `operator` and `synthesizer`. Budgets live there only (D38): the
 operator's is the authoring session's, the healer's the heal session's; single-call roles have none. Defaults:
 
 | Role | Model | Budget default |

@@ -26,7 +26,7 @@ agent-driven and verified, and it produces a **proposal**, not a rewrite. See [A
 4. **Heal (drift only).** The Healer gets the live session positioned at the failing step. If the session was lost, it
    is re-positioned by deterministically replaying the earlier steps. The Healer also gets the **step intent**. It must
    achieve the same intent, leave the app where the *next* step expects it, and return a JSON Patch via `propose_patch`.
-5. **Invariant checks on the patch (code, no LLM; `Sources/Healing/HealPatch.swift`)**
+5. **Invariant checks on the patch (code, no LLM; `crates/healing/src/heal_patch.rs`)**
    - It must not modify or remove `locked` steps or assertion steps, not even an assertion's selector, so the number
      of assertions can't fall.
    - Allowed changes: selectors and fallbacks, platform overrides, adding `waitFor`, adding an `optional` dismissal

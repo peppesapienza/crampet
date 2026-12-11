@@ -3,27 +3,26 @@
 > **Map** (read a section, not the file)
 > - §1 driver HTTP API (v1) and its commands · §2 MCP tool surface · §3 Engine public API · §4 CLI
 
-With an all-Swift core there's no app ⇄ engine wire protocol. The app calls the `Engine` actor (module `CrampetEngine`) directly.
+There's no app ⇄ engine wire protocol: the app and the CLI link `Engine` (the `engine` crate) and call it directly.
 The interfaces that do cross a process boundary are the **driver HTTP API** and the **MCP tool surface**.
 This doc also covers what the engine's API and the CLI promise across calls. Signatures, fields and options are
 in the code, whose doc comments are the reference: this doc doesn't copy them.
 
 ## 1. Driver HTTP API (v1)
 
-Source of truth: `Sources/Driver/API` (module `CrampetDriver`). Host and iOS driver share these types;
-a future Android driver implements the same JSON, checked by contract tests. The driver-side router
-(`Sources/Driver/Server`) turns requests into typed handler calls. `Tests/DriverTests` pins the wire format
-(`WireFormatTests`) and the router's transport behaviour (`DriverRouterTests`).
+Source of truth: the host's types are `crates/driver-api`; the iOS driver's are
+`drivers/ios/CrampetDriverCore/Sources/CrampetDriverCore/API`, with the router that turns requests into typed handler
+calls beside them (`Server/`), and a future Android driver implements the same JSON.
 
 **The contract both sides test against** is [`contracts/driver/`](../contracts/driver/README.md): a request and a
 response for each command, an envelope for each error code and the requests a driver must refuse, as exact bytes.
-The Swift `DriverContractTests` and the Rust `crampet-driver-api` crate (`crates/driver-api/tests/contract.rs`) each
-decode every file and re-encode it to the same bytes; the Android driver (M10) will read the same files.
+The driver's `DriverContractTests` and `crates/driver-api/tests/contract.rs` each decode every file and re-encode it
+to the same bytes; the Android driver (M10) will read the same files.
 
 - **Transport:** HTTP/1.1 + JSON on `127.0.0.1:<CRAMPET_DRIVER_PORT>`. Every request carries
   `Authorization: Bearer <CRAMPET_DRIVER_TOKEN>`. The host injects both at launch; the variable names are
-  `DriverEnvironment.port` / `.token` (passed to xcodebuild with the `TEST_RUNNER_` prefix, which it strips).
-- **Encoding:** `JSONEncoder.driver` (sorted keys) and `JSONDecoder.driver`, on both sides.
+  `DriverEnvironment.port` / `.token` in the driver (passed to xcodebuild with the `TEST_RUNNER_` prefix, which it strips).
+- **Encoding:** JSON with sorted keys, escaped and numbered as the contract's files are, on both sides.
 - **Versioning:** the path prefix `/v1` and `DriverCommands.version`. `GET /v1/health` reports it as
   `protocolVersion`, and the host refuses a driver with a different major version.
 - **Capabilities:** a driver needn't implement every command. `DriverRouter` routes only the commands registered
@@ -40,10 +39,10 @@ decode every file and re-encode it to the same bytes; the Android driver (M10) w
   command.
 
 ### Commands
-Each endpoint is a `DriverCommand` (or `DriverRawCommand`) named with a leading dot, `driver.send(.act, payload)` on
-the host and `router.handle(.act) { … }` in the driver, so a payload or result of the wrong type is a compile error.
-The commands, their payloads and results are in `Sources/Driver/API` (`DriverCommands.all` lists them), and
-`WireFormatTests` pins their JSON. What each must do, in any driver:
+Each endpoint is a command type naming its method, path, payload and result, `client.send(ActCommand, payload, …)`
+on the host and `router.handle(.act) { … }` in the driver, so a payload or result of the wrong type is a compile
+error. The commands, their payloads and results are in `crates/driver-api/src/commands.rs`, and the contract's files
+pin their JSON. What each must do, in any driver:
 
 | Command | Path | Contract |
 |---|---|---|
@@ -71,7 +70,7 @@ Device context.
   answers `INVALID_ARGS` for an `ElementQuery.elementType` it doesn't know.
 - The host never invents an `elementType`: `ElementQuery.elementType` echoes the value from the snapshot node.
 
-**`/v1/act`** (`ActPayload`, `Act.swift`), for example:
+**`/v1/act`** (`ActPayload`), for example:
 ```json
 { "payload": {
     "appId": "dev.crampet.fixtures.sampleapp",
@@ -86,9 +85,8 @@ Device context.
   - It needs at least one identity key: `identifier`, `label` or `text`. `elementType` and `index` only narrow; a
     query without a key (e.g. `{ "index": 0 }`) is a positional guess and fails decoding, so the driver answers
     HTTP 400 `INVALID_ARGS`.
-  - In Swift the type can't be built without a key: `.identifier("details.close")`, `.label("Pay").type(.button)`,
-    `.identifier("row").label("Single-use card").index(1)`. Adapters building from a node's optional fields use the
-    failable `ElementQuery(elementType:identifier:label:text:index:)`, which returns `nil` without a key.
+  - Neither end can build the type without a key: its constructors start from an identity key, and the one that
+    takes a node's optional fields returns nothing without one.
 - `action` is one of `tap`, `doubleTap`, `longPress { durationMs }`, `typeText { text, replace }`, `clear`,
   `scrollIntoView`.
   - `typeText`/`clear` tap the field (`element.tap()`) until it has keyboard focus itself, tapping again each
@@ -119,8 +117,8 @@ Device context.
   fallback (the spike uses this to measure the pure element-API success rate).
 - Semantics are defined in [05-device-layer §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element).
 
-**Errors** (`DriverError.Code`, a closed enum in `DriverCommand.swift`). `DriverError` is deliberately separate from
-`CrampetError` so the protocol module depends only on Foundation; the DeviceIOS adapter maps one to the other.
+**Errors** (`DriverError`'s code, a closed enum in `crates/driver-api/src/envelope.rs`). `DriverError` is
+deliberately separate from `CrampetError`, which belongs to the host; the driver's client maps one to the other.
 - A command outcome, including a `DriverError`, is HTTP 200. Only transport problems use 4xx: `UNAUTHORIZED` (401),
   `UNKNOWN_COMMAND` (404: a method + path this driver hasn't registered, whether or not it's in the protocol), and
   `INVALID_ARGS` (400, e.g. a malformed body).
@@ -128,54 +126,54 @@ Device context.
 - The host maps `UNKNOWN_COMMAND` to `DRIVER_PROTOCOL_MISMATCH`; it should check `health.supportedCommands` before
   sending a command a driver may not have.
 
-## 2. MCP tool surface (`AgentTools`)
+## 2. MCP tool surface (`agent-tools`)
 
-- Tools: `DeviceTools` (`Sources/AgentTools/Tools`); what each does is in
-  [06-agents](06-agents.md#2-device-tools-served-by-agenttools). Names are snake_case and schemas are strict
+- Tools: `DeviceTools` (`crates/agent-tools/src/tools`); what each does is in
+  [06-agents](06-agents.md#2-device-tools-served-by-agent-tools). Names are snake_case and schemas are strict
   (`additionalProperties: false`). `fill_secret` takes a name, never a value, and results are redacted of the secrets
   resolved (boundary 7). Results are compact text (actions include the settled screen), plus an image content block
   for `screenshot`, which is refused while the element tree shows a resolved secret. A refused action (stale ref, `TARGET_*`, system surface, a dangerous label's
   `CONFIRMATION_REQUIRED`, a spent budget's `BUDGET_EXCEEDED`) is an error result (`isError`), not a protocol error.
-  Screens come wrapped in `<untrusted-screen>` lines ([06 §2](06-agents.md#2-device-tools-served-by-agenttools)).
+  Screens come wrapped in `<untrusted-screen>` lines ([06 §2](06-agents.md#2-device-tools-served-by-agent-tools)).
 - Transport: MCP over HTTP at `http://127.0.0.1:<port>/mcp/<sessionId>` with a per-session bearer token, served
-  in-process by `AgentToolServer` (the SDK's stateless transport: JSON responses, no SSE; GET is 405).
+  in-process by `AgentToolServer` (`rmcp`'s stateless transport: JSON responses, no SSE; GET is 405).
 - A tool session is bound to one `DeviceSession` and one `SecretScope` (`DeviceTools`, optionally with a
-  `TraceRecorder` on that scope, served by `AgentToolServer.openSession(_:scope:budget:)`, which redacts every
+  `TraceRecorder` on that scope, served by `AgentToolServer`, which redacts every
   tool's result through the scope and, given a `ToolBudget`, refuses calls past it). `ask_user` and `finish` end the
-  turn: the host reads how with `DeviceTools.takeTurnEnd()`. Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
+  turn: the host reads how with `DeviceTools::take_turn_end`. Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
 
 ## 3. Engine public API
 
-The API is the `Engine` actor's public methods, one file per area in `Sources/Engine` (`Engine+Projects`, `+Flows`,
-`+Builds`, `+Runs`, `+Sessions`, `+Evidence`, `+Frames`, `+Devices`, `+DeviceTools`, `+Environments`, `+Doctor`, `+Agents`), with the
-values they take and return beside them (`EngineConfiguration`, `RunRequest`, `RunHandle`, `SessionSummary`,
-`SessionEvent`, `RunOutcome`). This section is what spans several of them.
+The API is the public methods of `Engine`, one module per area in `crates/engine/src` (`projects`, `flows`,
+`builds`, `runs`, `authoring`, `sessions`, `evidence`, `frames`, `devices`, `device_workbench`, `environments`,
+`doctor`, `agents`), with the values they take and return beside them (`EngineConfiguration`, `RunRequest`,
+`RunHandle`, `SessionSummary`, `SessionEvent`, `RunOutcome`). This section is what spans several of them.
 
 The app and the CLI build an `Engine` with the default configuration (D44: the store folder and the process
 environment); tests pass a temporary `store` and their own `environment`.
 
-A project's use cases take the `Project` that `openProject` or `initProject` returned, not its `ProjectID` (D45): the
+A project's use cases take the `Project` that `open_project` or `init_project` returned, not its `ProjectID` (D45): the
 id is the same in every clone and worktree (D36), so it names the project's history (runs, sessions, proposals), not
 a folder. A `Project` is one checkout: its root, and its config as it was opened (open it again to see an edited
 `crampet.yaml`); flow files are read afresh on every call. A checkout whose folder no longer holds `.crampet` is
 `INVALID_ARGS`. A checkout's root has its symbolic links resolved, so one checkout reached through two paths is one
 `Project`. Opening records the project in the index at the folder it was opened in, for the app's recent projects; it's
 best effort, so a store that can't be written (a read-only home on CI) doesn't stop a project from opening, and the use
-cases that need the row (a run) record it and fail there. Use cases that only touch files run off the actor.
+cases that need the row (a run) record it and fail there.
 
 `SessionEvent` is exactly what's written to `events.ndjson`, one entry per line with its number and time (`EventLog`,
 D42, [02 §5.2](02-architecture.md#52-session-folders-and-event-logs)); `from` is that number, counting from 1. Its
 payloads are the log's own types (D46) and it redacts its own free text (D43): the type documents each case and what
 it redacts. `abandoned` is never logged: a reader derives it (ADR-0016).
 
-**Run sessions (D51).** `startRun` checks what it's asked for before anything starts, and throws without leaving a
+**Run sessions (D51).** `start_run` checks what it's asked for before anything starts, and throws without leaving a
 session (its doc comment lists the errors). It then opens the session's log, redacting the value of every secret
 the run's environment has, logs `queued` and `runSelected` (the flows it runs, in order, and those it skips because
 they can't run in its environment, with why, D41), and returns while the session goes on by itself:
 
 1. `building`: the app, through `build` (D47), and the driver, side by side. The driver is built from the sources
-   `doctor` reports (`DriverBuild.locateSources()`, D55), through Device's
-   `DriverLauncher` port (`XCUITestDriverLauncher`). The simulator boots meanwhile: it needs neither build.
+   `doctor` reports (`DriverSources::locate`, D55), through `device`'s `DriverLauncher` port
+   (`XcuiTestDriverLauncher`). The simulator boots meanwhile: it needs neither build.
 2. `preparingDevice`: boot the simulator in the run's locale (D29), install the app, start the driver, whose
    output is `artifacts/driver.log`, with the run's secrets redacted (XCTest logs what it types; #128).
 3. `runStarted`, and the run's row in the index, now that its setup is known: device, OS, locale, the build's
@@ -185,7 +183,7 @@ they can't run in its environment, with why, D41), and returns while the session
    then its result in the index. A driver that exits during a flow ends the run `error` after that flow.
 5. The terminal `stateChanged`, then the run's end in the index at the entry's time. The driver is stopped first,
    whether the run completed, failed or was cancelled, and the cleanup ignores the cancellation, so it gets its
-   shutdown request and grace period (`RunningProcess.stopEscalating`).
+   shutdown request and grace period (`stop_escalating`).
 
 `events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
 session has, its index rows written, so a caller can read the results as soon as it ends. A session this engine
@@ -195,23 +193,23 @@ one the index doesn't have (#121). A session whose terminal entry couldn't be wr
 rather than reading as abandoned. Any other is a session of the index: the index finds its run, and the stream serves the log
 from the session's folder in the store, polling it while the session is still running (a `crampet run` in another
 process) and ending after the terminal entry. A session in neither ends the stream with `INVALID_ARGS`, and so does
-the app's `SessionReplay` for an id it has no folder for. A run is indexed from `runStarted`, so `sessions(of:)` lists
+the app's session replay for an id it has no folder for. A run is indexed from `runStarted`, so `sessions` lists
 neither a session that failed before its device was ready nor one whose log is outside the store (`--artifacts-dir`;
-`recordedEvents(inSession:)` reads that folder). A run whose process died leaves a log without a terminal entry and
-the index's row `running`; its writer's lock (`session.lock`, ADR-0016) is then free, and `sessions(of:)` lists it
+`Engine::recorded_events` reads that folder). A run whose process died leaves a log without a terminal entry and
+the index's row `running`; its writer's lock (`session.lock`, ADR-0016) is then free, and `sessions` lists it
 `abandoned` (`endedAt` is the log's last write) and a followed `events` stream ends with a last `stateChanged(abandoned)`
 entry numbered after the log's, which is never written. A session folder without a lock (older than the lock) is
 abandoned once its log hasn't been written to for an hour. `cancel` stops the work and returns when the session has ended `cancelled`: the
 flow that was running has no result, those before it keep theirs. On a session that has ended, or one this engine
 didn't start, it does nothing.
 
-**Authoring sessions (D50, #34).** `startAuthoring` checks what it's asked for first, as `startRun` does (an empty
+**Authoring sessions (D50, #34).** `start_authoring` checks what it's asked for first, as `start_run` does (an empty
 intent, an unknown environment, a flow id that's malformed or taken, no `claude`: its doc comment lists them), opens
 the session's log redacting the environment's secrets, logs `authoringStarted` and `planning`, and returns while the
 session goes on by itself through the states of [03](03-domain-model.md#authoring-session-authoring--authoringsession),
 each an `authoringStateChanged`. The saved flow's id is the request's, or `authored.<the intent's first words>`,
 numbered past the project's ids; the session never replaces a flow. In the four states that wait
-(`AuthoringState.awaitsReply`), the session does nothing until `reply`, which returns once the reply is logged (`save`
+(`AuthoringState::awaits_reply`), the session does nothing until `reply`, which returns once the reply is logged (`save`
 once the flow is written) and throws `INVALID_ARGS`, changing nothing, for a reply the state doesn't take, an edited
 plan that breaks `Plan`'s invariants or a confirmation with nothing to confirm. The log has the plan whole at each
 proposal and edit (D52), the Operator's model as `system/init` resolved it (`agentStarted`, D12), its words
@@ -222,22 +220,22 @@ call has moved the device on, or while a secret is on screen), the question with
 (`questionAsked.confirms`), the deterministic draft the Synthesiser pass reviewed (`draftReviewed`, not logged when
 the pass fails), each draft's canonical text, each verification run's result and evidence (`draftVerified`, run `run` of `runs`, the
 first failure the last), and where the
-flow was saved. The device, the driver's log and `screenFrames` are a run's. An agent's, the device's or the
+flow was saved. The device, the driver's log and `screen_frames` are a run's. An agent's, the device's or the
 verification's failure ends the session `failed`, its error on the state change; `cancel` ends it `cancelled`. Either
 way the driver and the tool server are stopped and the end is logged, ignoring the cancellation; a cancel during
 `save` waits for it, so a written flow always ends the session `done`. Rejecting the recording relaunches the app
 where the reused flows leave it and records the walk again. The index doesn't
-list authoring sessions yet: `sessions(of:)` shows runs only, and an ended authoring session is replayed from its
+list authoring sessions yet: `sessions` shows runs only, and an ended authoring session is replayed from its
 folder through `events` while this engine remembers it.
 
-**Device frames (D62).** `screenFrames(of:rate:scale:)` is how the app follows a session's device: an
-`AsyncSequence` of `DeviceFrame`s (JPEG, pixel size, capture time), the session's `ScreenFrames`
+**Device frames (D62).** `Engine::screen_frames` is how the app follows a session's device: a stream of
+`DeviceFrame`s (JPEG, pixel size, capture time), the session's `ScreenFrames`
 ([05 §1.3](device-layer/interfaces.md#13-screen-frames)) behind a lookup. It throws `INVALID_ARGS` for a session this
-engine didn't start and for a `rate` or `scale` out of range. It runs only while it is iterated: nothing is captured
-before, and leaving the loop or cancelling its task stops it. Iterating before the driver is up (`building`,
-`preparingDevice`) waits for it; the sequence ends, without an error, once the session has ended and its driver
+engine didn't start and for a `rate` or `scale` out of range. It runs only while it is read: nothing is captured
+before, and dropping it stops it. Reading before the driver is up (`building`,
+`preparingDevice`) waits for it; the stream ends, without an error, once the session has ended and its driver
 stopped, or at once for a session that ended without a device. A frame that fails is skipped, and a driver that
-vanishes while the session is still using it ends the sequence with `DRIVER_UNAVAILABLE`. Frames bypass the event log:
+vanishes while the session is still using it ends the stream with `DRIVER_UNAVAILABLE`. Frames bypass the event log:
 they are not events, and they are not recorded (the session's video is #135).
 
 The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the
@@ -249,27 +247,27 @@ heal sessions will add theirs.
 
 ## 4. CLI (`crampet`)
 
-`crampet --help`, and each command's `--help`, list the commands and their options (`apps/cli/Sources/crampet`,
-swift-argument-parser). Each calls `Engine`; what follows is what they promise that their help can't say.
+`crampet --help`, and each command's `--help`, list the commands and their options (`crates/cli/src/spec.rs`, whose
+text `contracts/baseline/cli` pins). Each calls `Engine`; what follows is what they promise that their help can't say.
 
 `device` (#188) is for building and debugging what an agent sees: it calls the device tools by hand against a live
-simulator. It prepares the device as a run does (`Engine.openDevice`, sharing `Engine.prepareDevice` with `startRun`:
+simulator. It prepares the device as a run does (`Engine::open_device`, which prepares the device as `start_run` does:
 build the app and the driver while the pinned simulator boots, install, start the driver), launches the app with the
 `--launch-arg`s, and then prompts. A line is a tool and its arguments, `tap {"ref":"e3"}` or `tap ref=e3`
 (`name=value` pairs; a JSON number, boolean or null stays one, anything else is a string); `tools` lists the tools,
 `help <tool>` shows a description and schema, `quit` or end of input ends. The result is printed as the agent would see
-it, because the call goes through the same `AgentTool`s (`DeviceTools`): refusals print as `error: …` on stderr
+it, because the call goes through the same tools (`DeviceTools`): refusals print as `error: …` on stderr
 (the session goes on), and `fill_secret` resolves in the tool layer, so a secret is typed but never printed
 (boundary 7; `--env` names where secrets come from). `screenshot` writes the JPEG into the session's folder under
 the store and prints its path. Piped input works, one call per line.
 *Why a prompt, not a session with one command per call:* refs (`e3`) live in the in-process `DeviceSession` and are
 checked against the latest screen it showed, so separate invocations would need a daemon and IPC to keep them
 valid. A prompt keeps them in the process that owns the device, needs nothing else, and stops the driver when it ends.
-`crampet mcp` (#60) reuses `DeviceWorkbench`'s tools (`AgentTool.call(arguments:)` is the same call an MCP request
+`crampet mcp` (#60) reuses `DeviceWorkbench`'s tools (a tool's call is the same one an MCP request
 makes). Ctrl-C stops the driver and exits 130; the simulator stays booted, as after a run. Exit codes: `0` quit,
 `2` the session couldn't start.
 
-`author` (#35) runs an authoring session in the project `--project` is in: `startAuthoring` with the intent and the
+`author` (#35) runs an authoring session in the project `--project` is in: `start_authoring` with the intent and the
 options (each one of `AuthoringRequest`'s; `--model` sets every authoring role, or one as `role=model`), then the
 session's events as `events` streams them, with a prompt at each state that waits: the plan's open questions one by
 one (sent back as an edit of the whole plan), then its approval or what to change; the Operator's question, where `y`
@@ -296,7 +294,7 @@ one the environment declares. It writes the file owner-only and gitignored. `lis
 
 `doctor --clean` first deletes every simulator runs created when a model and OS had none (D66: those named exactly
 `Crampet <model> (iOS <version>)`, whichever project's run made them), then checks as usual. `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
-where CrampetDriver is and why there (`DriverBuild.locateSources()`, D55: `CRAMPET_DRIVER_SOURCES`, next to the
+where CrampetDriver is and why there (`DriverSources::locate`, D55: `CRAMPET_DRIVER_SOURCES`, next to the
 executable, or the checkout), then the driver: from sources it's built (a cache hit after the first time,
 `DriverBuild`); an install's built driver is checked against the selected Xcode instead (`DriverProducts`), a
 mismatch being a warning (`!`) that doesn't change the exit code (D55, #138). Then the
@@ -309,8 +307,8 @@ depends on a failed one is skipped (no Xcode: no simulator or driver check; no d
 `DoctorReport` marks each check as needed by every run or only by agents (`author`, healing). `doctor` exits `2` when
 a check runs need fails; agent checks show their failure but don't change the exit code, since `run --heal off` needs
 no LLM (boundary 4). The `claude` version is reported, not checked against a minimum, until O3 pins one. Probing
-stays in the adapter that owns each tool (DeviceIOS: `Xcode`, `SimctlLifecycle`, `DriverBuild`; Agents:
-`ClaudeCodeCLI.version()`, `checkAuthentication()`); `Engine` only decides what passes and what to say.
+stays in the adapter that owns each tool (`device-ios`: `Xcode`, `SimctlLifecycle`, `DriverBuild`; `agents`:
+`ClaudeCodeCli`'s version and sign-in checks); `Engine` only decides what passes and what to say.
 
 `inspect` and `init` look at the folder `path` (by default the current directory) itself, the app's repository root.
 `inspect` prints the kind of project, the apps its schemes build (scheme, container, bundle id, configuration) and
@@ -321,7 +319,7 @@ that's already a project before asking `xcodebuild` anything, inspects it while 
 `--bundle-id` narrow it to; several or none left is `INVALID_ARGS`, listing the apps. The device is pinned with its
 OS's major version (D49, D66: `os: "27"`): the `--device` model (a simulator's model, not its name), by default the newest iPhone (on the newest iOS an iPhone simulator has, the
 latest generation's base model: `iPhone 18` before `iPhone 18 Pro`), on the newest iOS it's available with
-(`[DeviceInfo].newest(model:)` in DeviceIOS). An unsupported project, a folder that's already a project, or no
+(`newest` in `device-ios`). An unsupported project, a folder that's already a project, or no
 matching simulator exits `2`.
 
 `build` builds the target `crampet.yaml` names for `--platform` in the project `--project` is in (found as `env`
@@ -332,7 +330,7 @@ long it took. Xcode doesn't report whether it rebuilt anything, so neither does 
 says the app is the same. A failed build exits `2`, with the build log's path in the hint.
 
 `run` runs the flows of the project `--project` is in (found as `env` finds it); each option is one of
-`RunRequest`'s (D51), so the CLI only parses them, calls `startRun`, and prints the session's events as `events`
+`RunRequest`'s (D51), so the CLI only parses them, calls `start_run`, and prints the session's events as `events`
 streams them. It selects the flows with one of the `--flow` ids or one of the `--tag`s (all flows without either);
 an unknown id or tag is an error ([04 The project's flows](04-flow-format.md#the-projects-flows)).
 `--env` names an environment `crampet.yaml` declares; without it the run has none. Flows that can't run in the
@@ -355,12 +353,12 @@ of step snapshots, the flow a cancel or an error stopped midway and its step, th
 (from `runSelected`), the flows a cancelled or failed run didn't get to, and the session's folder. A session that
 ended `error` (a build, the simulator, the driver) also prints its error and hint on stderr, and so does a log that
 couldn't be read to its end, after the summary of what was read. Output is line-buffered, so a CI log shows each
-line as it's printed. Ctrl-C cancels the run through `Engine.cancel`, which stops the driver (with its shutdown
+line as it's printed. Ctrl-C cancels the run through `Engine::cancel`, which stops the driver (with its shutdown
 request) and everything it started and logs `cancelled`; the summary still prints.
 
 `run`'s exit code is its `RunOutcome` (Engine, from the session's state and flow results, so the app shows the
 same verdict): `130` cancelled (as a shell reports an interrupt); else `1` a flow failed; else `2` the run couldn't
-start, ended `error` or didn't end, or a flow couldn't go on (`RunResult.Status.error`: the device or the driver);
+start, ended `error` or didn't end, or a flow couldn't go on (a flow result's `error` status: the device or the driver);
 else `0`. A failure wins over an error, so a driver crash after a failed flow doesn't hide the failure. Skipped
 flows don't count.
 
@@ -370,7 +368,7 @@ or ended `error`; not when the run couldn't start. It renders the same verdicts 
 `skipped` when it was cancelled and `error`s otherwise, so a failed build doesn't read as green in CI. A report that
 can't be written turns a run that passed into exit `2`; any other exit code stays.
 
-Ctrl-C stops any command: `main` runs it as a task the first Ctrl-C cancels, so it stops its child processes in
+Ctrl-C stops any command: the first one cancels it, so it stops its child processes in
 order (`ProcessRunner` starts each in a process group of its own, which a terminal's SIGINT doesn't reach), and
 exits `130`. A second Ctrl-C quits at once, leaving what's still running.
 

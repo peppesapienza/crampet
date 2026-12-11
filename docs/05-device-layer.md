@@ -1,14 +1,14 @@
 # 05 — Device layer
 
-The **`Device` context** (module `CrampetDevice`) holds the platform-neutral element model, the ports a platform
-implements (the device's lifecycle, the UI driver and how that driver is built and started) and `DeviceSession`, which
-the rest of Crampet acts through. The **`DeviceIOS` adapter** (`CrampetDeviceIOS`) is the only module that knows how
-iOS simulators are controlled: simctl, CrampetDriver's build, launch and HTTP client, snapshot normalisation and the
-Xcode tools. `ElementSelector`s are a Flows concept, so `Device` doesn't know them: selector matching lives in
-`Execution` (`SelectorMatcher`).
+The **`device` context** holds the platform-neutral element model, the ports a platform implements (the device's
+lifecycle, the UI driver and how that driver is built and started) and `DeviceSession`, which the rest of Crampet acts
+through. The **`device-ios` adapter**, with `driver-client` (the `/v1` client every platform shares), is the only code
+that knows how iOS simulators are controlled: simctl, CrampetDriver's build, launch and HTTP API, snapshot
+normalisation and the Xcode tools. `ElementSelector`s are a `flows` concept, so `device` doesn't know them: selector
+matching lives in `execution` (`SelectorMatcher`).
 Decisions: [ADR-0002](adr/0002-own-xcuitest-driver.md) (own XCUITest driver),
 [ADR-0008](adr/0008-platform-neutral-device-layer.md) (platform-neutral seams) and
-[ADR-0010](adr/0010-ddd-bounded-contexts.md) (module structure).
+[ADR-0010](adr/0010-ddd-bounded-contexts.md) (bounded contexts).
 
 ## Parts
 

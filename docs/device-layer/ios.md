@@ -18,14 +18,14 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 | logs | `simctl spawn <udid> log show --style ndjson --info --start @<epoch> --predicate 'process == "<CFBundleExecutable>"'` (the executable from `simctl appinfo`; `@<epoch>` because `log show` rejects ISO dates). Lines from `com.apple.*` subsystems are marked `isSystem` |
 | crashes | `.ips` files in the host's `~/Library/Logs/DiagnosticReports`, written ~4–6 s after the crash: header line with `bundleID`, body with `coalitionName` `com.apple.CoreSimulator.SimDevice.<udid>`, exception, termination and the faulting thread. Swift's `fatalError` message is **not** in a simulator report; it's in the app log |
 
-`SimctlLifecycle` (`DeviceIOS/Simulator`) implements `DeviceLifecycle` with these. Every shell-out goes through the
-`Processes` module's `ProcessRunner` (ADR-0011).
+`SimctlLifecycle` (`crates/device-ios/src/simulator`) implements `DeviceLifecycle` with these. Every shell-out goes
+through the `processes` crate's `ProcessRunner` (ADR-0011).
 
 ### Creating simulators
 `boot` creates a simulator when no available one matches the spec's model and OS (D66;
-`SimctlLifecycle+Creating.swift`). It tries the installed iOS runtimes that match the OS, newest first, and the
+`simulator/creating.rs`). It tries the installed iOS runtimes that match the OS, newest first, and the
 first whose supported device types include the model wins. The simulator is named `Crampet <model> (iOS <version>)`
-(`Crampet iPhone 17 (iOS 27.0)`), so later runs select it like any other and `deleteCreated()` (`crampet doctor
+(`Crampet iPhone 17 (iOS 27.0)`), so later runs select it like any other and `delete_created` (`crampet doctor
 --clean`) finds it by that exact name, whichever project made it. Crampet never downloads a runtime. Both failures are
 `DEVICE_NOT_FOUND`:
 - no matching runtime is installed: "No iOS 27 simulator runtime is installed", with the hint to install one in
@@ -44,17 +44,16 @@ first whose supported device types include the model wins. The simulator is name
   unit-tested on macOS without a simulator. Simulators share the host
   network stack, so the host connects to localhost directly.
 - `drivers/ios/CrampetDriverCore` holds the `/v1` types, the router and the HTTP server, and depends on SwiftNIO
-  only. The hosts have their own types: `contracts/driver/` keeps the two ends in step. Until the cutover the Swift
-  host's are `packages/core`'s `Driver` module.
+  only. The host's types are the `driver-api` crate: `contracts/driver/` keeps the two ends in step.
 
 ### Build & launch
-In `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`):
+In `crates/device-ios/src/driver` (`DriverBuild`, `DriverProcess`):
 1. `DriverBuild` gets the driver's `.xctestrun`. In a checkout, or from `CRAMPET_DRIVER_SOURCES`, it runs
    `xcodebuild build-for-testing -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver
    -destination 'generic/platform=iOS Simulator'` from the sources [found below](#where-the-driver-is), into a
    cache under `~/Library/Application Support/Crampet/driver/` (D55). An install ships the products already built
    (`DriverProducts`) and uses them as they are, with no build (D55 as amended 2026-10-19, #138).
-   - Cache entry: `<crampet-version>/<xcode-build>/<hash>/`, where the version is `Crampet.version` (Primitives, the
+   - Cache entry: `<crampet-version>/<xcode-build>/<hash>/`, where the version is `primitives`' `VERSION` (the
      CLI's `--version` too) and the hash is SHA-256 over everything the build reads from the repo: the project (with
      its `Package.resolved`), `CrampetDriverHost`, `CrampetDriverUITests` and `CrampetDriverCore`'s sources and
      manifest, all under `drivers/ios`, ignoring `xcuserdata` and Markdown (16 hex digits). The app and the
@@ -87,22 +86,22 @@ In `DeviceIOS/XCUITest` (`DriverBuild`, `DriverProcess`):
 
 ### Where the driver is
 Crampet finds the driver in one of two forms (D55, #14, amended 2026-10-19): **built products** in an install, and
-**sources** in a checkout or a `CRAMPET_DRIVER_SOURCES` folder, built on first use. `DriverBuild.locateSources()`
+**sources** in a checkout or a `CRAMPET_DRIVER_SOURCES` folder, built on first use. `DriverSources::locate`
 finds a folder, and the first candidate that has what it needs wins:
 
 1. `CRAMPET_DRIVER_SOURCES`, for development and CI, with a leading `~` expanded (a quoted or env-file value arrives
    unexpanded). A folder named here that doesn't hold the sources is `CONFIG_INVALID`: it never falls through to
    another candidate.
-2. Relative to the running executable, after resolving symlinks (`Bundle.main.executableURL`):
+2. Relative to the running executable, after resolving symlinks:
    `../share/crampet/driver`, then `../Resources/driver`. These hold built products: an `.xctestrun` and the two
    `Debug-iphonesimulator/` apps it runs (`DriverProducts`), used with no build. Sources there are still accepted
    after products, as the fallback, until #145 measures products across Xcode versions; then these take products
    only (D55, 2026-10-20).
-3. The checkout `crampet` was compiled in (`#filePath`), which is what `scripts/crampet` (`swift run` in `apps/cli`) uses.
+3. The checkout `crampet` was compiled in, which is what `cargo run` uses.
 4. Otherwise `BUILD_FAILED`, listing where it looked, with a hint to set `CRAMPET_DRIVER_SOURCES`.
 
 A sources folder counts only if it has what the build reads (the requirements are
-[below](#a-crampet_driver_sources-folder)). `XCUITestDriverLauncher` and `doctor` look
+[below](#a-crampet_driver_sources-folder)). `XcuiTestDriverLauncher` and `doctor` look
 with the Engine's environment (D44) and build into the same cache (`<store>/driver`). `crampet doctor` shows the
 folder, whether it holds sources or the built driver, and why it was picked ("Driver location"). The
 executable, the environment and the checkout are parameters, so the unit tests lay out each install in a temporary
@@ -157,8 +156,7 @@ For driver development and CI, where the driver is built on first use into the c
 CLI and the app never build the driver (D55).
 - It is shaped like the repo: `drivers/ios/` (without `xcuserdata`), with `CrampetDriver.xcodeproj`,
   `CrampetDriverHost`, `CrampetDriverUITests` and `CrampetDriverCore`'s `Package.swift` and `Sources`. A checkout is
-  the usual case. Until the cutover the Swift host also asks for `packages/core`'s `Package.swift` and its `Driver`,
-  `HTTP` and `Primitives` folders, which the build no longer reads.
+  the usual case.
 - The driver project's `project.xcworkspace/xcshareddata/swiftpm/Package.resolved` pins every package the manifest
   needs. Builds use only those pins and never rewrite the file (#157). A package with no pin is still resolved,
   without being written down, so the cache key doesn't see it: after adding a dependency, update the pins with
@@ -166,7 +164,7 @@ CLI and the app never build the driver (D55).
   2026-10-21). Its `originHash` differs per checkout path and doesn't need to match.
 
 ### The app under test
-`XcodeBuildStrategy` (`DeviceIOS/Build`, the `BuildStrategy` port of Projects) builds the project's iOS target. Unlike
+`XcodeBuildStrategy` (`crates/device-ios/src/build`, the `BuildStrategy` port of `projects`) builds the project's iOS target. Unlike
 the driver, it keeps no cache of its own: Xcode's incremental build decides what changed (D47).
 - `xcodebuild build -quiet -project|-workspace <root>/… -scheme S -configuration C
   -destination 'generic/platform=iOS Simulator' -derivedDataPath <dd> -skipMacroValidation
@@ -187,29 +185,28 @@ the driver, it keeps no cache of its own: Xcode's incremental build decides what
 - **Pruning.** Every build prunes the project's other checkouts, while Xcode builds, whether or not the build
   succeeds. A checkout is removed (DerivedData, copies of the app, any `.discarded-*` beside it, `.lock`, `.root`,
   `.failed.log`) when its recorded root no longer exists (a removed worktree), or when it wasn't built for 30 days
-  (`pruneAfter`), by `.root`'s time, or `.lock`'s for a folder that has a lock but no `.root`. A folder with neither
+  (`PRUNE_AFTER`), by `.root`'s time, or `.lock`'s for a folder that has a lock but no `.root`. A folder with neither
   has never been built and goes at once: the lock that pruning itself takes to remove it is never read as a build.
   - Never pruned: the checkout just built; one whose lock is held (pruning holds the lock while removing, and a build
     re-takes a lock whose file was removed under it); files that aren't a checkout's (a name of 16 hex digits).
-  - The deleting runs on `BlockingWork`. It is best effort: a failure leaves the folder for the next build, and a root
+  - The deleting is best effort: a failure leaves the folder for the next build, and a root
     on an unmounted volume counts as gone (the cost of a wrong call is one clean build).
 - Measured on the fixture (2026-10-15, Xcode 27.0): about 10 s for a clean build, about 1.2 s for an up-to-date one.
 - `force` builds from clean. It moves `<dd>` aside to `<checkout>.discarded-<uuid>`, which is instant, and deletes it
   while Xcode builds. A real DerivedData can take seconds to delete. The next build also deletes any a crash left
   behind.
-- Deleting a DerivedData, copying the app and hashing it run on dispatch queues (`BlockingWork`), not on Swift's
-  cooperative pool. That pool has one thread per core, so blocking work there would stall the app's other tasks.
-  Hashing, which the caller waits for, runs at user-initiated priority; deleting runs at utility priority.
+- Deleting a DerivedData, copying the app and hashing it run on tokio's blocking threads, so they don't stall the
+  other tasks.
 - **The artifact is a copy** (D48). The `.app` is the one in the products folder with the target's bundle id (if none
   matches, `BUILD_FAILED` naming the apps it did build). Inside the lock, the build clones it (`clonefile`: copy on
   write on APFS, so nearly free; a plain copy elsewhere) into `<checkout>.apps/<uuid>/<App>.app` and returns that as
   `Build.artifact`. The lock is released when `build` returns, and the next build of the checkout, above all a `force`
   one, rewrites or deletes the DerivedData, so a caller installing from it could lose the files; the copy is the
-  caller's. Copies are swept when they're a day old (`appsKeptFor`), by the next build of the checkout, or with the
+  caller's. Copies are swept when they're a day old (`APPS_KEPT_FOR`), by the next build of the checkout, or with the
   checkout when it's pruned. A caller that keeps one longer copies it.
 - A failed build writes its output to `<checkout>.failed.log` and throws `BUILD_FAILED` with that path, like
   `DriverBuild`. No usable Xcode is `TOOLCHAIN_MISSING`. Errors from the file system (the lock's folder, the copy,
-  reading the app to hash it) are `CrampetError`s too, not Foundation's.
+  reading the app to hash it) are `CrampetError`s too.
 - `Build.fingerprint` is SHA-256 over every file in the copy (16 hex digits), taken after the lock is released, so it
   doesn't hold up other builds. A run records it, so two runs show whether the app under test changed. It covers the
   whole bundle because a Debug build's code is in `<App>.debug.dylib`, not the executable. Every build hashes the
@@ -221,7 +218,8 @@ The platform-neutral HTTP API is specified in [08-interfaces](../08-interfaces.m
 
 ### Snapshot
 - `XCUIApplication(bundleIdentifier:).snapshot()` returns an `XCUIElementSnapshot` tree, flattened to
-  the driver's `RawSnapshot` (`Sources/Driver/API`), which `DeviceIOS/Normalization` turns into a `Snapshot`.
+  the driver's `RawSnapshot`, which the host turns into a `Snapshot`
+  ([§4](snapshot-normalisation.md#4-snapshot-normalisation--elementnode)).
 - `hasFocus` is keyboard focus, read from each snapshot node's `hasKeyboardFocus`: an undocumented attribute the
   snapshot object has (not in `dictionaryRepresentation`), only read (D4). XCTest's own `hasFocus` is the tvOS focus
   engine's and never true for an iOS field. A `hasKeyboardFocus == true` query would find the same field but cost

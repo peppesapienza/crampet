@@ -62,13 +62,10 @@ Docs: https://code.claude.com/docs/en/headless · CLI reference: https://code.cl
 - CLI (Apache-2.0): https://github.com/mobile-dev-inc/maestro · Docs: https://docs.maestro.dev
 - YAML flows: an `appId` header, `---`, then commands. Crampet borrows command naming and exports to it; no runtime dependency.
 
-## Swift ecosystem
-- MCP Swift SDK: https://github.com/modelcontextprotocol/swift-sdk (0.12.x ships `StatelessHTTPServerTransport` / `StatefulHTTPServerTransport`: framework-agnostic, no socket; we host them on SwiftNIO)
-- Yams (YAML), GRDB (SQLite), swift-argument-parser.
-- SwiftNIO: https://github.com/apple/swift-nio (`NIOCore`, `NIOPosix`, `NIOHTTP1`; only in the `HTTP` module)
-- swift-subprocess 1.x: https://github.com/swiftlang/swift-subprocess (process spawning, only in the `Processes` module; no escaping `Execution` handle in 1.0)
+## Swift (the iOS driver)
+- SwiftNIO: https://github.com/apple/swift-nio (`NIOCore`, `NIOPosix`, `NIOHTTP1`): the driver's HTTP server.
 
-## Rust ecosystem (the rebuild, ADR-0018; gathered 2026-12-05, unverified until M4)
+## Rust ecosystem (ADR-0018; gathered 2026-12-05, before the rebuild: the workspace's `Cargo.toml` has what it uses)
 - GPUI: https://gpui.rs, Zed's GPU-accelerated UI framework. It's being split out of the Zed monorepo into its own
   repository. The last official crates.io release (0.2.x) lagged the repo for about a year, and forks fill the gap
   (`gpui-ce`, Longbridge's `gpui-kit`/`gpui-base`). M4 picks the source and pins it (R-O3).

@@ -4,16 +4,17 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 
 ## 1. Interfaces
 
-The ports and types live in `Sources/Device`, whose doc comments are the reference:
-- `DeviceLifecycle` (`Lifecycle/DeviceLifecycle.swift`) controls a device outside the app's UI: find, boot, prepare,
-  install, launch, permissions, and the evidence a run collects. iOS: `SimctlLifecycle`.
-- `UIDriver` (`Interaction/UIDriver.swift`) acts inside the app: snapshots, element actions (§1.1), raw swipes,
-  alerts, buttons, the keyboard and screen frames (§1.3). iOS: `XCUITestUIDriver`, over CrampetDriver's HTTP API.
-- `DriverLauncher` (`Interaction/DriverLauncher.swift`) builds the platform's driver and starts it on a device, which
-  is how a run gets its `UIDriver` (#13). iOS: `XCUITestDriverLauncher`.
-- `DeviceSession` (`Session/DeviceSession.swift`) is what the rest of Crampet uses: session refs, identity queries,
-  actions with an effect check, waits. `ScreenFrames` (`Session/ScreenFrames.swift`) feeds the live mirror (§1.3).
-- `SelectorMatcher` is in `Execution`, not `Device`, because selectors are a Flows concept. The `Runner` composes it
+The ports and types live in `crates/device`, whose doc comments are the reference:
+- `DeviceLifecycle` (`src/lifecycle/mod.rs`) controls a device outside the app's UI: find, boot, prepare, install,
+  launch, permissions, and the evidence a run collects. iOS: `SimctlLifecycle`.
+- `UIDriver` (`src/interaction/driver.rs`) acts inside the app: snapshots, element actions (§1.1), raw swipes,
+  alerts, buttons, the keyboard and screen frames (§1.3). `HttpUIDriver` (`driver-client`) implements it over the
+  driver's HTTP API.
+- `DriverLauncher` (`src/interaction/launcher.rs`) builds the platform's driver and starts it on a device, which is how
+  a run gets its `UIDriver` (#13). iOS: `XcuiTestDriverLauncher`.
+- `DeviceSession` (`src/session/mod.rs`) is what the rest of Crampet uses: session refs, identity queries, actions
+  with an effect check, waits. `ScreenFrames` (`src/screen_frames.rs`) feeds the live mirror (§1.3).
+- `SelectorMatcher` is in `execution`, not `device`, because selectors are a `flows` concept. The `Runner` composes it
   with the session: `waitFor` waits until the selector matches one element, `scrollUntilVisible` scrolls and matches,
   bounded by `maxScrolls`.
 
@@ -35,9 +36,9 @@ hardware back button on iOS, screen frames in a fake) answers `UNSUPPORTED`.
 
 Design rules:
 - **The host decides *which* element; the driver re-finds it and acts on it in a single request.**
-  - Host: normalisation (`DeviceIOS`), ref allocation and waits (`DeviceSession`), selector matching (ranking,
-    relational selectors, fallbacks, ambiguity) and scroll-until-visible (`SelectorMatcher` + `Runner` in `Execution`).
-    This logic lives in Swift, is unit-tested with recorded snapshots, and is reused for Android.
+  - Host: normalisation (the platform's adapter), ref allocation and waits (`DeviceSession`), selector matching
+    (ranking, relational selectors, fallbacks, ambiguity) and scroll-until-visible (`SelectorMatcher` + `Runner` in
+    `execution`). This logic is unit-tested with recorded snapshots and is reused for Android.
   - Driver: snapshots, plus acting on an element identified by an exact-match `ElementQuery` at action time.
 - **Flows and actions are identity-based, never coordinate-based.** Coordinates from an earlier snapshot are never sent
   to the driver. The only coordinate inputs are explicit `point` selectors (grade F, flagged) and raw `swipe` gestures.
@@ -50,7 +51,7 @@ Design rules:
   There are no sleeps. The interval doesn't back off: a snapshot takes 50–110 ms, and doubling the interval to 1 s
   made a wait end up to a second after its condition held.
 - A step that follows an action within 300 ms can find its element on the screen that action settled on
-  (`DeviceSession.latestIfRecent`) instead of a new snapshot. Only a match counts: an absence is always read off a new
+  (`Committed::recent`) instead of a new snapshot. Only a match counts: an absence is always read off a new
   snapshot, and when the driver refuses the action because the screen moved on, the runner finds the element again on
   a new one. A launch makes the latest snapshot old at once.
 - `scroll` is a raw swipe through the middle of an area, from 70% to 30% of the way across it: a named container, else
@@ -75,7 +76,7 @@ So every element action goes through these steps:
 1. **Build the identity query (host).** From the chosen `ElementNode`:
    - use `identifier` when present (with the label if the identifier alone is shared);
    - otherwise use the native type + label, or the native type + text;
-   - add `index` only when the snapshot has several identical matches (`Snapshot.query(for:)` counts them as the
+   - add `index` only when the snapshot has several identical matches (`Snapshot::query` counts them as the
      driver will);
    - a query needs at least one identity key (identifier, label or text): role and index only narrow, and the driver
      answers `INVALID_ARGS` to a query without one;
@@ -127,11 +128,11 @@ Android uses the same pattern: UiAutomator `By.res()` / `By.desc()` / `By.text()
 An `ElementFingerprint` records what an element is and where it sits, in selector vocabulary. `InteractionTrace` keeps
 one for the target of every tool call, with the screen it was on (D69), and synthesis picks selectors from it
 ([06 §1](../06-agents.md#1-roles)).
-`Snapshot.fingerprint(of: ref)` builds one (`nil` for a ref that isn't in the snapshot). `DeviceSession.fingerprint(of:)`
-does the same against the latest screen, with `element(_:)`'s stale-ref errors; it also accepts system surfaces,
+`Snapshot::fingerprint` builds one (`None` for a ref that isn't in the snapshot). `DeviceSession::fingerprint`
+does the same against the latest screen, with `element`'s stale-ref errors; it also accepts system surfaces,
 because describing an element isn't acting on it.
 
-The type is `ElementFingerprint` (`Sources/Device/Elements/ElementFingerprint.swift`): the element's role, identity
+The type is `ElementFingerprint` (`crates/device/src/elements/fingerprint.rs`): the element's role, identity
 strings, frame in points as captured, whether it's on a system surface, and its ancestry, nearest first.
 
 
@@ -146,8 +147,7 @@ What's in it and why (D33):
 - **Equality is exact.** The frame isn't bucketed, so a scroll or the keyboard makes a new fingerprint. A grid would
   flip elements that sit on a bucket edge and would lose the position a `point` selector needs. Whether an element
   that moved is still "the same" is up to the consumer, as `SessionRefs` decides with its 24 pt drift.
-- **No hash.** Swift's `Hasher` is seeded per process and CryptoKit isn't on Linux (the same reasons as D23). A
-  `Codable` value is stored as it is and compared field by field.
+- **No hash** (D23). The value is stored as it is and compared field by field.
 - **No ambiguity counts.** Device would count exact matches, but selectors normalise strings (D16) and count a twin
   once (D21). So synthesis checks a candidate selector's uniqueness against the trace's snapshot with selector
   semantics, rather than trusting a count from Device.
@@ -155,15 +155,15 @@ What's in it and why (D33):
   the snapshot is kept anyway. But a recording should read on its own (an event log, a CI artifact, the review UI)
   without loading a snapshot per action, and a fingerprint costs a few hundred bytes next to tens of KB per snapshot.
 - Strings are the snapshot's. Fingerprint a snapshot from `redactingSecrets` when a secret may have been typed
-  (boundary 7). The session doesn't know the secrets, so `AgentTools` redacts, with the tool session's
-  `SecretScope.resolved`.
+  (boundary 7). The session doesn't know the secrets, so `agent-tools` redacts, with the tool session's
+  `SecretScope`.
 
 ### 1.3 Screen frames
 
 `ScreenFrames` gives the app's live mirror (D62) a device's screen without the app knowing the driver (boundary 2).
-It is an `AsyncSequence` of JPEG frames in `Device`, over any `UIDriver`, so the rate logic is written once and an
-Android driver only has to implement `screenFrame(scale:)`. A driver that can't answers `UNSUPPORTED`, the protocol
-extension's default, so fakes needn't implement it.
+It is a stream of JPEG frames in `device`, over any `UIDriver`, so the rate logic is written once and an Android
+driver only has to implement `screen_frame`. A driver that can't answers `UNSUPPORTED`, the trait's default, so fakes
+needn't implement it.
 
 - **Pull to start, drop to stop.** Iterating starts the polling; leaving the loop, cancelling the consuming task or
   dropping the iterator stops it, and nothing is captured before or after. Each iteration is its own stream.
@@ -176,14 +176,14 @@ extension's default, so fakes needn't implement it.
   waits for a snapshot, and the driver captures off the main thread, so it never delays one either.
 - **Newest wins.** The stream buffers one frame, so a slow consumer sees the latest rather than a queue, and a frame
   captured before one already handed out (the slower of the two requests) is dropped: frames arrive in capture order.
-- **A device that comes later.** `init(device:)` takes a closure that is awaited when iteration starts; `nil` ends the
-  stream. It is asked again when the driver turns out to be gone, and `nil` then means the driver went away on purpose,
-  so the stream ends without an error: that is how `Engine.screenFrames` follows a run session, whose driver may not
+- **A device that comes later.** The stream takes a closure that is awaited when iteration starts; `None` ends it.
+  It is asked again when the driver turns out to be gone, and `None` then means the driver went away on purpose,
+  so the stream ends without an error: that is how `Engine::screen_frames` follows a run session, whose driver may not
   be up yet and stops with the session.
 - **A failed frame is skipped** (a timeout, an XCTest exception, a mismatched answer); the poller asks again at its
   next turn. The stream ends only when the consumer stops or the driver is gone: `DRIVER_UNAVAILABLE` five requests in
   a row ends it, throwing that error, while one refused connection under load is skipped like any other failure.
 
-`XCUITestUIDriver.screenFrame(scale:)` is `POST /v1/screen/frame` with the default quality and an `offMain` capture,
-timing out after 5 s. A run session's frames come through `Engine.screenFrames(of:)`
+`HttpUIDriver::screen_frame` is `POST /v1/screen/frame` with the default quality and an `offMain` capture,
+timing out after 5 s. A run session's frames come through `Engine::screen_frames`
 ([08 §3](../08-interfaces.md#3-engine-public-api)).

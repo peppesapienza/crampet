@@ -7,19 +7,19 @@
 
 The domain's vocabulary, grouped by bounded context ([ADR-0010](adr/0010-ddd-bounded-contexts.md)): what each
 context owns, the invariants its aggregates keep and the state machines its sessions follow. The types are in
-`packages/core/Sources/<Context>/`, and their doc comments are the reference for fields and signatures.
+`crates/<context>/`, and their doc comments are the reference for fields and signatures.
 
 ## Context map
 
-| Context | Kind | Module | Owns | Details |
+| Context | Kind | Crate | Owns | Details |
 |---|---|---|---|---|
-| Primitives | Primitives | `CrampetPrimitives` | typed ids, errors, the UI vocabulary shared by Device and Flows, geometry | below |
-| Projects | Supporting | `CrampetProjects` | **`Project`**: a checkout, its `crampet.yaml`, what kind of app it holds, builds | below |
-| Flows | Core | `CrampetFlows` | **`Flow`**: the flow file, its selectors, patches and the project's set of flows | [04-flow-format](04-flow-format.md) |
-| Device | Supporting | `CrampetDevice` | a platform-neutral device: elements, snapshots, fingerprints, the device ports | below, [05-device-layer](05-device-layer.md) |
-| Execution | Core | `CrampetExecution` | **`Run`**: deterministic runs, selector matching, results and divergences | below |
-| Authoring | Core | `CrampetAuthoring` | the authoring session, its plan, synthesis and the agent ports it drives | below, [06-agents](06-agents.md) |
-| Healing | Core | `CrampetHealing` | **`HealProposal`**: triage, heal policy, the heal session | below, [07-healing](07-healing.md) |
+| Primitives | Primitives | `primitives` | typed ids, errors, the UI vocabulary shared by Device and Flows, geometry | below |
+| Projects | Supporting | `projects` | **`Project`**: a checkout, its `crampet.yaml`, what kind of app it holds, builds | below |
+| Flows | Core | `flows` | **`Flow`**: the flow file, its selectors, patches and the project's set of flows | [04-flow-format](04-flow-format.md) |
+| Device | Supporting | `device` | a platform-neutral device: elements, snapshots, fingerprints, the device ports | below, [05-device-layer](05-device-layer.md) |
+| Execution | Core | `execution` | **`Run`**: deterministic runs, selector matching, results and divergences | below |
+| Authoring | Core | `authoring` | the authoring session, its plan, synthesis and the agent ports it drives | below, [06-agents](06-agents.md) |
+| Healing | Core | `healing` | **`HealProposal`**: triage, heal policy, the heal session | below, [07-healing](07-healing.md) |
 
 Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1](02-architecture.md#21-context-map--dependency-rule).
 
@@ -30,38 +30,38 @@ Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1
 | `Flow` | Flows | Step ids are unique within the flow and stable (patches address ids, not indices). Every step has an intent and exactly one action. No computed version: two flows are the same version when their canonical text is equal (D23). |
 | `Run` | Execution | Pinned to one setup (device, OS, locale, build, commit) and, per result, to the snapshots of every flow that ran (D23). Results are appended as flows finish; a finished run is immutable. |
 | `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. It applies only to its base flow: the current flow's canonical text equals `baseFlow` (otherwise `superseded`). |
-| `Project` | Projects | One checkout of the project: its root and the `.crampet/crampet.yaml` parsed from it. `id` comes from `crampet.yaml` (`project.id`, D36), not from the root path, so every clone and worktree shares it; Engine's use cases take the `Project`, not the id (D45). Its descriptor isn't part of it: inspecting is a separate call, and `supported` is true only for `.iosNative` in v1. |
+| `Project` | Projects | One checkout of the project: its root and the `.crampet/crampet.yaml` parsed from it. `id` comes from `crampet.yaml` (`project.id`, D36), not from the root path, so every clone and worktree shares it; Engine's use cases take the `Project`, not the id (D45). Its descriptor isn't part of it: inspecting is a separate call, and `supported` is true only for `iosNative` in v1. |
 
 ## Primitives
 
-Value types every context shares (`Sources/Primitives/`). Ids are typed wrappers (`ProjectID`, `FlowID`,
-`FlowSnapshotID`, `RunID`, `SessionID`), never raw strings across a context boundary. Errors are `CrampetError`
+Value types every context shares (`crates/primitives`). Ids are typed wrappers (`ProjectId`, `FlowId`,
+`FlowSnapshotId`, `RunId`, `SessionId`), never raw strings across a context boundary. Errors are `CrampetError`
 with a closed code enum (AGENTS.md, Conventions). `Role` and `Permission` are the UI vocabulary Device (snapshots,
 lifecycle) and Flows (selectors, preconditions) share (D18); geometry is in plain points, the same in the driver's wire
 format and the domain, and a `Duration` is spelt in milliseconds in wire formats and flow files.
 
 ## Projects
 
-`Sources/Projects/`. A `Project` is one checkout: its root (the folder holding `.crampet/`) and its config as it was
+`crates/projects`. A `Project` is one checkout: its root (the folder holding `.crampet/`) and its config as it was
 opened. Opening one only reads the config (D45); what the folder holds is `ProjectInspector`'s separate answer, a
 `ProjectDescriptor`: the kind, the evidence for it and every app target its schemes build (empty unless supported).
-`checkSupported()` throws `PROJECT_UNSUPPORTED` for an unsupported kind, or when no scheme builds an iOS app.
+`check_supported` fails with `PROJECT_UNSUPPORTED` for an unsupported kind, or when no scheme builds an iOS app.
 
 - **Config.** `ProjectConfig` is the decoded `crampet.yaml` (below). Sections other contexts consume are plain settings
-  here, and Engine maps them to the owner's types (`Engine/ProjectConfig+Contexts.swift`): defaults, interruptions and
+  here, and Engine maps them to the owner's types (`crates/engine/src/contexts.rs`): defaults, interruptions and
   evidence to the runner's configuration, `device` to a `DeviceSpec`, `healing` to the heal policy, `agents` to the
   agent roles.
 - **Environments** hold names only, never values (D35, D40). `--env` selects only a declared environment (D41); the
-  values are in env vars and the gitignored `.crampet/env/<name>.env`, read by the `Secrets` adapter (D39).
+  values are in env vars and the gitignored `.crampet/env/<name>.env`, read by the `secrets` adapter (D39).
 - **Builds.** A `Build`'s fingerprint is a hash of the built app (D47): runs record it to tell whether the app under
   test changed. `BuildStrategy` builds incrementally, and `force` builds clean.
-- **Ports** owned here: `BuildStrategy` (DeviceIOS's `xcodebuild`; Gradle later), `XcodeProjectReader` (DeviceIOS),
-  `SecretProvider` (Secrets) and `ProjectRepository` (Persistence: where each project was last opened, most recent
+- **Ports** owned here: `BuildStrategy` (`device-ios`'s `xcodebuild`; Gradle later), `XcodeProjectReader` (`device-ios`),
+  `SecretProvider` (`secrets`) and `ProjectRepository` (`persistence`: where each project was last opened, most recent
   first).
 
 ### Inspection
 
-`ProjectInspector.inspect(root)` tells the kind from the files, then asks `XcodeProjectReader` about a native iOS app:
+`ProjectInspector::inspect` tells the kind from the files, then asks `XcodeProjectReader` about a native iOS app:
 
 - **Markers at the root**, cross-platform stacks first, because they generate Xcode projects of their own:
   `pubspec.yaml` with `sdk: flutter` → `flutter`; `package.json` depending on `expo` → `expo`, on `react-native` →
@@ -149,15 +149,15 @@ dangerousLabels: []               # agents ask before tapping these; whole label
 ## Flows
 
 The flow's types (`Flow`, `Step`, `Step.Action`, `ElementSelector` and its grades, `Template`, `FlowPatch`) are
-specified in [04-flow-format](04-flow-format.md). They are decoded strictly from the flow file but not `Encodable`:
+specified in [04-flow-format](04-flow-format.md). They are decoded strictly from the flow file and have no `Serialize`:
 the canonical writer writes them. The context also owns the YAML codec, the canonical writer, the Maestro exporter
 (planned), `FlowLibrary` (a project's flows, checked as a set: unique ids, every `runFlow` resolves; D32),
 `FlowSummary` (a flow's header without its steps) and the `FlowRepository` port, implemented by `FlowFiles` in
-`Persistence`. See [04 The project's flows](04-flow-format.md#the-projects-flows).
+`persistence`. See [04 The project's flows](04-flow-format.md#the-projects-flows).
 
 ## Device (platform-neutral)
 
-`Sources/Device/`. The platform adapter normalises its driver's raw tree into `ElementNode`s (`Elements/`), the same on
+`crates/device`. The platform adapter normalises its driver's raw tree into `ElementNode`s (`elements/`), the same on
 every platform; a `Snapshot` is one generation of that tree plus the system's surfaces (alerts, permission prompts,
 the keyboard), and a ref is valid only for its generation. Rules the types don't show:
 
@@ -166,17 +166,17 @@ the keyboard), and a ref is valid only for its generation. Rules the types don't
 - `label` is the accessible name and `text` what static text shows, on every platform (D64).
 - Whether an element is hittable is the driver's call at action time, not a snapshot trait; a switch's on/off is its
   `value`.
-- A snapshot carries no screenshot: `DeviceSession.screenshot(scale:)` takes one apart.
+- A snapshot carries no screenshot: `DeviceSession::screenshot` takes one apart.
 - An `ElementFingerprint`, captured at action time, is what synthesis picks selectors from (D33): equal fingerprints are
   the same element on an unchanged screen ([05 §1.2](device-layer/interfaces.md#12-element-fingerprints)).
-- What a platform can't do throws `UNSUPPORTED` (`pressButton(.back)` on iOS). A capability set (hardware back,
+- What a platform can't do throws `UNSUPPORTED` (the back button on iOS). A capability set (hardware back,
   clearing state in place, biometrics, push) arrives with Android (D19).
 
 `ElementQuery`, the `DeviceLifecycle` / `UIDriver` ports and `DeviceSession` are in
 [05-device-layer §1](device-layer/interfaces.md#1-interfaces).
 
-**`InteractionTrace`** (`Sources/Device/Trace/`) is the record of what an agent did on the device, in order.
-AgentTools records it, redacted through the session's secret scope (boundary 7), and Engine keeps it in the session's
+**`InteractionTrace`** (`crates/device/src/trace.rs`) is the record of what an agent did on the device, in order.
+`agent-tools` records it, redacted through the session's secret scope (boundary 7), and `engine` keeps it in the session's
 folder; Authoring synthesises from it and Healing reads it as evidence. Its entries are the device actions (the
 tool, the element as the screen showed it before the action, and whether the screen changed, the wait timed out or
 the tool refused), the agent's step boundaries (`mark_step`), `finish` with its proposed assertions, the agent's notes
@@ -191,7 +191,7 @@ wall-clock) join Primitives with the first context that needs them.
 
 ## Execution
 
-`Sources/Execution/`. A `Run` is one execution of a flow selection against one build, in a session whose folder holds
+`crates/execution`. A `Run` is one execution of a flow selection against one build, in a session whose folder holds
 its events and evidence. Its `Setup` pins it (D37): platform, device, OS, locale, build fingerprint, revision, trigger,
 environment and heal mode. The device name is the simulator's own, so on one a run created it reads
 "Crampet iPhone 17 (iOS 27.0)", not the model (owner's choice, #199).
@@ -210,13 +210,13 @@ environment and heal mode. The device name is the simulator's own, so on one a r
 
 ## Authoring
 
-`Sources/Authoring/`. The `Plan` is what the Planner proposes and the human edits and approves; `Plan.swift` holds its
+`crates/authoring`. The `Plan` is what the Planner proposes and the human edits and approves; `plan.rs` holds its
 invariants, and approval waits until every open question is answered (D52). `AuthoringSession` is a value type Engine
 holds, with pure transitions (D50, below). It keeps the project's flows at the start, which are what a plan may reuse,
 and doesn't hold the trace, which is in the session folder.
 
-The agent ports, implemented by `Agents`: `Planner`, `Explorer` (one agent conversation per session, resumed turn by
-turn; a turn ends with `finish` or `ask_user`) and `SynthesisReviewer`, which returns a `ReviewPatch`: a `FlowPatch` on the draft that `ReviewPatch.swift` checks only prunes or polishes actions and never drops or loosens an assertion ([06-agents §1](06-agents.md#the-synthesiser-pass)).
+The agent ports, implemented by `agents`: `Planner`, `Explorer` (one agent conversation per session, resumed turn by
+turn; a turn ends with `finish` or `ask_user`) and `SynthesisReviewer`, which returns a `ReviewPatch`: a `FlowPatch` on the draft that `review_patch.rs` checks only prunes or polishes actions and never drops or loosens an assertion ([06-agents §1](06-agents.md#the-synthesiser-pass)).
 
 **The `Synthesizer`** turns the trace and the plan into a flow draft with no model (boundary 4); the Synthesiser pass
 (#30) only refines it, as a patch ([06-agents §1](06-agents.md#1-roles)). Engine gives it the flow's id, name and
@@ -255,20 +255,20 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
 
 ## Healing
 
-**Planned (M11).** `Sources/Healing/` holds the patch invariants (`HealPatch`) so far; the design is
+**Planned (M11).** `crates/healing` holds the patch invariants (`HealPatch`) so far; the design is
 [07-healing](07-healing.md). Triage classes a
 failure as `drift`, `regression`, `flaky`, `environment` or `unknown`. A `HealProposal` (the aggregate) carries its run
 and flow, the canonical text of the flow it patches, the triage with its confidence and rationale, the patch (by step
 id, reviewed as a YAML diff), before/after evidence, the verification runs and its cost; its status is `pending`,
 `accepted`, `rejected`, `superseded` or `autoApplied`. Its invariant is checked when it's created (table above). The
-heal policy is 07's. Ports: `Triager` and `Healer` (Agents), `ProposalRepository` (Persistence).
+heal policy is 07's. Ports: `Triager` and `Healer` (`agents`), `ProposalRepository` (`persistence`).
 
 ## Sessions (application layer)
 
-A session is an `Engine` concept: a long-running, event-logged use case with an id, a state machine and a cost. Each
+A session is an `engine` concept: a long-running, event-logged use case with an id, a state machine and a cost. Each
 kind wraps its context's model: `AuthoringSession` (Authoring), `Run` (Execution), `HealSession` (Healing), and
-code repair (phase 2). A run session's states are `SessionState` (`Engine/SessionEvent.swift`); an authoring
-session's are `SessionEvent.AuthoringState`, logged as `authoringStateChanged`, and heal states join with heal sessions.
+code repair (phase 2). A run session's states are `SessionState` (`crates/engine/src/session_event/`); an authoring
+session's are `AuthoringState`, logged as `authoringStateChanged`, and heal states join with heal sessions.
 
 ## State machines
 

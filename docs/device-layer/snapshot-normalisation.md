@@ -4,17 +4,16 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 
 ## 4. Snapshot normalisation → `ElementNode`
 
-Done by each platform adapter (`Normalization/` in `DeviceIOS`) before the tree reaches the `Device` context. The tree
-stays faithful (every node, refs `e1…` in pre-order, app first, then system surfaces); pruning is the agent view's job.
-On iOS the adapter corrects two roles XCTest reports generically: a button in a tab bar is a `tab`, and a scroll
-indicator (an `other`; iOS has no scroll-bar type) is a `scrollBar`, recognised by shape, not its localised label:
-labelled, no identifier, no named descendants, at most 32 pt thick, along the trailing/bottom edge of its list or
-scroll view and at least half its length.
+Done on the host, before the tree reaches the `device` context. The tree stays faithful (every node, refs `e1…` in
+pre-order, app first, then system surfaces); pruning is the agent view's job.
 
-In the Rust rebuild the work is split in two. What every platform shares (refs in pre-order, the traits, empty
-attributes as none) is crampet-driver-client's `normalization.rs`, behind the `SnapshotRules` trait. What a platform
-decides (its role table, the tab and scroll-bar corrections, which button goes back, where a node's text is) is that
-platform's adapter: `IosRules` in crampet-device-ios's `normalization.rs`, which its launcher hands to `HttpUIDriver`.
+The work is split in two. What every platform shares (refs in pre-order, the traits, empty attributes as none) is
+`driver-client`'s `normalization.rs`, behind the `SnapshotRules` trait. What a platform decides (its role table, which
+button goes back, where a node's text is, and its corrections) is that platform's adapter: `IosRules` in `device-ios`'s
+`normalization.rs`, which its launcher hands to `HttpUIDriver`. On iOS the adapter corrects two roles XCTest reports
+generically: a button in a tab bar is a `tab`, and a scroll indicator (an `other`; iOS has no scroll-bar type) is a
+`scrollBar`, recognised by shape, not its localised label: labelled, no identifier, no named descendants, at most 32 pt
+thick, along the trailing/bottom edge of its list or scroll view and at least half its length.
 
 | ElementNode | iOS (XCUIElementSnapshot) | Android (UiAutomator, future) |
 |---|---|---|
@@ -38,10 +37,10 @@ the tree: a toolbar button is a `button` inside a `toolbar`, but a pop-up button
 disclosure triangle a `disclosure`, a radio button a `radio` and a check box a `checkbox` (all with Android
 equivalents). The exact type stays in `nativeType` for the driver and evidence.
 
-The agent view is `Snapshot.agentView()` in the `Device` context (so the `observe` tool in AgentTools and the triage and
-heal prompts in Agents render the same thing; D5). It returns an `AgentView` value: its `lines` are values (ref, role,
-name, attributes, or an offscreen count) that callers can pick or trim, and its `description` is the text sent to the
-model. One line per meaningful node, indented by depth:
+The agent view is `Snapshot::agent_view` in the `device` context (so the `observe` tool in `agent-tools` and the
+triage and heal prompts in `agents` render the same thing; D5). It returns an `AgentView` value: its lines are values
+(ref, role, name, attributes, or an offscreen count) that callers can pick or trim, and its `Display` is the text sent
+to the model. One line per meaningful node, indented by depth:
 `e12 [button] "Continue" id=signIn.continue`, then `text=`, `value=`, `placeholder=` and state (`disabled`,
 `selected`, `focused`, `scrollable`; a switch, checkbox or radio shows `on`/`off`).
 - Hoisted (children shown in their place): the application, windows, and containers and cells with no identifier or label.
@@ -62,50 +61,29 @@ header line), 90–97% less than the raw JSON.
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Caller<br/>(DeviceSession.observe)
-    participant DC as DriverClient<br/>(DeviceIOS)
-    participant HS as HTTPServer<br/>(HTTP, SwiftNIO)
-    participant R as DriverRouter<br/>(Driver/Server)
+    participant C as DeviceSession<br/>(device)
+    participant DC as HttpUIDriver<br/>(driver-client)
+    participant S as HTTP server and router<br/>(CrampetDriverCore)
     participant SR as SnapshotReader<br/>(drivers/ios)
     participant X as XCTest
-    participant N as Normalization<br/>(DeviceIOS)
-    participant AV as AgentView<br/>(Device)
 
-    C->>DC: snapshot(of: appID, generation:)
-    DC->>DC: send(.snapshot, SnapshotPayload)<br/>URLRequest POST /v1/snapshot + bearer token
-
+    C->>DC: snapshot
     rect rgba(128,128,128,0.12)
-    note over HS,X: Simulator process: the XCUITest runner
-    DC->>HS: HTTP request (127.0.0.1)
-    HS->>HS: NIO decodes the request,<br/>HTTPRequest.init(NIOHTTPServerRequestFull)
-    HS->>R: respond(to: request)
-    R->>R: authorize, handler(for:)
-    R->>R: run(_:with:) decodes SnapshotPayload
-    R->>SR: handle(.snapshot) closure, snapshot(payload)
+    note over S,X: Simulator process: the XCUITest runner
+    DC->>S: POST /v1/snapshot + bearer token (127.0.0.1)
+    S->>SR: authorize, decode the payload
     SR->>X: XCUIApplication.foreground(appId).snapshot()
     X-->>SR: XCUIElementSnapshot tree
     SR->>X: springboard.alerts[i].snapshot()<br/>(only if includeSystemSurfaces: not on a settle's first poll)
     X-->>SR: system alerts
-    SR->>SR: RawSnapshot.Node.init(snapshot, maxDepth:) recursive
-    SR-->>R: RawSnapshot (app, system, screen, orientation, durationMs)
-    R-->>HS: DriverResponse.success(raw).encoded
-    HS-->>DC: HTTP response (JSON)
+    SR-->>S: RawSnapshot (app, system, screen, orientation, durationMs)
+    S-->>DC: JSON
     end
 
-    DC->>DC: decode DriverResponse of RawSnapshot<br/>(failure envelope becomes CrampetError)
-    DC->>N: Snapshot(raw, generation:, appID:, takenAt:)
-    N->>N: ElementNode.init(raw, enclosing:, numbering:) recursive<br/>refs e1, e2 in pre-order, app then system
-    N->>N: Role.init(raw, enclosing:)<br/>table lookup, then tab in tabBar, scrollBar by shape
-    N-->>DC: Snapshot (domain: refs, roles, traits, nativeType)
-    DC-->>C: Snapshot
-
-    C->>AV: snapshot.agentView(includeOffscreen:)
-    AV->>AV: [root].lines(depth:, parent:, in: viewport)
-    AV->>AV: ElementNode.lines: presence is shown, hoisted or dropped
-    AV->>AV: line(depth:) and attributes
-    AV-->>C: AgentView (app and system lists of Line values)
-    C->>AV: description
-    AV-->>C: String for the model<br/>(Line.description, Attribute.description, quoted/token)
+    DC->>DC: decode into driver-api's RawSnapshot<br/>(a failure envelope becomes a CrampetError)
+    DC->>DC: SnapshotRules::snapshot, with the adapter's IosRules<br/>refs e1, e2 in pre-order, app then system
+    DC-->>C: Snapshot (domain: refs, roles, traits, nativeType)
+    C->>C: Snapshot::agent_view, then Display for the model
 ```
 
 ### Where each type is built
@@ -113,13 +91,14 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     A["XCUIElementSnapshot<br/><i>XCTest</i><br/>app.snapshot()"]
-    B["RawSnapshot / RawSnapshot.Node<br/><i>Driver/API, wire format</i><br/>SnapshotReader.swift"]
-    C["Snapshot / ElementNode<br/><i>Device, built in DeviceIOS</i><br/>Snapshot+RawSnapshot.swift"]
-    D["AgentView / Line<br/><i>Device</i><br/>AgentView.swift, agentView()"]
-    E["String<br/><i>sent to the model</i><br/>AgentView.description"]
+    B["RawSnapshot<br/><i>the driver, wire format</i><br/>SnapshotReader.swift"]
+    B2["RawSnapshot<br/><i>decoded on the host</i><br/>driver-api"]
+    C["Snapshot / ElementNode<br/><i>device</i><br/>built by driver-client + IosRules"]
+    D["AgentView<br/><i>device</i><br/>elements/agent_view.rs"]
+    E["String<br/><i>sent to the model</i>"]
 
     A -- "copy every node,<br/>empty to nil" --> B
-    B -- "JSON over HTTP" --> B2["RawSnapshot<br/><i>decoded on the host</i><br/>DriverClient.swift"]
+    B -- "JSON over HTTP" --> B2
     B2 -- "refs, roles, text,<br/>traits" --> C
     C -- "prune: hoist,<br/>drop, offscreen" --> D
     D -- "format and escape" --> E

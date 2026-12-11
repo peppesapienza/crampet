@@ -36,11 +36,11 @@ one is completed.
 | [M2](https://github.com/peppesapienza/crampet/milestone/2) Authoring | Intents become golden flows | Frozen; built work ported in M6, the rest in M9 |
 | [M3](https://github.com/peppesapienza/crampet/milestone/3) Mac app v1 | The engine behind a SwiftUI app | Frozen; built screens ported in M7, the rest in M9 |
 | **Rust migration**: what the Swift build has, at parity, on macOS, Linux and Windows | | |
-| [M4](https://github.com/peppesapienza/crampet/milestone/8) Foundations | Spikes, the Cargo workspace, three-OS CI, the domain crates | **Next** |
-| [M5](https://github.com/peppesapienza/crampet/milestone/9) Run path | Deterministic runs from the Rust CLI | Planned |
-| [M6](https://github.com/peppesapienza/crampet/milestone/10) Authoring | The authoring session in Rust | Planned |
-| [M7](https://github.com/peppesapienza/crampet/milestone/11) GPUI app | The app's screens in GPUI | Planned |
-| [M8](https://github.com/peppesapienza/crampet/milestone/12) Cutover | No Swift on the host | Planned |
+| [M4](https://github.com/peppesapienza/crampet/milestone/8) Foundations | Spikes, the Cargo workspace, three-OS CI, the domain crates | Built |
+| [M5](https://github.com/peppesapienza/crampet/milestone/9) Run path | Deterministic runs from the Rust CLI | Built |
+| [M6](https://github.com/peppesapienza/crampet/milestone/10) Authoring | The authoring session in Rust | Built |
+| [M7](https://github.com/peppesapienza/crampet/milestone/11) GPUI app | The app's screens in GPUI | Built |
+| [M8](https://github.com/peppesapienza/crampet/milestone/12) Cutover | No Swift on the host | Swift host deleted 2026-12-11 |
 | **New features**, in Rust only | | |
 | [M9](https://github.com/peppesapienza/crampet/milestone/13) Authoring & app, finished | M2's and M3's exits | Planned |
 | [M10](https://github.com/peppesapienza/crampet/milestone/7) Android | Second platform, from any host | Planned (was M7) |
@@ -141,7 +141,7 @@ Started 2026-10-17. Delivered so far:
 The SwiftUI app over the `Engine`: Projects, Overview, Author, Flows, Runs, Settings, with the live device mirror and
 session replay ([09-macos-app](09-macos-app.md), D56–D62).
 
-App-0 (#39, done 2026-10-20) laid the ground: the UI package (now `packages/ui`, `CrampetUI`), the design system, the shell, and the
+App-0 (#39, done 2026-10-20) laid the ground: the UI package (`CrampetUI`), the design system, the shell, and the
 seam that replays session logs into view state. Delivered since:
 - Projects, the init wizard and the doctor panel (2026-10-23; #40); Flows (2026-10-26; #42).
 - `ScreenFrames` for a session's live frames (2026-10-24; D62; #142) and the live device mirror (2026-10-29; #143).
@@ -156,11 +156,11 @@ and the exit check (#45).
 
 **Exit:** author and run a flow on a real (non-fixture) iOS project end-to-end from the app.
 
-## The Swift build is frozen (D74)
+## The Swift build was frozen (D74)
 
-From 2026-12-05 the Swift tree takes only fixes that the migration needs (a bug the port finds, a recording to
-redo). The open issues of M1–M3 either close by being ported (M5–M7) or move to M9. The Swift tree stays the
-reference for parity until M8 deletes it.
+From 2026-12-05 the Swift tree took only fixes that the migration needed (a bug the port found, a recording to
+redo). The open issues of M1–M3 either closed by being ported (M5–M7) or moved to M9. M8 deleted it
+([13](13-rust-rebuild.md)).
 
 ## M4 — Rust foundations
 
@@ -205,9 +205,9 @@ macOS, and opens projects and replays sessions on Linux and Windows.
 
 ## M8 — Cutover
 
-Delete `packages/`, `apps/cli` and `apps/macos`; give the driver its own Swift package; slim `Crampet.xcworkspace`
-to the driver and the fixture; move CI, `scripts/`, `check.sh`, the skills, AGENTS.md and the docs to the Rust tree;
-set the superseded ADRs' status.
+Delete the Swift host (its core and UI packages, CLI and Mac app); give the driver its own Swift package; slim
+`Crampet.xcworkspace` to the driver and the fixture; move CI, `scripts/`, `check.sh`, the skills, AGENTS.md and the
+docs to the Rust tree; set the superseded ADRs' status.
 
 **Exit:** nothing on the host side is Swift, and `scripts/check.sh --all` passes on all three OSes.
 
