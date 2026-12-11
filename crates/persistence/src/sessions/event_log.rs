@@ -9,12 +9,11 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use crampet_primitives::error::Code;
+use crampet_primitives::json::{self, Slashes};
 use crampet_primitives::wire::iso8601;
 use crampet_primitives::{CrampetError, SecretRedaction};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-
-use crate::json;
 
 /// An event a session writes to its log. It redacts itself: it knows which of its strings are
 /// free text a secret's value can reach, and the log redacts every event it appends, so none is
@@ -126,12 +125,12 @@ impl<E: LoggedEvent> EventLog<E> {
                 format!("The event log {} is closed", self.path.display()),
             ));
         };
-        let encoded = json::session_files(&event.redacting_secrets(redaction))
+        let encoded = json::to_string(&event.redacting_secrets(redaction), Slashes::Plain)
             .map_err(|error| error.to_string())
             .and_then(|event| {
                 let mut line = format!(r#"{{"seq":{seq},"at":"{}","event":"#, iso8601::format(at))
                     .into_bytes();
-                line.extend_from_slice(&event);
+                line.extend_from_slice(event.as_bytes());
                 line.push(b'}');
                 let entry: Entry<E> =
                     serde_json::from_slice(&line).map_err(|error| error.to_string())?;

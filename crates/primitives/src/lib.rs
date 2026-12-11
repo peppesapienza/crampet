@@ -7,12 +7,14 @@
 pub mod error;
 mod geometry;
 mod ids;
+pub mod json;
 mod keyword;
 mod listed;
 pub mod permission;
 mod platform;
 mod role;
 mod secret;
+pub mod text;
 pub mod wire;
 
 pub use error::CrampetError;

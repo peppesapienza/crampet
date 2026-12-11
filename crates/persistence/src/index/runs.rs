@@ -9,6 +9,7 @@ use crampet_execution::{
     RunResultStatus, RunSetup, RunStatus, StepPath, Trigger,
 };
 use crampet_primitives::error::Code;
+use crampet_primitives::json::{self, Slashes};
 use crampet_primitives::{CrampetError, FlowId, FlowSnapshotId, ProjectId, RunId, SessionId};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params_from_iter};
 
@@ -17,7 +18,6 @@ use super::records::{
     snapshot, stored_error,
 };
 use super::{Failure, IndexStore};
-use crate::json;
 
 /// Run history in the index (`crampet.sqlite`). Each result is written in one transaction with
 /// its steps and the versions of every flow that ran; each distinct flow text is stored once
@@ -393,7 +393,7 @@ fn insert_result(transaction: &Transaction<'_>, recorded: &RecordedResult) -> Re
         )?;
     }
     for (position, step) in recorded.steps.iter().enumerate() {
-        let warnings = json::database(&step.warnings).map_err(|error| {
+        let warnings = json::to_string(&step.warnings, Slashes::Escaped).map_err(|error| {
             CrampetError::new(
                 Code::Internal,
                 format!("Couldn't encode the warnings of {}: {error}", step.path),

@@ -5,9 +5,10 @@ use std::fs;
 use crampet_device::InteractionTrace;
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::json::{self, Slashes};
 
 use super::SessionFolder;
-use crate::{json, write_atomically};
+use crate::write_atomically;
 
 impl SessionFolder {
     /// Writes `trace` to `trace.json`, replacing the last one: a trace only grows until a
@@ -16,9 +17,11 @@ impl SessionFolder {
     pub fn write_trace(&self, trace: &InteractionTrace) -> Result<(), CrampetError> {
         let written = fs::create_dir_all(&self.path)
             .map_err(|error| error.to_string())
-            .and_then(|()| json::session_files(trace).map_err(|error| error.to_string()))
+            .and_then(|()| {
+                json::to_string(trace, Slashes::Plain).map_err(|error| error.to_string())
+            })
             .and_then(|data| {
-                write_atomically(&self.trace(), &data).map_err(|error| error.to_string())
+                write_atomically(&self.trace(), data.as_bytes()).map_err(|error| error.to_string())
             });
         written.map_err(|error| {
             CrampetError::new(

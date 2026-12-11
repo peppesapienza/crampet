@@ -1378,7 +1378,6 @@ dependencies = [
  "async-trait",
  "crampet-device",
  "crampet-primitives",
- "tokio",
 ]
 
 [[package]]

@@ -1,10 +1,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crampet_device::{AlertAction, ElementNode};
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::text::quoted;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -157,7 +157,7 @@ impl Attempt {
             format!(
                 "{} is a dangerous action in this project, so you may not {} without the \
                  user's confirmation",
-                swift_debug_description(&missing),
+                quoted(&missing),
                 self.action
             ),
         )
@@ -186,28 +186,6 @@ fn fold(text: &str) -> String {
         .collect()
 }
 
-/// A string as Swift's `debugDescription` quotes it: in double quotes, with `"`, `\` and control
-/// characters escaped.
-fn swift_debug_description(text: &str) -> String {
-    let mut quoted = String::from("\"");
-    for character in text.chars() {
-        match character {
-            '"' => quoted.push_str("\\\""),
-            '\\' => quoted.push_str("\\\\"),
-            '\n' => quoted.push_str("\\n"),
-            '\r' => quoted.push_str("\\r"),
-            '\t' => quoted.push_str("\\t"),
-            '\0' => quoted.push_str("\\0"),
-            character if character.is_control() => {
-                let _ = write!(quoted, "\\u{{{:x}}}", u32::from(character));
-            }
-            character => quoted.push(character),
-        }
-    }
-    quoted.push('"');
-    quoted
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +201,6 @@ mod tests {
 
     #[test]
     fn quotes_as_swift_does() {
-        assert_eq!(swift_debug_description("a \"b\"\n"), r#""a \"b\"\n""#);
+        assert_eq!(quoted("a \"b\"\n"), r#""a \"b\"\n""#);
     }
 }

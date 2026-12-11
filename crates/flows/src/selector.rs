@@ -60,8 +60,8 @@ impl ElementSelector {
             if !(0.0..=1.0).contains(&point.x) || !(0.0..=1.0).contains(&point.y) {
                 return Err(flow_invalid(format!(
                     "`point` is normalised: x and y go from 0 to 1, not {}, {}",
-                    crate::writing::swift_double(point.x),
-                    crate::writing::swift_double(point.y)
+                    crampet_primitives::text::double(point.x),
+                    crampet_primitives::text::double(point.y)
                 )));
             }
         }

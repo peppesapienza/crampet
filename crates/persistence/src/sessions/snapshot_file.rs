@@ -4,11 +4,10 @@ use std::collections::HashMap;
 use std::time::SystemTime;
 
 use crampet_device::{ElementNode, ElementRef, Snapshot, Traits};
+use crampet_primitives::json::{self, Slashes};
 use crampet_primitives::wire::iso8601;
 use crampet_primitives::{Rect, Role, Size};
 use serde::{Deserialize, Serialize};
-
-use crate::json;
 
 /// A snapshot as an evidence file (D65): its trees flattened in preorder, one element per line,
 /// each naming its parent, so a diff against another run's file shows the elements that changed.
@@ -81,18 +80,22 @@ impl SnapshotFile {
                 if index > 0 {
                     out.extend_from_slice(b",\n");
                 }
-                out.extend(json::session_files(element)?);
+                out.extend(json::to_string(element, Slashes::Plain)?.into_bytes());
             }
             out.extend_from_slice(b"\n]");
             Ok(out)
         };
         // The header's closing brace is dropped: the element lists go before it.
-        let mut out = json::session_files(&Header {
-            app_id: &snapshot.app_id,
-            generation: snapshot.generation,
-            screen: snapshot.screen,
-            taken_at: snapshot.taken_at,
-        })?;
+        let mut out = json::to_string(
+            &Header {
+                app_id: &snapshot.app_id,
+                generation: snapshot.generation,
+                screen: snapshot.screen,
+                taken_at: snapshot.taken_at,
+            },
+            Slashes::Plain,
+        )?
+        .into_bytes();
         out.pop();
         out.extend_from_slice(br#","elements":"#);
         out.extend(list(&elements)?);

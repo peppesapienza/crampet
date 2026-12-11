@@ -1,7 +1,8 @@
 use std::fmt;
-use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
+
+use crampet_primitives::text::quoted;
 
 use crate::ElementType;
 
@@ -179,26 +180,4 @@ impl fmt::Display for ElementQuery {
         let set: Vec<String> = parts.into_iter().flatten().collect();
         f.write_str(&set.join(" "))
     }
-}
-
-/// Swift's `String.debugDescription`: quotes, `\\ \" \n \r \t \0`, and other control characters
-/// as `\u{…}`.
-fn quoted(value: &str) -> String {
-    let mut out = String::from("\"");
-    for character in value.chars() {
-        match character {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\0' => out.push_str("\\0"),
-            control if control.is_control() => {
-                let _ = write!(out, "\\u{{{:x}}}", u32::from(control));
-            }
-            other => out.push(other),
-        }
-    }
-    out.push('"');
-    out
 }

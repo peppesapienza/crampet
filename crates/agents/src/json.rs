@@ -1,12 +1,11 @@
-//! A JSON value, and the bytes Foundation's `JSONEncoder` writes with `.sortedKeys` and
-//! `.withoutEscapingSlashes`: what the MCP config file and a decoded tool input or structured
-//! answer re-encode to. `serde_json` alone sorts keys, escapes control characters and writes
-//! doubles differently; these are crampet-driver-api's measured rules (its `wire` module), which
-//! Agents may not depend on (crates/architecture).
+//! Any JSON value as `claude` sends it, and the bytes it re-encodes to for the MCP config file and a
+//! structured answer (`crampet_primitives::json`, slashes plain).
 
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crampet_primitives::json::{self, Slashes};
+use serde::{Serialize, Serializer};
 use serde_json::Value;
 
 /// Any JSON value, e.g. a tool call's arguments as the model sent them.
@@ -25,9 +24,7 @@ pub enum JsonValue {
 impl JsonValue {
     /// Compact JSON with sorted keys, slashes unescaped.
     pub fn json_data(&self) -> Vec<u8> {
-        let mut out = Vec::new();
-        self.write(&mut out);
-        out
+        self.to_string().into_bytes()
     }
 
     /// `value` as `JSONValue`'s decoder reads it: a whole number that fits 64 bits is an
@@ -49,44 +46,25 @@ impl JsonValue {
             ),
         }
     }
+}
 
-    fn write(&self, out: &mut Vec<u8>) {
+impl Serialize for JsonValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
-            Self::Null => out.extend_from_slice(b"null"),
-            Self::Bool(flag) => out.extend_from_slice(if *flag { b"true" } else { b"false" }),
-            Self::Integer(integer) => out.extend_from_slice(integer.to_string().as_bytes()),
-            Self::Number(number) => out.extend_from_slice(double(*number).as_bytes()),
-            Self::String(string) => write_string(string, out),
-            Self::Array(items) => {
-                out.push(b'[');
-                for (index, item) in items.iter().enumerate() {
-                    if index > 0 {
-                        out.push(b',');
-                    }
-                    item.write(out);
-                }
-                out.push(b']');
-            }
-            Self::Object(map) => {
-                // By UTF-8 bytes, as Foundation sorts them; `BTreeMap<String>` orders the same.
-                out.push(b'{');
-                for (index, (key, item)) in map.iter().enumerate() {
-                    if index > 0 {
-                        out.push(b',');
-                    }
-                    write_string(key, out);
-                    out.push(b':');
-                    item.write(out);
-                }
-                out.push(b'}');
-            }
+            Self::Null => serializer.serialize_unit(),
+            Self::Bool(flag) => serializer.serialize_bool(*flag),
+            Self::Integer(integer) => serializer.serialize_i64(*integer),
+            Self::Number(number) => serializer.serialize_f64(*number),
+            Self::String(string) => serializer.serialize_str(string),
+            Self::Array(items) => serializer.collect_seq(items),
+            Self::Object(map) => serializer.collect_map(map),
         }
     }
 }
 
 impl fmt::Display for JsonValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&String::from_utf8_lossy(&self.json_data()))
+        f.write_str(&json::to_string(self, Slashes::Plain).map_err(|_| fmt::Error)?)
     }
 }
 
@@ -178,92 +156,5 @@ impl<'de> serde::de::Visitor<'de> for FirstKeyWins {
             object.entry(key).or_insert(value);
         }
         Ok(Value::Object(object))
-    }
-}
-
-/// A string in the bytes Foundation writes, slashes unescaped.
-pub(crate) fn write_string(string: &str, out: &mut Vec<u8>) {
-    out.push(b'"');
-    for character in string.chars() {
-        match character {
-            '"' => out.extend_from_slice(b"\\\""),
-            '\\' => out.extend_from_slice(b"\\\\"),
-            '\u{8}' => out.extend_from_slice(b"\\b"),
-            '\t' => out.extend_from_slice(b"\\t"),
-            '\n' => out.extend_from_slice(b"\\n"),
-            '\u{c}' => out.extend_from_slice(b"\\f"),
-            '\r' => out.extend_from_slice(b"\\r"),
-            control if u32::from(control) < 0x20 => {
-                out.extend_from_slice(format!("\\u{:04x}", u32::from(control)).as_bytes());
-            }
-            other => {
-                let mut buffer = [0; 4];
-                out.extend_from_slice(other.encode_utf8(&mut buffer).as_bytes());
-            }
-        }
-    }
-    out.push(b'"');
-}
-
-/// A `Double` as Foundation's `JSONEncoder` writes it: no `.0` when whole, the shortest
-/// round-trip digits, in exponent form below 1e-4 and from 1e16.
-pub(crate) fn double(value: f64) -> String {
-    let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').expect("`{:e}` has an exponent");
-    let exponent: i32 = exponent.parse().expect("an integer exponent");
-    let sign = if value.is_sign_negative() { "-" } else { "" };
-    if !(-4..16).contains(&exponent) {
-        let exponent_sign = if exponent < 0 { '-' } else { '+' };
-        return format!("{sign}{mantissa}e{exponent_sign}{:02}", exponent.abs());
-    }
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let point = usize::try_from(exponent + 1).unwrap_or(0);
-    let fixed = if exponent < 0 {
-        let zeros = "0".repeat(usize::try_from(-exponent - 1).unwrap_or(0));
-        format!("0.{zeros}{digits}")
-    } else if digits.len() <= point {
-        format!("{digits}{}", "0".repeat(point - digits.len()))
-    } else {
-        format!("{}.{}", &digits[..point], &digits[point..])
-    };
-    format!("{sign}{fixed}")
-}
-
-/// A `Double` as Swift's `description` prints it (`String(5.0)` is `5.0`, `1e-05`, `1e+16`), for
-/// `--max-budget-usd`.
-pub(crate) fn swift_double(value: f64) -> String {
-    if value.is_infinite() {
-        return if value > 0.0 { "inf" } else { "-inf" }.to_owned();
-    }
-    if value.is_nan() {
-        return "nan".to_owned();
-    }
-    let magnitude = value.abs();
-    if magnitude != 0.0 && !(1e-4..1e16).contains(&magnitude) {
-        let scientific = format!("{value:e}");
-        let (mantissa, exponent) = scientific.split_once('e').expect("`{:e}` has an exponent");
-        let exponent: i32 = exponent.parse().expect("an integer exponent");
-        let exponent_sign = if exponent < 0 { '-' } else { '+' };
-        return format!("{mantissa}e{exponent_sign}{:02}", exponent.abs());
-    }
-    format!("{value:?}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn swift_prints_doubles_as_it_does() {
-        for (value, printed) in [
-            (5.0, "5.0"),
-            (0.5, "0.5"),
-            (0.0421, "0.0421"),
-            (1e-5, "1e-05"),
-            (1e16, "1e+16"),
-            (123_456.75, "123456.75"),
-        ] {
-            assert_eq!(swift_double(value), printed);
-        }
     }
 }

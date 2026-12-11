@@ -34,7 +34,6 @@ crampet-engine = { path = "crates/engine" }
 crampet-execution = { path = "crates/execution" }
 crampet-features = { path = "crates/features" }
 crampet-flows = { path = "crates/flows" }
-crampet-healing = { path = "crates/healing" }
 crampet-http = { path = "crates/http" }
 crampet-persistence = { path = "crates/persistence" }
 crampet-primitives = { path = "crates/primitives" }
@@ -55,10 +54,10 @@ gpui = "0.3.0"
 # compiles the Metal shaders at launch, so a build needs no Metal Toolchain (Xcode 27 ships it as a
 # separate download; docs/spikes/10-gpui.md). A release build should drop it.
 gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
-# The OS's credential store: the macOS Keychain, Windows' Credential Manager, and the Secret Service
-# on Linux (D78). `crypto-rust` and `tokio` keep it pure Rust: zbus, no libdbus.
 # Dates in the local time zone, as Foundation formats them (ADR-0018).
 jiff = "1.1.0"
+# The OS's credential store: the macOS Keychain, Windows' Credential Manager, and the Secret Service
+# on Linux (D78). `crypto-rust` and `tokio` keep it pure Rust: zbus, no libdbus.
 keyring = { version = "3.6.3", features = ["apple-native", "crypto-rust", "linux-native-async-persistent", "tokio", "windows-native"] }
 plist = { version = "1.10.5", default-features = false }
 regex = "1.13.1"

@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::text::double;
 use tokio::sync::Notify;
 use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::{Instant, sleep_until};
@@ -66,8 +67,8 @@ impl ScreenFrames {
                 Code::InvalidArguments,
                 format!(
                     "Frames need a rate above 0 and a scale in (0, 1], not {} and {}",
-                    swift_double(rate),
-                    swift_double(scale)
+                    double(rate),
+                    double(scale)
                 ),
             ));
         }
@@ -182,15 +183,6 @@ impl ScreenFrames {
 struct Progress {
     newest: Option<SystemTime>,
     unreachable: u32,
-}
-
-/// Swift's `Double.description`: `0.0`, `-1.0`, `inf`, `1.5`.
-fn swift_double(value: f64) -> String {
-    if value.is_infinite() {
-        if value > 0.0 { "inf" } else { "-inf" }.to_owned()
-    } else {
-        format!("{value:?}")
-    }
 }
 
 /// The frames of a started `ScreenFrames`: the newest one only, then how the stream ended.

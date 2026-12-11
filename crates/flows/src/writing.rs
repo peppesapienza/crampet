@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crampet_primitives::Keyword;
+use crampet_primitives::text::double;
 use crampet_yaml::Writer;
 
 use crate::app_launch::AppLaunch;
@@ -213,7 +214,7 @@ fn write_target(writer: &mut Writer, target: &Target, level: usize) {
 
 fn selector(selector: &ElementSelector) -> String {
     if let Some(point) = selector.point {
-        let point = Writer::map(&[("x", swift_double(point.x)), ("y", swift_double(point.y))]);
+        let point = Writer::map(&[("x", double(point.x)), ("y", double(point.y))]);
         return Writer::map(&[("point", point)]);
     }
     let mut pairs: Vec<(&str, String)> = Vec::new();
@@ -270,76 +271,4 @@ fn flow_plain_list(values: &[String]) -> String {
 
 fn quoted(template: &Template) -> String {
     Writer::quoted(&template.to_string())
-}
-
-/// A `Double` as Swift's `description` spells it, which the Swift writer interpolates: the
-/// shortest digits that read back as the same value (as Rust's), in decimal from 1e-4 up to 2^53
-/// (`0.5`, `1.0`), else in exponent form with a signed, two-digit exponent (`1e-05`, `1e+16`).
-pub(crate) fn swift_double(value: f64) -> String {
-    if value.is_nan() {
-        return "nan".to_owned();
-    }
-    if value.is_infinite() {
-        return if value < 0.0 { "-inf" } else { "inf" }.to_owned();
-    }
-    let magnitude = value.abs();
-    // 2^53, the largest integer every smaller one is exact below.
-    let decimal = magnitude == 0.0 || (1e-4..=9_007_199_254_740_992.0).contains(&magnitude);
-    if decimal {
-        // `{:?}` is decimal in this range, with `.0` on whole numbers, as Swift is.
-        return format!("{value:?}");
-    }
-    // `{:e}` gives the same shortest digits as `1.5e-5`; Swift writes the exponent signed, with
-    // at least two digits.
-    let scientific = format!("{value:e}");
-    let (mantissa, exponent) = scientific
-        .split_once('e')
-        .expect("`{:e}` always has an exponent");
-    let exponent: i32 = exponent.parse().expect("`{:e}`'s exponent is a number");
-    let sign = if exponent < 0 { '-' } else { '+' };
-    format!("{mantissa}e{sign}{:02}", exponent.unsigned_abs())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::swift_double;
-
-    /// Swift 6.4's `"\(double)"` for each value, printed once by a throwaway Swift script.
-    #[test]
-    fn spells_doubles_as_swift_does() {
-        let cases: [(f64, &str); 29] = [
-            (0.0, "0.0"),
-            (-0.0, "-0.0"),
-            (1.0, "1.0"),
-            (0.5, "0.5"),
-            (0.82, "0.82"),
-            (0.1, "0.1"),
-            (0.0001, "0.0001"),
-            (0.00012, "0.00012"),
-            (0.00001, "1e-05"),
-            (0.000_015, "1.5e-05"),
-            (1e-10, "1e-10"),
-            (123_456.789, "123456.789"),
-            (9_007_199_254_740_992.0, "9007199254740992.0"),
-            (9_007_199_254_740_994.0, "9.007199254740994e+15"),
-            (1e16, "1e+16"),
-            (1.5e16, "1.5e+16"),
-            (1e17, "1e+17"),
-            (1e300, "1e+300"),
-            (5e-324, "5e-324"),
-            (0.333_333_333_333_333_3, "0.3333333333333333"),
-            (2.0 / 3.0, "0.6666666666666666"),
-            (1e15, "1000000000000000.0"),
-            (123.0, "123.0"),
-            (1e-4, "0.0001"),
-            (9.999e-5, "9.999e-05"),
-            (1_234_567_890_123_456.7, "1234567890123456.8"),
-            (4_503_599_627_370_496.5, "4503599627370496.0"),
-            (9_007_199_254_740_991.0, "9007199254740991.0"),
-            (18_014_398_509_481_984.0, "1.8014398509481984e+16"),
-        ];
-        for (value, swift) in cases {
-            assert_eq!(swift_double(value), swift, "{value:e}");
-        }
-    }
 }

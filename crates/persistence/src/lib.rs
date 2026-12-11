@@ -6,7 +6,6 @@
 
 mod flow_files;
 pub mod index;
-mod json;
 mod project_folder;
 pub mod sessions;
 pub mod store;

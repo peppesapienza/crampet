@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::text::double;
 use uuid::Uuid;
 
 use crate::claude_code::model::ClaudeModel;
 use crate::directories::ensure_directory;
-use crate::json::{JsonValue, swift_double};
+use crate::json::JsonValue;
 
 /// One `claude -p` run: a prompt, the role's system prompt and model, the MCP tools it may use,
 /// and whether it starts or resumes a conversation.
@@ -201,7 +202,7 @@ impl Turn {
             add("--json-schema", schema.clone());
         }
         if let Some(usd) = self.max_budget_usd {
-            add("--max-budget-usd", swift_double(usd));
+            add("--max-budget-usd", double(usd));
         }
         if let Some(turns) = self.max_turns {
             add("--max-turns", turns.to_string());
