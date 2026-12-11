@@ -13,13 +13,13 @@ steps:
       selector: { id: "welcome.signIn" }
       fallbacks: [{ role: button, label: "Sign in" }]
   - id: s2
-    intent: "Sign in: type ${vars.TEST_USER_EMAIL} into “Email”"
+    intent: "Sign in: type into “Email”"
     inputText:
       selector: { id: "signIn.email" }
       fallbacks: [{ role: textField, label: "Email" }]
       text: "${vars.TEST_USER_EMAIL}"
   - id: s3
-    intent: "Sign in: type ${secrets.TEST_USER_PASSWORD} into “Password”"
+    intent: "Sign in: type into “Password”"
     inputText:
       selector: { id: "signIn.password" }
       fallbacks: [{ role: secureTextField, label: "Password" }]

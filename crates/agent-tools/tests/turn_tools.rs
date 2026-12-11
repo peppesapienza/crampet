@@ -355,13 +355,13 @@ async fn a_recorded_sign_in_synthesizes_into_its_flow() {
         steps,
         r#"steps:
   - id: s1
-    intent: "Enter the test user's credentials: type ${vars.TEST_USER_EMAIL} into “Email”"
+    intent: "Enter the test user's credentials: type into “Email”"
     inputText:
       selector: { id: "signIn.email" }
       fallbacks: [{ role: textField, label: "Email" }]
       text: "${vars.TEST_USER_EMAIL}"
   - id: s2
-    intent: "Enter the test user's credentials: type ${secrets.TEST_USER_PASSWORD} into “Password”"
+    intent: "Enter the test user's credentials: type into “Password”"
     inputText:
       selector: { id: "signIn.password" }
       fallbacks: [{ role: secureTextField, label: "Password" }]

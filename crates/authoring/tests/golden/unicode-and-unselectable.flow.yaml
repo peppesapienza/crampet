@@ -22,7 +22,7 @@ steps:
       selector: { role: button, index: 1 }
     note: "Grade D selector: by position, nothing names this element alone"
   - id: s4
-    intent: "Tap “${secrets.TOKEN}”"
+    intent: Tap the button
     tapOn:
       selector: { role: button, index: 2 }
     note: "Grade D selector: by position, nothing names this element alone"

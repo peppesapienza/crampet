@@ -223,13 +223,13 @@ steps:
       selector: { id: "welcome.signIn" }
       fallbacks: [{ role: button, label: "Sign in" }]
   - id: s2
-    intent: "Enter the test user's credentials: type ${vars.TEST_USER_EMAIL} into “Email”"
+    intent: "Enter the test user's credentials: type into “Email”"
     inputText:
       selector: { id: "signIn.email" }
       fallbacks: [{ role: textField, label: "Email" }]
       text: "${vars.TEST_USER_EMAIL}"
   - id: s3
-    intent: "Enter the test user's credentials: type ${secrets.TEST_USER_PASSWORD} into “Password”"
+    intent: "Enter the test user's credentials: type into “Password”"
     inputText:
       selector: { id: "signIn.password" }
       fallbacks: [{ role: secureTextField, label: "Password" }]
@@ -679,6 +679,74 @@ fn leaves_redacted_secrets_out_of_selectors_and_assertions() {
       selector: { role: staticText, index: 0 }
     note: "The text holds a secret, which flows can't assert: this checks the element shows"
 "#
+    );
+}
+
+/// An intent is prose for people and agents: a typed secret or variable is named by its field,
+/// never by its `${…}` placeholder, which stays only in the step's text. A literal is quoted.
+#[test]
+fn intents_name_the_field_not_the_placeholder() {
+    let screen = screen(vec![
+        N::new(Role::TextField).id("email").label("Email"),
+        N::new(Role::TextField).id("nick").label("Nickname"),
+        N::new(Role::SecureTextField).id("pw").label("Password"),
+    ]);
+    let entries = vec![
+        on(
+            Kind::Fill {
+                text: "ada@example.com".to_owned(),
+            },
+            &screen,
+            "e2",
+        ),
+        on(
+            Kind::Fill {
+                text: "Ada".to_owned(),
+            },
+            &screen,
+            "e3",
+        ),
+        on(
+            Kind::FillSecret {
+                name: "PASSWORD".to_owned(),
+            },
+            &screen,
+            "e4",
+        ),
+    ];
+    let plan = Plan::with(
+        vec![
+            "Type".to_owned(),
+            "Type more".to_owned(),
+            "Secret".to_owned(),
+        ],
+        Vec::new(),
+        vec!["EMAIL".to_owned()],
+        vec!["PASSWORD".to_owned()],
+        Vec::new(),
+    )
+    .unwrap();
+    let flow = draft_with(
+        &plan,
+        entries,
+        &HashMap::from([("EMAIL".to_owned(), "ada@example.com".to_owned())]),
+    )
+    .unwrap();
+    let yaml = flow.yaml();
+    assert!(yaml.contains(r#"text: "${vars.EMAIL}""#), "{yaml}");
+    assert!(yaml.contains(r#"text: "${secrets.PASSWORD}""#), "{yaml}");
+    for intent in intents(&flow) {
+        assert!(!intent.contains("${"), "{intent}");
+    }
+    assert!(
+        intents(&flow)
+            .iter()
+            .any(|intent| intent.contains("Type into"))
+    );
+    assert!(
+        intents(&flow)
+            .iter()
+            .any(|intent| intent.contains("Type “Ada” into"))
     );
 }
 

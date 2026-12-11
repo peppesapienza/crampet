@@ -16,7 +16,8 @@ Design goals:
 1. **Readable like Maestro.** A Maestro user should understand it at a glance. Command names follow Maestro
    where semantics match (`launchApp`, `tapOn`, `inputText`, `assertVisible`, `scrollUntilVisible`, `runFlow`).
 2. **Every step carries its intent.** That is what lets an agent repair *how* a step is done without
-   changing *what* it is for.
+   changing *what* it is for. An intent is prose: it names a field ("Type into “Password”"), never a
+   `${vars.…}` or `${secrets.…}` placeholder, which belongs only in the step's `text`.
 3. **Selectors are ranked with fallbacks and a quality grade**, so the runner can be robust and phase 2 can
    see selector debt.
 4. **Assertions are first-class and lockable.**
