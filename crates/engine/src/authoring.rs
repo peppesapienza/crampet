@@ -47,6 +47,7 @@ impl Engine {
         project: &Project,
         request: AuthoringRequest,
     ) -> Result<AuthoringHandle, CrampetError> {
+        let project = &Self::reload(project)?;
         let Some(platform) = project.config.targets.platforms().first().copied() else {
             return Err(CrampetError::new(
                 Code::ConfigInvalid,

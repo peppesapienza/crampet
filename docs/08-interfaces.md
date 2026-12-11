@@ -154,8 +154,11 @@ environment); tests pass a temporary `store` and their own `environment`.
 
 A project's use cases take the `Project` that `open_project` or `init_project` returned, not its `ProjectID` (D45): the
 id is the same in every clone and worktree (D36), so it names the project's history (runs, sessions, proposals), not
-a folder. A `Project` is one checkout: its root, and its config as it was opened (open it again to see an edited
-`crampet.yaml`); flow files are read afresh on every call. A checkout whose folder no longer holds `.crampet` is
+a folder. A `Project` is one checkout: its root, and its config as it was opened. The use cases that depend on the config
+(`start_run`, `start_authoring`, `open_device`, `build`, the environment calls) read `crampet.yaml` again when they start,
+so an edit needs no reopening and there's no file watcher (D45); a file that doesn't read fails only that call with
+`CONFIG_INVALID` and works again once fixed. `Engine::reload` returns the project with the config read now, for a caller
+that shows config-derived info. Flow files are read afresh on every call. A checkout whose folder no longer holds `.crampet` is
 `INVALID_ARGS`. A checkout's root has its symbolic links resolved, so one checkout reached through two paths is one
 `Project`. Opening records the project in the index at the folder it was opened in, for the app's recent projects; it's
 best effort, so a store that can't be written (a read-only home on CI) doesn't stop a project from opening, and the use

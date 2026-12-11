@@ -52,6 +52,7 @@ impl Engine {
                     .with_hint("Run with --heal off"),
             );
         }
+        let project = &Self::reload(project)?;
         // One target per project until Android (ADR-0008): `crampet.yaml` always has one.
         let Some(platform) = project.config.targets.platforms().first().copied() else {
             return Err(CrampetError::new(
