@@ -54,6 +54,10 @@ Design rules:
   (`Committed::recent`) instead of a new snapshot. Only a match counts: an absence is always read off a new
   snapshot, and when the driver refuses the action because the screen moved on, the runner finds the element again on
   a new one. A launch makes the latest snapshot old at once.
+- Waiting for a launched app to reach the foreground also takes one snapshot and discards it, within the same
+  timeout; only a missing driver fails the wait. A new iOS process
+  answers it only after loading its accessibility bundles (about 3 s), so the next step's time and timeout don't
+  include that ([ios §3](ios.md#known-hard-problems-budget-for-them-agent-devices-runner-is-proof-they-exist)).
 - `scroll` is a raw swipe through the middle of an area, from 70% to 30% of the way across it: a named container, else
   the largest scroll view on screen (one running the way of the scroll first), else the screen. Nothing is aimed at a
   point from the snapshot. The content coasts on after the swipe (~2 s on the fixture's list), and the session settles

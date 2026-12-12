@@ -8,7 +8,7 @@ use std::time::Duration;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Point, Rect};
 use serde::{Deserialize, Serialize};
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::{
     ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, ElementAction,
@@ -422,10 +422,13 @@ impl DeviceSession {
         self.driver.app_state(&self.app_id).await
     }
 
-    /// Polls until the app is in the foreground (a launch returns before the driver sees it).
-    /// Fails with `APP_NOT_RUNNING` when it isn't after `timeout`.
+    /// Polls until the app is in the foreground (a launch returns before the driver sees it),
+    /// then for it to answer a snapshot, all within `timeout`. Fails with `APP_NOT_RUNNING` when
+    /// it isn't in the foreground by then, or with `DRIVER_UNAVAILABLE` when the driver is gone.
+    /// Any other snapshot failure, or none in time, is only logged: an app that crashes after
+    /// launch must fail at the step that finds it gone, not in setting up.
     pub async fn wait_until_foreground(&self, timeout: Duration) -> Result<(), CrampetError> {
-        let _turn = self.turn.lock().await;
+        let mut turn = self.turn.lock().await;
         {
             // A launch happens outside the session, and `latest` shows the app from before it.
             let mut state = self.state();
@@ -436,7 +439,7 @@ impl DeviceSession {
         loop {
             let state = self.driver.app_state(&self.app_id).await?;
             if state == AppState::Foreground {
-                return Ok(());
+                return self.warm_up(&mut turn, deadline).await;
             }
             let now = Instant::now();
             if now >= deadline {
@@ -451,6 +454,27 @@ impl DeviceSession {
             }
             sleep(self.timing.poll_interval.min(deadline - now)).await;
         }
+    }
+
+    /// Takes a snapshot and discards it. A new iOS process answers only once accessibility is
+    /// loaded into it, seconds after it's in the foreground (#248): waited for here, not in the
+    /// next step's timeout.
+    async fn warm_up(&self, turn: &mut Turn, deadline: Instant) -> Result<(), CrampetError> {
+        match timeout_at(deadline, self.take_snapshot(turn, false)).await {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) if error.code == Code::DriverUnavailable => return Err(error),
+            Ok(Err(error)) => {
+                tracing::warn!(
+                    "{}'s first snapshot after launch failed: {error}",
+                    self.app_id
+                );
+            }
+            Err(_) => tracing::warn!(
+                "{} didn't answer a snapshot in the time left to launch it",
+                self.app_id
+            ),
+        }
+        Ok(())
     }
 
     /// Scrolls one swipe so that content `direction` of what's shown comes into view, then

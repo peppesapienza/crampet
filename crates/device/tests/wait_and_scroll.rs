@@ -244,18 +244,34 @@ impl ScreenOnlyDriver for PagedDriver {
 struct LaunchingDriver {
     states: Vec<AppState>,
     calls: Mutex<usize>,
+    snapshots: Mutex<Vec<u64>>,
+    /// What each snapshot fails with, if anything, and how long it takes to answer.
+    fails: Option<Code>,
+    takes: Duration,
 }
 
 impl LaunchingDriver {
     fn new(states: Vec<AppState>) -> Arc<Self> {
+        Self::answering(states, None, Duration::ZERO)
+    }
+
+    fn answering(states: Vec<AppState>, fails: Option<Code>, takes: Duration) -> Arc<Self> {
         Arc::new(Self {
             states,
             calls: Mutex::new(0),
+            snapshots: Mutex::new(Vec::new()),
+            fails,
+            takes,
         })
     }
 
     fn asked(&self) -> usize {
         *self.calls.lock().unwrap()
+    }
+
+    /// The generations asked for.
+    fn snapshots(&self) -> Vec<u64> {
+        self.snapshots.lock().unwrap().clone()
     }
 }
 
@@ -274,7 +290,12 @@ impl ScreenOnlyDriver for LaunchingDriver {
         generation: u64,
         _including_system_surfaces: bool,
     ) -> Result<Snapshot, CrampetError> {
-        Ok(stacking(&[], &[], generation))
+        self.snapshots.lock().unwrap().push(generation);
+        tokio::time::sleep(self.takes).await;
+        match self.fails {
+            Some(code) => Err(CrampetError::new(code, "no snapshot")),
+            None => Ok(stacking(&[], &[], generation)),
+        }
     }
 
     async fn act(
@@ -521,7 +542,59 @@ async fn waits_for_the_app_to_come_to_the_foreground() {
         .await
         .unwrap();
     assert_eq!(driver.asked(), 3);
+    assert_eq!(driver.snapshots(), [1], "a warm-up, once it's in front");
+    assert_eq!(session.latest(), None, "the warm-up isn't kept");
     assert_eq!(session.app_state().await.unwrap(), AppState::Foreground);
+    session.observe().await.unwrap();
+    assert_eq!(driver.snapshots(), [1, 2], "each has its own generation");
+}
+
+#[tokio::test]
+async fn a_warm_up_that_fails_doesnt_fail_the_launch() {
+    // APP_NOT_RUNNING is the app crashing: the next step's to report.
+    for code in [Code::Internal, Code::AppNotRunning] {
+        let driver =
+            LaunchingDriver::answering(vec![AppState::Foreground], Some(code), Duration::ZERO);
+        let session = session_on(&driver, timing(None, 5));
+        session
+            .wait_until_foreground(Duration::from_secs(2))
+            .await
+            .unwrap();
+        assert_eq!(driver.snapshots(), [1]);
+        assert_eq!(session.latest(), None);
+    }
+}
+
+#[tokio::test]
+async fn a_warm_up_passes_on_that_the_driver_is_gone() {
+    let driver = LaunchingDriver::answering(
+        vec![AppState::Foreground],
+        Some(Code::DriverUnavailable),
+        Duration::ZERO,
+    );
+    let session = session_on(&driver, timing(None, 5));
+    let error = session
+        .wait_until_foreground(Duration::from_secs(2))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, Code::DriverUnavailable);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_warm_up_is_cut_at_the_timeout() {
+    let driver = LaunchingDriver::answering(
+        vec![AppState::Background, AppState::Foreground],
+        None,
+        Duration::from_secs(60),
+    );
+    let session = session_on(&driver, timing(None, 5));
+    let start = Instant::now();
+    session
+        .wait_until_foreground(Duration::from_secs(2))
+        .await
+        .unwrap();
+    assert_eq!(start.elapsed(), Duration::from_secs(2));
+    assert_eq!(driver.snapshots(), [1]);
 }
 
 #[tokio::test]
