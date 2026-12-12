@@ -1,0 +1,29 @@
+{
+  "intents": [
+    {
+      "id": "sign-in",
+      "intent": "Sign in with the test user from a fresh install and land on the Home tab",
+      "launchArguments": ["-crampetTestMode", "-crampetDisableAnimations"]
+    },
+    {
+      "id": "otp",
+      "intent": "Sign in with the test user from a fresh install, enter the one-time code 123456 when the app asks for it, and land on the Home tab",
+      "launchArguments": ["-crampetDisableAnimations"]
+    },
+    {
+      "id": "details-sheet",
+      "intent": "Open the account details sheet from Home, check it says the account is in good standing, then close it",
+      "launchArguments": ["-crampetSkipLogin", "-crampetDisableAnimations"]
+    },
+    {
+      "id": "single-use-card",
+      "intent": "Find the single-use card near the bottom of the Pay list, open it, generate a card, then close it",
+      "launchArguments": ["-crampetSkipLogin", "-crampetDisableAnimations"]
+    },
+    {
+      "id": "settings-about",
+      "intent": "In Settings, open About (UIKit), tap its button and check the label then says Tapped, then go back to Settings",
+      "launchArguments": ["-crampetSkipLogin", "-crampetDisableAnimations"]
+    }
+  ]
+}

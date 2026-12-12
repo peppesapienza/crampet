@@ -330,9 +330,18 @@ runs under (API key, Claude login, Bedrock/Vertex), so a new model needs a Claud
 
 ## 6. Evals
 
-Planned (M2), to be built before prompts are tuned. The fixture app (`fixtures/sample-ios-app`) with scripted UI
-variants gives regression evals:
-- **Authoring:** N intents → does the golden flow pass verification? Measure steps, cost and wall-clock.
+The fixture app (`fixtures/sample-ios-app`) with scripted UI variants gives regression evals. Run them before
+trusting a new model alias, a prompt change or a role on a cheaper model (§4).
+- **Authoring** (built, #36): `scripts/evals.sh` authors the intents of `fixtures/sample-ios-app/evals/authoring.json`
+  through the real session, then runs each saved flow once more on its own, and writes a report to compare runs
+  (`crates/engine/src/evals.rs` documents its fields; the script, its options).
+  - Each intent starts from an empty flow library, so the Planner can't reuse the answer; the scripted reviewer
+    approves everything, as a hurried human would.
+  - It's an ignored test in `engine`, not a `crampet` command: the CLI's surface is a contract
+    (`contracts/baseline/`) and evals are a developer's tool. `CRAMPET_EVALS=1` gates it, not `CRAMPET_E2E`, so
+    `scripts/check.sh --e2e` doesn't spend money on it.
+  - Turns and cost are the Operator's only until the Planner and the Synthesiser pass log theirs (#339).
+  - Not yet: N runs per intent for determinism (#33), the UI variants.
 - **Triage:** labelled failures (renamed id, moved button, new modal, real bug, crash, backend down) → accuracy.
 - **Healing:** drift cases → correct patch? **And real-bug cases → no passing patch.** That last metric protects users;
   run it on every prompt or model change.
