@@ -12,6 +12,7 @@ async-trait.workspace = true
 crampet-primitives.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
 unicode-segmentation.workspace = true
 
 [dev-dependencies]

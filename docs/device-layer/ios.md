@@ -314,6 +314,10 @@ for how these were solved. Read it; don't vendor it wholesale.
 - XCTest failures, which XCTest records as issues on the running test rather than throwing. The driver must turn
   them into error responses instead of failing its one long-running test or passing silently.
 - Orientation, safe areas, and Dynamic Type affecting frames.
+- A new app process answers its first snapshot about 3.3 s after it starts (#248, iOS 27.2): with accessibility on,
+  as XCTest needs it, the app loads the system's accessibility bundles on its main thread during startup. The system
+  apps measured took at least as long, and `clearState` or `XCUIApplication.launch()` don't avoid it. The host waits
+  for that answer as part of the launch ([interfaces §1](interfaces.md#1-interfaces)).
 
 ### Performance targets (measured in S1, [spike doc](../spikes/01-driver.md))
 - Snapshot of a typical screen under 300 ms: ✅ median 52 ms.

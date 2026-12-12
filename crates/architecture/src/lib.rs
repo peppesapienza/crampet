@@ -44,6 +44,8 @@ const PURE: &[&str] = &[
     "tokio",
     "async-trait",
     "trait-variant",
+    // The logging facade only: it says what was swallowed; the app owns where it goes.
+    "tracing",
     // Pure text utilities the domain needs for parity (ADR-0018): Swift Regex in flows' text
     // assertions, grapheme counting for the agent view's cut, Swift's canonical `==` in the
     // selector matcher.
