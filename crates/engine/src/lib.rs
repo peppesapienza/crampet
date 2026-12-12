@@ -19,6 +19,7 @@ mod device_workbench;
 mod devices;
 pub mod doctor;
 mod environments;
+pub mod evals;
 mod evidence;
 mod flows;
 mod frames;
