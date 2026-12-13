@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::time::SystemTime;
 
 use crampet_engine::session_event::{AuthoringState, LogLevel, PlanRecord, TraceAction};
+use crampet_primitives::Keyword;
+use crampet_projects::config::AgentRole;
 
 use super::view_state::{Agent, Entry, Item, Question, Verification};
 use super::{AuthoringViewState, SynthesisReview};
@@ -190,6 +192,11 @@ impl FeedBuilder<'_> {
                 },
                 entry,
             ),
+            // A single-call role's turn opens with what it made (the plan, the review).
+            Item::AgentStarted { role, .. }
+                if [AgentRole::Planner, AgentRole::Synthesizer]
+                    .iter()
+                    .any(|single| single.as_str() == role) => {}
             Item::AgentStarted { role, model } => {
                 // Each turn starts the agent again; only another agent ends the turn.
                 if self.turn_role() != Some(role.as_str()) {

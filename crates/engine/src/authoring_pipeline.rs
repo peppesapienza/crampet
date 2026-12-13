@@ -26,7 +26,7 @@ use crampet_agent_tools::{
 use crampet_agents::claude_code::{ClaudeCodeEvent, ClaudeModel, Content, McpServer};
 use crampet_agents::roles::{OperatorHost, Spend};
 use crampet_agents::{
-    AgentBackend, AgentRole, OperatorAgent, PlannerAgent, SynthesisReviewerAgent,
+    AgentBackend, AgentRole, EventHandler, OperatorAgent, PlannerAgent, SynthesisReviewerAgent,
 };
 use crampet_authoring::session::{Input, State};
 use crampet_authoring::synthesizer::Header;
@@ -219,7 +219,26 @@ impl AuthoringPipeline {
     fn planner(&self) -> PlannerAgent {
         let mut planner = PlannerAgent::new(Arc::clone(&self.backend), &self.scratch);
         planner.model = self.model(ConfigRole::Planner, AgentRole::Planner);
+        planner.on_event = self.single_call_log(AgentRole::Planner, planner.model.clone());
         planner
+    }
+
+    /// Logs a single-call role's model and spend. No `ToolBudget` counts it: only the
+    /// Operator's turns have one (D38).
+    fn single_call_log(&self, role: AgentRole, requested: ClaudeModel) -> EventHandler {
+        let session = Arc::clone(self.session());
+        Arc::new(move |event| {
+            match event {
+                ClaudeCodeEvent::Started(info) => {
+                    log_started(&session, role, info.model.as_ref().unwrap_or(&requested));
+                }
+                ClaudeCodeEvent::Finished(result) => {
+                    log_spent(&session, role, result.turns, result.cost_usd);
+                }
+                _ => {}
+            }
+            Box::pin(async {})
+        })
     }
 
     /// The role's model: `--model`, then `agents.<role>.model`, then its default (D12).
@@ -448,6 +467,7 @@ impl AuthoringPipeline {
     async fn review(&self, draft: &Flow, plan: &Plan, report: &ExplorationReport) -> Flow {
         let mut reviewer = SynthesisReviewerAgent::new(Arc::clone(&self.backend), &self.scratch);
         reviewer.model = self.model(ConfigRole::Synthesizer, AgentRole::Synthesizer);
+        reviewer.on_event = self.single_call_log(AgentRole::Synthesizer, reviewer.model.clone());
         let request = ReviewRequest {
             draft: draft.clone(),
             plan: plan.clone(),
@@ -630,12 +650,7 @@ impl OperatorHost for Host {
 
     async fn spent(&self, _session: &SessionId, spend: Spend) {
         self.budget.add(spend.turns, spend.usd);
-        // Narration: a log that can't be written fails the session at its next event.
-        let _ = self.session.record(&SessionEvent::AgentSpent {
-            role: "operator".to_owned(),
-            turns: spend.turns,
-            cost_usd: spend.usd,
-        });
+        log_spent(&self.session, AgentRole::Operator, spend.turns, spend.usd);
     }
 
     /// Logs what the Operator's `claude` says: the model it started on (D12), its words, and the
@@ -644,11 +659,8 @@ impl OperatorHost for Host {
         // Narration: a log that can't be written fails the session at its next state change.
         match event {
             ClaudeCodeEvent::Started(info) => {
-                let model = info.model.unwrap_or_else(|| self.model.clone());
-                let _ = self.session.record(&SessionEvent::AgentStarted {
-                    role: "operator".to_owned(),
-                    model: model.as_str().to_owned(),
-                });
+                let model = info.model.as_ref().unwrap_or(&self.model);
+                log_started(&self.session, AgentRole::Operator, model);
             }
             ClaudeCodeEvent::Assistant(contents) => {
                 for content in contents {
@@ -670,6 +682,22 @@ impl OperatorHost for Host {
             | ClaudeCodeEvent::Other(_) => {}
         }
     }
+}
+
+// Narration: a log that can't be written fails the session at its next state change.
+fn log_started(session: &LiveSession, role: AgentRole, model: &ClaudeModel) {
+    let _ = session.record(&SessionEvent::AgentStarted {
+        role: role.as_str().to_owned(),
+        model: model.as_str().to_owned(),
+    });
+}
+
+fn log_spent(session: &LiveSession, role: AgentRole, turns: i64, cost_usd: f64) {
+    let _ = session.record(&SessionEvent::AgentSpent {
+        role: role.as_str().to_owned(),
+        turns,
+        cost_usd,
+    });
 }
 
 /// A JPEG of the screen the action at an entry left; `None` when there's none to keep (a later

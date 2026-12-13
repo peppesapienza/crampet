@@ -40,7 +40,9 @@ scratch directory it's given, so Claude Code's transcripts of its calls land in 
   `error_max_budget_usd` and `error_max_turns` are `BUDGET_EXCEEDED` (a budget exists only if `maxBudgetUSD` is
   given, D38); cancelling stops the call, even though `ClaudeCodeCli::run` returns the cancelled turn's
   result, which isn't an answer.
-- The port returns only the `Plan`, so the call's cost isn't recorded.
+- The port returns only the `Plan`; the call's model and spend reach Engine through `PlannerAgent::on_event`, which
+  logs them as `agentStarted` and `agentSpent` with the role (the Synthesiser pass's too). No `ToolBudget` counts them
+  (D38).
 
 ### The Operator
 `OperatorAgent` (`crates/agents/src/roles`, #29) implements the `Explorer` port: one `claude` invocation per
@@ -340,7 +342,8 @@ trusting a new model alias, a prompt change or a role on a cheaper model (§4).
   - It's an ignored test in `engine`, not a `crampet` command: the CLI's surface is a contract
     (`contracts/baseline/`) and evals are a developer's tool. `CRAMPET_EVALS=1` gates it, not `CRAMPET_E2E`, so
     `scripts/check.sh --e2e` doesn't spend money on it.
-  - Turns and cost are the Operator's only until the Planner and the Synthesiser pass log theirs (#339).
+  - Turns and cost are every role's, also split by role, in a report with `schemaVersion` 2; one without it counts
+    the Operator's only.
   - Not yet: N runs per intent for determinism (#33), the UI variants.
 - **Triage:** labelled failures (renamed id, moved button, new modal, real bug, crash, backend down) → accuracy.
 - **Healing:** drift cases → correct patch? **And real-bug cases → no passing patch.** That last metric protects users;

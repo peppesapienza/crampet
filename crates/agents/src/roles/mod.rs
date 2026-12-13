@@ -13,7 +13,7 @@ pub use operator::{OperatorAgent, OperatorHost, Spend};
 pub use planner::PlannerAgent;
 pub use synthesis_reviewer::SynthesisReviewerAgent;
 
-use crate::backend::AgentBackend;
+use crate::backend::{AgentBackend, EventHandler};
 use crate::claude_code::{ClaudeCodeResult, ClaudeModel, Subtype, SystemPrompt, Turn};
 
 /// A role, with its system prompt and output schema: the Swift build's `Prompts/` files, byte
@@ -80,6 +80,7 @@ struct StructuredTurn<'a> {
     scratch_directory: &'a Path,
     /// The role's `AGENT_OUTPUT_INVALID` error, for a turn that answered in prose.
     malformed: fn(&str) -> CrampetError,
+    on_event: EventHandler,
 }
 
 impl StructuredTurn<'_> {
@@ -94,7 +95,7 @@ impl StructuredTurn<'_> {
             max_budget_usd: self.max_budget_usd,
             ..Turn::new(self.prompt, self.scratch_directory.join(self.role.as_str()))
         };
-        let result = backend.run(turn).await?;
+        let result = backend.run_with_events(turn, self.on_event).await?;
         result.check_completed(self.name)?;
         result
             .structured_output
