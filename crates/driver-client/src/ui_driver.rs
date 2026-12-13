@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use crampet_device::{
     ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, ElementAction,
-    ElementQuery, ElementTarget, Method, Snapshot, UIDriver, UIDriverHealth,
+    ElementQuery, ElementTarget, Method, Snapshot, UiDriver, UiDriverHealth,
 };
 use crampet_driver_api as api;
 use crampet_driver_api::commands::{
@@ -22,12 +22,12 @@ use crampet_primitives::{CrampetError, Point, Size};
 use crate::DriverClient;
 use crate::normalization::SnapshotRules;
 
-/// The `UIDriver` port over a `/v1` driver: translates the Device context's queries and actions
+/// The `UiDriver` port over a `/v1` driver: translates the Device context's queries and actions
 /// into the driver's wire types and sends them through `DriverClient`, which turns driver errors
 /// into `CrampetError`s with the same code (`TARGET_NOT_FOUND`, `ALERT_NOT_FOUND`, …). The
 /// platform's `SnapshotRules` normalise its snapshots.
 #[derive(Debug, Clone)]
-pub struct HttpUIDriver {
+pub struct HttpUiDriver {
     pub client: DriverClient,
     rules: Arc<dyn SnapshotRules>,
 }
@@ -39,7 +39,7 @@ const TRANSPORT_MARGIN: Duration = Duration::from_secs(30);
 /// A capture takes ~100 ms; one that takes this long is lost, and the next request replaces it.
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 
-impl HttpUIDriver {
+impl HttpUiDriver {
     pub fn new(client: DriverClient, rules: impl SnapshotRules + 'static) -> Self {
         Self {
             client,
@@ -71,8 +71,8 @@ impl HttpUIDriver {
 }
 
 #[async_trait]
-impl UIDriver for HttpUIDriver {
-    async fn health(&self) -> Result<UIDriverHealth, CrampetError> {
+impl UiDriver for HttpUiDriver {
+    async fn health(&self) -> Result<UiDriverHealth, CrampetError> {
         let health = self
             .client
             .send(HealthCommand, EmptyPayload {}, None)
@@ -300,10 +300,10 @@ impl IntoDevice for ActResult {
 }
 
 impl IntoDevice for HealthInfo {
-    type Device = UIDriverHealth;
+    type Device = UiDriverHealth;
 
-    fn into_device(self) -> UIDriverHealth {
-        UIDriverHealth {
+    fn into_device(self) -> UiDriverHealth {
+        UiDriverHealth {
             driver_version: self.driver_version,
             os_version: self.os_version,
             device_name: self.device_name,

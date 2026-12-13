@@ -79,7 +79,7 @@ Delivered so far:
 - Bootstrap (2026-09-27): root package with all modules, the app linked to it, formatting, licence, skeleton driver
   and fixture projects.
 - `Flows` (2026-10-05): strict reading and canonical writing of the M1 format (D13–D18).
-- `Device` and `DeviceIOS`: the full `UIDriver` port (D19), `DeviceSession` with refs, waits and scrolling,
+- `Device` and `DeviceIOS`: the full `UiDriver` port (D19), `DeviceSession` with refs, waits and scrolling,
   `SimctlLifecycle`, driver build, cache and supervision.
 - `Execution`: `SelectorMatcher` (2026-10-08; D16, D21, D24) and the `Runner` (2026-10-12; D25–D30), with the
   fixture's flow passing on a simulator.

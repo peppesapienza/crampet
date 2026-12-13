@@ -403,7 +403,7 @@ flows don't count.
 
 `--junit <path>` also writes the run as JUnit XML (#19) once the session ends, whether it completed, was cancelled
 or ended `error`; not when the run couldn't start. It renders the same verdicts as the summary (Engine's
-`JUnitReport`, whose doc comments describe the file), one testcase per flow selected or skipped. Flows the run didn't get to are
+`JunitReport`, whose doc comments describe the file), one testcase per flow selected or skipped. Flows the run didn't get to are
 `skipped` when it was cancelled and `error`s otherwise, so a failed build doesn't read as green in CI. A report that
 can't be written turns a run that passed into exit `2`; any other exit code stays.
 

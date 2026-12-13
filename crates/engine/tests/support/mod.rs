@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use crampet_device::{
     CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings,
-    DeviceSpec, DeviceState, DriverLauncher, LaunchedDriver, LogLine, OsVersion, UIDriver,
+    DeviceSpec, DeviceState, DriverLauncher, LaunchedDriver, LogLine, OsVersion, UiDriver,
 };
 use crampet_engine::{
     Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters, SessionEntry,
@@ -350,7 +350,7 @@ pub struct FakePlatform {
 
 impl FakePlatform {
     pub fn new(
-        ui: Arc<dyn UIDriver>,
+        ui: Arc<dyn UiDriver>,
         build_failure: Option<CrampetError>,
         gated: bool,
         typed: Option<&str>,
@@ -390,7 +390,7 @@ impl FakePlatform {
 
 /// A driver that is `ui`.
 pub struct FakeDrivers {
-    ui: Arc<dyn UIDriver>,
+    ui: Arc<dyn UiDriver>,
     log: Arc<CallLog>,
     typed: Option<String>,
 }
@@ -427,13 +427,13 @@ impl DriverLauncher for FakeDrivers {
 }
 
 pub struct FakeDriver {
-    ui: Arc<dyn UIDriver>,
+    ui: Arc<dyn UiDriver>,
     log: Arc<CallLog>,
 }
 
 #[async_trait]
 impl LaunchedDriver for FakeDriver {
-    fn ui(&self) -> Arc<dyn UIDriver> {
+    fn ui(&self) -> Arc<dyn UiDriver> {
         Arc::clone(&self.ui)
     }
 

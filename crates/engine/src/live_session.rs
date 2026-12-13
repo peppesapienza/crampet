@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
-use crampet_device::{DeviceFrame, ScreenFrames, UIDriver};
+use crampet_device::{DeviceFrame, ScreenFrames, UiDriver};
 use crampet_execution::RunResult;
 use crampet_persistence::{EventLog, SessionFolder, SessionLock};
 use crampet_primitives::{CrampetError, SecretRedaction, SessionId};
@@ -34,7 +34,7 @@ pub(crate) struct LiveSession {
 /// Where the session's driver is, for `Engine::screen_frames`.
 enum DeviceState {
     Pending,
-    Up(Arc<dyn UIDriver>),
+    Up(Arc<dyn UiDriver>),
     Stopped,
 }
 
@@ -167,7 +167,7 @@ impl LiveSession {
 
     /// Records `driver`'s screen into the session's frame track until `stop_recording`, with a
     /// frame for each step's start and end that `record` logs.
-    pub(crate) fn start_recording(&self, driver: Arc<dyn UIDriver>) -> Result<(), CrampetError> {
+    pub(crate) fn start_recording(&self, driver: Arc<dyn UiDriver>) -> Result<(), CrampetError> {
         let frames = ScreenFrames::of(driver, Recorder::RATE, Recorder::SCALE)?;
         *self.recorder() = Some(Recorder::start(frames, self.folder.frame_track()));
         Ok(())
@@ -234,7 +234,7 @@ impl LiveSession {
         stream
     }
 
-    pub(crate) fn device_up(&self, driver: Arc<dyn UIDriver>) {
+    pub(crate) fn device_up(&self, driver: Arc<dyn UiDriver>) {
         self.device.send_replace(DeviceState::Up(driver));
     }
 
@@ -244,7 +244,7 @@ impl LiveSession {
 
     /// The session's driver once it is up, waiting for it; `None` if it stopped or the session
     /// ended without it.
-    pub(crate) async fn wait_for_device(&self) -> Option<Arc<dyn UIDriver>> {
+    pub(crate) async fn wait_for_device(&self) -> Option<Arc<dyn UiDriver>> {
         let mut device = self.device.subscribe();
         let mut ended = self.ended.subscribe();
         tokio::select! {

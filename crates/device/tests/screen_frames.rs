@@ -7,7 +7,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use crampet_device::{
-    ActionOutcome, DeviceFrame, ElementAction, ElementTarget, ScreenFrames, Snapshot, UIDriver,
+    ActionOutcome, DeviceFrame, ElementAction, ElementTarget, ScreenFrames, Snapshot, UiDriver,
 };
 use crampet_device_test_support::{ScreenOnlyDriver, take, ui_driver};
 use crampet_primitives::error::Code;
@@ -317,7 +317,7 @@ async fn a_driver_gone_on_purpose_ends_the_stream_without_an_error() {
     // The device is asked for again once the driver is gone, and says it has stopped.
     let asked = Arc::new(AtomicUsize::new(0));
     let frames = ScreenFrames::new(50.0, ScreenFrames::DEFAULT_SCALE, {
-        let driver: Arc<dyn UIDriver> = ui_driver(&driver);
+        let driver: Arc<dyn UiDriver> = ui_driver(&driver);
         move || {
             let first = asked.fetch_add(1, Ordering::SeqCst) == 0;
             let driver = driver.clone();

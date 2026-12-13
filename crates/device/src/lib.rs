@@ -1,5 +1,5 @@
 //! The Device context (supporting): the platform-neutral UI model, the `DeviceLifecycle` and
-//! `UIDriver` ports and `DeviceSession`. No simctl, adb or HTTP here; those are adapters. See
+//! `UiDriver` ports and `DeviceSession`. No simctl, adb or HTTP here; those are adapters. See
 //! docs/05-device-layer.md.
 //!
 //! The serde shapes are the session files' (sorted keys, ISO 8601 dates), as the Swift build
@@ -19,8 +19,8 @@ pub use elements::agent_view::{self, AgentView};
 pub use elements::{Ancestor, ElementFingerprint, ElementNode, ElementRef, Snapshot, Traits};
 pub use interaction::{
     ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, DriverLauncher,
-    ElementAction, ElementQuery, ElementTarget, Interruption, LaunchedDriver, Method, UIDriver,
-    UIDriverHealth,
+    ElementAction, ElementQuery, ElementTarget, Interruption, LaunchedDriver, Method, UiDriver,
+    UiDriverHealth,
 };
 pub use lifecycle::{
     Appearance, BatteryState, CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceLocale,

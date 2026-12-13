@@ -17,14 +17,14 @@ use crate::request::SessionFiles;
 use crate::session_event::{FlowRecord, SessionState};
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct JUnitReport {
+pub struct JunitReport {
     pub progress: RunProgress,
     /// Where the evidence paths point.
     pub folder: SessionFiles,
     pub hostname: String,
 }
 
-impl JUnitReport {
+impl JunitReport {
     pub fn new(progress: RunProgress, folder: SessionFiles) -> Self {
         Self::with_hostname(progress, folder, local_hostname())
     }

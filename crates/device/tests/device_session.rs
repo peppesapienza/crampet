@@ -1,4 +1,4 @@
-//! `DeviceSession` and identity queries against a scripted `UIDriver`. The test that ref numbers
+//! `DeviceSession` and identity queries against a scripted `UiDriver`. The test that ref numbers
 //! never go backwards reads the crate-private `SessionRefs`, so it's a unit test in
 //! `src/session/refs.rs`.
 

@@ -10,7 +10,7 @@ pre-order, app first, then system surfaces); pruning is the agent view's job.
 The work is split in two. What every platform shares (refs in pre-order, the traits, empty attributes as none) is
 `driver-client`'s `normalization.rs`, behind the `SnapshotRules` trait. What a platform decides (its role table, which
 button goes back, where a node's text is, and its corrections) is that platform's adapter: `IosRules` in `device-ios`'s
-`normalization.rs`, which its launcher hands to `HttpUIDriver`. On iOS the adapter corrects two roles XCTest reports
+`normalization.rs`, which its launcher hands to `HttpUiDriver`. On iOS the adapter corrects two roles XCTest reports
 generically: a button in a tab bar is a `tab`, and a scroll indicator (an `other`; iOS has no scroll-bar type) is a
 `scrollBar`, recognised by shape, not its localised label: labelled, no identifier, no named descendants, at most 32 pt
 thick, along the trailing/bottom edge of its list or scroll view and at least half its length.
@@ -62,7 +62,7 @@ header line), 90–97% less than the raw JSON.
 sequenceDiagram
     autonumber
     participant C as DeviceSession<br/>(device)
-    participant DC as HttpUIDriver<br/>(driver-client)
+    participant DC as HttpUiDriver<br/>(driver-client)
     participant S as HTTP server and router<br/>(CrampetDriverCore)
     participant SR as SnapshotReader<br/>(drivers/ios)
     participant X as XCTest

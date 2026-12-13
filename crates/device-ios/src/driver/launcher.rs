@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use crampet_device::{DeviceId, DriverLauncher, LaunchedDriver, UIDriver};
-use crampet_driver_client::HttpUIDriver;
+use crampet_device::{DeviceId, DriverLauncher, LaunchedDriver, UiDriver};
+use crampet_driver_client::HttpUiDriver;
 use crampet_primitives::{CrampetError, SecretRedaction};
 
 use super::{DriverBuild, DriverProcess, DriverProcessState, DriverSources};
@@ -12,7 +12,7 @@ use crate::IosRules;
 
 /// The `DriverLauncher` port on `CrampetDriver`: an install's built products, or `DriverBuild`
 /// from sources into `cache_root`, then `DriverProcess` on the device, talked to through
-/// `HttpUIDriver` with iOS's snapshot rules.
+/// `HttpUiDriver` with iOS's snapshot rules.
 #[derive(Debug, Clone)]
 pub struct XcuiTestDriverLauncher {
     pub cache_root: PathBuf,
@@ -66,7 +66,7 @@ impl DriverLauncher for XcuiTestDriverLauncher {
         match process.start().await {
             Ok(Some(client)) => Ok(Box::new(Launched {
                 process,
-                ui: Arc::new(HttpUIDriver::new(client, IosRules)),
+                ui: Arc::new(HttpUiDriver::new(client, IosRules)),
             })),
             // Cancelling this launch is dropping it: the process is this call's until it returns.
             Ok(None) => unreachable!("nothing else can stop the process before it's launched"),
@@ -81,12 +81,12 @@ impl DriverLauncher for XcuiTestDriverLauncher {
 #[derive(Debug)]
 struct Launched {
     process: Arc<DriverProcess>,
-    ui: Arc<HttpUIDriver>,
+    ui: Arc<HttpUiDriver>,
 }
 
 #[async_trait]
 impl LaunchedDriver for Launched {
-    fn ui(&self) -> Arc<dyn UIDriver> {
+    fn ui(&self) -> Arc<dyn UiDriver> {
         self.ui.clone()
     }
 

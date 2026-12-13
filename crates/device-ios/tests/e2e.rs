@@ -22,7 +22,7 @@ use crampet_driver_api::{
     ActAction, ActPayload, ActTarget, AlertAction, AlertPayload, AppPayload, AppState,
     ElementQuery, ElementType, EmptyPayload, RawNode, SnapshotPayload,
 };
-use crampet_driver_client::{DriverClient, HttpUIDriver};
+use crampet_driver_client::{DriverClient, HttpUiDriver};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Permission, Platform, Role, permission};
 use crampet_processes::{ProcessCommand, ProcessRunner, ProcessRunning};
@@ -499,7 +499,7 @@ async fn check_in_app_alert(client: DriverClient) -> Result<(), CrampetError> {
     // agent can tap its buttons by ref like any other element.
     let session = DeviceSession::new(
         APP_ID,
-        Arc::new(HttpUIDriver::new(client.clone(), IosRules)),
+        Arc::new(HttpUiDriver::new(client.clone(), IosRules)),
     );
     let snapshot = session.observe().await?;
     println!(

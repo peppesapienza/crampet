@@ -16,7 +16,7 @@ use crampet_driver_api::{
     DriverCommand, DriverEndpoint, DriverError, DriverErrorCode, DriverRawBody, DriverRawCommand,
     DriverRequest, DriverResponse, EmptyPayload, HttpMethod, RawNode, wire,
 };
-use crampet_driver_client::{DriverClient, Enclosing, HttpUIDriver, SnapshotRules};
+use crampet_driver_client::{DriverClient, Enclosing, HttpUiDriver, SnapshotRules};
 use crampet_primitives::Role;
 use serde::de::DeserializeOwned;
 use tokio::task::JoinHandle;
@@ -221,8 +221,8 @@ impl Server {
         DriverClient::on_port(self.port, Some(TOKEN.to_owned()))
     }
 
-    pub fn driver(&self) -> HttpUIDriver {
-        HttpUIDriver::new(self.client(), PlainRules)
+    pub fn driver(&self) -> HttpUiDriver {
+        HttpUiDriver::new(self.client(), PlainRules)
     }
 }
 

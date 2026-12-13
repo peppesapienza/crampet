@@ -7,11 +7,11 @@ Part of [05 — Device layer](../05-device-layer.md); read that first for the co
 The ports and types live in `crates/device`, whose doc comments are the reference:
 - `DeviceLifecycle` (`src/lifecycle/mod.rs`) controls a device outside the app's UI: find, boot, prepare, install,
   launch, permissions, and the evidence a run collects. iOS: `SimctlLifecycle`.
-- `UIDriver` (`src/interaction/driver.rs`) acts inside the app: snapshots, element actions (§1.1), raw swipes,
-  alerts, buttons, the keyboard and screen frames (§1.3). `HttpUIDriver` (`driver-client`) implements it over the
+- `UiDriver` (`src/interaction/driver.rs`) acts inside the app: snapshots, element actions (§1.1), raw swipes,
+  alerts, buttons, the keyboard and screen frames (§1.3). `HttpUiDriver` (`driver-client`) implements it over the
   driver's HTTP API.
 - `DriverLauncher` (`src/interaction/launcher.rs`) builds the platform's driver and starts it on a device, which is how
-  a run gets its `UIDriver` (#13). iOS: `XcuiTestDriverLauncher`.
+  a run gets its `UiDriver` (#13). iOS: `XcuiTestDriverLauncher`.
 - `DeviceSession` (`src/session/mod.rs`) is what the rest of Crampet uses: session refs, identity queries, actions
   with an effect check, waits. `ScreenFrames` (`src/screen_frames.rs`) feeds the live mirror (§1.3).
 - `SelectorMatcher` is in `execution`, not `device`, because selectors are a `flows` concept. The `Runner` composes it
@@ -165,7 +165,7 @@ What's in it and why (D33):
 ### 1.3 Screen frames
 
 `ScreenFrames` gives the app's live mirror (D62) a device's screen without the app knowing the driver (boundary 2).
-It is a stream of JPEG frames in `device`, over any `UIDriver`, so the rate logic is written once and an Android
+It is a stream of JPEG frames in `device`, over any `UiDriver`, so the rate logic is written once and an Android
 driver only has to implement `screen_frame`. A driver that can't answers `UNSUPPORTED`, the trait's default, so fakes
 needn't implement it.
 
@@ -191,6 +191,6 @@ needn't implement it.
   next turn. The stream ends only when the consumer stops or the driver is gone: `DRIVER_UNAVAILABLE` five requests in
   a row ends it, throwing that error, while one refused connection under load is skipped like any other failure.
 
-`HttpUIDriver::screen_frame` is `POST /v1/screen/frame` with the default quality and an `offMain` capture,
+`HttpUiDriver::screen_frame` is `POST /v1/screen/frame` with the default quality and an `offMain` capture,
 timing out after 5 s. A run session's frames come through `Engine::screen_frames`
 ([08 §3](../08-interfaces.md#3-engine-public-api)).

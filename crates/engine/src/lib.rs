@@ -56,7 +56,7 @@ pub use device_workbench::{DeviceRequest, DeviceToolResult, DeviceWorkbench, Wor
 pub use doctor::{DoctorReport, DoctorRun};
 pub use environments::{ValueSummary, value_summary};
 pub use evidence::{EvidenceFile, LastGreenEvidence, SessionEvidence, SessionFrame};
-pub use junit::{JUnitReport, local_hostname};
+pub use junit::{JunitReport, local_hostname};
 pub use live_session::EventStream;
 pub use outcome::RunOutcome;
 pub use progress::RunProgress;

@@ -11,7 +11,7 @@ use crampet_device::trace::{AlertResponse, Check, Entry, Kind, Outcome, WaitStat
 use crampet_device::{
     ActionOutcome, AlertAction, CrashReport, DeviceAlert, DeviceInfo, DeviceSettings, DeviceSpec,
     DeviceState, ElementAction, ElementQuery, ElementRef, ElementTarget, InteractionTrace,
-    Interruption, LogLine, Method, ScrollDirection, Snapshot, Traits, UIDriverHealth,
+    Interruption, LogLine, Method, ScrollDirection, Snapshot, Traits, UiDriverHealth,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -111,7 +111,7 @@ fn alerts() {
 
 #[test]
 fn devices() {
-    let health: UIDriverHealth = round_trip("health");
+    let health: UiDriverHealth = round_trip("health");
     assert_eq!(health.uptime, Duration::from_millis(12345));
     let info: DeviceInfo = round_trip("info");
     assert_eq!(info.state, DeviceState::ShuttingDown);

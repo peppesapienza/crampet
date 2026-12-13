@@ -71,7 +71,7 @@ the context's name (`DeviceIOS` is `device-ios`).
 | Supporting | `projects` | The project under test: its descriptor and kind, `crampet.yaml` (strict reader and canonical writer), targets, environments, builds, and detecting what a folder holds (iOS, RN, Expo, Flutter, Android, web) | primitives, yaml |
 | Supporting | `device` | A platform-neutral device: the element tree and snapshots (with the agent's view and secret redaction), exact identity queries and actions, the lifecycle and driver ports, and a device session (refs, waits, effect checks, live frames, D62) | primitives |
 | Published language | `driver-api` | The driver HTTP API's wire types. The iOS driver keeps its own copy in Swift (`drivers/ios/CrampetDriverCore`), with its router; `contracts/driver/` keeps the two in step | primitives |
-| Adapter | `driver-client` | The `/v1` client every platform's device adapter uses, implementing `UIDriver` | device, driver-api, reqwest |
+| Adapter | `driver-client` | The `/v1` client every platform's device adapter uses, implementing `UiDriver` | device, driver-api, reqwest |
 | Adapter | `device-ios` | iOS behind the Device and Projects ports: simctl, the driver's build, cache, launch and supervision, snapshot normalisation, Xcode tools, `xcodebuild` builds (D47) and reading Xcode projects | projects, device, driver-api, driver-client, processes |
 | Adapter | `agents` | The agent backend and its roles behind the Authoring and Healing ports, prompts and output schemas. **The only crate that spawns `claude`** | flows, device, authoring, healing, processes |
 | Adapter | `agent-tools` | The MCP device tools agents act through, served in-process over HTTP on 127.0.0.1 with a per-session path and bearer token; one secret scope per session that redacts every result; guards and trace recording | device, projects, http, rmcp |
@@ -219,7 +219,7 @@ sequenceDiagram
   participant C as claude (child process)
   participant M as AgentTools (in-process HTTP)
   participant D as Device (DeviceSession)
-  participant I as Driver client (HttpUIDriver)
+  participant I as Driver client (HttpUiDriver)
   participant R as CrampetDriver (simulator)
   E->>M: open tool session (token, budget, secrets scope)
   E->>A: Explorer.explore(plan, mcpURL+token)
@@ -427,7 +427,7 @@ Web apps stay out of scope.
 
 - `ProjectInspector` returns a `ProjectDescriptor` with a `kind` and per-platform `AppTarget`s. Unsupported kinds are reported, not treated as errors. It reads the file tree itself; what only the platform's tools know (an Xcode container's schemes and apps) comes through a port (`XcodeProjectReader`, in `device-ios`), so an Android inspector adds a port and an adapter, not a dependency of `projects`.
 - `BuildStrategy` (a `projects` port) is chosen per target (`XcodeBuildStrategy` adapter now; `GradleStrategy`, `ExpoStrategy` later). Engine's adapters keep each platform's build strategy, lifecycle and driver launcher, and a run takes its platform from the project's target (#166).
-- `DevicePort` (the `Device` context's `DeviceLifecycle` + `UIDriver` ports) is platform-neutral; what a platform can't do throws `UNSUPPORTED`, and `DeviceCapabilities` flags come with Android (D19). `ElementNode` normalises iOS and Android attributes. A future `device-android` adapter sits next to `device-ios`.
+- `DevicePort` (the `Device` context's `DeviceLifecycle` + `UiDriver` ports) is platform-neutral; what a platform can't do throws `UNSUPPORTED`, and `DeviceCapabilities` flags come with Android (D19). `ElementNode` normalises iOS and Android attributes. A future `device-android` adapter sits next to `device-ios`.
 - The driver HTTP API is platform-neutral, so a future Kotlin driver implements the same `/v1` endpoints and the host client is reused.
 - The Flow IR has per-platform selector overrides and `when: { platform }`. A flow's intents can be re-synthesised per platform ("author once, synthesise per platform").
 - Every crate builds and is tested on Linux and Windows as on macOS (boundary 10), so Android CI can run on cheaper

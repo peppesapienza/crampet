@@ -1,4 +1,4 @@
-//! crampet-device's `ScreenFrames` (the live mirror, D62) over `HttpUIDriver`: its behaviour is
+//! crampet-device's `ScreenFrames` (the live mirror, D62) over `HttpUiDriver`: its behaviour is
 //! the device crate's tests'; these check that it runs over HTTP, and that a lost capture gives
 //! up on tokio's clock.
 
@@ -8,10 +8,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
-use crampet_device::{ScreenFrames, UIDriver};
+use crampet_device::{ScreenFrames, UiDriver};
 use crampet_driver_api::commands::ScreenFrameCommand;
 use crampet_driver_api::{FramePayload, ScreenFrame};
-use crampet_driver_client::{DriverClient, HttpUIDriver};
+use crampet_driver_client::{DriverClient, HttpUiDriver};
 use crampet_primitives::error::Code;
 use support::{PlainRules, Router, TOKEN, free_port, recorder, serve_router, taken};
 
@@ -36,7 +36,7 @@ async fn frames_stream_over_the_client() {
         }
     });
     let server = serve_router(Some(TOKEN), router).await;
-    let driver: Arc<dyn UIDriver> = Arc::new(server.driver());
+    let driver: Arc<dyn UiDriver> = Arc::new(server.driver());
     let mut frames = ScreenFrames::of(driver, 20.0, 0.5).unwrap().start();
 
     let mut times = Vec::new();
@@ -54,7 +54,7 @@ async fn frames_stream_over_the_client() {
 #[tokio::test]
 async fn frames_end_when_the_driver_is_gone() {
     let port = free_port().await;
-    let driver: Arc<dyn UIDriver> = Arc::new(HttpUIDriver::new(
+    let driver: Arc<dyn UiDriver> = Arc::new(HttpUiDriver::new(
         DriverClient::on_port(port, Some(TOKEN.into())),
         PlainRules,
     ));

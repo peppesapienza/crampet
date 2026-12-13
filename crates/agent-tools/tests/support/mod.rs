@@ -193,7 +193,7 @@ pub async fn serve(
 
 type Screen = Box<dyn Fn(u64) -> Snapshot + Send + Sync>;
 
-/// A fake `UIDriver` for the navigation tools: shows `screens` in turn, moving to the next on
+/// A fake `UiDriver` for the navigation tools: shows `screens` in turn, moving to the next on
 /// every action, swipe, alert answer or back press (or on every snapshot, with
 /// `advancing_on_snapshot`), and records what it was asked. `failing_first_action` refuses the
 /// first with `TARGET_NOT_FOUND`.

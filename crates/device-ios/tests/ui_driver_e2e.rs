@@ -1,4 +1,4 @@
-//! `UIDriverE2ETests`: the `UIDriver` port (`HttpUIDriver` with iOS's rules) against the fixture
+//! `UIDriverE2ETests`: the `UiDriver` port (`HttpUiDriver` with iOS's rules) against the fixture
 //! app on a real simulator: every port method, the element actions and the driver's refusals.
 //!
 //!     CRAMPET_E2E=1 cargo nextest run -p crampet-device-ios --test ui_driver_e2e --run-ignored all
@@ -15,17 +15,17 @@ use std::time::Duration;
 use crampet_device::{
     ActionOutcome, AlertAction, AppState, DeviceButton, DeviceSession, DeviceSettings,
     ElementAction, ElementNode, ElementQuery, ElementTarget, Method, ScrollDirection, Snapshot,
-    Traits, UIDriver,
+    Traits, UiDriver,
 };
 use crampet_device_ios::IosRules;
-use crampet_driver_client::HttpUIDriver;
+use crampet_driver_client::HttpUiDriver;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Point, Rect, Role};
 use support::{APP_ID, enabled, poll, wait_until};
 
-type Driver = HttpUIDriver;
+type Driver = HttpUiDriver;
 
-/// `support::with_fixture`, through the `UIDriver` port.
+/// `support::with_fixture`, through the `UiDriver` port.
 async fn with_fixture<F: Future<Output = Result<(), CrampetError>>>(
     arguments: &[&str],
     reinstall: bool,
@@ -34,7 +34,7 @@ async fn with_fixture<F: Future<Output = Result<(), CrampetError>>>(
     body: impl FnOnce(Arc<Driver>) -> F,
 ) {
     support::with_fixture(arguments, reinstall, settings, test, |client, _| {
-        body(Arc::new(HttpUIDriver::new(client, IosRules)))
+        body(Arc::new(HttpUiDriver::new(client, IosRules)))
     })
     .await;
 }

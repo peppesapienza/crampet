@@ -172,7 +172,7 @@ the keyboard), and a ref is valid only for its generation. Rules the types don't
 - What a platform can't do throws `UNSUPPORTED` (the back button on iOS). A capability set (hardware back,
   clearing state in place, biometrics, push) arrives with Android (D19).
 
-`ElementQuery`, the `DeviceLifecycle` / `UIDriver` ports and `DeviceSession` are in
+`ElementQuery`, the `DeviceLifecycle` / `UiDriver` ports and `DeviceSession` are in
 [05-device-layer §1](device-layer/interfaces.md#1-interfaces).
 
 **`InteractionTrace`** (`crates/device/src/trace.rs`) is the record of what an agent did on the device, in order.

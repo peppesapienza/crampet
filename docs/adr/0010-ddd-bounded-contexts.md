@@ -18,7 +18,7 @@ repeated product prefix.
 | Core domain | `Authoring` → `CrampetAuthoring` | `AuthoringSession`, `Plan`, `Synthesizer`; ports `Planner`, `Explorer`, `SynthesisReviewer` |
 | Core domain | `Healing` → `CrampetHealing` | `HealProposal` aggregate, triage, `HealPolicy`, patch invariants; ports `Triager`, `Healer`, `ProposalRepository` |
 | Supporting | `Projects` → `CrampetProjects` | `Project` aggregate, config, targets, environments, builds, inspector; ports `BuildStrategy`, `SecretProvider` |
-| Supporting | `Device` → `CrampetDevice` | `ElementNode`, `Snapshot`, `ElementQuery`, `InteractionTrace`, capabilities; ports `DeviceLifecycle`, `UIDriver`; `DeviceSession` |
+| Supporting | `Device` → `CrampetDevice` | `ElementNode`, `Snapshot`, `ElementQuery`, `InteractionTrace`, capabilities; ports `DeviceLifecycle`, `UiDriver`; `DeviceSession` |
 | Published language | `Driver` → `CrampetDriver` | `API/`: driver HTTP API types; `Server/`: driver-side HTTP server + router |
 | Adapter | `DeviceIOS` → `CrampetDeviceIOS` | simctl lifecycle, driver client, driver build/launch |
 | Adapter | `Agents` → `CrampetAgents` | Claude Code backend, prompts, implementations of the Authoring and Healing agent ports |

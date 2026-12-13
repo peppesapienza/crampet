@@ -37,7 +37,7 @@ impl fmt::Display for AppState {
     }
 }
 
-/// A hardware or system button a `UIDriver` can press.
+/// A hardware or system button a `UiDriver` can press.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DeviceButton {
@@ -60,10 +60,10 @@ pub struct DeviceFrame {
     pub captured_at: SystemTime,
 }
 
-/// What a `UIDriver` reports when it answers `health`.
+/// What a `UiDriver` reports when it answers `health`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UIDriverHealth {
+pub struct UiDriverHealth {
     pub driver_version: String,
     /// The device's OS version as the driver reads it, e.g. `27.0`.
     pub os_version: String,
@@ -79,11 +79,11 @@ pub struct UIDriverHealth {
 ///
 /// Errors are `CrampetError`s. App ids are platform app identifiers (a bundle id on iOS).
 #[async_trait]
-pub trait UIDriver: Send + Sync {
+pub trait UiDriver: Send + Sync {
     /// Whether the driver answers, and what it runs on. Fails with `DRIVER_UNAVAILABLE` (or
     /// `TIMEOUT`) when it doesn't answer, and `DRIVER_PROTOCOL_MISMATCH` when it speaks another
     /// protocol.
-    async fn health(&self) -> Result<UIDriverHealth, CrampetError>;
+    async fn health(&self) -> Result<UiDriverHealth, CrampetError>;
 
     /// Whether the app runs, and in the foreground. A launch returns before the driver sees the
     /// app in the foreground, so callers poll this after launching.

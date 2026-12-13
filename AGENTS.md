@@ -120,7 +120,7 @@ docs/                      design docs + ADRs (docs/adr/)
    it goes in `engine` or below.
 2. **Only the device adapters (`device-ios`, with `driver-client`) know about simctl, xcodebuild-for-driver or the
    driver's HTTP API** on the host side (`driver-api` holds the wire types; the server runs inside the driver).
-   Everything else uses the `device` context: its ports (`DeviceLifecycle`, `UIDriver`), `DeviceSession` and the
+   Everything else uses the `device` context: its ports (`DeviceLifecycle`, `UiDriver`), `DeviceSession` and the
    platform-neutral `ElementNode` model.
 3. **Only `agents` spawns `claude` or talks to an LLM.** `authoring` and `healing` own the agent ports (`Planner`,
    `Explorer`, `SynthesisReviewer`; `Triager`, `Healer` to come); `agents` implements them behind `AgentBackend`.
