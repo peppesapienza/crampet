@@ -145,7 +145,7 @@ needs.
    that started a session can stop it. The sidebar and the table list again whenever the session on screen changes
    phase, as the one read after launching runs before the session is indexed. Heal stays off until healing exists.
    A run whose process died shows as Abandoned (#186: Engine tells it from a live one by its session lock).
-   Planned: JUnit export (M13), replay of a finished run (#136), and a progress bar (needs a run's flow count in its
+   Planned: JUnit export (M13) and a progress bar (needs a run's flow count in its
    log).
    - **Evidence** (#193): a `Run | Evidence` tab picker under a session's header, kept from one session to the next.
      The session's files (`Engine::evidence`) are read again whenever another flow finishes, as a flow's files
@@ -179,11 +179,22 @@ needs.
   the inspector's own stream meanwhile, so one capture serves the device. A session the sidebar lists as ended
   doesn't stream. `Engine` only streams sessions it started: for another process's run (`crampet run`) the mirror
   says "No live device".
-- **Replay.** Planned (#136): every run records a frame track (#135,
-  [08 §3.1](08-interfaces.md#31-the-frame-track)), and the app replays a finished session like product session replay
-  (Amplitude, FullStory): the frames beside the session's events, with steps, flows and failures as markers on the
-  scrubber; choosing an event shows its frame; ←/→ step through events. The app has no video decoder (D81). Step
-  thumbnails come from the track, so runs don't pay for extra device screenshots (D26).
+- **Replay** (#136): a finished run session's Replay tab (Run | Evidence | Replay; Runs' replay button opens it)
+  plays its frame track ([08 §3.1](08-interfaces.md#31-the-frame-track)) like product session replay (Amplitude,
+  FullStory): the picture in the device's glass, a scrubber with each flow, step, warning and failure marked
+  (failures in the fail colour), and the events beside it. Choosing an event seeks to it; ←/→ step through events,
+  Space plays and pauses, J/K/L slow down, pause and speed up. A step's thumbnail is the picture taken for its end,
+  so runs pay for no extra screenshots (D26). The app has no video decoder (D81).
+  - The timeline (`workspace`'s `ReplayTimeline`) seeks by time, never by a step's start line: a step ends at its
+    result's picture and starts its duration before, kept after the event before it, so a step's start shows the
+    screen the previous step left even where its start picture is older (§3.1).
+  - The inspector shows the step at the playhead with its result and its snapshot as a wireframe: the exact
+    evidence, where a picture is only near its moment. A session with no track (one from before #135) shows each
+    step's snapshot in place of the picture; the scrubber still steps through its events.
+  - What the log holds before `runStarted` (the build, the boot) isn't replayed, but for its warnings, which show at
+    the start.
+  - Pictures are read as they're needed: the steps' thumbnails, and those just behind and ahead of the playhead, the
+    playhead's own first. Those far from it are dropped, so a long run's track never sits in memory whole.
 
 ## The gallery & tests
 - The **gallery** (`cargo run -p crampet-gallery --bin gallery`) stands in for previews (D61, D67): every component
@@ -196,7 +207,10 @@ needs.
   mid-step (no end in its log, so replay ends it `abandoned`). `fixture-flows` is copied from an E2E run of
   2026-10-17; recording it again is #151.
 - `frame-track` is an E2E run of one fixture flow (2026-12-13) with its frame track
-  ([08 §3.1](08-interfaces.md#31-the-frame-track)), for the replay view.
+  ([08 §3.1](08-interfaces.md#31-the-frame-track)), for the replay view. `failed-step` is an E2E run of two flows
+  (2026-12-13) whose first fails at its last step (a temporary flow tapping an "Edit profile" button that isn't
+  there), with every step's snapshot, the divergence's files and the track (its driver log left out, as it names
+  the machine's paths); the gallery also shows it without its track, for the snapshot fallback.
 - `authored-flow` is an authoring session recorded from Engine's scripted authoring test (fake device, scripted
   agents); heal logs are hand-written until those sessions exist. Record them again when `SessionEvent` changes (D46).
 - The reducers are `workspace`'s tests; the windows' tests drive GPUI without a screen, and CI opens the app on each

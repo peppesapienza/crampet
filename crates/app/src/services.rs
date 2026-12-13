@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use crampet_device::{DeviceInfo, ScreenFrames, Snapshot};
 use crampet_engine::{
     AgentSignIn, AuthoringReply, AuthoringRequest, Engine, LastGreenEvidence, RunRequest,
-    SessionEvidence, SessionSummary,
+    SessionEvidence, SessionFrame, SessionSummary,
 };
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
@@ -20,6 +20,7 @@ use crampet_workspace::authoring::AuthoringSessions;
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming};
 use crampet_workspace::evidence::EvidenceReading;
 use crampet_workspace::flows::FlowCatalog;
+use crampet_workspace::replay::FrameTrackReading;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
 use crampet_workspace::settings::{AgentAccess, AgentConfiguring};
@@ -198,6 +199,15 @@ impl EvidenceReading for EngineServices {
     ) -> Result<Option<LastGreenEvidence>, CrampetError> {
         let (flow, step, session) = (flow.clone(), step.clone(), *session);
         self.read(|engine| async move { engine.last_green_evidence(&flow, &step, &session).await })
+            .await
+    }
+}
+
+#[async_trait]
+impl FrameTrackReading for EngineServices {
+    async fn frame_track(&self, session: &SessionId) -> Result<Vec<SessionFrame>, CrampetError> {
+        let session = *session;
+        self.read(|engine| async move { engine.frame_track(&session).await })
             .await
     }
 }

@@ -13,7 +13,7 @@ use async_trait::async_trait;
 use crampet_device::{DeviceInfo, Snapshot};
 use crampet_engine::{
     AgentSignIn, AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence,
-    SessionSummary,
+    SessionFrame, SessionSummary,
 };
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
@@ -25,6 +25,7 @@ use crampet_workspace::authoring::AuthoringSessions;
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming};
 use crampet_workspace::evidence::EvidenceReading;
 use crampet_workspace::flows::FlowCatalog;
+use crampet_workspace::replay::FrameTrackReading;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
 use crampet_workspace::settings::{AgentAccess, AgentConfiguring, PreviewAgentAccess};
@@ -191,6 +192,13 @@ impl EvidenceReading for FakeServices {
         _session: &SessionId,
     ) -> Result<Option<LastGreenEvidence>, CrampetError> {
         Ok(None)
+    }
+}
+
+#[async_trait]
+impl FrameTrackReading for FakeServices {
+    async fn frame_track(&self, _session: &SessionId) -> Result<Vec<SessionFrame>, CrampetError> {
+        Ok(Vec::new())
     }
 }
 

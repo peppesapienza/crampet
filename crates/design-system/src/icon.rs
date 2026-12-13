@@ -101,6 +101,7 @@ icons! {
     Package "package";
     PanelLeft "panel-left";
     PanelRight "panel-right";
+    PauseFilled "pause-filled";
     PlayFilled "play-filled";
     Plus "plus";
     Pointer "pointer";

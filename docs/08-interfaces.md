@@ -273,7 +273,8 @@ artifacts/run~frames/index.ndjson     # one line per frame
 - Frames are written as they come, so a session that is cancelled or whose process dies keeps them; a reader skips a
   torn last line. A track that can't be written, or a step mark left without a picture when the recording stops, is
   a warning in the log and leaves the run's result alone.
-- `Engine::evidence` doesn't list the track, and no event announces it.
+- `Engine::evidence` doesn't list the track, and no event announces it: `Engine::frame_track` reads it, for replay
+  (`recorded_frame_track` and `recorded_evidence` read a folder Engine needn't know, as `recorded_events` does).
 - Authoring sessions don't record one: their screens follow D71, which keeps no picture while a secret is shown.
 
 The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the

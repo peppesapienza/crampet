@@ -1,0 +1,21 @@
+{"appID":"dev.crampet.fixtures.sampleapp","generation":3,"screen":{"height":874,"width":402},"takenAt":"2026-12-13T03:56:02Z","elements":[
+{"frame":{"height":874,"width":402,"x":0,"y":0},"label":"SampleApp","nativeType":"application","ref":"e16","role":"application"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"window","parent":"e16","ref":"e17","role":"window"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e17","ref":"e18","role":"container"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e18","ref":"e19","role":"container"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e19","ref":"e20","role":"container"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e20","ref":"e21","role":"container"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e21","ref":"e22","role":"container"},
+{"frame":{"height":54,"width":402,"x":0,"y":62},"identifier":"Sign in","nativeType":"navigationBar","parent":"e22","ref":"e23","role":"navigationBar"},
+{"frame":{"height":44,"width":44,"x":16,"y":62},"identifier":"BackButton","label":"Back","nativeType":"button","parent":"e23","ref":"e24","role":"button","traits":17},
+{"frame":{"height":20.66666666666667,"width":53.66666666666666,"x":174,"y":73.66666666666666},"label":"Sign in","nativeType":"staticText","parent":"e23","ref":"e25","role":"staticText","text":"Sign in"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e22","ref":"e26","role":"container"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e26","ref":"e27","role":"container"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e27","ref":"e28","role":"container"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e28","ref":"e29","role":"container"},
+{"frame":{"height":34,"width":370,"x":16,"y":411},"identifier":"signIn.email","nativeType":"textField","parent":"e29","placeholder":"Email","ref":"e30","role":"textField"},
+{"frame":{"height":34,"width":370,"x":16,"y":461},"identifier":"signIn.password","nativeType":"secureTextField","parent":"e29","placeholder":"Password","ref":"e31","role":"secureTextField"},
+{"frame":{"height":34.33333333333337,"width":92.66666666666666,"x":154.66666666666666,"y":511},"label":"Continue","nativeType":"button","parent":"e29","ref":"e32","role":"button","traits":0},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"identifier":"Toolbar","label":"Toolbar","nativeType":"toolbar","parent":"e22","ref":"e14","role":"toolbar"},
+{"frame":{"height":874,"width":402,"x":0,"y":0},"nativeType":"other","parent":"e14","ref":"e33","role":"container"}
+],"system":[]}

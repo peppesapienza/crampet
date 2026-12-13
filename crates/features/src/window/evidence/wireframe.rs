@@ -16,7 +16,7 @@ use crampet_workspace::evidence::{Mark, PreviewElement, SnapshotPreview};
     clippy::cast_possible_truncation,
     reason = "points on a screen, far inside f32"
 )]
-pub(super) fn wireframe(snapshot: &SnapshotPreview, width: Pixels) -> SnapshotWireframe {
+pub(in crate::window) fn wireframe(snapshot: &SnapshotPreview, width: Pixels) -> SnapshotWireframe {
     let boxes = snapshot
         .elements
         .iter()
@@ -60,7 +60,7 @@ pub(super) fn wireframe(snapshot: &SnapshotPreview, width: Pixels) -> SnapshotWi
     clippy::cast_possible_truncation,
     reason = "points on a screen, far inside f32"
 )]
-pub(super) fn screen_size(snapshot: &SnapshotPreview) -> gpui::Size<f32> {
+pub(in crate::window) fn screen_size(snapshot: &SnapshotPreview) -> gpui::Size<f32> {
     gpui::size(snapshot.screen.width as f32, snapshot.screen.height as f32)
 }
 

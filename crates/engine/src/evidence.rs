@@ -27,6 +27,20 @@ pub struct EvidenceFile {
     pub file: PathBuf,
 }
 
+/// One line of a session's frame track (docs/08-interfaces.md §3.1): the picture the screen
+/// showed from `at` on, which replay plays (D81).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SessionFrame {
+    /// When the picture was captured, to the millisecond, by the event log's clock.
+    pub at: SystemTime,
+    /// The JPEG; several lines name the same one while nothing moves.
+    pub file: PathBuf,
+    pub width: u32,
+    pub height: u32,
+    /// The log entry this line was taken for: a step's start or end.
+    pub seq: Option<u64>,
+}
+
 /// The same step's evidence in the flow's last passing run: what triage compares a failure with
 /// (07-healing).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -63,6 +77,43 @@ impl Engine {
     /// knows; `STORAGE_FAILED` when its folder or the index can't be read.
     pub async fn evidence(&self, session: &SessionId) -> Result<SessionEvidence, CrampetError> {
         SessionEvidence::of(&self.folder_of(session).await?)
+    }
+
+    /// `session`'s frame track, by capture time: empty for a session that recorded none (frames
+    /// came with #135, and authoring sessions keep none). `INVALID_ARGS` for a session this
+    /// engine and the index don't know; `STORAGE_FAILED` when the track can't be read.
+    pub async fn frame_track(
+        &self,
+        session: &SessionId,
+    ) -> Result<Vec<SessionFrame>, CrampetError> {
+        Self::recorded_frame_track(self.folder_of(session).await?.path())
+    }
+
+    /// The frame track in a session folder Engine needn't know, as `recorded_events` reads its
+    /// log: a copied folder, or a recorded fixture. A line naming a file outside the folder's
+    /// artifacts (`..`, a root, a drive) is dropped: a copied folder is anyone's.
+    pub fn recorded_frame_track(folder: &Path) -> Result<Vec<SessionFrame>, CrampetError> {
+        let folder = SessionFolder::new(folder);
+        let artifacts = folder.artifacts();
+        Ok(folder
+            .frames()?
+            .into_iter()
+            .filter_map(|frame| {
+                Some(SessionFrame {
+                    at: frame.at,
+                    file: artifact(&artifacts, &frame.file)?,
+                    width: frame.width,
+                    height: frame.height,
+                    seq: frame.seq,
+                })
+            })
+            .collect())
+    }
+
+    /// The evidence in a session folder Engine needn't know, as `recorded_events` reads its log.
+    /// `STORAGE_FAILED` when the folder can't be read.
+    pub fn recorded_evidence(folder: &Path) -> Result<SessionEvidence, CrampetError> {
+        SessionEvidence::of(&SessionFolder::new(folder))
     }
 
     /// A snapshot a run wrote as evidence (`.snapshot.json`), secrets already redacted (D26).
@@ -153,4 +204,13 @@ impl Engine {
         };
         Ok(SessionStore::new(&self.configuration().store).folder(session, &run.project_id))
     }
+}
+
+/// `file`, a `/`-separated path relative to `artifacts`, inside it; `None` when it would leave it.
+fn artifact(artifacts: &Path, file: &str) -> Option<PathBuf> {
+    file.split('/')
+        .try_fold(artifacts.to_path_buf(), |path, part| {
+            let plain = !matches!(part, "" | "." | "..") && !part.contains(['\\', ':']);
+            plain.then(|| path.join(part))
+        })
 }

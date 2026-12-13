@@ -12,6 +12,7 @@ pub mod authoring;
 pub mod device;
 pub mod evidence;
 pub mod flows;
+pub mod replay;
 pub mod runs;
 pub mod sessions;
 pub mod settings;

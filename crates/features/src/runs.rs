@@ -15,7 +15,7 @@ use crampet_design_system::{
 use crampet_engine::SessionSummary;
 use crampet_primitives::FlowId;
 use crampet_workspace::flows::FlowRow;
-use crampet_workspace::window::Route;
+use crampet_workspace::window::{Route, SessionTab};
 
 use crate::presentation::{
     age, brief, elapsed, session_duration, session_flows_text, session_result_title, session_title,
@@ -31,6 +31,8 @@ const STARTED: f32 = 72.;
 const RESULT: f32 = 120.;
 const FLOWS: f32 = 56.;
 const DURATION: f32 = 72.;
+/// The replay button's.
+const REPLAY: f32 = 28.;
 
 /// The page shown of `count` sessions: its number, clamped, and the range of the sessions on it.
 pub fn page_range(page: usize, count: usize) -> (usize, std::ops::Range<usize>) {
@@ -71,16 +73,31 @@ impl ProjectWindow {
                 .child(div().flex_1().child("Selection"))
                 .child(column(RESULT).child("Result"))
                 .child(column(FLOWS).text_right().child("Flows"))
-                .child(column(DURATION).text_right().child("Duration")),
+                .child(column(DURATION).text_right().child("Duration"))
+                .child(column(REPLAY)),
         );
         for (index, session) in sessions[range.clone()].iter().enumerate() {
-            let route = Route::Session(session.id);
-            table =
-                table
-                    .child(HairlineDivider)
-                    .child(runs_row(index, session, now, theme).on_click(
-                        cx.listener(move |window, _, _, cx| window.set_route(route, cx)),
-                    ));
+            let (id, route) = (session.id, Route::Session(session.id));
+            // A finished run can be replayed (#136); a live one, or one that ended before its run
+            // started, has nothing to play.
+            let replay = (session.state.is_terminal() && session.run.is_some()).then(|| {
+                Button::new(("replay-run", index), "Replay")
+                    .kind(ButtonKind::Ghost)
+                    .icon(Icon::SquarePlay)
+                    .icon_only()
+                    .help("Replay the run's screen beside its events")
+                    .on_click(cx.listener(move |window, _, _, cx| {
+                        cx.stop_propagation();
+                        window.set_route(Route::Session(id), cx);
+                        window.model.session_tab = SessionTab::Replay;
+                        window.replay_focus_pending = true;
+                    }))
+            });
+            table = table.child(HairlineDivider).child(
+                runs_row(index, session, now, theme)
+                    .child(column(REPLAY).children(replay))
+                    .on_click(cx.listener(move |window, _, _, cx| window.set_route(route, cx))),
+            );
         }
         if pages > 1 {
             table = table.child(HairlineDivider).child(
