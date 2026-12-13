@@ -13,10 +13,13 @@ use crampet_device::{
 };
 use crampet_device_test_support::{ScreenOnlyDriver, ui_driver};
 use crampet_engine::{RunRequest, SessionEvent};
+use crampet_persistence::SessionFolder;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, SessionId, Size};
 use support::collect;
 use support::runs::{Setup, on_sim_1, set_up};
+
+const RECORDING_SCALE: f64 = 0.33;
 
 fn request() -> RunRequest {
     RunRequest {
@@ -50,8 +53,10 @@ async fn frames_follow_the_run_and_end_with_it() {
         for _ in 0..3 {
             frames.next().await.unwrap().unwrap();
         }
-        let scales = driver.scales();
-        assert_eq!(scales, vec![0.25; scales.len()]);
+        // The session's recording captures at its own scale until the mirror's frames feed it.
+        let mirrored = driver.mirrored();
+        assert!(mirrored.len() >= 3);
+        assert_eq!(mirrored, vec![0.25; mirrored.len()]);
 
         // The session ends: its driver stops, which the fake shows by refusing connections.
         let following = tokio::spawn(async move {
@@ -88,10 +93,10 @@ async fn nothing_is_captured_until_the_frames_are_iterated() {
             }
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
-        assert_eq!(driver.scales(), Vec::<f64>::new());
+        assert_eq!(driver.mirrored(), Vec::<f64>::new());
 
         frames.start().next().await.unwrap().unwrap();
-        assert_ne!(driver.scales(), Vec::<f64>::new());
+        assert_ne!(driver.mirrored(), Vec::<f64>::new());
         engine.cancel(&handle.session).await;
     })
     .await;
@@ -123,6 +128,42 @@ async fn frames_wait_for_the_device_to_come_up() {
 
         assert!(matches!(first.await.unwrap(), Some(Ok(_))));
         engine.cancel(&handle.session).await;
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_run_keeps_its_frames() {
+    within_a_minute(async {
+        let driver = Arc::new(MirroringDriver::default());
+        let (engine, _, project) = set_up(Setup {
+            ui: Some(ui_driver(&driver)),
+            ..Setup::default()
+        })
+        .await;
+        let handle = engine.start_run(&project, request()).await.unwrap();
+        let mut events = engine.events(&handle.session, 1).await;
+        let step = loop {
+            let entry = events.next().await.unwrap().unwrap();
+            if matches!(entry.event, SessionEvent::RunStepStarted { .. }) {
+                break entry.seq;
+            }
+        };
+
+        engine.cancel(&handle.session).await;
+
+        let folder = SessionFolder::new(handle.folder.path());
+        let frames = folder.frames().unwrap();
+        let started = frames.iter().find(|frame| frame.seq == Some(step)).unwrap();
+        assert!(folder.artifacts().join(&started.file).is_file());
+        // The track is the session's replay, not a flow's evidence.
+        let evidence = engine.evidence(&handle.session).await.unwrap();
+        assert!(
+            evidence
+                .files
+                .iter()
+                .all(|file| !file.path.starts_with("run~frames/"))
+        );
     })
     .await;
 }
@@ -199,6 +240,13 @@ struct MirroringState {
 }
 
 impl MirroringDriver {
+    /// The scales asked for by someone other than the session's recording.
+    fn mirrored(&self) -> Vec<f64> {
+        let mut scales = self.scales();
+        scales.retain(|scale| *scale != RECORDING_SCALE);
+        scales
+    }
+
     fn scales(&self) -> Vec<f64> {
         self.state
             .lock()

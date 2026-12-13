@@ -19,7 +19,7 @@ pub use index::{IndexStore, SqliteProjectRepository, SqliteRunRepository};
 pub use project_folder::ProjectFolder;
 pub use sessions::event_log::{self, EventLog, LoggedEvent};
 pub use sessions::lock::{self, SessionLock};
-pub use sessions::{Artifact, SessionFolder, SessionStore};
+pub use sessions::{Artifact, FrameTrack, SessionFolder, SessionStore, TrackedFrame};
 
 /// Writes `data` to `path` through a file beside it, renamed over it, so a reader sees the old
 /// file or the new one, never part of it (Foundation's `.atomic`).

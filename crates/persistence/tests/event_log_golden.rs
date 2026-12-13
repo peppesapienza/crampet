@@ -49,6 +49,7 @@ fn every_recorded_session_reads_back_and_writes_the_same_lines() {
             "boot-timeout",
             "cancelled-run",
             "fixture-flows",
+            "frame-track",
             "orphaned-run"
         ]
     );

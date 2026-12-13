@@ -3,13 +3,14 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
-use crampet_device::UIDriver;
+use crampet_device::{DeviceFrame, ScreenFrames, UIDriver};
 use crampet_execution::RunResult;
 use crampet_persistence::{EventLog, SessionFolder, SessionLock};
 use crampet_primitives::{CrampetError, SecretRedaction, SessionId};
 use tokio::sync::{mpsc, watch};
 
-use crate::session_event::{SessionEntry, SessionEvent};
+use crate::recording::Recorder;
+use crate::session_event::{LogLevel, SessionEntry, SessionEvent};
 
 /// A session this engine runs, a run or an authoring one. Every event is appended to
 /// `events.ndjson`, then handed to each live stream. A stream replays the file from where it
@@ -27,6 +28,7 @@ pub(crate) struct LiveSession {
     cancel: watch::Sender<bool>,
     ended: watch::Sender<bool>,
     device: watch::Sender<DeviceState>,
+    recorder: Mutex<Option<Recorder>>,
 }
 
 /// Where the session's driver is, for `Engine::screen_frames`.
@@ -110,6 +112,7 @@ impl LiveSession {
             cancel: watch::channel(false).0,
             ended: watch::channel(false).0,
             device: watch::channel(DeviceState::Pending).0,
+            recorder: Mutex::new(None),
         })
     }
 
@@ -132,6 +135,13 @@ impl LiveSession {
     pub(crate) fn record(&self, event: &SessionEvent) -> Result<SessionEntry, CrampetError> {
         let mut state = self.state();
         let entry = self.log.append(event, SystemTime::now())?;
+        if let Some(recorder) = self.recorder().as_ref() {
+            match event {
+                SessionEvent::RunStepStarted { .. } => recorder.mark_start(entry.seq),
+                SessionEvent::RunStepResult { .. } => recorder.mark_result(entry.seq),
+                _ => {}
+            }
+        }
         if let Some(followers) = state.followers.as_mut() {
             followers.retain_mut(|follower| {
                 if entry.seq < follower.next {
@@ -142,6 +152,45 @@ impl LiveSession {
             });
         }
         Ok(entry)
+    }
+
+    fn recorder(&self) -> MutexGuard<'_, Option<Recorder>> {
+        self.recorder.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A frame a mirror captured: kept only while the session records.
+    pub(crate) fn tap_frame(&self, frame: &DeviceFrame) {
+        if let Some(recorder) = self.recorder().as_ref() {
+            recorder.tap(frame);
+        }
+    }
+
+    /// Records `driver`'s screen into the session's frame track until `stop_recording`, with a
+    /// frame for each step's start and end that `record` logs.
+    pub(crate) fn start_recording(&self, driver: Arc<dyn UIDriver>) -> Result<(), CrampetError> {
+        let frames = ScreenFrames::of(driver, Recorder::RATE, Recorder::SCALE)?;
+        *self.recorder() = Some(Recorder::start(frames, self.folder.frame_track()));
+        Ok(())
+    }
+
+    /// Stops the recording, if any, before the driver it reads stops. A track that couldn't be
+    /// written, or lacks a step's frame, is a warning: it's evidence, not the session's result.
+    pub(crate) async fn stop_recording(&self) {
+        let recorder = self.recorder().take();
+        let Some(recorder) = recorder else {
+            return;
+        };
+        let message = match recorder.stop().await {
+            Ok(0) => return,
+            Ok(unframed) => format!("The frame track has no picture for {unframed} step mark(s)"),
+            Err(error) => error.message,
+        };
+        tracing::warn!("session {}: {message}", self.id);
+        // A log that can't be written fails the session at its end.
+        let _ = self.record(&SessionEvent::Log {
+            level: LogLevel::Warning,
+            message,
+        });
     }
 
     /// Closes the log, lets go of the lock, then ends the followers' streams, with `error` when

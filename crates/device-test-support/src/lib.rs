@@ -176,6 +176,77 @@ impl<T: ScreenOnlyDriver> UIDriver for ScreenOnly<T> {
     }
 }
 
+/// A driver with only a screen to capture: the picture it's told to `show`, counting captures.
+#[derive(Debug, Default)]
+pub struct PictureDriver {
+    state: Mutex<PictureState>,
+}
+
+#[derive(Debug, Default)]
+struct PictureState {
+    jpeg: Vec<u8>,
+    captures: usize,
+    failures: usize,
+}
+
+impl PictureDriver {
+    /// From now on the screen is `jpeg`.
+    pub fn show(&self, jpeg: &[u8]) {
+        self.state().jpeg = jpeg.to_vec();
+    }
+
+    /// The next `count` captures fail, as a busy driver's do.
+    pub fn fail(&self, count: usize) {
+        self.state().failures = count;
+    }
+
+    pub fn captures(&self) -> usize {
+        self.state().captures
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, PictureState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn picture(&self) -> Option<Vec<u8>> {
+        let mut state = self.state();
+        state.captures += 1;
+        if state.failures > 0 {
+            state.failures -= 1;
+            return None;
+        }
+        Some(state.jpeg.clone())
+    }
+}
+
+#[async_trait]
+impl ScreenOnlyDriver for PictureDriver {
+    async fn snapshot(&self, _: &str, _: u64, _: bool) -> Result<Snapshot, CrampetError> {
+        Err(unsupported::<Self>("snapshot"))
+    }
+
+    async fn act(
+        &self,
+        _: &ElementAction,
+        _: &ElementTarget,
+        _: &str,
+        _: Duration,
+    ) -> Result<ActionOutcome, CrampetError> {
+        Err(unsupported::<Self>("act"))
+    }
+
+    async fn screen_frame(&self, _scale: f64) -> Result<DeviceFrame, CrampetError> {
+        let jpeg = self
+            .picture()
+            .ok_or_else(|| CrampetError::new(Code::Internal, "No screenshot"))?;
+        Ok(DeviceFrame {
+            jpeg,
+            size: Size::new(98.0, 213.0),
+            captured_at: SystemTime::now(),
+        })
+    }
+}
+
 /// An element of a scripted screen; `stacking` places it unless it has a `frame`.
 #[derive(Debug, Clone)]
 pub struct Element {

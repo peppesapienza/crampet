@@ -37,6 +37,8 @@ fn running() -> (Harness, Arc<MirroredDevice>, SessionId) {
         ..on_sim_1()
     };
     let session = block_on(harness.services.launch(&harness.project, request)).unwrap();
+    // The session's screen recording is one of its tasks: count it before a test counts them.
+    eventually("the recording starts", || device.captures() > 0);
     (harness, device, session)
 }
 
@@ -144,9 +146,16 @@ fn dropping_the_frames_stops_the_capture() {
 
     drop(frames);
     eventually("the polling tasks end", || harness.tasks() <= before);
-    let captured = device.captures();
+    let mirrored = || {
+        device
+            .scales()
+            .iter()
+            .filter(|scale| scale.to_bits() == 0.5_f64.to_bits())
+            .count()
+    };
+    let captured = mirrored();
     std::thread::sleep(Duration::from_millis(400));
-    assert_eq!(device.captures(), captured);
+    assert_eq!(mirrored(), captured);
     stop(&harness, &session);
 }
 

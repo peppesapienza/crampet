@@ -239,7 +239,41 @@ before, and dropping it stops it. Reading before the driver is up (`building`,
 `preparingDevice`) waits for it; the stream ends, without an error, once the session has ended and its driver
 stopped, or at once for a session that ended without a device. A frame that fails is skipped, and a driver that
 vanishes while the session is still using it ends the stream with `DRIVER_UNAVAILABLE`. Frames bypass the event log:
-they are not events, and they are not recorded (the session's video is #135).
+they are not events. What a session records of its screen is §3.1.
+
+### 3.1 The frame track
+
+A run session records its device's screen from the moment its driver is up until the driver stops, so that a
+finished, failed or cancelled run can be replayed (D62, D81):
+
+```
+artifacts/run~frames/<n>.jpg          # the pictures, numbered from 1
+artifacts/run~frames/index.ndjson     # one line per frame
+{"at":"2026-12-13T09:12:00.250Z","file":"run~frames/7.jpg","width":398,"height":865,"seq":8}
+```
+
+- No flow id can be `run~frames` (nor hold a `~`), so a flow's evidence never lands in it (D30, as D71's folder).
+- `at` is when the picture was captured, to the millisecond (an entry's `at` is only to the second), by the device's
+  clock, which on a simulator is the event log's. `file` is a path in `artifacts/`, `width` and `height` the
+  picture's pixels.
+- A line is written when the screen has changed, and for every `runStepStarted` and `runStepResult`, with `seq`
+  naming that entry. A picture seen a moment before is named again rather than written again.
+- A `runStepStarted` line names the newest picture the recording already had when the entry was logged: one captured
+  before the step acts. Neither the run nor the track waits for a capture, one still on its way included, so the
+  picture can be a few hundred milliseconds old, and older than the one of the step that just ended. Only when there
+  is none yet is one captured for it.
+- A `runStepResult` line names a picture captured after the result was logged.
+- The picture of a step's start or end is the line with its `seq`; the one at any other moment `t` is the line with
+  the latest `at` that isn't after `t`. Lines aren't always written in `at` order.
+- Four frames a second at 0.33 of the screen's pixels. While a live mirror is open the recorder takes its captures
+  instead of adding periodic ones, so sizes follow the mirror's scale then. A change shorter than a period may be
+  missed.
+- Pictures aren't redacted, like screenshots (D26). They are never sent to an agent (boundary 7).
+- Frames are written as they come, so a session that is cancelled or whose process dies keeps them; a reader skips a
+  torn last line. A track that can't be written, or a step mark left without a picture when the recording stops, is
+  a warning in the log and leaves the run's result alone.
+- `Engine::evidence` doesn't list the track, and no event announces it.
+- Authoring sessions don't record one: their screens follow D71, which keeps no picture while a secret is shown.
 
 The index's rows for a run can be rebuilt from these alone: `runStarted` and the terminal `stateChanged` give the
 `runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of
@@ -343,7 +377,7 @@ environment are skipped, or, named with `--flow`, an error. `${vars.…}` come f
 with `2`, before anything is built. `--locale` sets the simulator's language and region for this run (D29),
 `--device-id` runs on that simulator instead of the model `crampet.yaml` pins (D54); without it, a run with no
 simulator of that model and OS creates one (D66), `--ci` records the run's trigger
-as `ci`, and `--artifacts-dir` puts the session's folder (`events.ndjson`, `artifacts/`) in `<dir>/<sessionId>/`
+as `ci`, and `--artifacts-dir` puts the session's folder (`events.ndjson`, `artifacts/`, the frame track of §3.1 in it) in `<dir>/<sessionId>/`
 instead of the store. `--heal` takes only `off` for now, its default even with `--ci` until healing exists (`propose`
 is CI's default then, Q5); the run needs no API key and never calls an agent (boundary 4).
 

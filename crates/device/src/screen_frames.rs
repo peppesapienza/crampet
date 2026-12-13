@@ -16,6 +16,7 @@ use crate::{DeviceFrame, UIDriver};
 type DeviceFuture =
     Pin<Box<dyn Future<Output = Result<Option<Arc<dyn UIDriver>>, CrampetError>> + Send>>;
 type DeviceSource = Arc<dyn Fn() -> DeviceFuture + Send + Sync>;
+type Tap = Arc<dyn Fn(&DeviceFrame) + Send + Sync>;
 
 /// A device's screen as frames for a live mirror (D62): at most `rate` a second, each `scale` of
 /// the screen's pixels, the newest only when the consumer is slow. `start` starts the polling and
@@ -25,6 +26,7 @@ pub struct ScreenFrames {
     rate: f64,
     scale: f64,
     device: DeviceSource,
+    tap: Option<Tap>,
 }
 
 impl fmt::Debug for ScreenFrames {
@@ -76,6 +78,7 @@ impl ScreenFrames {
             rate,
             scale,
             device: Arc::new(move || Box::pin(device())),
+            tap: None,
         })
     }
 
@@ -84,6 +87,23 @@ impl ScreenFrames {
             let driver = driver.clone();
             async move { Ok(Some(driver)) }
         })
+    }
+
+    /// Also shows `tap` each frame polling captures, so a recorder can use a mirror's captures
+    /// instead of adding its own.
+    #[must_use]
+    pub fn tapped(mut self, tap: impl Fn(&DeviceFrame) + Send + Sync + 'static) -> Self {
+        self.tap = Some(Arc::new(tap));
+        self
+    }
+
+    /// One frame now, outside any polling, for a consumer that picks its own moments; `None`
+    /// when there's no device.
+    pub async fn capture(&self) -> Result<Option<DeviceFrame>, CrampetError> {
+        match (self.device)().await? {
+            Some(driver) => driver.screen_frame(self.scale).await.map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Starts polling, on the current tokio runtime.
@@ -153,8 +173,13 @@ impl ScreenFrames {
                             true
                         }
                     };
-                    if is_new && !channel.send(frame) {
-                        return;
+                    if is_new {
+                        if let Some(tap) = &self.tap {
+                            tap(&frame);
+                        }
+                        if !channel.send(frame) {
+                            return;
+                        }
                     }
                 }
                 Err(error) if error.code == Code::DriverUnavailable => {

@@ -126,8 +126,8 @@ The app runs on macOS, Linux (Wayland and X11) and Windows, like Zed. What neede
   Linux or Windows: the shortcuts and the ⌘K palette (Ctrl K) reach every command there.
 - **Quitting:** GPUI's quit hook cancels the running sessions, which are logged as cancelled, waits a bounded time for
   them, then stops the runtime, which kills every process tree still running (D75).
-- **The live mirror (D62).** Frames go into a GPUI image without copying, if possible. A recording opens in Quick
-  Look or the OS's default app, so the app has no decoder (D81).
+- **The live mirror (D62).** Frames go into a GPUI image without copying, if possible. A session's replay plays its
+  recorded frames the same way, so the app has no video decoder (D81).
 - **Chrome and type per OS (D83).** Native toolbars and Dynamic Type aren't available, so the app draws its own title
   and status bars, with each OS's system font for text and the bundled Lilex for code.
 - **Packaging, per OS (D82).** `scripts/package.sh` builds `Crampet.app`, a `.deb` and an AppImage, or an MSI;

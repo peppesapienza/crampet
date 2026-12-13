@@ -47,6 +47,21 @@ pub mod iso8601 {
         )
     }
 
+    /// `format` with milliseconds, for what happens several times a second (a frame track).
+    pub fn format_millis(date: SystemTime) -> String {
+        let millis = date
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |after| after.subsec_millis());
+        format!("{}.{millis:03}Z", format(date).trim_end_matches('Z'))
+    }
+
+    /// Only what `format_millis` writes: three digits, in UTC.
+    pub fn parse_millis(raw: &str) -> Option<SystemTime> {
+        let (seconds, millis) = raw.strip_suffix('Z')?.split_once('.')?;
+        let millis: u64 = millis.parse().ok().filter(|_| millis.len() == 3)?;
+        parse(&format!("{seconds}Z"))?.checked_add(Duration::from_millis(millis))
+    }
+
     pub fn parse(raw: &str) -> Option<SystemTime> {
         let bytes = raw.as_bytes();
         if bytes.len() < 20 || bytes[4] != b'-' || bytes[7] != b'-' || bytes[10] != b'T' {
