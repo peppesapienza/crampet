@@ -29,13 +29,15 @@ pub fn file(store: &Path) -> PathBuf {
     store.join(FILE)
 }
 
-/// Starts logging to the file and, as before, to stderr. A log that can't be opened is reported
-/// there and the app runs without it. Does nothing the second time.
+/// Starts logging to the file and, as before, to stderr, at the level `CRAMPET_LOG` names, or
+/// `warn`: what goes wrong. A log that can't be opened is reported there and the app runs
+/// without it. Does nothing the second time.
 pub fn init(store: &Path) {
+    let level = level(std::env::var("CRAMPET_LOG").ok().as_deref());
     let stderr = tracing_subscriber::fmt::layer()
         .with_writer(io::stderr)
         .with_target(false)
-        .with_filter(LevelFilter::INFO);
+        .with_filter(level);
     let registry = tracing_subscriber::registry().with(stderr);
     match RotatingFile::open(store, CAP) {
         Ok(writer) => {
@@ -43,7 +45,7 @@ pub fn init(store: &Path) {
                 .with_writer(writer)
                 .with_ansi(false)
                 .with_target(false)
-                .with_filter(LevelFilter::INFO);
+                .with_filter(level);
             registry.with(layer).try_init().ok();
         }
         Err(error) => {
@@ -51,6 +53,13 @@ pub fn init(store: &Path) {
             tracing::warn!("couldn't open the log file in {}: {error}", store.display());
         }
     }
+}
+
+/// The level `CRAMPET_LOG` names (as the CLI reads it), else `warn`.
+fn level(value: Option<&str>) -> LevelFilter {
+    value
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(LevelFilter::WARN)
 }
 
 /// A file that starts over, keeping one backup, instead of passing its cap.
@@ -187,6 +196,13 @@ mod tests {
             .unwrap();
         assert_eq!(fs::read_to_string(file(&store)).unwrap(), "one\ntwo\n");
         fs::remove_dir_all(&store).ok();
+    }
+
+    #[test]
+    fn the_level_is_crampet_logs_or_warn() {
+        assert_eq!(level(None), LevelFilter::WARN);
+        assert_eq!(level(Some("debug")), LevelFilter::DEBUG);
+        assert_eq!(level(Some("loud")), LevelFilter::WARN);
     }
 
     #[test]
