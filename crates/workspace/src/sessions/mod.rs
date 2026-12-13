@@ -8,7 +8,9 @@ mod replay;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use crampet_engine::{SessionEntry, SessionSummary};
+use crampet_engine::SessionSummary;
+use crampet_engine::session_event::SessionEntry;
+
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SessionId};
 use crampet_projects::Project;

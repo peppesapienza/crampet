@@ -53,9 +53,9 @@ pub fn fake() -> Project {
 pub fn entry(
     seq: u64,
     at: std::time::SystemTime,
-    event: crampet_engine::SessionEvent,
-) -> crampet_engine::SessionEntry {
-    crampet_engine::SessionEntry { seq, at, event }
+    event: crampet_engine::session_event::SessionEvent,
+) -> crampet_engine::session_event::SessionEntry {
+    crampet_engine::session_event::SessionEntry { seq, at, event }
 }
 
 /// `Date(timeIntervalSince1970: seconds)`.

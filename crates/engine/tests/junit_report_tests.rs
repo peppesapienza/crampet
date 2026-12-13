@@ -5,10 +5,11 @@ use std::fs;
 use std::time::{Duration, SystemTime};
 
 use crampet_device::{AppState, DeviceLocale, OsVersion};
+use crampet_engine::progress::RunProgress;
 use crampet_engine::session_event::{FlowRecord, SkippedFlow, StepRecord};
-use crampet_engine::{
-    JunitReport, RunProgress, SessionEntry, SessionEvent, SessionFiles, SessionState,
-};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+use crampet_engine::{JunitReport, SessionFiles};
+
 use crampet_execution::{HealMode, RunResultStatus, RunSetup, StepPath, StepStatus, Trigger};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, Platform, ProjectId, RunId};

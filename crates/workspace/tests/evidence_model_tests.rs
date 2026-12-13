@@ -10,8 +10,10 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use crampet_device::{DeviceLocale, ElementNode, ElementRef, OsVersion, Snapshot};
+use crampet_engine::session_event::SessionEvent;
 use crampet_engine::session_event::{FlowRecord, FlowText, StepRecord};
-use crampet_engine::{EvidenceFile, LastGreenEvidence, SessionEvent};
+use crampet_engine::{EvidenceFile, LastGreenEvidence};
+
 use crampet_execution::{HealMode, RunResultStatus, RunSetup, StepPath, StepStatus, Trigger};
 use crampet_primitives::error::Code;
 use crampet_primitives::{

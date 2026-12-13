@@ -24,9 +24,9 @@ use crampet_device::{
 use crampet_device_test_support::{Element, ScreenOnlyDriver, ScriptedDriver, ui_driver};
 use crampet_engine::evals::{EvalIntent, IntentReport};
 use crampet_engine::session_event::{AuthoringState, FlowText, LogLevel, PlanRecord};
-use crampet_engine::{
-    AuthoringReply, AuthoringRequest, Engine, EventStream, SessionEntry, SessionEvent,
-};
+use crampet_engine::session_event::{SessionEntry, SessionEvent};
+use crampet_engine::{AuthoringReply, AuthoringRequest, Engine, EventStream};
+
 use crampet_flows::Flow;
 use crampet_persistence::SessionFolder;
 use crampet_primitives::error::Code;

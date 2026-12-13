@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
-use crampet_engine::{SessionKind, SessionState, SessionSummary};
+use crampet_engine::session_event::SessionState;
+use crampet_engine::{SessionKind, SessionSummary};
+
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, RunId, SessionId};
 use crampet_projects::Project;

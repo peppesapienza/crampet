@@ -7,10 +7,10 @@ use std::fs::{self, File};
 use std::time::{Duration, SystemTime};
 
 use crampet_device::{DeviceLocale, OsVersion};
-use crampet_engine::{
-    Engine, RunOutcome, RunProgress, RunRequest, SessionEvent, SessionKind, SessionState,
-    SummaryFlow,
-};
+use crampet_engine::progress::RunProgress;
+use crampet_engine::session_event::{SessionEvent, SessionState};
+use crampet_engine::{Engine, RunOutcome, RunRequest, SessionKind, SummaryFlow};
+
 use crampet_execution::{
     HealMode, Run, RunRepository, RunResultStatus, RunSetup, RunStatus, StepPath, Trigger,
 };

@@ -14,10 +14,12 @@ use gpui::{AnyElement, AnyView, App, Global, Window, div, px};
 use crampet_device::{DeviceInfo, Snapshot};
 use crampet_engine::doctor::{Check, Item, Status};
 use crampet_engine::session_event::AuthoringState;
+use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::{
-    AgentSignIn, AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence,
-    SessionFrame, SessionKind, SessionSummary, SummaryFlow,
+    AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence, SessionFrame,
+    SessionKind, SessionSummary, SummaryFlow,
 };
+
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
 use crampet_primitives::error::Code;

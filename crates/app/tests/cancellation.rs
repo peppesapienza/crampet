@@ -14,7 +14,9 @@ use std::time::Duration;
 
 use crampet_app::App;
 use crampet_app::bridge::{Bridge, flatten};
-use crampet_engine::{RunRequest, SessionState};
+use crampet_engine::RunRequest;
+use crampet_engine::session_event::SessionState;
+
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
 use crampet_workspace::device::DeviceStreaming;

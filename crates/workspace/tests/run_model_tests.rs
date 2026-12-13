@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use crampet_engine::{RunOutcome, SessionState};
+use crampet_engine::RunOutcome;
+use crampet_engine::session_event::SessionState;
+
 use crampet_primitives::SessionId;
 use crampet_primitives::error::Code;
 use crampet_workspace::runs::{RunModel, RunViewState};

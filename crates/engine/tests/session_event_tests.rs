@@ -11,7 +11,8 @@ use crampet_engine::session_event::authoring::{
     AuthoringState, PlanQuestion, PlanRecord, TraceAction, TraceOutcome,
 };
 use crampet_engine::session_event::{FlowRecord, FlowText, LogLevel, SkippedFlow, StepRecord};
-use crampet_engine::{SessionEntry, SessionEvent, SessionState};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+
 use crampet_execution::{
     Divergence, HealMode, Revision, RunResult, RunResultStatus, RunSetup, StepPath, StepResult,
     StepStatus, StepWarning, Trigger, evidence_folder,

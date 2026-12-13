@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crampet_engine::{SessionEntry, SessionEvent, SessionState};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SessionId};
 use crampet_workspace::sessions::{Pacing, SessionEvents, SessionReplay};

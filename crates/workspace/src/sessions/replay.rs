@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use crampet_engine::{Engine, SessionEntry, SessionEvent};
+use crampet_engine::Engine;
+use crampet_engine::session_event::{SessionEntry, SessionEvent};
+
 use crampet_primitives::{CrampetError, SessionId};
 
 use super::{SessionEntries, SessionEvents, unknown_session};

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use crampet_engine::AgentSignIn;
+use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::{Account, AgentVariable, ClaudeExecutable, Login, VariableSource};
 use crampet_primitives::CrampetError;
 use crampet_projects::Project;

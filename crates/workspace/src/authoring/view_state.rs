@@ -3,7 +3,8 @@ use std::time::SystemTime;
 use crampet_engine::session_event::{
     AuthoringState, FlowRecord, FlowText, LogLevel, PlanRecord, TraceAction,
 };
-use crampet_engine::{SessionEntry, SessionEvent};
+use crampet_engine::session_event::{SessionEntry, SessionEvent};
+
 use crampet_primitives::{CrampetError, FlowId};
 
 use super::SynthesisReview;

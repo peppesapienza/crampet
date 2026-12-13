@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use async_trait::async_trait;
-use crampet_engine::DoctorReport;
+use crampet_engine::doctor::DoctorReport;
 use crampet_engine::doctor::{Check, Item, Status};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, ProjectId};

@@ -7,7 +7,7 @@ use crampet_design_system::{
     Button, ButtonKind, PageHeader, SelectableText, StatusBadge, StatusTone, TextStyle, Theme,
     TypeStyled,
 };
-use crampet_engine::AgentSignIn;
+use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::Credential;
 use crampet_workspace::settings::{AgentSignInModel, TestOutcome};
 

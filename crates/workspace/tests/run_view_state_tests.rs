@@ -6,7 +6,8 @@ mod support;
 use std::time::{Duration, SystemTime};
 
 use crampet_engine::session_event::{FlowRecord, LogLevel, StepRecord};
-use crampet_engine::{SessionEvent, SessionState};
+use crampet_engine::session_event::{SessionEvent, SessionState};
+
 use crampet_execution::{RunResultStatus, StepPath, StepStatus};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};

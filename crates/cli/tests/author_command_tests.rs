@@ -13,7 +13,9 @@ use crampet_device::{DeviceId, DeviceLocale};
 use crampet_engine::session_event::{
     AuthoringState, FlowRecord, FlowText, PlanQuestion, PlanRecord, TraceAction, TraceOutcome,
 };
-use crampet_engine::{AuthoringReply, AuthoringRequest, SessionEntry, SessionEvent};
+use crampet_engine::session_event::{SessionEntry, SessionEvent};
+use crampet_engine::{AuthoringReply, AuthoringRequest};
+
 use crampet_execution::{RunResultStatus, StepPath};
 use crampet_flows::StepId;
 use crampet_primitives::error::Code;

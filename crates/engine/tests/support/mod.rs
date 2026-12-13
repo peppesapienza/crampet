@@ -15,10 +15,9 @@ use crampet_device::{
     CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings,
     DeviceSpec, DeviceState, DriverLauncher, LaunchedDriver, LogLine, OsVersion, UiDriver,
 };
-use crampet_engine::{
-    Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters, SessionEntry,
-    SessionEvent,
-};
+use crampet_engine::session_event::{SessionEntry, SessionEvent};
+use crampet_engine::{Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters};
+
 use crampet_primitives::error::Code;
 use crampet_primitives::{
     CrampetError, Keyword, Permission, ProjectId, SecretRedaction, permission,

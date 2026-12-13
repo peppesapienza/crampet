@@ -5,8 +5,10 @@ mod support;
 
 use std::time::Duration;
 
+use crampet_engine::Engine;
 use crampet_engine::session_event::{AuthoringState, TraceAction, TraceOutcome};
-use crampet_engine::{Engine, SessionEntry, SessionEvent};
+use crampet_engine::session_event::{SessionEntry, SessionEvent};
+
 use crampet_workspace::authoring::{
     AuthoringViewState, Block, FeedItem, FeedKind, FeedStep, Note, Question, operator_turns,
 };

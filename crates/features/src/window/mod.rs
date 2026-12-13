@@ -29,7 +29,7 @@ use gpui::{
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, Space, Stroke, TextStyle, TypeStyled,
 };
-use crampet_engine::SessionState;
+use crampet_engine::session_event::SessionState;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
 use crampet_projects::config::{AgentProgram, AgentRole};
 use crampet_workspace::evidence::EvidenceModel;

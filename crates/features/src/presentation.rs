@@ -10,7 +10,9 @@ use crampet_design_system::Icon;
 use crampet_design_system::{SelectorGrade, StatusTone};
 use crampet_engine::progress::{ProgressFlow, ProgressStep};
 use crampet_engine::session_event::LogLevel;
-use crampet_engine::{RunOutcome, SessionState, SessionSummary};
+use crampet_engine::session_event::SessionState;
+use crampet_engine::{RunOutcome, SessionSummary};
+
 use crampet_execution::{
     HealMode, Likeness, LikenessKey, LikenessKind, RunResultStatus, StepPath, StepStatus, Trigger,
 };

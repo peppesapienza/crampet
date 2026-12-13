@@ -14,10 +14,10 @@ use std::process::Command;
 use std::time::Duration;
 
 use crampet_device::DeviceId;
+use crampet_engine::session_event::SessionEvent;
 use crampet_engine::session_event::{AuthoringState, FlowRecord, PlanRecord};
-use crampet_engine::{
-    AuthoringReply, AuthoringRequest, Engine, EngineConfiguration, RunRequest, SessionEvent,
-};
+use crampet_engine::{AuthoringReply, AuthoringRequest, Engine, EngineConfiguration, RunRequest};
+
 use crampet_execution::RunResultStatus;
 
 fn repo() -> PathBuf {
