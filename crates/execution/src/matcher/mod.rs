@@ -52,6 +52,17 @@ pub enum Match<'a> {
     Ambiguous(Vec<&'a ElementNode>),
 }
 
+impl Match<'_> {
+    /// How it resolved and how many elements matched, for the debug log.
+    pub(crate) fn outcome(&self) -> (&'static str, usize) {
+        match self {
+            Match::One(_) => ("found", 1),
+            Match::None => ("not found", 0),
+            Match::Ambiguous(nodes) => ("ambiguous", nodes.len()),
+        }
+    }
+}
+
 /// Which of a target's selectors gave the match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Source {

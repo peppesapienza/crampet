@@ -239,9 +239,12 @@ impl Engine {
     /// The backend the agents run on: the adapters' (a test's), else `claude` as configured.
     pub(crate) async fn agent_backend(&self) -> Result<Arc<dyn AgentBackend>, CrampetError> {
         if let Some(agents) = &self.adapters().agents {
+            tracing::debug!(backend = "adapter", "agent backend chosen");
             return Ok(Arc::clone(agents));
         }
-        Ok(Arc::new(self.claude_setup().cli().await?))
+        let cli = self.claude_setup().cli().await?;
+        tracing::debug!(backend = "claude", "agent backend chosen");
+        Ok(Arc::new(cli))
     }
 
     pub(crate) fn claude_setup(&self) -> ClaudeSetup {

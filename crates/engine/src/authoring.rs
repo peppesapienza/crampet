@@ -120,6 +120,18 @@ impl Engine {
         ));
         control.started(&started)?;
         self.started().start(Arc::clone(&session));
+        tracing::info!(
+            session = %id,
+            project = %project.id(),
+            flow = %flow_id,
+            "authoring started"
+        );
+        tracing::debug!(
+            session = %id,
+            folder = %session.folder.path().display(),
+            environment = request.environment.as_deref(),
+            "authoring session opened"
+        );
         self.authoring().insert(id, Arc::clone(&control));
 
         let arguments = request

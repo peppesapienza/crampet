@@ -88,6 +88,7 @@ impl AuthoringPipeline {
     /// Runs the session to its end, whatever happens; `LiveSession::request_cancel` ends it
     /// `cancelled`.
     pub(crate) async fn execute(self) {
+        let started = std::time::Instant::now();
         let held = Mutex::new(Held::default());
         let mut cancelled = self.session().cancelled();
         // Dropping the work's future on a cancel stops whatever it awaits; cleanup comes after.
@@ -113,6 +114,12 @@ impl AuthoringPipeline {
         }
         .await
         .err();
+        tracing::info!(
+            session = %self.session().id,
+            state = ?self.control.session().state(),
+            elapsed_ms = crate::elapsed_ms(started),
+            "authoring ended"
+        );
         self.engine.drop_authoring(self.session(), ending.is_none());
         self.session().end(ending.as_ref());
     }
@@ -249,7 +256,9 @@ impl AuthoringPipeline {
             .get(&role)
             .cloned()
             .or_else(|| self.project.config.agents().get(role).model);
-        model.map_or_else(|| agent.default_model(), ClaudeModel::new)
+        let model = model.map_or_else(|| agent.default_model(), ClaudeModel::new);
+        tracing::debug!(role = ?role, model = %model, "agent model chosen");
+        model
     }
 
     /// The device, the app where the plan's reused flows leave it, and the Operator on one tool

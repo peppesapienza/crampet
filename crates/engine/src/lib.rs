@@ -159,6 +159,11 @@ impl Engine {
     }
 }
 
+/// Milliseconds since `since`, for the logs' `elapsed_ms` fields.
+pub(crate) fn elapsed_ms(since: std::time::Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
 impl fmt::Debug for Engine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Engine({})", self.inner.configuration)
