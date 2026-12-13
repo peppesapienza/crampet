@@ -34,6 +34,7 @@ impl Engine {
     /// is in no project or it has no `crampet.yaml`, `CONFIG_INVALID` when that doesn't read.
     pub async fn open_project(&self, folder: &Path) -> Result<Project, CrampetError> {
         let project = ProjectFolder::containing(folder)?.project()?;
+        tracing::debug!(root = %project.root.display(), "project opened");
         self.opened(&project).await;
         Ok(project)
     }

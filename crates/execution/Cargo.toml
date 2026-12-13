@@ -15,6 +15,7 @@ crampet-primitives.workspace = true
 fancy-regex.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "time"] }
+tracing.workspace = true
 unicode-normalization.workspace = true
 unicode-segmentation.workspace = true
 

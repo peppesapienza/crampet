@@ -155,6 +155,20 @@ impl Engine {
             }
         }
         self.started().start(Arc::clone(&session));
+        tracing::info!(
+            session = %id,
+            run = %run,
+            project = %project.id(),
+            flows = selection.flows.len(),
+            skipped = selection.skipped.len(),
+            "run started"
+        );
+        tracing::debug!(
+            session = %id,
+            folder = %session.folder.path().display(),
+            environment = request.environment.as_deref(),
+            "run session opened"
+        );
         let handle = RunHandle {
             session: id,
             run,

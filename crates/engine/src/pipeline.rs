@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use crampet_device::{DeviceInfo, DeviceSession, DeviceSpec, LaunchedDriver};
 use crampet_execution::{
@@ -11,13 +12,13 @@ use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, Platform, RunId, SecretRedaction};
 use crampet_projects::{Build, Project};
 
-use crate::Engine;
 use crate::contexts::runner_configuration;
 use crate::live_session::LiveSession;
 use crate::request::RunRequest;
 use crate::session_event::{
     FlowRecord, FlowText, SessionEntry, SessionEvent, SessionState, StepRecord,
 };
+use crate::{Engine, elapsed_ms};
 
 /// A device ready to be driven: booted, the app installed, the driver up.
 pub(crate) struct PreparedDevice {
@@ -44,10 +45,13 @@ impl Engine {
         preparing_device: impl FnOnce() -> Result<(), CrampetError>,
     ) -> Result<PreparedDevice, CrampetError> {
         let adapters = self.adapters().on(platform)?.clone();
+        let started = Instant::now();
         building()?;
         // Booting needs neither build, and a cold boot takes as long as a build. A failed build
         // is reported before the boot is: the boot's outcome is looked at only once both builds
         // are done, as `async let` does in the Swift build.
+        // The device adapter logs the boot, the install and the driver's start, with more than
+        // the engine knows; the engine logs the whole phase.
         let boot = adapters.devices.boot(spec);
         tokio::pin!(boot);
         let builds = async {
@@ -77,6 +81,12 @@ impl Engine {
             .drivers
             .start(&driver_build, &info.id, driver_log, redaction)
             .await?;
+        tracing::info!(
+            device = %info.name,
+            os = %info.os_version,
+            elapsed_ms = elapsed_ms(started),
+            "device prepared"
+        );
         Ok(PreparedDevice {
             info,
             build,
@@ -122,6 +132,7 @@ impl RunPipeline {
     /// Runs the session to its end, whatever happens; `LiveSession::request_cancel` ends it
     /// `cancelled`.
     pub(crate) async fn execute(self) {
+        let started = Instant::now();
         let progress = Mutex::new(Progress::default());
         let mut cancelled = self.session.cancelled();
         // Dropping the run's future on a cancel stops whatever it awaits; cleanup comes after.
@@ -146,7 +157,16 @@ impl RunPipeline {
         if let Some(driver) = driver {
             driver.stop().await;
         }
+        let code = failure.as_ref().map(|error| error.code);
         self.finish(state, failure, recorded).await;
+        tracing::info!(
+            session = %self.session.id,
+            run = %self.run,
+            state = ?state,
+            code = ?code,
+            elapsed_ms = elapsed_ms(started),
+            "run ended"
+        );
     }
 
     #[expect(clippy::too_many_lines, reason = "one step after another, in order")]
@@ -264,6 +284,7 @@ impl RunPipeline {
         self.record(&SessionEvent::RunFlowStarted {
             flow_id: flow.id.clone(),
         })?;
+        tracing::info!(session = %self.session.id, flow = %flow.id, "flow started");
         let device_session = DeviceSession::new(self.app_id.clone(), driver.ui());
         // The runner reports synchronously, in order; the first event the log can't take stops
         // the flow's events, and fails the run once the flow returns.
@@ -283,6 +304,14 @@ impl RunPipeline {
         if let Some(error) = failure.into_inner().unwrap_or_else(PoisonError::into_inner) {
             return Err(error);
         }
+        tracing::info!(
+            session = %self.session.id,
+            flow = %flow.id,
+            status = ?result.status,
+            steps = result.steps.len(),
+            elapsed_ms = u64::try_from(result.duration.as_millis()).unwrap_or(u64::MAX),
+            "flow finished"
+        );
         self.session.record_evidence(&result)?;
         let finished = self.record(&SessionEvent::RunFlowFinished {
             result: FlowRecord::from(&result),

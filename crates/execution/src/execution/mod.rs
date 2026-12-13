@@ -129,6 +129,12 @@ impl<'r> FlowExecution<'r> {
                     flow_id: flow.id.clone(),
                     intent: step.intent.clone(),
                 });
+                tracing::debug!(
+                    flow = %flow.id,
+                    step = %path,
+                    action = ?step.action.kind(),
+                    "step started"
+                );
                 let start = Instant::now();
                 let mut warnings = Vec::new();
                 let context = StepContext {
@@ -254,6 +260,13 @@ impl<'r> FlowExecution<'r> {
             snapshot,
             screenshot,
         };
+        tracing::debug!(
+            flow = %flow.id,
+            step = %path,
+            status = ?record.status,
+            elapsed_ms = u64::try_from(result.duration.as_millis()).unwrap_or(u64::MAX),
+            "step finished"
+        );
         self.steps.push(result.clone());
         (self.events)(RunEvent::StepFinished(Box::new(result)));
     }

@@ -221,6 +221,7 @@ impl LiveSession {
         let _ = self.log.close();
         state.lock.release();
         drop(state);
+        tracing::debug!(session = %self.id, failed = error.is_some(), "event log closed");
         for follower in ending {
             if let Some(error) = error {
                 let _ = follower.sender.send(Err(error.clone()));

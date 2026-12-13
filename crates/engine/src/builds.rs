@@ -1,7 +1,9 @@
+use std::time::Instant;
+
 use crampet_primitives::{CrampetError, Platform};
 use crampet_projects::{Build, Project};
 
-use crate::Engine;
+use crate::{Engine, elapsed_ms};
 
 impl Engine {
     /// Builds the app `project` names for `platform` from the checkout's sources: the platform's
@@ -17,10 +19,19 @@ impl Engine {
     ) -> Result<Build, CrampetError> {
         let project = &Self::reload(project)?;
         let target = project.config.targets.target(platform)?;
-        self.adapters()
-            .on(platform)?
+        let adapters = self.adapters().on(platform)?;
+        tracing::info!(platform = ?platform, force, "build started");
+        let started = Instant::now();
+        let build = adapters
             .builds
             .build(&target, project.id(), &project.root, force)
-            .await
+            .await?;
+        tracing::info!(
+            platform = ?platform,
+            fingerprint = %build.fingerprint,
+            elapsed_ms = elapsed_ms(started),
+            "build finished"
+        );
+        Ok(build)
     }
 }

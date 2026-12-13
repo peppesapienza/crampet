@@ -445,6 +445,7 @@ impl Doctor {
     /// the driver's location. Without Xcode neither it nor the simulators are checked; the
     /// location still is. `on_check` gets each check as it finishes.
     pub async fn report_each(&self, on_check: impl Fn(Check) + Send + Sync) -> DoctorReport {
+        let started = std::time::Instant::now();
         let on_check = &on_check;
         let agents = self.agent_checks(on_check);
         let simulators = self.simulators_check();
@@ -473,7 +474,14 @@ impl Doctor {
         on_check(simulators.clone());
         let mut checks = vec![xcode_check, simulators, location, driver];
         checks.extend(agents);
-        DoctorReport::new(checks)
+        let report = DoctorReport::new(checks);
+        tracing::info!(
+            verdict = ?report.verdict(),
+            checks = report.checks.len(),
+            elapsed_ms = crate::elapsed_ms(started),
+            "doctor finished"
+        );
+        report
     }
 
     async fn simulators_check(&self) -> Check {

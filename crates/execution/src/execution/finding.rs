@@ -69,6 +69,12 @@ impl FlowExecution<'_> {
             if let Some(node) = found.node {
                 if !must_hold_still {
                     record_drift(warnings, found.fallback);
+                    tracing::debug!(
+                        outcome = "found",
+                        candidates = 1,
+                        reused = true,
+                        "selector resolved"
+                    );
                     return Ok((node.clone(), recent.clone(), true));
                 }
                 first_sighting = Some(recent.clone());
@@ -111,6 +117,13 @@ impl FlowExecution<'_> {
                     .with_hint("The screen never settled long enough to rely on where it is"));
                 }
                 record_drift(warnings, found.fallback);
+                tracing::debug!(
+                    outcome = "found",
+                    candidates = 1,
+                    reused = false,
+                    interruptions,
+                    "selector resolved"
+                );
                 return Ok((node.clone(), report.snapshot.clone(), false));
             }
             // Whatever was committed before is settled by now: an answered prompt needs one
@@ -118,9 +131,12 @@ impl FlowExecution<'_> {
             (must_hold_still, first_sighting) = (false, None);
             if shows_prompt(&report.snapshot) && interruptions < MAX_INTERRUPTIONS {
                 interruptions += 1;
+                tracing::debug!(attempt = interruptions, "answering an interruption");
                 self.answer_interruption(warnings).await?;
                 continue;
             }
+            let (outcome, candidates) = found.shown.outcome();
+            tracing::debug!(outcome, candidates, interruptions, "selector resolved");
             return Err(found.shown.miss(&target.selector, on_screen, timeout));
         }
     }
@@ -226,6 +242,7 @@ impl FlowExecution<'_> {
                 Ok(report) => report,
                 Err(error) if is_refusal(error.code) && (reused || Instant::now() < deadline) => {
                     was_refused = true;
+                    tracing::debug!(code = ?error.code, "driver refused the action, finding the element again");
                     continue;
                 }
                 Err(error) => return Err(error),
@@ -238,6 +255,7 @@ impl FlowExecution<'_> {
             };
             let unchanged = after.same_content(&before, false);
             if unchanged && Instant::now() < deadline {
+                tracing::debug!("a prompt swallowed the action, repeating it");
                 continue;
             }
             return Ok(!unchanged);
@@ -278,6 +296,7 @@ impl FlowExecution<'_> {
                 .scroll(scroll_direction(scroll.direction), None)
                 .await?;
             scrolls += 1;
+            tracing::debug!(scrolls, moved = report.changed, "scrolled");
             if !report.changed {
                 if let Match::Ambiguous(_) = found.shown {
                     return Err(found.shown.miss_after_scrolls(

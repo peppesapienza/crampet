@@ -309,6 +309,9 @@ impl AuthoringControl {
                     self.environment.as_ref(),
                 ),
             };
+            if let AuthoringEvent::StateChanged(state) = event {
+                tracing::info!(session = %self.log.id, state = ?state, "authoring state changed");
+            }
             if let Some(logged) = logged {
                 self.log.record(&logged)?;
             }
