@@ -142,12 +142,14 @@ impl RunPipeline {
         // The driver gets its shutdown request and grace period, and the end is still logged
         // and indexed.
         self.session.device_stopped();
+        self.session.stop_recording().await;
         if let Some(driver) = driver {
             driver.stop().await;
         }
         self.finish(state, failure, recorded).await;
     }
 
+    #[expect(clippy::too_many_lines, reason = "one step after another, in order")]
     async fn prepare_and_run(&self, progress: &Mutex<Progress>) -> Result<(), CrampetError> {
         let lifecycle = Arc::clone(&self.engine.adapters().on(self.platform)?.devices);
         let log = self.session.folder.artifacts().join("driver.log");
@@ -180,6 +182,7 @@ impl RunPipeline {
             .unwrap_or_else(PoisonError::into_inner)
             .driver = Some(Arc::clone(&driver));
         self.session.device_up(driver.ui());
+        self.session.start_recording(driver.ui())?;
         self.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),
         })?;

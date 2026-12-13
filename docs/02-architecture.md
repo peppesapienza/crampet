@@ -270,6 +270,7 @@ sequenceDiagram
         divergence.snapshot.json          # where it stopped
         divergence.png
         crash.ips
+      run~frames/<n>.jpg, index.ndjson    # the screen over the run, for replay (08 §3.1)
 ```
 In CI, `--artifacts-dir <dir>` redirects session directories into the workspace for upload: `<dir>/<sessionId>/` (§5.2).
 The store is `Crampet` in the OS's data folder (the path above on macOS, `$XDG_DATA_HOME/Crampet` on Linux,

@@ -108,7 +108,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D78 | Where the OSes differ in the Rust build (unsafe, env vars, ACLs, Linux keyring, Windows layout) | [Product and stack](decisions/product-and-stack.md) |
 | D79 | Where the Rust port may differ from the Swift baseline | [Product and stack](decisions/product-and-stack.md) |
 | D80 | Which icons the Rust app draws (Lucide, every OS) | [Mac app](decisions/app.md) |
-| D81 | How the Rust app plays a session's video (Quick Look or the default app) | [Mac app](decisions/app.md) |
+| D81 | How the Rust app plays a session's video (a frame track, no decoder) | [Mac app](decisions/app.md) |
 | D82 | How the Rust app is packaged on each OS (R-O10) | [Product and stack](decisions/product-and-stack.md) |
 | D83 | What the Rust app looks like (amends D56, D58, D77) | [Mac app](decisions/app.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |

@@ -226,7 +226,10 @@ fn streams_a_running_sessions_frames() {
         for _ in 0..3 {
             frames.next().await.unwrap().unwrap();
         }
-        let scales = device.scales();
+        // The other scale is the session's screen recording (0.33).
+        let mut scales = device.scales();
+        scales.retain(|scale| scale.to_bits() != 0.33_f64.to_bits());
+        assert!(scales.len() >= 3);
         assert_eq!(scales, vec![0.25; scales.len()]);
         RunLauncher::cancel(&*harness.services, &session).await;
     });

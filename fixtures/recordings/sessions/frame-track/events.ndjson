@@ -1,0 +1,28 @@
+{"seq":1,"at":"2026-12-13T03:26:23Z","event":{"stateChanged":{"state":"queued"}}}
+{"seq":2,"at":"2026-12-13T03:26:23Z","event":{"runSelected":{"flows":["auth.sign-in-open-settings"],"skipped":[]}}}
+{"seq":3,"at":"2026-12-13T03:26:23Z","event":{"stateChanged":{"state":"building"}}}
+{"seq":4,"at":"2026-12-13T03:26:31Z","event":{"stateChanged":{"state":"preparingDevice"}}}
+{"seq":5,"at":"2026-12-13T03:27:54Z","event":{"artifactCreated":{"path":"driver.log"}}}
+{"seq":6,"at":"2026-12-13T03:27:54Z","event":{"runStarted":{"flows":[{"id":"auth.sign-in-open-settings","text":"crampet: 0\nid: auth.sign-in-open-settings\nname: Sign in and open Settings\nintent: Sign in with the test user, then open the Settings tab\ntags: [smoke, auth]\npreconditions:\n  launchApp:\n    clearState: true\n    arguments: [\"-crampetTestMode\", \"-crampetDisableAnimations\"]\nsteps:\n  - id: s1\n    intent: Open the sign-in screen\n    tapOn:\n      selector: { id: \"welcome.signIn\" }\n      fallbacks: [{ role: button, label: \"Sign in\" }]\n  - id: s2\n    intent: Enter the test user's email\n    inputText:\n      selector: { id: \"signIn.email\" }\n      text: \"${vars.TEST_USER_EMAIL}\"\n  - id: s3\n    intent: Enter the test user's password\n    inputText:\n      selector: { id: \"signIn.password\" }\n      text: \"${secrets.TEST_USER_PASSWORD}\"\n  - id: s4\n    intent: Submit the sign-in form\n    tapOn:\n      selector: { role: button, label: \"Continue\" }\n    note: \"Grade B: the Continue button has no accessibilityIdentifier yet\"\n  - id: s5\n    intent: Open the Settings tab\n    tapOn:\n      selector: { role: tab, label: \"Settings\" }\n    note: \"A tab-bar item's identifier is its SF Symbol's name (gear); tab.settings is on the tab's content\"\n  - id: s6\n    intent: Settings is shown for the signed-in user\n    assertVisible:\n      selector: { id: \"settings.signOut\" }\n    locked: true\n"}],"projectID":"DDA1AF22-EE29-4753-8EE9-9C27C5640389","runID":"B259F2B5-252E-4267-A7E5-410A87993D9A","setup":{"build":"fe954f8a989d630d","deviceName":"crampet-135","environment":"local","healMode":"off","locale":"en_US","osName":"iOS","osVersion":"27.2","platform":"ios","trigger":"cli"}}}}
+{"seq":7,"at":"2026-12-13T03:27:54Z","event":{"stateChanged":{"state":"executing"}}}
+{"seq":8,"at":"2026-12-13T03:27:54Z","event":{"runFlowStarted":{"flowID":"auth.sign-in-open-settings"}}}
+{"seq":9,"at":"2026-12-13T03:27:58Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Open the sign-in screen","path":"s1"}}}
+{"seq":10,"at":"2026-12-13T03:28:03Z","event":{"runStepResult":{"step":{"durationMs":4725,"flowID":"auth.sign-in-open-settings","path":"s1","status":"passed","warnings":[]}}}}
+{"seq":11,"at":"2026-12-13T03:28:03Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Enter the test user's email","path":"s2"}}}
+{"seq":12,"at":"2026-12-13T03:28:06Z","event":{"runStepResult":{"step":{"durationMs":2852,"flowID":"auth.sign-in-open-settings","path":"s2","status":"passed","warnings":[]}}}}
+{"seq":13,"at":"2026-12-13T03:28:06Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Enter the test user's password","path":"s3"}}}
+{"seq":14,"at":"2026-12-13T03:28:07Z","event":{"runStepResult":{"step":{"durationMs":1704,"flowID":"auth.sign-in-open-settings","path":"s3","status":"passed","warnings":[]}}}}
+{"seq":15,"at":"2026-12-13T03:28:07Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Submit the sign-in form","path":"s4"}}}
+{"seq":16,"at":"2026-12-13T03:28:08Z","event":{"runStepResult":{"step":{"durationMs":876,"flowID":"auth.sign-in-open-settings","path":"s4","status":"passed","warnings":[]}}}}
+{"seq":17,"at":"2026-12-13T03:28:08Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Open the Settings tab","path":"s5"}}}
+{"seq":18,"at":"2026-12-13T03:28:10Z","event":{"runStepResult":{"step":{"durationMs":2245,"flowID":"auth.sign-in-open-settings","path":"s5","status":"passed","warnings":[]}}}}
+{"seq":19,"at":"2026-12-13T03:28:10Z","event":{"runStepStarted":{"flowID":"auth.sign-in-open-settings","intent":"Settings is shown for the signed-in user","path":"s6"}}}
+{"seq":20,"at":"2026-12-13T03:28:11Z","event":{"runStepResult":{"step":{"durationMs":136,"flowID":"auth.sign-in-open-settings","path":"s6","status":"passed","warnings":[]}}}}
+{"seq":21,"at":"2026-12-13T03:28:11Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/001-s1.snapshot.json"}}}
+{"seq":22,"at":"2026-12-13T03:28:11Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/002-s2.snapshot.json"}}}
+{"seq":23,"at":"2026-12-13T03:28:11Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/003-s3.snapshot.json"}}}
+{"seq":24,"at":"2026-12-13T03:28:11Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/004-s4.snapshot.json"}}}
+{"seq":25,"at":"2026-12-13T03:28:11Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/005-s5.snapshot.json"}}}
+{"seq":26,"at":"2026-12-13T03:28:11Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/006-s6.snapshot.json"}}}
+{"seq":27,"at":"2026-12-13T03:28:11Z","event":{"runFlowFinished":{"result":{"durationMs":16432,"flowID":"auth.sign-in-open-settings","status":"passed"}}}}
+{"seq":28,"at":"2026-12-13T03:28:15Z","event":{"stateChanged":{"state":"completed"}}}

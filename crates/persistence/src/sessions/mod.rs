@@ -2,6 +2,7 @@
 
 pub mod event_log;
 mod evidence;
+mod frames;
 pub mod lock;
 mod snapshot_file;
 mod trace;
@@ -11,6 +12,7 @@ use std::path::{Path, PathBuf};
 use crampet_primitives::{ProjectId, SessionId};
 
 pub use evidence::Artifact;
+pub use frames::{FrameTrack, TrackedFrame};
 
 /// Where sessions keep their event log and evidence (docs/02-architecture.md §5):
 /// `projects/<projectId>/sessions/<sessionId>/` under the store's location, or

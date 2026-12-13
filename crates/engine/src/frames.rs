@@ -1,6 +1,6 @@
 //! A running session's device as frames, for the app's live mirror (D62).
 
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use crampet_device::ScreenFrames;
 use crampet_primitives::error::Code;
@@ -26,7 +26,8 @@ impl Engine {
                 // Weak, so a mirror left open doesn't keep the session alive once it has ended
                 // (#121).
                 let running = Arc::downgrade(&running);
-                ScreenFrames::new(rate, scale, move || {
+                let recorded = Weak::clone(&running);
+                let frames = ScreenFrames::new(rate, scale, move || {
                     let running = running.upgrade();
                     async move {
                         Ok(match running {
@@ -34,7 +35,12 @@ impl Engine {
                             None => None,
                         })
                     }
-                })
+                })?;
+                Ok(frames.tapped(move |frame| {
+                    if let Some(recorded) = recorded.upgrade() {
+                        recorded.tap_frame(frame);
+                    }
+                }))
             }
             // Its driver has stopped with it.
             Some(Entry::Ended(_)) => ScreenFrames::new(rate, scale, || async { Ok(None) }),

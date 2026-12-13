@@ -17,6 +17,17 @@ fn dates_are_whole_seconds_in_utc() {
 }
 
 #[test]
+fn a_time_to_the_millisecond_keeps_them() {
+    let date = UNIX_EPOCH + DATE + Duration::from_millis(42);
+    assert_eq!(iso8601::format_millis(date), "2025-12-05T10:20:00.042Z");
+    assert_eq!(
+        iso8601::parse_millis("2025-12-05T10:20:00.042Z"),
+        Some(date)
+    );
+    assert_eq!(iso8601::parse_millis("2025-12-05T10:20:00Z"), None);
+}
+
+#[test]
 fn durations_are_two_halves_of_attoseconds() {
     #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
     struct Timed(#[serde(with = "swift_duration")] Duration);

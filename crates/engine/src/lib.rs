@@ -31,6 +31,7 @@ mod outcome;
 mod pipeline;
 pub mod progress;
 mod projects;
+mod recording;
 mod request;
 mod runs;
 pub mod session_event;

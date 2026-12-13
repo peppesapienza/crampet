@@ -607,6 +607,7 @@ fn recorded_sessions_round_trip_byte_for_byte() {
             "boot-timeout",
             "cancelled-run",
             "fixture-flows",
+            "frame-track",
             "orphaned-run"
         ]
     );

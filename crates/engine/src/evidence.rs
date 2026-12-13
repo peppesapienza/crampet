@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use crampet_device::Snapshot;
 use crampet_execution::{EvidenceFormat, EvidenceName, RunRepository, RunResultStatus, StepPath};
-use crampet_persistence::{SessionFolder, SessionStore, SqliteRunRepository};
+use crampet_persistence::{FrameTrack, SessionFolder, SessionStore, SqliteRunRepository};
 use crampet_primitives::{CrampetError, FlowId, RunId, SessionId};
 
 use crate::Engine;
@@ -45,6 +45,8 @@ impl SessionEvidence {
             files: folder
                 .artifact_files()?
                 .into_iter()
+                // The session's replay, not evidence of a flow: hundreds of pictures.
+                .filter(|artifact| !FrameTrack::holds(&artifact.path))
                 .map(|artifact| EvidenceFile {
                     file: artifacts.join(&artifact.path),
                     path: artifact.path,

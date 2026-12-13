@@ -130,7 +130,7 @@ needs.
    Under the Operator's steps, a thumbnail of the screen each left (Engine keeps one per batch of tool calls, D71), which
    opens larger. Before the draft, the Synthesiser's turn lists what its pass changed in the deterministic draft (steps
    changed with their old intent, checks added, detours removed) and opens to the flow's text as a diff. Planned
-   (the second half): video replay of the walk (#135), streamed agent text.
+   (the second half): replay of the walk (authoring records no frame track yet), streamed agent text.
 4. **Flows** (#42). A table (tags, steps, worst selector grade, last result, duration, with filters); a flow's Steps
    (intent, action, selector, grade, lock) and YAML tabs. The YAML editor checks the flow as it's typed and saves it
    in canonical form (no comments kept, O4); a flow's id can't be edited there. Drafts survive a visit to another
@@ -179,11 +179,11 @@ needs.
   the inspector's own stream meanwhile, so one capture serves the device. A session the sidebar lists as ended
   doesn't stream. `Engine` only streams sessions it started: for another process's run (`crampet run`) the mirror
   says "No live device".
-- **Replay.** Planned (#136): every session records video (`artifacts/video.mp4`, #135), with its start time logged
-  so any event's `at` maps to a video offset. The app replays a finished session like product session replay
-  (Amplitude, FullStory): the video beside the session's events, with steps, flows and failures as markers on the
-  scrubber; choosing an event seeks the video; ←/→ step through events. A recording opens in Quick Look or the
-  OS's default app, so the app has no decoder (D81). Step thumbnails come from the video, so runs don't pay for extra device screenshots (D26).
+- **Replay.** Planned (#136): every run records a frame track (#135,
+  [08 §3.1](08-interfaces.md#31-the-frame-track)), and the app replays a finished session like product session replay
+  (Amplitude, FullStory): the frames beside the session's events, with steps, flows and failures as markers on the
+  scrubber; choosing an event shows its frame; ←/→ step through events. The app has no video decoder (D81). Step
+  thumbnails come from the track, so runs don't pay for extra device screenshots (D26).
 
 ## The gallery & tests
 - The **gallery** (`cargo run -p crampet-gallery --bin gallery`) stands in for previews (D61, D67): every component
@@ -195,6 +195,8 @@ needs.
   mirror), a cancelled run, a session that ends in `error` before its run starts, and a run whose process died
   mid-step (no end in its log, so replay ends it `abandoned`). `fixture-flows` is copied from an E2E run of
   2026-10-17; recording it again is #151.
+- `frame-track` is an E2E run of one fixture flow (2026-12-13) with its frame track
+  ([08 §3.1](08-interfaces.md#31-the-frame-track)), for the replay view.
 - `authored-flow` is an authoring session recorded from Engine's scripted authoring test (fake device, scripted
   agents); heal logs are hand-written until those sessions exist. Record them again when `SessionEvent` changes (D46).
 - The reducers are `workspace`'s tests; the windows' tests drive GPUI without a screen, and CI opens the app on each
