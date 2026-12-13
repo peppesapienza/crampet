@@ -278,5 +278,4 @@ impl Recording {
 }
 
 #[cfg(test)]
-#[path = "recording_tests.rs"]
 mod tests;

@@ -495,5 +495,4 @@ fn minutes(ms: u64) -> String {
 }
 
 #[cfg(test)]
-#[path = "evals_tests.rs"]
 mod tests;

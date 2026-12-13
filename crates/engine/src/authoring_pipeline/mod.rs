@@ -820,5 +820,4 @@ impl Engine {
 }
 
 #[cfg(test)]
-#[path = "authoring_pipeline_tests.rs"]
 mod tests;
