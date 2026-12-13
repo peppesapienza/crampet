@@ -575,7 +575,7 @@ fn screen(replay: &ReplayModel, images: &mut Images, theme: Theme) -> Div {
                 .w(px(SCREEN_WIDTH))
                 .h(px(SCREEN_WIDTH / aspect_ratio(None)))
                 .flex()
-                .items_center()
+                .flex_col()
                 .justify_center()
                 .p(Space::LG)
                 .rounded(Radius::PANEL)
