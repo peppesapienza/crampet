@@ -73,6 +73,15 @@ fn raw_values_are_screaming_snake_case() {
 }
 
 #[test]
+fn every_code_round_trips_through_its_wire_name() {
+    for code in Code::ALL {
+        let json = serde_json::to_string(code).unwrap();
+        assert_eq!(json, format!("\"{code}\""));
+        assert_eq!(serde_json::from_str::<Code>(&json).unwrap(), *code);
+    }
+}
+
+#[test]
 fn description_and_lines_show_the_hint() {
     let error = CrampetError::new(Code::Timeout, "Timed out.").with_hint("Wait longer.");
     assert_eq!(

@@ -40,79 +40,48 @@ impl Hash for CrampetError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Code {
-    #[serde(rename = "PROJECT_UNSUPPORTED")]
     ProjectUnsupported,
-    #[serde(rename = "BUILD_FAILED")]
     BuildFailed,
-    #[serde(rename = "DEVICE_UNAVAILABLE")]
     DeviceUnavailable,
-    #[serde(rename = "DRIVER_UNAVAILABLE")]
     DriverUnavailable,
-    #[serde(rename = "DRIVER_START_FAILED")]
     DriverStartFailed,
-    #[serde(rename = "DRIVER_PROTOCOL_MISMATCH")]
     DriverProtocolMismatch,
-    #[serde(rename = "DEVICE_NOT_FOUND")]
     DeviceNotFound,
-    #[serde(rename = "TOOLCHAIN_MISSING")]
     ToolchainMissing,
-    #[serde(rename = "PROCESS_FAILED")]
     ProcessFailed,
-    #[serde(rename = "FLOW_INVALID")]
     FlowInvalid,
     /// A project file can't be read: `crampet.yaml` (an unknown key, a value of the wrong kind,
     /// D17) or an environment's `.crampet/env/<name>.env` (a line that isn't `NAME=value`, or a
     /// name the environment doesn't declare).
-    #[serde(rename = "CONFIG_INVALID")]
     ConfigInvalid,
-    #[serde(rename = "SELECTOR_NOT_FOUND")]
     SelectorNotFound,
-    #[serde(rename = "AMBIGUOUS_SELECTOR")]
     AmbiguousSelector,
-    #[serde(rename = "TARGET_NOT_FOUND")]
     TargetNotFound,
     /// An assertion step found the element, but not as the flow expects (text, still showing).
-    #[serde(rename = "ASSERTION_FAILED")]
     AssertionFailed,
-    #[serde(rename = "TARGET_AMBIGUOUS")]
     TargetAmbiguous,
-    #[serde(rename = "TARGET_MOVED")]
     TargetMoved,
-    #[serde(rename = "TARGET_NOT_HITTABLE")]
     TargetNotHittable,
-    #[serde(rename = "APP_NOT_RUNNING")]
     AppNotRunning,
-    #[serde(rename = "NOT_FOCUSED")]
     NotFocused,
-    #[serde(rename = "KEYBOARD_NOT_READY")]
     KeyboardNotReady,
-    #[serde(rename = "ALERT_NOT_FOUND")]
     AlertNotFound,
-    #[serde(rename = "XCTEST_EXCEPTION")]
     XctestException,
-    #[serde(rename = "BUDGET_EXCEEDED")]
     BudgetExceeded,
     /// An agent's action on a `dangerousLabels` element, refused until the user confirms it.
-    #[serde(rename = "CONFIRMATION_REQUIRED")]
     ConfirmationRequired,
-    #[serde(rename = "AGENT_BACKEND_UNAVAILABLE")]
     AgentBackendUnavailable,
     /// An agent answered, but not with what its role needs (a plan that breaks the plan's rules).
-    #[serde(rename = "AGENT_OUTPUT_INVALID")]
     AgentOutputInvalid,
-    #[serde(rename = "SECRET_NOT_FOUND")]
     SecretNotFound,
     /// Crampet's own store (`crampet.sqlite`) couldn't be read or written.
-    #[serde(rename = "STORAGE_FAILED")]
     StorageFailed,
-    #[serde(rename = "TIMEOUT")]
     Timeout,
     #[serde(rename = "INVALID_ARGS")]
     InvalidArguments,
-    #[serde(rename = "UNSUPPORTED")]
     Unsupported,
-    #[serde(rename = "INTERNAL")]
     Internal,
 }
 
