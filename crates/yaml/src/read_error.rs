@@ -96,6 +96,7 @@ impl ReadError {
 
     /// Located in the file `root` was composed from, or by JSON Pointer (`by_pointer`) for one
     /// built from a `Value`, which has no lines.
+    #[track_caller]
     pub(crate) fn located(
         &self,
         root: Option<&Node>,

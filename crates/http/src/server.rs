@@ -118,6 +118,7 @@ impl Drop for HttpServer {
     }
 }
 
+#[track_caller]
 fn listen_failed(address: SocketAddr, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::Internal,

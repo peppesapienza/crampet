@@ -380,6 +380,7 @@ impl ClaudeCodeCli {
 }
 
 /// `AGENT_BACKEND_UNAVAILABLE` for `error`, which happened while doing `action`.
+#[track_caller]
 fn unavailable(error: &CrampetError, action: &str, hint: &str) -> CrampetError {
     CrampetError::new(
         Code::AgentBackendUnavailable,
@@ -389,6 +390,7 @@ fn unavailable(error: &CrampetError, action: &str, hint: &str) -> CrampetError {
 }
 
 /// The error for a `claude` that exited with `status` without a result, ending with its stderr.
+#[track_caller]
 fn no_result(status: i32, turn: &Turn) -> CrampetError {
     let stderr = std::fs::read_to_string(turn.error_log_file()).unwrap_or_default();
     let detail = if stderr.is_empty() {

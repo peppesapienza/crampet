@@ -116,8 +116,8 @@ impl ProcessRunning for ProcessRunner {
         // stdout and stderr share one pipe, so the log keeps their order (`.combinedWithOutput`).
         let (reader, stdout, stderr) = match &log {
             Some(_) => {
-                let (reader, writer) = std::io::pipe().map_err(internal)?;
-                let stderr = writer.try_clone().map_err(internal)?;
+                let (reader, writer) = std::io::pipe().map_err(|error| internal(error))?;
+                let stderr = writer.try_clone().map_err(|error| internal(error))?;
                 (Some(reader), Stdio::from(writer), Stdio::from(stderr))
             }
             None => (None, Stdio::null(), Stdio::null()),
@@ -297,6 +297,7 @@ fn create(path: &Path) -> Result<File, CrampetError> {
     })
 }
 
+#[track_caller]
 fn internal(error: std::io::Error) -> CrampetError {
     CrampetError::new(Code::Internal, error.to_string()).with_source(error)
 }

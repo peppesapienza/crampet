@@ -28,6 +28,7 @@ use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 
 /// `INVALID_ARGS`: what Authoring refuses, from an agent or the human.
+#[track_caller]
 fn invalid(message: impl Into<String>) -> CrampetError {
     CrampetError::new(Code::InvalidArguments, message)
 }

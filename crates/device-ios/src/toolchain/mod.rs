@@ -54,6 +54,7 @@ pub(crate) async fn xcodebuild(
 
 /// Writes the whole output of a failed `xcodebuild` build of `subject` to `log`, and returns
 /// `BUILD_FAILED` with the log's path in the hint.
+#[track_caller]
 pub(crate) fn build_failure(output: &ProcessOutput, subject: &str, log: &Path) -> CrampetError {
     let mut all = output.stdout.clone();
     all.extend_from_slice(&output.stderr);
@@ -73,6 +74,7 @@ fn is_missing_xcode(message: &str) -> bool {
 }
 
 /// `TOOLCHAIN_MISSING`: no Xcode, only the Command Line Tools selected, or an old Xcode.
+#[track_caller]
 pub(crate) fn toolchain_missing(message: impl Into<String>) -> CrampetError {
     CrampetError::new(Code::ToolchainMissing, message).with_hint(format!(
         "Install Xcode {} or later and select it with \

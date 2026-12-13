@@ -104,6 +104,7 @@ struct Answer {
     operations: FlowPatch,
 }
 
+#[track_caller]
 fn malformed(detail: &str) -> CrampetError {
     CrampetError::new(
         Code::AgentOutputInvalid,

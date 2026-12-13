@@ -144,6 +144,7 @@ impl ProjectFolder {
         Ok(())
     }
 
+    #[track_caller]
     fn already_a_project(&self) -> CrampetError {
         CrampetError::new(
             Code::InvalidArguments,
@@ -153,6 +154,7 @@ impl ProjectFolder {
     }
 }
 
+#[track_caller]
 fn write_failed(path: &Path, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::Internal,

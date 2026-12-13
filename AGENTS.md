@@ -207,8 +207,10 @@ prompts, and the CLI's surface (`contracts/baseline/`).
   redacts it, and has no `Display`. Secrets never enter model context either (boundary 7).
 - Errors: `CrampetError { code, message, hint? }` (primitives) with a closed `code` enum. Adapters turn errors from
   below (I/O, a child process, a decoder) into `CrampetError`s with their context's code, keeping the original as
-  the `source()` (`with_source`, `wrapping`) so logs keep the cause; the source is never encoded, and `redacting`
-  drops it. Cancellation is a dropped
+  the `source()` (`with_source`, `wrapping`). An error knows where it was made: a helper that returns one is
+  `#[track_caller]`, called directly or from a closure (passed as a function value, it reports a std file). A log
+  writes `{error:#}`, which adds the place and the chain of causes; neither is encoded, and `redacting` drops the
+  causes. Cancellation is a dropped
   future or a `CancellationToken`, never wrapped into a `CrampetError`.
 - Paths: `Path`/`PathBuf` and `directories` for per-OS locations, never POSIX string paths; don't assume signals or
   `~/Library`. Files Crampet writes use LF.

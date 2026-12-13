@@ -559,6 +559,7 @@ fn read_flows(folder: &Path) -> Vec<Flow> {
         .collect()
 }
 
+#[track_caller]
 fn read_only() -> CrampetError {
     CrampetError::new(
         Code::InvalidArguments,

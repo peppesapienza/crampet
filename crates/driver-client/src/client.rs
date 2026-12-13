@@ -106,7 +106,7 @@ impl DriverClient {
                 .and_then(|value| value.to_str().ok())
                 .map(str::to_owned)
         })
-        .map_err(IntoCrampetError::into_crampet)
+        .map_err(|error| error.into_crampet())
     }
 
     async fn exchange<C: DriverEndpoint>(
@@ -189,7 +189,7 @@ impl Answer {
                 ),
             )
         })?;
-        envelope.get().map_err(IntoCrampetError::into_crampet)
+        envelope.get().map_err(|error| error.into_crampet())
     }
 }
 
@@ -202,6 +202,7 @@ fn what<C: DriverEndpoint>() -> String {
     format!("{method} {}", C::PATH)
 }
 
+#[track_caller]
 fn transport_error<C: DriverEndpoint>(error: &reqwest::Error, timeout: Duration) -> CrampetError {
     if error.is_timeout() {
         return CrampetError::new(
@@ -235,10 +236,12 @@ fn tail_text(body: &[u8], max_length: usize) -> String {
 
 /// A driver error as the `CrampetError` with the matching code, keeping its message and hint.
 pub(crate) trait IntoCrampetError {
+    #[track_caller]
     fn into_crampet(self) -> CrampetError;
 }
 
 impl IntoCrampetError for DriverError {
+    #[track_caller]
     fn into_crampet(self) -> CrampetError {
         let code = match self.code {
             DriverErrorCode::AppNotRunning => Code::AppNotRunning,

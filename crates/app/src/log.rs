@@ -2,8 +2,9 @@
 //! nobody sees stderr (#333). One file in the store, so a scratch `CRAMPET_STORE` has its own.
 //!
 //! Messages are the ones the app already printed: `CrampetError`s, whose text is redacted where
-//! they're made (boundary 7). Nothing here formats a `Secret<T>`, whose `Debug` shows a
-//! placeholder, and no event payload is logged.
+//! they're made (boundary 7). A session's failure comes with where it was made and its causes
+//! (`{error:#}`), redacted of the session's secrets as its events are. Nothing here formats a
+//! `Secret<T>`, whose `Debug` shows a placeholder, and no event payload is logged.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};

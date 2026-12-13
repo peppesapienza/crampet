@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::panic::Location;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -13,8 +14,8 @@ use crate::keyword::keywords;
 /// something to do about it. Encodes as `{"code":"…","message":"…","hint":"…"}`, without `hint`
 /// when there is none.
 ///
-/// The error it was made from, if any, is its `source()`: kept for logs, never encoded, and left
-/// out of equality.
+/// Where in the code it was made (`#[track_caller]`) and the error it was made from, its
+/// `source()`, are for logs: `{error:#}` shows them. Neither is encoded or compared.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CrampetError {
     pub code: Code,
@@ -22,7 +23,10 @@ pub struct CrampetError {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
     #[serde(skip)]
-    source: Option<Arc<dyn Error + Send + Sync>>,
+    pub(crate) source: Option<Arc<dyn Error + Send + Sync>>,
+    /// `None` once decoded: a stored error's origin is in another process.
+    #[serde(skip)]
+    pub(crate) location: Option<&'static Location<'static>>,
 }
 
 impl PartialEq for CrampetError {
@@ -128,16 +132,19 @@ impl fmt::Display for Code {
 }
 
 impl CrampetError {
+    #[track_caller]
     pub fn new(code: Code, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
             hint: None,
             source: None,
+            location: Some(Location::caller()),
         }
     }
 
     /// One with a hint only when there is one, as it's decoded from a store.
+    #[track_caller]
     pub fn with_optional_hint(
         code: Code,
         message: impl Into<String>,
@@ -164,11 +171,17 @@ impl CrampetError {
 
     /// `error` itself when it's a `CrampetError`, else one with `code` and its description.
     /// Cancellation is a dropped future, never an error to wrap (13 §5).
+    #[track_caller]
     pub fn wrapping(error: impl Into<Box<dyn Error + Send + Sync>>, code: Code) -> Self {
         match error.into().downcast::<CrampetError>() {
             Ok(error) => *error,
             Err(other) => Self::new(code, other.to_string()).with_source(other),
         }
+    }
+
+    /// Where in Crampet's code it was made, if it was made in this process.
+    pub fn location(&self) -> Option<&'static Location<'static>> {
+        self.location
     }
 
     /// `TARGET_NOT_FOUND: Nothing on screen matches …`, without the hint.
@@ -184,14 +197,39 @@ impl CrampetError {
     }
 }
 
-/// `CODE: message (hint: …)`.
+/// `CODE: message (hint: …)`. The alternate form, `{:#}`, for logs, adds where it was made and,
+/// a line each, the chain of causes under it, with where each Crampet one was made.
 impl fmt::Display for CrampetError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.code, self.message)?;
         if let Some(hint) = &self.hint {
             write!(f, " (hint: {hint})")?;
         }
+        if !f.alternate() {
+            return Ok(());
+        }
+        self.write_location(f)?;
+        let mut cause = self.source();
+        while let Some(error) = cause {
+            match error.downcast_ref::<CrampetError>() {
+                Some(crampet) => {
+                    write!(f, "\n  caused by: {crampet}")?;
+                    crampet.write_location(f)?;
+                }
+                None => write!(f, "\n  caused by: {error}")?,
+            }
+            cause = error.source();
+        }
         Ok(())
+    }
+}
+
+impl CrampetError {
+    fn write_location(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.location {
+            Some(location) => write!(f, " [at {location}]"),
+            None => Ok(()),
+        }
     }
 }
 

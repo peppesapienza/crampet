@@ -259,6 +259,7 @@ fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::rename(from, to)
 }
 
+#[track_caller]
 fn internal(path: &Path, error: std::io::Error) -> CrampetError {
     CrampetError::new(Code::Internal, format!("{}: {error}", path.display())).with_source(error)
 }

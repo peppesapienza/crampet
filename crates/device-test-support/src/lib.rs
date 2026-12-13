@@ -87,6 +87,7 @@ pub trait ScreenOnlyDriver: Send + Sync + 'static {
     }
 }
 
+#[track_caller]
 fn unsupported<T: ?Sized>(call: &str) -> CrampetError {
     let name = std::any::type_name::<T>();
     let name = name.rsplit("::").next().unwrap_or(name);

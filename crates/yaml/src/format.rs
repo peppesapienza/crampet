@@ -130,6 +130,7 @@ pub struct Document {
 
 impl Document {
     /// An error at `path` in the file, located and coded as a reading error is.
+    #[track_caller]
     pub fn error(
         &self,
         path: &[PathComponent],

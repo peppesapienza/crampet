@@ -87,6 +87,7 @@ impl Drop for SessionLock {
     }
 }
 
+#[track_caller]
 fn failure(action: &str, path: &Path, reason: &str) -> CrampetError {
     CrampetError::new(
         Code::StorageFailed,

@@ -804,6 +804,7 @@ impl TraceLog {
 }
 
 /// A state the session reached without what the pipeline set up for it.
+#[track_caller]
 fn lost(what: &str) -> CrampetError {
     CrampetError::new(
         Code::Internal,

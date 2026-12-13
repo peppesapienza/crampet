@@ -149,6 +149,7 @@ pub enum SystemPrompts {
 
 keywords!(SystemPrompts { Prevent => "prevent", Show => "show" });
 
+#[track_caller]
 pub(crate) fn flow_invalid(message: impl Into<String>) -> CrampetError {
     CrampetError::new(Code::FlowInvalid, message)
 }

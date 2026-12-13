@@ -189,6 +189,7 @@ impl KeychainPasswords {
         )
     }
 
+    #[track_caller]
     fn failure(&self, action: &str, account: &str, error: &keyring::Error) -> CrampetError {
         // A headless Linux machine has no Secret Service to unlock: the env var, which is read
         // first anyway (D39), is the way (D78).

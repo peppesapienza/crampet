@@ -505,6 +505,7 @@ pub trait Missing {
 }
 
 impl Missing for Match<'_> {
+    #[track_caller]
     fn miss(&self, selector: &ElementSelector, on_screen: bool, timeout: Duration) -> CrampetError {
         missed(
             self,
@@ -514,6 +515,7 @@ impl Missing for Match<'_> {
         )
     }
 
+    #[track_caller]
     fn miss_after_scrolls(
         &self,
         selector: &ElementSelector,
@@ -530,6 +532,7 @@ impl Missing for Match<'_> {
     }
 }
 
+#[track_caller]
 fn missed(
     found: &Match<'_>,
     selector: &ElementSelector,

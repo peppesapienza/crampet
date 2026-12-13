@@ -168,6 +168,7 @@ fn next_batch<M: 'static>(
 }
 
 /// As Engine's `events` fails for a session it doesn't know.
+#[track_caller]
 pub(crate) fn unknown_session(session: &SessionId) -> CrampetError {
     CrampetError::new(
         Code::InvalidArguments,

@@ -499,6 +499,7 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| CrampetError::new(Code::StorageFailed, e.to_string()))?
 }
 
+#[track_caller]
 fn unreadable(file: &Path, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::StorageFailed,

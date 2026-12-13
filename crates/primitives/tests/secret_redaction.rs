@@ -159,3 +159,10 @@ fn a_redacted_error_drops_its_source() {
     let redaction = SecretRedaction::new([("PASSWORD", "hunter2")]);
     assert!(std::error::Error::source(&error.redacting(&redaction)).is_none());
 }
+
+#[test]
+fn a_redacted_error_keeps_where_it_was_made() {
+    let error = CrampetError::new(Code::Internal, "Typed hunter2.");
+    let redacted = error.redacting(&SecretRedaction::new([("PASSWORD", "hunter2")]));
+    assert_eq!(redacted.location(), error.location());
+}

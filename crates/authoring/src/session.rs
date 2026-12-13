@@ -369,6 +369,7 @@ impl AuthoringSession {
         self.after(vec![AuthoringEvent::Failed(error)], State::Failed)
     }
 
+    #[track_caller]
     fn illegal(&self, input: &Input) -> CrampetError {
         invalid(format!(
             "Can't {} while the authoring session is {}",
