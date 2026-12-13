@@ -278,5 +278,4 @@ fn standardized(path: &Path) -> PathBuf {
 }
 
 #[cfg(all(test, unix))]
-#[path = "agents_tests.rs"]
 mod tests;

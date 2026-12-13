@@ -94,6 +94,8 @@ missing_errors_doc = "allow"
 must_use_candidate = "allow"
 # Every `unsafe` block says why it's sound (D78); crates/architecture says where they may be.
 undocumented_unsafe_blocks = "warn"
+# One module layout: `mod.rs`, never `foo.rs` beside `foo/` (#355).
+self_named_module_files = "warn"
 # A lint is turned off with `#[expect]` and a reason, so it says why and goes once it's not needed.
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
