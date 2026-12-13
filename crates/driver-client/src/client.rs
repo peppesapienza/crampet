@@ -214,6 +214,10 @@ fn log_request<C: DriverEndpoint>(
     status: Option<u16>,
     error: Option<&CrampetError>,
 ) {
+    // The health check is polled until a starting driver answers; its caller logs the outcome.
+    if C::PATH == crampet_driver_api::commands::HealthCommand::PATH && error.is_some() {
+        return;
+    }
     tracing::debug!(
         method = %method_name::<C>(),
         path = C::PATH,

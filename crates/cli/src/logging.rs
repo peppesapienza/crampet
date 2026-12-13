@@ -5,6 +5,10 @@
 use std::io;
 
 use tracing::level_filters::LevelFilter;
+use tracing_subscriber::Layer;
+use tracing_subscriber::filter::Targets;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 pub const VARIABLE: &str = "CRAMPET_LOG";
 
@@ -27,9 +31,15 @@ pub fn init() {
         );
         return;
     };
-    tracing_subscriber::fmt()
+    let layer = tracing_subscriber::fmt::layer()
         .with_writer(io::stderr)
-        .with_target(false)
-        .with_max_level(level)
+        .with_target(false);
+    tracing_subscriber::registry()
+        .with(layer.with_filter(crampet_only(level)))
         .init();
+}
+
+/// Crampet's own crates at `level`: a library's debug lines (reqwest's connections) drown ours.
+pub fn crampet_only(level: LevelFilter) -> Targets {
+    Targets::new().with_target("crampet", level)
 }
