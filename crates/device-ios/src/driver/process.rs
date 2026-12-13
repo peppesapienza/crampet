@@ -336,7 +336,10 @@ impl DriverProcess {
         cancelled: &mut watch::Receiver<u64>,
     ) -> Result<Option<HealthInfo>, CrampetError> {
         let deadline = tokio::time::Instant::now() + self.start_timeout;
+        // Polled every `poll_interval` while the driver starts: one line at the end, not one a poll.
+        let mut attempts = 0_u32;
         loop {
+            attempts += 1;
             if cancelled.has_changed().unwrap_or(true) {
                 return Ok(None);
             }
@@ -352,12 +355,15 @@ impl DriverProcess {
                 .send(HealthCommand, EmptyPayload {}, Some(Duration::from_secs(2)))
                 .await
             {
-                Ok(health) => return Ok(Some(health)),
+                Ok(health) => {
+                    tracing::debug!(attempts, "driver answered its health check");
+                    return Ok(Some(health));
+                }
                 Err(error) if error.code == Code::DriverProtocolMismatch => return Err(error),
                 Err(error) => error,
             };
-            tracing::debug!(error_code = %last_error.code, "driver health check failed, retrying");
             if tokio::time::Instant::now() >= deadline {
+                tracing::debug!(attempts, error_code = %last_error.code, "driver never answered");
                 return Err(CrampetError::new(
                     Code::DriverStartFailed,
                     format!(

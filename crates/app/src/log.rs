@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tracing::level_filters::LevelFilter;
 use tracing_subscriber::Layer;
+use tracing_subscriber::filter::Targets;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -33,11 +34,15 @@ pub fn file(store: &Path) -> PathBuf {
 /// `warn`: what goes wrong. A log that can't be opened is reported there and the app runs
 /// without it. Does nothing the second time.
 pub fn init(store: &Path) {
-    let level = level(std::env::var("CRAMPET_LOG").ok().as_deref());
+    // Crampet's own crates only: a library's debug lines (reqwest's connections) drown ours.
+    let level = Targets::new().with_target(
+        "crampet",
+        level(std::env::var("CRAMPET_LOG").ok().as_deref()),
+    );
     let stderr = tracing_subscriber::fmt::layer()
         .with_writer(io::stderr)
         .with_target(false)
-        .with_filter(level);
+        .with_filter(level.clone());
     let registry = tracing_subscriber::registry().with(stderr);
     match RotatingFile::open(store, CAP) {
         Ok(writer) => {
