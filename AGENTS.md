@@ -216,6 +216,17 @@ prompts, and the CLI's surface (`contracts/baseline/`).
   `~/Library`. Files Crampet writes use LF.
 - Events: every long-running session (authoring, run, heal) writes an append-only NDJSON event log. UI state is a
   projection of it.
+- Logging: the `tracing` macros, for whoever debugs Crampet itself (events are the user's record). The app and the CLI
+  pick the level with `CRAMPET_LOG` (the app writes `warn` and up by default).
+  - `error`: a failure the user sees. `warn`: one Crampet swallows or works around. `info`: a session's milestones,
+    with how long they took (a run or authoring session starts and ends, a build, a boot, an install, the driver
+    starting, an agent's turn): a handful of lines per session, a few per step at most. `debug`: what explains a
+    failure (each driver request, child process, MCP tool call, step). No `trace` yet.
+  - Values go in fields (`info!(flows = 3, elapsed_ms = 812, "run started")`). Log ids, names, codes, counts,
+    durations and paths: never a secret, typed text, a prompt, a model's output, an element tree or an event payload.
+  - Performance: a disabled macro costs an atomic load and evaluates nothing, so its arguments may cost what they
+    like. Nothing at `info` or above runs per frame, per element or per streamed line; nothing logs inside a loop
+    over a snapshot. No `#[instrument]`, and no `format!` outside the macro just to log.
 - UI: spacing uses one `Space` step as it is (Tailwind's 4 pt scale); a value between steps rounds to the nearest,
   never add two. The app is its own design reference (D67): check a screen in the `gallery` over the recorded
   sessions.
