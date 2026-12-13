@@ -289,6 +289,11 @@ heal sessions will add theirs.
 `crampet --help`, and each command's `--help`, list the commands and their options (`crates/cli/src/spec.rs`, whose
 text `contracts/baseline/cli` pins). Each calls `Engine`; what follows is what they promise that their help can't say.
 
+`CRAMPET_LOG=<level>` (`off`, `error`, `warn`, `info`, `debug`, `trace`) also writes the engine's log to stderr: a
+failed session, and the error a command fails with, with where it was made and its causes (`{error:#}`,
+`crates/cli/src/logging.rs`). Unset, nothing is logged, so the output stays the baseline's. Session failures are
+redacted of the session's secrets; a cause from below (an I/O error, a child process) is printed as it is.
+
 `device` (#188) is for building and debugging what an agent sees: it calls the device tools by hand against a live
 simulator. It prepares the device as a run does (`Engine::open_device`, which prepares the device as `start_run` does:
 build the app and the driver while the pinned simulator boots, install, start the driver), launches the app with the
