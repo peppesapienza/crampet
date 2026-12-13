@@ -1,6 +1,6 @@
 [package]
 name = "crampet-driver-client"
-description = "The host's client for the /v1 driver API and the UIDriver over it, shared by the iOS and Android device adapters"
+description = "The host's client for the /v1 driver API and the UiDriver over it, shared by the iOS and Android device adapters"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

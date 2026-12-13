@@ -12,7 +12,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use crampet_device::{
     ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, ElementAction,
-    ElementQuery, ElementTarget, Method, Snapshot, Traits, UIDriver, UIDriverHealth,
+    ElementQuery, ElementTarget, Method, Snapshot, Traits, UiDriver, UiDriverHealth,
 };
 use crampet_driver_api::commands::{
     ActCommand, ActivateCommand, AlertCommand, AppStateCommand, HealthCommand, HideKeyboardCommand,
@@ -23,7 +23,7 @@ use crampet_driver_api::{
     DriverCommand, DriverEndpoint, DriverErrorCode, DriverRawCommand, DriverRequest,
     DriverResponse, EmptyPayload, wire,
 };
-use crampet_driver_client::HttpUIDriver;
+use crampet_driver_client::HttpUiDriver;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Point, Rect, Size};
 use support::{Recorded, Reply, Router, TOKEN, serve_router};
@@ -114,7 +114,7 @@ async fn sent_by_the_client_raw<C: DriverRawCommand>(
 async fn through_the_port<E, T, F, Fut>(answer: &str, call: F) -> (Recorded, T)
 where
     E: DriverEndpoint,
-    F: FnOnce(HttpUIDriver) -> Fut,
+    F: FnOnce(HttpUiDriver) -> Fut,
     Fut: Future<Output = Result<T, CrampetError>>,
 {
     let server = serving::<E>(reply(answer)).await;
@@ -201,7 +201,7 @@ fn element(query: ElementQuery, expected_frame: Option<Rect>) -> ElementTarget {
     }
 }
 
-/// The requests the `UIDriver` port sends, from Device values. The rest set what the port never
+/// The requests the `UiDriver` port sends, from Device values. The rest set what the port never
 /// does (another drift or fallback, no app, a volume button, a depth, the main actor, a
 /// screenshot, shutting down): the client alone sends those.
 #[tokio::test]
@@ -503,7 +503,7 @@ async fn every_response_decodes_into_the_device_value() {
     .1;
     assert_eq!(
         health,
-        UIDriverHealth {
+        UiDriverHealth {
             driver_version: "0.0.1".into(),
             os_version: "27.0".into(),
             device_name: "iPhone 17".into(),

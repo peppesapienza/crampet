@@ -1,4 +1,4 @@
-//! `XCUITestUIDriverTests`: `HttpUIDriver` maps the `UIDriver` port onto the driver's wire types,
+//! `XCUITestUIDriverTests`: `HttpUiDriver` maps the `UiDriver` port onto the driver's wire types,
 //! checked against a fake driver with handlers that record what arrives.
 
 mod support;
@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crampet_device::{
     ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, ElementAction,
-    ElementQuery, ElementTarget, Method, UIDriver, UIDriverHealth,
+    ElementQuery, ElementTarget, Method, UiDriver, UiDriverHealth,
 };
 use crampet_driver_api as api;
 use crampet_driver_api::commands::{
@@ -19,7 +19,7 @@ use crampet_driver_api::{
     ButtonPayload, DriverCommand, DriverError, DriverErrorCode, ElementType, EmptyPayload,
     FramePayload, HealthInfo, ScreenFrame, SwipePayload,
 };
-use crampet_driver_client::HttpUIDriver;
+use crampet_driver_client::HttpUiDriver;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Keyword, Platform, Point, Rect, Size};
 use support::{Router, TOKEN, recorder, serve_router, taken};
@@ -37,7 +37,7 @@ fn frame() -> Rect {
 /// Runs `body` against a driver whose routes `configure` sets up.
 async fn with_driver<F, Fut>(configure: impl FnOnce(&mut Router), body: F)
 where
-    F: FnOnce(HttpUIDriver) -> Fut,
+    F: FnOnce(HttpUiDriver) -> Fut,
     Fut: Future<Output = ()>,
 {
     let mut router = Router::new();
@@ -52,7 +52,7 @@ where
     C: DriverCommand,
     C::Payload: Clone + Send + 'static,
     C::Result: Clone + Send + Sync + 'static,
-    F: FnOnce(HttpUIDriver) -> Fut,
+    F: FnOnce(HttpUiDriver) -> Fut,
     Fut: Future<Output = ()>,
 {
     let received = recorder::<C::Payload>();
@@ -332,7 +332,7 @@ async fn health_is_mapped() {
         let health = driver.health().await.unwrap();
         assert_eq!(
             health,
-            UIDriverHealth {
+            UiDriverHealth {
                 driver_version: "0.1.0".into(),
                 os_version: "27.0".into(),
                 device_name: "iPhone 17".into(),

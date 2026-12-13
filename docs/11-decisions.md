@@ -9,7 +9,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 - [Product and stack](decisions/product-and-stack.md): language, audience, licence, UI backend, module structure, errors, Android seams
 - [Agents](decisions/agents.md): LLM access, auth, models, budgets, roles, tool results, refs, the authoring session
 - [Flows](decisions/flows.md): the flow format, selectors, waiting, interruptions, versions, loading a project's flows
-- [Device](decisions/device.md): element identity, input, the UIDriver port, visibility, fingerprints, shared UI vocabulary
+- [Device](decisions/device.md): element identity, input, the UiDriver port, visibility, fingerprints, shared UI vocabulary
 - [Runs and projects](decisions/runs-and-projects.md): test data, secrets, environments, run history, evidence, event logs, project identity, the Engine, builds, where the driver is
 - [Mac app](decisions/app.md): window chrome, appearance, typefaces, the UI package, windows, previews, the device mirror and replay, where the design is decided
 
@@ -46,7 +46,7 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D16 | Selector string matching | [Flows](decisions/flows.md) |
 | D17 | Flow parsing & versioning | [Flows](decisions/flows.md) |
 | D18 | Where the shared UI vocabulary lives | [Device](decisions/device.md) |
-| D19 | The `UIDriver` port | [Device](decisions/device.md) |
+| D19 | The `UiDriver` port | [Device](decisions/device.md) |
 | D20 | Simulator for E2E tests | [Product and stack](decisions/product-and-stack.md) |
 | D21 | SwiftUI's nested twin buttons | [Device](decisions/device.md) |
 | D22 | Flow format details | [Flows](decisions/flows.md) |

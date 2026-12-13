@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use crampet_device::{
-    AppState, DeviceAlert, DeviceId, DeviceSession, Interruption, SessionTiming, UIDriver,
+    AppState, DeviceAlert, DeviceId, DeviceSession, Interruption, SessionTiming, UiDriver,
 };
 use crampet_execution::{
     AppUnderTest, Configuration, EvidenceKind, FlowSource, RunEvent, RunResult, RunResultStatus,
@@ -160,7 +160,7 @@ fn runner(device: &Arc<FakeDevice>, flows: Vec<Flow>, screenshots: Screenshots) 
 }
 
 fn session_with(device: &Arc<FakeDevice>, reuse_window: Option<Duration>) -> DeviceSession {
-    let driver: Arc<dyn UIDriver> = device.clone();
+    let driver: Arc<dyn UiDriver> = device.clone();
     let timing = SessionTiming {
         settle_timeout: Duration::from_millis(100),
         poll_interval: Duration::from_millis(10),

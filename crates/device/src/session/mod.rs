@@ -12,7 +12,7 @@ use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::{
     ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, ElementAction,
-    ElementFingerprint, ElementNode, ElementRef, ElementTarget, Snapshot, UIDriver,
+    ElementFingerprint, ElementNode, ElementRef, ElementTarget, Snapshot, UiDriver,
 };
 use refs::{Memory, SessionRefs};
 
@@ -167,7 +167,7 @@ const CHECKED_ALERT_WAIT: Duration = Duration::from_secs(1);
 ///   future removes it from the queue.
 pub struct DeviceSession {
     app_id: String,
-    driver: Arc<dyn UIDriver>,
+    driver: Arc<dyn UiDriver>,
     timing: SessionTiming,
     /// Held for a call's whole turn.
     turn: tokio::sync::Mutex<Turn>,
@@ -197,13 +197,13 @@ impl fmt::Debug for DeviceSession {
 }
 
 impl DeviceSession {
-    pub fn new(app_id: impl Into<String>, driver: Arc<dyn UIDriver>) -> Self {
+    pub fn new(app_id: impl Into<String>, driver: Arc<dyn UiDriver>) -> Self {
         Self::with_timing(app_id, driver, SessionTiming::default())
     }
 
     pub fn with_timing(
         app_id: impl Into<String>,
-        driver: Arc<dyn UIDriver>,
+        driver: Arc<dyn UiDriver>,
         timing: SessionTiming,
     ) -> Self {
         Self {

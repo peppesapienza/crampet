@@ -8,7 +8,7 @@ use crampet_device::AppState;
 use crampet_engine::progress::{ProgressFlow, Verdict};
 use crampet_engine::session_event::{FlowRecord, LogLevel, StepRecord};
 use crampet_engine::{
-    EventStream, JUnitReport, RunHandle, RunOutcome, RunProgress, SessionEntry, SessionEvent,
+    EventStream, JunitReport, RunHandle, RunOutcome, RunProgress, SessionEntry, SessionEvent,
     SessionFiles, SessionState,
 };
 use crampet_execution::{RunResultStatus, StepStatus, StepWarning};
@@ -234,8 +234,8 @@ impl RunReport {
     }
 
     /// The `JUnit` XML of the run so far (`--junit`), from the same verdicts as the summary.
-    pub fn junit(&self) -> JUnitReport {
-        JUnitReport::new(self.progress.clone(), self.folder.clone())
+    pub fn junit(&self) -> JunitReport {
+        JunitReport::new(self.progress.clone(), self.folder.clone())
     }
 }
 

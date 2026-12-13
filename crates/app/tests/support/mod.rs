@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use crampet_app::EngineServices;
 use crampet_app::bridge::Bridge;
 use crampet_device::{
-    ActionOutcome, DeviceFrame, ElementAction, ElementTarget, Snapshot, UIDriver,
+    ActionOutcome, DeviceFrame, ElementAction, ElementTarget, Snapshot, UiDriver,
 };
 use crampet_device_test_support::ScreenOnlyDriver;
 use crampet_engine::{Engine, SessionEntry, SessionEvent, SessionState};
@@ -119,7 +119,7 @@ pub struct MirroredDevice {
 }
 
 impl MirroredDevice {
-    pub fn driver(self: &Arc<Self>) -> Arc<dyn UIDriver> {
+    pub fn driver(self: &Arc<Self>) -> Arc<dyn UiDriver> {
         crampet_device_test_support::ui_driver(self)
     }
 

@@ -1,4 +1,4 @@
-//! A fake app on a fake 400×800 device, as both its `UIDriver` and its `DeviceLifecycle`.
+//! A fake app on a fake 400×800 device, as both its `UiDriver` and its `DeviceLifecycle`.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -9,8 +9,8 @@ use async_trait::async_trait;
 use crampet_device::{
     ActionOutcome, AlertAction, AppState, CrashReport, DeviceAlert, DeviceButton, DeviceId,
     DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings, DeviceSpec, ElementAction,
-    ElementNode, ElementRef, ElementTarget, LogLine, Method, Snapshot, Traits, UIDriver,
-    UIDriverHealth,
+    ElementNode, ElementRef, ElementTarget, LogLine, Method, Snapshot, Traits, UiDriver,
+    UiDriverHealth,
 };
 use crampet_device_test_support::action_verb;
 use crampet_primitives::error::Code;
@@ -117,7 +117,7 @@ struct State {
     prevents_prompts: bool,
 }
 
-/// A fake app on a fake 400×800 device, as both its `UIDriver` and its `DeviceLifecycle`: named
+/// A fake app on a fake 400×800 device, as both its `UiDriver` and its `DeviceLifecycle`: named
 /// screens of elements stacked 60 points apart, taps that move between screens or show prompts,
 /// fields that keep what's typed, a list that scrolls 300 points a swipe, and a log of every
 /// call that changes something.
@@ -342,9 +342,9 @@ fn alert_action(action: &AlertAction) -> String {
 }
 
 #[async_trait]
-impl UIDriver for FakeDevice {
-    async fn health(&self) -> Result<UIDriverHealth, CrampetError> {
-        Ok(UIDriverHealth {
+impl UiDriver for FakeDevice {
+    async fn health(&self) -> Result<UiDriverHealth, CrampetError> {
+        Ok(UiDriverHealth {
             driver_version: "fake".to_owned(),
             os_version: "27.0".to_owned(),
             device_name: "Fake".to_owned(),

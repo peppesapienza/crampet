@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use crampet_agent_tools::{AgentTool, DeviceTools, LifecycleRelauncher, ToolOutput};
 use crampet_device::DeviceSession;
 use crampet_device_ios::{IosRules, SimctlLifecycle};
-use crampet_driver_client::HttpUIDriver;
+use crampet_driver_client::HttpUiDriver;
 use crampet_processes::ProcessRunner;
 use serde_json::{Value, json};
 use support::{APP_ID, enabled, fixture_build};
@@ -37,7 +37,7 @@ async fn navigation_tools_drive_the_fixture() {
         |client, device| async move {
             let session = Arc::new(DeviceSession::new(
                 APP_ID,
-                Arc::new(HttpUIDriver::new(client, IosRules)),
+                Arc::new(HttpUiDriver::new(client, IosRules)),
             ));
             let relauncher = LifecycleRelauncher::new(
                 Arc::new(SimctlLifecycle::new(ProcessRunner::default())),

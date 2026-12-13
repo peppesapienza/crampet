@@ -11,10 +11,10 @@ use tokio::sync::Notify;
 use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::{Instant, sleep_until};
 
-use crate::{DeviceFrame, UIDriver};
+use crate::{DeviceFrame, UiDriver};
 
 type DeviceFuture =
-    Pin<Box<dyn Future<Output = Result<Option<Arc<dyn UIDriver>>, CrampetError>> + Send>>;
+    Pin<Box<dyn Future<Output = Result<Option<Arc<dyn UiDriver>>, CrampetError>> + Send>>;
 type DeviceSource = Arc<dyn Fn() -> DeviceFuture + Send + Sync>;
 type Tap = Arc<dyn Fn(&DeviceFrame) + Send + Sync>;
 
@@ -62,7 +62,7 @@ impl ScreenFrames {
         device: impl Fn() -> F + Send + Sync + 'static,
     ) -> Result<Self, CrampetError>
     where
-        F: Future<Output = Result<Option<Arc<dyn UIDriver>>, CrampetError>> + Send + 'static,
+        F: Future<Output = Result<Option<Arc<dyn UiDriver>>, CrampetError>> + Send + 'static,
     {
         if !(rate > 0.0 && rate.is_finite() && scale > 0.0 && scale <= 1.0) {
             return Err(CrampetError::new(
@@ -82,7 +82,7 @@ impl ScreenFrames {
         })
     }
 
-    pub fn of(driver: Arc<dyn UIDriver>, rate: f64, scale: f64) -> Result<Self, CrampetError> {
+    pub fn of(driver: Arc<dyn UiDriver>, rate: f64, scale: f64) -> Result<Self, CrampetError> {
         Self::new(rate, scale, move || {
             let driver = driver.clone();
             async move { Ok(Some(driver)) }
@@ -128,7 +128,7 @@ impl ScreenFrames {
     }
 
     /// Runs the pollers until one ends the stream, then stops the others.
-    async fn poll(&self, driver: Arc<dyn UIDriver>, channel: &Arc<Channel>) {
+    async fn poll(&self, driver: Arc<dyn UiDriver>, channel: &Arc<Channel>) {
         let progress = Arc::new(Mutex::new(Progress::default()));
         let mut pollers = JoinSet::new();
         for slot in 0..REQUESTS_IN_FLIGHT {
@@ -149,7 +149,7 @@ impl ScreenFrames {
     async fn run(
         &self,
         slot: u32,
-        driver: Arc<dyn UIDriver>,
+        driver: Arc<dyn UiDriver>,
         progress: Arc<Mutex<Progress>>,
         channel: Arc<Channel>,
     ) {

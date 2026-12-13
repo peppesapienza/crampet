@@ -9,7 +9,7 @@
 //!
 //! - `normalization`: `IosRules`, what iOS's element types mean in a snapshot.
 //!
-//! The `/v1` client, the `UIDriver` over it and the platform-neutral normalisation are
+//! The `/v1` client, the `UiDriver` over it and the platform-neutral normalisation are
 //! `driver-client`'s (#169). iOS needs a Mac (D73), so on other hosts the crate has only
 //! `choosing`, which is about the devices a lifecycle reports and runs nothing.
 

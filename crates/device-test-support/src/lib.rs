@@ -7,14 +7,14 @@ use async_trait::async_trait;
 use crampet_device::{
     ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, DeviceSession,
     ElementAction, ElementNode, ElementRef, ElementTarget, Frames, Method, SessionTiming, Snapshot,
-    UIDriver, UIDriverHealth,
+    UiDriver, UiDriverHealth,
 };
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Point, Rect, Role, Size};
 
-/// A fake `UIDriver` that only shows screens, acts on elements and hides the keyboard; the rest
+/// A fake `UiDriver` that only shows screens, acts on elements and hides the keyboard; the rest
 /// of the port fails with `UNSUPPORTED` unless the fake overrides it. Wrap one in `ScreenOnly`
-/// (or call `ui_driver`) to use it as a `UIDriver`: Rust can't implement a foreign trait for
+/// (or call `ui_driver`) to use it as a `UiDriver`: Rust can't implement a foreign trait for
 /// every implementor of this one.
 #[async_trait]
 pub trait ScreenOnlyDriver: Send + Sync + 'static {
@@ -37,7 +37,7 @@ pub trait ScreenOnlyDriver: Send + Sync + 'static {
         Ok(())
     }
 
-    async fn health(&self) -> Result<UIDriverHealth, CrampetError> {
+    async fn health(&self) -> Result<UiDriverHealth, CrampetError> {
         Err(unsupported::<Self>("health"))
     }
 
@@ -93,18 +93,18 @@ fn unsupported<T: ?Sized>(call: &str) -> CrampetError {
     CrampetError::new(Code::Unsupported, format!("{name} has no {call}"))
 }
 
-/// A `ScreenOnlyDriver` as a `UIDriver`.
+/// A `ScreenOnlyDriver` as a `UiDriver`.
 #[derive(Debug)]
 pub struct ScreenOnly<T>(pub Arc<T>);
 
-/// `driver` as the `UIDriver` a session takes, sharing it with the test.
-pub fn ui_driver<T: ScreenOnlyDriver>(driver: &Arc<T>) -> Arc<dyn UIDriver> {
+/// `driver` as the `UiDriver` a session takes, sharing it with the test.
+pub fn ui_driver<T: ScreenOnlyDriver>(driver: &Arc<T>) -> Arc<dyn UiDriver> {
     Arc::new(ScreenOnly(driver.clone()))
 }
 
 #[async_trait]
-impl<T: ScreenOnlyDriver> UIDriver for ScreenOnly<T> {
-    async fn health(&self) -> Result<UIDriverHealth, CrampetError> {
+impl<T: ScreenOnlyDriver> UiDriver for ScreenOnly<T> {
+    async fn health(&self) -> Result<UiDriverHealth, CrampetError> {
         self.0.health().await
     }
 
@@ -472,7 +472,7 @@ pub fn app(children: Vec<ElementNode>, system: Vec<ElementNode>, generation: u64
 }
 
 /// A session on app `"app"` that polls every 10 ms, so tests settle quickly.
-pub fn session(driver: Arc<dyn UIDriver>, settle_timeout: Duration) -> DeviceSession {
+pub fn session(driver: Arc<dyn UiDriver>, settle_timeout: Duration) -> DeviceSession {
     DeviceSession::with_timing(
         "app",
         driver,

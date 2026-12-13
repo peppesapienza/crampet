@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use crampet_device::{AppState, DeviceLocale, OsVersion};
 use crampet_engine::session_event::{FlowRecord, SkippedFlow, StepRecord};
 use crampet_engine::{
-    JUnitReport, RunProgress, SessionEntry, SessionEvent, SessionFiles, SessionState,
+    JunitReport, RunProgress, SessionEntry, SessionEvent, SessionFiles, SessionState,
 };
 use crampet_execution::{HealMode, RunResultStatus, RunSetup, StepPath, StepStatus, Trigger};
 use crampet_primitives::error::Code;
@@ -105,7 +105,7 @@ fn xml(events: Vec<SessionEvent>, flows: &[&str], skipped: Vec<SkippedFlow>) -> 
         skipped,
     }];
     all.extend(events);
-    JUnitReport::with_hostname(progress(all), folder(), "ci-mac".to_owned()).xml()
+    JunitReport::with_hostname(progress(all), folder(), "ci-mac".to_owned()).xml()
 }
 
 /// A flow's events: step s1 passes; then, unless the flow passed, s2 stops it.
@@ -354,7 +354,7 @@ fn text_and_attributes_are_escaped() {
         xml.contains(">s1: Greets &lt;you&gt; &amp; \"me\"\n"),
         "{xml}"
     );
-    let report = JUnitReport::new(
+    let report = JunitReport::new(
         progress(vec![SessionEvent::RunSelected {
             flows: vec![id("a&b")],
             skipped: vec![],
@@ -372,7 +372,7 @@ fn text_and_attributes_are_escaped() {
 fn writes_the_file_creating_its_folder() {
     let folder = std::env::temp_dir().join(format!("junit-{}", uuid::Uuid::new_v4()));
     let file = folder.join("reports/crampet.xml");
-    let report = JUnitReport::new(progress(flow("a", RunResultStatus::Passed)), self::folder());
+    let report = JunitReport::new(progress(flow("a", RunResultStatus::Passed)), self::folder());
 
     report.write(&file).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), report.xml());

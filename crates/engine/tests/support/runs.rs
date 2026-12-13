@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use crampet_device::{ActionOutcome, AppState, ElementAction, ElementTarget, Snapshot, UIDriver};
+use crampet_device::{ActionOutcome, AppState, ElementAction, ElementTarget, Snapshot, UiDriver};
 use crampet_device_test_support::{Element, ScreenOnlyDriver, ScriptedDriver, ui_driver};
 use crampet_engine::{Engine, RunRequest};
 use crampet_primitives::error::Code;
@@ -100,7 +100,7 @@ steps:
 
 #[derive(Default)]
 pub struct Setup {
-    pub ui: Option<Arc<dyn UIDriver>>,
+    pub ui: Option<Arc<dyn UiDriver>>,
     pub build_failure: Option<CrampetError>,
     pub gated: bool,
     pub staging: Option<&'static str>,

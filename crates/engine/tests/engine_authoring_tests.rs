@@ -473,7 +473,7 @@ impl ScreenOnlyDriver for FramingDriver {
 async fn set_up(
     agents: &ScriptedAgents,
     config: &str,
-    ui: Arc<dyn crampet_device::UIDriver>,
+    ui: Arc<dyn crampet_device::UiDriver>,
 ) -> (Engine, FakePlatform, Project) {
     let platform = FakePlatform::new(ui, None, false, None);
     let engine = engine_with(platform.adapters().with_agents(agents.clone()));

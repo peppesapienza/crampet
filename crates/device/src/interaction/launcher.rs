@@ -4,9 +4,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use crampet_primitives::{CrampetError, SecretRedaction};
 
-use crate::{DeviceId, UIDriver};
+use crate::{DeviceId, UiDriver};
 
-/// Builds a platform's UI driver and starts it on a device: how a session gets its `UIDriver`.
+/// Builds a platform's UI driver and starts it on a device: how a session gets its `UiDriver`.
 /// iOS: `XCUITestDriverLauncher` (`CrampetDriver`).
 #[async_trait]
 pub trait DriverLauncher: Send + Sync {
@@ -28,7 +28,7 @@ pub trait DriverLauncher: Send + Sync {
 /// A driver started on a device.
 #[async_trait]
 pub trait LaunchedDriver: Send + Sync {
-    fn ui(&self) -> Arc<dyn UIDriver>;
+    fn ui(&self) -> Arc<dyn UiDriver>;
 
     /// Whether it exited without being asked to.
     async fn has_exited(&self) -> bool;

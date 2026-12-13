@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use crampet_device::{
-    DeviceFrame, DeviceId, DeviceLifecycle, DeviceSession, ScreenFrames, UIDriver,
+    DeviceFrame, DeviceId, DeviceLifecycle, DeviceSession, ScreenFrames, UiDriver,
 };
 use crampet_device_ios::{IosRules, SimctlLifecycle};
 use crampet_driver_api::commands::{ActCommand, HealthCommand, ScreenFrameCommand};
@@ -24,7 +24,7 @@ use crampet_driver_api::{
     ActAction, ActPayload, ActTarget, DriverEndpoint, ElementQuery, ElementType, EmptyPayload,
     FrameCapture, FramePayload, ScreenFrame,
 };
-use crampet_driver_client::{DriverClient, HttpUIDriver};
+use crampet_driver_client::{DriverClient, HttpUiDriver};
 use crampet_execution::{AppUnderTest, Configuration, Runner, Variables};
 use crampet_flows::FlowRepository;
 use crampet_persistence::FlowFiles;
@@ -102,7 +102,7 @@ async fn frames_stream_while_the_fixture_flows_run() {
             Arc::new(library.clone()),
             Configuration::default(),
         );
-        let driver: Arc<dyn UIDriver> = Arc::new(HttpUIDriver::new(client.clone(), IosRules));
+        let driver: Arc<dyn UiDriver> = Arc::new(HttpUiDriver::new(client.clone(), IosRules));
         let variables = variables();
         let every = Some(Duration::from_millis(140));
         let (passed, stream) = streaming(&client, FramePayload::default(), every, async {
@@ -159,7 +159,7 @@ async fn screen_frames_arrive_in_order_at_the_requested_rate() {
         None,
         "frames-rate",
         |client, _| async move {
-            let driver: Arc<dyn UIDriver> = Arc::new(HttpUIDriver::new(client, IosRules));
+            let driver: Arc<dyn UiDriver> = Arc::new(HttpUiDriver::new(client, IosRules));
             let mut frames = ScreenFrames::of(driver, 10.0, 0.5)?.start();
             let mut received: Vec<DeviceFrame> = Vec::new();
             let mut start = None;

@@ -12,7 +12,7 @@ driver client, the per-platform adapters in `engine`, and the reserved flow keys
   (the `clearStateInPlace` capability), `pm grant`/`revoke`, `am start` with extras, `screencap`, `screenrecord`, and `logcat`.
 - **UI driver, preferred:** `drivers/android/`, a Kotlin instrumentation APK (UiAutomator) implementing the **same
   `/v1` HTTP API**, reached through `adb forward`. The host side is `driver-client`, reused as it is.
-- **UI driver, interim option:** Appium's UiAutomator2 server APK (Apache-2.0) behind an adapter implementing `UIDriver`.
+- **UI driver, interim option:** Appium's UiAutomator2 server APK (Apache-2.0) behind an adapter implementing `UiDriver`.
 - **Spike option:** `uiautomator dump` + `input` over adb. Slow, and it can't type non-ASCII. Only for experiments.
 - **Build:** `GradleStrategy` (`./gradlew :app:assembleDebug`, artifact from the build outputs).
 - **Differences to model as capabilities:** hardware back, in-place clear state, and permission dialogs owned by
