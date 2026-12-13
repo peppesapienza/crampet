@@ -4,8 +4,9 @@
 use crampet_design_system::text_input::{Copy, Cut, Paste, SelectAll};
 use crampet_features::author::Confirm;
 use crampet_features::window::{
-    Back, CancelSession, DefaultAction, NewFlow, Run, SaveFlow, SelectNextFile, SelectPreviousFile,
-    ToggleInspector, ToggleQuickLook, ToggleSidebar,
+    Back, CancelSession, DefaultAction, NewFlow, NextEvent, PausePlayback, PlayFaster, PlaySlower,
+    PreviousEvent, Run, SaveFlow, SelectNextFile, SelectPreviousFile, ToggleInspector,
+    TogglePlayback, ToggleQuickLook, ToggleSidebar,
 };
 use crampet_features::{OpenCommandPalette, OpenSettings};
 use gpui::{Action, KeyBinding, Menu, MenuItem, OsAction, SystemMenuType, actions};
@@ -49,6 +50,7 @@ pub const PALETTE: &str = "CommandPalette";
 
 const PROJECT: &str = "ProjectWindow";
 const EVIDENCE: &str = "EvidenceFiles";
+const REPLAY: &str = "Replay";
 
 /// Every key the app binds; the text input binds its own (`text_input::bind_keys`).
 pub fn bindings() -> Vec<KeyBinding> {
@@ -71,6 +73,12 @@ pub fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("up", SelectPreviousFile, Some(EVIDENCE)),
         KeyBinding::new("down", SelectNextFile, Some(EVIDENCE)),
         KeyBinding::new("space", ToggleQuickLook, Some(EVIDENCE)),
+        KeyBinding::new("left", PreviousEvent, Some(REPLAY)),
+        KeyBinding::new("right", NextEvent, Some(REPLAY)),
+        KeyBinding::new("space", TogglePlayback, Some(REPLAY)),
+        KeyBinding::new("j", PlaySlower, Some(REPLAY)),
+        KeyBinding::new("k", PausePlayback, Some(REPLAY)),
+        KeyBinding::new("l", PlayFaster, Some(REPLAY)),
         // The palette's field has the focus, and its own up and down move the cursor.
         KeyBinding::new("up", SelectPrevious, Some("CommandPalette > TextInput")),
         KeyBinding::new("down", SelectNext, Some("CommandPalette > TextInput")),

@@ -606,6 +606,7 @@ fn recorded_sessions_round_trip_byte_for_byte() {
             "authored-flow",
             "boot-timeout",
             "cancelled-run",
+            "failed-step",
             "fixture-flows",
             "frame-track",
             "orphaned-run"

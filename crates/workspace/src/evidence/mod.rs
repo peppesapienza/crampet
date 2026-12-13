@@ -14,7 +14,8 @@ use std::path::Path;
 
 pub use item::{EvidenceGroup, EvidenceItem, EvidenceItemKind};
 pub use model::{Candidate, Comparison, EvidenceModel, EvidencePhase, Preview, Stop};
-pub use preview::PreviewEvidence;
+pub use preview::{PreviewEvidence, RecordedEvidence};
+pub(crate) use snapshot_preview::nearest;
 pub use snapshot_preview::{Mark, PreviewElement, SnapshotPreview};
 
 /// What the Evidence tab needs from Engine: `Engine::evidence`, `Engine::snapshot` and #308's

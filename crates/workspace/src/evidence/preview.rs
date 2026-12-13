@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use crampet_device::Snapshot;
-use crampet_engine::{EvidenceFile, LastGreenEvidence, SessionEvidence};
+use crampet_engine::{Engine, EvidenceFile, LastGreenEvidence, SessionEvidence};
 use crampet_execution::StepPath;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
@@ -81,5 +81,42 @@ impl EvidenceReading for PreviewEvidence {
             .green
             .clone()
             .filter(|green| green.snapshot.path.starts_with(&format!("{flow}/"))))
+    }
+}
+
+/// Recorded session folders' evidence by session id, read as Engine reads a session's: for
+/// previews and tests over `fixtures/recordings`. They have no history, so no last green run.
+#[derive(Debug, Clone, Default)]
+pub struct RecordedEvidence {
+    folders: HashMap<SessionId, PathBuf>,
+}
+
+impl RecordedEvidence {
+    pub fn new(folders: HashMap<SessionId, PathBuf>) -> Self {
+        Self { folders }
+    }
+}
+
+#[async_trait]
+impl EvidenceReading for RecordedEvidence {
+    async fn evidence(&self, session: &SessionId) -> Result<SessionEvidence, CrampetError> {
+        let folder = self
+            .folders
+            .get(session)
+            .ok_or_else(|| crate::sessions::unknown_session(session))?;
+        Engine::recorded_evidence(folder)
+    }
+
+    async fn snapshot(&self, file: &Path) -> Result<Snapshot, CrampetError> {
+        Engine::snapshot(file)
+    }
+
+    async fn last_green_evidence(
+        &self,
+        _flow: &FlowId,
+        _step: &StepPath,
+        _session: &SessionId,
+    ) -> Result<Option<LastGreenEvidence>, CrampetError> {
+        Ok(None)
     }
 }

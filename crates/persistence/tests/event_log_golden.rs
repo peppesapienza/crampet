@@ -48,6 +48,7 @@ fn every_recorded_session_reads_back_and_writes_the_same_lines() {
             "authored-flow",
             "boot-timeout",
             "cancelled-run",
+            "failed-step",
             "fixture-flows",
             "frame-track",
             "orphaned-run"

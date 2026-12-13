@@ -16,7 +16,7 @@ use crampet_engine::doctor::{Check, Item, Status};
 use crampet_engine::session_event::AuthoringState;
 use crampet_engine::{
     AgentSignIn, AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence,
-    SessionKind, SessionSummary, SummaryFlow,
+    SessionFrame, SessionKind, SessionSummary, SummaryFlow,
 };
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
@@ -28,8 +28,9 @@ use crampet_projects::{
 };
 use crampet_workspace::authoring::{AuthoringModel, AuthoringSessions, PreviewAuthoring};
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming, FrameReplay};
-use crampet_workspace::evidence::{EvidenceReading, PreviewEvidence};
+use crampet_workspace::evidence::{EvidenceReading, PreviewEvidence, RecordedEvidence};
 use crampet_workspace::flows::FlowCatalog;
+use crampet_workspace::replay::{FrameTrackReading, RecordedFrameTracks};
 use crampet_workspace::runs::{RunLauncher, RunModel};
 use crampet_workspace::sessions::{
     Pacing, SessionEntries, SessionEvents, SessionListing, SessionReplay,
@@ -57,7 +58,9 @@ const WINDOW: (f32, f32) = (SIDEBAR_WIDTH + DETAIL.0 + INSPECTOR_WIDTH, DETAIL.1
 const DETAIL: (f32, f32) = (640., 720.);
 
 /// The sessions the gallery lists, newest first, as the index would.
-const SESSIONS: [&str; 4] = [
+const SESSIONS: [&str; 6] = [
+    "failed-step",
+    "frame-track",
     "orphaned-run",
     "fixture-flows",
     "cancelled-run",
@@ -79,6 +82,16 @@ pub fn pages() -> Vec<Page> {
             window_page("session-evidence", cx)
         }),
         ("Session failed", |_, cx| window_page("session-failed", cx)),
+        ("Session replay", |_, cx| window_page("session-replay", cx)),
+        ("Session replay failure", |_, cx| {
+            window_page("session-replay-failure", cx)
+        }),
+        ("Session replay frame track", |_, cx| {
+            window_page("session-replay-track", cx)
+        }),
+        ("Session replay snapshots", |_, cx| {
+            window_page("session-replay-snapshots", cx)
+        }),
         ("Inspector", |_, cx| window_page("inspector", cx)),
         ("Live device", |_, cx| live_device_page(cx)),
         ("Device focus", |_, cx| window_page("device-focus", cx)),
@@ -144,6 +157,7 @@ fn window_page(key: &'static str, cx: &mut App) -> AnyElement {
         "sidebar" => (Columns::Sidebar, (SIDEBAR_WIDTH, WINDOW.1)),
         "inspector" => (Columns::Inspector, (INSPECTOR_WIDTH, WINDOW.1)),
         "project-window" | "new-run" | "device-focus" | "session-failed" => (Columns::All, WINDOW),
+        key if key.starts_with("session-replay") => (Columns::All, REPLAY_WINDOW),
         _ => (Columns::Detail, DETAIL),
     };
     let view = view(key, cx, |cx| {
@@ -180,6 +194,9 @@ fn show(
         "environments" => Route::Environments,
         "agents" | "claude-code" | "claude-code-variables" => Route::Agents,
         "session-failed" => Route::Session(session("boot-timeout")),
+        "session-replay" | "session-replay-failure" => Route::Session(session("failed-step")),
+        "session-replay-track" => Route::Session(session("frame-track")),
+        "session-replay-snapshots" => Route::Session(services.untracked),
         _ => Route::Session(session("fixture-flows")),
     };
     window.model.set_route(route);
@@ -196,12 +213,35 @@ fn show(
             window.flow_tab = usize::from(key == "flow-yaml");
         }
         "session-evidence" => window.model.session_tab = SessionTab::Evidence,
+        key if key.starts_with("session-replay") => window.model.session_tab = SessionTab::Replay,
         "new-run" => window.present_new_run(),
         "device-focus" => window.present_focus(),
         _ => {}
     }
     window.settle(cx);
+    // Each replay page stops on a step: one that passed, the one that failed, the step whose
+    // start picture is older than the step before's end (§3.1), and a snapshot without a track.
+    let stop = match key {
+        "session-replay" => Some(("auth.sign-in-open-settings", "s3")),
+        "session-replay-failure" => Some(("auth.sign-in-edit-profile", "s6")),
+        "session-replay-track" => Some(("auth.sign-in-open-settings", "s5")),
+        "session-replay-snapshots" => Some(("auth.sign-in-edit-profile", "s2")),
+        _ => None,
+    };
+    if let (Some((flow, path)), Some(replay)) = (stop, window.model.replay_mut()) {
+        let index = replay.timeline().events().iter().position(|event| {
+            event
+                .step()
+                .is_some_and(|step| step.flow_id.as_str() == flow && step.path.raw_value() == path)
+        });
+        if let Some(index) = index {
+            replay.select(index);
+        }
+    }
 }
+
+/// The replay pages' window: a project window tall enough for the phone's screen.
+const REPLAY_WINDOW: (f32, f32) = (WINDOW.0, 820.);
 
 /// The Author screen's frame.
 const AUTHOR: (f32, f32) = (820., 900.);
@@ -329,6 +369,12 @@ pub struct Previews {
     results: HashMap<FlowId, RecordedResult>,
     frames: FrameReplay,
     evidence: PreviewEvidence,
+    /// The sessions recorded with their evidence, read from their folders.
+    recorded: RecordedEvidence,
+    recorded_ids: Vec<SessionId>,
+    tracks: RecordedFrameTracks,
+    /// `failed-step` as a session with no frame track, unlisted: the replay's snapshot fallback.
+    untracked: SessionId,
 }
 
 #[derive(Default)]
@@ -361,10 +407,25 @@ impl Previews {
             .iter()
             .map(|name| (*name, SessionId::new()))
             .collect();
-        let folders = ids
+        let mut folders: HashMap<SessionId, PathBuf> = ids
             .iter()
             .map(|(name, id)| (*id, SessionReplay::fixture_folder(name)))
             .collect();
+        let tracks = RecordedFrameTracks::new(folders.clone());
+        let untracked = SessionId::new();
+        folders.insert(untracked, SessionReplay::fixture_folder("failed-step"));
+        let recorded_ids: Vec<SessionId> = ids
+            .iter()
+            .filter(|(name, _)| matches!(*name, "failed-step" | "frame-track"))
+            .map(|(_, id)| *id)
+            .chain([untracked])
+            .collect();
+        let recorded = RecordedEvidence::new(
+            recorded_ids
+                .iter()
+                .map(|id| (*id, folders[id].clone()))
+                .collect(),
+        );
         let replay = SessionReplay::new(folders, Pacing::Immediate);
         let mut summaries = Vec::new();
         let mut results = HashMap::new();
@@ -457,6 +518,10 @@ impl Previews {
             results,
             frames: FrameReplay::fixture("fixture-flows", 30., true),
             evidence,
+            recorded,
+            recorded_ids,
+            tracks,
+            untracked,
         }
     }
 
@@ -608,11 +673,18 @@ impl AuthoringSessions for Previews {
 #[async_trait]
 impl EvidenceReading for Previews {
     async fn evidence(&self, session: &SessionId) -> Result<SessionEvidence, CrampetError> {
-        self.evidence.evidence(session).await
+        if self.recorded_ids.contains(session) {
+            self.recorded.evidence(session).await
+        } else {
+            self.evidence.evidence(session).await
+        }
     }
 
     async fn snapshot(&self, file: &Path) -> Result<Snapshot, CrampetError> {
-        self.evidence.snapshot(file).await
+        match self.evidence.snapshot(file).await {
+            Ok(snapshot) => Ok(snapshot),
+            Err(_) => self.recorded.snapshot(file).await,
+        }
     }
 
     async fn last_green_evidence(
@@ -622,6 +694,16 @@ impl EvidenceReading for Previews {
         session: &SessionId,
     ) -> Result<Option<LastGreenEvidence>, CrampetError> {
         self.evidence.last_green_evidence(flow, step, session).await
+    }
+}
+
+#[async_trait]
+impl FrameTrackReading for Previews {
+    async fn frame_track(&self, session: &SessionId) -> Result<Vec<SessionFrame>, CrampetError> {
+        if *session == self.untracked {
+            return Ok(Vec::new());
+        }
+        self.tracks.frame_track(session).await
     }
 }
 

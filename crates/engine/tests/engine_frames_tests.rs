@@ -12,7 +12,7 @@ use crampet_device::{
     ActionOutcome, DeviceFrame, ElementAction, ElementTarget, ScreenFrames, Snapshot,
 };
 use crampet_device_test_support::{ScreenOnlyDriver, ui_driver};
-use crampet_engine::{RunRequest, SessionEvent};
+use crampet_engine::{Engine, RunRequest, SessionEvent};
 use crampet_persistence::SessionFolder;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, SessionId, Size};
@@ -156,6 +156,12 @@ async fn a_cancelled_run_keeps_its_frames() {
         let frames = folder.frames().unwrap();
         let started = frames.iter().find(|frame| frame.seq == Some(step)).unwrap();
         assert!(folder.artifacts().join(&started.file).is_file());
+        // Replay reads the same track through Engine, its pictures as files.
+        let track = engine.frame_track(&handle.session).await.unwrap();
+        assert_eq!(track.len(), frames.len());
+        let read = track.iter().find(|frame| frame.seq == Some(step)).unwrap();
+        assert_eq!(read.at, started.at);
+        assert!(read.file.is_file());
         // The track is the session's replay, not a flow's evidence.
         let evidence = engine.evidence(&handle.session).await.unwrap();
         assert!(
@@ -194,6 +200,50 @@ async fn a_session_that_ended_without_a_device_has_no_frames() {
     }
 
     assert_eq!(count, 0);
+    assert_eq!(
+        engine.frame_track(&handle.session).await.unwrap(),
+        Vec::new()
+    );
+}
+
+#[tokio::test]
+async fn the_frame_track_of_an_unknown_session_is_refused() {
+    let engine = support::engine(&[]);
+
+    let error = engine.frame_track(&SessionId::new()).await.unwrap_err();
+
+    assert_eq!(error.code, Code::InvalidArguments);
+}
+
+#[test]
+fn a_frame_track_naming_a_file_outside_its_artifacts_drops_it() {
+    let folder = support::folder();
+    let frames = folder.join("artifacts").join("run~frames");
+    std::fs::create_dir_all(&frames).unwrap();
+    let lines: Vec<String> = [
+        "run~frames/1.jpg",
+        "../../outside.jpg",
+        "run~frames/../../outside.jpg",
+        "/etc/outside.jpg",
+        "C:/outside.jpg",
+        "run~frames\\..\\..\\outside.jpg",
+    ]
+    .iter()
+    .map(|file| {
+        format!(
+            "{{\"at\":\"2026-12-13T03:55:08.527Z\",\"file\":{file:?},\"width\":1,\"height\":2}}"
+        )
+    })
+    .collect();
+    std::fs::write(frames.join("index.ndjson"), lines.join("\n")).unwrap();
+
+    let track = Engine::recorded_frame_track(&folder).unwrap();
+
+    let files: Vec<_> = track.iter().map(|frame| frame.file.clone()).collect();
+    assert_eq!(
+        files,
+        [folder.join("artifacts").join("run~frames").join("1.jpg")]
+    );
 }
 
 #[tokio::test]

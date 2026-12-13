@@ -36,13 +36,16 @@ pub trait ReportHost: Sized + 'static {
     /// Stops the session; only called when the report was given `can_cancel`.
     fn cancel_session(&mut self, _cx: &mut Context<Self>) {}
 
-    /// Shows the run or its evidence; only called when the report was given evidence.
+    /// Shows the run, its evidence or its replay; only called when the report was given
+    /// evidence.
     fn select_tab(&mut self, _tab: SessionTab, _cx: &mut Context<Self>) {}
 }
 
-/// The page's evidence tab: its count, which tab shows, and the tab's content.
+/// The page's evidence and replay tabs: the evidence's count, whether the replay is offered
+/// (once the session has ended), which tab shows, and its content.
 pub struct ReportEvidence {
     pub count: usize,
+    pub replay: bool,
     pub tab: SessionTab,
     pub content: Option<AnyElement>,
 }
@@ -51,6 +54,7 @@ impl std::fmt::Debug for ReportEvidence {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ReportEvidence")
             .field("count", &self.count)
+            .field("replay", &self.replay)
             .field("tab", &self.tab)
             .finish_non_exhaustive()
     }
@@ -111,33 +115,34 @@ impl RunReport<'_> {
         if marks.iter().any(|(_, mark)| *mark != PhaseMark::Done) {
             page = page.child(phase_stepper(marks, theme));
         }
-        let mut evidence_content = None;
-        let mut shows_evidence = false;
+        let mut tab_content = None;
+        let mut shows_tab = false;
         let has_evidence = this.evidence.is_some();
         if let Some(evidence) = this.evidence.take() {
-            shows_evidence = evidence.tab == SessionTab::Evidence;
-            evidence_content = evidence.content;
+            let mut tabs = vec![SessionTab::Run, SessionTab::Evidence];
+            let mut titles = vec!["Run".to_owned(), format!("Evidence {}", evidence.count)];
+            if evidence.replay {
+                tabs.push(SessionTab::Replay);
+                titles.push("Replay".to_owned());
+            }
+            // A live session's page keeps the run while the replay waits for its end.
+            let selected = tabs.iter().position(|t| *t == evidence.tab).unwrap_or(0);
+            shows_tab = selected > 0;
+            tab_content = evidence.content;
             let view = cx.entity().downgrade();
             page = page.child(
                 bar(theme).px(Space::SM).child(
-                    TabPicker::new(
-                        "session-tab",
-                        ["Run".to_owned(), format!("Evidence {}", evidence.count)],
-                    )
-                    .selected(usize::from(shows_evidence))
-                    .on_select(move |index, _, cx| {
-                        let tab = if index == 0 {
-                            SessionTab::Run
-                        } else {
-                            SessionTab::Evidence
-                        };
-                        let _ = view.update(cx, |view, cx| view.select_tab(tab, cx));
-                    }),
+                    TabPicker::new("session-tab", titles)
+                        .selected(selected)
+                        .on_select(move |index, _, cx| {
+                            let tab = tabs.get(index).copied().unwrap_or_default();
+                            let _ = view.update(cx, |view, cx| view.select_tab(tab, cx));
+                        }),
                 ),
             );
         }
-        if shows_evidence {
-            page.children(evidence_content)
+        if shows_tab {
+            page.children(tab_content)
         } else {
             page.children(run_content(this.run, this.chosen, has_evidence, theme, cx))
         }

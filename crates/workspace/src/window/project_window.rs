@@ -10,6 +10,7 @@ use crate::authoring::{AuthoringModel, AuthoringSessions};
 use crate::device::DeviceStreaming;
 use crate::evidence::{EvidenceModel, EvidenceReading};
 use crate::flows::{FlowCatalog, FlowsModel};
+use crate::replay::{FrameTrackReading, ReplayModel};
 use crate::runs::{RunLauncher, RunSetupModel};
 use crate::sessions::{SessionEvents, SessionListModel, SessionListing};
 use crate::settings::{AgentAccess, AgentConfiguring, AgentSignInModel};
@@ -26,6 +27,7 @@ pub trait ProjectServices:
     + RunLauncher
     + AuthoringSessions
     + EvidenceReading
+    + FrameTrackReading
     + AgentAccess
     + AgentConfiguring
 {
@@ -40,6 +42,7 @@ impl<T> ProjectServices for T where
         + RunLauncher
         + AuthoringSessions
         + EvidenceReading
+        + FrameTrackReading
         + AgentAccess
         + AgentConfiguring
 {
@@ -53,12 +56,14 @@ pub enum WindowPhase {
     Failed(CrampetError),
 }
 
-/// A session's page shows its run, or the files it wrote as evidence.
+/// A session's page shows its run, the files it wrote as evidence, or, once it has ended, its
+/// replay (#136).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SessionTab {
     #[default]
     Run,
     Evidence,
+    Replay,
 }
 
 /// An agent program's page on the Agents screen: one per program (Codex joins with #198).
@@ -79,6 +84,8 @@ pub struct ProjectWindowModel {
     pub session_tab: SessionTab,
     /// The evidence of the session on screen: the page lists it, the inspector previews it.
     evidence: Option<EvidenceModel>,
+    /// The replay of the session on screen, read the first time its tab shows.
+    replay: Option<ReplayModel>,
     pub is_inspector_presented: bool,
     /// The window opens the checkout in a task keyed by this, so a retry is dropped with the
     /// window like the first attempt.
@@ -97,6 +104,7 @@ pub struct ProjectWindowModel {
     /// Serves the live mirror of the sessions the sidebar lists.
     pub devices: Arc<dyn DeviceStreaming>,
     evidence_reader: Arc<dyn EvidenceReading>,
+    frame_reader: Arc<dyn FrameTrackReading>,
     /// The Agents screen's sign-in, which is this machine's rather than the project's
     /// (ADR-0017).
     pub agents: AgentSignInModel,
@@ -125,6 +133,7 @@ impl ProjectWindowModel {
             route: Route::Overview,
             session_tab: SessionTab::Run,
             evidence: None,
+            replay: None,
             is_inspector_presented: true,
             open_attempt: 0,
             flows: None,
@@ -138,6 +147,7 @@ impl ProjectWindowModel {
             session_events: services.clone(),
             devices: services.clone(),
             evidence_reader: services.clone(),
+            frame_reader: services.clone(),
             agents: AgentSignInModel::new(services.clone()),
             agent_page: None,
             agent_role_failure: None,
@@ -158,17 +168,34 @@ impl ProjectWindowModel {
         self.route
     }
 
-    /// Shows `route`; a new session's page starts with its own evidence, and other places have
-    /// none.
+    /// Shows `route`; a new session's page starts with its own evidence and replay, and other
+    /// places have none.
     pub fn set_route(&mut self, route: Route) {
         self.route = route;
         let Route::Session(id) = route else {
             self.evidence = None;
+            self.replay = None;
             return;
         };
         if self.evidence.as_ref().map(|e| e.session) != Some(id) {
             self.evidence = Some(EvidenceModel::new(id, Arc::clone(&self.evidence_reader)));
         }
+        if self.replay.as_ref().map(|r| r.session) != Some(id) {
+            self.replay = Some(ReplayModel::new(
+                id,
+                Arc::clone(&self.session_events),
+                Arc::clone(&self.frame_reader),
+                Arc::clone(&self.evidence_reader),
+            ));
+        }
+    }
+
+    pub fn replay(&self) -> Option<&ReplayModel> {
+        self.replay.as_ref()
+    }
+
+    pub fn replay_mut(&mut self) -> Option<&mut ReplayModel> {
+        self.replay.as_mut()
     }
 
     pub fn evidence(&self) -> Option<&EvidenceModel> {

@@ -67,14 +67,18 @@ impl ProjectWindow {
             ),
             Route::Agents => self.agents_screen(window, cx),
             Route::Session(_) => {
-                let evidence_content = self.evidence_tab(cx);
+                let content = self
+                    .evidence_tab(cx)
+                    .or_else(|| self.replay_tab(window, cx));
+                let replay = self.can_replay();
                 let Some(session) = &self.session else {
                     return div().into_any_element();
                 };
                 let evidence = self.model.evidence().map(|evidence| ReportEvidence {
                     count: evidence.count(),
+                    replay,
                     tab: self.model.session_tab,
-                    content: evidence_content,
+                    content,
                 });
                 let back = back_link(
                     "crumb-runs",

@@ -34,8 +34,17 @@ pub struct DeviceFrame {
 impl DeviceFrame {
     /// `pixel_size` gives the aspect ratio. GPUI decodes the JPEG once per distinct frame.
     pub fn new(jpeg: impl Into<Vec<u8>>, pixel_size: Size<f32>, width: Pixels) -> Self {
+        Self::of(
+            Arc::new(Image::from_bytes(ImageFormat::Jpeg, jpeg.into())),
+            pixel_size,
+            width,
+        )
+    }
+
+    /// An image made once and kept, so drawing it again neither copies nor hashes its bytes.
+    pub fn of(image: Arc<Image>, pixel_size: Size<f32>, width: Pixels) -> Self {
         Self {
-            image: Arc::new(Image::from_bytes(ImageFormat::Jpeg, jpeg.into())),
+            image,
             pixel_size,
             width,
         }

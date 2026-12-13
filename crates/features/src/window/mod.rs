@@ -11,10 +11,13 @@ mod evidence;
 pub(crate) mod inputs;
 mod inspector;
 mod mirror;
+mod replay;
 mod sidebar;
 pub(crate) mod toolbar;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use gpui::prelude::*;
@@ -67,6 +70,18 @@ actions!(
         SelectNextFile,
         /// Space in the evidence list, as in Finder.
         ToggleQuickLook,
+        /// ← in a replay: the event before.
+        PreviousEvent,
+        /// → in a replay: the event after.
+        NextEvent,
+        /// Space in a replay.
+        TogglePlayback,
+        /// J in a replay.
+        PlaySlower,
+        /// K in a replay.
+        PausePlayback,
+        /// L in a replay.
+        PlayFaster,
     ]
 );
 
@@ -119,6 +134,17 @@ pub struct ProjectWindow {
     pub(crate) focus: FocusHandle,
     /// The evidence list's, where the arrows and Space act on files.
     pub(crate) evidence_focus: FocusHandle,
+    /// The replay's, where the arrows, Space and J/K/L act on the playhead.
+    pub(crate) replay_focus: FocusHandle,
+    pub(crate) replay_task: Task<()>,
+    /// The session `replay_task` reads: another one's starts afresh.
+    pub(crate) replay_key: Option<SessionId>,
+    /// The replay's pictures as images, each made once from its JPEG.
+    pub(crate) replay_images: HashMap<PathBuf, Arc<gpui::Image>>,
+    /// Focus the replay when it next draws: its keys work from the moment it shows.
+    pub(crate) replay_focus_pending: bool,
+    /// Moves the playhead while the replay plays.
+    pub(crate) replay_clock: Option<Task<()>>,
     pub(crate) is_sidebar_hidden: bool,
     /// Runs each step to its end before the frame draws: the gallery's previews, which show a
     /// model as it is once loaded.
@@ -179,6 +205,12 @@ impl ProjectWindow {
             columns: Columns::All,
             focus: cx.focus_handle(),
             evidence_focus: cx.focus_handle(),
+            replay_focus: cx.focus_handle(),
+            replay_task: Task::ready(()),
+            replay_key: None,
+            replay_images: HashMap::new(),
+            replay_focus_pending: false,
+            replay_clock: None,
             is_sidebar_hidden: false,
             preloading: false,
             opened: None,
@@ -287,6 +319,7 @@ impl ProjectWindow {
         self.sync_flows(cx);
         self.sync_session(cx);
         self.sync_evidence(cx);
+        self.sync_replay(cx);
         self.sync_mirrors(cx);
         self.sync_ticker(cx);
     }
@@ -465,6 +498,11 @@ impl ProjectWindow {
             .iter()
             .find(|s| s.id == id)
             .is_some_and(|s| s.state.is_terminal())
+            // Its own log says so too, for one past the sidebar's list.
+            || self
+                .session
+                .as_ref()
+                .is_some_and(|s| s.id == id && s.run.state.phase().is_terminal())
     }
 
     /// Clocks count by the second while a session runs, and ages by the minute.
@@ -712,6 +750,7 @@ impl ReportHost for ProjectWindow {
 
     fn select_tab(&mut self, tab: SessionTab, cx: &mut Context<Self>) {
         self.model.session_tab = tab;
+        self.replay_focus_pending = tab == SessionTab::Replay;
         cx.notify();
     }
 }

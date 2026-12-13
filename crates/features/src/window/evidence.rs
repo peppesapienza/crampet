@@ -22,6 +22,7 @@ use super::ProjectWindow;
 use crate::sessions::report::failure_message;
 
 pub use image::image_size;
+pub(super) use wireframe::{screen_size, wireframe};
 
 impl ProjectWindow {
     /// The Evidence tab's content, while it shows.

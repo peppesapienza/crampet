@@ -25,6 +25,9 @@ impl ProjectWindow {
             {
                 sections.push(section);
             }
+            if let Some(section) = self.replay_inspector(cx) {
+                sections.push(section);
+            }
             let is_over = self.is_session_over(id);
             sections.push(self.device_section(is_over, cx));
             sections.push(self.session_section(&id.to_string(), cx));
