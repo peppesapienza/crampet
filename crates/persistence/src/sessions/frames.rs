@@ -69,11 +69,12 @@ impl FrameTrack {
             .is_some_and(|rest| rest.starts_with('/'))
     }
 
-    fn failed(path: &str, error: &std::io::Error) -> CrampetError {
+    fn failed(path: &str, error: std::io::Error) -> CrampetError {
         CrampetError::new(
             Code::StorageFailed,
             format!("Couldn't write the frame track's {path}: {error}"),
         )
+        .with_source(error)
     }
 
     /// Writes `jpeg` as the next picture and returns its path in `artifacts/`. Not synced: a
@@ -84,7 +85,7 @@ impl FrameTrack {
         let path = format!("{FOLDER}/{number}.jpg");
         fs::create_dir_all(self.artifacts.join(FOLDER))
             .and_then(|()| fs::write(self.artifacts.join(&path), jpeg))
-            .map_err(|error| Self::failed(&path, &error))?;
+            .map_err(|error| Self::failed(&path, error))?;
         self.pictures = number;
         Ok(path)
     }
@@ -104,15 +105,15 @@ impl FrameTrack {
             Some(index) => index,
             None => self
                 .index
-                .insert(File::create(&path).map_err(|error| Self::failed(INDEX, &error))?),
+                .insert(File::create(&path).map_err(|error| Self::failed(INDEX, error))?),
         };
         let mut bytes = serde_json::to_vec(&line)
-            .map_err(|error| Self::failed(INDEX, &std::io::Error::other(error)))?;
+            .map_err(|error| Self::failed(INDEX, std::io::Error::other(error)))?;
         bytes.push(b'\n');
         // One call a line, so a crash leaves at most a torn last one, which reading skips.
         index
             .write_all(&bytes)
-            .map_err(|error| Self::failed(INDEX, &error))
+            .map_err(|error| Self::failed(INDEX, error))
     }
 }
 

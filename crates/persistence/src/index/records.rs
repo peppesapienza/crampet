@@ -170,9 +170,5 @@ pub(crate) fn stored_error(
             Box::new(error),
         ))
     })?;
-    Ok(Some(CrampetError {
-        code,
-        message,
-        hint,
-    }))
+    Ok(Some(CrampetError::with_optional_hint(code, message, hint)))
 }

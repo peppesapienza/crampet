@@ -107,7 +107,7 @@ impl ProjectFolder {
     pub fn create(&self, config: &ProjectConfig) -> Result<(), CrampetError> {
         self.check_can_create()?;
         let flows = self.flows().directory;
-        fs::create_dir_all(&flows).map_err(|error| write_failed(&flows, &error))?;
+        fs::create_dir_all(&flows).map_err(|error| write_failed(&flows, error))?;
         let file = self.config_file();
         let written = OpenOptions::new()
             .write(true)
@@ -117,7 +117,7 @@ impl ProjectFolder {
         match written {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(self.already_a_project()),
-            Err(error) => Err(write_failed(&file, &error)),
+            Err(error) => Err(write_failed(&file, error)),
         }
     }
 
@@ -126,7 +126,7 @@ impl ProjectFolder {
     pub fn save(&self, config: &ProjectConfig) -> Result<(), CrampetError> {
         let file = self.config_file();
         write_atomically(&file, config.yaml().as_bytes())
-            .map_err(|error| write_failed(&file, &error))
+            .map_err(|error| write_failed(&file, error))
     }
 
     /// Whether `create` could make this folder a project, checked before slower work.
@@ -153,11 +153,12 @@ impl ProjectFolder {
     }
 }
 
-fn write_failed(path: &Path, error: &std::io::Error) -> CrampetError {
+fn write_failed(path: &Path, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::Internal,
         format!("Couldn't write {}: {error}", path.display()),
     )
+    .with_source(error)
 }
 
 /// `path` made absolute, with `.` and `..` removed and the links in the part that exists

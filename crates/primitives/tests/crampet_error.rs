@@ -93,3 +93,22 @@ fn a_null_hint_decodes_as_none() {
         serde_json::from_str(r#"{"code":"TIMEOUT","message":"m","hint":null}"#).unwrap();
     assert_eq!(error, CrampetError::new(Code::Timeout, "m"));
 }
+
+#[test]
+fn wrapping_keeps_the_wrapped_error_as_the_source() {
+    let io = std::io::Error::other("disk full");
+    let error = CrampetError::wrapping(io, Code::StorageFailed);
+    let source = std::error::Error::source(&error).expect("the io error");
+    assert_eq!(source.to_string(), "disk full");
+}
+
+#[test]
+fn the_source_is_not_encoded_and_not_compared() {
+    let plain = CrampetError::new(Code::Internal, "Couldn't write.");
+    let caused = plain.clone().with_source(std::io::Error::other("denied"));
+    assert_eq!(caused, plain);
+    assert_eq!(
+        serde_json::to_string(&caused).unwrap(),
+        serde_json::to_string(&plain).unwrap()
+    );
+}

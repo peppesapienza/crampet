@@ -151,3 +151,11 @@ fn a_secret_never_prints_its_value() {
     );
     assert_eq!(token.expose(), "sk-live-1234");
 }
+
+#[test]
+fn a_redacted_error_drops_its_source() {
+    let error = CrampetError::new(Code::Internal, "Couldn't log in.")
+        .with_source(std::io::Error::other("hunter2 refused"));
+    let redaction = SecretRedaction::new([("PASSWORD", "hunter2")]);
+    assert!(std::error::Error::source(&error.redacting(&redaction)).is_none());
+}

@@ -112,7 +112,7 @@ impl DriverBuild {
         }
 
         let parent = entry.parent().unwrap_or(&self.cache_root).to_path_buf();
-        std::fs::create_dir_all(&parent).map_err(|error| internal(&parent, &error))?;
+        std::fs::create_dir_all(&parent).map_err(|error| internal(&parent, error))?;
         let entry_name = entry
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -156,8 +156,8 @@ impl DriverBuild {
 
         let products = staging.0.join("Products");
         std::fs::rename(derived_data.join("Build/Products"), &products)
-            .map_err(|error| internal(&products, &error))?;
-        remove_item(&derived_data).map_err(|error| internal(&derived_data, &error))?;
+            .map_err(|error| internal(&products, error))?;
+        remove_item(&derived_data).map_err(|error| internal(&derived_data, error))?;
         if xctestrun_in(&staging.0).is_none() {
             return Err(CrampetError::new(
                 Code::BuildFailed,
@@ -167,7 +167,7 @@ impl DriverBuild {
         if let Err(error) = rename_new(&staging.0, &entry) {
             // Another build of the same key won the race; use it.
             if xctestrun_in(&entry).is_none() {
-                return Err(internal(&entry, &error));
+                return Err(internal(&entry, error));
             }
         }
         let Some(xctestrun) = xctestrun_in(&entry) else {
@@ -259,8 +259,8 @@ fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::rename(from, to)
 }
 
-fn internal(path: &Path, error: &std::io::Error) -> CrampetError {
-    CrampetError::new(Code::Internal, format!("{}: {error}", path.display()))
+fn internal(path: &Path, error: std::io::Error) -> CrampetError {
+    CrampetError::new(Code::Internal, format!("{}: {error}", path.display())).with_source(error)
 }
 
 /// The staging folder, removed however the build ends.

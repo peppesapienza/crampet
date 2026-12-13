@@ -186,15 +186,18 @@ prompts, and the CLI's surface (`contracts/baseline/`).
   repeats a doc in `docs/`: link it instead. Keep doc comments to one to three lines; reach for a bulleted block only
   for a spec the types can't carry. When you touch a comment, tighten it. No file headers naming an author or date.
 - Long strings (messages, hints, help text) are one literal with `\` line continuations, never literals joined.
-- Concurrency: types are `Send + Sync`; a stateful service owns its state behind a `tokio::sync::Mutex` or runs as a
-  task with a channel. No global mutable state. A `tokio::spawn` needs a comment saying why structured concurrency
+- Concurrency: types are `Send + Sync`; a stateful service owns its state behind a `std::sync::Mutex`, a
+  `tokio::sync::Mutex` only when a guard is held across an `.await` (tokio's advice), or runs as a task with a
+  channel. No global mutable state. A `tokio::spawn` needs a comment saying why structured concurrency
   (`JoinSet`, scoped tasks) doesn't fit. Stop child processes with `stop_escalating` (`processes`), which takes the
   whole tree, not by hand.
 - Dependencies: take parameters as `impl Trait`; store injected ones as `Arc<dyn Trait>`, defaulting to the real one
   where the crate has it. Make a type generic only when its callers use the concrete type.
-- Types: behaviour lives on the type it's about (inherent methods, `From`, `Display`; extension traits private to the
-  adapter), not in free helpers. A type that only makes sense with another goes in its submodule, in
-  `<owner>/<topic>.rs`.
+- Types: behaviour with a receiver lives on the type it's about (inherent methods, `From`, `Display`; extension traits
+  private to the adapter). Without one, it's a free function in the topic's module, which is its namespace. A type
+  that only makes sense with another goes in its submodule, in `<owner>/<topic>.rs`.
+- Modules: a module with submodules is `<name>/mod.rs` (`clippy::self_named_module_files` holds it), and its unit
+  tests are `#[cfg(test)] mod tests;` in `<name>/tests.rs`. Integration tests go in the crate's `tests/`.
 - Values from outside Crampet whose set can grow (a CLI's statuses, the driver's element types) are newtypes over
   `String` with associated consts and `#[serde(transparent)]`, so a new value still decodes. Enums are for sets
   Crampet owns (`Role`, the error codes).
@@ -203,7 +206,9 @@ prompts, and the CLI's surface (`contracts/baseline/`).
 - A type that holds a secret (an API key, a bearer token) keeps it in `Secret<T>` or writes its own `Debug` that
   redacts it, and has no `Display`. Secrets never enter model context either (boundary 7).
 - Errors: `CrampetError { code, message, hint? }` (primitives) with a closed `code` enum. Adapters turn errors from
-  below (I/O, a child process, a decoder) into `CrampetError`s with their context's code. Cancellation is a dropped
+  below (I/O, a child process, a decoder) into `CrampetError`s with their context's code, keeping the original as
+  the `source()` (`with_source`, `wrapping`) so logs keep the cause; the source is never encoded, and `redacting`
+  drops it. Cancellation is a dropped
   future or a `CancellationToken`, never wrapped into a `CrampetError`.
 - Paths: `Path`/`PathBuf` and `directories` for per-OS locations, never POSIX string paths; don't assume signals or
   `~/Library`. Files Crampet writes use LF.
