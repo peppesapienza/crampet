@@ -10,7 +10,7 @@ mod video;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use async_trait::async_trait;
 use crampet_device::{
@@ -24,6 +24,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use crate::choosing::available_hint;
+use crate::elapsed_ms;
 use crate::toolchain::xcrun;
 
 pub(crate) use timestamp::parse_simctl_timestamp;
@@ -148,10 +149,22 @@ impl DeviceLifecycle for SimctlLifecycle {
 
     /// Creates the simulator a model spec needs when none matches (#199).
     async fn boot(&self, spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError> {
+        let started = Instant::now();
         let devices = self.list().await?;
         let device = match (spec.select(&devices), &spec.model) {
-            (Some(found), _) => found.clone(),
-            (None, Some(model)) => self.create(model, spec.os_version.as_ref()).await?,
+            (Some(found), _) => {
+                tracing::debug!(
+                    udid = %found.id,
+                    name = %found.name,
+                    candidates = devices.len(),
+                    "simulator picked: matches the spec"
+                );
+                found.clone()
+            }
+            (None, Some(model)) => {
+                tracing::debug!(model, "simulator picked: none matches, creating one");
+                self.create(model, spec.os_version.as_ref()).await?
+            }
             (None, None) => {
                 return Err(CrampetError::new(
                     Code::DeviceNotFound,
@@ -160,13 +173,21 @@ impl DeviceLifecycle for SimctlLifecycle {
                 .with_hint(available_hint(&devices)));
             }
         };
-        if device.state != DeviceState::Booted {
+        let was_booted = device.state == DeviceState::Booted;
+        if !was_booted {
             let output = self.simctl_unchecked(&["boot", device.id.as_str()]).await?;
             tolerating(&output, "current state: Booted")?;
         }
         // Cheap when already booted; otherwise waits for SpringBoard and the data migrator.
         self.bootstatus(&device.id).await?;
         self.pin(&spec.locale, &device.id).await?;
+        tracing::info!(
+            udid = %device.id,
+            name = %device.name,
+            elapsed_ms = elapsed_ms(started),
+            "simulator {}",
+            if was_booted { "already booted" } else { "booted" }
+        );
         Ok(DeviceInfo {
             state: DeviceState::Booted,
             ..device
@@ -189,9 +210,11 @@ impl DeviceLifecycle for SimctlLifecycle {
             timeout: Some(Duration::from_secs(180)),
             ..Call::default()
         };
+        let started = Instant::now();
         self.simctl_with(&["install", id.as_str(), &path], call)
-            .await
-            .map(drop)
+            .await?;
+        tracing::info!(udid = %id, elapsed_ms = elapsed_ms(started), "app installed");
+        Ok(())
     }
 
     async fn uninstall(&self, app_id: &str, id: &DeviceId) -> Result<(), CrampetError> {
@@ -218,7 +241,15 @@ impl DeviceLifecycle for SimctlLifecycle {
                 .collect(),
             ..Call::default()
         };
-        self.simctl_with(&all, call).await.map(drop)
+        let started = Instant::now();
+        self.simctl_with(&all, call).await?;
+        tracing::info!(
+            udid = %id,
+            bundle_id = app_id,
+            elapsed_ms = elapsed_ms(started),
+            "app launched"
+        );
+        Ok(())
     }
 
     /// Succeeds if the app isn't running.

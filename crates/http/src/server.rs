@@ -4,6 +4,7 @@ use std::future::Future;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use axum::Router;
 use axum::body::Body;
@@ -91,6 +92,7 @@ impl HttpServer {
         tokio::spawn(async move {
             let _ = serving.await;
         });
+        tracing::debug!(%address, port, "http server listening");
         if let Some(previous) = self.lock().replace(Listening { port, shutdown }) {
             let _ = previous.shutdown.send(());
         }
@@ -128,6 +130,7 @@ fn listen_failed(address: SocketAddr, error: std::io::Error) -> CrampetError {
 }
 
 async fn answer(handler: Handler, request: Request) -> Response {
+    let started = Instant::now();
     let (parts, body) = request.into_parts();
     // Over the limit, or a body the client stopped sending: either way there's no request.
     let Ok(body) = axum::body::to_bytes(body, HttpServer::MAX_REQUEST_SIZE).await else {
@@ -145,7 +148,15 @@ async fn answer(handler: Handler, request: Request) -> Response {
         )
     });
     let request = HttpRequest::new(parts.method.as_str(), parts.uri.path(), headers, body);
-    handler(request).await.into()
+    let response = handler(request).await;
+    tracing::debug!(
+        method = %parts.method,
+        path = parts.uri.path(),
+        status = response.status,
+        elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "http request answered"
+    );
+    response.into()
 }
 
 impl From<HttpResponse> for Response {

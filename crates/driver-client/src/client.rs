@@ -1,6 +1,6 @@
 use std::error::Error as _;
 use std::fmt;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crampet_driver_api::{
     DriverCommand, DriverEndpoint, DriverError, DriverErrorCode, DriverRawBody, DriverRawCommand,
@@ -77,8 +77,12 @@ impl DriverClient {
         timeout: Option<Duration>,
     ) -> Result<C::Result, CrampetError> {
         let _ = command;
-        let answer = self.exchange::<C>(&payload, timeout).await?;
-        answer.unwrap::<C, C::Result>()
+        let started = Instant::now();
+        let answer = self.exchange::<C>(&payload, timeout).await;
+        let status = answer.as_ref().ok().map(|answer| answer.status);
+        let result = answer.and_then(|answer| answer.unwrap::<C, C::Result>());
+        log_request::<C>(started, status, result.as_ref().err());
+        result
     }
 
     /// Sends a command that answers raw bytes, e.g. `ScreenFrameCommand`.
@@ -89,7 +93,18 @@ impl DriverClient {
         timeout: Option<Duration>,
     ) -> Result<C::Result, CrampetError> {
         let _ = command;
-        let answer = self.exchange::<C>(&payload, timeout).await?;
+        // A raw command is a screen frame, polled many times a second: only a failure is logged.
+        let answer = self
+            .exchange::<C>(&payload, timeout)
+            .await
+            .inspect_err(|error| {
+                tracing::debug!(
+                    method = method_name::<C>(),
+                    path = C::PATH,
+                    error_code = %error.code,
+                    "driver request failed"
+                );
+            })?;
         let content_type = answer.header(CONTENT_TYPE.as_str()).unwrap_or_default();
         if answer.status != 200 || !content_type.starts_with(C::Result::CONTENT_TYPE) {
             // A failure answers the envelope, with no data.
@@ -193,13 +208,32 @@ impl Answer {
     }
 }
 
-/// `METHOD /path`, as messages name a command.
-fn what<C: DriverEndpoint>() -> String {
-    let method = match C::METHOD {
+/// One line per request: never the body (typed text, element trees), headers or token.
+fn log_request<C: DriverEndpoint>(
+    started: Instant,
+    status: Option<u16>,
+    error: Option<&CrampetError>,
+) {
+    tracing::debug!(
+        method = %method_name::<C>(),
+        path = C::PATH,
+        status,
+        error_code = error.map(|error| error.code.to_string()),
+        elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "driver request"
+    );
+}
+
+fn method_name<C: DriverEndpoint>() -> &'static str {
+    match C::METHOD {
         HttpMethod::Get => "GET",
         HttpMethod::Post => "POST",
-    };
-    format!("{method} {}", C::PATH)
+    }
+}
+
+/// `METHOD /path`, as messages name a command.
+fn what<C: DriverEndpoint>() -> String {
+    format!("{} {}", method_name::<C>(), C::PATH)
 }
 
 #[track_caller]
