@@ -187,6 +187,24 @@ fn a_turn_holds_what_the_agent_said_its_steps_and_its_question() {
 }
 
 #[test]
+fn a_single_call_role_s_start_opens_no_turn_of_its_own() {
+    let state = state(vec![agent("planner"), agent("synthesizer")]);
+
+    assert_eq!(state.feed(), []);
+    assert_eq!(state.agents.len(), 2);
+}
+
+#[test]
+fn any_other_role_s_start_opens_its_turn() {
+    let feed = state(vec![agent("healer")]).feed();
+
+    assert_eq!(
+        turn(&feed[0]).map(|turn| turn.role.as_str()),
+        Some("healer")
+    );
+}
+
+#[test]
 fn steps_in_a_row_share_a_block_until_the_agent_speaks() {
     let state = state(vec![
         agent("operator"),

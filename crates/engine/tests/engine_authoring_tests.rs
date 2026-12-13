@@ -4,7 +4,7 @@
 
 mod support;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fs;
 use std::future::Future;
 use std::pin::Pin;
@@ -22,6 +22,7 @@ use crampet_device::{
     ActionOutcome, AppState, DeviceFrame, ElementAction, ElementTarget, Snapshot,
 };
 use crampet_device_test_support::{Element, ScreenOnlyDriver, ScriptedDriver, ui_driver};
+use crampet_engine::evals::{EvalIntent, IntentReport};
 use crampet_engine::session_event::{AuthoringState, FlowText, LogLevel, PlanRecord};
 use crampet_engine::{
     AuthoringReply, AuthoringRequest, Engine, EventStream, SessionEntry, SessionEvent,
@@ -129,6 +130,26 @@ fn scripted(text: Option<&str>, structured_output: Option<&str>) -> ClaudeCodeRe
     }
 }
 
+fn started(tools: Vec<String>, mcp_servers: BTreeMap<String, McpServerStatus>) -> ClaudeCodeEvent {
+    ClaudeCodeEvent::Started(Session {
+        id: "abc".to_owned(),
+        model: Some("claude-sonnet-5-5".into()),
+        version: Some("2.1.289".to_owned()),
+        tools,
+        mcp_servers,
+        capabilities: Vec::new(),
+        plugins: Vec::new(),
+        api_key_source: Some("none".to_owned()),
+    })
+}
+
+/// A structured role's events, as `claude` reports them around its one answer.
+async fn single_call(result: ClaudeCodeResult, on_event: &EventHandler) -> ClaudeCodeResult {
+    on_event(started(Vec::new(), [].into())).await;
+    on_event(ClaudeCodeEvent::Finished(result.clone())).await;
+    result
+}
+
 #[async_trait]
 impl AgentBackend for ScriptedAgents {
     async fn run(&self, turn: Turn) -> Result<ClaudeCodeResult, CrampetError> {
@@ -151,30 +172,23 @@ impl AgentBackend for ScriptedAgents {
         match role.as_str() {
             "planner" => {
                 let plan = lock(&self.script).plans.pop_front();
-                Ok(scripted(None, Some(plan.as_deref().unwrap_or("{}"))))
+                let result = scripted(None, Some(plan.as_deref().unwrap_or("{}")));
+                Ok(single_call(result, &on_event).await)
             }
             "synthesizer" => {
                 let review = lock(&self.script).reviews.pop_front();
-                Ok(scripted(
-                    None,
-                    Some(review.as_deref().unwrap_or(r#"{"nope":1}"#)),
-                ))
+                let result = scripted(None, Some(review.as_deref().unwrap_or(r#"{"nope":1}"#)));
+                Ok(single_call(result, &on_event).await)
             }
             _ => {
                 let next = lock(&self.script).turns.pop_front();
                 let (Some(server), Some(next)) = (turn.mcp_server.clone(), next) else {
                     return Ok(scripted(Some("I have nothing to do."), None));
                 };
-                on_event(ClaudeCodeEvent::Started(Session {
-                    id: "abc".to_owned(),
-                    model: Some("claude-sonnet-5-5".into()),
-                    version: Some("2.1.289".to_owned()),
-                    tools: vec!["mcp__crampet__observe".to_owned()],
-                    mcp_servers: [(server.name.clone(), McpServerStatus::CONNECTED)].into(),
-                    capabilities: Vec::new(),
-                    plugins: Vec::new(),
-                    api_key_source: Some("none".to_owned()),
-                }))
+                on_event(started(
+                    vec!["mcp__crampet__observe".to_owned()],
+                    [(server.name.clone(), McpServerStatus::CONNECTED)].into(),
+                ))
                 .await;
                 on_event(ClaudeCodeEvent::Assistant(vec![Content::Text(
                     "Looking at the screen.".to_owned(),
@@ -804,10 +818,14 @@ async fn a_session_goes_from_the_intent_to_a_saved_flow() {
         let mut expected = vec![
             "authoringStarted",
             "state planning",
+            "agentStarted",
+            "agentSpent",
             "planProposed",
             "state awaitingPlanReview",
             "planRevisionRequested",
             "state planning",
+            "agentStarted",
+            "agentSpent",
             "planProposed",
             "state awaitingPlanReview",
             "planEdited",
@@ -833,6 +851,8 @@ async fn a_session_goes_from_the_intent_to_a_saved_flow() {
             "state awaitingReview",
             "recordingApproved",
             "state synthesizing",
+            "agentStarted",
+            "agentSpent",
             "log",
             "draftSynthesized",
             "state verifying",
@@ -847,6 +867,32 @@ async fn a_session_goes_from_the_intent_to_a_saved_flow() {
         }
         expected.extend(["state awaitingSave", "flowSaved", "state done"]);
         assert_eq!(kinds, expected);
+
+        // Every role's model and spend, as the eval report reads them from the log.
+        let entries: Vec<SessionEntry> = [&proposed, &revised, &asked, &recorded, &verified, &done]
+            .iter()
+            .flat_map(|read| read.entries.iter().cloned())
+            .collect();
+        let report = IntentReport::from_entries(
+            &EvalIntent {
+                id: "continue".to_owned(),
+                intent: "Tap Continue".to_owned(),
+                launch_arguments: Vec::new(),
+            },
+            &entries,
+        );
+        let roles = ["operator", "planner", "synthesizer"];
+        assert_eq!(report.models.keys().collect::<Vec<_>>(), roles);
+        // Two calls each but the Synthesiser pass's one, 2 turns and $0.01 a call.
+        let spent: Vec<(&str, i64)> = report
+            .roles
+            .iter()
+            .map(|(role, spend)| (role.as_str(), spend.turns))
+            .collect();
+        assert_eq!(spent, [("operator", 4), ("planner", 4), ("synthesizer", 2)]);
+        assert_eq!(report.turns, 10);
+        assert!((report.cost_usd - 0.05).abs() < 1e-9);
+        assert!((report.roles["synthesizer"].cost_usd - 0.01).abs() < 1e-9);
 
         // The trace, in the session's folder: the refused tap, the one that went through, the
         // step.

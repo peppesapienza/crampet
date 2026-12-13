@@ -8,14 +8,14 @@ use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use serde::Deserialize;
 
-use crate::backend::AgentBackend;
+use crate::backend::{AgentBackend, EventHandler, no_events};
 use crate::claude_code::ClaudeModel;
 use crate::roles::{AgentRole, StructuredTurn, numbered, section};
 
 /// The Synthesiser pass on an agent backend: one structured turn, no tools, answering with a
 /// patch on the draft (docs/06-agents.md §1). `ReviewPatch` refuses a patch that drops or loosens
 /// an assertion, whatever the prompt said (boundary 6).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SynthesisReviewerAgent {
     backend: Arc<dyn AgentBackend>,
     pub model: ClaudeModel,
@@ -25,6 +25,20 @@ pub struct SynthesisReviewerAgent {
     /// Claude Code's spending cap for the call; a single-call role has no budget of its own
     /// (D38), so none by default.
     pub max_budget_usd: Option<f64>,
+    /// Every event of the call: `system/init` names the resolved model (D12), the result what it
+    /// spent, which the port doesn't return.
+    pub on_event: EventHandler,
+}
+
+impl std::fmt::Debug for SynthesisReviewerAgent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SynthesisReviewerAgent")
+            .field("backend", &self.backend)
+            .field("model", &self.model)
+            .field("scratch_directory", &self.scratch_directory)
+            .field("max_budget_usd", &self.max_budget_usd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SynthesisReviewerAgent {
@@ -34,6 +48,7 @@ impl SynthesisReviewerAgent {
             model: AgentRole::Synthesizer.default_model(),
             scratch_directory: scratch_directory.into(),
             max_budget_usd: None,
+            on_event: no_events(),
         }
     }
 
@@ -72,6 +87,7 @@ impl SynthesisReviewer for SynthesisReviewerAgent {
             max_budget_usd: self.max_budget_usd,
             scratch_directory: &self.scratch_directory,
             malformed,
+            on_event: Arc::clone(&self.on_event),
         }
         .answer(self.backend.as_ref())
         .await?;

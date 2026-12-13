@@ -260,12 +260,12 @@ pub struct IntentReport {
     pub drafts: i64,
     /// Questions the Operator asked the (scripted) human.
     pub questions: usize,
-    /// The `agentSpent` events' turns and cost, summed: the Operator's only until the single-call
-    /// roles log theirs (#339).
+    /// Every role's `agentSpent` turns and cost, summed; `roles` splits them.
     pub turns: i64,
     #[serde(rename = "costUSD")]
     pub cost_usd: f64,
     pub wall_clock_ms: u64,
+    pub roles: BTreeMap<String, RoleSpend>,
     /// Each role's resolved model id (D12).
     pub models: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -286,6 +286,7 @@ impl IntentReport {
             turns: 0,
             cost_usd: 0.0,
             wall_clock_ms: 0,
+            roles: BTreeMap::new(),
             models: BTreeMap::new(),
             error: None,
         };
@@ -301,10 +302,17 @@ impl IntentReport {
                     report.models.insert(role.clone(), model.clone());
                 }
                 SessionEvent::AgentSpent {
-                    turns, cost_usd, ..
+                    role,
+                    turns,
+                    cost_usd,
                 } => {
                     report.turns += turns;
                     report.cost_usd += cost_usd;
+                    report
+                        .roles
+                        .entry(role.clone())
+                        .or_default()
+                        .add(*turns, *cost_usd);
                 }
                 SessionEvent::QuestionAsked { .. } => report.questions += 1,
                 SessionEvent::DraftSynthesized { attempt, .. } => {
@@ -328,10 +336,28 @@ impl IntentReport {
     }
 }
 
+/// What one role spent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoleSpend {
+    pub turns: i64,
+    #[serde(rename = "costUSD")]
+    pub cost_usd: f64,
+}
+
+impl RoleSpend {
+    fn add(&mut self, turns: i64, cost_usd: f64) {
+        self.turns += turns;
+        self.cost_usd += cost_usd;
+    }
+}
+
 /// An eval run's report: a row per intent and the totals.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvalReport {
+    /// 2 counts every role; a report without it is version 1, the Operator's turns and cost only.
+    pub schema_version: u32,
     pub started_at: String,
     pub intents: Vec<IntentReport>,
     pub totals: EvalTotals,
@@ -348,10 +374,18 @@ pub struct EvalTotals {
     #[serde(rename = "costUSD")]
     pub cost_usd: f64,
     pub wall_clock_ms: u64,
+    pub roles: BTreeMap<String, RoleSpend>,
 }
 
 impl EvalReport {
     pub fn new(started: SystemTime, intents: Vec<IntentReport>) -> Self {
+        let mut roles: BTreeMap<String, RoleSpend> = BTreeMap::new();
+        for (role, spend) in intents.iter().flat_map(|row| &row.roles) {
+            roles
+                .entry(role.clone())
+                .or_default()
+                .add(spend.turns, spend.cost_usd);
+        }
         let totals = EvalTotals {
             intents: intents.len(),
             authored: intents
@@ -362,8 +396,10 @@ impl EvalReport {
             turns: intents.iter().map(|row| row.turns).sum(),
             cost_usd: intents.iter().map(|row| row.cost_usd).sum(),
             wall_clock_ms: intents.iter().map(|row| row.wall_clock_ms).sum(),
+            roles,
         };
         Self {
+            schema_version: 2,
             started_at: iso8601::format(started),
             intents,
             totals,
@@ -422,6 +458,17 @@ impl EvalReport {
             totals.cost_usd,
             minutes(totals.wall_clock_ms),
         );
+        if !totals.roles.is_empty() {
+            let roles: Vec<String> = totals
+                .roles
+                .iter()
+                .map(|(role, spend)| {
+                    let turns = if spend.turns == 1 { "turn" } else { "turns" };
+                    format!("{role} {} {turns} ${:.2}", spend.turns, spend.cost_usd)
+                })
+                .collect();
+            let _ = writeln!(table, "\nBy role: {}.", roles.join(", "));
+        }
         table
     }
 }

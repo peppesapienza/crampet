@@ -13,7 +13,8 @@ use crampet_engine::{AuthoringReply, SessionEntry, SessionEvent};
 use crampet_execution::RunResultStatus;
 use crampet_flows::FlowDiff;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, FlowId};
+use crampet_primitives::{CrampetError, FlowId, Keyword};
+use crampet_projects::config::AgentRole;
 
 use crate::output::Shown;
 use crate::report::{EntrySource, printed};
@@ -58,7 +59,7 @@ impl AuthoringReport {
                 self.awaits_reply = self.state == Some(AuthoringState::AwaitingPlanReview);
                 plan_lines(plan)
             }
-            SessionEvent::AgentStarted { role, model } => {
+            SessionEvent::AgentStarted { role, model } if role == AgentRole::Operator.as_str() => {
                 vec![format!("The {role} runs on {model}.")]
             }
             SessionEvent::AgentSaid { text, .. } => text
@@ -141,6 +142,7 @@ impl AuthoringReport {
             | SessionEvent::RecordingApproved {}
             | SessionEvent::PlanApproved { .. }
             | SessionEvent::ArtifactCreated { .. }
+            | SessionEvent::AgentStarted { .. }
             | SessionEvent::StateChanged { .. }
             | SessionEvent::RunSelected { .. }
             | SessionEvent::RunStarted { .. }

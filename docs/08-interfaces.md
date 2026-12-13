@@ -215,8 +215,9 @@ numbered past the project's ids; the session never replaces a flow. In the four 
 (`AuthoringState::awaits_reply`), the session does nothing until `reply`, which returns once the reply is logged (`save`
 once the flow is written) and throws `INVALID_ARGS`, changing nothing, for a reply the state doesn't take, an edited
 plan that breaks `Plan`'s invariants or a confirmation with nothing to confirm. The log has the plan whole at each
-proposal and edit (D52), the Operator's model as `system/init` resolved it (`agentStarted`, D12), its words
-(`agentSaid`) and spend, the trace as it's recorded (`traceAction`, `traceStepMarked`, `traceFinished`; the whole trace,
+proposal and edit (D52), for the Planner, the Operator and the Synthesiser pass the model as `system/init` resolved it
+(`agentStarted`, D12) and what each `claude` invocation spent (`agentSpent`), the Operator's words (`agentSaid`), the
+trace as it's recorded (`traceAction`, `traceStepMarked`, `traceFinished`; the whole trace,
 screens included, is the session folder's `trace.json`), after the actions logged together a picture of the screen
 the last one left (`artifactCreated` of `walk~screens/<NNN>.jpg`, a folder no flow's evidence can take; none once a later
 call has moved the device on, or while a secret is on screen), the question with the dangerous labels its own turn was refused

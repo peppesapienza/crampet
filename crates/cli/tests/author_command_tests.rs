@@ -17,7 +17,7 @@ use crampet_engine::{AuthoringReply, AuthoringRequest, SessionEntry, SessionEven
 use crampet_execution::{RunResultStatus, StepPath};
 use crampet_flows::StepId;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, FlowId};
+use crampet_primitives::{CrampetError, FlowId, Keyword};
 use crampet_projects::config::AgentRole;
 
 fn parse(args: &[&str]) -> Result<AuthorCommand, UsageError> {
@@ -365,6 +365,23 @@ fn record(status: RunResultStatus, duration_ms: i64) -> FlowRecord {
         error: None,
         app_state: None,
     }
+}
+
+#[test]
+fn only_the_operator_s_model_prints() {
+    let started = |role: AgentRole| SessionEvent::AgentStarted {
+        role: role.as_str().to_owned(),
+        model: "claude-sonnet-5-5".to_owned(),
+    };
+
+    assert_eq!(
+        printed(vec![
+            started(AgentRole::Planner),
+            started(AgentRole::Operator),
+            started(AgentRole::Synthesizer),
+        ]),
+        ["The operator runs on claude-sonnet-5-5."]
+    );
 }
 
 #[test]

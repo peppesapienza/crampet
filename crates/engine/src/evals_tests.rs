@@ -107,6 +107,8 @@ fn a_session_s_events_sum_into_its_row() {
     assert_eq!(report.questions, 1);
     assert_eq!(report.wall_clock_ms, 90_000);
     assert_eq!(report.models.len(), 2);
+    assert_eq!(report.roles["planner"].turns, 1);
+    assert_eq!(report.roles["operator"].turns, 9);
     assert!(report.verified());
 }
 
@@ -166,6 +168,8 @@ fn totals_add_up_the_rows() {
     assert_eq!(report.totals.turns, 15);
     assert!((report.totals.cost_usd - 0.57).abs() < 1e-9);
     assert_eq!(report.totals.wall_clock_ms, 150_000);
+    assert_eq!(report.totals.roles["operator"].turns, 14);
+    assert_eq!(report.totals.roles["planner"].turns, 1);
     assert_eq!(report.started_at, "1970-01-01T00:00:00Z");
 }
 
@@ -184,7 +188,7 @@ fn the_table_has_a_row_per_intent_and_the_totals() {
     let table = EvalReport::new(SystemTime::UNIX_EPOCH, vec![authored(), failed]).table();
     let lines: Vec<&str> = table.lines().collect();
 
-    assert_eq!(lines.len(), 5);
+    assert_eq!(lines.len(), 7);
     assert_eq!(
         lines[2],
         "| sign-in | yes | yes | 2 | 1 | 10 | $0.07 | 1.5 min | claude-sonnet-5-5 |"
@@ -197,6 +201,10 @@ fn the_table_has_a_row_per_intent_and_the_totals() {
         lines[4],
         "| **Total** | 1/2 | 1/2 | | | 10 | $0.07 | 1.5 min | |"
     );
+    assert_eq!(
+        lines[6],
+        "By role: operator 9 turns $0.06, planner 1 turn $0.01."
+    );
 }
 
 #[test]
@@ -204,6 +212,7 @@ fn the_json_names_its_fields_in_camel_case() {
     let json = EvalReport::new(SystemTime::UNIX_EPOCH, vec![authored()]).json();
     let value: serde_json::Value = serde_json::from_str(&json).unwrap();
 
+    assert_eq!(value["schemaVersion"], 2);
     assert_eq!(value["totals"]["verified"], 1);
     assert_eq!(value["intents"][0]["rerun"], "passed");
     assert_eq!(value["intents"][0]["wallClockMs"], 90_000);
