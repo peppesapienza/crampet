@@ -78,10 +78,10 @@ impl HttpServer {
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, self.requested_port));
         let listener = TcpListener::bind(address)
             .await
-            .map_err(|error| listen_failed(address, &error))?;
+            .map_err(|error| listen_failed(address, error))?;
         let port = listener
             .local_addr()
-            .map_err(|error| listen_failed(address, &error))?
+            .map_err(|error| listen_failed(address, error))?
             .port();
         let (shutdown, stopped) = oneshot::channel::<()>();
         let serving = axum::serve(listener, self.router.clone()).with_graceful_shutdown(async {
@@ -118,11 +118,12 @@ impl Drop for HttpServer {
     }
 }
 
-fn listen_failed(address: SocketAddr, error: &std::io::Error) -> CrampetError {
+fn listen_failed(address: SocketAddr, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::Internal,
         format!("Can't listen on {address}: {error}"),
     )
+    .with_source(error)
 }
 
 async fn answer(handler: Handler, request: Request) -> Response {

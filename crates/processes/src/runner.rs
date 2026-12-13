@@ -116,8 +116,8 @@ impl ProcessRunning for ProcessRunner {
         // stdout and stderr share one pipe, so the log keeps their order (`.combinedWithOutput`).
         let (reader, stdout, stderr) = match &log {
             Some(_) => {
-                let (reader, writer) = std::io::pipe().map_err(|e| internal(&e))?;
-                let stderr = writer.try_clone().map_err(|e| internal(&e))?;
+                let (reader, writer) = std::io::pipe().map_err(internal)?;
+                let stderr = writer.try_clone().map_err(internal)?;
                 (Some(reader), Stdio::from(writer), Stdio::from(stderr))
             }
             None => (None, Stdio::null(), Stdio::null()),
@@ -297,8 +297,8 @@ fn create(path: &Path) -> Result<File, CrampetError> {
     })
 }
 
-fn internal(error: &std::io::Error) -> CrampetError {
-    CrampetError::new(Code::Internal, error.to_string())
+fn internal(error: std::io::Error) -> CrampetError {
+    CrampetError::new(Code::Internal, error.to_string()).with_source(error)
 }
 
 /// Reads all of `reader`, failing once it's over `limit` bytes.

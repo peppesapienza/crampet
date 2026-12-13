@@ -487,7 +487,7 @@ async fn read_stops(
 
 async fn contents(file: &Path) -> Result<Vec<u8>, CrampetError> {
     let file = file.to_path_buf();
-    blocking(move || std::fs::read(&file).map_err(|e| unreadable(&file, &e))).await
+    blocking(move || std::fs::read(&file).map_err(|e| unreadable(&file, e))).await
 }
 
 /// Runs file reading off the async workers, as Swift's `@concurrent`.
@@ -499,15 +499,16 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| CrampetError::new(Code::StorageFailed, e.to_string()))?
 }
 
-fn unreadable(file: &Path, error: &std::io::Error) -> CrampetError {
+fn unreadable(file: &Path, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::StorageFailed,
         format!("Couldn't read {}: {error}", file.display()),
     )
+    .with_source(error)
 }
 
 fn tail(file: &Path, lines: usize) -> Result<Vec<String>, CrampetError> {
-    let fail = |e: std::io::Error| unreadable(file, &e);
+    let fail = |e: std::io::Error| unreadable(file, e);
     let mut handle = std::fs::File::open(file).map_err(fail)?;
     let size = handle.seek(SeekFrom::End(0)).map_err(fail)?;
     // A driver log line is well under 512 bytes.

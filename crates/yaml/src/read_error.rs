@@ -136,11 +136,11 @@ impl ReadError {
             ),
             None => self.0.message.clone(),
         };
-        CrampetError {
-            code: format.error_code,
-            message: format!("{location}: {prefix}{message}"),
-            hint: self.0.hint.clone(),
-        }
+        CrampetError::with_optional_hint(
+            format.error_code,
+            format!("{location}: {prefix}{message}"),
+            self.0.hint.clone(),
+        )
     }
 
     /// The name of the item the error is in (`s3` for `step s3`), if any.

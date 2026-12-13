@@ -2,6 +2,8 @@
 
 use std::error::Error;
 use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -10,12 +12,31 @@ use crate::keyword::keywords;
 /// Every error Crampet reports: a code from a closed set, a message, and a hint when there is
 /// something to do about it. Encodes as `{"code":"…","message":"…","hint":"…"}`, without `hint`
 /// when there is none.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+///
+/// The error it was made from, if any, is its `source()`: kept for logs, never encoded, and left
+/// out of equality.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CrampetError {
     pub code: Code,
     pub message: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
+    #[serde(skip)]
+    source: Option<Arc<dyn Error + Send + Sync>>,
+}
+
+impl PartialEq for CrampetError {
+    fn eq(&self, other: &Self) -> bool {
+        (self.code, &self.message, &self.hint) == (other.code, &other.message, &other.hint)
+    }
+}
+
+impl Eq for CrampetError {}
+
+impl Hash for CrampetError {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        (self.code, &self.message, &self.hint).hash(state);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -143,6 +164,19 @@ impl CrampetError {
             code,
             message: message.into(),
             hint: None,
+            source: None,
+        }
+    }
+
+    /// One with a hint only when there is one, as it's decoded from a store.
+    pub fn with_optional_hint(
+        code: Code,
+        message: impl Into<String>,
+        hint: Option<String>,
+    ) -> Self {
+        Self {
+            hint,
+            ..Self::new(code, message)
         }
     }
 
@@ -152,12 +186,19 @@ impl CrampetError {
         self
     }
 
+    /// Keeps `source` as the cause, for logs: the message should already say what went wrong.
+    #[must_use]
+    pub fn with_source(mut self, source: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
+        self.source = Some(Arc::from(source.into()));
+        self
+    }
+
     /// `error` itself when it's a `CrampetError`, else one with `code` and its description.
     /// Cancellation is a dropped future, never an error to wrap (13 §5).
     pub fn wrapping(error: impl Into<Box<dyn Error + Send + Sync>>, code: Code) -> Self {
         match error.into().downcast::<CrampetError>() {
             Ok(error) => *error,
-            Err(other) => Self::new(code, other.to_string()),
+            Err(other) => Self::new(code, other.to_string()).with_source(other),
         }
     }
 
@@ -185,4 +226,10 @@ impl fmt::Display for CrampetError {
     }
 }
 
-impl Error for CrampetError {}
+impl Error for CrampetError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.source
+            .as_deref()
+            .map(|source| source as &(dyn Error + 'static))
+    }
+}

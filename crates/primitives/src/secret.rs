@@ -164,13 +164,13 @@ impl RedactingSecrets for str {
 
 impl CrampetError {
     /// With secrets' values shown as `${secrets.NAME}` in its message and hint, which can quote
-    /// what was typed or shown.
+    /// what was typed or shown. The cause is dropped: its text could quote them too.
     #[must_use]
     pub fn redacting(&self, redaction: &SecretRedaction) -> CrampetError {
-        CrampetError {
-            code: self.code,
-            message: redaction.redacting(&self.message),
-            hint: self.hint.as_deref().map(|hint| redaction.redacting(hint)),
-        }
+        CrampetError::with_optional_hint(
+            self.code,
+            redaction.redacting(&self.message),
+            self.hint.as_deref().map(|hint| redaction.redacting(hint)),
+        )
     }
 }

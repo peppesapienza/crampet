@@ -151,7 +151,7 @@ impl<E: LoggedEvent> EventLog<E> {
             let _ = file
                 .set_len(*end)
                 .and_then(|()| file.seek(SeekFrom::Start(*end)));
-            return Err(storage_failed("append to", &self.path, &error));
+            return Err(storage_failed("append to", &self.path, error));
         }
         *seq += 1;
         *end += line.len() as u64;
@@ -190,7 +190,7 @@ impl<E> fmt::Debug for EventLog<E> {
     }
 }
 
-fn storage_failed(action: &str, path: &Path, error: &std::io::Error) -> CrampetError {
+fn storage_failed(action: &str, path: &Path, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::StorageFailed,
         format!(
@@ -198,6 +198,7 @@ fn storage_failed(action: &str, path: &Path, error: &std::io::Error) -> CrampetE
             path.display()
         ),
     )
+    .with_source(error)
 }
 
 fn storing<T>(
@@ -205,7 +206,7 @@ fn storing<T>(
     path: &Path,
     operation: impl FnOnce() -> std::io::Result<T>,
 ) -> Result<T, CrampetError> {
-    operation().map_err(|error| storage_failed(action, path, &error))
+    operation().map_err(|error| storage_failed(action, path, error))
 }
 
 /// A line of the log: an entry, numbered.
