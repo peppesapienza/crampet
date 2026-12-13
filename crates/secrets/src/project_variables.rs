@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use crampet_primitives::CrampetError;
+use tracing::debug;
 
 use crate::env_names::EnvNames;
 use crate::{EnvironmentFile, Source};
@@ -52,6 +53,16 @@ impl ProjectVariables {
     pub fn values(&self) -> Result<BTreeMap<String, String>, CrampetError> {
         let mut values = self.file.variables()?;
         values.extend(self.environment.clone());
+        for name in &self.file.declaration.vars {
+            let source = if self.environment.contains_key(name) {
+                Some(Source::Environment)
+            } else if values.contains_key(name) {
+                Some(Source::File)
+            } else {
+                None
+            };
+            debug!(variable = %name, source = source.map(Source::as_str), "variable resolved");
+        }
         Ok(values)
     }
 

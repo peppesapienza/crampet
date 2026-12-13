@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Secret};
 use crampet_projects::SecretProvider;
+use tracing::debug;
 
 use crate::{EnvSecretProvider, EnvironmentFile};
 
@@ -19,6 +20,14 @@ pub enum Source {
 
 impl Source {
     pub const ALL: [Source; 2] = [Source::Environment, Source::File];
+
+    /// What a log says: the env var, or the environment's file.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Environment => "env var",
+            Self::File => "env file",
+        }
+    }
 }
 
 /// A run's secrets as Engine resolves them (D39, D40): `SECRET_<NAME>` from the process
@@ -85,6 +94,7 @@ impl ProjectSecrets {
         for name in self.sources()?.into_keys() {
             for source in Source::ALL {
                 if let Some(found) = self.value(&name, source)? {
+                    debug!(secret = %name, source = source.as_str(), "secret resolved");
                     values.insert(name, Secret::new(found));
                     break;
                 }
@@ -119,9 +129,11 @@ impl SecretProvider for ProjectSecrets {
     async fn secret(&self, name: &str) -> Result<String, CrampetError> {
         for source in Source::ALL {
             if let Some(value) = self.value(name, source)? {
+                debug!(secret = %name, source = source.as_str(), "secret resolved");
                 return Ok(value);
             }
         }
+        debug!(secret = %name, code = %Code::SecretNotFound, "secret not found");
         let variable = EnvSecretProvider::variable(name);
         let hint = match &self.file {
             Some(file) => format!(

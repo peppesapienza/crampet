@@ -9,6 +9,7 @@ use crampet_primitives::{CrampetError, SecretRedaction};
 use rmcp::model::{CallToolResult, ContentBlock, Tool};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
+use tracing::debug;
 
 type Call = Arc<
     dyn Fn(Map<String, Value>) -> Pin<Box<dyn Future<Output = ToolOutput> + Send>> + Send + Sync,
@@ -74,12 +75,16 @@ impl AgentTool {
                     Ok(arguments) => arguments,
                     // Swift prints its `DecodingError` here; serde's words differ (#300).
                     Err(error) => {
+                        debug!(tool = %tool, code = %Code::InvalidArguments, "tool arguments refused");
                         return ToolOutput::error(format!("Invalid arguments for {tool}: {error}"));
                     }
                 };
                 match run(arguments).await {
                     Ok(output) => output,
-                    Err(error) => ToolOutput::error(error.to_string()),
+                    Err(error) => {
+                        debug!(tool = %tool, code = %error.code, "tool failed");
+                        ToolOutput::error(error.to_string())
+                    }
                 }
             })
         });

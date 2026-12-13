@@ -1238,6 +1238,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-util",
+ "tracing",
  "unicode-normalization",
  "uuid",
 ]
@@ -1256,6 +1257,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -1546,6 +1548,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -1591,6 +1594,7 @@ dependencies = [
  "crampet-primitives",
  "crampet-projects",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

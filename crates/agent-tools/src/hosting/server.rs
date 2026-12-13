@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -19,6 +20,7 @@ use rmcp::transport::streamable_http_server::session::never::NeverSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{RoleServer, ServerHandler};
 use tokio_util::sync::CancellationToken;
+use tracing::debug;
 
 use super::budget::ToolBudget;
 use super::scope::SecretScope;
@@ -127,6 +129,7 @@ impl AgentToolServer {
         }
         let port = self.listening().await?;
         let id = uuid::Uuid::new_v4().to_string();
+        debug!(session = %id, port, tools = tools.len(), "tool session opened");
         let token = random_token()?;
 
         let handler = SessionTools {
@@ -167,6 +170,7 @@ impl AgentToolServer {
     pub fn close_session(&self, endpoint: &ToolEndpoint) {
         if let Some(session) = self.sessions.lock().remove(&endpoint.session_id) {
             session.shutdown.cancel();
+            debug!(session = %endpoint.session_id, "tool session closed");
         }
     }
 
@@ -192,6 +196,7 @@ impl AgentToolServer {
         let server = HttpServer::serving(0, router);
         server.start().await?;
         let port = server.port();
+        debug!(address = %format!("127.0.0.1:{port}"), "tool endpoint listening");
         *http = Some(server);
         Ok(port)
     }
@@ -264,14 +269,23 @@ impl SessionTools {
             .get(request.name.as_ref())
             .map(|&index| &self.tools[index])
         else {
+            debug!(tool = %request.name, outcome = "error", code = %Code::InvalidArguments, "tool call");
             return ToolOutput::error(format!("Unknown tool `{}`", request.name));
         };
         if !tool.ends_turn
             && let Some(refusal) = self.budget.as_ref().and_then(|budget| budget.refusal())
         {
+            debug!(tool = %tool.name, outcome = "error", code = %refusal.code, "tool call");
             return ToolOutput::error(refusal.to_string());
         }
+        let started = Instant::now();
         let output = tool.call(request.arguments.unwrap_or_default()).await;
+        debug!(
+            tool = %tool.name,
+            outcome = if output.is_error { "error" } else { "ok" },
+            elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "tool call"
+        );
         // Read after the call: `fill_secret` adds to the scope while it runs.
         output.redacting(&self.scope.redaction())
     }

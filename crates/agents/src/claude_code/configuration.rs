@@ -274,6 +274,18 @@ impl Authentication {
         }
     }
 
+    /// What kind of credential this is, for logs: never the credential.
+    pub(crate) fn kind(&self) -> &'static str {
+        match self {
+            Self::ApiKey(_) => "api key",
+            Self::CloudProvider(variables) if variables.contains_key("CLAUDE_CODE_USE_VERTEX") => {
+                "vertex"
+            }
+            Self::CloudProvider(_) => "bedrock",
+            Self::ClaudeLogin => "login",
+        }
+    }
+
     pub fn is_bare(&self) -> bool {
         !matches!(self, Self::ClaudeLogin)
     }

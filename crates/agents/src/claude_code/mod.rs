@@ -20,6 +20,7 @@ use crampet_primitives::wire::swift_duration;
 use crampet_processes::{
     ProcessCommand, ProcessOutput, ProcessRunner, ProcessRunning, StopGrace, StreamingProcess,
 };
+use tracing::debug;
 use uuid::Uuid;
 
 pub use configuration::{
@@ -79,6 +80,12 @@ impl ClaudeCodeCli {
         on_event: EventHandler,
     ) -> Result<ClaudeCodeResult, CrampetError> {
         let child = self.start(turn)?;
+        debug!(
+            executable = %self.configuration.executable.display(),
+            auth = self.configuration.authentication.kind(),
+            mcp_url = turn.mcp_server.as_ref().map(|server| server.url.as_str()),
+            "claude started"
+        );
         let lines = child.take_lines();
         let mut stop = StopOnDrop {
             child: Some(Arc::clone(&child)),
@@ -109,6 +116,14 @@ impl ClaudeCodeCli {
         stop.child = None;
         let result = read??;
         let status = child.wait_for_exit().await;
+        debug!(
+            exit_status = status,
+            subtype = result
+                .as_ref()
+                .and_then(|result| result.subtype.as_ref())
+                .map(Subtype::as_str),
+            "claude exited"
+        );
         result.ok_or_else(|| no_result(status, turn))
     }
 
@@ -193,6 +208,11 @@ impl ClaudeCodeCli {
                 )
             })?;
         let text = output.stdout_text();
+        debug!(
+            executable = %self.configuration.executable.display(),
+            version = text.split_whitespace().next(),
+            "claude version"
+        );
         text.split_whitespace()
             .next()
             .filter(|word| word.chars().next().is_some_and(char::is_numeric))
