@@ -7,6 +7,7 @@ use std::path::Path;
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use fs4::{FileExt, TryLockError};
+use tracing::debug;
 
 /// The lock a session's writer holds while it can write the log (ADR-0016): an exclusive file
 /// lock (`flock` on Unix, `LockFileEx` on Windows) that the OS drops when the process dies. Rust
@@ -38,8 +39,12 @@ impl SessionLock {
     /// it. `STORAGE_FAILED` when the file can't be created, or another process already holds it.
     pub fn take(path: &Path) -> Result<Self, CrampetError> {
         if let Some(parent) = path.parent() {
+            let existed = parent.exists();
             fs::create_dir_all(parent)
                 .map_err(|error| failure("create the folder of", path, &error.to_string()))?;
+            if !existed {
+                debug!(path = %parent.display(), "session folder created");
+            }
         }
         let file = OpenOptions::new()
             .read(true)

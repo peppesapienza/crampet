@@ -5,9 +5,11 @@ mod planner;
 mod synthesis_reviewer;
 
 use std::path::Path;
+use std::time::Instant;
 
-use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, SessionId};
+use tracing::info;
 
 pub use operator::{OperatorAgent, OperatorHost, Spend};
 pub use planner::PlannerAgent;
@@ -95,7 +97,10 @@ impl StructuredTurn<'_> {
             max_budget_usd: self.max_budget_usd,
             ..Turn::new(self.prompt, self.scratch_directory.join(self.role.as_str()))
         };
-        let result = backend.run_with_events(turn, self.on_event).await?;
+        let started = log_started(self.role, self.model, None);
+        let run = backend.run_with_events(turn, self.on_event).await;
+        log_finished(self.role, None, started, &run);
+        let result = run?;
         result.check_completed(self.name)?;
         result
             .structured_output
@@ -103,7 +108,66 @@ impl StructuredTurn<'_> {
     }
 }
 
+/// Logs a turn's start at `info` and returns when it began. The session is the Operator's.
+pub(crate) fn log_started(
+    role: AgentRole,
+    model: &ClaudeModel,
+    session: Option<&SessionId>,
+) -> Instant {
+    info!(role = role.as_str(), %model, session = session.map(tracing::field::display), "agent turn started");
+    Instant::now()
+}
+
+/// Logs how a turn ended, with its cost and the turns Claude Code ran. Never the answer.
+pub(crate) fn log_finished(
+    role: AgentRole,
+    session: Option<&SessionId>,
+    started: Instant,
+    run: &Result<ClaudeCodeResult, CrampetError>,
+) {
+    let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let session = session.map(tracing::field::display);
+    match run {
+        Err(error) => info!(
+            role = role.as_str(), session, outcome = "failed", code = %error.code, elapsed_ms,
+            "agent turn finished"
+        ),
+        Ok(result) => {
+            let outcome = match result.failure_code() {
+                None => "ok",
+                Some(Code::BudgetExceeded) => "refused",
+                Some(_) => "failed",
+            };
+            info!(
+                role = role.as_str(),
+                session,
+                outcome,
+                code = result.failure_code().map(tracing::field::display),
+                elapsed_ms,
+                turns = result.turns,
+                cost_usd = result.cost_usd,
+                input_tokens = result.usage.input_tokens,
+                output_tokens = result.usage.output_tokens,
+                "agent turn finished"
+            );
+        }
+    }
+}
+
 impl ClaudeCodeResult {
+    /// The code `check_completed` fails with, `None` for a turn that completed.
+    pub(crate) fn failure_code(&self) -> Option<Code> {
+        if self.subtype.as_ref().is_some_and(|subtype| {
+            *subtype == Subtype::ERROR_MAX_BUDGET_USD || *subtype == Subtype::ERROR_MAX_TURNS
+        }) {
+            Some(Code::BudgetExceeded)
+        } else if self.is_error {
+            Some(Code::AgentBackendUnavailable)
+        } else {
+            None
+        }
+    }
+
     /// `BUDGET_EXCEEDED` when Claude Code's caps stopped the turn, `AGENT_BACKEND_UNAVAILABLE`
     /// when it failed (a bad key, an API error). `name` is who ran it ("The Planner").
     pub(crate) fn check_completed(&self, name: &str) -> Result<(), CrampetError> {

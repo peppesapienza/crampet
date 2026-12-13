@@ -5,6 +5,7 @@ use crampet_device::{AlertAction, ElementNode};
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use crampet_primitives::text::quoted;
+use tracing::debug;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -151,6 +152,10 @@ impl Attempt {
             lock(&self.held).extend(matches);
             return Ok(());
         };
+        debug!(
+            code = %Code::ConfirmationRequired, action = self.action, label = %missing,
+            "guard refused action"
+        );
         lock(&inner.refused).extend(labels);
         Err(CrampetError::new(
             Code::ConfirmationRequired,

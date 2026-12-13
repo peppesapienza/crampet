@@ -15,6 +15,7 @@ use std::time::Duration;
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
+use tracing::debug;
 
 pub use projects::SqliteProjectRepository;
 pub use records::lookup_key;
@@ -91,10 +92,13 @@ impl IndexStore {
             Ok(connection)
         });
         match connection {
-            Ok(connection) => Ok(Self {
-                location: location.to_owned(),
-                connection: Arc::new(Mutex::new(connection)),
-            }),
+            Ok(connection) => {
+                debug!(path = location, "index opened");
+                Ok(Self {
+                    location: location.to_owned(),
+                    connection: Arc::new(Mutex::new(connection)),
+                })
+            }
             Err(error) => Err(CrampetError::new(
                 Code::StorageFailed,
                 format!("Couldn't open the index at {location}: {error}"),

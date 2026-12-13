@@ -14,7 +14,7 @@ use crate::claude_code::{
     ClaudeCodeEvent, ClaudeCodeResult, ClaudeModel, Conversation, McpServer, Session, SystemPrompt,
     Turn,
 };
-use crate::roles::{AgentRole, numbered, section};
+use crate::roles::{AgentRole, log_finished, log_started, numbered, section};
 
 /// What only the host (Engine) can see or must record. Agents never imports `AgentTools`
 /// (boundary 3), so the tools' record comes back through it.
@@ -354,7 +354,10 @@ impl Explorer for OperatorAgent {
         let invocation = Arc::new(Invocation::default());
         let on_event = self.event_handler(&invocation, &conversation, *session);
         // A turn that died before its result has nothing to count.
-        let result = self.backend.run_with_events(claude_turn, on_event).await?;
+        let started = log_started(AgentRole::Operator, &self.model, Some(session));
+        let run = self.backend.run_with_events(claude_turn, on_event).await;
+        log_finished(AgentRole::Operator, Some(session), started, &run);
+        let result = run?;
         account(
             &self.sessions,
             self.host.as_ref(),

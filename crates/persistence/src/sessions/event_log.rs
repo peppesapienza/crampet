@@ -14,6 +14,7 @@ use crampet_primitives::wire::iso8601;
 use crampet_primitives::{CrampetError, SecretRedaction};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use tracing::debug;
 
 /// An event a session writes to its log. It redacts itself: it knows which of its strings are
 /// free text a secret's value can reach, and the log redacts every event it appends, so none is
@@ -88,6 +89,7 @@ impl<E: LoggedEvent> EventLog<E> {
             file.seek(SeekFrom::Start(end))?;
             Ok(file)
         })?;
+        debug!(path = %path.display(), entries = seq - 1, "event log opened");
         Ok(Self {
             path,
             state: Mutex::new(State {
@@ -177,6 +179,7 @@ impl<E: LoggedEvent> EventLog<E> {
             return Ok(());
         };
         state.redaction = SecretRedaction::none();
+        debug!(path = %self.path.display(), entries = state.seq - 1, "event log closed");
         storing("close", &self.path, || file.sync_all())
     }
 
