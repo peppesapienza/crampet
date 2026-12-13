@@ -10,6 +10,7 @@ pub mod commands;
 pub mod device_input;
 pub mod help;
 pub mod interrupt;
+pub mod logging;
 pub mod output;
 pub mod parse;
 pub mod report;
@@ -62,6 +63,7 @@ pub async fn main(args: &[String]) -> u8 {
         Ok(code) => code,
         Err(error) => {
             output::report_error(&error);
+            tracing::error!("{error:#}");
             2
         }
     }
