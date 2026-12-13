@@ -167,7 +167,7 @@ fn anchor(ancestor: &Ancestor) -> Result<Option<ElementSelector>, CrampetError> 
     }
 }
 
-fn by_role(
+pub(super) fn by_role(
     role: Role,
     label: Option<&str>,
     text: Option<&str>,
@@ -180,7 +180,7 @@ fn by_role(
     })
 }
 
-fn inside(
+pub(super) fn inside(
     selector: &ElementSelector,
     anchor: &ElementSelector,
 ) -> Result<ElementSelector, CrampetError> {
