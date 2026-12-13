@@ -7,7 +7,7 @@ use crampet_design_system::{
     Button, ButtonKind, ControlSize, HairlineDivider, Panel, PlatformText, Space, StatusBadge,
     StatusDot, StatusTone, TextStyle, Theme, TypeStyled, checkbox, panel_end,
 };
-use crampet_engine::AgentSignIn;
+use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::{AgentVariable, Credential, VariableSource};
 use crampet_workspace::settings::AgentSignInModel;
 

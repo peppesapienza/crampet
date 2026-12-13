@@ -15,8 +15,7 @@ use crampet_design_system::{
     SelectableText, Shortcut, Space, StatusBadge, StatusDot, StatusTone, Stroke, TabPicker,
     TextStyle, Theme, TypeStyled, wash,
 };
-use crampet_engine::progress::LogLine;
-use crampet_engine::progress::{ProgressFlow, ProgressStep};
+use crampet_engine::progress::{LogLine, ProgressFlow, ProgressStep};
 use crampet_execution::StepStatus;
 use crampet_primitives::FlowId;
 use crampet_workspace::runs::{RunModel, RunViewState};

@@ -42,7 +42,7 @@ pub async fn doctor(clean: bool) -> Result<u8, CrampetError> {
 }
 
 /// The checks, a blank line and the verdict, as `doctor` prints them.
-pub fn doctor_lines(report: &crampet_engine::DoctorReport) -> Vec<String> {
+pub fn doctor_lines(report: &crampet_engine::doctor::DoctorReport) -> Vec<String> {
     let width = Item::ALL
         .iter()
         .map(|item| item.title().chars().count())

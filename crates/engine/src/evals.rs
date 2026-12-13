@@ -15,7 +15,8 @@ use crampet_projects::config::AgentRole;
 use serde::{Deserialize, Serialize};
 
 use crate::session_event::{AuthoringState, PlanRecord};
-use crate::{AuthoringReply, AuthoringRequest, Engine, RunRequest, SessionEntry, SessionEvent};
+use crate::session_event::{SessionEntry, SessionEvent};
+use crate::{AuthoringReply, AuthoringRequest, Engine, RunRequest};
 
 /// An eval set's file: the intents, each authored from an empty flow library so the Planner can't
 /// reuse the answer.

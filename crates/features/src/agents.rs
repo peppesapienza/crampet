@@ -11,7 +11,7 @@ use crampet_design_system::{
     PlatformText, Radius, SelectableText, Space, StatusBadge, StatusTone, Stroke, TextStyle, Theme,
     TypeStyled,
 };
-use crampet_engine::AgentSignIn;
+use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::{ApiKeySource, Credential, Login};
 use crampet_primitives::Keyword;
 use crampet_projects::config::{Agent, AgentProgram, AgentRole, Agents};

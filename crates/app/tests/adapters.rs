@@ -10,7 +10,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use crampet_agents::{AgentBackend, ClaudeCodeResult, Turn};
-use crampet_engine::{AuthoringReply, AuthoringRequest, SessionState};
+use crampet_engine::session_event::SessionState;
+use crampet_engine::{AuthoringReply, AuthoringRequest};
+
 use crampet_execution::StepPath;
 use crampet_flows::StepId;
 use crampet_primitives::error::Code;

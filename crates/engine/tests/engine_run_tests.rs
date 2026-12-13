@@ -10,8 +10,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crampet_device_test_support::ui_driver;
-use crampet_engine::started::StartedSession;
-use crampet_engine::{RunRequest, SessionEntry, SessionEvent, SessionState};
+use crampet_engine::RunRequest;
+use crampet_engine::StartedSession;
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+
 use crampet_execution::{HealMode, RunRepository, RunResultStatus, RunStatus};
 use crampet_persistence::{EventLog, SqliteRunRepository};
 use crampet_primitives::error::Code;

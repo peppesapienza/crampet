@@ -16,7 +16,9 @@ use std::time::{Duration, Instant, SystemTime};
 use async_trait::async_trait;
 use crampet_app::App;
 use crampet_device_test_support::{ScriptedDriver, ui_driver};
-use crampet_engine::{Adapters, Engine, PlatformAdapters, SessionState};
+use crampet_engine::session_event::SessionState;
+use crampet_engine::{Adapters, Engine, PlatformAdapters};
+
 use crampet_primitives::{CrampetError, ProjectId, SecretRedaction};
 use crampet_processes::{ProcessCommand, ProcessRunner, ProcessRunning};
 use crampet_projects::{AppTarget, Build, BuildStrategy};

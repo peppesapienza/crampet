@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crampet_engine::DoctorReport;
+use crampet_engine::doctor::DoctorReport;
 use crampet_engine::doctor::{Check, Item};
 
 use super::{DoctorChecks, Doctoring};

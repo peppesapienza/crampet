@@ -183,7 +183,7 @@ impl ProjectWindow {
             .model
             .agents
             .state()
-            .map(crampet_engine::AgentSignIn::credential);
+            .map(crampet_engine::sign_in::AgentSignIn::credential);
         let (tone, help) = match credential {
             Some(Credential::Missing) => (StatusTone::Attention, "Claude Code isn't signed in"),
             Some(_) => (StatusTone::Pass, "Claude Code is ready to author flows"),

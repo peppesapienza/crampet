@@ -8,8 +8,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crampet_engine::RunOutcome;
 use crampet_engine::progress::ProgressStep;
-use crampet_engine::{RunOutcome, SessionEntry, SessionEvent, SessionState};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+
 use crampet_execution::{RunResultStatus, StepStatus};
 use crampet_primitives::{FlowId, SessionId};
 use crampet_workspace::runs::{RunModel, RunViewState};

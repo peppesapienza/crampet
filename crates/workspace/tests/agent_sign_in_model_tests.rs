@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use crampet_engine::AgentSignIn;
+use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::{
     Account, AgentVariable, ApiKeySource, ClaudeExecutable, Credential, Login, VariableSource,
 };

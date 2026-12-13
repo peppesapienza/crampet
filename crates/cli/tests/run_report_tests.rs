@@ -3,8 +3,10 @@ use std::time::{Duration, SystemTime};
 
 use crampet_cli::report::{EntrySource, RunReport};
 use crampet_device::AppState;
+use crampet_engine::SessionFiles;
 use crampet_engine::session_event::{FlowRecord, LogLevel, SkippedFlow, StepRecord};
-use crampet_engine::{SessionEntry, SessionEvent, SessionFiles, SessionState};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+
 use crampet_execution::{RunResultStatus, StepPath, StepStatus};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};

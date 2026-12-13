@@ -37,7 +37,7 @@ mod runs;
 pub mod session_event;
 mod sessions;
 pub mod sign_in;
-pub mod started;
+mod started;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -53,17 +53,14 @@ pub use authoring_request::{AuthoringHandle, AuthoringReply, AuthoringRequest};
 pub use configuration::EngineConfiguration;
 pub use crampet_agents::KeyStoreName;
 pub use device_workbench::{DeviceRequest, DeviceToolResult, DeviceWorkbench, WorkbenchTool};
-pub use doctor::{DoctorReport, DoctorRun};
 pub use environments::{ValueSummary, value_summary};
 pub use evidence::{EvidenceFile, LastGreenEvidence, SessionEvidence, SessionFrame};
 pub use junit::{JunitReport, local_hostname};
 pub use live_session::EventStream;
 pub use outcome::RunOutcome;
-pub use progress::RunProgress;
 pub use request::{RunHandle, RunRequest, SessionFiles};
-pub use session_event::{SessionEntry, SessionEvent, SessionState};
 pub use sessions::{SessionKind, SessionSummary, SummaryFlow};
-pub use sign_in::AgentSignIn;
+pub use started::StartedSession;
 
 use started::StartedSessions;
 

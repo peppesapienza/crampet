@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use crampet_engine::{SessionEntry, SessionEvidence, SessionFrame};
+use crampet_engine::session_event::SessionEntry;
+use crampet_engine::{SessionEvidence, SessionFrame};
+
 use crampet_execution::StepPath;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
 

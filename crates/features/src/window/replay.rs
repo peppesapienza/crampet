@@ -18,8 +18,10 @@ use crampet_design_system::{
     InspectorSection, KeyHint, Panel, Radius, Scrubber, ScrubberMark, SelectableText, Space,
     Spinner, StatusBadge, StatusDot, StatusTone, Stroke, TextStyle, Theme, TypeStyled,
 };
+use crampet_engine::SessionFrame;
 use crampet_engine::session_event::LogLevel;
-use crampet_engine::{SessionFrame, SessionState};
+use crampet_engine::session_event::SessionState;
+
 use crampet_execution::{RunResultStatus, StepStatus};
 use crampet_workspace::evidence::Mark;
 use crampet_workspace::replay::{

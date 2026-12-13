@@ -16,7 +16,7 @@ use gpui::{AnyElement, Context, SharedString, Window, actions, div};
 use crampet_design_system::{
     ActiveTheme, InspectorRow, InspectorSection, Page, PlatformText, TabPicker, Theme, TypeStyled,
 };
-use crampet_engine::AgentSignIn;
+use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::{ApiKeySource, Credential, Login};
 use crampet_primitives::Keyword;
 use crampet_projects::config::{AgentProgram, AgentRole, Agents};

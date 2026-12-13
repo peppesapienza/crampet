@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use crampet_device::DeviceId;
 use crampet_engine::session_event::PlanRecord;
 use crampet_engine::{AuthoringReply, AuthoringRequest};
+
 use crampet_primitives::{CrampetError, SessionId};
 use crampet_projects::Project;
 
@@ -338,7 +339,8 @@ impl AuthoringModel {
         fixture: &str,
         phase: Option<crampet_engine::session_event::AuthoringState>,
     ) -> Self {
-        use crampet_engine::{Engine, SessionEvent};
+        use crampet_engine::Engine;
+        use crampet_engine::session_event::SessionEvent;
 
         let folder = crate::sessions::SessionReplay::fixture_folder(fixture);
         // What follows the prefix stays unread: the preview stops where it's asked to.

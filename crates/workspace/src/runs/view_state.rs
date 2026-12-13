@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 use std::ops::Deref;
 
-use crampet_engine::progress::ProgressStep;
-use crampet_engine::{RunOutcome, RunProgress, SessionEntry, SessionEvent, SessionState};
+use crampet_engine::RunOutcome;
+use crampet_engine::progress::{ProgressStep, RunProgress};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+
 use crampet_execution::{RunResultStatus, StepPath};
 use crampet_flows::{Flow, Step};
 use crampet_primitives::FlowId;

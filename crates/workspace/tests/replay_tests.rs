@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crampet_engine::{Engine, SessionEntry, SessionFrame, SessionState};
+use crampet_engine::session_event::{SessionEntry, SessionState};
+use crampet_engine::{Engine, SessionFrame};
+
 use crampet_execution::{RunResultStatus, StepPath, StepStatus};
 use crampet_primitives::{FlowId, SessionId};
 use crampet_workspace::evidence::{Mark, RecordedEvidence};

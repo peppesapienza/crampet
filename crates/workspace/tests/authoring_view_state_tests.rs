@@ -7,10 +7,12 @@ mod support;
 
 use std::sync::LazyLock;
 
+use crampet_engine::Engine;
 use crampet_engine::session_event::{
     AuthoringState, FlowRecord, FlowText, TraceAction, TraceOutcome,
 };
-use crampet_engine::{Engine, SessionEntry, SessionEvent};
+use crampet_engine::session_event::{SessionEntry, SessionEvent};
+
 use crampet_execution::RunResultStatus;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};

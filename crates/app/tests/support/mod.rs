@@ -18,7 +18,9 @@ use crampet_device::{
     ActionOutcome, DeviceFrame, ElementAction, ElementTarget, Snapshot, UiDriver,
 };
 use crampet_device_test_support::ScreenOnlyDriver;
-use crampet_engine::{Engine, SessionEntry, SessionEvent, SessionState};
+use crampet_engine::Engine;
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Size};
 use crampet_projects::Project;

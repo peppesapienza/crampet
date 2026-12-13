@@ -1,9 +1,11 @@
 use std::fs;
 use std::time::{Duration, SystemTime};
 
-use crampet_engine::progress::Verdict;
+use crampet_engine::progress::{RunProgress, Verdict};
 use crampet_engine::session_event::{FlowRecord, SkippedFlow, StepRecord};
-use crampet_engine::{Engine, RunOutcome, RunProgress, SessionEntry, SessionEvent, SessionState};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+use crampet_engine::{Engine, RunOutcome};
+
 use crampet_execution::{RunResultStatus, StepPath, StepStatus};
 use crampet_primitives::FlowId;
 
