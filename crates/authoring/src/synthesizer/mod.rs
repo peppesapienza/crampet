@@ -1,6 +1,7 @@
 //! Turns an approved recording into a flow draft with no model (boundary 4).
 
 mod selectors;
+mod stand_in;
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -19,6 +20,7 @@ use crampet_primitives::{CrampetError, FlowId, Keyword};
 use crate::invalid;
 use crate::plan::Plan;
 use selectors::{holds_secret, selectable};
+use stand_in::stand_in;
 
 /// Turns an approved recording into a flow draft with no model (boundary 4): the Synthesiser pass
 /// (#30) only refines it, as a patch (docs/06-agents.md §1). The rules are in
@@ -167,6 +169,8 @@ struct Draft {
     /// Where the current plan step's actions start.
     group: usize,
     scroll: Option<Scroll>,
+    /// The elements steps act on: the best evidence of what a screen reliably shows.
+    acted: Vec<ElementFingerprint>,
     /// From a wait that left no step, for the next one: it took that long for the screen to be
     /// ready.
     held_timeout: Option<Duration>,
@@ -185,6 +189,7 @@ impl Draft {
             steps: Vec::new(),
             group: 0,
             scroll: None,
+            acted: Vec::new(),
             held_timeout: None,
         }
     }
@@ -401,8 +406,21 @@ impl Draft {
     }
 
     fn add_assertion(&mut self, assertion: &ProposedAssertion) -> Result<(), CrampetError> {
-        let selector = self.selectors(&assertion.target, false)?.swap_remove(0);
-        let mut note = grade_note(&selector);
+        let inside = match assertion.check {
+            Check::Visible => stand_in(&assertion.target, &self.acted),
+            Check::Text { .. } => None,
+        };
+        let (shown, selector, mut note) = if let Some((shown, selector)) = inside {
+            let note = format!(
+                "Stands in for {}, which isn't always reported",
+                name(&assertion.target.fingerprint)
+            );
+            (shown, naming(&selector, &self.variables)?, Some(note))
+        } else {
+            let selector = self.selectors(&assertion.target, false)?.swap_remove(0);
+            let note = grade_note(&selector);
+            (assertion.target.fingerprint.clone(), selector, note)
+        };
         let action = match &assertion.check {
             Check::Text { equals } if holds_secret(equals) => {
                 note = Some(
@@ -421,7 +439,7 @@ impl Draft {
             }
             Check::Visible => Action::AssertVisible(selector.clone()),
         };
-        self.flush_scroll(&Target::new(selector), &name(&assertion.target.fingerprint))?;
+        self.flush_scroll(&Target::new(selector), &name(&shown))?;
         let mut step = Drafted::new(action, Some(assertion.intent.clone()), String::new());
         step.note = note;
         self.append(step);
@@ -495,6 +513,7 @@ impl Draft {
         };
         let step_target = Target::with_fallbacks(primary.clone(), fallback.into_iter().collect());
         self.flush_scroll(&step_target, &name(&target.fingerprint))?;
+        self.acted.push(target.fingerprint.clone());
         let mut step = Drafted::new(action(step_target)?, None, description);
         step.note = grade_note(&primary);
         if self.steps.len() > self.group

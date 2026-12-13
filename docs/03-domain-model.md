@@ -247,7 +247,13 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
   the last direction, with `maxScrolls` at least twice their count. If a plan step ended first, that step keeps its
   intent; a `relaunch` drops them, and so does the end of the trace.
 - **Assertions.** The last `finish`'s proposed assertions end the flow as `assertVisible` or `assertText`, without
-  fallbacks.
+  fallbacks. A `visible` check on a list or scroll view asserts something inside it instead, with a `note`: SwiftUI
+  doesn't always report a container's identifier. That is an element shown whole and found alone on the screen
+  (grade A or B): one a step acted on, else one with an identifier, else a control whose label isn't its shown text
+  and has no digit; nearest the middle first. With none, the container itself. The selector is scoped by `childOf`
+  the container's role, not its identifier. So it guarantees the element is in *a* list or scroll view, not in that
+  one: another screen's list holding the same element passes too. And a label that is data without a digit is only
+  caught by the human reviewing the draft.
 - **A rejected recording** isn't in the trace: the Engine relaunches the app where the reused flows leave it and
   starts the trace over, so the draft is the walk the human approved (the log keeps the rejected one's entries).
 - Not done yet: loosening a selector to `contains`/`matches` when the trace saw an element's text change. Dead-end

@@ -824,6 +824,117 @@ fn a_scroll_keeps_the_plan_step_it_ended_in_and_stops_at_a_relaunch() {
     );
 }
 
+/// The fixture's Pay screen as it was recorded (#342): the List's `tab.pay` isn't in every
+/// snapshot, its rows are.
+fn pay(list: N) -> Snapshot {
+    let row = |label: &str, y: f64| {
+        N::new(Role::StaticText)
+            .text(label)
+            .frame(20.0, y, 360.0, 52.0)
+    };
+    screen(vec![list.frame(0.0, 0.0, 400.0, 800.0).children(vec![
+            // Scrolled half out.
+            row("Spending insights", -9.0),
+            row("Card controls", 303.0),
+            row("Freeze card", 355.0),
+            N::new(Role::Button)
+                .label("Single-use card")
+                .frame(20.0, 563.0, 360.0, 52.0),
+            row("Limits", 719.0),
+        ])])
+}
+
+fn shows(screen: &Snapshot, r#ref: &str, entries: Vec<Entry>) -> String {
+    let shown = assertion("The list is shown again", Check::Visible, screen, r#ref);
+    let mut entries = entries;
+    entries.push(finish("Done", vec![shown]));
+    let flow = draft(&plan(&["Look at Pay"]), entries).unwrap();
+    steps(&flow.yaml()).to_owned()
+}
+
+#[test]
+fn asserts_what_a_list_holds_rather_than_the_list() {
+    let pay = pay(N::new(Role::List).id("tab.pay"));
+    // What the journey tapped, however far from the middle.
+    let tapped = shows(&pay, "e2", vec![on(Kind::Tap, &pay, "e6")]);
+    assert!(
+        tapped.ends_with(
+            "  - id: s2\n    intent: The list is shown again\n    assertVisible:\n      \
+             selector: { role: button, label: \"Single-use card\", childOf: { role: list } }\n    \
+             note: \"Stands in for “tab.pay”, which isn't always reported\"\n"
+        ),
+        "{tapped}"
+    );
+    // Else a named control, not a row's text.
+    let untouched = shows(&pay, "e2", Vec::new());
+    assert!(
+        untouched.contains("label: \"Single-use card\", childOf: { role: list }"),
+        "{untouched}"
+    );
+}
+
+#[test]
+fn recognises_what_was_tapped_when_the_list_had_no_identifier_then() {
+    let row = |label: &str, y: f64| N::new(Role::Button).label(label).frame(0.0, y, 400.0, 50.0);
+    let listed = |list: N| {
+        screen(vec![
+            list.frame(0.0, 0.0, 400.0, 800.0)
+                .children(vec![row("Middle", 375.0), row("Tapped", 700.0)]),
+        ])
+    };
+    let without = listed(N::new(Role::List));
+    let with = listed(N::new(Role::List).id("tab.pay"));
+    let flow = shows(&with, "e2", vec![on(Kind::Tap, &without, "e4")]);
+    assert!(
+        flow.contains(
+            "selector: { role: button, label: \"Tapped\", childOf: { role: list } }\n    note"
+        ),
+        "{flow}"
+    );
+}
+
+#[test]
+fn prefers_an_identifier_inside_a_scroll_view() {
+    let home = screen(vec![
+        N::new(Role::ScrollView)
+            .id("tab.home")
+            .frame(0.0, 0.0, 400.0, 800.0)
+            .children(vec![
+                N::new(Role::StaticText).text("Balance"),
+                N::new(Role::StaticText).id("home.greeting").text("Hello"),
+            ]),
+    ]);
+    let flow = shows(&home, "e2", Vec::new());
+    assert!(
+        flow.contains("selector: { id: \"home.greeting\", childOf: { role: scrollView } }"),
+        "{flow}"
+    );
+}
+
+#[test]
+fn asserts_the_container_when_nothing_inside_names_it_better() {
+    let list = |children: Vec<N>| {
+        screen(vec![
+            N::new(Role::List)
+                .id("tab.pay")
+                .frame(0.0, 0.0, 400.0, 800.0)
+                .children(children),
+        ])
+    };
+    // Unnamed, or data: a balance, a date, a row's text.
+    for held in [
+        vec![N::new(Role::Cell), N::new(Role::Image).id("chevron")],
+        vec![
+            N::new(Role::StaticText).label("$42.10").text("$42.10"),
+            N::new(Role::StaticText).text("Coffee"),
+            N::new(Role::Button).label("Rent, 1 March"),
+        ],
+    ] {
+        let flow = shows(&list(held), "e2", Vec::new());
+        assert!(flow.contains("selector: { id: \"tab.pay\" }"), "{flow}");
+    }
+}
+
 /// The trace's dates encode as ISO 8601 in whole seconds (`crampet_primitives::wire`), as the
 /// session folder's `trace.json` has them, so this one is on a whole second; Swift's test uses
 /// `JSONEncoder`'s default, which keeps fractions.
