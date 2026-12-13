@@ -1,12 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use crampet_processes::{ProcessRunner, ProcessRunning};
 
 use crate::build::{application_support, uuid_text};
+use crate::elapsed_ms;
 use crate::files::{content_hash, hex, remove_item, xctestrun_file};
 use crate::toolchain::{Xcode, build_failure, xcodebuild};
 
@@ -97,6 +98,7 @@ impl DriverBuild {
     /// Returns the cached `.xctestrun` for this Xcode and these sources, building it first if
     /// needed. `BUILD_FAILED` (with the log path as hint) when `xcodebuild` fails.
     pub async fn build(&self, xcode: Option<&Xcode>) -> Result<DriverBuildProduct, CrampetError> {
+        let started = Instant::now();
         let xcode = match xcode {
             Some(xcode) => xcode.clone(),
             None => Xcode::current(self.runner.as_ref()).await?,
@@ -104,6 +106,12 @@ impl DriverBuild {
         let key = self.cache_key(&xcode)?;
         let entry = self.cache_root.join(&key);
         if let Some(xctestrun) = xctestrun_in(&entry) {
+            tracing::info!(
+                cache_hit = true,
+                cache_key = %key,
+                elapsed_ms = elapsed_ms(started),
+                "driver build ready"
+            );
             return Ok(DriverBuildProduct {
                 xctestrun,
                 cache_key: key,
@@ -119,6 +127,12 @@ impl DriverBuild {
         let staging = Staging(parent.join(format!(".{entry_name}.{}", uuid_text())));
         let derived_data = staging.0.join("DerivedData");
 
+        tracing::debug!(
+            cache_key = %key,
+            derived_data = %derived_data.display(),
+            source_packages = %self.source_packages().display(),
+            "driver cache miss, building"
+        );
         let output = xcodebuild(
             self.runner.as_ref(),
             [
@@ -176,6 +190,12 @@ impl DriverBuild {
                 format!("Driver cache entry {} is incomplete", entry.display()),
             ));
         };
+        tracing::info!(
+            cache_hit = false,
+            cache_key = %key,
+            elapsed_ms = elapsed_ms(started),
+            "driver built"
+        );
         Ok(DriverBuildProduct {
             xctestrun,
             cache_key: key,

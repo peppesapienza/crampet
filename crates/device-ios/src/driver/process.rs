@@ -3,7 +3,7 @@ use std::fmt::Write;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crampet_device::DeviceId;
 use crampet_driver_api::commands::{self, HealthCommand, ShutdownCommand};
@@ -14,8 +14,8 @@ use crampet_primitives::{CrampetError, SecretRedaction};
 use crampet_processes::{ProcessRunner, ProcessRunning, RunningProcess, StopGrace};
 use tokio::sync::watch;
 
-use crate::swift_duration;
 use crate::toolchain::xcrun;
+use crate::{elapsed_ms, swift_duration};
 
 /// Launches and supervises one `CrampetDriver` on a booted simulator.
 ///
@@ -218,6 +218,7 @@ impl DriverProcess {
 
     /// `stop` then `start`.
     pub async fn restart(&self) -> Result<Option<DriverClient>, CrampetError> {
+        tracing::debug!(device = %self.device, "driver restarting");
         self.stop().await;
         self.start().await
     }
@@ -235,6 +236,7 @@ impl DriverProcess {
             shared.generation
         };
 
+        let started = Instant::now();
         let port = free_loopback_port()?;
         let token = random_token();
         let command = xcrun(
@@ -300,6 +302,8 @@ impl DriverProcess {
                 shared.state = DriverProcessState::Ready;
                 shared.client = Some(client.clone());
                 shared.health = Some(health);
+                let elapsed_ms = elapsed_ms(started);
+                tracing::info!(port, elapsed_ms, "driver started and answering");
                 Ok(Some(client))
             }
             failed => {
@@ -352,6 +356,7 @@ impl DriverProcess {
                 Err(error) if error.code == Code::DriverProtocolMismatch => return Err(error),
                 Err(error) => error,
             };
+            tracing::debug!(error_code = %last_error.code, "driver health check failed, retrying");
             if tokio::time::Instant::now() >= deadline {
                 return Err(CrampetError::new(
                     Code::DriverStartFailed,
@@ -393,6 +398,7 @@ fn watch_exit(shared: Weak<Mutex<Shared>>, child: Arc<dyn RunningProcess>, gener
         shared.client = None;
         shared.health = None;
         if shared.state != DriverProcessState::Stopped {
+            tracing::debug!(exit_code = code, "driver exited on its own");
             shared.state = DriverProcessState::Exited(code);
         }
     });

@@ -699,7 +699,10 @@ impl DeviceSession {
         let outcome = self
             .driver
             .act(action, &target, &self.app_id, self.timing.action_timeout)
-            .await?;
+            .await
+            .inspect_err(|error| {
+                tracing::debug!(ref = %r#ref, error_code = %error.code, "action refused");
+            })?;
         self.settle(turn, before, Some(outcome), true, settling)
             .await
     }

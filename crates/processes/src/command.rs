@@ -20,6 +20,27 @@ pub struct ProcessCommand {
 }
 
 impl ProcessCommand {
+    /// Logs the start of a child: the program's file name and the argument count, never the
+    /// arguments or the environment (they can hold prompts and tokens).
+    pub(crate) fn log_started(&self, mode: &'static str) {
+        tracing::debug!(
+            program = %self.executable.file_name().unwrap_or_default().to_string_lossy(),
+            args = self.arguments.len(),
+            cwd = ?self.current_directory,
+            mode,
+            "process started"
+        );
+    }
+
+    /// The program's file name, for the log.
+    pub(crate) fn program(&self) -> String {
+        self.executable
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    }
+
     pub fn new<I, S>(executable: impl Into<PathBuf>, arguments: I) -> Self
     where
         I: IntoIterator<Item = S>,

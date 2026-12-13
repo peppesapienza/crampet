@@ -99,14 +99,18 @@ pub trait RunningProcess: Send + Sync + Debug {
     /// [`ProcessRunner`](crate::ProcessRunner)'s children signal and wait for their whole tree,
     /// and finish the stop even when this future is dropped.
     async fn stop_escalating(&self, grace: StopGrace) {
+        let pid = self.pid();
         self.interrupt();
         if self.wait_for_exit_timeout(grace.interrupt).await.is_some() {
+            tracing::debug!(pid, "process stopped after interrupt");
             return;
         }
         self.terminate();
         if self.wait_for_exit_timeout(grace.terminate).await.is_some() {
+            tracing::debug!(pid, "process stopped after terminate");
             return;
         }
+        tracing::debug!(pid, "process stopped with kill");
         self.kill();
         self.wait_for_exit().await;
     }

@@ -46,6 +46,12 @@ pub use simulator::{SimctlLifecycle, VideoRecording};
 #[cfg(target_os = "macos")]
 pub use toolchain::{Xcode, XcodebuildProjectReader, xcrun};
 
+/// Milliseconds since `since`, for a log field.
+#[cfg(target_os = "macos")]
+pub(crate) fn elapsed_ms(since: std::time::Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
 /// A duration as Swift's `Duration` describes it in a message: `60.0 seconds`, `0.4 seconds`.
 #[cfg(target_os = "macos")]
 pub(crate) fn swift_duration(duration: std::time::Duration) -> String {

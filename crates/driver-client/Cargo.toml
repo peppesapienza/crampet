@@ -14,6 +14,7 @@ crampet-driver-api.workspace = true
 crampet-primitives.workspace = true
 reqwest.workspace = true
 serde.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 axum = { workspace = true, features = ["http1", "tokio"] }

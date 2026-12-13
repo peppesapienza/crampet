@@ -51,7 +51,9 @@ impl ProcessRunning for ProcessRunner {
         timeout: Option<Duration>,
         check: bool,
     ) -> Result<ProcessOutput, CrampetError> {
+        let started = Instant::now();
         let mut child = spawn(command, Stdio::piped(), Stdio::piped())?;
+        command.log_started("run");
         let tree = Arc::new(adopt(command, &child)?);
         let (exit_tx, exit) = watch::channel(None);
         let (captured_tx, captured) = oneshot::channel::<Captured>();
@@ -77,6 +79,12 @@ impl ProcessRunning for ProcessRunner {
         };
         let Some(finished) = finished else {
             teardown.stop().await;
+            tracing::debug!(
+                program = %command.program(),
+                timed_out = true,
+                elapsed_ms = elapsed_ms(started),
+                "process ended"
+            );
             // `{:?}` writes `30.0` and `0.3`, as Swift's `Duration` does.
             let seconds = timeout.unwrap_or_default().as_secs_f64();
             return Err(CrampetError::new(
@@ -94,6 +102,12 @@ impl ProcessRunning for ProcessRunner {
         };
         let exit_code = teardown.exit_code();
         teardown.disarm();
+        tracing::debug!(
+            program = %command.program(),
+            exit_code,
+            elapsed_ms = elapsed_ms(started),
+            "process ended"
+        );
         let output = ProcessOutput {
             command: command.clone(),
             exit_code,
@@ -122,10 +136,13 @@ impl ProcessRunning for ProcessRunner {
             }
             None => (None, Stdio::null(), Stdio::null()),
         };
+        let started = Instant::now();
         let mut child = spawn(command, stdout, stderr)?;
+        command.log_started("start");
         let tree = Arc::new(adopt(command, &child)?);
         let pid = child.id().unwrap_or_default();
         let (exit_tx, exit) = watch::channel(None);
+        let program = command.program();
         let redaction = redaction.clone();
         let copying = tokio::task::spawn_blocking(move || {
             if let (Some(reader), Some(log)) = (reader, log) {
@@ -136,7 +153,9 @@ impl ProcessRunning for ProcessRunner {
         let owned = KillOnDrop(Some(tree.clone()));
         tokio::spawn(async move {
             let (status, _) = tokio::join!(child.wait(), copying);
-            let _ = exit_tx.send(Some(status.map_or(-1, exit_code)));
+            let code = status.map_or(-1, exit_code);
+            tracing::debug!(%program, exit_code = code, elapsed_ms = elapsed_ms(started), "process ended");
+            let _ = exit_tx.send(Some(code));
             owned.disarm();
         });
         Ok(Box::new(TreeChild::new(pid, tree, exit, None)))
@@ -153,10 +172,13 @@ impl ProcessRunning for ProcessRunner {
             Some(path) => Stdio::from(create(path)?),
             None => Stdio::null(),
         };
+        let started = Instant::now();
         let mut child = spawn(command, Stdio::piped(), stderr)?;
+        command.log_started("streaming");
         let tree = Arc::new(adopt(command, &child)?);
         let pid = child.id().unwrap_or_default();
         let (exit_tx, exit) = watch::channel(None);
+        let program = command.program();
         let (sink, lines) = mpsc::unbounded_channel();
         let stdout = child.stdout.take().expect("piped");
         let (limit, described, reading_tree) =
@@ -166,7 +188,9 @@ impl ProcessRunning for ProcessRunner {
         tokio::spawn(async move {
             let reading = read_lines(stdout, limit, &sink, &reading_tree, &described);
             let (status, ()) = tokio::join!(child.wait(), reading);
-            let _ = exit_tx.send(Some(status.map_or(-1, exit_code)));
+            let code = status.map_or(-1, exit_code);
+            tracing::debug!(%program, exit_code = code, elapsed_ms = elapsed_ms(started), "process ended");
+            let _ = exit_tx.send(Some(code));
             owned.disarm();
         });
         Ok(Box::new(TreeChild::new(
@@ -257,6 +281,10 @@ async fn stop_tree(tree: &ProcessTree, exit: watch::Receiver<Option<i32>>, grace
     }
     tree.signal(Stop::Kill);
     killed(tree, exit).await;
+}
+
+fn elapsed_ms(since: Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
 fn spawn(command: &ProcessCommand, stdout: Stdio, stderr: Stdio) -> Result<Child, CrampetError> {
