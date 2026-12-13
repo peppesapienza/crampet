@@ -20,8 +20,5 @@ Package.resolved.bak
 .claude/worktrees/
 .claude/settings.local.json
 
-# Spike outputs
-spikes/**/output/
-
 # Cargo
 /target/

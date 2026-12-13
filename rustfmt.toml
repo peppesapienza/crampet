@@ -1,2 +1,2 @@
-# R-O7's working assumption: rustfmt defaults (4 spaces) with 100 columns, like the Swift tree.
+# R-O7's working assumption: rustfmt defaults (4 spaces) with 100 columns.
 max_width = 100
