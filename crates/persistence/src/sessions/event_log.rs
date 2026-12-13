@@ -104,6 +104,15 @@ impl<E: LoggedEvent> EventLog<E> {
         &self.path
     }
 
+    /// `text` with the secrets every event is redacted of: for a log line about the session.
+    pub fn redacting(&self, text: &str) -> String {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.redaction.redacting(text)
+    }
+
     /// Appends `event`, redacted, as the next line, and returns the entry as a replay reads it
     /// (its time to the second), so what's shown live is what a replay shows.
     /// `STORAGE_FAILED` when it can't be written (nothing of it stays in the log) or the log is
@@ -190,6 +199,7 @@ impl<E> fmt::Debug for EventLog<E> {
     }
 }
 
+#[track_caller]
 fn storage_failed(action: &str, path: &Path, error: std::io::Error) -> CrampetError {
     CrampetError::new(
         Code::StorageFailed,

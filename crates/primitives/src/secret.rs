@@ -164,13 +164,18 @@ impl RedactingSecrets for str {
 
 impl CrampetError {
     /// With secrets' values shown as `${secrets.NAME}` in its message and hint, which can quote
-    /// what was typed or shown. The cause is dropped: its text could quote them too.
+    /// what was typed or shown. It keeps where it was made, not its cause, whose text could
+    /// quote them too.
     #[must_use]
+    #[track_caller]
     pub fn redacting(&self, redaction: &SecretRedaction) -> CrampetError {
-        CrampetError::with_optional_hint(
-            self.code,
-            redaction.redacting(&self.message),
-            self.hint.as_deref().map(|hint| redaction.redacting(hint)),
-        )
+        CrampetError {
+            location: self.location,
+            ..CrampetError::with_optional_hint(
+                self.code,
+                redaction.redacting(&self.message),
+                self.hint.as_deref().map(|hint| redaction.redacting(hint)),
+            )
+        }
     }
 }

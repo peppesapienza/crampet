@@ -13,6 +13,7 @@ use crampet_primitives::{CrampetError, Keyword, Platform, ProjectId};
 use crate::AppTarget;
 use crate::keywords;
 
+#[track_caller]
 fn invalid(message: impl Into<String>) -> CrampetError {
     CrampetError::new(Code::ConfigInvalid, message)
 }

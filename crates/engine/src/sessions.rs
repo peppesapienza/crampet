@@ -263,6 +263,7 @@ fn session_state(status: RunStatus) -> SessionState {
 }
 
 /// Following a session that neither the index nor the caller's folders know.
+#[track_caller]
 pub(crate) fn unknown_session(session: &SessionId) -> CrampetError {
     CrampetError::new(
         Code::InvalidArguments,

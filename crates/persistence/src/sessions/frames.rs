@@ -69,6 +69,7 @@ impl FrameTrack {
             .is_some_and(|rest| rest.starts_with('/'))
     }
 
+    #[track_caller]
     fn failed(path: &str, error: std::io::Error) -> CrampetError {
         CrampetError::new(
             Code::StorageFailed,

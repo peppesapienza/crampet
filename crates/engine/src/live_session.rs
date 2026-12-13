@@ -133,6 +133,17 @@ impl LiveSession {
     /// Appends `event` and hands the entry to the followers. `STORAGE_FAILED` when the log can't
     /// be written.
     pub(crate) fn record(&self, event: &SessionEvent) -> Result<SessionEntry, CrampetError> {
+        if let SessionEvent::StateChanged {
+            error: Some(error), ..
+        }
+        | SessionEvent::AuthoringStateChanged {
+            error: Some(error), ..
+        } = event
+        {
+            // The event keeps only code, message and hint; the log keeps where it came from.
+            let error = self.log.redacting(&format!("{error:#}"));
+            tracing::warn!("session {} failed: {error}", self.id);
+        }
         let mut state = self.state();
         let entry = self.log.append(event, SystemTime::now())?;
         if let Some(recorder) = self.recorder().as_ref() {
@@ -182,10 +193,17 @@ impl LiveSession {
         };
         let message = match recorder.stop().await {
             Ok(0) => return,
-            Ok(unframed) => format!("The frame track has no picture for {unframed} step mark(s)"),
-            Err(error) => error.message,
+            Ok(unframed) => {
+                let message = format!("The frame track has no picture for {unframed} step mark(s)");
+                tracing::warn!("session {}: {message}", self.id);
+                message
+            }
+            Err(error) => {
+                let logged = self.log.redacting(&format!("{error:#}"));
+                tracing::warn!("session {}: {logged}", self.id);
+                error.message
+            }
         };
-        tracing::warn!("session {}: {message}", self.id);
         // A log that can't be written fails the session at its end.
         let _ = self.record(&SessionEvent::Log {
             level: LogLevel::Warning,

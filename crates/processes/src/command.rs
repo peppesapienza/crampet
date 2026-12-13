@@ -80,6 +80,7 @@ impl ProcessOutput {
     }
 
     /// `PROCESS_FAILED` with the command, status and the tail of its output.
+    #[track_caller]
     pub fn failure(&self) -> CrampetError {
         let bytes = if self.stderr.is_empty() {
             &self.stdout

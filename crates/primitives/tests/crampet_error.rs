@@ -121,3 +121,41 @@ fn the_source_is_not_encoded_and_not_compared() {
         serde_json::to_string(&plain).unwrap()
     );
 }
+
+#[track_caller]
+fn helper() -> CrampetError {
+    CrampetError::new(Code::Internal, "Helped.")
+}
+
+#[test]
+fn it_knows_where_it_was_made_through_track_caller_helpers() {
+    let line = line!() + 1;
+    let error = helper();
+    let location = error.location().expect("made in this process");
+    assert_eq!((location.file(), location.line()), (file!(), line));
+}
+
+#[test]
+fn a_decoded_error_has_no_location() {
+    let data = serde_json::to_string(&CrampetError::new(Code::Timeout, "Timed out.")).unwrap();
+    let decoded: CrampetError = serde_json::from_str(&data).unwrap();
+    assert!(decoded.location().is_none());
+}
+
+#[test]
+fn the_alternate_form_shows_where_and_the_chain_of_causes() {
+    let inner = CrampetError::new(Code::StorageFailed, "Couldn't write.")
+        .with_source(std::io::Error::other("disk full"));
+    let inner_at = inner.location().unwrap();
+    let outer = CrampetError::new(Code::Internal, "Couldn't save.").with_source(inner);
+    let outer_at = outer.location().unwrap();
+    assert_eq!(outer.to_string(), "INTERNAL: Couldn't save.");
+    assert_eq!(
+        format!("{outer:#}"),
+        format!(
+            "INTERNAL: Couldn't save. [at {outer_at}]\
+             \n  caused by: STORAGE_FAILED: Couldn't write. [at {inner_at}]\
+             \n  caused by: disk full"
+        )
+    );
+}

@@ -131,6 +131,7 @@ impl Adapters {
 }
 
 /// What a use case that needs Xcode or a simulator says on Linux and Windows (D73).
+#[track_caller]
 pub fn ios_needs_a_mac() -> CrampetError {
     CrampetError::new(Code::Unsupported, "iOS apps need a Mac").with_hint(
         "Crampet builds and runs iOS apps with Xcode and its simulators, which only run on macOS",

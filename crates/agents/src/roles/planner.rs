@@ -172,6 +172,7 @@ fn prompt_text(plan: &Plan) -> String {
     lines.join("\n")
 }
 
+#[track_caller]
 fn malformed(detail: &str) -> CrampetError {
     CrampetError::new(
         Code::AgentOutputInvalid,
