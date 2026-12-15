@@ -55,7 +55,7 @@ time for them, then stops the runtime, which kills every process tree still runn
 - **In a window:** the sidebar shows the project's places (Overview, Author, Flows, Runs, Heal Inbox, Environments,
   Agents) above its latest sessions, one line each with a status dot (as Conductor lists workspaces). The inspector holds context: the live
   device, a step's evidence, a session's cost. The selection is a `Route` on the window's model.
-- **Bars** (D83). The title bar holds the project, the environment and device pickers, New Flow and Run; the status
+- **Bars** (D83). The title bar holds the project, the environment, device and recording pickers, New Flow and Run; the status
   bar holds the checkout's path, Claude Code's sign-in, Settings and the panes' toggles. On macOS the title bar is the
   app's own, under the traffic lights, and a window without one (Welcome, Settings, a recorded session) gets a strip
   with its title. Elsewhere each window has the OS's title bar above; where a Wayland compositor draws none (GNOME),
@@ -137,8 +137,8 @@ needs.
    place, as the window keeps the flows' model. Planned: a History tab, Export to Maestro and Run Flow (shown in a
    flow's header, disabled).
 5. **Runs** (#43). The table lists every session of the project, newest first: started, what ran, result, flows
-   passed, duration. Run in the title bar (⌘R) runs every flow in the environment and on the device its two pickers
-   hold (the environments `crampet.yaml` declares, the simulators from `Engine::simulators`, by default the model it
+   passed, duration. Run in the title bar (⌘R) runs every flow in the environment and on the device its pickers
+   hold, recording the screen unless the Recording picker is Off (per window, not kept across launches) (the environments `crampet.yaml` declares, the simulators from `Engine::simulators`, by default the model it
    pins); New Run picks flows by hand or by tag. Both open the new session, whose page is the live progress: state
    rail, flows, the chosen flow's steps, the evidence files and the log. Its header carries the run's time, counting
    while the session has no end, and Cancel (⌘.), offered only for the runs this window started: only the `Engine`
