@@ -1124,3 +1124,24 @@ async fn events_follow_the_steps() {
         matches!(&events[1], RunEvent::StepFinished(step) if step.status == StepStatus::Passed)
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn scroll_until_visible_waits_out_a_list_that_grows_late_at_its_end() {
+    let mut screens = journey();
+    let mut late = FakeElement::row("Row 21");
+    // The third swipe moves nothing, at about snapshot 7; each snapshot and poll take 150 ms,
+    // so row 21 shows 1.5 s later.
+    late.appears_at_snapshot = 17;
+    screens.get_mut("pay").unwrap().push(late);
+    let device =
+        Arc::new(FakeDevice::new(screens, "pay").snapshot_takes(Duration::from_millis(50)));
+    let driver: Arc<dyn UiDriver> = device.clone();
+    let session = DeviceSession::with_timing(APP, driver, SessionTiming::default());
+    let flow = flow(&[
+        r#"- { id: s1, intent: Find row 21, scrollUntilVisible: { selector: { text: "Row 21" } } }"#,
+    ]);
+    let result = runner(&device, Vec::new(), Screenshots::Divergence)
+        .run(&flow, &session, &variables(), &|_| {})
+        .await;
+    assert_eq!(result.status, RunResultStatus::Passed);
+}

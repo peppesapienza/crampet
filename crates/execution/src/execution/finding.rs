@@ -293,7 +293,7 @@ impl FlowExecution<'_> {
             }
             let report = self
                 .session
-                .scroll(scroll_direction(scroll.direction), None)
+                .scroll_patiently(scroll_direction(scroll.direction), None)
                 .await?;
             scrolls += 1;
             tracing::debug!(scrolls, moved = report.changed, "scrolled");
