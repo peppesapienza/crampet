@@ -24,6 +24,8 @@ pub struct RunSetupModel {
     pub device: Option<DeviceId>,
     /// The model `crampet.yaml` pins, as the device picker names its default.
     pub pinned_model: Option<String>,
+    /// Whether runs record the screen (`RunRequest::record_screen`); on until the owner turns it off.
+    pub record_screen: bool,
     /// Why the devices couldn't be listed.
     pub devices_failure: Option<CrampetError>,
     pub is_starting: bool,
@@ -41,6 +43,7 @@ impl RunSetupModel {
             devices: Vec::new(),
             device: None,
             pinned_model: None,
+            record_screen: true,
             devices_failure: None,
             is_starting: false,
             start_failure: None,
@@ -133,6 +136,7 @@ impl RunSetupModel {
             environment: self.environment.clone(),
             device: self.device.clone(),
             trigger: Trigger::App,
+            record_screen: self.record_screen,
             ..RunRequest::default()
         };
         let launcher = Arc::clone(&self.launcher);

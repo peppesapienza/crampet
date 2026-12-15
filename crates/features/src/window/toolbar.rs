@@ -56,6 +56,7 @@ impl ProjectWindow {
             .child(self.project_button(theme))
             .child(self.environment_picker(cx))
             .child(self.device_picker(cx))
+            .child(self.recording_picker(cx))
             .child(drag_area("title-bar-middle").flex_1().min_w(Space::SM))
             .child(
                 Button::new("toolbar-new-flow", "New Flow")
@@ -255,6 +256,31 @@ impl ProjectWindow {
             .help("The environment a run takes its variables and secrets from")
             .open(open, items)
             .on_toggle(cx.listener(|window, _, _, cx| window.toggle_menu(Menu::Environment, cx)))
+    }
+
+    /// `Recording On ⌄`: whether the runs this window starts record their screen (D81).
+    fn recording_picker(&self, cx: &mut Context<Self>) -> MenuPill {
+        let setup = &self.model.run_setup;
+        let open = self.menu == Some(Menu::Recording);
+        let mut items = Vec::new();
+        if open {
+            for (label, record) in [("On", true), ("Off", false)] {
+                items.push(MenuItem::new(
+                    label,
+                    setup.record_screen == record,
+                    cx.listener(move |window, _, _, cx| {
+                        window.model.run_setup.record_screen = record;
+                        window.menu = None;
+                        cx.notify();
+                    }),
+                ));
+            }
+        }
+        let value = if setup.record_screen { "On" } else { "Off" };
+        MenuPill::new("recording", "Recording", value)
+            .help("Whether a run records its screen for the replay; off uses less CPU")
+            .open(open, items)
+            .on_toggle(cx.listener(|window, _, _, cx| window.toggle_menu(Menu::Recording, cx)))
     }
 
     /// `Device iPhone 17 ⌄`. The first choice is the model `crampet.yaml` pins.

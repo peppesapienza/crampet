@@ -129,6 +129,30 @@ async fn starts_a_run_with_the_picked_environment_and_device() {
 }
 
 #[tokio::test]
+async fn the_screen_recording_switch_reaches_the_request() {
+    let launcher = FakeLauncher::new();
+    let mut model = RunSetupModel::new(launcher.clone());
+    model.open(with_environments(&["local"])).await;
+    assert!(model.record_screen);
+
+    model.record_screen = false;
+    model.start(Vec::new(), Vec::new()).await;
+
+    assert!(!launcher.requests.lock().unwrap()[0].record_screen);
+}
+
+#[tokio::test]
+async fn a_run_records_its_screen_unless_the_switch_is_off() {
+    let launcher = FakeLauncher::new();
+    let mut model = RunSetupModel::new(launcher.clone());
+    model.open(with_environments(&["local"])).await;
+
+    model.start(Vec::new(), Vec::new()).await;
+
+    assert!(launcher.requests.lock().unwrap()[0].record_screen);
+}
+
+#[tokio::test]
 async fn a_run_that_doesnt_start_says_why() {
     let launcher = FakeLauncher::new();
     *launcher.failure.lock().unwrap() =

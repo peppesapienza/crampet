@@ -114,6 +114,7 @@ pub(crate) struct SessionPage {
 pub(crate) enum Menu {
     Environment,
     Device,
+    Recording,
     /// A role's model, on the Agents screen.
     Model(AgentRole),
     /// The Author start form's environment.
