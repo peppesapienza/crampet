@@ -27,6 +27,7 @@ pub struct RunCommand {
     pub device: Option<DeviceId>,
     pub heal: HealMode,
     pub ci: bool,
+    pub no_recording: bool,
     pub artifacts_directory: Option<String>,
     pub junit: Option<String>,
     pub project: PathBuf,
@@ -48,6 +49,7 @@ impl RunCommand {
             device,
             heal,
             ci: parsed.flag("ci"),
+            no_recording: parsed.flag("no-recording"),
             artifacts_directory: parsed.one("artifacts-dir").map(str::to_owned),
             junit: parsed.one("junit").map(str::to_owned),
             project: super::project_folder(parsed),
@@ -70,6 +72,7 @@ impl RunCommand {
             device: self.device.clone(),
             heal: self.heal,
             trigger: if self.ci { Trigger::Ci } else { Trigger::Cli },
+            record_screen: !self.no_recording,
             artifacts_directory: self.artifacts_directory.as_deref().map(absolute),
         }
     }
