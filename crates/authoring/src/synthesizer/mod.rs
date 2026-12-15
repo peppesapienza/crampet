@@ -63,6 +63,18 @@ impl Synthesizer {
         trace: &InteractionTrace,
         variables: &HashMap<String, String>,
     ) -> Result<Flow, CrampetError> {
+        self.draft_reporting(header, plan, trace, variables)
+            .map(|drafted| drafted.flow)
+    }
+
+    /// `draft`, with the plan steps the draft says nothing about.
+    pub fn draft_reporting(
+        &self,
+        header: &Header,
+        plan: &Plan,
+        trace: &InteractionTrace,
+        variables: &HashMap<String, String>,
+    ) -> Result<Drafted, CrampetError> {
         // By value; of two variables with the same value, the first name in the plan.
         let mut names: HashMap<String, String> = HashMap::new();
         for name in &plan.vars {
@@ -75,7 +87,7 @@ impl Synthesizer {
         let mut draft = Draft::new(self.default_timeout, header.launch.clone(), names);
         for reference in &plan.reused_flows {
             let run = RunFlow::new(reference.clone(), std::collections::BTreeMap::new())?;
-            draft.append(Drafted::new(
+            draft.append(DraftStep::new(
                 Action::RunFlow(run),
                 Some(format!("Run {reference}")),
                 String::new(),
@@ -83,17 +95,46 @@ impl Synthesizer {
         }
         draft.start_group();
         let mut finish: Option<&Finish> = None;
+        let mut boundaries: Vec<&str> = Vec::new();
+        // The last boundary left nothing, and no action came after it.
+        let mut tail_uncovered = false;
         for entry in trace.entries() {
             match entry {
-                Entry::Action(action) => draft.add(action)?,
-                Entry::StepBoundary { intent, .. } => draft.end_group(intent),
+                Entry::Action(action) => {
+                    tail_uncovered = false;
+                    draft.add(action)?;
+                }
+                Entry::StepBoundary {
+                    intent, assertions, ..
+                } => {
+                    // Before the group is named: a check's scroll belongs to the step.
+                    for assertion in assertions {
+                        draft.add_assertion(assertion)?;
+                    }
+                    boundaries.push(intent);
+                    tail_uncovered = !draft.end_group(intent);
+                    if tail_uncovered {
+                        draft.empty.push(intent.clone());
+                    }
+                }
                 Entry::Finish(last) => finish = Some(last),
                 Entry::Note { .. } | Entry::User { .. } => {}
             }
         }
-        for assertion in finish.map_or(&[][..], |finish| &finish.assertions) {
+        let finishing = finish.map_or(&[][..], |finish| &finish.assertions);
+        // The checks of the final screen are the last step's.
+        if tail_uncovered && !finishing.is_empty() {
+            draft.empty.pop();
+        }
+        // After the last boundary: actions of a last step the Operator never marked.
+        let unmarked_tail = draft.added > draft.group_added || !finishing.is_empty();
+        for assertion in finishing {
             draft.add_assertion(assertion)?;
         }
+        // A scroll still pending ends the recording unwritten: nothing follows it.
+        let mut uncovered = std::mem::take(&mut draft.empty);
+        uncovered.append(&mut draft.scroll_owned);
+        uncovered.extend(unmarked(&plan.intents, &boundaries, unmarked_tail));
         let steps = draft
             .steps
             .into_iter()
@@ -110,7 +151,7 @@ impl Synthesizer {
                 )
             })
             .collect::<Result<Vec<_>, _>>()?;
-        Flow::with(
+        let flow = Flow::with(
             header.id.clone(),
             header.name.clone(),
             header.intent.clone(),
@@ -121,12 +162,24 @@ impl Synthesizer {
                 ..Preconditions::default()
             },
             steps,
-        )
+        )?;
+        Ok(Drafted { flow, uncovered })
     }
 }
 
+/// A flow draft and what it leaves out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drafted {
+    pub flow: Flow,
+    /// The plan steps the draft says nothing about, as the plan words them: one the Operator
+    /// marked done that left no step or check, or never marked at all. A step that finds the app
+    /// already in that state leaves nothing legitimately. It can miss a skipped step when the
+    /// Operator marked as many steps as the plan has, in other words.
+    pub uncovered: Vec<String>,
+}
+
 /// A step before it has an id, and an intent until its plan step is known.
-struct Drafted {
+struct DraftStep {
     action: Action,
     /// The plan step's, or one of its own.
     intent: Option<String>,
@@ -139,7 +192,7 @@ struct Drafted {
     waits_for: Option<ElementSelector>,
 }
 
-impl Drafted {
+impl DraftStep {
     fn new(action: Action, intent: Option<String>, description: String) -> Self {
         Self {
             action,
@@ -165,7 +218,7 @@ struct Draft {
     launch: Option<AppLaunch>,
     /// Variable names by value.
     variables: HashMap<String, String>,
-    steps: Vec<Drafted>,
+    steps: Vec<DraftStep>,
     /// Where the current plan step's actions start.
     group: usize,
     scroll: Option<Scroll>,
@@ -174,6 +227,17 @@ struct Draft {
     /// From a wait that left no step, for the next one: it took that long for the screen to be
     /// ready.
     held_timeout: Option<Duration>,
+    /// Steps added so far, and when the current group started: a group that added none left
+    /// nothing in the flow.
+    added: usize,
+    group_added: usize,
+    /// Marked plan steps that left nothing in the draft.
+    empty: Vec<String>,
+    /// Marked plan steps whose only action is the scroll still pending: covered once it's
+    /// written before the next element.
+    scroll_owned: Vec<String>,
+    /// The checks written since the last action, which a repeat of is written once.
+    checked: Vec<(Check, ElementFingerprint)>,
 }
 
 impl Draft {
@@ -191,20 +255,28 @@ impl Draft {
             scroll: None,
             acted: Vec::new(),
             held_timeout: None,
+            added: 0,
+            group_added: 0,
+            empty: Vec::new(),
+            scroll_owned: Vec::new(),
+            checked: Vec::new(),
         }
     }
 
-    fn append(&mut self, mut step: Drafted) {
+    fn append(&mut self, mut step: DraftStep) {
         step.timeout = step.timeout.or(self.held_timeout.take());
+        self.added += 1;
         self.steps.push(step);
     }
 
     fn start_group(&mut self) {
         self.group = self.steps.len();
+        self.group_added = self.added;
     }
 
     /// Names the plan step's actions: one takes the intent as it is, several each say theirs.
-    fn end_group(&mut self, intent: &str) {
+    /// Whether the step left anything in the draft.
+    fn end_group(&mut self, intent: &str) -> bool {
         let unnamed: Vec<usize> = (self.group..self.steps.len())
             .filter(|&index| self.steps[index].intent.is_none())
             .collect();
@@ -216,15 +288,22 @@ impl Draft {
                 format!("{intent}: {}", lowercased_first(&step.description))
             });
         }
+        let mut covered = self.added > self.group_added;
         if let Some(scroll) = &mut self.scroll
             && scroll.intent.is_none()
         {
             scroll.intent = Some(intent.to_owned());
+            if !covered {
+                self.scroll_owned.push(intent.to_owned());
+                covered = true;
+            }
         }
         self.start_group();
+        covered
     }
 
     fn add(&mut self, action: &trace::Action) -> Result<(), CrampetError> {
+        self.checked.clear();
         match action.outcome() {
             Outcome::Failed { .. } | Outcome::TimedOut => return Ok(()),
             Outcome::Changed | Outcome::Unchanged => {}
@@ -289,7 +368,7 @@ impl Draft {
             }
             Kind::HideKeyboard => {
                 if changed {
-                    self.append(Drafted::new(
+                    self.append(DraftStep::new(
                         Action::HideKeyboard,
                         None,
                         "Hide the keyboard".to_owned(),
@@ -338,7 +417,7 @@ impl Draft {
                 format!("Tap {} on the alert", quoted(button)),
             ),
         };
-        self.append(Drafted::new(
+        self.append(DraftStep::new(
             Action::HandleAlert(response),
             None,
             description,
@@ -369,7 +448,7 @@ impl Draft {
         } else {
             format!("Wait for {shown} to go")
         };
-        let mut step = Drafted::new(Action::WaitFor(wait), None, description);
+        let mut step = DraftStep::new(Action::WaitFor(wait), None, description);
         step.timeout = self.timeout_after(waited);
         step.note = grade_note(&selector);
         if state == trace::WaitState::Visible {
@@ -382,7 +461,9 @@ impl Draft {
 
     fn add_relaunch(&mut self, clear_state: bool) -> Result<(), CrampetError> {
         // What was scrolled is gone with the app.
-        self.scroll = None;
+        if self.scroll.take().is_some() {
+            self.empty.append(&mut self.scroll_owned);
+        }
         let launch = AppLaunch::new(
             clear_state,
             self.launch
@@ -397,7 +478,7 @@ impl Draft {
         } else {
             "Relaunch the app"
         };
-        self.append(Drafted::new(
+        self.append(DraftStep::new(
             Action::LaunchApp(launch),
             None,
             description.to_owned(),
@@ -406,6 +487,14 @@ impl Draft {
     }
 
     fn add_assertion(&mut self, assertion: &ProposedAssertion) -> Result<(), CrampetError> {
+        let checked = (
+            assertion.check.clone(),
+            assertion.target.fingerprint.clone(),
+        );
+        if self.checked.contains(&checked) {
+            return Ok(());
+        }
+        self.checked.push(checked);
         let inside = match assertion.check {
             Check::Visible => stand_in(&assertion.target, &self.acted),
             Check::Text { .. } => None,
@@ -440,7 +529,7 @@ impl Draft {
             Check::Visible => Action::AssertVisible(selector.clone()),
         };
         self.flush_scroll(&Target::new(selector), &name(&shown))?;
-        let mut step = Drafted::new(action, Some(assertion.intent.clone()), String::new());
+        let mut step = DraftStep::new(action, Some(assertion.intent.clone()), String::new());
         step.note = note;
         self.append(step);
         Ok(())
@@ -514,7 +603,7 @@ impl Draft {
         let step_target = Target::with_fallbacks(primary.clone(), fallback.into_iter().collect());
         self.flush_scroll(&step_target, &name(&target.fingerprint))?;
         self.acted.push(target.fingerprint.clone());
-        let mut step = Drafted::new(action(step_target)?, None, description);
+        let mut step = DraftStep::new(action(step_target)?, None, description);
         step.note = grade_note(&primary);
         if self.steps.len() > self.group
             && let Some(last) = self.steps.last()
@@ -531,6 +620,7 @@ impl Draft {
         let Some(scroll) = self.scroll.take() else {
             return Ok(());
         };
+        self.scroll_owned.clear();
         if target.selector.point.is_some() {
             return Err(invalid(format!(
                 "Flows can't scroll to {name}: only a point on the screen finds it"
@@ -539,7 +629,8 @@ impl Draft {
         }
         let max_scrolls = ScrollUntilVisible::DEFAULT_MAX_SCROLLS.max(scroll.count * 2);
         // Not `append`: a held timeout is for the step this scroll comes before.
-        self.steps.push(Drafted::new(
+        self.added += 1;
+        self.steps.push(DraftStep::new(
             Action::ScrollUntilVisible(ScrollUntilVisible::new(
                 target.clone(),
                 scroll.direction,
@@ -666,4 +757,28 @@ fn lowercased_first(text: &str) -> String {
     characters.next().map_or_else(String::new, |first| {
         first.to_lowercase().chain(characters).collect()
     })
+}
+
+/// The plan's steps no boundary names, trimmed and case-insensitively (the Operator may
+/// paraphrase), once per boundary; none when there are as many boundaries as steps, as the
+/// words then differ rather than a step. The last step counts as covered when `unmarked_tail`:
+/// `finish` checked something, or actions came after the last boundary.
+fn unmarked(plan: &[String], boundaries: &[&str], unmarked_tail: bool) -> Vec<String> {
+    if boundaries.len() >= plan.len() {
+        return Vec::new();
+    }
+    let mut left: Vec<String> = boundaries
+        .iter()
+        .map(|boundary| boundary.trim().to_lowercase())
+        .collect();
+    let mut missing: Vec<String> = Vec::new();
+    for (number, step) in plan.iter().enumerate() {
+        let key = step.trim().to_lowercase();
+        if let Some(found) = left.iter().position(|boundary| *boundary == key) {
+            left.swap_remove(found);
+        } else if !(unmarked_tail && number + 1 == plan.len()) {
+            missing.push(step.clone());
+        }
+    }
+    missing
 }

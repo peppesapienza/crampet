@@ -183,8 +183,8 @@ the tool refused), the agent's step boundaries (`mark_step`), `finish` with its 
 and the human's replies.
 - An element is its `ElementFingerprint` together with the redacted snapshot it was picked from (D69), so the trace
   reads on its own and synthesis can check a selector against the screen it was written for.
-- A proposed assertion is structured (D68): an intent in words, a check (visible, or text equals) and an element of the
-  final screen.
+- A proposed assertion is structured (D68): an intent in words, a check (visible, or text equals) and an element of
+  the screen it was made on: the final one for `finish`, the step's own for `mark_step`.
 
 An `ArtifactRef` (a file in a session's artifacts directory: a screenshot, a video) and `Cost` (USD, tokens, turns,
 wall-clock) join Primitives with the first context that needs them.
@@ -227,6 +227,16 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
   `UNSUPPORTED` until flows can say them.
 - **Intents.** The actions before a step boundary take its intent: one action as it is, several as
   `<intent>: <what it does>`. Actions after the last boundary say what they do (`Tap “Continue”`).
+- **Checks where they happened (D68).** A boundary's assertions are written after that plan step's actions and
+  before the next step's, through the rules below; `finish`'s follow the last step. The same check on the same element
+  repeated by `finish` with no action in between is written once. A plan step the draft says nothing about is reported
+  to the person at review, by name (a `warning` log, so also in the event log): one the Operator marked that left no
+  step and no check (a scroll counts once the next element's step writes it), or, when it marked fewer steps than the
+  plan has, one no boundary names (trimmed, case-insensitively; the last step counts as covered by `finish`'s checks or
+  by actions after the last boundary). It can miss a skipped step when the Operator marks as many steps as the plan
+  has, in other words. A step that finds the app already in that state legitimately leaves nothing, so the report
+  says what the recording left and asks the person to check, never calls it an error, and saving isn't blocked. The
+  recording card at review lists the steps' checks with the final ones.
 - **Text.** `fill_secret` types `${secrets.NAME}`. Typed text, a label or text in a selector, or an asserted text that
   is exactly a plan variable's value is that `${vars.NAME}`, so the flow doesn't mix the variable with its recorded
   value; identifiers stay literal. A selector never uses a string that redaction marked, which the run can't match; an

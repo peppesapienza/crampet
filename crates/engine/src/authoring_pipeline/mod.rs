@@ -567,8 +567,19 @@ impl Synthesis {
         let draft = Synthesizer {
             default_timeout: pipeline.project.config.defaults.timeout,
         }
-        .draft(&pipeline.header, plan, trace, &variables)?;
+        .draft_reporting(&pipeline.header, plan, trace, &variables)?;
+        let (draft, uncovered) = (draft.flow, draft.uncovered);
         if attempts == 0 {
+            // A warning, so the CLI prints it and the app's feed shows it; saving isn't blocked.
+            for step in &uncovered {
+                let _ = pipeline.session().record(&SessionEvent::Log {
+                    level: LogLevel::Warning,
+                    message: format!(
+                        "The recording left nothing for the step “{step}”: check that the flow \
+                         covers it"
+                    ),
+                });
+            }
             let polished = pipeline.review(&draft, plan, report).await;
             self.reviewed = polished != draft;
             return Ok(Input::Synthesized(Box::new(polished)));

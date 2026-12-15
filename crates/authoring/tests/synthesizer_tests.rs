@@ -985,3 +985,245 @@ fn trace_round_trips_through_json() {
         serde_json::from_str(&serde_json::to_string(&trace).unwrap()).unwrap();
     assert_eq!(decoded, trace);
 }
+
+fn checking(intent: &str, assertions: Vec<ProposedAssertion>) -> Entry {
+    Entry::StepBoundary {
+        // A whole second: the trace file keeps no more (see `trace_round_trips_through_json`).
+        at: SystemTime::UNIX_EPOCH + Duration::from_hours(490_000),
+        intent: intent.to_owned(),
+        assertions,
+    }
+}
+
+fn report(plan: &Plan, entries: Vec<Entry>) -> (Flow, Vec<String>) {
+    let drafted = Synthesizer::default()
+        .draft_reporting(
+            &header(),
+            plan,
+            &InteractionTrace::new(entries),
+            &HashMap::new(),
+        )
+        .unwrap();
+    (drafted.flow, drafted.uncovered)
+}
+
+#[test]
+fn a_check_made_between_two_steps_lands_between_them() {
+    let first = screen(vec![
+        N::new(Role::Button).id("next").label("Next"),
+        N::new(Role::StaticText).id("title").text("Welcome"),
+    ]);
+    let second = screen(vec![N::new(Role::Button).id("done").label("Done")]);
+    let entries = vec![
+        on(Kind::Tap, &first, "e2"),
+        checking(
+            "Open the next screen",
+            vec![assertion("The title shows", text("Welcome"), &first, "e3")],
+        ),
+        on(Kind::Tap, &second, "e2"),
+        boundary("Finish"),
+    ];
+    let (flow, uncovered) = report(&plan(&["Open the next screen", "Finish"]), entries);
+    assert_eq!(
+        intents(&flow),
+        ["Open the next screen", "The title shows", "Finish"]
+    );
+    assert_eq!(uncovered, Vec::<String>::new());
+}
+
+#[test]
+fn finish_repeating_a_check_with_no_action_between_writes_it_once() {
+    let screen = screen(vec![N::new(Role::StaticText).id("title").text("Welcome")]);
+    let check = || assertion("The title shows", Check::Visible, &screen, "e2");
+    let entries = vec![
+        checking("Look", vec![check()]),
+        finish("Done", vec![check()]),
+    ];
+    let (flow, _) = report(&plan(&["Look"]), entries);
+    assert_eq!(intents(&flow), ["The title shows"]);
+
+    let again = screen_with_tap();
+    let entries = vec![
+        checking("Look", vec![check()]),
+        on(Kind::Tap, &again, "e2"),
+        finish("Done", vec![check()]),
+    ];
+    let (flow, _) = report(&plan(&["Look"]), entries);
+    assert_eq!(
+        intents(&flow).len(),
+        3,
+        "an action between: {:?}",
+        intents(&flow)
+    );
+}
+
+fn screen_with_tap() -> Snapshot {
+    screen(vec![N::new(Role::Button).id("go").label("Go")])
+}
+
+#[test]
+fn reports_a_step_that_left_nothing_and_not_one_that_did() {
+    let screen = screen_with_tap();
+    let check = assertion("Go shows", Check::Visible, &screen, "e2");
+    let entries = vec![
+        on(Kind::Tap, &screen, "e2"),
+        boundary("Tap Go"),
+        boundary("Already signed in"),
+        checking("Look at Go", vec![check]),
+        boundary("Silent"),
+        finish("Done", Vec::new()),
+    ];
+    let (_, uncovered) = report(
+        &plan(&["Tap Go", "Already signed in", "Look at Go", "Silent"]),
+        entries,
+    );
+    assert_eq!(uncovered, ["Already signed in", "Silent"]);
+}
+
+#[test]
+fn the_last_steps_check_on_the_final_screen_covers_it() {
+    let screen = screen_with_tap();
+    let entries = vec![
+        boundary("See Go"),
+        finish(
+            "Done",
+            vec![assertion("Go shows", Check::Visible, &screen, "e2")],
+        ),
+    ];
+    let (_, uncovered) = report(&plan(&["See Go"]), entries);
+    assert_eq!(uncovered, Vec::<String>::new());
+}
+
+#[test]
+fn a_boundary_with_checks_round_trips_and_an_old_one_decodes() {
+    let screen = screen_with_tap();
+    let entry = checking(
+        "Look",
+        vec![assertion("Go shows", Check::Visible, &screen, "e2")],
+    );
+    let at = SystemTime::UNIX_EPOCH;
+    let trace = InteractionTrace::new(vec![entry]);
+    let decoded: InteractionTrace =
+        serde_json::from_str(&serde_json::to_string(&trace).unwrap()).unwrap();
+    assert_eq!(decoded, trace);
+
+    let old = InteractionTrace::new(vec![Entry::StepBoundary {
+        at,
+        intent: "Look".to_owned(),
+        assertions: Vec::new(),
+    }]);
+    let json = serde_json::to_string(&old).unwrap();
+    assert!(!json.contains("assertions"), "{json}");
+    assert_eq!(
+        serde_json::from_str::<InteractionTrace>(&json).unwrap(),
+        old
+    );
+}
+
+fn scrolled() -> (Snapshot, Kind) {
+    let list = screen(vec![
+        N::new(Role::ScrollView).children(vec![N::new(Role::Cell).id("row.card").label("Card")]),
+    ]);
+    (
+        list,
+        Kind::Scroll {
+            direction: ScrollDirection::Down,
+        },
+    )
+}
+
+#[test]
+fn a_step_that_only_scrolls_is_covered_by_the_scroll_the_next_element_writes() {
+    let (list, down) = scrolled();
+    let entries = vec![
+        on(down, &list, "e2"),
+        boundary("Scroll down"),
+        on(Kind::Tap, &list, "e3"),
+        boundary("Open the card"),
+    ];
+    let (flow, uncovered) = report(&plan(&["Scroll down", "Open the card"]), entries);
+    assert_eq!(uncovered, Vec::<String>::new());
+    assert_eq!(intents(&flow)[0], "Scroll down");
+}
+
+#[test]
+fn a_step_whose_scroll_is_never_written_is_reported() {
+    let (list, down) = scrolled();
+    let entries = vec![
+        on(Kind::Tap, &list, "e3"),
+        boundary("Open the card"),
+        on(down, &list, "e2"),
+        boundary("Scroll down"),
+    ];
+    let (flow, uncovered) = report(&plan(&["Open the card", "Scroll down"]), entries);
+    assert_eq!(flow.steps.len(), 1);
+    assert_eq!(uncovered, ["Scroll down"]);
+
+    // A relaunch loses what was scrolled.
+    let (list, down) = scrolled();
+    let entries = vec![
+        on(down, &list, "e2"),
+        boundary("Scroll down"),
+        act(
+            Kind::Relaunch { clear_state: false },
+            None,
+            Outcome::Changed,
+        ),
+        boundary("Restart"),
+    ];
+    let (_, uncovered) = report(&plan(&["Scroll down", "Restart"]), entries);
+    assert_eq!(uncovered, ["Scroll down"]);
+}
+
+#[test]
+fn reports_a_plan_step_the_operator_never_marked() {
+    let screen = screen_with_tap();
+    let entries = vec![
+        on(Kind::Tap, &screen, "e2"),
+        boundary(" tap go "),
+        on(Kind::Tap, &screen, "e2"),
+        boundary("DONE"),
+    ];
+    let (_, uncovered) = report(&plan(&["Tap Go", "Open Settings", "Done"]), entries);
+    assert_eq!(uncovered, ["Open Settings"]);
+}
+
+#[test]
+fn a_paraphrase_is_not_a_missing_step_and_the_last_step_can_be_unmarked() {
+    let screen = screen_with_tap();
+    // As many boundaries as steps: the words differ, a step isn't missing.
+    let entries = vec![
+        on(Kind::Tap, &screen, "e2"),
+        boundary("Press Go"),
+        on(Kind::Tap, &screen, "e2"),
+        boundary("Finish up"),
+    ];
+    let (_, uncovered) = report(&plan(&["Tap Go", "Done"]), entries);
+    assert_eq!(uncovered, Vec::<String>::new());
+
+    // The last step never marked, but its actions came after the last boundary.
+    let entries = vec![
+        on(Kind::Tap, &screen, "e2"),
+        boundary("Tap Go"),
+        on(Kind::Tap, &screen, "e2"),
+    ];
+    let (_, uncovered) = report(&plan(&["Tap Go", "Done"]), entries);
+    assert_eq!(uncovered, Vec::<String>::new());
+
+    // Or `finish` checked something.
+    let entries = vec![
+        on(Kind::Tap, &screen, "e2"),
+        boundary("Tap Go"),
+        finish(
+            "Done",
+            vec![assertion("Go shows", Check::Visible, &screen, "e2")],
+        ),
+    ];
+    let (_, uncovered) = report(&plan(&["Tap Go", "Done"]), entries);
+    assert_eq!(uncovered, Vec::<String>::new());
+
+    // Neither: it's reported.
+    let entries = vec![on(Kind::Tap, &screen, "e2"), boundary("Tap Go")];
+    let (_, uncovered) = report(&plan(&["Tap Go", "Done"]), entries);
+    assert_eq!(uncovered, ["Done"]);
+}
