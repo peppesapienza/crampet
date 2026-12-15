@@ -317,16 +317,26 @@ impl DriverLauncher for NoDrivers {
     }
 }
 
+/// Every driver start ended in a stop (a second one is harmless), or was dropped half-way:
+/// nothing is left running.
+pub fn assert_nothing_left_running(log: &[String]) {
+    let count = |prefix: &str| log.iter().filter(|call| call.starts_with(prefix)).count();
+    assert!(
+        count("startDriver") <= count("stopDriver") + count("abortDriverStart"),
+        "{log:?}"
+    );
+}
+
 /// Fakes of every adapter: these simulators, this Xcode project's apps, and these builds.
 pub fn fake_adapters(
     simulators: Vec<DeviceInfo>,
     apps: BTreeMap<String, Vec<XcodeApp>>,
     builds: Arc<FakeBuildStrategy>,
 ) -> Adapters {
-    let devices = Arc::new(FakeLifecycle {
-        log: Arc::new(CallLog::default()),
-        devices: Some(simulators),
-    });
+    let devices = Arc::new(FakeLifecycle::new(
+        Arc::new(CallLog::default()),
+        Some(simulators),
+    ));
     Adapters::ios(
         PlatformAdapters {
             builds,
@@ -357,14 +367,13 @@ impl FakePlatform {
         let calls = Arc::new(CallLog::default());
         Self {
             builds: Arc::new(FakeBuildStrategy::new(build_failure, gated)),
-            device: Arc::new(FakeLifecycle {
-                log: Arc::clone(&calls),
-                devices: None,
-            }),
+            device: Arc::new(FakeLifecycle::new(Arc::clone(&calls), None)),
             drivers: Arc::new(FakeDrivers {
                 ui,
                 log: Arc::clone(&calls),
                 typed: typed.map(str::to_owned),
+                start_gate: watch::Sender::new(true),
+                start_failure: Mutex::new(None),
             }),
             calls,
         }
@@ -392,6 +401,38 @@ pub struct FakeDrivers {
     ui: Arc<dyn UiDriver>,
     log: Arc<CallLog>,
     typed: Option<String>,
+    start_gate: watch::Sender<bool>,
+    start_failure: Mutex<Option<CrampetError>>,
+}
+
+impl FakeDrivers {
+    /// Makes every `start` wait for `release_start`.
+    pub fn hold_start(&self) {
+        self.start_gate.send_replace(false);
+    }
+
+    pub fn release_start(&self) {
+        self.start_gate.send_replace(true);
+    }
+
+    /// Makes every `start` fail, once released.
+    pub fn fail_start(&self, failure: CrampetError) {
+        *self
+            .start_failure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(failure);
+    }
+}
+
+/// Notes `abortDriverStart` unless it's defused: a start that was dropped before it ended.
+struct StartInProgress<'a>(Option<&'a CallLog>);
+
+impl Drop for StartInProgress<'_> {
+    fn drop(&mut self) {
+        if let Some(log) = self.0 {
+            log.note("abortDriverStart");
+        }
+    }
 }
 
 #[async_trait]
@@ -410,6 +451,17 @@ impl DriverLauncher for FakeDrivers {
         redaction: &SecretRedaction,
     ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
         self.log.note(format!("startDriver {device}"));
+        let mut in_progress = StartInProgress(Some(&self.log));
+        let _ = self.start_gate.subscribe().wait_for(|open| *open).await;
+        in_progress.0 = None;
+        let failure = self
+            .start_failure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(failure) = failure {
+            return Err(failure);
+        }
         if let Some(typed) = &self.typed {
             fs::create_dir_all(log.parent().unwrap()).unwrap();
             fs::write(
@@ -450,6 +502,36 @@ impl LaunchedDriver for FakeDriver {
 pub struct FakeLifecycle {
     log: Arc<CallLog>,
     devices: Option<Vec<DeviceInfo>>,
+    install_gate: watch::Sender<bool>,
+    install_failure: Mutex<Option<CrampetError>>,
+}
+
+impl FakeLifecycle {
+    fn new(log: Arc<CallLog>, devices: Option<Vec<DeviceInfo>>) -> Self {
+        Self {
+            log,
+            devices,
+            install_gate: watch::Sender::new(true),
+            install_failure: Mutex::new(None),
+        }
+    }
+
+    /// Makes every `install` wait for `release_install`.
+    pub fn hold_install(&self) {
+        self.install_gate.send_replace(false);
+    }
+
+    pub fn release_install(&self) {
+        self.install_gate.send_replace(true);
+    }
+
+    /// Makes every `install` fail, once released.
+    pub fn fail_install(&self, failure: CrampetError) {
+        *self
+            .install_failure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(failure);
+    }
 }
 
 pub fn sim_1() -> DeviceId {
@@ -525,6 +607,15 @@ impl DeviceLifecycle for FakeLifecycle {
 
     async fn install(&self, artifact: &Path, _: &DeviceId) -> Result<(), CrampetError> {
         self.only_lists()?;
+        let _ = self.install_gate.subscribe().wait_for(|open| *open).await;
+        let failure = self
+            .install_failure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(failure) = failure {
+            return Err(failure);
+        }
         self.log.note(format!(
             "install {}",
             artifact.file_name().unwrap().to_string_lossy()

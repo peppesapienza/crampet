@@ -176,9 +176,15 @@ they can't run in its environment, with why, D41), and returns while the session
 
 1. `building`: the app, through `build` (D47), and the driver, side by side. The driver is built from the sources
    `doctor` reports (`DriverSources::locate`, D55), through `device`'s `DriverLauncher` port
-   (`XcuiTestDriverLauncher`). The simulator boots meanwhile: it needs neither build.
-2. `preparingDevice`: boot the simulator in the run's locale (D29), install the app, start the driver, whose
-   output is `artifacts/driver.log`, with the run's secrets redacted (XCTest logs what it types; #128).
+   (`XcuiTestDriverLauncher`). The simulator boots meanwhile: it needs neither build. The driver starts as soon as
+   its own products and the booted simulator are there, so it comes up while the app is still building and
+   installing: it needs the simulator, not the app (#360). `building` still ends when both builds do.
+2. `preparingDevice`: the boot in the run's locale (D29), the app's install and the driver's start run to their end,
+   the driver's output going to `artifacts/driver.log` with the run's secrets redacted (XCTest logs what it types;
+   #128). Several can fail: the error reported is the first in the order app build, driver build, boot, install,
+   driver start. Whatever fails or is cancelled, a driver already up or starting is stopped with its process tree.
+   The simulator's settings (system prompts, the keyboard) aren't written here but by each flow's setup, as a flow
+   chooses its prompts.
 3. `runStarted`, and the run's row in the index, now that its setup is known: device, OS, locale, the build's
    fingerprint. A build, device or driver that fails before this ends the session `error`, with no run in the index.
 4. `executing`: each flow on a new `DeviceSession`, through `Runner`. Its steps are logged as they start and
@@ -298,7 +304,7 @@ redacted of the session's secrets; a cause from below (an I/O error, a child pro
 
 `device` (#188) is for building and debugging what an agent sees: it calls the device tools by hand against a live
 simulator. It prepares the device as a run does (`Engine::open_device`, which prepares the device as `start_run` does:
-build the app and the driver while the pinned simulator boots, install, start the driver), launches the app with the
+build the app and the driver while the pinned simulator boots, then install and start the driver side by side), launches the app with the
 `--launch-arg`s, and then prompts. A line is a tool and its arguments, `tap {"ref":"e3"}` or `tap ref=e3`
 (`name=value` pairs; a JSON number, boolean or null stays one, anything else is a string); `tools` lists the tools,
 `help <tool>` shows a description and schema, `quit` or end of input ends. The result is printed as the agent would see

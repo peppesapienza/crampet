@@ -19,7 +19,7 @@ use crampet_persistence::{EventLog, SqliteRunRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};
 use support::runs::{HangingDriver, Setup, flow, flows, on_sim_1, set_up};
-use support::{collect, summary};
+use support::{assert_nothing_left_running, collect, summary};
 
 const NO_ASSERTION: &str = "warning a/home.flow.yaml: Nothing is asserted after `s2`, the last \
                             action: the flow passes whatever it did";
@@ -99,19 +99,22 @@ async fn a_run_goes_through_its_states_and_records_everything() {
             .collect::<Vec<_>>(),
         [false]
     );
-    // The device boots while the app and the driver build.
+    // The device boots while the app and the driver build, and the driver starts, once both are
+    // there, while the app installs.
     let log = platform.log();
     assert_eq!(
-        log[..2].iter().cloned().collect::<HashSet<_>>(),
+        log[..4].iter().cloned().collect::<HashSet<_>>(),
         HashSet::from([
             "buildDriver".to_owned(),
-            "boot id sim-1 in en_US".to_owned()
+            "boot id sim-1 in en_US".to_owned(),
+            "install App.app".to_owned(),
+            "startDriver sim-1".to_owned()
         ])
     );
-    assert_eq!(
-        log[2..],
-        ["install App.app", "startDriver sim-1", "stopDriver"]
-    );
+    let position = |call: &str| log.iter().position(|logged| logged == call).unwrap();
+    assert!(position("startDriver sim-1") > position("buildDriver"));
+    assert!(position("startDriver sim-1") > position("boot id sim-1 in en_US"));
+    assert_eq!(log[4], "stopDriver");
 
     // The index: the run, from `runStarted` to the terminal entry, and each flow's result.
     let runs = SqliteRunRepository::new(engine.index().unwrap());
@@ -272,7 +275,7 @@ async fn a_build_that_fails_ends_the_session_without_a_run() {
             .iter()
             .any(|s| s.starts_with("runStarted"))
     );
-    assert!(!platform.log().iter().any(|c| c.starts_with("startDriver")));
+    assert_nothing_left_running(&platform.log());
     let runs = SqliteRunRepository::new(engine.index().unwrap());
     assert_eq!(runs.run(&handle.run).await.unwrap(), None);
 }
@@ -582,4 +585,226 @@ steps:
             .collect::<Vec<_>>(),
         [NO_ASSERTION]
     );
+}
+
+// Preparing the device: the driver starts while the app builds and installs
+
+/// Waits until the fakes have logged `call`.
+async fn until_logged(platform: &support::FakePlatform, call: &str) {
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !platform.log().iter().any(|logged| logged == call) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("{call} wasn't logged: {:?}", platform.log()));
+}
+
+/// The error the session ended with, once it has ended.
+async fn ended_with(
+    engine: &crampet_engine::Engine,
+    handle: &crampet_engine::RunHandle,
+) -> SessionState {
+    let entries = collect(engine.events(&handle.session, 1).await).await;
+    match entries.last().map(|entry| entry.event.clone()) {
+        Some(SessionEvent::StateChanged { state, error }) => {
+            ENDED_ERROR.with(|cell| *cell.borrow_mut() = error);
+            state
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+thread_local! {
+    static ENDED_ERROR: std::cell::RefCell<Option<CrampetError>> = const { std::cell::RefCell::new(None) };
+}
+
+fn ended_error() -> Option<CrampetError> {
+    ENDED_ERROR.with(|cell| cell.borrow().clone())
+}
+
+#[tokio::test]
+async fn the_driver_starts_while_the_app_is_still_building() {
+    let (engine, platform, project) = set_up(Setup {
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+
+    until_logged(&platform, "startDriver sim-1").await;
+    assert!(!platform.log().iter().any(|c| c.starts_with("install")));
+    platform.builds.release();
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Completed);
+    let log = platform.log();
+    let position = |call: &str| log.iter().position(|c| c == call).unwrap();
+    assert!(position("startDriver sim-1") < position("install App.app"));
+}
+
+#[tokio::test]
+async fn the_states_are_still_building_then_preparing_the_device() {
+    let (engine, platform, project) = set_up(Setup {
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+    until_logged(&platform, "startDriver sim-1").await;
+    platform.builds.release();
+
+    let entries = collect(engine.events(&handle.session, 1).await).await;
+    let states: Vec<_> = summaries(&entries)
+        .into_iter()
+        .filter(|s| s.starts_with("state"))
+        .collect();
+    assert_eq!(
+        states,
+        [
+            "state queued",
+            "state building",
+            "state preparingDevice",
+            "state executing",
+            "state completed"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_build_that_fails_after_the_driver_is_up_stops_the_driver() {
+    let failure = CrampetError::new(Code::BuildFailed, "App didn't build");
+    let (engine, platform, project) = set_up(Setup {
+        build_failure: Some(failure.clone()),
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+    until_logged(&platform, "startDriver sim-1").await;
+    platform.builds.release();
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Error);
+    assert_eq!(ended_error(), Some(failure));
+    assert_nothing_left_running(&platform.log());
+    assert!(!platform.log().iter().any(|c| c.starts_with("install")));
+}
+
+#[tokio::test]
+async fn a_build_that_fails_while_the_driver_starts_stops_it() {
+    let failure = CrampetError::new(Code::BuildFailed, "App didn't build");
+    let (engine, platform, project) = set_up(Setup {
+        build_failure: Some(failure.clone()),
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    platform.drivers.hold_start();
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+    until_logged(&platform, "startDriver sim-1").await;
+    platform.builds.release();
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Error);
+    assert_eq!(ended_error(), Some(failure));
+    assert_nothing_left_running(&platform.log());
+}
+
+#[tokio::test]
+async fn the_builds_error_comes_before_the_driver_starts() {
+    let failure = CrampetError::new(Code::BuildFailed, "App didn't build");
+    let (engine, platform, project) = set_up(Setup {
+        build_failure: Some(failure.clone()),
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    platform
+        .drivers
+        .fail_start(CrampetError::new(Code::DriverStartFailed, "no driver"));
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+    until_logged(&platform, "startDriver sim-1").await;
+    platform.builds.release();
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Error);
+    assert_eq!(ended_error(), Some(failure));
+}
+
+#[tokio::test]
+async fn an_install_that_fails_stops_a_driver_that_is_up_or_starting() {
+    for holding in [false, true] {
+        let failure = CrampetError::new(Code::ProcessFailed, "no install");
+        let (engine, platform, project) = set_up(Setup::default()).await;
+        platform.device.fail_install(failure.clone());
+        if holding {
+            platform.drivers.hold_start();
+        }
+        let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+
+        assert_eq!(ended_with(&engine, &handle).await, SessionState::Error);
+        assert_eq!(ended_error(), Some(failure), "holding: {holding}");
+        assert_nothing_left_running(&platform.log());
+    }
+}
+
+#[tokio::test]
+async fn the_installs_error_comes_before_the_driver_starts() {
+    let failure = CrampetError::new(Code::ProcessFailed, "no install");
+    let (engine, platform, project) = set_up(Setup::default()).await;
+    platform.device.hold_install();
+    platform.device.fail_install(failure.clone());
+    platform
+        .drivers
+        .fail_start(CrampetError::new(Code::DriverStartFailed, "no driver"));
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+    until_logged(&platform, "startDriver sim-1").await;
+    // The driver's start has failed; the install, which would have come first, still decides.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    platform.device.release_install();
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Error);
+    assert_eq!(ended_error(), Some(failure));
+}
+
+#[tokio::test]
+async fn a_driver_that_fails_to_start_ends_the_run() {
+    let failure = CrampetError::new(Code::DriverStartFailed, "no driver");
+    let (engine, platform, project) = set_up(Setup::default()).await;
+    platform.drivers.fail_start(failure.clone());
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Error);
+    assert_eq!(ended_error(), Some(failure));
+}
+
+#[tokio::test]
+async fn cancelling_while_the_driver_is_up_and_the_app_builds_stops_it() {
+    let (engine, platform, project) = set_up(Setup {
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+    until_logged(&platform, "startDriver sim-1").await;
+    // Up: the fake's start returns at once.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    engine.cancel(&handle.session).await;
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Cancelled);
+    assert!(platform.log().contains(&"stopDriver".to_owned()));
+    assert_nothing_left_running(&platform.log());
+}
+
+#[tokio::test]
+async fn cancelling_while_the_driver_starts_stops_it() {
+    let (engine, platform, project) = set_up(Setup {
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    platform.drivers.hold_start();
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+    until_logged(&platform, "startDriver sim-1").await;
+    engine.cancel(&handle.session).await;
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Cancelled);
+    assert_nothing_left_running(&platform.log());
 }

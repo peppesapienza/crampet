@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
@@ -24,75 +23,7 @@ use crate::{Engine, elapsed_ms};
 pub(crate) struct PreparedDevice {
     pub(crate) info: DeviceInfo,
     pub(crate) build: Build,
-    pub(crate) driver: Box<dyn LaunchedDriver>,
-}
-
-impl Engine {
-    /// What a run and a device session both start from: boots `spec`, builds the app and the
-    /// driver, installs the app and starts the driver, writing its log to `driver_log` with
-    /// `redaction`'s secrets hidden (D43). `building` is called before the build starts,
-    /// `preparing_device` once the builds are done, before the device is touched. On failure
-    /// nothing is left running.
-    #[expect(clippy::too_many_arguments, reason = "two phase callbacks")]
-    pub(crate) async fn prepare_device(
-        &self,
-        project: &Project,
-        platform: Platform,
-        spec: &DeviceSpec,
-        driver_log: &Path,
-        redaction: &SecretRedaction,
-        building: impl FnOnce() -> Result<(), CrampetError>,
-        preparing_device: impl FnOnce() -> Result<(), CrampetError>,
-    ) -> Result<PreparedDevice, CrampetError> {
-        let adapters = self.adapters().on(platform)?.clone();
-        let started = Instant::now();
-        building()?;
-        // Booting needs neither build, and a cold boot takes as long as a build. A failed build
-        // is reported before the boot is: the boot's outcome is looked at only once both builds
-        // are done, as `async let` does in the Swift build.
-        // The device adapter logs the boot, the install and the driver's start, with more than
-        // the engine knows; the engine logs the whole phase.
-        let boot = adapters.devices.boot(spec);
-        tokio::pin!(boot);
-        let builds = async {
-            tokio::join!(
-                self.build(project, platform, false),
-                adapters.drivers.build()
-            )
-        };
-        tokio::pin!(builds);
-        let mut booted = None;
-        let (build, driver_build) = loop {
-            tokio::select! {
-                result = &mut boot, if booted.is_none() => booted = Some(result),
-                built = &mut builds => break built,
-            }
-        };
-        let build = build?;
-        let driver_build = driver_build?;
-
-        preparing_device()?;
-        let info = match booted {
-            Some(result) => result?,
-            None => boot.await?,
-        };
-        adapters.devices.install(&build.artifact, &info.id).await?;
-        let driver = adapters
-            .drivers
-            .start(&driver_build, &info.id, driver_log, redaction)
-            .await?;
-        tracing::info!(
-            device = %info.name,
-            os = %info.os_version,
-            elapsed_ms = elapsed_ms(started),
-            "device prepared"
-        );
-        Ok(PreparedDevice {
-            info,
-            build,
-            driver,
-        })
-    }
+    pub(crate) driver: Arc<dyn LaunchedDriver>,
 }
 
 /// A run session's work, once `start_run` has checked its inputs (docs/03-domain-model.md, Run
@@ -189,6 +120,12 @@ impl RunPipeline {
                     self.record(&SessionEvent::state_changed(SessionState::PreparingDevice))
                         .map(drop)
                 },
+                |driver| {
+                    progress
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .driver = Some(Arc::clone(driver));
+                },
             )
             .await?;
         let PreparedDevice {
@@ -196,11 +133,6 @@ impl RunPipeline {
             build,
             driver,
         } = prepared;
-        let driver: Arc<dyn LaunchedDriver> = Arc::from(driver);
-        progress
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .driver = Some(Arc::clone(&driver));
         self.session.device_up(driver.ui());
         if self.request.record_screen {
             self.session.start_recording(driver.ui())?;

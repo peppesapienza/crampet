@@ -291,10 +291,13 @@ impl AuthoringPipeline {
                 &self.redaction,
                 || Ok(()),
                 || Ok(()),
+                |driver| {
+                    held.lock().unwrap_or_else(PoisonError::into_inner).driver =
+                        Some(Arc::clone(driver));
+                },
             )
             .await?;
-        let driver: Arc<dyn LaunchedDriver> = Arc::from(prepared.driver);
-        held.lock().unwrap_or_else(PoisonError::into_inner).driver = Some(Arc::clone(&driver));
+        let driver = Arc::clone(&prepared.driver);
         session.device_up(driver.ui());
         session.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),

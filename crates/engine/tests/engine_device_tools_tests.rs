@@ -13,7 +13,7 @@ use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Role};
 use crampet_projects::Project;
 use support::runs::{Foreground, flows, screens};
-use support::{FakePlatform, configuration, sim_1};
+use support::{FakePlatform, assert_nothing_left_running, configuration, sim_1};
 
 fn request() -> DeviceRequest {
     DeviceRequest {
@@ -40,16 +40,18 @@ async fn opening_prepares_the_device_and_refs_hold_from_one_call_to_the_next() {
         .unwrap();
     assert_eq!(bench.device.name, "iPhone 17");
     assert_eq!(bench.app_id, "com.example.app");
-    // As in a run: the device boots while the builds run.
+    // As in a run: the device boots while the builds run, and the driver starts while the app
+    // installs.
     let log = platform.log();
     assert_eq!(
-        log[..2].iter().cloned().collect::<HashSet<_>>(),
+        log.iter().cloned().collect::<HashSet<_>>(),
         HashSet::from([
             "buildDriver".to_owned(),
-            "boot id sim-1 in en_US".to_owned()
+            "boot id sim-1 in en_US".to_owned(),
+            "install App.app".to_owned(),
+            "startDriver sim-1".to_owned()
         ])
     );
-    assert_eq!(log[2..], ["install App.app", "startDriver sim-1"]);
     let names: Vec<&str> = bench.tools.iter().map(|tool| tool.name.as_str()).collect();
     assert!(
         names.contains(&"observe") && names.contains(&"relaunch") && names.contains(&"fill_secret")
@@ -133,7 +135,7 @@ async fn a_failed_build_leaves_nothing_running() {
     let scripted = Arc::new(ScriptedDriver::new(screens()));
     let (engine, platform, project) = set_up(&scripted, Some(failure), &[]).await;
     assert!(engine.open_device(&project, request()).await.is_err());
-    assert!(!platform.log().contains(&"startDriver sim-1".to_owned()));
+    assert_nothing_left_running(&platform.log());
 }
 
 #[tokio::test]
