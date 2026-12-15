@@ -284,6 +284,7 @@ commit messages: both are started by hand while the runner's credits are out. `p
 | [11-decisions](docs/11-decisions.md) | Before making a call that belongs to the owner |
 | [12-references](docs/12-references.md) | External tools, prior art, verified facts |
 | [13-rust-rebuild](docs/13-rust-rebuild.md) | The crate map, the app on GPUI, how the port was checked |
+| [benchmarks/](docs/benchmarks/README.md) | Speed, reliability and authoring against Maestro and agent-device; rerunning it |
 | [adr/](docs/adr/README.md) | Why things are the way they are |
 
 The big docs (02, 03, 04, 06, 08) open with a **Map** of their sections: read the section you need, not the whole file.
