@@ -1,0 +1,130 @@
+crampet: 0
+id: bench.micro-assert
+name: Bench, 30 assertions
+intent: Check the greeting 30 times
+tags: [bench]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]
+steps:
+  - id: m1
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m2
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m3
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m4
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m5
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m6
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m7
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m8
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m9
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m10
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m11
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m12
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m13
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m14
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m15
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m16
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m17
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m18
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m19
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m20
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m21
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m22
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m23
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m24
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m25
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m26
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m27
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m28
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m29
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }
+  - id: m30
+    intent: The greeting is shown
+    assertVisible:
+      selector: { id: "home.greeting" }

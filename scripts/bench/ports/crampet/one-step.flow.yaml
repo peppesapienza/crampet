@@ -1,0 +1,14 @@
+crampet: 0
+id: bench.one-step
+name: Bench, one step
+intent: Launch signed in and see Home
+tags: [bench]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]
+steps:
+  - id: s1
+    intent: Home is shown
+    assertVisible:
+      selector: { id: "home.greeting" }

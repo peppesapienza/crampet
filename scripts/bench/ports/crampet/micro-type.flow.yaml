@@ -1,0 +1,164 @@
+crampet: 0
+id: bench.micro-type
+name: Bench, 30 text entries
+intent: Type into the email field 30 times
+tags: [bench]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetTestMode", "-crampetDisableAnimations"]
+steps:
+  - id: s1
+    intent: Open the sign-in screen
+    tapOn:
+      selector: { id: "welcome.signIn" }
+  - id: m1
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench1"
+  - id: m2
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench2"
+  - id: m3
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench3"
+  - id: m4
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench4"
+  - id: m5
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench5"
+  - id: m6
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench6"
+  - id: m7
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench7"
+  - id: m8
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench8"
+  - id: m9
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench9"
+  - id: m10
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench10"
+  - id: m11
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench11"
+  - id: m12
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench12"
+  - id: m13
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench13"
+  - id: m14
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench14"
+  - id: m15
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench15"
+  - id: m16
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench16"
+  - id: m17
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench17"
+  - id: m18
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench18"
+  - id: m19
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench19"
+  - id: m20
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench20"
+  - id: m21
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench21"
+  - id: m22
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench22"
+  - id: m23
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench23"
+  - id: m24
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench24"
+  - id: m25
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench25"
+  - id: m26
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench26"
+  - id: m27
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench27"
+  - id: m28
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench28"
+  - id: m29
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench29"
+  - id: m30
+    intent: Type an email
+    inputText:
+      selector: { id: "signIn.email" }
+      text: "bench30"

@@ -1,0 +1,99 @@
+# Bench microbenchmark (scripts/bench): micro-pair
+appId: dev.crampet.fixtures.sampleapp
+name: bench.micro-pair
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-crampetSkipLogin": true
+      "-crampetDisableAnimations": true
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details
+- tapOn: Show details
+- assertVisible:
+    id: details.close
+- tapOn:
+    id: details.close
+- assertVisible: Show details

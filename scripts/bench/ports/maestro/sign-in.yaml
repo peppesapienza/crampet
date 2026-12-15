@@ -1,0 +1,20 @@
+# Port of fixtures/sample-ios-app/.crampet/flows/auth/sign-in.flow.yaml
+appId: dev.crampet.fixtures.sampleapp
+name: auth.sign-in
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-crampetTestMode": true
+      "-crampetDisableAnimations": true
+- tapOn:
+    id: welcome.signIn
+- tapOn:
+    id: signIn.email
+- inputText: ${TEST_USER_EMAIL}
+- tapOn:
+    id: signIn.password
+- inputText: ${TEST_USER_PASSWORD}
+- tapOn: Continue
+- assertVisible:
+    id: home.greeting
