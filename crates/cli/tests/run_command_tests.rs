@@ -77,6 +77,17 @@ fn each_option_maps_to_the_request() {
 }
 
 #[test]
+fn no_recording_turns_off_the_screen_recording() {
+    assert!(parse(&[]).unwrap().request().record_screen);
+    assert!(parse(&["--ci"]).unwrap().request().record_screen);
+
+    let request = parse(&["--ci", "--no-recording"]).unwrap().request();
+
+    assert!(!request.record_screen);
+    assert_eq!(request.trigger, Trigger::Ci);
+}
+
+#[test]
 fn repeated_options_add_up_and_a_later_var_wins() {
     let request = parse(&[
         "--flow",
