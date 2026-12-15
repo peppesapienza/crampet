@@ -29,6 +29,9 @@ pub struct RunRequest {
     /// `--heal`: only `off` for now; the run never calls an agent then (boundary 4).
     pub heal: HealMode,
     pub trigger: Trigger,
+    /// Whether the session records the device's screen into its frame track (D81). Off saves the
+    /// on-device runner's CPU, and the run has no replay; the mirror still works.
+    pub record_screen: bool,
     /// `--artifacts-dir`: the session's folder goes in this directory (`<dir>/<sessionId>/`), for
     /// CI to upload, instead of the machine's store.
     pub artifacts_directory: Option<PathBuf>,
@@ -45,6 +48,7 @@ impl Default for RunRequest {
             device: None,
             heal: HealMode::Off,
             trigger: Trigger::Cli,
+            record_screen: true,
             artifacts_directory: None,
         }
     }
