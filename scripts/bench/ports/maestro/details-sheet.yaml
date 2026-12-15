@@ -1,0 +1,24 @@
+# Port of fixtures/sample-ios-app/.crampet/flows/home/details-sheet.flow.yaml
+appId: dev.crampet.fixtures.sampleapp
+name: home.details-sheet
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-crampetSkipLogin": true
+      "-crampetDisableAnimations": true
+- tapOn: Show details
+- assertVisible: .*good standing.*
+- tapOn:
+    id: details.close
+- assertNotVisible:
+    id: details.close
+- launchApp:
+    arguments:
+      "-crampetSkipLogin": true
+      "-crampetDisableAnimations": true
+- assertVisible:
+    id: home.greeting
+    text: Welcome back
+- assertNotVisible:
+    id: details.close

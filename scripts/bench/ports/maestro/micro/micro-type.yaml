@@ -1,0 +1,43 @@
+# Bench microbenchmark (scripts/bench): micro-type
+appId: dev.crampet.fixtures.sampleapp
+name: bench.micro-type
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-crampetTestMode": true
+      "-crampetDisableAnimations": true
+- tapOn:
+    id: welcome.signIn
+- tapOn:
+    id: signIn.email
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench
+- inputText: bench

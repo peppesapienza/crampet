@@ -1,0 +1,130 @@
+crampet: 0
+id: bench.micro-tap
+name: Bench, 30 taps
+intent: Open and close the details sheet 15 times
+tags: [bench]
+preconditions:
+  launchApp:
+    clearState: true
+    arguments: ["-crampetSkipLogin", "-crampetDisableAnimations"]
+steps:
+  - id: m1
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m2
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m3
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m4
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m5
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m6
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m7
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m8
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m9
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m10
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m11
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m12
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m13
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m14
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m15
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m16
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m17
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m18
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m19
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m20
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m21
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m22
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m23
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m24
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m25
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m26
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m27
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m28
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }
+  - id: m29
+    intent: Open the details sheet
+    tapOn:
+      selector: { role: button, label: "Show details" }
+  - id: m30
+    intent: Close the details sheet
+    tapOn:
+      selector: { id: "details.close" }

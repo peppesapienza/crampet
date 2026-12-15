@@ -1,0 +1,54 @@
+# Bench microbenchmark (scripts/bench): micro-tap
+appId: dev.crampet.fixtures.sampleapp
+name: bench.micro-tap
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-crampetSkipLogin": true
+      "-crampetDisableAnimations": true
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close
+- tapOn: Show details
+- tapOn:
+    id: details.close

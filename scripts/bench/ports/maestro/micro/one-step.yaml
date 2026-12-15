@@ -1,0 +1,11 @@
+# Bench microbenchmark (scripts/bench): one-step
+appId: dev.crampet.fixtures.sampleapp
+name: bench.one-step
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-crampetSkipLogin": true
+      "-crampetDisableAnimations": true
+- assertVisible:
+    id: home.greeting

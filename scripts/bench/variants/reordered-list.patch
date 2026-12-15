@@ -1,0 +1,22 @@
+--- SampleApp/PayView.swift
++++ SampleApp/PayView.swift
+@@ -14,15 +14,12 @@
+   var body: some View {
+     NavigationStack {
+       List {
+-        // Filler rows: deliberately no accessibilityIdentifier.
+-        ForEach(Self.rowsAbove, id: \.self) { Text($0) }
+-        // Deliberately no accessibilityIdentifier: found by label only.
+-        // Variant: drift-copy-change renames the row to "Virtual card".
+-        NavigationLink(
+-          LaunchOptions.current.variant == .driftCopyChange ? "Virtual card" : "Single-use card"
+-        ) {
++        // Bench variant reordered-list: the card row moves up to the 4th row, fillers reversed.
++        ForEach(Self.rowsAbove.reversed().prefix(3), id: \.self) { Text($0) }
++        NavigationLink("Single-use card") {
+           SingleUseCardView()
+         }
++        ForEach(Self.rowsAbove.reversed().dropFirst(3), id: \.self) { Text($0) }
+         ForEach(Self.rowsBelow, id: \.self) { Text($0) }
+       }
+       .accessibilityIdentifier("tab.pay")

@@ -1,0 +1,22 @@
+--- SampleApp/DetailsView.swift
++++ SampleApp/DetailsView.swift
+@@ -8,7 +8,7 @@
+     VStack(spacing: 24) {
+       Text("Details")
+         .font(.title.bold())
+-      Text("Your account is in good standing. There is nothing else to see here.")
++      Text("Your account is overdue. There is nothing else to see here.")
+         .multilineTextAlignment(.center)
+       Button("Close") {
+         dismiss()
+--- SampleApp/AboutUIKitView.swift
++++ SampleApp/AboutUIKitView.swift
+@@ -29,7 +29,7 @@
+     configuration.title = "Tap me"
+     let button = UIButton(
+       configuration: configuration,
+-      primaryAction: UIAction { [weak self] _ in self?.label.text = "Tapped" })
++      primaryAction: UIAction { [weak self] _ in self?.label.text = "Built with UIKit" })
+     button.accessibilityIdentifier = "uikit.button"
+ 
+     let stack = UIStackView(arrangedSubviews: [label, button])

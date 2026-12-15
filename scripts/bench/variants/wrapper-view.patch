@@ -1,0 +1,49 @@
+--- SampleApp/HomeView.swift
++++ SampleApp/HomeView.swift
+@@ -10,10 +10,19 @@
+         Text("Welcome back")
+           .font(.title)
+           .accessibilityIdentifier("home.greeting")
+-        // Deliberately no accessibilityIdentifier.
+-        Button("Show details") {
+-          showDetails = true
++        // Bench variant wrapper-view: the button moves into a new card container.
++        VStack {
++          Text("Account")
++            .font(.headline)
++          // Deliberately no accessibilityIdentifier.
++          Button("Show details") {
++            showDetails = true
++          }
+         }
++        .padding()
++        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
++        .accessibilityElement(children: .contain)
++        .accessibilityIdentifier("home.accountCard")
+         // Two identical buttons, to tap one by index among identical matches.
+         Text(picked)
+           .accessibilityIdentifier("home.picked")
+--- SampleApp/SignInView.swift
++++ SampleApp/SignInView.swift
+@@ -21,11 +21,17 @@
+         ProgressView()
+       }
+       // Deliberately no accessibilityIdentifier: found by role + label only.
+-      Button("Continue") {
+-        submit()
++      // Bench variant wrapper-view: the button sits in a new footer container.
++      HStack {
++        Spacer()
++        Button("Continue") {
++          submit()
++        }
++        .buttonStyle(.borderedProminent)
++        .disabled(email.isEmpty || password.isEmpty || isSubmitting)
+       }
+-      .buttonStyle(.borderedProminent)
+-      .disabled(email.isEmpty || password.isEmpty || isSubmitting)
++      .accessibilityElement(children: .contain)
++      .accessibilityIdentifier("signIn.footer")
+     }
+     .textFieldStyle(.roundedBorder)
+     .padding()

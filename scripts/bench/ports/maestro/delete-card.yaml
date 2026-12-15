@@ -1,0 +1,21 @@
+# Port of fixtures/sample-ios-app/.crampet/flows/pay/delete-card.flow.yaml
+appId: dev.crampet.fixtures.sampleapp
+name: pay.delete-card
+---
+- runFlow: single-use-card.yaml
+- tapOn: Single-use card
+- tapOn:
+    id: suc.generate
+- tapOn:
+    id: suc.delete
+- tapOn: Cancel
+- assertVisible:
+    id: suc.cardNumber
+- tapOn:
+    id: suc.delete
+- tapOn:
+    id: suc.deleteConfirm
+- assertVisible:
+    id: suc.deleted
+- assertNotVisible:
+    id: suc.cardNumber
