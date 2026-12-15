@@ -30,7 +30,7 @@ pub struct RunRequest {
     pub heal: HealMode,
     pub trigger: Trigger,
     /// Whether the session records the device's screen into its frame track (D81). Off saves the
-    /// on-device runner's CPU, and the run has no replay; the mirror still works.
+    /// on-device runner's CPU; the replay then shows the steps' snapshots.
     pub record_screen: bool,
     /// `--artifacts-dir`: the session's folder goes in this directory (`<dir>/<sessionId>/`), for
     /// CI to upload, instead of the machine's store.

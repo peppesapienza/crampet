@@ -29,8 +29,8 @@ OPTIONS:
   --heal <mode>           What to do with failures; only off for now. (values:
                           off; default: off)
   --ci                    Record the run as one CI started.
-  --no-recording          Don't record the screen: less CPU, but the run has no
-                          video-like replay.
+  --no-recording          Don't record the screen: less CPU, and the replay
+                          shows each step's snapshot instead.
   --artifacts-dir <dir>   Write the session's folder here, for CI to upload,
                           instead of Crampet's store.
   --junit <path>          Also write the run's results here as JUnit XML, one

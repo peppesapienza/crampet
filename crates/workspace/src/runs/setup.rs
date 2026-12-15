@@ -24,7 +24,7 @@ pub struct RunSetupModel {
     pub device: Option<DeviceId>,
     /// The model `crampet.yaml` pins, as the device picker names its default.
     pub pinned_model: Option<String>,
-    /// Whether runs record the screen (`RunRequest::record_screen`); on until the owner turns it off.
+    /// Whether runs record the screen (`RunRequest::record_screen`); on by default.
     pub record_screen: bool,
     /// Why the devices couldn't be listed.
     pub devices_failure: Option<CrampetError>,
