@@ -202,7 +202,9 @@ impl RunPipeline {
             .unwrap_or_else(PoisonError::into_inner)
             .driver = Some(Arc::clone(&driver));
         self.session.device_up(driver.ui());
-        self.session.start_recording(driver.ui())?;
+        if self.request.record_screen {
+            self.session.start_recording(driver.ui())?;
+        }
         self.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),
         })?;

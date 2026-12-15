@@ -12,7 +12,7 @@ use crampet_device::{
     ActionOutcome, DeviceFrame, ElementAction, ElementTarget, ScreenFrames, Snapshot,
 };
 use crampet_device_test_support::{ScreenOnlyDriver, ui_driver};
-use crampet_engine::session_event::SessionEvent;
+use crampet_engine::session_event::{LogLevel, SessionEvent};
 use crampet_engine::{Engine, RunRequest};
 
 use crampet_persistence::SessionFolder;
@@ -171,6 +171,59 @@ async fn a_cancelled_run_keeps_its_frames() {
                 .files
                 .iter()
                 .all(|file| !file.path.starts_with("run~frames/"))
+        );
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_that_does_not_record_its_screen_keeps_no_frame_track() {
+    within_a_minute(async {
+        let driver = Arc::new(MirroringDriver::default());
+        let (engine, _, project) = set_up(Setup {
+            ui: Some(ui_driver(&driver)),
+            ..Setup::default()
+        })
+        .await;
+        let handle = engine
+            .start_run(
+                &project,
+                RunRequest {
+                    record_screen: false,
+                    ..request()
+                },
+            )
+            .await
+            .unwrap();
+        let mut events = engine.events(&handle.session, 1).await;
+        while let Some(entry) = events.next().await {
+            if matches!(entry.unwrap().event, SessionEvent::RunStepStarted { .. }) {
+                break;
+            }
+        }
+        // Long enough for a recording to have taken a frame, were one running.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(driver.scales(), Vec::<f64>::new());
+
+        engine.cancel(&handle.session).await;
+        let entries = collect(engine.events(&handle.session, 1).await).await;
+
+        assert!(
+            !SessionFolder::new(handle.folder.path())
+                .artifacts()
+                .join("run~frames")
+                .exists()
+        );
+        assert!(!entries.iter().any(|entry| matches!(
+            entry.event,
+            SessionEvent::Log {
+                level: LogLevel::Warning,
+                ..
+            }
+        )));
+        assert_eq!(
+            engine.frame_track(&handle.session).await.unwrap(),
+            Vec::new()
         );
     })
     .await;
