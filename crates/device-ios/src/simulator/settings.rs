@@ -32,7 +32,12 @@ impl SimctlLifecycle {
             arguments.extend(flags.iter().map(String::as_str));
             self.simctl(&arguments).await?;
         }
-        if let Some(prevents) = settings.prevents_system_prompts {
+        // Two `simctl spawn` calls of ~0.35 s each, in different preference domains: side by side
+        // (#360).
+        let prompts = async {
+            let Some(prevents) = settings.prevents_system_prompts else {
+                return Ok(());
+            };
             // Password AutoFill off: no "Save Password?" sheet after a sign-in. It takes effect at
             // once, both ways (measured on iOS 27, 2026-10-12); Appium's `autoFillPasswords` does
             // the same.
@@ -48,8 +53,9 @@ impl SimctlLifecycle {
                 id,
                 true,
             )
-            .await?;
-        }
+            .await
+            .map(drop)
+        };
         // Unconditional, not tied to a setting: it isn't a preference of the flow but a condition
         // of the driver. XCUITest types like a hardware keyboard, and with automatic minimization
         // on iOS parks the software keyboard below the screen for good (`KEYBOARD_NOT_READY`, D53;
@@ -57,7 +63,7 @@ impl SimctlLifecycle {
         // once on a booted device, without a reboot: all six fixture flows passed after it (#327).
         // iOS writes 1 back at XCUITest's first keystroke after a boot, so it's set on every
         // prepare, not once per device.
-        self.defaults(
+        let keyboard = self.defaults(
             &[
                 "write",
                 "com.apple.keyboard.preferences",
@@ -67,8 +73,10 @@ impl SimctlLifecycle {
             ],
             id,
             true,
-        )
-        .await?;
+        );
+        let (prompts, keyboard) = tokio::join!(prompts, keyboard);
+        prompts?;
+        keyboard?;
         Ok(())
     }
 
@@ -124,12 +132,12 @@ impl SimctlLifecycle {
     /// The locale the booted device runs in; `None` when it has none set or its first language
     /// isn't its region's (`en-AU` with `en_US`).
     pub(super) async fn locale(&self, id: &DeviceId) -> Result<Option<DeviceLocale>, CrampetError> {
-        let region = self
-            .defaults(&["read", "-g", "AppleLocale"], id, false)
-            .await?;
-        let languages = self
-            .defaults(&["read", "-g", "AppleLanguages"], id, false)
-            .await?;
+        // Side by side: each `simctl spawn` costs ~0.35 s, on the way to every driver start (#360).
+        let (region, languages) = tokio::join!(
+            self.defaults(&["read", "-g", "AppleLocale"], id, false),
+            self.defaults(&["read", "-g", "AppleLanguages"], id, false)
+        );
+        let (region, languages) = (region?, languages?);
         if !region.succeeded() || !languages.succeeded() {
             return Ok(None);
         }
