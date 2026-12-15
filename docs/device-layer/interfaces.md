@@ -61,7 +61,12 @@ Design rules:
 - `scroll` is a raw swipe through the middle of an area, from 70% to 30% of the way across it: a named container, else
   the largest scroll view on screen (one running the way of the scroll first), else the screen. Nothing is aimed at a
   point from the snapshot. The content coasts on after the swipe (~2 s on the fixture's list), and the session settles
-  before returning; a scroll that changes nothing means the content is at that end.
+  before returning, so a scroll takes ~3.1 s there. A slower drag (below ~350 pt/s) doesn't coast and takes 1.9 s, but
+  moves half as far, so it takes more time to get anywhere (measured, #359). A scroll that changes nothing means the
+  content is at that end. An agent's scroll says so once the screen has equalled the one before for 0.6 s, not after the
+  whole settle timeout (2.2 s at the end of the fixture's list, 4.1 s before), and scrolls again if it doubts it. A
+  run's `scrollUntilVisible` keeps the whole timeout (`scroll_patiently`): an unchanged scroll fails its step, and a list
+  that fetches its next page in 1–3 s at its end must not.
 - `DeviceSession` runs one call at a time, first come first served: every call waits for
   the previous one to finish, settling and waits included, so concurrent requests (an MCP client running a batch in parallel,
   a UI preview observing during an action) can't interleave snapshots or ref numbering. A queued action resolves its
@@ -103,7 +108,11 @@ So every element action goes through these steps:
      reused settled screen);
    - the agent gets a tool error and calls `observe` again.
 5. **Verify the effect (host).** After an action, `DeviceSession` polls until the screen differs from the one before
-   and two snapshots in a row agree (or ~3 s pass), and reports `changed` with the settled screen. The agent's tools
+   and two snapshots in a row agree (or ~3 s pass), and reports `changed` with the settled screen. Two actions whose
+   answer is known to be quick or known already end sooner when the screen stays as it was: an agent's scroll after
+   0.6 s, and typing the text a field already shows after 0.75 s (the driver has waited for the keyboard by then). Any change
+   restarts that. Taps and the other actions wait the whole timeout, as an app can answer a tap by a network call
+   seconds later (#359). The agent's tools
    return that screen (D9). Polls are 100 ms apart. The first is taken without system surfaces, as it can't be the
    settled screen; every later one has them, so the settled screen always does. The second agrees with the first on
    the app's tree alone, which is enough only while the system surfaces are as they were before the action: when they

@@ -121,8 +121,9 @@ tool descriptions and input schemas are the reference for parameters. Planned: `
 **Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
 `handle_alert` wait until the screen settles (it changed and two snapshots agree, or ~3 s pass), then return "The
 screen changed:" or "Nothing visible changed." with the new agent view and its refs. So the agent doesn't need an
-`observe` after each action. For `tap` and `fill`, a layout that only moves isn't a change
-([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element), step 5).
+`observe` after each action. A `scroll` or `swipe` that moves nothing returns after 0.6 s, and `fill` of the text a
+field already shows after 0.75 s: the agent can scroll again. For `tap` and `fill`, a layout that only moves isn't a
+change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-element), step 5).
 
 | Tool | What it does, what it guarantees |
 |---|---|
