@@ -138,8 +138,8 @@ needs.
    flow's header, disabled).
 5. **Runs** (#43). The table lists every session of the project, newest first: started, what ran, result, flows
    passed, duration. Run in the title bar (⌘R) runs every flow in the environment and on the device its pickers
-   hold, recording the screen unless the Recording picker is Off (per window, not kept across launches) (the environments `crampet.yaml` declares, the simulators from `Engine::simulators`, by default the model it
-   pins); New Run picks flows by hand or by tag. Both open the new session, whose page is the live progress: state
+   hold (the environments `crampet.yaml` declares, the simulators from `Engine::simulators`, by default the model it
+   pins), and records the screen unless the Recording picker is Off; the pickers last as long as the window. New Run picks flows by hand or by tag. Both open the new session, whose page is the live progress: state
    rail, flows, the chosen flow's steps, the evidence files and the log. Its header carries the run's time, counting
    while the session has no end, and Cancel (⌘.), offered only for the runs this window started: only the `Engine`
    that started a session can stop it. The sidebar and the table list again whenever the session on screen changes

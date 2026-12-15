@@ -290,7 +290,7 @@ pub const RUN: Spec = leaf(
         Arg::flag("ci", "Record the run as one CI started."),
         Arg::flag(
             "no-recording",
-            "Don't record the screen: less CPU, but the run has no video-like replay.",
+            "Don't record the screen: less CPU, and the replay shows each step's snapshot instead.",
         ),
         Arg::option(
             "artifacts-dir",
