@@ -147,10 +147,29 @@ impl Default for SessionTiming {
     }
 }
 
-/// A 300-point drag over this long still flings: on the fixture's list the content coasts about
-/// as far again for ~2 s, and `settle` waits for it to stop. Holding before lifting off doesn't
-/// stop the coasting with `XCTest`'s synthesised touches (measured 2026-10-08).
+/// A drag over this long still flings: on the fixture's list the content coasts about as far
+/// again for ~2 s, and `settle` waits for it to stop. Holding before lifting off doesn't stop the
+/// coasting with `XCTest`'s synthesised touches (measured 2026-10-08). Nor does a slower drag
+/// pay: below ~350 pt/s there's no fling and a scroll takes 1.9 s, but moves 4 rows against 8 in
+/// 3.2 s, so it takes more time to get anywhere (measured 2026-12-17, #359).
 const SWIPE_DURATION: Duration = Duration::from_millis(500);
+
+/// How long an agent's scroll that moved nothing waits before it says so (the content is at its
+/// end), instead of the whole settle timeout. A drag's effect shows at once: the content follows
+/// the finger, so the first full poll after the lift already differs. 0.6 s is six polls: a list
+/// that fetches more rows on reaching its end shows them within that only if the fetch is quick;
+/// for a slower one the agent sees "nothing changed" and scrolls again. A run has no next
+/// scroll, so its `scroll_patiently` keeps the whole timeout. At the end of the fixture's list a
+/// scroll took 4.1 s with the whole timeout, 2.25 s with this (#359).
+const SCROLL_UNCHANGED_WINDOW: Duration = Duration::from_millis(600);
+
+/// As `SCROLL_UNCHANGED_WINDOW`, for typing the text a field already shows: the screen it ends on
+/// is the one it started on, and the driver has waited for the keyboard, the layout's only mover
+/// (#149), before it returns. What's left is an app that reacts to the edit late (validation after
+/// a debounce). Taps and the other actions keep the whole timeout: a tap can wait on a network
+/// call (the fixture's sign-in takes 1 s, its single-use card 3 s), and no measurement here says
+/// when a change is never coming.
+const RETYPE_UNCHANGED_WINDOW: Duration = Duration::from_millis(750);
 
 const CHECKED_ALERT_WAIT: Duration = Duration::from_secs(1);
 
@@ -329,7 +348,7 @@ impl DeviceSession {
                 self.timing.action_timeout,
             )
             .await?;
-        self.settle(&mut turn, before, Some(outcome), true, settling)
+        self.settle(&mut turn, before, Some(outcome), true, settling, None)
             .await
     }
 
@@ -365,7 +384,7 @@ impl DeviceSession {
             timeout.min(CHECKED_ALERT_WAIT)
         };
         self.driver.handle_alert(action, &self.app_id, wait).await?;
-        self.settle(&mut turn, before, None, false, Settling::Quiet)
+        self.settle(&mut turn, before, None, false, Settling::Quiet, None)
             .await
     }
 
@@ -373,7 +392,8 @@ impl DeviceSession {
         let mut turn = self.turn.lock().await;
         let before = self.current(&mut turn).await?;
         self.driver.hide_keyboard(&self.app_id).await?;
-        self.settle(&mut turn, before, None, false, settling).await
+        self.settle(&mut turn, before, None, false, settling, None)
+            .await
     }
 
     /// Polls the screen until `condition` holds or `timeout` passes, every `poll_interval` and
@@ -482,16 +502,42 @@ impl DeviceSession {
     /// settles. The swipe runs through the middle of `container` (an element of the latest
     /// snapshot), by default the largest scroll view on screen, else the screen. `changed` false
     /// means the content was already at that end. A raw swipe, not an action on an element, so a
-    /// moved layout can't make it hit the wrong one.
+    /// moved layout can't make it hit the wrong one. A scroll that moves nothing is reported
+    /// after `SCROLL_UNCHANGED_WINDOW`: an agent scrolls again if it doubts it.
     pub async fn scroll(
         &self,
         direction: ScrollDirection,
         container: Option<&ElementRef>,
     ) -> Result<ActionReport, CrampetError> {
+        self.scroll_with(direction, container, Some(SCROLL_UNCHANGED_WINDOW))
+            .await
+    }
+
+    /// `scroll` that waits the whole settle timeout for content that shows late, however long the
+    /// screen stays as it was. For a run, where a scroll that moves nothing ends the search and
+    /// fails the step: there's no next scroll to find rows a list fetched at its end.
+    pub async fn scroll_patiently(
+        &self,
+        direction: ScrollDirection,
+        container: Option<&ElementRef>,
+    ) -> Result<ActionReport, CrampetError> {
+        self.scroll_with(direction, container, None).await
+    }
+
+    async fn scroll_with(
+        &self,
+        direction: ScrollDirection,
+        container: Option<&ElementRef>,
+        unchanged_window: Option<Duration>,
+    ) -> Result<ActionReport, CrampetError> {
         let mut turn = self.turn.lock().await;
-        self.drag(&mut turn, direction, container, &|snapshot| {
-            snapshot.scroll_area(direction)
-        })
+        self.drag(
+            &mut turn,
+            direction,
+            container,
+            &|snapshot| snapshot.scroll_area(direction),
+            unchanged_window,
+        )
         .await
     }
 
@@ -505,9 +551,13 @@ impl DeviceSession {
         container: Option<&ElementRef>,
     ) -> Result<ActionReport, CrampetError> {
         let mut turn = self.turn.lock().await;
-        self.drag(&mut turn, direction.opposite(), container, &|snapshot| {
-            Rect::from(snapshot.screen)
-        })
+        self.drag(
+            &mut turn,
+            direction.opposite(),
+            container,
+            &|snapshot| Rect::from(snapshot.screen),
+            Some(SCROLL_UNCHANGED_WINDOW),
+        )
         .await
     }
 
@@ -519,6 +569,7 @@ impl DeviceSession {
         direction: ScrollDirection,
         container: Option<&ElementRef>,
         area: &(dyn Fn(&Snapshot) -> Rect + Send + Sync),
+        unchanged_window: Option<Duration>,
     ) -> Result<ActionReport, CrampetError> {
         let before = self.current(turn).await?;
         let screen = Rect::from(before.screen);
@@ -535,7 +586,7 @@ impl DeviceSession {
         };
         let (start, end) = scrolling::swipe(area, direction);
         self.driver.swipe(start, end, SWIPE_DURATION).await?;
-        self.settle(turn, before, None, false, Settling::Quiet)
+        self.settle(turn, before, None, false, Settling::Quiet, unchanged_window)
             .await
     }
 
@@ -558,7 +609,7 @@ impl DeviceSession {
                 .await;
         }
         self.press_hardware_back().await?;
-        self.settle(&mut turn, before, None, true, Settling::Quiet)
+        self.settle(&mut turn, before, None, true, Settling::Quiet, None)
             .await
     }
 
@@ -703,8 +754,30 @@ impl DeviceSession {
             .inspect_err(|error| {
                 tracing::debug!(ref = %r#ref, error_code = %error.code, "action refused");
             })?;
-        self.settle(turn, before, Some(outcome), true, settling)
-            .await
+        let unchanged_window = Self::retypes(action, &node).then_some(RETYPE_UNCHANGED_WINDOW);
+        self.settle(
+            turn,
+            before,
+            Some(outcome),
+            true,
+            settling,
+            unchanged_window,
+        )
+        .await
+    }
+
+    /// Whether `action` replaces the text `node` shows with the same text. A field that shows
+    /// its placeholder doesn't hold it: an empty one reports the placeholder as its value.
+    fn retypes(action: &ElementAction, node: &ElementNode) -> bool {
+        let ElementAction::TypeText {
+            text,
+            replace: true,
+        } = action
+        else {
+            return false;
+        };
+        let shown = node.value.as_ref().or(node.text.as_ref());
+        shown == Some(text) && shown != node.placeholder.as_ref()
     }
 
     /// Polls until the screen differs from `before` (in what it shows alone, `ignoring_layout`)
@@ -724,15 +797,29 @@ impl DeviceSession {
         outcome: Option<ActionOutcome>,
         ignoring_layout: bool,
         settling: Settling,
+        unchanged_window: Option<Duration>,
     ) -> Result<ActionReport, CrampetError> {
-        let deadline = Instant::now() + self.timing.settle_timeout;
+        let started = Instant::now();
+        let deadline = started + self.timing.settle_timeout;
+        // The screen has equalled `before` since then, if it has.
+        let mut unchanged_since = Some(started);
+        let has_held = |since: Option<Instant>, now: Instant| {
+            unchanged_window
+                .zip(since)
+                .is_some_and(|(window, since)| now.duration_since(since) >= window)
+        };
         if settling == Settling::FirstChange {
             loop {
                 // Always with the system surfaces: it's committed as soon as it differs.
                 let (snapshot, memory) = self.take_snapshot(turn, true).await?;
                 let changed = !snapshot.same_content(&before, ignoring_layout);
                 let now = Instant::now();
-                if changed || now >= deadline {
+                unchanged_since = if changed {
+                    None
+                } else {
+                    unchanged_since.or(Some(now))
+                };
+                if changed || now >= deadline || has_held(unchanged_since, now) {
                     self.commit(turn, snapshot.clone(), memory, false)?;
                     return Ok(ActionReport {
                         outcome,
@@ -761,7 +848,13 @@ impl DeviceSession {
                     }
                     None => false,
                 };
-                if (changed && settled) || timed_out {
+                let now = Instant::now();
+                unchanged_since = if changed {
+                    None
+                } else {
+                    unchanged_since.or(Some(now))
+                };
+                if (changed && settled) || timed_out || has_held(unchanged_since, now) {
                     self.commit(turn, snapshot.clone(), memory, true)?;
                     return Ok(ActionReport {
                         outcome,

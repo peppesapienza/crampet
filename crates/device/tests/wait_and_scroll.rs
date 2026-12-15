@@ -28,6 +28,8 @@ struct Node {
     role: Role,
     native_type: &'static str,
     label: Option<&'static str>,
+    value: Option<&'static str>,
+    placeholder: Option<&'static str>,
     frame: Rect,
     traits: Traits,
 }
@@ -38,6 +40,8 @@ impl Node {
             role: Role::Button,
             native_type: "Button",
             label: Some(label),
+            value: None,
+            placeholder: None,
             frame: DEFAULT_FRAME,
             traits: Traits::ENABLED,
         }
@@ -48,6 +52,8 @@ impl Node {
             role: Role::StaticText,
             native_type: "StaticText",
             label: Some(label),
+            value: None,
+            placeholder: None,
             frame,
             traits: Traits::ENABLED,
         }
@@ -57,11 +63,25 @@ impl Node {
         Self::static_text(label, DEFAULT_FRAME)
     }
 
+    fn field(value: &'static str, placeholder: &'static str) -> Node {
+        Node {
+            role: Role::TextField,
+            native_type: "TextField",
+            label: Some("Email"),
+            value: Some(value),
+            placeholder: Some(placeholder),
+            frame: DEFAULT_FRAME,
+            traits: Traits::ENABLED,
+        }
+    }
+
     fn list(frame: Rect) -> Node {
         Node {
             role: Role::List,
             native_type: "CollectionView",
             label: None,
+            value: None,
+            placeholder: None,
             frame,
             traits: Traits::ENABLED | Traits::SCROLLABLE,
         }
@@ -80,6 +100,8 @@ impl Page {
             .enumerate()
             .map(|(index, node)| ElementNode {
                 label: node.label.map(str::to_owned),
+                value: node.value.map(str::to_owned),
+                placeholder: node.placeholder.map(str::to_owned),
                 text: (node.role == Role::StaticText)
                     .then(|| node.label.map(str::to_owned))
                     .flatten(),
@@ -647,4 +669,151 @@ async fn an_app_that_stays_in_the_background_is_not_running() {
         error.message,
         "app isn't in the foreground after 0.05 seconds: it's background"
     );
+}
+
+/// `n` copies of `page` first (the observe and the polls before the screen moves), then `rest`.
+fn after(n: usize, page: &Page, rest: Vec<Page>) -> Vec<Page> {
+    let mut pages = vec![page.clone(); n];
+    pages.extend(rest);
+    pages
+}
+
+fn rows(label: &'static str) -> Page {
+    Page(vec![
+        Node::list(Rect::new(0.0, 100.0, 400.0, 700.0)),
+        Node::text(label),
+    ])
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_scroll_that_moves_nothing_ends_at_the_window_not_the_timeout() {
+    let driver = PagedDriver::new(vec![rows("End")], Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    session.observe().await.unwrap();
+
+    let start = Instant::now();
+    let report = session.scroll(ScrollDirection::Down, None).await.unwrap();
+    assert!(!report.changed);
+    let took = start.elapsed();
+    assert!(took >= Duration::from_millis(600), "{took:?}");
+    assert!(took < Duration::from_millis(1000), "{took:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_scroll_whose_content_shows_late_inside_the_window_is_seen() {
+    // One snapshot every 100 ms: the observe, then five that still show the old rows, then the
+    // new ones, which agree with the next.
+    let old = rows("Row 1");
+    let driver = PagedDriver::new(after(6, &old, vec![rows("Row 9")]), Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    session.observe().await.unwrap();
+
+    let report = session.scroll(ScrollDirection::Down, None).await.unwrap();
+    assert!(report.changed);
+    assert!(has(&report.snapshot, "Row 9"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_list_that_keeps_moving_is_not_cut_short() {
+    // Still for 300 ms, then a new screen every poll for 2 s (longer than the window), then
+    // still.
+    let old = rows("Row 0");
+    let moving: Vec<Page> = (1..=20)
+        .map(|i| rows(Box::leak(format!("Row {i}").into_boxed_str())))
+        .collect();
+    let driver = PagedDriver::new(after(4, &old, moving), Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    session.observe().await.unwrap();
+
+    let start = Instant::now();
+    let report = session.scroll(ScrollDirection::Down, None).await.unwrap();
+    assert!(report.changed);
+    assert!(has(&report.snapshot, "Row 20"), "ended on the way");
+    assert!(start.elapsed() >= Duration::from_millis(2000));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_screen_that_comes_back_to_what_it_was_restarts_the_window() {
+    // Bounces: moves for one poll, then is as it was.
+    let old = rows("Row 1");
+    let pages = vec![old.clone(), old.clone(), rows("Row 2"), old.clone()];
+    let driver = PagedDriver::new(pages, Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    session.observe().await.unwrap();
+
+    let start = Instant::now();
+    let report = session.scroll(ScrollDirection::Down, None).await.unwrap();
+    assert!(!report.changed);
+    assert!(start.elapsed() >= Duration::from_millis(700));
+}
+
+async fn type_into(page: Page, text: &str, settling: Settling) -> (bool, Duration) {
+    let driver = PagedDriver::new(vec![page], Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    let screen = session.observe().await.unwrap();
+    let field = screen.root.children[0].r#ref.clone();
+    let start = Instant::now();
+    let report = session
+        .type_text(text, &field, true, settling)
+        .await
+        .unwrap();
+    (report.changed, start.elapsed())
+}
+
+#[tokio::test(start_paused = true)]
+async fn typing_what_a_field_shows_ends_at_the_window_not_the_timeout() {
+    for settling in [Settling::Quiet, Settling::FirstChange] {
+        let (changed, took) =
+            type_into(Page(vec![Node::field("a@b.c", "Email")]), "a@b.c", settling).await;
+        assert!(!changed);
+        assert!(took >= Duration::from_millis(750), "{took:?}");
+        assert!(took < Duration::from_millis(1200), "{took:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn typing_over_a_placeholder_or_a_tap_that_changes_nothing_waits_the_whole_timeout() {
+    // An empty field's value is its placeholder: typing that text isn't typing what it holds.
+    let (_, took) = type_into(
+        Page(vec![Node::field("Email", "Email")]),
+        "Email",
+        Settling::Quiet,
+    )
+    .await;
+    assert!(took >= Duration::from_secs(3), "{took:?}");
+
+    let driver = PagedDriver::new(vec![loaded()], Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    let screen = session.observe().await.unwrap();
+    let start = Instant::now();
+    let report = session.tap(&screen.root.children[0].r#ref).await.unwrap();
+    assert!(!report.changed);
+    assert!(start.elapsed() >= Duration::from_secs(3));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_patient_scroll_waits_the_whole_timeout_for_content_that_shows_late() {
+    // The rows show 1.5 s after the lift: past the agent's window, inside the timeout.
+    let old = rows("Row 1");
+    let driver = PagedDriver::new(after(16, &old, vec![rows("Row 9")]), Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    session.observe().await.unwrap();
+
+    let report = session
+        .scroll_patiently(ScrollDirection::Down, None)
+        .await
+        .unwrap();
+    assert!(report.changed);
+    assert!(has(&report.snapshot, "Row 9"));
+
+    let driver = PagedDriver::new(vec![rows("End")], Turn::OnSnapshot);
+    let session = session_on(&driver, SessionTiming::default());
+    session.observe().await.unwrap();
+    let start = Instant::now();
+    let report = session
+        .scroll_patiently(ScrollDirection::Down, None)
+        .await
+        .unwrap();
+    assert!(!report.changed);
+    assert!(start.elapsed() >= Duration::from_secs(3));
 }
