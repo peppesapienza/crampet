@@ -234,6 +234,7 @@ async fn each_state_that_waits_is_asked_and_answered() {
         state(AuthoringState::NeedsInput),
         SessionEvent::TraceStepMarked {
             intent: "Tap Continue".to_owned(),
+            assertions: Vec::new(),
         },
         SessionEvent::ExplorationFinished {
             summary: "Home shows".to_owned(),
@@ -420,6 +421,7 @@ fn the_plan_the_recording_and_the_draft_print() {
         },
         SessionEvent::TraceStepMarked {
             intent: "Open Settings".to_owned(),
+            assertions: Vec::new(),
         },
         SessionEvent::ExplorationFinished {
             summary: "Signed out".to_owned(),
@@ -457,6 +459,34 @@ fn the_plan_the_recording_and_the_draft_print() {
             "    - Welcome shows",
             "  Run 1 of 2 passed (0.9 s).",
             "  Run 2 of 2 failed at s2: No Sign out",
+        ]
+    );
+}
+
+#[test]
+fn the_recording_lists_the_checks_steps_made_with_the_final_ones_once() {
+    let printed = printed(vec![
+        SessionEvent::TraceStepMarked {
+            intent: "Open About".to_owned(),
+            assertions: vec!["Label says Tapped".to_owned()],
+        },
+        SessionEvent::ExplorationFinished {
+            summary: "Done".to_owned(),
+            assertions: vec!["Label says Tapped".to_owned(), "Settings shows".to_owned()],
+        },
+    ]);
+    assert_eq!(
+        printed,
+        [
+            "  ✓ Open About",
+            "      checks: Label says Tapped",
+            "",
+            "Recording: Done",
+            "  Steps marked:",
+            "    - Open About",
+            "  Proposed checks:",
+            "    - Label says Tapped",
+            "    - Settings shows",
         ]
     );
 }

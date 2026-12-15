@@ -153,9 +153,12 @@ pub enum SessionEvent {
     TraceAction {
         action: TraceAction,
     },
-    /// The Operator declared a plan step done (`mark_step`).
+    /// The Operator declared a plan step done (`mark_step`), with the checks it made there in
+    /// words.
     TraceStepMarked {
         intent: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assertions: Vec<String>,
     },
     /// The Operator called `finish`; its turn ends right after.
     TraceFinished {
@@ -504,8 +507,9 @@ impl LoggedEvent for SessionEvent {
             SessionEvent::TraceAction { action } => SessionEvent::TraceAction {
                 action: action.redacting(redaction),
             },
-            SessionEvent::TraceStepMarked { intent } => SessionEvent::TraceStepMarked {
+            SessionEvent::TraceStepMarked { intent, assertions } => SessionEvent::TraceStepMarked {
                 intent: text(intent),
+                assertions: texts(assertions),
             },
             SessionEvent::TraceFinished {
                 summary,

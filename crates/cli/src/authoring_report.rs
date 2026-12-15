@@ -29,6 +29,8 @@ pub struct AuthoringReport {
     /// The Operator's question and the dangerous labels it asks to confirm.
     pub question: Option<(String, Vec<String>)>,
     pub steps: Vec<String>,
+    /// The checks those steps made, listed with the final ones at review.
+    checks: Vec<String>,
     pub draft: Option<FlowText>,
     /// The draft the Synthesiser pass reviewed, which its version is shown against.
     deterministic: Option<FlowText>,
@@ -74,9 +76,16 @@ impl AuthoringReport {
                 Vec::new()
             }
             SessionEvent::TraceAction { action } => vec![action_line(action)],
-            SessionEvent::TraceStepMarked { intent } => {
+            SessionEvent::TraceStepMarked { intent, assertions } => {
                 self.steps.push(intent.clone());
-                vec![format!("  ✓ {intent}")]
+                self.checks.extend(assertions.iter().cloned());
+                let mut lines = vec![format!("  ✓ {intent}")];
+                lines.extend(
+                    assertions
+                        .iter()
+                        .map(|check| format!("      checks: {check}")),
+                );
+                lines
             }
             SessionEvent::QuestionAsked { question, confirms } => {
                 self.question = Some((question.clone(), confirms.clone()));
@@ -95,14 +104,21 @@ impl AuthoringReport {
                     lines.push("  Steps marked:".to_owned());
                     lines.extend(self.steps.iter().map(|step| format!("    - {step}")));
                 }
-                if !assertions.is_empty() {
+                let mut checks: Vec<&String> = Vec::new();
+                for check in self.checks.iter().chain(assertions) {
+                    if !checks.contains(&check) {
+                        checks.push(check);
+                    }
+                }
+                if !checks.is_empty() {
                     lines.push("  Proposed checks:".to_owned());
-                    lines.extend(assertions.iter().map(|check| format!("    - {check}")));
+                    lines.extend(checks.iter().map(|check| format!("    - {check}")));
                 }
                 lines
             }
             SessionEvent::RecordingRejected { .. } => {
                 self.steps.clear();
+                self.checks.clear();
                 Vec::new()
             }
             SessionEvent::DraftReviewed { deterministic } => {

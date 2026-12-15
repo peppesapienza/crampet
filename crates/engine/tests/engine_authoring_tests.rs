@@ -753,6 +753,7 @@ async fn a_session_goes_from_the_intent_to_a_saved_flow() {
         );
         assert!(recorded.events().contains(&SessionEvent::TraceStepMarked {
             intent: "Tap Continue".to_owned(),
+            assertions: Vec::new(),
         }));
         engine
             .reply(&session, AuthoringReply::ApproveRecording)

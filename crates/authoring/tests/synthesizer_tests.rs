@@ -54,6 +54,7 @@ fn boundary(intent: &str) -> Entry {
     Entry::StepBoundary {
         at: SystemTime::now(),
         intent: intent.to_owned(),
+        assertions: Vec::new(),
     }
 }
 
@@ -972,6 +973,7 @@ fn trace_round_trips_through_json() {
         Entry::StepBoundary {
             at: SystemTime::UNIX_EPOCH,
             intent: "Go".to_owned(),
+            assertions: Vec::new(),
         },
         Entry::Finish(Finish {
             at,

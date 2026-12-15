@@ -12,6 +12,7 @@ use super::tool::{AgentTool, ToolOutput};
 #[derive(Deserialize)]
 struct MarkStep {
     intent: String,
+    assertions: Option<Vec<Assertion>>,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +86,26 @@ impl Assertion {
             target,
         })
     }
+
+    /// Each of `assertions` on `screen`; the first bad one is the error, so nothing is recorded.
+    fn all(
+        assertions: Option<&[Self]>,
+        screen: Option<&Snapshot>,
+        redaction: &SecretRedaction,
+    ) -> Result<Vec<ProposedAssertion>, CrampetError> {
+        assertions
+            .unwrap_or_default()
+            .iter()
+            .map(|assertion| assertion.proposed(screen, redaction))
+            .collect()
+    }
+}
+
+/// The `assertions` property of `finish` and `mark_step`: one schema for both.
+fn assertions_property() -> String {
+    format!(
+        r#""assertions":{{"type":"array","items":{{"type":"object","properties":{{"intent":{{"type":"string","minLength":1}},"ref":{REF_PROPERTY},"check":{{"type":"string","enum":["visible","text"]}},"text":{{"type":"string"}}}},"required":["intent","ref","check"],"additionalProperties":false}}}}"#
+    )
 }
 
 impl DeviceTools {
@@ -97,13 +118,25 @@ impl DeviceTools {
         self.tool(
             "mark_step",
             "Declares the plan step you were doing done, after its last action: `intent` is that \
-             step's, as the plan words it. Call it once per step, before starting the next.",
-            r#"{"type":"object","properties":{"intent":{"type":"string","minLength":1}},"required":["intent"],"additionalProperties":false}"#,
+             step's, as the plan words it. Call it once per step, before starting the next. If \
+             the step checks something, add `assertions` for it, on the screen it ends on: the \
+             same as `finish`'s.",
+            &format!(
+                r#"{{"type":"object","properties":{{"intent":{{"type":"string","minLength":1}},{}}},"required":["intent"],"additionalProperties":false}}"#,
+                assertions_property()
+            ),
             |tools, arguments: MarkStep| async move {
+                let redaction = tools.scope().redaction();
+                let assertions = Assertion::all(
+                    arguments.assertions.as_deref(),
+                    tools.latest().as_ref(),
+                    &redaction,
+                )?;
                 if let Some(recorder) = tools.recorder() {
                     recorder.record(Entry::StepBoundary {
                         at: SystemTime::now(),
-                        intent: tools.scope().redaction().redacting(&arguments.intent),
+                        intent: redaction.redacting(&arguments.intent),
+                        assertions,
                     });
                 }
                 Ok(ToolOutput::text("Marked the step done."))
@@ -148,17 +181,17 @@ impl DeviceTools {
              `text` (the element's text is exactly `text`), with `intent` saying in words what \
              it checks. End your turn right after.",
             &format!(
-                r#"{{"type":"object","properties":{{"summary":{{"type":"string"}},"assertions":{{"type":"array","items":{{"type":"object","properties":{{"intent":{{"type":"string","minLength":1}},"ref":{REF_PROPERTY},"check":{{"type":"string","enum":["visible","text"]}},"text":{{"type":"string"}}}},"required":["intent","ref","check"],"additionalProperties":false}}}}}},"required":["summary"],"additionalProperties":false}}"#
+                r#"{{"type":"object","properties":{{"summary":{{"type":"string"}},{}}},"required":["summary"],"additionalProperties":false}}"#,
+                assertions_property()
             ),
             |tools, arguments: FinishArguments| async move {
                 let redaction = tools.scope().redaction();
                 let screen = tools.latest();
-                let assertions = arguments
-                    .assertions
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|assertion| assertion.proposed(screen.as_ref(), &redaction))
-                    .collect::<Result<Vec<_>, _>>()?;
+                let assertions = Assertion::all(
+                    arguments.assertions.as_deref(),
+                    screen.as_ref(),
+                    &redaction,
+                )?;
                 let summary = redaction.redacting(&arguments.summary);
                 let intents = assertions
                     .iter()

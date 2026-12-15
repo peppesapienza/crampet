@@ -340,8 +340,14 @@ impl SessionEvent {
             Entry::Action(action) => SessionEvent::TraceAction {
                 action: TraceAction::from(action),
             },
-            Entry::StepBoundary { intent, .. } => SessionEvent::TraceStepMarked {
+            Entry::StepBoundary {
+                intent, assertions, ..
+            } => SessionEvent::TraceStepMarked {
                 intent: intent.clone(),
+                assertions: assertions
+                    .iter()
+                    .map(|assertion| assertion.intent.clone())
+                    .collect(),
             },
             Entry::Finish(finish) => SessionEvent::TraceFinished {
                 summary: finish.summary.clone(),
