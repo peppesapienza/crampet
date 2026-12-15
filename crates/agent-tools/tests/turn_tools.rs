@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use crampet_agent_tools::{DangerousLabels, DeviceTools, TurnEnd};
 use crampet_authoring::Plan;
 use crampet_authoring::synthesizer::{Header, Synthesizer};
-use crampet_device::trace::{Check, Entry, Finish};
+use crampet_device::trace::{Check, Entry, Finish, ProposedAssertion};
 use crampet_device::{
     ActionOutcome, ElementAction, ElementNode, ElementRef, ElementTarget, Method, Snapshot,
 };
@@ -174,6 +174,139 @@ async fn refuses_an_assertion_on_a_system_surface() {
     assert!(output.text.contains("system surface"), "{}", output.text);
 }
 
+fn boundaries(traced: &TracedTools) -> Vec<(String, Vec<ProposedAssertion>)> {
+    traced
+        .recorder
+        .trace()
+        .entries()
+        .iter()
+        .filter_map(|entry| match entry {
+            Entry::StepBoundary {
+                intent, assertions, ..
+            } => Some((intent.clone(), assertions.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mark_step_records_its_checks_on_the_latest_screen() {
+    let traced = TracedTools::new(&Arc::new(NavigationDriver::new(vec![home()])));
+    let screen = traced.screen().await;
+    let greeting = ref_of(&screen, "home.greeting");
+    let output = traced
+        .call(
+            "mark_step",
+            &format!(
+                r#"{{"intent":"Look at home","assertions":[{{"intent":"Home greets","ref":"{greeting}","check":"text","text":"Hello, Ada"}}]}}"#
+            ),
+        )
+        .await;
+    assert!(!output.is_error, "{}", output.text);
+    let marked = boundaries(&traced);
+    assert_eq!(marked.len(), 1);
+    assert_eq!(marked[0].0, "Look at home");
+    assert_eq!(marked[0].1.len(), 1);
+    assert_eq!(marked[0].1[0].intent, "Home greets");
+    assert_eq!(
+        marked[0].1[0].check,
+        Check::Text {
+            equals: "Hello, Ada".into()
+        }
+    );
+    assert_eq!(marked[0].1[0].target.screen, screen);
+    assert_eq!(traced.tools.take_turn_end(), None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mark_step_with_a_bad_check_records_nothing_so_it_can_be_called_again() {
+    let traced = TracedTools::new(&Arc::new(NavigationDriver::new(vec![home()])));
+    let greeting = ref_of(&traced.screen().await, "home.greeting");
+    for (assertion, error) in [
+        (
+            r#"{"intent":"Gone","ref":"e99","check":"visible"}"#.to_owned(),
+            "e99 isn't on the latest screen",
+        ),
+        (
+            format!(r#"{{"intent":"Greets","ref":"{greeting}","check":"text"}}"#),
+            "has no `text`",
+        ),
+    ] {
+        let output = traced
+            .call(
+                "mark_step",
+                &format!(r#"{{"intent":"Look","assertions":[{assertion}]}}"#),
+            )
+            .await;
+        assert!(output.is_error);
+        assert!(output.text.contains(error), "{}", output.text);
+    }
+    assert_eq!(boundaries(&traced), []);
+    let output = traced
+        .call(
+            "mark_step",
+            &format!(
+                r#"{{"intent":"Look","assertions":[{{"intent":"Greets","ref":"{greeting}","check":"visible"}}]}}"#
+            ),
+        )
+        .await;
+    assert!(!output.is_error);
+    assert_eq!(boundaries(&traced).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mark_step_refuses_a_check_on_a_system_surface() {
+    let driver = Arc::new(ScriptedDriver::with_system(
+        vec![home()],
+        vec![Element::new(Role::Button, "Button").label("Allow")],
+        0,
+    ));
+    let traced = TracedTools::new(&driver);
+    let allow = ref_of(&traced.screen().await, "Allow");
+    let output = traced
+        .call(
+            "mark_step",
+            &format!(
+                r#"{{"intent":"Look","assertions":[{{"intent":"A","ref":"{allow}","check":"visible"}}]}}"#
+            ),
+        )
+        .await;
+    assert!(output.is_error);
+    assert!(output.text.contains("system surface"), "{}", output.text);
+    assert_eq!(boundaries(&traced), []);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mark_step_redacts_secrets_in_its_checks() {
+    let traced = TracedTools::with(
+        &Arc::new(SignInDriver::default()),
+        TracedOptions {
+            secrets: Some(Arc::new(SignInSecrets)),
+            ..TracedOptions::default()
+        },
+    );
+    let sign_in = traced.screen().await;
+    let password = ref_of(&sign_in, "signIn.password");
+    traced
+        .call(
+            "fill_secret",
+            &format!(r#"{{"ref":"{password}","name":"TEST_USER_PASSWORD"}}"#),
+        )
+        .await;
+    let email = ref_of(&traced.screen().await, "signIn.email");
+    let output = traced
+        .call(
+            "mark_step",
+            &format!(
+                r#"{{"intent":"Type {SIGN_IN_PASSWORD}","assertions":[{{"intent":"Shows {SIGN_IN_PASSWORD}","ref":"{email}","check":"text","text":"{SIGN_IN_PASSWORD}"}}]}}"#
+            ),
+        )
+        .await;
+    assert!(!output.is_error, "{}", output.text);
+    let json = serde_json::to_string(&traced.recorder.trace()).unwrap();
+    assert!(!json.contains(SIGN_IN_PASSWORD), "{json}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ask_user_ends_the_turn_on_its_question() {
     let traced = TracedTools::new(&Arc::new(NavigationDriver::new(vec![home()])));
@@ -236,12 +369,12 @@ async fn turns_end_without_a_recorder_too() {
     let tools = DeviceTools::new(default_session(&Arc::new(NavigationDriver::new(vec![
         home(),
     ]))));
-    let finish = tools
-        .tools()
-        .unwrap()
-        .into_iter()
-        .find(|tool| tool.name == "finish")
-        .unwrap();
+    let all = tools.tools().unwrap();
+    assert!(
+        all.iter().all(|tool| tool.name != "mark_step"),
+        "a step is only marked in a recording"
+    );
+    let finish = all.into_iter().find(|tool| tool.name == "finish").unwrap();
     finish.call_text(r#"{"summary":"Done."}"#).await.unwrap();
     assert_eq!(tools.take_turn_end(), Some(finished("Done.", &[])));
 }

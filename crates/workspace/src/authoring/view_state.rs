@@ -148,6 +148,9 @@ pub struct AuthoringViewState {
     pub question: Option<Question>,
     /// The steps the current walk has marked: a rejected walk's start over.
     pub marked_steps: Vec<String>,
+    /// The checks those steps made on their own screens, which the recording lists before the
+    /// final ones.
+    pub marked_checks: Vec<String>,
     /// Ready once the Operator finishes, until it's rejected.
     pub recording: Option<Recording>,
     pub draft: Option<FlowText>,
@@ -324,8 +327,9 @@ impl AuthoringViewState {
                 self.attach(path);
                 None
             }
-            SessionEvent::TraceStepMarked { intent } => {
+            SessionEvent::TraceStepMarked { intent, assertions } => {
                 self.marked_steps.push(intent.clone());
+                self.marked_checks.extend(assertions.iter().cloned());
                 Some(Item::StepMarked(intent.clone()))
             }
             SessionEvent::QuestionAsked { question, confirms } => {
@@ -350,7 +354,7 @@ impl AuthoringViewState {
                 self.recording = Some(Recording {
                     summary: summary.clone(),
                     steps: self.marked_steps.clone(),
-                    assertions: assertions.clone(),
+                    assertions: self.checks_with(assertions),
                 });
                 Some(Item::RecordingFinished {
                     summary: summary.clone(),
@@ -359,6 +363,7 @@ impl AuthoringViewState {
             SessionEvent::RecordingRejected { feedback } => {
                 self.recording = None;
                 self.marked_steps.clear();
+                self.marked_checks.clear();
                 Some(Item::RecordingRejected(feedback.clone()))
             }
             SessionEvent::RecordingApproved {} => Some(Item::RecordingApproved),
@@ -440,6 +445,18 @@ impl AuthoringViewState {
         {
             *is_dropped = true;
         }
+    }
+
+    /// The steps' checks, then `finals`, each once: `finish` repeating a step's check lists it
+    /// there only.
+    fn checks_with(&self, finals: &[String]) -> Vec<String> {
+        let mut checks: Vec<String> = Vec::new();
+        for check in self.marked_checks.iter().chain(finals) {
+            if !checks.contains(check) {
+                checks.push(check.clone());
+            }
+        }
+        checks
     }
 
     /// Gives the latest action the picture logged after it.

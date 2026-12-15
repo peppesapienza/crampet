@@ -222,6 +222,7 @@ fn a_screen_goes_with_the_latest_action_even_after_other_entries() {
         SessionEvent::TraceAction { action: tap() },
         SessionEvent::TraceStepMarked {
             intent: "Tap a".to_owned(),
+            assertions: Vec::new(),
         },
         artifact("walk~screens/001.jpg"),
         // The verification's evidence isn't a screen of the walk.
@@ -407,11 +408,50 @@ fn the_whole_log_ends_saved() {
 }
 
 #[test]
+fn the_recording_lists_step_checks_before_the_final_ones_once() {
+    let marked = |intent: &str, checks: &[&str]| SessionEvent::TraceStepMarked {
+        intent: intent.to_owned(),
+        assertions: checks.iter().map(|&check| check.to_owned()).collect(),
+    };
+    let finished = SessionEvent::ExplorationFinished {
+        summary: "Done".to_owned(),
+        assertions: vec!["B".to_owned(), "C".to_owned()],
+    };
+    let state = state(vec![
+        marked("One", &["A", "B"]),
+        marked("Two", &[]),
+        finished.clone(),
+    ]);
+    assert_eq!(
+        state.recording.map(|recording| recording.assertions),
+        Some(vec!["A".to_owned(), "B".to_owned(), "C".to_owned()])
+    );
+
+    // A rejected walk's checks go with its steps.
+    let state = state_after_rejection(marked("One", &["A"]), finished);
+    assert_eq!(
+        state.recording.map(|recording| recording.assertions),
+        Some(vec!["B".to_owned(), "C".to_owned()])
+    );
+}
+
+fn state_after_rejection(marked: SessionEvent, finished: SessionEvent) -> AuthoringViewState {
+    state(vec![
+        marked,
+        SessionEvent::RecordingRejected {
+            feedback: "again".to_owned(),
+        },
+        finished,
+    ])
+}
+
+#[test]
 fn a_rejected_recording_starts_the_steps_over() {
     let state = state(vec![
         changed(AuthoringState::Exploring),
         SessionEvent::TraceStepMarked {
             intent: "Tap the greeting".to_owned(),
+            assertions: Vec::new(),
         },
         SessionEvent::ExplorationFinished {
             summary: "Tapped the greeting".to_owned(),

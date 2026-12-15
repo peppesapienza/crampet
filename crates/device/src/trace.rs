@@ -43,10 +43,11 @@ impl InteractionTrace {
 pub enum Entry {
     Action(Action),
     /// The Operator declared a plan step done (`mark_step`): the actions since the last boundary
-    /// are that step's.
+    /// are that step's, and `assertions` the checks it made on the screen it ended on (D68).
     StepBoundary {
         at: SystemTime,
         intent: String,
+        assertions: Vec<ProposedAssertion>,
     },
     /// The agent ended a turn with `finish`. After a rejected recording a later one replaces it.
     Finish(Finish),
@@ -276,6 +277,9 @@ enum EntryWire {
         #[serde(with = "crate::wire::iso8601")]
         at: SystemTime,
         intent: String,
+        // Absent in traces written before mid-journey checks, and when there are none.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assertions: Vec<ProposedAssertion>,
     },
     Finish {
         #[serde(rename = "_0")]
@@ -297,7 +301,15 @@ impl From<EntryWire> for Entry {
     fn from(wire: EntryWire) -> Self {
         match wire {
             EntryWire::Action { action } => Self::Action(action),
-            EntryWire::StepBoundary { at, intent } => Self::StepBoundary { at, intent },
+            EntryWire::StepBoundary {
+                at,
+                intent,
+                assertions,
+            } => Self::StepBoundary {
+                at,
+                intent,
+                assertions,
+            },
             EntryWire::Finish { finish } => Self::Finish(finish),
             EntryWire::Note { at, text } => Self::Note { at, text },
             EntryWire::User { at, text } => Self::User { at, text },
@@ -309,7 +321,15 @@ impl From<Entry> for EntryWire {
     fn from(entry: Entry) -> Self {
         match entry {
             Entry::Action(action) => Self::Action { action },
-            Entry::StepBoundary { at, intent } => Self::StepBoundary { at, intent },
+            Entry::StepBoundary {
+                at,
+                intent,
+                assertions,
+            } => Self::StepBoundary {
+                at,
+                intent,
+                assertions,
+            },
             Entry::Finish(finish) => Self::Finish { finish },
             Entry::Note { at, text } => Self::Note { at, text },
             Entry::User { at, text } => Self::User { at, text },

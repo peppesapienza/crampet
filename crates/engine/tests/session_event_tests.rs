@@ -480,6 +480,7 @@ fn authoring() -> Vec<SessionEvent> {
         },
         SessionEvent::TraceStepMarked {
             intent: text("Sign in"),
+            assertions: Vec::new(),
         },
         SessionEvent::TraceFinished {
             summary: text("Signed in"),
