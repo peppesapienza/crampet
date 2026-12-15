@@ -359,7 +359,7 @@ stateDiagram-v2
   Queued --> Building
   Building --> PreparingDevice: built (incremental: quick when up to date)
   Building --> Error: build failed
-  PreparingDevice --> Executing: simulator booted, app installed, driver healthy
+  PreparingDevice --> Executing: simulator booted, app installed, driver healthy (the driver may be up already, started while the app built)
   PreparingDevice --> Error: device/driver unavailable
   Executing --> Executing: next flow
   Executing --> Completed: all flows done

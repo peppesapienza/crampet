@@ -244,9 +244,10 @@ impl Engine {
                 &redaction,
                 || Ok(()),
                 || Ok(()),
+                |_| {},
             )
             .await?;
-        let driver: Arc<dyn LaunchedDriver> = Arc::from(prepared.driver);
+        let driver = Arc::clone(&prepared.driver);
         let opened = async {
             adapters
                 .devices

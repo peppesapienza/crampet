@@ -15,6 +15,7 @@ mod builds;
 mod claude_setup;
 mod configuration;
 mod contexts;
+mod device_preparation;
 mod device_workbench;
 mod devices;
 pub mod doctor;
