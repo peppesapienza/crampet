@@ -104,7 +104,8 @@ in a fixed `synthesizer` directory under the scratch directory. Its failures are
      from: `id` → role+label → the same scoped by an ancestor → position (`index`) → point (`tapOn` only, flagged).
    - Implicit waits (D14): a `waitFor` only where no action on the element follows, a `timeoutMs` where the trace
      waited long; typed secrets become `${secrets.X}`, a variable's value `${vars.X}`.
-   - `finish`'s proposed assertions (D68) become the assertion steps.
+   - `finish`'s and `mark_step`'s proposed assertions (D68) become the assertion steps: a step's where it happened,
+     `finish`'s at the end. A plan step left with neither a step nor a check is reported at review.
 2. The **Synthesiser pass** then polishes names and intents, proposes final assertions, and flags likely-optional
    steps. Its output is a patch on the draft, so every LLM change is reviewable.
 
@@ -138,7 +139,7 @@ screen changed:" or "Nothing visible changed." with the new agent view and its r
 | `wait_for` | Waits for exactly one of a text (as shown on screen) or a ref to be visible or gone, up to 30 s; returns the screen and says when it timed out |
 | `relaunch` | Quits and starts the app again (reinstalled first to clear its state) and returns its first screen. Listed only when the host gives the tools a relauncher (`LifecycleRelauncher`: reinstall, then launch with the run's arguments) |
 | `finish` | A summary and, optionally, proposed assertions (D68): each an intent, a ref on the latest screen and a check (`visible`, or `text` with the exact text). The tool resolves each ref to its element and screen; a ref it can't resolve (stale, or on a system surface) or a `text` check without text is an error result, and nothing is recorded until a `finish` succeeds. **Tells the agent to end its turn**; engine → `AwaitingReview` |
-| `mark_step` | Declares the plan step done (drives synthesis and the UI checklist). Listed only when the tools record a trace |
+| `mark_step` | Declares the plan step done (drives synthesis and the UI checklist); optional `assertions`, the checks that step made on the current screen, shaped and validated as `finish`'s (a bad one is an error and records nothing). Listed only when the tools record a trace |
 | `ask_user` | Records the question and **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
 | `propose_patch` (planned) | Healer only; invariants checked immediately, violations returned as tool errors |
 
@@ -192,7 +193,7 @@ each new entry after every tool call (`crampet device` records none). What's rec
 - A call that throws is `failed` with its message, its element resolved on the screen before it, so a refusal on an
   element (a dangerous label, `TARGET_NOT_FOUND`) shows in review. A stale ref names no element and leaves no entry,
   nor do invalid arguments or a spent budget: nothing was tried on the device.
-- `mark_step`'s boundary, `finish` with its resolved assertions (synthesis reads the last), and `ask_user`'s question
+- `mark_step`'s boundary, with its resolved assertions when it has any (a trace without the field still reads), `finish` with its resolved assertions (synthesis reads the last), and `ask_user`'s question
   as a note, so the human's reply (which the host records) follows it. A rejected recording's trace is forgotten
   (`TraceRecorder::restart`) and the walk recorded again from a clean launch.
 - Every string is redacted through the scope as it's recorded, the screens included (boundary 7).
