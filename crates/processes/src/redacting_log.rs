@@ -1,4 +1,68 @@
+use std::fs::File;
+use std::io::Write;
+
 use crampet_primitives::SecretRedaction;
+
+/// Where a child's output goes: a file that can be replaced while the child runs, or nowhere.
+#[derive(Debug)]
+pub(crate) struct OutputLog {
+    file: Option<File>,
+    redaction: SecretRedaction,
+    /// `None` when there is nothing to hide: the output is then copied as it comes.
+    redacting: Option<RedactingLog>,
+    /// Whether the output so far ends inside a line.
+    is_mid_line: bool,
+    /// Whether the rest of the current line belongs to the file before this one.
+    is_skipping: bool,
+}
+
+impl OutputLog {
+    pub(crate) fn new(file: File, redaction: SecretRedaction) -> Self {
+        Self {
+            file: Some(file),
+            redacting: (!redaction.is_empty()).then(|| RedactingLog::new(redaction.clone())),
+            redaction,
+            is_mid_line: false,
+            is_skipping: false,
+        }
+    }
+
+    /// From the next line on, writes to `file`, hiding `redaction`'s secrets too. A line cut by the
+    /// change is dropped: either half could hold half a secret.
+    pub(crate) fn switch(&mut self, file: Option<File>, redaction: &SecretRedaction) {
+        self.file = file;
+        self.redaction = self.redaction.joined(redaction);
+        self.redacting =
+            (!self.redaction.is_empty()).then(|| RedactingLog::new(self.redaction.clone()));
+        self.is_skipping = self.is_mid_line;
+    }
+
+    /// A failed write is dropped: the child's output must still be drained.
+    pub(crate) fn write(&mut self, mut chunk: &[u8]) {
+        if self.is_skipping {
+            let Some(newline) = chunk.iter().position(|&b| b == b'\n') else {
+                return;
+            };
+            chunk = &chunk[newline + 1..];
+            self.is_skipping = false;
+            self.is_mid_line = false;
+        }
+        let Some(last) = chunk.last() else { return };
+        self.is_mid_line = *last != b'\n';
+        let Some(file) = &mut self.file else { return };
+        let _ = match &mut self.redacting {
+            Some(redacting) => file.write_all(&redacting.write(chunk)),
+            None => file.write_all(chunk),
+        };
+    }
+
+    /// The child's output has ended.
+    pub(crate) fn finish(&mut self) {
+        if let (Some(file), Some(redacting)) = (&mut self.file, &mut self.redacting) {
+            let _ = file.write_all(&redacting.finish());
+        }
+    }
+}
 
 /// A child's output on its way to a log file, with secrets redacted line by line: only whole lines are redacted and written; the rest waits for its newline.
 #[derive(Debug)]
@@ -66,6 +130,30 @@ mod tests {
             String::from_utf8(written).unwrap(),
             "t = 1.2s Type '${secrets.PASSWORD}' into Application\nt = 1.3s Tap"
         );
+    }
+
+    #[test]
+    fn a_switched_log_takes_whole_lines_only_and_hides_the_earlier_secrets_too() {
+        let folder = std::env::temp_dir().join(format!("crampet-switch-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = |name: &str| File::create(folder.join(name)).unwrap();
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+
+        let mut log = OutputLog::new(file("first"), redaction());
+        log.write(b"first\nType 'hun");
+        log.switch(None, &SecretRedaction::none());
+        log.write(b"ter2' into Application\nbetween runs\nType 'hun");
+        log.switch(
+            Some(file("second")),
+            &SecretRedaction::new([("PIN", "4321")]),
+        );
+        log.write(b"ter2'");
+        log.write(b" late\n4321 hunter2\nlast");
+        log.finish();
+
+        assert_eq!(read("first"), "first\n");
+        assert_eq!(read("second"), "${secrets.PIN} ${secrets.PASSWORD}\nlast");
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

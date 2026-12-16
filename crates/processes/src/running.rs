@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SecretRedaction};
 use tokio::sync::mpsc;
 
@@ -113,6 +114,21 @@ pub trait RunningProcess: Send + Sync + Debug {
         tracing::debug!(pid, "process stopped with kill");
         self.kill();
         self.wait_for_exit().await;
+    }
+
+    /// Writes the child's output to `output` from its next line on (created or truncated; dropped
+    /// when `None`), hiding `redaction`'s secrets and every one hidden so far, as a line can come
+    /// late. Only for a child started with an output file.
+    fn redirect_output(
+        &self,
+        output: Option<&Path>,
+        redaction: &SecretRedaction,
+    ) -> Result<(), CrampetError> {
+        let _ = (output, redaction);
+        Err(CrampetError::new(
+            Code::Unsupported,
+            "This process's output can't be redirected",
+        ))
     }
 
     /// Whether the child and everything it started are gone. A fake has no tree: its child is.

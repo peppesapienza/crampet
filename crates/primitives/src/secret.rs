@@ -76,13 +76,14 @@ impl SecretRedaction {
     }
 
     fn sorted(mut replacements: Vec<Replacement>) -> Self {
-        // Equal lengths sort by name, so the result doesn't depend on the input's order.
+        // Equal lengths sort by name, then value, so the result doesn't depend on the input's order.
         replacements.sort_by(|a, b| {
             b.value
                 .chars()
                 .count()
                 .cmp(&a.value.chars().count())
                 .then_with(|| a.shown.cmp(&b.shown))
+                .then_with(|| a.value.cmp(&b.value))
         });
         Self { replacements }
     }
@@ -100,6 +101,18 @@ impl SecretRedaction {
                 shown: replacement.shown.clone() + marker,
             });
         Self::sorted(self.replacements.iter().cloned().chain(truncated).collect())
+    }
+
+    /// Redacting what either does.
+    #[must_use]
+    pub fn joined(&self, other: &Self) -> Self {
+        let mut all = self.replacements.clone();
+        all.extend(other.replacements.iter().cloned());
+        let mut joined = Self::sorted(all);
+        joined
+            .replacements
+            .dedup_by(|a, b| a.value == b.value && a.shown == b.shown);
+        joined
     }
 
     /// Whether there is nothing to redact, so callers can skip rebuilding what they would map.

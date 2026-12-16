@@ -1,8 +1,8 @@
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -15,7 +15,7 @@ use tokio::time::Instant;
 
 use crate::child::{TreeChild, killed, tree_gone};
 use crate::command::{ProcessCommand, ProcessOutput};
-use crate::redacting_log::RedactingLog;
+use crate::redacting_log::OutputLog;
 use crate::running::{Lines, ProcessRunning, RunningProcess, StreamingProcess};
 use crate::tree::{ProcessTree, Stop, exit_code};
 
@@ -126,7 +126,10 @@ impl ProcessRunning for ProcessRunner {
         output: Option<&Path>,
         redaction: &SecretRedaction,
     ) -> Result<Box<dyn RunningProcess>, CrampetError> {
-        let log = output.map(create).transpose()?;
+        let log = output
+            .map(create)
+            .transpose()?
+            .map(|file| Arc::new(Mutex::new(OutputLog::new(file, redaction.clone()))));
         // stdout and stderr share one pipe, so the log keeps their order (`.combinedWithOutput`).
         let (reader, stdout, stderr) = match &log {
             Some(_) => {
@@ -143,10 +146,10 @@ impl ProcessRunning for ProcessRunner {
         let pid = child.id().unwrap_or_default();
         let (exit_tx, exit) = watch::channel(None);
         let program = command.program();
-        let redaction = redaction.clone();
+        let copied = log.clone();
         let copying = tokio::task::spawn_blocking(move || {
-            if let (Some(reader), Some(log)) = (reader, log) {
-                copy_redacting(reader, log, redaction);
+            if let (Some(reader), Some(log)) = (reader, copied) {
+                copy_output(reader, &log);
             }
         });
         // Owns the child for its whole life, as Swift's `Task` in `SubprocessChild.launch`.
@@ -158,7 +161,9 @@ impl ProcessRunning for ProcessRunner {
             let _ = exit_tx.send(Some(code));
             owned.disarm();
         });
-        Ok(Box::new(TreeChild::new(pid, tree, exit, None)))
+        Ok(Box::new(
+            TreeChild::new(pid, tree, exit, None).logging_to(log),
+        ))
     }
 
     /// A line longer than `output_limit` fails `lines` and stops the tree with SIGTERM: nothing
@@ -316,7 +321,7 @@ fn adopt(command: &ProcessCommand, child: &Child) -> Result<ProcessTree, Crampet
     })
 }
 
-fn create(path: &Path) -> Result<File, CrampetError> {
+pub(crate) fn create(path: &Path) -> Result<File, CrampetError> {
     File::create(path).map_err(|e| {
         CrampetError::new(
             Code::ProcessFailed,
@@ -402,22 +407,17 @@ async fn read_lines(
     }
 }
 
-/// Copies a child's output to its log, a line at a time once redacting. Blocking: `PipeReader`.
-fn copy_redacting(mut reader: impl Read, mut log: File, redaction: SecretRedaction) {
-    let mut redacting = (!redaction.is_empty()).then(|| RedactingLog::new(redaction));
+/// Copies a child's output to its log until it ends. Blocking: `PipeReader`.
+fn copy_output(mut reader: impl Read, log: &Mutex<OutputLog>) {
     let mut chunk = vec![0u8; 64 << 10];
     loop {
         let read = match reader.read(&mut chunk) {
             Ok(0) | Err(_) => break,
             Ok(read) => read,
         };
-        let bytes = &chunk[..read];
-        let _ = match &mut redacting {
-            Some(redacting) => log.write_all(&redacting.write(bytes)),
-            None => log.write_all(bytes),
-        };
+        log.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .write(&chunk[..read]);
     }
-    if let Some(redacting) = &mut redacting {
-        let _ = log.write_all(&redacting.finish());
-    }
+    log.lock().unwrap_or_else(PoisonError::into_inner).finish();
 }
