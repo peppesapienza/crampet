@@ -21,6 +21,7 @@ use crampet_secrets::ProjectSecrets;
 
 use crate::Engine;
 use crate::contexts::device_spec;
+use crate::device_preparation::Preparation;
 
 /// What `Engine::open_device` asks for: which simulator, in which locale, with which secrets, and
 /// how the app starts.
@@ -195,6 +196,7 @@ impl Engine {
     /// declare; `UNSUPPORTED` for a platform Crampet can't run yet; `BUILD_FAILED`,
     /// `TOOLCHAIN_MISSING`, `DEVICE_NOT_FOUND`, `DRIVER_START_FAILED` and `APP_NOT_RUNNING` when
     /// the build, the simulator, the driver or the app's launch fails.
+    #[expect(clippy::too_many_lines, reason = "one step after another, in order")]
     pub async fn open_device(
         &self,
         project: &Project,
@@ -237,17 +239,20 @@ impl Engine {
 
         let prepared = self
             .prepare_device(
-                project,
-                platform,
-                &spec,
-                &log,
-                &redaction,
+                Preparation {
+                    project,
+                    platform,
+                    spec: &spec,
+                    driver_log: &log,
+                    redaction: &redaction,
+                    keeps_driver: false,
+                },
                 || Ok(()),
                 || Ok(()),
                 |_| {},
             )
             .await?;
-        let driver = Arc::clone(&prepared.driver);
+        let driver = Arc::clone(&prepared.driver.running);
         let opened = async {
             adapters
                 .devices

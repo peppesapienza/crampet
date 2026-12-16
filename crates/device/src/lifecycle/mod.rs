@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use crampet_primitives::{CrampetError, Permission, permission};
 
-pub use claim::{BootedDevice, DeviceClaim};
+pub use claim::{BootedDevice, DeviceClaim, HeldDevices};
 pub use device_info::{DeviceId, DeviceInfo, DeviceSpec, DeviceState, OsVersion};
 pub use evidence::{CrashReport, LogLevel, LogLine};
 pub use locale::DeviceLocale;
@@ -32,8 +32,12 @@ pub trait DeviceLifecycle: Send + Sync {
     ///
     /// The device is claimed before anything on it changes, and stays so until the claim is
     /// dropped. `DEVICE_UNAVAILABLE` at once when another session, in this process or another,
-    /// has it.
-    async fn boot(&self, spec: &DeviceSpec) -> Result<BootedDevice, CrampetError>;
+    /// has it. A claim `held` has on it is taken over instead.
+    async fn boot(
+        &self,
+        spec: &DeviceSpec,
+        held: &dyn HeldDevices,
+    ) -> Result<BootedDevice, CrampetError>;
 
     /// Deletes the devices `boot` created and returns them.
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError>;

@@ -7,51 +7,69 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Instant;
 
-use crampet_device::{BootedDevice, DeviceSpec, LaunchedDriver};
+use crampet_device::{BootedDevice, DeviceInfo, DeviceSpec, LaunchedDriver};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Platform, SecretRedaction};
 use crampet_projects::{Build, Project};
 
 use crate::adapters::PlatformAdapters;
-use crate::pipeline::PreparedDevice;
+use crate::kept_drivers::{Handover, ReusableDriver, StopOnDrop};
 use crate::{Engine, elapsed_ms};
 
+/// A device ready to be driven: booted, the app installed, the driver up.
+pub(crate) struct PreparedDevice {
+    pub(crate) info: DeviceInfo,
+    pub(crate) build: Build,
+    pub(crate) driver: ReusableDriver,
+}
+
+/// What to prepare, and for whom.
+pub(crate) struct Preparation<'a> {
+    pub(crate) project: &'a Project,
+    pub(crate) platform: Platform,
+    pub(crate) spec: &'a DeviceSpec,
+    /// The driver's log, with `redaction`'s secrets hidden (D43).
+    pub(crate) driver_log: &'a Path,
+    pub(crate) redaction: &'a SecretRedaction,
+    /// `RunRequest::keeps_driver`: a driver kept on the device is used instead of a new one.
+    pub(crate) keeps_driver: bool,
+}
+
 impl Engine {
-    /// Boots `spec`, builds the app and the driver, installs the app and starts the driver,
-    /// writing the driver's log to `driver_log` with `redaction`'s secrets hidden (D43).
+    /// Boots the device, builds the app and the driver, installs the app and starts the driver.
     ///
     /// The driver needs the simulator and its own products, not the app, so it starts as soon as
     /// both are there, while the app builds and installs. `building` is called before anything
     /// starts, `preparing_device` once both builds are done; `driver_up` gets the driver the
     /// moment it is healthy, so a caller that is cancelled before this returns can still stop it.
-    /// On failure, and when this is dropped, nothing is left running.
+    /// On failure the driver is stopped, or kept if `keeps_driver`. When this is dropped it's
+    /// stopped in the background: `KeptDrivers::stopped` waits for that.
     ///
     /// Errors come in the order the work used to run in: a build's (the app's, then the
     /// driver's), the boot's, the install's, the driver start's. Except a device that can't be
     /// used, another session's most likely: no build helps, so it doesn't wait for one.
-    #[expect(clippy::too_many_arguments, reason = "two phase callbacks and a hook")]
     pub(crate) async fn prepare_device(
         &self,
-        project: &Project,
-        platform: Platform,
-        spec: &DeviceSpec,
-        driver_log: &Path,
-        redaction: &SecretRedaction,
+        preparation: Preparation<'_>,
         building: impl FnOnce() -> Result<(), CrampetError>,
         preparing_device: impl FnOnce() -> Result<(), CrampetError>,
         driver_up: impl Fn(&Arc<dyn LaunchedDriver>),
     ) -> Result<PreparedDevice, CrampetError> {
-        let adapters = self.adapters().on(platform)?;
+        let adapters = self.adapters().on(preparation.platform)?;
+        let handover = Handover::new(
+            self.kept_drivers(),
+            preparation.keeps_driver,
+            &preparation.spec.locale,
+        );
         let started = Instant::now();
         building()?;
         // The device adapter logs the boot, the install and the driver's start; the engine logs
         // the whole phase.
         let mut work = Work::begin(
             adapters,
-            self.build(project, platform, false),
-            spec,
-            driver_log,
-            redaction,
+            self.build(preparation.project, preparation.platform, false),
+            &preparation,
+            &handover,
         );
 
         while !work.builds_are_done() && work.unusable_device().is_none() {
@@ -148,35 +166,34 @@ impl<'a, T> Task<'a, T> {
 /// boot, the driver's start for the driver's build and the boot.
 struct Work<'a> {
     adapters: &'a PlatformAdapters,
-    driver_log: &'a Path,
-    redaction: &'a SecretRedaction,
+    preparation: &'a Preparation<'a>,
     boot: Task<'a, BootedDevice>,
     app_build: Task<'a, Build>,
     driver_build: Task<'a, PathBuf>,
     install: Task<'a, ()>,
-    start: Task<'a, Arc<dyn LaunchedDriver>>,
-    /// The driver from the moment it is up until it's handed over.
-    driver: StopOnDrop,
+    start: Task<'a, StopOnDrop>,
+    /// Whether `driver_up` has had the driver.
+    is_announced: bool,
+    handover: &'a Handover<'a>,
 }
 
 impl<'a> Work<'a> {
     fn begin(
         adapters: &'a PlatformAdapters,
         app_build: impl Future<Output = Result<Build, CrampetError>> + Send + 'a,
-        spec: &'a DeviceSpec,
-        driver_log: &'a Path,
-        redaction: &'a SecretRedaction,
+        preparation: &'a Preparation<'a>,
+        handover: &'a Handover<'a>,
     ) -> Self {
         Self {
             adapters,
-            driver_log,
-            redaction,
-            boot: Task::running(adapters.devices.boot(spec)),
+            preparation,
+            boot: Task::running(adapters.devices.boot(preparation.spec, handover)),
             app_build: Task::running(app_build),
             driver_build: Task::running(adapters.drivers.build()),
             install: Task::Idle,
             start: Task::Idle,
-            driver: StopOnDrop::default(),
+            is_announced: false,
+            handover,
         }
     }
 
@@ -204,16 +221,32 @@ impl<'a> Work<'a> {
             return;
         };
         if self.start.is_idle()
-            && let Some(xctestrun) = self.driver_build.value()
+            && let Some(products) = self.driver_build.value()
         {
             let (drivers, id) = (Arc::clone(&self.adapters.drivers), info.id.clone());
-            let (xctestrun, log, redaction) = (xctestrun.clone(), self.driver_log, self.redaction);
-            let claim = Arc::clone(claim);
+            let (products, claim) = (products.clone(), Arc::clone(claim));
+            let Preparation {
+                driver_log: log,
+                redaction,
+                spec,
+                ..
+            } = *self.preparation;
+            let handover = self.handover;
             self.start = Task::running(async move {
-                let driver = drivers
-                    .start(&xctestrun, &id, claim, log, redaction)
+                if let Some(kept) = handover.reuse(&products, log, redaction).await {
+                    return Ok(kept);
+                }
+                let running = drivers
+                    .start(&products, &id, Arc::clone(&claim), log, redaction)
                     .await?;
-                Ok(Arc::from(driver))
+                Ok(handover.guard(ReusableDriver {
+                    running: Arc::from(running),
+                    claim,
+                    device: id,
+                    locale: spec.locale.clone(),
+                    products,
+                    uses: 0,
+                }))
             });
         }
         if self.install.is_idle()
@@ -235,10 +268,10 @@ impl<'a> Work<'a> {
             () = self.start.finished() => {}
         }
         if let Some(driver) = self.start.value()
-            && !self.driver.is_armed()
+            && !self.is_announced
         {
-            driver_up(driver);
-            self.driver.arm(Arc::clone(driver));
+            driver_up(&driver.driver().running);
+            self.is_announced = true;
         }
     }
 
@@ -254,58 +287,23 @@ impl<'a> Work<'a> {
         (self.install.is_done() && self.start.is_done()).then_some(Ok(()))
     }
 
-    /// Stops the driver if it is up and drops what is running, a driver's start included: that
-    /// stops its process tree.
-    async fn abandon(self) {
-        self.driver.stop().await;
+    /// Gives up the driver if there is one and drops what is running, a driver's start included:
+    /// that stops its process tree.
+    async fn abandon(mut self) {
+        let (handover, started) = (self.handover, self.start.take());
+        drop(self);
+        handover.give_back(started).await;
     }
 
     fn into_prepared(mut self) -> PreparedDevice {
         // The driver holds the claim from here on.
         let info = self.boot.take().expect("the boot is done").info;
         let build = self.app_build.take().expect("the app's build is done");
-        let driver = self.driver.release().expect("the driver is up");
+        let driver = self.start.take().expect("the driver is up").release();
         PreparedDevice {
             info,
             build,
             driver,
-        }
-    }
-}
-
-/// The driver, stopped if this is dropped holding it: a cancelled preparation can't await.
-#[derive(Default)]
-struct StopOnDrop(Option<Arc<dyn LaunchedDriver>>);
-
-impl StopOnDrop {
-    fn is_armed(&self) -> bool {
-        self.0.is_some()
-    }
-
-    fn arm(&mut self, driver: Arc<dyn LaunchedDriver>) {
-        self.0 = Some(driver);
-    }
-
-    async fn stop(mut self) {
-        if let Some(driver) = self.0.take() {
-            driver.stop().await;
-        }
-    }
-
-    fn release(&mut self) -> Option<Arc<dyn LaunchedDriver>> {
-        self.0.take()
-    }
-}
-
-impl Drop for StopOnDrop {
-    fn drop(&mut self) {
-        let Some(driver) = self.0.take() else {
-            return;
-        };
-        // A drop can't await the stop, and no caller holds the driver yet to do it: structured
-        // concurrency has no scope to join this in.
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move { driver.stop().await });
         }
     }
 }

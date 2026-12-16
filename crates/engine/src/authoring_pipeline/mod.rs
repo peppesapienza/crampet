@@ -47,6 +47,7 @@ use crate::Engine;
 use crate::authoring_control::AuthoringControl;
 use crate::authoring_request::AuthoringRequest;
 use crate::contexts::runner_configuration;
+use crate::device_preparation::Preparation;
 use crate::live_session::LiveSession;
 use crate::session_event::{FlowRecord, FlowText, LogLevel, SessionEvent};
 
@@ -103,6 +104,8 @@ impl AuthoringPipeline {
         if let Some(driver) = &held.driver {
             driver.stop().await;
         }
+        // One a cancelled preparation had taken or started.
+        self.engine.kept_drivers().stopped().await;
         if let Some(tools) = &held.tools {
             tools.stop().await;
         }
@@ -284,11 +287,14 @@ impl AuthoringPipeline {
         let prepared = self
             .engine
             .prepare_device(
-                &self.project,
-                self.platform,
-                &self.device,
-                &driver_log,
-                &self.redaction,
+                Preparation {
+                    project: &self.project,
+                    platform: self.platform,
+                    spec: &self.device,
+                    driver_log: &driver_log,
+                    redaction: &self.redaction,
+                    keeps_driver: false,
+                },
                 || Ok(()),
                 || Ok(()),
                 |driver| {
@@ -297,7 +303,7 @@ impl AuthoringPipeline {
                 },
             )
             .await?;
-        let driver = Arc::clone(&prepared.driver);
+        let driver = Arc::clone(&prepared.driver.running);
         session.device_up(driver.ui());
         session.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),

@@ -193,7 +193,9 @@ they can't run in its environment, with why, D41), and returns while the session
    then its result in the index. A driver that exits during a flow ends the run `error` after that flow.
 5. The terminal `stateChanged`, then the run's end in the index at the entry's time. The driver is stopped first,
    whether the run completed, failed or was cancelled, and the cleanup ignores the cancellation, so it gets its
-   shutdown request and grace period (`stop_escalating`).
+   shutdown request and grace period (`stop_escalating`). A `completed` run with `RunRequest::keeps_driver` leaves
+   it running instead, for the next such run on that simulator
+   ([how](device-layer/interfaces.md#a-driver-kept-between-runs), ADR-0019); `Engine::shutdown` stops it.
 
 `events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
 session has, its index rows written, so a caller can read the results as soon as it ends. A session this engine

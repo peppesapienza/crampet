@@ -34,6 +34,13 @@ pub trait LaunchedDriver: Send + Sync {
     /// Whether it exited without being asked to.
     async fn has_exited(&self) -> bool;
 
+    /// Whether it can serve another session: it's running and answers within 2 s.
+    async fn answers(&self) -> bool;
+
+    /// Writes its output to `log` from now on, as `DriverLauncher::start` does, still hiding the
+    /// secrets of the sessions before; `None` drops it, between two sessions.
+    fn log_to(&self, log: Option<(&Path, &SecretRedaction)>) -> Result<(), CrampetError>;
+
     /// Stops it and the processes it started, escalating to a kill; returns once they've exited.
     async fn stop(&self);
 }

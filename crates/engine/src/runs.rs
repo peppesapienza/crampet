@@ -239,7 +239,8 @@ impl Engine {
     }
 
     /// Cancels every session this engine is running, runs and authoring alike, and returns once
-    /// each has ended as `cancel` ends it: what the app does before it quits.
+    /// each has ended as `cancel` ends it, and every driver kept for a next run has stopped: what
+    /// the app does before it quits.
     pub async fn shutdown(&self) {
         let running = self.started().all_running();
         for session in &running {
@@ -248,6 +249,7 @@ impl Engine {
         for session in &running {
             session.wait_until_ended().await;
         }
+        self.kept_drivers().stop_all().await;
     }
 }
 
