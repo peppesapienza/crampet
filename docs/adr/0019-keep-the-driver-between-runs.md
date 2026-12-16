@@ -116,7 +116,7 @@ Steps 1 to 3 on 2026-12-16, iOS 27.2: reruns took 6.6 s at the median (n=10). Of
 all passed, the first ten reruns averaging 99.1 s and the last ten 99.0 s, with the runner's memory falling from 320 to
 230 MB. 10 of 10 runs passed after a `SIGKILL` of an idle `--watch`. Neither of two passwords was in either log.
 
-Step 4, the same day: with an idle kept driver, `crampet run` in another process passed 10 of 10 in 13.3 s at the median
+Step 4, the same day: with an idle kept driver, `crampet run` in another process passed 10 of 10 in 13.5 s at the median
 (about 2 s of it is the handover), and during a run it was refused in 0.3 s at most. The holder was `--watch`, which
 shares all of this with the app; the app's own part is tested on a fake platform. So the setting is on by default.
 
