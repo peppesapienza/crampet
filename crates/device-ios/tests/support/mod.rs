@@ -150,7 +150,8 @@ pub async fn with_fixture<F: Future<Output = Result<(), CrampetError>>>(
     body: impl FnOnce(DriverClient, DeviceId) -> F,
 ) {
     let lifecycle = SimctlLifecycle::new(ProcessRunner::default());
-    let device = lifecycle.boot(&device_spec()).await.unwrap().id;
+    let booted = lifecycle.boot(&device_spec()).await.unwrap();
+    let device = booted.info.id.clone();
     if let Some(settings) = settings {
         lifecycle.prepare(&device, &settings).await.unwrap();
     }

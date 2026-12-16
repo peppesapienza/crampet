@@ -47,6 +47,27 @@ async fn locked<T, F>(
 where
     F: Future<Output = Result<T, CrampetError>>,
 {
+    loop {
+        let opened = open_lock_file(file)?;
+        if !try_lock(&opened, file)? {
+            if !waiting {
+                return Ok(None);
+            }
+            drop(opened);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            continue;
+        }
+        if is_file(&opened, file) {
+            let value = body().await;
+            let _ = opened.unlock();
+            return value.map(Some);
+        }
+        let _ = opened.unlock();
+    }
+}
+
+/// Opens `file` for locking, created if needed with its folder, and its contents as they are.
+pub(crate) fn open_lock_file(file: &Path) -> Result<File, CrampetError> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder).map_err(|error| {
             CrampetError::new(
@@ -58,42 +79,29 @@ where
             )
         })?;
     }
-    loop {
-        let opened = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(file)
-            .map_err(|error| {
-                CrampetError::new(
-                    Code::Internal,
-                    format!("Can't open the lock `{}`: {error}", file.display()),
-                )
-            })?;
-        match opened.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => {
-                if !waiting {
-                    return Ok(None);
-                }
-                drop(opened);
-                tokio::time::sleep(Duration::from_millis(50)).await;
-                continue;
-            }
-            Err(TryLockError::Error(error)) => {
-                return Err(CrampetError::new(
-                    Code::Internal,
-                    format!("Can't lock `{}`: {error}", file.display()),
-                ));
-            }
-        }
-        if is_file(&opened, file) {
-            let value = body().await;
-            let _ = opened.unlock();
-            return value.map(Some);
-        }
-        let _ = opened.unlock();
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(file)
+        .map_err(|error| {
+            CrampetError::new(
+                Code::Internal,
+                format!("Can't open the lock `{}`: {error}", file.display()),
+            )
+        })
+}
+
+/// Whether the exclusive `flock(2)` on `opened`, the file at `path`, was free and is now ours.
+pub(crate) fn try_lock(opened: &File, path: &Path) -> Result<bool, CrampetError> {
+    match opened.try_lock() {
+        Ok(()) => Ok(true),
+        Err(TryLockError::WouldBlock) => Ok(false),
+        Err(TryLockError::Error(error)) => Err(CrampetError::new(
+            Code::Internal,
+            format!("Can't lock `{}`: {error}", path.display()),
+        )),
     }
 }
 

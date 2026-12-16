@@ -10,7 +10,7 @@ use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use sha2::{Digest, Sha256};
 
-pub(crate) use lock::{with_exclusive_lock, with_exclusive_lock_if_free};
+pub(crate) use lock::{open_lock_file, try_lock, with_exclusive_lock, with_exclusive_lock_if_free};
 
 /// The first 16 hex digits of a digest: enough to tell builds and checkouts apart.
 pub(crate) const SHORT_HEX_LENGTH: usize = 16;

@@ -76,7 +76,8 @@ async fn frames_stream_while_the_fixture_flows_run() {
         .unwrap();
     let flows = library.selecting(&[], &[], None).unwrap().flows;
     let lifecycle = Arc::new(SimctlLifecycle::new(ProcessRunner::default()));
-    let device = lifecycle.boot(&device_spec()).await.unwrap().id;
+    let booted = lifecycle.boot(&device_spec()).await.unwrap();
+    let device = booted.info.id.clone();
     let product = driver_build().await;
     let app = fixture_build().await.artifact;
     lifecycle.install(&app, &device).await.unwrap();

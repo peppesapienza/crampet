@@ -182,9 +182,10 @@ they can't run in its environment, with why, D41), and returns while the session
 2. `preparingDevice`: the boot in the run's locale (D29), the app's install and the driver's start run to their end,
    the driver's output going to `artifacts/driver.log` with the run's secrets redacted (XCTest logs what it types;
    #128). Several can fail: the error reported is the first in the order app build, driver build, boot, install,
-   driver start. Whatever fails or is cancelled, a driver already up or starting is stopped with its process tree.
-   The simulator's settings (system prompts, the keyboard) aren't written here but by each flow's setup, as a flow
-   chooses its prompts.
+   driver start. A simulator another session is using ends the run at once, in `building`, whatever the builds are
+   doing ([one session per simulator](device-layer/ios.md#one-session-per-simulator)). Whatever fails or is
+   cancelled, a driver already up or starting is stopped with its process tree. The simulator's settings (system
+   prompts, the keyboard) aren't written here but by each flow's setup, as a flow chooses its prompts.
 3. `runStarted`, and the run's row in the index, now that its setup is known: device, OS, locale, the build's
    fingerprint. A build, device or driver that fails before this ends the session `error`, with no run in the index.
 4. `executing`: each flow on a new `DeviceSession`, through `Runner`. Its steps are logged as they start and

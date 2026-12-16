@@ -84,6 +84,16 @@ In `crates/device-ios/src/driver` (`DriverBuild`, `DriverProcess`):
    dies; `stop()` sends `/v1/shutdown`, then escalates SIGINT → SIGTERM → SIGKILL. Planned: restarting it on a crash
    or a failed health check, recorded as an `environment` event.
 
+### One session per simulator
+XCUITest can't share a simulator: a second driver fails to start and ends the first (2 of 2 tries, 2026-12-16, #371).
+So `SimctlLifecycle::boot` takes an exclusive `flock` on `~/Library/Application Support/Crampet/simulators/<udid>.lock`,
+in one place whatever `CRAMPET_STORE` says, before it boots, reboots or installs anything.
+- The file says who holds it (process, program, whether it's ending), for the message a refused Crampet shows.
+- The kernel drops the lock when its process dies, but that process's `xcodebuild` stays up and breaks the next run. So
+  whoever gets the lock first stops any `xcodebuild` still running `CrampetDriver`'s test on that simulator: with the
+  lock held, it belongs to no one. It's found by its arguments, not by a recorded process id, which could be missing
+  or reused.
+
 ### Where the driver is
 Crampet finds the driver in one of two forms (D55, #14, amended 2026-10-19): **built products** in an install, and
 **sources** in a checkout or a `CRAMPET_DRIVER_SOURCES` folder, built on first use. `DriverSources::locate`

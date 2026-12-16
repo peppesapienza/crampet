@@ -34,7 +34,7 @@ crampet-flows.workspace = true
 crampet-http.workspace = true
 crampet-persistence.workspace = true
 crampet-secrets.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 
 [lints]
 workspace = true

@@ -728,6 +728,30 @@ async fn the_builds_error_comes_before_the_driver_starts() {
     assert_eq!(ended_error(), Some(failure));
 }
 
+/// The build never ends: a run on a device another session has doesn't wait for it (#371).
+#[tokio::test]
+async fn a_device_in_use_fails_the_run_without_waiting_for_the_build() {
+    let failure = CrampetError::new(Code::DeviceUnavailable, "iPhone 17 is in use");
+    let (engine, platform, project) = set_up(Setup {
+        gated: true,
+        ..Setup::default()
+    })
+    .await;
+    platform.device.fail_boot(failure.clone());
+    let handle = engine.start_run(&project, on_sim_1()).await.unwrap();
+
+    assert_eq!(ended_with(&engine, &handle).await, SessionState::Error);
+    assert_eq!(ended_error(), Some(failure));
+    assert!(
+        !platform
+            .log()
+            .iter()
+            .any(|call| call.starts_with("startDriver") || call.starts_with("install")),
+        "{:?}",
+        platform.log()
+    );
+}
+
 #[tokio::test]
 async fn an_install_that_fails_stops_a_driver_that_is_up_or_starting() {
     for holding in [false, true] {

@@ -23,9 +23,9 @@ pub use interaction::{
     UiDriverHealth,
 };
 pub use lifecycle::{
-    Appearance, BatteryState, CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceLocale,
-    DeviceRecording, DeviceSettings, DeviceSpec, DeviceState, LogLevel, LogLine, OsVersion,
-    StatusBar,
+    Appearance, BatteryState, BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo,
+    DeviceLifecycle, DeviceLocale, DeviceRecording, DeviceSettings, DeviceSpec, DeviceState,
+    LogLevel, LogLine, OsVersion, StatusBar,
 };
 pub use screen_frames::{Frames, ScreenFrames};
 pub use session::{

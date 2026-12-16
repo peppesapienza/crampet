@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use crampet_device::{DeviceId, DriverLauncher, LaunchedDriver, UiDriver};
+use crampet_device::{DeviceClaim, DeviceId, DriverLauncher, LaunchedDriver, UiDriver};
 use crampet_driver_client::HttpUiDriver;
 use crampet_primitives::{CrampetError, SecretRedaction};
 
@@ -58,11 +58,15 @@ impl DriverLauncher for XcuiTestDriverLauncher {
         &self,
         driver: &Path,
         device: &DeviceId,
+        claim: Arc<dyn DeviceClaim>,
         log: &Path,
         redaction: &SecretRedaction,
     ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
-        let process =
-            Arc::new(DriverProcess::new(driver, device.clone(), log).redacting(redaction.clone()));
+        let process = Arc::new(
+            DriverProcess::new(driver, device.clone(), log)
+                .redacting(redaction.clone())
+                .claiming(claim),
+        );
         match process.start().await {
             Ok(Some(client)) => Ok(Box::new(Launched {
                 process,

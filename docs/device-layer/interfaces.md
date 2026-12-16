@@ -27,6 +27,9 @@ Choosing and booting a device:
   doesn't.
 - **Booting** creates a device of the model when none matches (D66) and pins the spec's locale (D29), rebooting when
   that changes it. The devices it created are what `crampet doctor --clean` deletes.
+- **One session per device** (#371). `boot` claims the device before it changes anything on it, and the claim goes
+  with the driver until that has stopped. A device another session has, in this process or another, is refused at
+  once with `DEVICE_UNAVAILABLE`, unless that session is already ending: then `boot` waits for it.
 - A crash report appears a few seconds after the crash, so the lifecycle waits for it as long as the platform takes
   (iOS: 8 s) rather than reading too early.
 

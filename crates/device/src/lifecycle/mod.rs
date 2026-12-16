@@ -1,3 +1,4 @@
+mod claim;
 mod device_info;
 mod evidence;
 mod locale;
@@ -10,6 +11,7 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use crampet_primitives::{CrampetError, Permission, permission};
 
+pub use claim::{BootedDevice, DeviceClaim};
 pub use device_info::{DeviceId, DeviceInfo, DeviceSpec, DeviceState, OsVersion};
 pub use evidence::{CrashReport, LogLevel, LogLine};
 pub use locale::DeviceLocale;
@@ -27,7 +29,11 @@ pub trait DeviceLifecycle: Send + Sync {
     /// none matches, boots it unless it already is, sets its locale to `spec.locale` (rebooting
     /// when that changes it), and returns it, booted, once it has finished booting. Fails with
     /// `DEVICE_NOT_FOUND` when nothing matches and the platform can't create the model.
-    async fn boot(&self, spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError>;
+    ///
+    /// The device is claimed before anything on it changes, and stays so until the claim is
+    /// dropped. `DEVICE_UNAVAILABLE` at once when another session, in this process or another,
+    /// has it.
+    async fn boot(&self, spec: &DeviceSpec) -> Result<BootedDevice, CrampetError>;
 
     /// Deletes the devices `boot` created and returns them.
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError>;

@@ -12,8 +12,9 @@ use std::time::SystemTime;
 
 use async_trait::async_trait;
 use crampet_device::{
-    CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings,
-    DeviceSpec, DeviceState, DriverLauncher, LaunchedDriver, LogLine, OsVersion, UiDriver,
+    BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
+    DeviceSettings, DeviceSpec, DeviceState, DriverLauncher, LaunchedDriver, LogLine, OsVersion,
+    UiDriver,
 };
 use crampet_engine::session_event::{SessionEntry, SessionEvent};
 use crampet_engine::{Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters};
@@ -310,6 +311,7 @@ impl DriverLauncher for NoDrivers {
         &self,
         _: &Path,
         _: &DeviceId,
+        _: Arc<dyn DeviceClaim>,
         _: &Path,
         _: &SecretRedaction,
     ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
@@ -447,6 +449,7 @@ impl DriverLauncher for FakeDrivers {
         &self,
         _: &Path,
         device: &DeviceId,
+        _: Arc<dyn DeviceClaim>,
         log: &Path,
         redaction: &SecretRedaction,
     ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
@@ -502,6 +505,7 @@ impl LaunchedDriver for FakeDriver {
 pub struct FakeLifecycle {
     log: Arc<CallLog>,
     devices: Option<Vec<DeviceInfo>>,
+    boot_failure: Mutex<Option<CrampetError>>,
     install_gate: watch::Sender<bool>,
     install_failure: Mutex<Option<CrampetError>>,
 }
@@ -511,9 +515,18 @@ impl FakeLifecycle {
         Self {
             log,
             devices,
+            boot_failure: Mutex::new(None),
             install_gate: watch::Sender::new(true),
             install_failure: Mutex::new(None),
         }
+    }
+
+    /// Makes every `boot` fail.
+    pub fn fail_boot(&self, failure: CrampetError) {
+        *self
+            .boot_failure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(failure);
     }
 
     /// Makes every `install` wait for `release_install`.
@@ -584,16 +597,27 @@ impl DeviceLifecycle for FakeLifecycle {
             .unwrap_or_else(|| vec![booted_device()]))
     }
 
-    async fn boot(&self, spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError> {
+    async fn boot(&self, spec: &DeviceSpec) -> Result<BootedDevice, CrampetError> {
         self.only_lists()?;
         self.log.note(format!("boot {spec} in {}", spec.locale));
+        let failure = self
+            .boot_failure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(failure) = failure {
+            return Err(failure);
+        }
         if spec.id.as_ref().is_some_and(|id| *id != sim_1()) {
             return Err(CrampetError::new(
                 Code::DeviceNotFound,
                 format!("No simulator {spec}"),
             ));
         }
-        Ok(booted_device())
+        Ok(BootedDevice {
+            info: booted_device(),
+            claim: Arc::new(()),
+        })
     }
 
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
