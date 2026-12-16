@@ -74,6 +74,10 @@ impl DeviceClaim for SimulatorClaim {
     fn ending(&self) {
         self.write(&Holder::this_process(true));
     }
+
+    fn continuing(&self) {
+        self.write(&Holder::this_process(false));
+    }
 }
 
 impl Drop for SimulatorClaim {

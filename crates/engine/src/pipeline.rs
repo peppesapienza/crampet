@@ -2,29 +2,24 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
-use crampet_device::{DeviceInfo, DeviceSession, DeviceSpec, LaunchedDriver};
+use crampet_device::{DeviceSession, DeviceSpec, LaunchedDriver};
 use crampet_execution::{
     AppUnderTest, Run, RunEvent, RunRepository, RunSetup, RunStatus, Runner, Variables,
 };
 use crampet_flows::{Flow, FlowLibrary};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, Platform, RunId, SecretRedaction};
-use crampet_projects::{Build, Project};
+use crampet_projects::Project;
 
 use crate::contexts::runner_configuration;
+use crate::device_preparation::{Preparation, PreparedDevice};
+use crate::kept_drivers::ReusableDriver;
 use crate::live_session::LiveSession;
 use crate::request::RunRequest;
 use crate::session_event::{
     FlowRecord, FlowText, SessionEntry, SessionEvent, SessionState, StepRecord,
 };
 use crate::{Engine, elapsed_ms};
-
-/// A device ready to be driven: booted, the app installed, the driver up.
-pub(crate) struct PreparedDevice {
-    pub(crate) info: DeviceInfo,
-    pub(crate) build: Build,
-    pub(crate) driver: Arc<dyn LaunchedDriver>,
-}
 
 /// A run session's work, once `start_run` has checked its inputs (docs/03-domain-model.md, Run
 /// session): `building` the app and the driver, `preparingDevice` (boot in the run's locale,
@@ -56,6 +51,8 @@ pub(crate) struct RunPipeline {
 #[derive(Default)]
 struct Progress {
     driver: Option<Arc<dyn LaunchedDriver>>,
+    /// The same driver once the device is ready, for a run that keeps it.
+    reusable: Option<ReusableDriver>,
     is_recorded: bool,
 }
 
@@ -77,16 +74,29 @@ impl RunPipeline {
             Err(None) => (SessionState::Cancelled, None),
             Err(Some(error)) => (SessionState::Error, Some(error)),
         };
-        let (driver, recorded) = {
-            let progress = progress.lock().unwrap_or_else(PoisonError::into_inner);
-            (progress.driver.clone(), progress.is_recorded)
-        };
+        let Progress {
+            driver,
+            reusable,
+            is_recorded: recorded,
+        } = progress
+            .into_inner()
+            .unwrap_or_else(PoisonError::into_inner);
         // The driver gets its shutdown request and grace period, and the end is still logged
         // and indexed.
         self.session.device_stopped();
         self.session.stop_recording().await;
-        if let Some(driver) = driver {
-            driver.stop().await;
+        // After a cancel or an error the driver may still be in the middle of something.
+        match (state, reusable) {
+            (SessionState::Completed, Some(driver)) if self.request.keeps_driver => {
+                self.engine.kept_drivers().keep(driver).await;
+            }
+            _ => {
+                if let Some(driver) = driver {
+                    driver.stop().await;
+                }
+                // One a cancelled preparation had taken or started.
+                self.engine.kept_drivers().stopped().await;
+            }
         }
         let code = failure.as_ref().map(|error| error.code);
         self.finish(state, failure, recorded).await;
@@ -107,11 +117,14 @@ impl RunPipeline {
         let prepared = self
             .engine
             .prepare_device(
-                &self.project,
-                self.platform,
-                &self.device,
-                &log,
-                &self.redaction,
+                Preparation {
+                    project: &self.project,
+                    platform: self.platform,
+                    spec: &self.device,
+                    driver_log: &log,
+                    redaction: &self.redaction,
+                    keeps_driver: self.request.keeps_driver,
+                },
                 || {
                     self.record(&SessionEvent::state_changed(SessionState::Building))
                         .map(drop)
@@ -127,11 +140,27 @@ impl RunPipeline {
                         .driver = Some(Arc::clone(driver));
                 },
             )
-            .await?;
+            .await;
+        let prepared = {
+            let mut progress = progress.lock().unwrap_or_else(PoisonError::into_inner);
+            match prepared {
+                Ok(prepared) => {
+                    progress.reusable = Some(prepared.driver.clone());
+                    prepared
+                }
+                Err(error) => {
+                    // Stopped or kept already.
+                    progress.driver = None;
+                    return Err(error);
+                }
+            }
+        };
         let PreparedDevice {
             info,
             build,
-            driver,
+            driver: ReusableDriver {
+                running: driver, ..
+            },
         } = prepared;
         self.session.device_up(driver.ui());
         if self.request.record_screen {

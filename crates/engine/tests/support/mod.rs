@@ -7,14 +7,15 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use async_trait::async_trait;
 use crampet_device::{
     BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
-    DeviceSettings, DeviceSpec, DeviceState, DriverLauncher, LaunchedDriver, LogLine, OsVersion,
-    UiDriver,
+    DeviceSettings, DeviceSpec, DeviceState, DriverLauncher, HeldDevices, LaunchedDriver, LogLine,
+    OsVersion, UiDriver,
 };
 use crampet_engine::session_event::{SessionEntry, SessionEvent};
 use crampet_engine::{Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters};
@@ -193,6 +194,7 @@ pub struct BuildCall {
 pub struct FakeBuildStrategy {
     calls: Mutex<Vec<BuildCall>>,
     failure: Option<CrampetError>,
+    fails_next: AtomicBool,
     gate: watch::Sender<bool>,
 }
 
@@ -202,6 +204,7 @@ impl FakeBuildStrategy {
         Self {
             calls: Mutex::new(Vec::new()),
             failure,
+            fails_next: AtomicBool::new(false),
             gate: watch::Sender::new(!gated),
         }
     }
@@ -211,6 +214,10 @@ impl FakeBuildStrategy {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    pub fn fail_next(&self) {
+        self.fails_next.store(true, Ordering::SeqCst);
     }
 
     pub fn release(&self) {
@@ -246,6 +253,9 @@ impl BuildStrategy for FakeBuildStrategy {
             });
         if let Some(failure) = &self.failure {
             return Err(failure.clone());
+        }
+        if self.fails_next.swap(false, Ordering::SeqCst) {
+            return Err(CrampetError::new(Code::BuildFailed, "It doesn't compile"));
         }
         Ok(Build {
             target: target.clone(),
@@ -376,6 +386,7 @@ impl FakePlatform {
                 typed: typed.map(str::to_owned),
                 start_gate: watch::Sender::new(true),
                 start_failure: Mutex::new(None),
+                is_stuck: Arc::default(),
             }),
             calls,
         }
@@ -405,6 +416,7 @@ pub struct FakeDrivers {
     typed: Option<String>,
     start_gate: watch::Sender<bool>,
     start_failure: Mutex<Option<CrampetError>>,
+    is_stuck: Arc<AtomicBool>,
 }
 
 impl FakeDrivers {
@@ -415,6 +427,11 @@ impl FakeDrivers {
 
     pub fn release_start(&self) {
         self.start_gate.send_replace(true);
+    }
+
+    /// Makes the drivers started so far stop answering, though they still run.
+    pub fn get_stuck(&self) {
+        self.is_stuck.store(true, Ordering::SeqCst);
     }
 
     /// Makes every `start` fail, once released.
@@ -465,24 +482,32 @@ impl DriverLauncher for FakeDrivers {
         if let Some(failure) = failure {
             return Err(failure);
         }
-        if let Some(typed) = &self.typed {
-            fs::create_dir_all(log.parent().unwrap()).unwrap();
-            fs::write(
-                log,
-                redaction.redacting(&format!("Type '{typed}' into Application\n")),
-            )
-            .unwrap();
-        }
+        write_typed(self.typed.as_deref(), log, redaction);
         Ok(Box::new(FakeDriver {
             ui: Arc::clone(&self.ui),
             log: Arc::clone(&self.log),
+            typed: self.typed.clone(),
+            is_stuck: Arc::clone(&self.is_stuck),
         }))
+    }
+}
+
+fn write_typed(typed: Option<&str>, log: &Path, redaction: &SecretRedaction) {
+    if let Some(typed) = typed {
+        fs::create_dir_all(log.parent().unwrap()).unwrap();
+        fs::write(
+            log,
+            redaction.redacting(&format!("Type '{typed}' into Application\n")),
+        )
+        .unwrap();
     }
 }
 
 pub struct FakeDriver {
     ui: Arc<dyn UiDriver>,
     log: Arc<CallLog>,
+    typed: Option<String>,
+    is_stuck: Arc<AtomicBool>,
 }
 
 #[async_trait]
@@ -493,6 +518,20 @@ impl LaunchedDriver for FakeDriver {
 
     async fn has_exited(&self) -> bool {
         false
+    }
+
+    async fn answers(&self) -> bool {
+        !self.is_stuck.load(Ordering::SeqCst)
+    }
+
+    fn log_to(&self, log: Option<(&Path, &SecretRedaction)>) -> Result<(), CrampetError> {
+        let Some((log, redaction)) = log else {
+            self.log.note("restDriver");
+            return Ok(());
+        };
+        self.log.note("reuseDriver");
+        write_typed(self.typed.as_deref(), log, redaction);
+        Ok(())
     }
 
     async fn stop(&self) {
@@ -597,7 +636,11 @@ impl DeviceLifecycle for FakeLifecycle {
             .unwrap_or_else(|| vec![booted_device()]))
     }
 
-    async fn boot(&self, spec: &DeviceSpec) -> Result<BootedDevice, CrampetError> {
+    async fn boot(
+        &self,
+        spec: &DeviceSpec,
+        held: &dyn HeldDevices,
+    ) -> Result<BootedDevice, CrampetError> {
         self.only_lists()?;
         self.log.note(format!("boot {spec} in {}", spec.locale));
         let failure = self
@@ -616,7 +659,7 @@ impl DeviceLifecycle for FakeLifecycle {
         }
         Ok(BootedDevice {
             info: booted_device(),
-            claim: Arc::new(()),
+            claim: held.take(&sim_1()).await.unwrap_or_else(|| Arc::new(())),
         })
     }
 

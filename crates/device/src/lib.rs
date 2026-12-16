@@ -25,7 +25,7 @@ pub use interaction::{
 pub use lifecycle::{
     Appearance, BatteryState, BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo,
     DeviceLifecycle, DeviceLocale, DeviceRecording, DeviceSettings, DeviceSpec, DeviceState,
-    LogLevel, LogLine, OsVersion, StatusBar,
+    HeldDevices, LogLevel, LogLine, OsVersion, StatusBar,
 };
 pub use screen_frames::{Frames, ScreenFrames};
 pub use session::{

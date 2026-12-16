@@ -25,6 +25,7 @@ mod evidence;
 mod flows;
 mod frames;
 mod junit;
+mod kept_drivers;
 mod live;
 mod live_session;
 mod machine_settings;
@@ -63,6 +64,7 @@ pub use request::{RunHandle, RunRequest, SessionFiles};
 pub use sessions::{SessionKind, SessionSummary, SummaryFlow};
 pub use started::StartedSession;
 
+use kept_drivers::KeptDrivers;
 use started::StartedSessions;
 
 /// The application layer's façade: the app and the CLI call only this (boundary 1).
@@ -80,6 +82,7 @@ struct Inner {
     adapters: Adapters,
     index: Mutex<Option<IndexStore>>,
     started: Mutex<StartedSessions>,
+    kept_drivers: KeptDrivers,
     /// The authoring sessions this engine is running, for `reply`.
     authoring: Mutex<HashMap<SessionId, Arc<authoring_control::AuthoringControl>>>,
 }
@@ -99,6 +102,7 @@ impl Engine {
                 adapters,
                 index: Mutex::new(None),
                 started: Mutex::new(StartedSessions::default()),
+                kept_drivers: KeptDrivers::default(),
                 authoring: Mutex::default(),
             }),
         }
@@ -136,6 +140,10 @@ impl Engine {
             .started
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn kept_drivers(&self) -> &KeptDrivers {
+        &self.inner.kept_drivers
     }
 
     pub(crate) fn authoring(

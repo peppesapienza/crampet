@@ -98,6 +98,14 @@ impl LaunchedDriver for Launched {
         matches!(self.process.state(), DriverProcessState::Exited(_))
     }
 
+    async fn answers(&self) -> bool {
+        self.process.answers().await
+    }
+
+    fn log_to(&self, log: Option<(&Path, &SecretRedaction)>) -> Result<(), CrampetError> {
+        self.process.log_to(log)
+    }
+
     async fn stop(&self) {
         self.process.stop().await;
     }

@@ -275,6 +275,27 @@ async fn restart_launches_a_fresh_driver() {
     process.stop().await;
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn answers_until_the_driver_is_gone() {
+    let log = Temporary::path("crampet-driver.log");
+    let drivers = Drivers::default();
+    let process = process_with(&drivers.runner(), &log);
+    assert!(!process.answers().await, "not started");
+
+    process.start().await.unwrap();
+    assert!(process.answers().await);
+
+    drivers.last().unwrap().server.stop();
+    assert!(!process.answers().await, "running, but deaf");
+    let stopping = tokio::time::Instant::now();
+    process.stop().await;
+    assert!(
+        stopping.elapsed() < Duration::from_secs(10),
+        "no wait for a shutdown it can't hear"
+    );
+    assert!(process.log_to(None).is_err(), "nothing to log");
+}
+
 /// Notes when the session says it's ending and when it lets go of the device.
 #[derive(Debug)]
 struct NotedClaim(Arc<Mutex<Vec<&'static str>>>);

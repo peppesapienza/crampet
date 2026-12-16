@@ -32,6 +32,9 @@ pub struct RunRequest {
     /// Whether the session records the device's screen into its frame track (D81). Off saves the
     /// on-device runner's CPU; the replay then shows the steps' snapshots.
     pub record_screen: bool,
+    /// Whether the run may use the driver the last such run on its device left, and leave its own
+    /// for the next one (ADR-0019). For a caller that stays open and ends with `Engine::shutdown`.
+    pub keeps_driver: bool,
     /// `--artifacts-dir`: the session's folder goes in this directory (`<dir>/<sessionId>/`), for
     /// CI to upload, instead of the machine's store.
     pub artifacts_directory: Option<PathBuf>,
@@ -49,6 +52,7 @@ impl Default for RunRequest {
             heal: HealMode::Off,
             trigger: Trigger::Cli,
             record_screen: true,
+            keeps_driver: false,
             artifacts_directory: None,
         }
     }

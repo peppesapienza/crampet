@@ -9,8 +9,8 @@ use async_trait::async_trait;
 use crampet_device::{
     ActionOutcome, AlertAction, AppState, BootedDevice, CrashReport, DeviceAlert, DeviceButton,
     DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings, DeviceSpec,
-    ElementAction, ElementNode, ElementRef, ElementTarget, LogLine, Method, Snapshot, Traits,
-    UiDriver, UiDriverHealth,
+    ElementAction, ElementNode, ElementRef, ElementTarget, HeldDevices, LogLine, Method, Snapshot,
+    Traits, UiDriver, UiDriverHealth,
 };
 use crampet_device_test_support::action_verb;
 use crampet_primitives::error::Code;
@@ -540,7 +540,11 @@ impl DeviceLifecycle for FakeDevice {
         Ok(Vec::new())
     }
 
-    async fn boot(&self, _spec: &DeviceSpec) -> Result<BootedDevice, CrampetError> {
+    async fn boot(
+        &self,
+        _spec: &DeviceSpec,
+        _held: &dyn HeldDevices,
+    ) -> Result<BootedDevice, CrampetError> {
         Err(CrampetError::new(
             Code::Unsupported,
             "The fake doesn't boot",

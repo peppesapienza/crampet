@@ -48,15 +48,16 @@ detail: a `LaunchedDriver` can say whether it still answers, and can be handed t
 and redaction. `device-ios` implements both.
 
 ### When one is used again
-After the simulator has booted in the run's locale, and only if all of these hold; otherwise it's stopped and a fresh one
+When the run's boot has picked the simulator, and only if all of these hold; otherwise it's stopped and a fresh one
 starts, as now:
-- it's on the same simulator and was started from the same driver build (the `.xctestrun` path, which holds the sources'
+- it's on the same simulator, in the same locale, and was started from the same driver build (the `.xctestrun` path, which holds the sources'
   hash);
 - its process is up, and it answers `health` within 2 s;
 - the run that used it before ended `completed`, whether its flows passed or failed. After a cancel or an error the driver
-  may still be in the middle of something, so it's stopped.
+  may still be in the middle of something, so it's stopped. A run that failed before its first flow (a compile error,
+  usually) never used it, so it's kept.
 
-A kept driver that fails its check costs those 2 s and a normal start. Once the first flow has begun, a driver that dies
+A kept driver that fails its check costs those 2 s, its stop and a normal start. Once the first flow has begun, a driver that dies
 fails the run, as now: retrying would hide a real problem.
 
 ### When it's stopped

@@ -18,6 +18,9 @@ use super::SERVE_TEST;
 use crate::toolchain::xcrun;
 use crate::{elapsed_ms, swift_duration};
 
+/// How long one `health` request gets.
+const HEALTH_TIMEOUT: Duration = Duration::from_secs(2);
+
 /// Launches and supervises one `CrampetDriver` on a booted simulator.
 ///
 /// `start` picks a free loopback port and a random token, runs `xcodebuild
@@ -223,23 +226,51 @@ impl DriverProcess {
             return;
         };
         if let Some(client) = client {
-            let _ = client
+            let asked = client
                 .send(
                     ShutdownCommand,
                     EmptyPayload {},
                     Some(Duration::from_secs(5)),
                 )
                 .await;
-            if child
-                .wait_for_exit_timeout(Duration::from_secs(15))
-                .await
-                .is_some()
+            // One that can't be asked won't end on its own.
+            if asked.is_ok()
+                && child
+                    .wait_for_exit_timeout(Duration::from_secs(15))
+                    .await
+                    .is_some()
             {
                 return;
             }
         }
         // SIGINT lets xcodebuild wind the test run down.
         child.stop_escalating(StopGrace::default()).await;
+    }
+
+    /// Whether the driver is up and answers `health` within 2 s.
+    pub async fn answers(&self) -> bool {
+        let Some(client) = self.client() else {
+            return false;
+        };
+        client
+            .send(HealthCommand, EmptyPayload {}, Some(HEALTH_TIMEOUT))
+            .await
+            .is_ok()
+    }
+
+    /// Writes the running driver's output to this log instead, also hiding these secrets; drops it
+    /// for `None`.
+    pub fn log_to(&self, log: Option<(&Path, &SecretRedaction)>) -> Result<(), CrampetError> {
+        let child = self.shared().child.clone().ok_or_else(|| {
+            CrampetError::new(Code::DriverUnavailable, "The driver isn't running")
+        })?;
+        match log {
+            Some((path, redaction)) => {
+                create_parent(path)?;
+                child.redirect_output(Some(path), &as_logged(redaction))
+            }
+            None => child.redirect_output(None, &SecretRedaction::none()),
+        }
     }
 
     /// `stop` then `start`, holding on to the device in between.
@@ -266,20 +297,11 @@ impl DriverProcess {
         let port = free_loopback_port()?;
         let token = random_token();
         let command = self.serve_command(port, &token);
-        if let Some(folder) = self.log.parent() {
-            std::fs::create_dir_all(folder).map_err(|error| {
-                CrampetError::new(
-                    Code::Internal,
-                    format!("Can't create {}: {error}", folder.display()),
-                )
-            })?;
-        }
-        // XCTest logs typed text as `Type '<its first 18 characters>...'`, which whole values
-        // miss.
+        create_parent(&self.log)?;
         let child: Arc<dyn RunningProcess> = Arc::from(self.runner.start(
             &command,
             Some(&self.log),
-            &self.redaction.matching_truncations(18, "..."),
+            &as_logged(&self.redaction),
         )?);
         self.shared().child = Some(child.clone());
         watch_exit(Arc::downgrade(&self.shared), child.clone(), generation);
@@ -389,7 +411,7 @@ impl DriverProcess {
                 .with_hint(self.log_hint()));
             }
             let last_error = match client
-                .send(HealthCommand, EmptyPayload {}, Some(Duration::from_secs(2)))
+                .send(HealthCommand, EmptyPayload {}, Some(HEALTH_TIMEOUT))
                 .await
             {
                 Ok(health) => {
@@ -420,6 +442,26 @@ impl DriverProcess {
 
     fn log_hint(&self) -> String {
         log_hint(&self.log)
+    }
+}
+
+/// `XCTest` logs typed text as `Type '<its first 18 characters>...'`, which whole values miss.
+fn as_logged(redaction: &SecretRedaction) -> SecretRedaction {
+    redaction.matching_truncations(18, "...")
+}
+
+#[track_caller]
+fn create_parent(log: &Path) -> Result<(), CrampetError> {
+    let Some(folder) = log.parent() else {
+        return Ok(());
+    };
+    match std::fs::create_dir_all(folder) {
+        Ok(()) => Ok(()),
+        Err(error) => Err(CrampetError::new(
+            Code::Internal,
+            format!("Can't create {}: {error}", folder.display()),
+        )
+        .with_source(error)),
     }
 }
 

@@ -73,6 +73,7 @@ impl RunCommand {
             heal: self.heal,
             trigger: if self.ci { Trigger::Ci } else { Trigger::Cli },
             record_screen: !self.no_recording,
+            keeps_driver: false,
             artifacts_directory: self.artifacts_directory.as_deref().map(absolute),
         }
     }

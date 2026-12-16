@@ -16,7 +16,7 @@ use std::time::{Duration, Instant, SystemTime};
 use async_trait::async_trait;
 use crampet_device::{
     BootedDevice, CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
-    DeviceSettings, DeviceSpec, DeviceState, LogLine, OsVersion,
+    DeviceSettings, DeviceSpec, DeviceState, HeldDevices, LogLine, OsVersion,
 };
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Permission, permission};
@@ -160,7 +160,11 @@ impl DeviceLifecycle for SimctlLifecycle {
     }
 
     /// Creates the simulator a model spec needs when none matches (#199).
-    async fn boot(&self, spec: &DeviceSpec) -> Result<BootedDevice, CrampetError> {
+    async fn boot(
+        &self,
+        spec: &DeviceSpec,
+        held: &dyn HeldDevices,
+    ) -> Result<BootedDevice, CrampetError> {
         let started = Instant::now();
         let devices = self.list().await?;
         let device = match (spec.select(&devices), &spec.model) {
@@ -185,7 +189,10 @@ impl DeviceLifecycle for SimctlLifecycle {
                 .with_hint(available_hint(&devices)));
             }
         };
-        let claim = self.claim(&device).await?;
+        let claim = match held.take(&device.id).await {
+            Some(claim) => claim,
+            None => Arc::new(self.claim(&device).await?),
+        };
         let was_booted = device.state == DeviceState::Booted;
         if !was_booted {
             let output = self.simctl_unchecked(&["boot", device.id.as_str()]).await?;
@@ -206,7 +213,7 @@ impl DeviceLifecycle for SimctlLifecycle {
                 state: DeviceState::Booted,
                 ..device
             },
-            claim: Arc::new(claim),
+            claim,
         })
     }
 
