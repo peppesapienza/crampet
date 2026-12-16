@@ -10,8 +10,8 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use crampet_agent_tools::{AppRelauncher, LifecycleRelauncher};
 use crampet_device::{
-    CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings,
-    DeviceSpec, LogLine,
+    BootedDevice, CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
+    DeviceSettings, DeviceSpec, LogLine,
 };
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Permission, permission};
@@ -95,7 +95,7 @@ impl DeviceLifecycle for RecordingLifecycle {
         Err(unused())
     }
 
-    async fn boot(&self, _spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError> {
+    async fn boot(&self, _spec: &DeviceSpec) -> Result<BootedDevice, CrampetError> {
         Err(unused())
     }
 

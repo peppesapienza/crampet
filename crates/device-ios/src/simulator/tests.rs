@@ -250,7 +250,8 @@ async fn idempotent_commands_tolerate_their_no_op_errors() {
         "shutdown" => Reply::failure(149, "Unable to shutdown device in current state: Shutdown"),
         _ => Reply::failure(3, "found nothing to terminate"),
     });
-    let lifecycle = SimctlLifecycle::new(runner);
+    let claims = Temporary::folder("crampet-claims");
+    let lifecycle = SimctlLifecycle::new(runner).with_claims_directory(&claims.0);
     // Listed as shut down, but already booted by the time `boot` runs.
     lifecycle
         .boot(&DeviceSpec::id(DeviceId::new(IPHONE_17_ON_IOS_26)))
@@ -316,10 +317,13 @@ async fn no_available_device_says_how_to_get_one() {
 #[tokio::test]
 async fn boot_prefers_the_booted_device_and_only_waits() {
     let runner = listing_runner();
+    let claims = Temporary::folder("crampet-claims");
     let device = SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
         .boot(&DeviceSpec::model("iPhone 17", None))
         .await
-        .unwrap();
+        .unwrap()
+        .info;
 
     assert_eq!(device.id, DeviceId::new(BOOTED_IPHONE_17));
     assert_eq!(device.state, DeviceState::Booted);
@@ -347,7 +351,9 @@ async fn boot_sets_the_locale_and_reboots_only_when_it_differs() {
         }
         locale(command, "en_AU").unwrap_or_default()
     });
+    let claims = Temporary::folder("crampet-claims");
     SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
         .boot(
             &DeviceSpec::model("iPhone 17", None).with_locale(DeviceLocale::new("de-DE").unwrap()),
         )
@@ -382,7 +388,9 @@ async fn boot_sets_the_locale_and_reboots_only_when_it_differs() {
             locale(command, "en_AU").unwrap_or_default()
         }
     });
+    let claims = Temporary::folder("crampet-claims");
     SimctlLifecycle::new(settled.clone())
+        .with_claims_directory(&claims.0)
         .boot(
             &DeviceSpec::model("iPhone 17", None).with_locale(DeviceLocale::new("en_AU").unwrap()),
         )
@@ -453,10 +461,13 @@ async fn preventing_system_prompts_switches_password_auto_fill() {
 #[tokio::test]
 async fn boot_honours_the_os_version_and_boots_a_shut_down_device() {
     let runner = listing_runner();
+    let claims = Temporary::folder("crampet-claims");
     let device = SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
         .boot(&DeviceSpec::model("iPhone 17", OsVersion::parse("26")))
         .await
-        .unwrap();
+        .unwrap()
+        .info;
 
     assert_eq!(device.id, DeviceId::new(IPHONE_17_ON_IOS_26));
     assert_eq!(device.state, DeviceState::Booted);
@@ -471,7 +482,9 @@ async fn boot_honours_the_os_version_and_boots_a_shut_down_device() {
 
 #[tokio::test]
 async fn boot_an_id_no_simulator_has_is_device_not_found() {
+    let claims = Temporary::folder("crampet-claims");
     let error = SimctlLifecycle::new(listing_runner())
+        .with_claims_directory(&claims.0)
         .boot(&DeviceSpec::id(DeviceId::new(
             "5478ACAC-F153-4E6F-B206-C5D46A505ADB",
         )))
@@ -486,10 +499,13 @@ async fn boot_an_id_no_simulator_has_is_device_not_found() {
 #[tokio::test]
 async fn boot_creates_the_model_on_the_newest_matching_runtime() {
     let runner = creating_runner();
+    let claims = Temporary::folder("crampet-claims");
     let device = SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
         .boot(&DeviceSpec::model("iPhone 18", None))
         .await
-        .unwrap();
+        .unwrap()
+        .info;
 
     assert_eq!(device.id, DeviceId::new("NEW"));
     assert_eq!(device.name, "Crampet iPhone 18 (iOS 27.0)");
@@ -516,7 +532,9 @@ async fn boot_creates_the_model_on_the_newest_matching_runtime() {
 async fn boot_creates_the_model_on_the_runtime_the_os_version_names() {
     let runner = creating_runner();
     // iOS 27.0 runs it too, and is newer, but isn't the OS asked for.
+    let claims = Temporary::folder("crampet-claims");
     SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
         .boot(&DeviceSpec::model("iPhone Air", OsVersion::parse("26")))
         .await
         .unwrap();
@@ -533,7 +551,9 @@ async fn boot_creates_the_model_on_the_runtime_the_os_version_names() {
 
 #[tokio::test]
 async fn a_missing_runtime_says_how_to_install_it() {
+    let claims = Temporary::folder("crampet-claims");
     let error = SimctlLifecycle::new(creating_runner())
+        .with_claims_directory(&claims.0)
         .boot(&DeviceSpec::model("iPhone 18", OsVersion::parse("28")))
         .await
         .unwrap_err();
@@ -549,7 +569,9 @@ async fn a_missing_runtime_says_how_to_install_it() {
 
 #[tokio::test]
 async fn a_model_no_runtime_runs_lists_the_models() {
+    let claims = Temporary::folder("crampet-claims");
     let error = SimctlLifecycle::new(creating_runner())
+        .with_claims_directory(&claims.0)
         .boot(&DeviceSpec::model("iPhone 18", OsVersion::parse("26")))
         .await
         .unwrap_err();

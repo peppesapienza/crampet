@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crampet_device::DeviceId;
+use crampet_device::{DeviceClaim, DeviceId};
 use crampet_driver_api::commands::{self, HealthCommand};
 use crampet_driver_api::{
     DriverError, DriverErrorCode, DriverResponse, EmptyPayload, HealthInfo, environment,
@@ -273,6 +273,65 @@ async fn restart_launches_a_fresh_driver() {
         .unwrap();
     assert_eq!(health.protocol_version, commands::VERSION);
     process.stop().await;
+}
+
+/// Notes when the session says it's ending and when it lets go of the device.
+#[derive(Debug)]
+struct NotedClaim(Arc<Mutex<Vec<&'static str>>>);
+
+impl DeviceClaim for NotedClaim {
+    fn ending(&self) {
+        self.0.lock().unwrap().push("ending");
+    }
+}
+
+impl Drop for NotedClaim {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().push("free");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_device_is_held_until_the_driver_has_stopped() {
+    let log = Temporary::path("crampet-driver.log");
+    let notes = Arc::new(Mutex::new(Vec::new()));
+    let drivers = Drivers::default();
+    let process =
+        process_with(&drivers.runner(), &log).claiming(Arc::new(NotedClaim(notes.clone())));
+
+    process.start().await.unwrap();
+    process.restart().await.unwrap();
+    assert!(notes.lock().unwrap().is_empty(), "a restart keeps it");
+
+    process.stop().await;
+    assert_eq!(*notes.lock().unwrap(), ["ending", "free"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_start_frees_the_device_once_its_driver_has_stopped() {
+    let log = Temporary::path("crampet-driver.log");
+    let notes = Arc::new(Mutex::new(Vec::new()));
+    let runner = {
+        let notes = notes.clone();
+        FakeProcessRunner::starting(move |_, _| {
+            let notes = notes.clone();
+            Ok(Box::new(FakeRunningProcess::on_signal(move |_| {
+                notes.lock().unwrap().push("driver stopped");
+            })))
+        })
+    };
+    let process = process_with(&runner, &log).claiming(Arc::new(NotedClaim(notes.clone())));
+
+    let start = tokio::time::timeout(Duration::from_millis(200), process.start()).await;
+    assert!(start.is_err(), "still starting");
+    drop(process);
+
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    while notes.lock().unwrap().last() != Some(&"free") {
+        assert!(tokio::time::Instant::now() < deadline, "never let go");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(*notes.lock().unwrap(), ["ending", "driver stopped", "free"]);
 }
 
 /// Launches `InProcessDriver`s and remembers them.

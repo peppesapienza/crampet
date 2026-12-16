@@ -7,7 +7,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Instant;
 
-use crampet_device::{DeviceInfo, DeviceSpec, LaunchedDriver};
+use crampet_device::{BootedDevice, DeviceSpec, LaunchedDriver};
+use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Platform, SecretRedaction};
 use crampet_projects::{Build, Project};
 
@@ -26,7 +27,8 @@ impl Engine {
     /// On failure, and when this is dropped, nothing is left running.
     ///
     /// Errors come in the order the work used to run in: a build's (the app's, then the
-    /// driver's), the boot's, the install's, the driver start's.
+    /// driver's), the boot's, the install's, the driver start's. Except a device that can't be
+    /// used, another session's most likely: no build helps, so it doesn't wait for one.
     #[expect(clippy::too_many_arguments, reason = "two phase callbacks and a hook")]
     pub(crate) async fn prepare_device(
         &self,
@@ -52,11 +54,11 @@ impl Engine {
             redaction,
         );
 
-        while !work.builds_are_done() {
+        while !work.builds_are_done() && work.unusable_device().is_none() {
             work.start_what_is_ready();
             work.advance(&driver_up).await;
         }
-        let announced = match work.build_error() {
+        let announced = match work.build_error().or_else(|| work.unusable_device()) {
             Some(error) => Err(error),
             None => preparing_device(),
         };
@@ -148,7 +150,7 @@ struct Work<'a> {
     adapters: &'a PlatformAdapters,
     driver_log: &'a Path,
     redaction: &'a SecretRedaction,
-    boot: Task<'a, DeviceInfo>,
+    boot: Task<'a, BootedDevice>,
     app_build: Task<'a, Build>,
     driver_build: Task<'a, PathBuf>,
     install: Task<'a, ()>,
@@ -189,9 +191,16 @@ impl<'a> Work<'a> {
             .cloned()
     }
 
+    fn unusable_device(&self) -> Option<CrampetError> {
+        self.boot
+            .error()
+            .filter(|error| error.code == Code::DeviceUnavailable)
+            .cloned()
+    }
+
     /// Starts the install and the driver, each once what it needs is there.
     fn start_what_is_ready(&mut self) {
-        let Some(info) = self.boot.value() else {
+        let Some(BootedDevice { info, claim }) = self.boot.value() else {
             return;
         };
         if self.start.is_idle()
@@ -199,8 +208,11 @@ impl<'a> Work<'a> {
         {
             let (drivers, id) = (Arc::clone(&self.adapters.drivers), info.id.clone());
             let (xctestrun, log, redaction) = (xctestrun.clone(), self.driver_log, self.redaction);
+            let claim = Arc::clone(claim);
             self.start = Task::running(async move {
-                let driver = drivers.start(&xctestrun, &id, log, redaction).await?;
+                let driver = drivers
+                    .start(&xctestrun, &id, claim, log, redaction)
+                    .await?;
                 Ok(Arc::from(driver))
             });
         }
@@ -249,7 +261,8 @@ impl<'a> Work<'a> {
     }
 
     fn into_prepared(mut self) -> PreparedDevice {
-        let info = self.boot.take().expect("the boot is done");
+        // The driver holds the claim from here on.
+        let info = self.boot.take().expect("the boot is done").info;
         let build = self.app_build.take().expect("the app's build is done");
         let driver = self.driver.release().expect("the driver is up");
         PreparedDevice {

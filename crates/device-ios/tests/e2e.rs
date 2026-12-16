@@ -163,7 +163,8 @@ async fn driver_serves_the_fixture_app() {
     let lifecycle = SimctlLifecycle::new(ProcessRunner::default());
 
     let start = Instant::now();
-    let device = lifecycle.boot(&device_spec()).await.unwrap().id;
+    let booted = lifecycle.boot(&device_spec()).await.unwrap();
+    let device = booted.info.id.clone();
     println!("▸ Booted {device} in {:?}", start.elapsed());
 
     let start = Instant::now();
@@ -253,7 +254,8 @@ async fn simctl_collects_evidence() {
     }
     let runner = ProcessRunner::default();
     let lifecycle = SimctlLifecycle::new(runner.clone());
-    let device = lifecycle.boot(&device_spec()).await.unwrap().id;
+    let booted = lifecycle.boot(&device_spec()).await.unwrap();
+    let device = booted.info.id.clone();
     let product = driver_build().await;
     let _ = lifecycle.uninstall(APP_ID, &device).await;
     lifecycle
@@ -435,7 +437,8 @@ async fn driver_handles_the_in_app_alert() {
         return;
     }
     let lifecycle = SimctlLifecycle::new(ProcessRunner::default());
-    let device = lifecycle.boot(&device_spec()).await.unwrap().id;
+    let booted = lifecycle.boot(&device_spec()).await.unwrap();
+    let device = booted.info.id.clone();
     let product = driver_build().await;
     lifecycle
         .install(&fixture_build().await.artifact, &device)

@@ -108,10 +108,12 @@ impl FakeProcessRunner {
         self.redactions.lock().unwrap().clone()
     }
 
-    /// Arguments after `xcrun`, e.g. `["simctl", "boot", "…"]`.
+    /// Arguments after `xcrun`, e.g. `["simctl", "boot", "…"]`; not the look for drivers left
+    /// behind, which every boot takes.
     pub(crate) fn xcrun_arguments(&self) -> Vec<Vec<String>> {
         self.commands()
             .into_iter()
+            .filter(|command| command.executable != Path::new("/bin/ps"))
             .map(|command| command.arguments)
             .collect()
     }

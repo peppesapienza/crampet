@@ -13,5 +13,9 @@ pub use process::{DriverProcess, DriverProcessState};
 pub use products::{BuiltWith, DriverProducts};
 pub use sources::{DriverSources, SourcesOrigin};
 
+/// What tells `CrampetDriver`'s `xcodebuild` from anyone else's.
+pub(crate) const SERVE_TEST: &str =
+    "-only-testing:CrampetDriverUITests/CrampetDriverUITests/testServe";
+
 #[cfg(test)]
 mod tests;

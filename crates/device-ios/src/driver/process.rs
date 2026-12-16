@@ -5,15 +5,16 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
-use crampet_device::DeviceId;
+use crampet_device::{DeviceClaim, DeviceId};
 use crampet_driver_api::commands::{self, HealthCommand, ShutdownCommand};
 use crampet_driver_api::{EmptyPayload, HealthInfo, environment};
 use crampet_driver_client::DriverClient;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SecretRedaction};
-use crampet_processes::{ProcessRunner, ProcessRunning, RunningProcess, StopGrace};
+use crampet_processes::{ProcessCommand, ProcessRunner, ProcessRunning, RunningProcess, StopGrace};
 use tokio::sync::watch;
 
+use super::SERVE_TEST;
 use crate::toolchain::xcrun;
 use crate::{elapsed_ms, swift_duration};
 
@@ -33,6 +34,8 @@ pub struct DriverProcess {
     pub log: PathBuf,
     /// What the log hides: `XCTest` logs every text it types, secrets included (boundary 7).
     redaction: SecretRedaction,
+    /// The session's hold on the device, let go once the driver has stopped for good.
+    claim: Mutex<Option<Arc<dyn DeviceClaim>>>,
     pub start_timeout: Duration,
     poll_interval: Duration,
     runner: Arc<dyn ProcessRunning>,
@@ -84,6 +87,7 @@ impl DriverProcess {
             device,
             log: log.into(),
             redaction: SecretRedaction::none(),
+            claim: Mutex::new(None),
             start_timeout: Self::START_TIMEOUT,
             poll_interval: Duration::from_millis(250),
             runner: Arc::new(ProcessRunner::default()),
@@ -104,6 +108,13 @@ impl DriverProcess {
     #[must_use]
     pub fn redacting(mut self, redaction: SecretRedaction) -> Self {
         self.redaction = redaction;
+        self
+    }
+
+    /// Keeps `claim` until `stop`, or the end of a cancelled launch, has ended the driver.
+    #[must_use]
+    pub fn claiming(mut self, claim: Arc<dyn DeviceClaim>) -> Self {
+        self.claim = Mutex::new(Some(claim));
         self
     }
 
@@ -133,6 +144,12 @@ impl DriverProcess {
     /// `supported_commands`); `None` unless `state` is `Ready`.
     pub fn health(&self) -> Option<HealthInfo> {
         self.shared().health.clone()
+    }
+
+    fn claim(&self) -> MutexGuard<'_, Option<Arc<dyn DeviceClaim>>> {
+        self.claim
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn shared(&self) -> MutexGuard<'_, Shared> {
@@ -183,8 +200,17 @@ impl DriverProcess {
     }
 
     /// Asks the driver to shut down (`/v1/shutdown`), then escalates SIGINT → SIGTERM → SIGKILL
-    /// if the process is still alive. Cancels a start in progress. Always ends in `Stopped`.
+    /// if the process is still alive. Cancels a start in progress. Always ends in `Stopped`, with
+    /// the device free for others.
     pub async fn stop(&self) {
+        if let Some(claim) = self.claim().as_ref() {
+            claim.ending();
+        }
+        self.stop_child().await;
+        self.claim().take();
+    }
+
+    async fn stop_child(&self) {
         self.cancel.send_modify(|count| *count += 1);
         let _starting = self.starting.lock().await;
         let (child, client) = {
@@ -216,10 +242,10 @@ impl DriverProcess {
         child.stop_escalating(StopGrace::default()).await;
     }
 
-    /// `stop` then `start`.
+    /// `stop` then `start`, holding on to the device in between.
     pub async fn restart(&self) -> Result<Option<DriverClient>, CrampetError> {
         tracing::debug!(device = %self.device, "driver restarting");
-        self.stop().await;
+        self.stop_child().await;
         self.start().await
     }
 
@@ -239,24 +265,7 @@ impl DriverProcess {
         let started = Instant::now();
         let port = free_loopback_port()?;
         let token = random_token();
-        let command = xcrun(
-            [
-                "xcodebuild",
-                "test-without-building",
-                "-xctestrun",
-                &self.xctestrun.to_string_lossy(),
-                "-destination",
-                &format!("id={}", self.device),
-                "-only-testing:CrampetDriverUITests/CrampetDriverUITests/testServe",
-            ],
-            BTreeMap::from([
-                (
-                    format!("TEST_RUNNER_{}", environment::PORT),
-                    port.to_string(),
-                ),
-                (format!("TEST_RUNNER_{}", environment::TOKEN), token.clone()),
-            ]),
-        );
+        let command = self.serve_command(port, &token);
         if let Some(folder) = self.log.parent() {
             std::fs::create_dir_all(folder).map_err(|error| {
                 CrampetError::new(
@@ -275,7 +284,11 @@ impl DriverProcess {
         self.shared().child = Some(child.clone());
         watch_exit(Arc::downgrade(&self.shared), child.clone(), generation);
         // A dropped `start` can't await the cleanup below: the guard stops the child instead.
-        let mut abandoned = Abandoned(Some((child.clone(), self.shared.clone())));
+        let mut abandoned = Abandoned(Some(Launch {
+            child: child.clone(),
+            shared: self.shared.clone(),
+            claim: self.claim().clone(),
+        }));
 
         let client = DriverClient::on_port(port, Some(token));
         let result = self
@@ -327,6 +340,30 @@ impl DriverProcess {
                 failed.map(|_| None)
             }
         }
+    }
+
+    fn serve_command(&self, port: u16, token: &str) -> ProcessCommand {
+        xcrun(
+            [
+                "xcodebuild",
+                "test-without-building",
+                "-xctestrun",
+                &self.xctestrun.to_string_lossy(),
+                "-destination",
+                &format!("id={}", self.device),
+                SERVE_TEST,
+            ],
+            BTreeMap::from([
+                (
+                    format!("TEST_RUNNER_{}", environment::PORT),
+                    port.to_string(),
+                ),
+                (
+                    format!("TEST_RUNNER_{}", environment::TOKEN),
+                    token.to_owned(),
+                ),
+            ]),
+        )
     }
 
     async fn wait_until_healthy(
@@ -412,22 +449,37 @@ fn watch_exit(shared: Weak<Mutex<Shared>>, child: Arc<dyn RunningProcess>, gener
 
 /// Stops the child of a launch whose `start` was dropped before it ended, as Swift's cancelled
 /// start does; disarmed by setting it to `None`.
-struct Abandoned(Option<(Arc<dyn RunningProcess>, SharedState)>);
+struct Abandoned(Option<Launch>);
 
-type SharedState = Arc<Mutex<Shared>>;
+struct Launch {
+    child: Arc<dyn RunningProcess>,
+    shared: Arc<Mutex<Shared>>,
+    claim: Option<Arc<dyn DeviceClaim>>,
+}
 
 impl Drop for Abandoned {
     fn drop(&mut self) {
-        let Some((child, shared)) = self.0.take() else {
+        let Some(Launch {
+            child,
+            shared,
+            claim,
+        }) = self.0.take()
+        else {
             return;
         };
+        if let Some(claim) = &claim {
+            claim.ending();
+        }
         if let Ok(mut shared) = shared.lock() {
             shared.state = DriverProcessState::Stopped;
             shared.child = None;
         }
         // A task of its own: a drop can't await the stop.
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move { child.stop_escalating(StopGrace::default()).await });
+            runtime.spawn(async move {
+                child.stop_escalating(StopGrace::default()).await;
+                drop(claim);
+            });
         } else {
             child.kill();
         }

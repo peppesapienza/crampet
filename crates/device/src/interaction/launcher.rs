@@ -4,7 +4,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use crampet_primitives::{CrampetError, SecretRedaction};
 
-use crate::{DeviceId, UiDriver};
+use crate::{DeviceClaim, DeviceId, UiDriver};
 
 /// Builds a platform's UI driver and starts it on a device: how a session gets its `UiDriver`.
 /// iOS: `XCUITestDriverLauncher` (`CrampetDriver`).
@@ -15,11 +15,12 @@ pub trait DriverLauncher: Send + Sync {
 
     /// Starts the driver built at `driver` on `device`, writing its output to `log` with
     /// `redaction`'s secrets shown as `${secrets.NAME}` (`XCTest` logs what it types); returns once
-    /// it answers.
+    /// it answers. `claim` is held until the driver has stopped, however that comes about.
     async fn start(
         &self,
         driver: &Path,
         device: &DeviceId,
+        claim: Arc<dyn DeviceClaim>,
         log: &Path,
         redaction: &SecretRedaction,
     ) -> Result<Box<dyn LaunchedDriver>, CrampetError>;

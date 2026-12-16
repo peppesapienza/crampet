@@ -1,5 +1,6 @@
 //! `SimctlLifecycle`: the `DeviceLifecycle` port on `xcrun simctl` and the host's crash reports.
 
+mod claim;
 mod crashes;
 mod creating;
 mod logs;
@@ -14,8 +15,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use async_trait::async_trait;
 use crampet_device::{
-    CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings,
-    DeviceSpec, DeviceState, LogLine, OsVersion,
+    BootedDevice, CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
+    DeviceSettings, DeviceSpec, DeviceState, LogLine, OsVersion,
 };
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Permission, permission};
@@ -23,6 +24,7 @@ use crampet_processes::{ProcessOutput, ProcessRunner, ProcessRunning};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+use crate::build::application_support;
 use crate::choosing::available_hint;
 use crate::elapsed_ms;
 use crate::toolchain::xcrun;
@@ -42,6 +44,9 @@ pub struct SimctlLifecycle {
     pub boot_timeout: Duration,
     /// Where the host writes crash reports, simulator apps' included.
     pub crash_reports_directory: PathBuf,
+    /// Where each simulator's claim is: one place for every Crampet this user runs, whatever its
+    /// store, as they share the simulators.
+    claims_directory: PathBuf,
 }
 
 impl Default for SimctlLifecycle {
@@ -65,7 +70,14 @@ impl SimctlLifecycle {
             timeout: Duration::from_secs(60),
             boot_timeout: Duration::from_secs(300),
             crash_reports_directory: host_crash_reports(),
+            claims_directory: application_support().join("Crampet/simulators"),
         }
+    }
+
+    #[must_use]
+    pub fn with_claims_directory(mut self, directory: impl Into<PathBuf>) -> Self {
+        self.claims_directory = directory.into();
+        self
     }
 
     #[must_use]
@@ -148,7 +160,7 @@ impl DeviceLifecycle for SimctlLifecycle {
     }
 
     /// Creates the simulator a model spec needs when none matches (#199).
-    async fn boot(&self, spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError> {
+    async fn boot(&self, spec: &DeviceSpec) -> Result<BootedDevice, CrampetError> {
         let started = Instant::now();
         let devices = self.list().await?;
         let device = match (spec.select(&devices), &spec.model) {
@@ -173,6 +185,7 @@ impl DeviceLifecycle for SimctlLifecycle {
                 .with_hint(available_hint(&devices)));
             }
         };
+        let claim = self.claim(&device).await?;
         let was_booted = device.state == DeviceState::Booted;
         if !was_booted {
             let output = self.simctl_unchecked(&["boot", device.id.as_str()]).await?;
@@ -188,9 +201,12 @@ impl DeviceLifecycle for SimctlLifecycle {
             "simulator {}",
             if was_booted { "already booted" } else { "booted" }
         );
-        Ok(DeviceInfo {
-            state: DeviceState::Booted,
-            ..device
+        Ok(BootedDevice {
+            info: DeviceInfo {
+                state: DeviceState::Booted,
+                ..device
+            },
+            claim: Arc::new(claim),
         })
     }
 

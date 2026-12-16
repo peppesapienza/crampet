@@ -7,10 +7,10 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use crampet_device::{
-    ActionOutcome, AlertAction, AppState, CrashReport, DeviceAlert, DeviceButton, DeviceId,
-    DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings, DeviceSpec, ElementAction,
-    ElementNode, ElementRef, ElementTarget, LogLine, Method, Snapshot, Traits, UiDriver,
-    UiDriverHealth,
+    ActionOutcome, AlertAction, AppState, BootedDevice, CrashReport, DeviceAlert, DeviceButton,
+    DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording, DeviceSettings, DeviceSpec,
+    ElementAction, ElementNode, ElementRef, ElementTarget, LogLine, Method, Snapshot, Traits,
+    UiDriver, UiDriverHealth,
 };
 use crampet_device_test_support::action_verb;
 use crampet_primitives::error::Code;
@@ -540,7 +540,7 @@ impl DeviceLifecycle for FakeDevice {
         Ok(Vec::new())
     }
 
-    async fn boot(&self, _spec: &DeviceSpec) -> Result<DeviceInfo, CrampetError> {
+    async fn boot(&self, _spec: &DeviceSpec) -> Result<BootedDevice, CrampetError> {
         Err(CrampetError::new(
             Code::Unsupported,
             "The fake doesn't boot",
