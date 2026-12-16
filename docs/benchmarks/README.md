@@ -5,6 +5,7 @@ where the architecture costs us and catch regressions across releases. Each run 
 
 | Run | Tools | Headline |
 |---|---|---|
+| [2026-12-16b](2026-12-16b/README.md) | Crampet 16137e4, Maestro 2.13.0, agent-device 0.22.4 | After the first fixes: 1.5 s faster to start, ahead on `sign-in` and `delete-card`; agent-device still starts ~5 s sooner |
 | [2026-12-16](2026-12-16/README.md) | Crampet d6ff166, Maestro 2.13.0, agent-device 0.22.4 | Faster than Maestro on every journey; behind agent-device at the start, ahead on long journeys; authored tests often miss the check they were asked for |
 
 A run folder holds `README.md` (tables, verdicts, caveats, and what to change), `environment.md` (versions and
