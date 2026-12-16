@@ -1,12 +1,17 @@
 //! A long-running child of `ProcessRunner`, stopped with its whole tree.
 
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, SecretRedaction};
 use tokio::sync::watch;
 use tokio::time::{Instant, sleep, timeout_at};
 
+use crate::redacting_log::OutputLog;
+use crate::runner::create;
 use crate::running::{Lines, RunningProcess, StopGrace, StreamingProcess};
 use crate::tree::{ProcessTree, Stop};
 
@@ -18,6 +23,7 @@ pub(crate) struct TreeChild {
     tree: Arc<ProcessTree>,
     exit: watch::Receiver<Option<i32>>,
     lines: Mutex<Option<Lines>>,
+    log: Option<Arc<Mutex<OutputLog>>>,
 }
 
 impl TreeChild {
@@ -32,7 +38,13 @@ impl TreeChild {
             tree,
             exit,
             lines: Mutex::new(lines),
+            log: None,
         }
+    }
+
+    pub(crate) fn logging_to(mut self, log: Option<Arc<Mutex<OutputLog>>>) -> Self {
+        self.log = log;
+        self
     }
 }
 
@@ -83,6 +95,24 @@ impl RunningProcess for TreeChild {
             killed(&tree, exit).await;
         });
         let _ = stopping.await;
+    }
+
+    fn redirect_output(
+        &self,
+        output: Option<&Path>,
+        redaction: &SecretRedaction,
+    ) -> Result<(), CrampetError> {
+        let Some(log) = &self.log else {
+            return Err(CrampetError::new(
+                Code::Internal,
+                "This process wasn't started with an output file",
+            ));
+        };
+        let file = output.map(create).transpose()?;
+        log.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .switch(file, redaction);
+        Ok(())
     }
 
     fn is_tree_gone(&self) -> bool {

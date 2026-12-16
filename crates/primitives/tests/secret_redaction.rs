@@ -166,3 +166,22 @@ fn a_redacted_error_keeps_where_it_was_made() {
     let redacted = error.redacting(&SecretRedaction::new([("PASSWORD", "hunter2")]));
     assert_eq!(redacted.location(), error.location());
 }
+
+#[test]
+fn joined_redactions_hide_what_either_does_longest_first() {
+    let joined = SecretRedaction::new([("PIN", "1234")]).joined(&SecretRedaction::new([
+        ("LONG_PIN", "12345"),
+        ("PIN", "1234"),
+    ]));
+    assert_eq!(
+        joined.redacting("1234 12345"),
+        "${secrets.PIN} ${secrets.LONG_PIN}"
+    );
+    let other = SecretRedaction::new([("PIN", "4321")]);
+    let repeated = joined.joined(&other).joined(&joined).joined(&other);
+    assert_eq!(
+        format!("{repeated:?}").matches("secrets.PIN").count(),
+        2,
+        "one for each value"
+    );
+}
