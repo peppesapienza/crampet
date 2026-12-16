@@ -67,12 +67,13 @@ fails the run, as now: retrying would hide a real problem.
 ### One driver per simulator
 This part is worth having without the rest, and comes first (#371). A driver's owner holds an exclusive lock on a file
 named for the simulator, in one place on the machine whatever `CRAMPET_STORE` says, from before the start until the driver
-has stopped. The file records the driver's process group. `device-ios` does this for every driver, tests included.
+has stopped. `boot` takes it before it changes anything on the simulator, as a second run's install alone would already
+disturb the first.
 - **Held by a run in progress:** the second one fails at once, saying the simulator is in use.
 - **Held by an idle kept driver:** the newcomer leaves a request file beside the lock. The holder looks for it twice a
   second, stops its driver and lets go (~1.5 s). The newcomer waits up to 10 s.
-- **Free, with a process group recorded:** its owner was killed. If that group is still an `xcodebuild` serving this
-  simulator, it's stopped before the new driver starts.
+- **Free, with a driver still running on it:** its owner was killed. That `xcodebuild` is found by its arguments and
+  stopped first.
 
 ### Logs and secrets
 Each run's `driver.log` starts when it takes the driver and ends when it lets go. Output in between is read and dropped.
