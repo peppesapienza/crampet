@@ -40,6 +40,11 @@ impl Bridge {
         self.runtime.spawn(work).await
     }
 
+    /// For work that changes something and whose end nobody waits for.
+    pub fn in_background(&self, work: impl Future<Output = ()> + Send + 'static) {
+        self.runtime.spawn(work);
+    }
+
     /// For Engine's calls that block on a file or the Keychain, which must stay off the UI
     /// thread. They finish whether or not they're awaited.
     pub async fn blocking<T: Send + 'static>(

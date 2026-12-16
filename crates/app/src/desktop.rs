@@ -110,6 +110,7 @@ pub fn init(setup: Setup, cx: &mut App) {
         let closed = desktop.windows.remove(index);
         if let Key::Project(checkout) = &closed.key {
             desktop.stored.closed(checkout);
+            desktop.services.release_simulators(checkout);
             // Welcome opens again when the last project window closes.
             if desktop.checkouts.closed(checkout) {
                 open_welcome(cx);
@@ -171,10 +172,11 @@ pub fn open_welcome(cx: &mut App) {
 }
 
 pub fn open_settings(cx: &mut App) {
-    let appearance = cx.global::<Desktop>().stored.appearance();
-    let options = fixed("Settings", settings::WIDTH, 200., cx);
+    let desktop = cx.global::<Desktop>();
+    let (appearance, services) = (desktop.stored.appearance(), Arc::clone(&desktop.services));
+    let options = fixed("Settings", settings::WIDTH, settings::HEIGHT, cx);
     open(Key::Settings, options, cx, move |_, cx| {
-        Content::Settings(cx.new(|_| SettingsView::new(appearance)))
+        Content::Settings(cx.new(|cx| SettingsView::new(appearance, services, cx)))
     });
 }
 

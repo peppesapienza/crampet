@@ -610,10 +610,9 @@ async fn delete_created_leaves_the_users_simulators() {
             Reply::default()
         }
     });
-    let deleted = SimctlLifecycle::new(runner.clone())
-        .delete_created()
-        .await
-        .unwrap();
+    let claims = Temporary::folder("crampet-claims");
+    let lifecycle = SimctlLifecycle::new(runner.clone()).with_claims_directory(&claims.0);
+    let deleted = lifecycle.delete_created().await.unwrap();
 
     let id = "866227F1-511D-4B77-88E5-98BC6C7F6461";
     assert_eq!(
@@ -625,6 +624,11 @@ async fn delete_created_leaves_the_users_simulators() {
         runner.xcrun_arguments()[1..],
         [strings(&["simctl", "delete", id])]
     );
+
+    let _in_use = lifecycle.claim(&deleted[0]).await.unwrap();
+    let error = lifecycle.delete_created().await.unwrap_err();
+    assert_eq!(error.code, Code::DeviceUnavailable);
+    assert_eq!(runner.xcrun_arguments().len(), 3, "only listed again");
 }
 
 // Settings and permissions (SimctlEvidenceTests)

@@ -39,7 +39,8 @@ pub trait DeviceLifecycle: Send + Sync {
         held: &dyn HeldDevices,
     ) -> Result<BootedDevice, CrampetError>;
 
-    /// Deletes the devices `boot` created and returns them.
+    /// Deletes the devices `boot` created and returns them. `DEVICE_UNAVAILABLE` when a session has
+    /// one, after deleting the others.
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError>;
 
     /// Does nothing when the device is already shut down.

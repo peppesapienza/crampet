@@ -26,6 +26,7 @@ use crampet_primitives::{CrampetError, Size};
 use crampet_projects::Project;
 use tokio::runtime::Runtime;
 
+use crate::engine_support::FakePlatform;
 use crate::engine_support::runs::{Setup, set_up};
 
 const PATIENCE: Duration = Duration::from_mins(1);
@@ -81,6 +82,7 @@ pub fn services(runtime: &Runtime, engine: &Engine) -> Arc<EngineServices> {
 pub struct Harness {
     pub services: Arc<EngineServices>,
     pub engine: Engine,
+    pub platform: FakePlatform,
     pub project: Project,
     pub runtime: Runtime,
 }
@@ -88,10 +90,11 @@ pub struct Harness {
 impl Harness {
     pub fn new(setup: Setup) -> Self {
         let runtime = runtime();
-        let (engine, _, project) = runtime.block_on(set_up(setup));
+        let (engine, platform, project) = runtime.block_on(set_up(setup));
         Self {
             services: services(&runtime, &engine),
             engine,
+            platform,
             project,
             runtime,
         }

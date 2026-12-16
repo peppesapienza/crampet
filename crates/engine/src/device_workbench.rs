@@ -245,7 +245,7 @@ impl Engine {
                     spec: &spec,
                     driver_log: &log,
                     redaction: &redaction,
-                    keeps_driver: false,
+                    keeper: None,
                 },
                 || Ok(()),
                 || Ok(()),

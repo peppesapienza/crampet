@@ -24,6 +24,9 @@ pub(crate) struct MachineSettings {
     /// In the order they were added; `None` so a file without them still decodes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) agent_variables: Option<Vec<AgentVariableSetting>>,
+    /// Whether the app keeps its driver running between runs (ADR-0019); `None` is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) keep_simulator_ready: Option<bool>,
 }
 
 /// An agent variable set in Crampet (ADR-0017). A secret's value is in the Keychain, not here.

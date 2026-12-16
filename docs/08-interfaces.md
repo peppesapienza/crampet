@@ -399,7 +399,8 @@ as `ci`, and `--artifacts-dir` puts the session's folder (`events.ndjson`, `arti
 instead of the store. `--no-recording` doesn't record the screen (§3.1): less CPU on the device runner, but no frame
 track to replay; `--ci` records by default. `--watch` runs the flows, waits, and runs them again when a flow file or
 `crampet.yaml` changes (`ProjectWatch`; a change made during a run counts) or on Enter, until Ctrl-C. Each is a run session of its own, and they
-share one driver ([ADR-0019](adr/0019-keep-the-driver-between-runs.md)), so the simulator stays taken in between. A flow
+share one driver ([ADR-0019](adr/0019-keep-the-driver-between-runs.md)), and another
+Crampet that needs the simulator in between gets it: the next run then starts a new one. A flow
 that doesn't read or an app that doesn't build is reported, and the next change or Enter tries again. Ctrl-C exits
 130 when it stops a run, 0 while waiting. With `--ci` or `--junit` it's a usage error. `--heal` takes only `off` for now, its default even with `--ci` until healing exists (`propose`
 is CI's default then, Q5); the run needs no API key and never calls an agent (boundary 4).

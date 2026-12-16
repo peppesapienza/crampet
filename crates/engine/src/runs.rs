@@ -53,6 +53,7 @@ impl Engine {
             );
         }
         let project = &Self::reload(project)?;
+        let keeper = (request.keeps_driver).then(|| self.kept_drivers().keeper(&project.root));
         // One target per project until Android (ADR-0008): `crampet.yaml` always has one.
         let Some(platform) = project.config.targets.platforms().first().copied() else {
             return Err(CrampetError::new(
@@ -179,6 +180,7 @@ impl Engine {
         let pipeline = RunPipeline {
             run,
             project: project.clone(),
+            keeper,
             request,
             texts: reachable
                 .iter()
@@ -249,7 +251,8 @@ impl Engine {
         for session in &running {
             session.wait_until_ended().await;
         }
-        self.kept_drivers().stop_all().await;
+        self.kept_drivers().let_go(None);
+        self.kept_drivers().stopped().await;
     }
 }
 

@@ -13,7 +13,7 @@ use crampet_projects::Project;
 
 use crate::contexts::runner_configuration;
 use crate::device_preparation::{Preparation, PreparedDevice};
-use crate::kept_drivers::ReusableDriver;
+use crate::kept_drivers::{Keeper, ReusableDriver};
 use crate::live_session::LiveSession;
 use crate::request::RunRequest;
 use crate::session_event::{
@@ -32,6 +32,8 @@ pub(crate) struct RunPipeline {
     pub(crate) run: RunId,
     pub(crate) project: Project,
     pub(crate) request: RunRequest,
+    /// Set when the request keeps its driver.
+    pub(crate) keeper: Option<Keeper>,
     pub(crate) library: FlowLibrary,
     pub(crate) flows: Vec<Flow>,
     /// The canonical text of every flow the run can reach (D46), by id.
@@ -86,17 +88,16 @@ impl RunPipeline {
         self.session.device_stopped();
         self.session.stop_recording().await;
         // After a cancel or an error the driver may still be in the middle of something.
-        match (state, reusable) {
-            (SessionState::Completed, Some(driver)) if self.request.keeps_driver => {
-                self.engine.kept_drivers().keep(driver).await;
+        if let (SessionState::Completed, Some(driver), Some(keeper)) =
+            (state, reusable, &self.keeper)
+        {
+            self.engine.kept_drivers().keep(driver, keeper).await;
+        } else {
+            if let Some(driver) = driver {
+                driver.stop().await;
             }
-            _ => {
-                if let Some(driver) = driver {
-                    driver.stop().await;
-                }
-                // One a cancelled preparation had taken or started.
-                self.engine.kept_drivers().stopped().await;
-            }
+            // One a cancelled preparation had taken or started.
+            self.engine.kept_drivers().stopped().await;
         }
         let code = failure.as_ref().map(|error| error.code);
         self.finish(state, failure, recorded).await;
@@ -123,7 +124,7 @@ impl RunPipeline {
                     spec: &self.device,
                     driver_log: &log,
                     redaction: &self.redaction,
-                    keeps_driver: self.request.keeps_driver,
+                    keeper: self.keeper.as_ref(),
                 },
                 || {
                     self.record(&SessionEvent::state_changed(SessionState::Building))
