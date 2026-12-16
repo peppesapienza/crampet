@@ -80,14 +80,24 @@ impl SimctlLifecycle {
     }
 
     pub(super) async fn delete_created_simulators(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
-        let created: Vec<DeviceInfo> = self.list().await?.into_iter().filter(is_created).collect();
-        for device in &created {
+        let mut deleted = Vec::new();
+        let mut in_use = None;
+        for device in self.list().await?.into_iter().filter(is_created) {
+            let _claim = match self.claim(&device).await {
+                Ok(claim) => claim,
+                Err(error) if error.code == Code::DeviceUnavailable => {
+                    in_use = Some(error);
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
             if device.state != DeviceState::Shutdown {
                 self.shutdown(&device.id).await?;
             }
             self.simctl(&["delete", device.id.as_str()]).await?;
+            deleted.push(device);
         }
-        Ok(created)
+        in_use.map_or(Ok(deleted), Err)
     }
 }
 

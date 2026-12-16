@@ -25,11 +25,11 @@ use crampet_workspace::flows::FlowCatalog;
 use crampet_workspace::replay::FrameTrackReading;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
-use crampet_workspace::settings::{AgentAccess, AgentConfiguring};
+use crampet_workspace::settings::{AgentAccess, AgentConfiguring, SimulatorSetting};
 use crampet_workspace::welcome::{
     DoctorChecks, Doctoring, ProjectInitializing, RecentProjectListing,
 };
-use crampet_workspace::window::ProjectOpening;
+use crampet_workspace::window::{CheckoutReference, ProjectOpening};
 
 use crate::bridge::{Bridge, answer, flatten};
 
@@ -67,6 +67,13 @@ impl EngineServices {
     ) -> Result<T, CrampetError> {
         let engine = self.engine.clone();
         flatten(self.bridge.blocking(move || call(engine)).await)
+    }
+
+    /// When a project's window closes: nothing waits for it.
+    pub(crate) fn release_simulators(&self, checkout: &CheckoutReference) {
+        let (engine, folder) = (self.engine.clone(), checkout.folder.clone());
+        self.bridge
+            .in_background(async move { engine.release_simulators(&folder) });
     }
 
     async fn stop_session(&self, session: &SessionId) {
@@ -116,10 +123,15 @@ impl RunLauncher for EngineServices {
     async fn launch(
         &self,
         project: &Project,
-        request: RunRequest,
+        mut request: RunRequest,
     ) -> Result<SessionId, CrampetError> {
         let project = project.clone();
         self.write(|engine| async move {
+            // Settings that don't read only make the run slower.
+            request.keeps_driver = engine.keeps_simulator_ready().unwrap_or_else(|error| {
+                tracing::warn!("the simulator isn't kept ready: {error:#}");
+                false
+            });
             let handle = engine.start_run(&project, request).await?;
             Ok(handle.session)
         })
@@ -322,6 +334,18 @@ impl AgentAccess for EngineServices {
 
     async fn test_agent_sign_in(&self) -> Result<(), CrampetError> {
         self.read(|engine| async move { engine.test_agent_sign_in().await })
+            .await
+    }
+}
+
+#[async_trait]
+impl SimulatorSetting for EngineServices {
+    async fn keeps_simulator_ready(&self) -> Result<bool, CrampetError> {
+        self.blocking(|engine| engine.keeps_simulator_ready()).await
+    }
+
+    async fn set_keeps_simulator_ready(&self, keeps: bool) -> Result<(), CrampetError> {
+        self.blocking(move |engine| engine.set_keeps_simulator_ready(keeps))
             .await
     }
 }

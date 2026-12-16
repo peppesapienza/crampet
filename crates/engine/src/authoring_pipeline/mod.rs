@@ -293,7 +293,7 @@ impl AuthoringPipeline {
                     spec: &self.device,
                     driver_log: &driver_log,
                     redaction: &self.redaction,
-                    keeps_driver: false,
+                    keeper: None,
                 },
                 || Ok(()),
                 || Ok(()),

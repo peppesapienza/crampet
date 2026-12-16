@@ -37,7 +37,9 @@ use crampet_workspace::runs::{RunLauncher, RunModel};
 use crampet_workspace::sessions::{
     Pacing, SessionEntries, SessionEvents, SessionListing, SessionReplay,
 };
-use crampet_workspace::settings::{AgentAccess, AgentConfiguring, PreviewAgentAccess};
+use crampet_workspace::settings::{
+    AgentAccess, AgentConfiguring, PreviewAgentAccess, SimulatorSetting,
+};
 use crampet_workspace::welcome::{
     DoctorChecks, Doctoring, ProjectInitializing, RecentProjectListing,
 };
@@ -353,7 +355,9 @@ fn welcome_page(setting_up: bool, cx: &mut App) -> AnyElement {
 
 fn settings_page(cx: &mut App) -> AnyElement {
     let view = view("settings", cx, |cx| {
-        cx.new(|_| SettingsView::new(Appearance::STANDARD)).into()
+        let services = Previews::shared(cx);
+        cx.new(|cx| SettingsView::new(Appearance::STANDARD, services, cx))
+            .into()
     });
     div().flex_none().child(view).into_any_element()
 }
@@ -707,6 +711,17 @@ impl FrameTrackReading for Previews {
             return Ok(Vec::new());
         }
         self.tracks.frame_track(session).await
+    }
+}
+
+#[async_trait]
+impl SimulatorSetting for Previews {
+    async fn keeps_simulator_ready(&self) -> Result<bool, CrampetError> {
+        Ok(true)
+    }
+
+    async fn set_keeps_simulator_ready(&self, _keeps: bool) -> Result<(), CrampetError> {
+        Ok(())
     }
 }
 

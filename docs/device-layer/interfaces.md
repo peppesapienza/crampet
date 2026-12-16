@@ -29,13 +29,16 @@ Choosing and booting a device:
   that changes it. The devices it created are what `crampet doctor --clean` deletes.
 - **One session per device** (#371). `boot` claims the device before it changes anything on it, and the claim goes
   with the driver until that has stopped. A device another session has, in this process or another, is refused at
-  once with `DEVICE_UNAVAILABLE`, unless that session is already ending: then `boot` waits for it.
+  once with `DEVICE_UNAVAILABLE`, unless that session is already ending: then `boot` waits for it. If only a kept driver
+  is there (below), `boot` asks its process for the device and waits up to 10 s.
 - <a id="a-driver-kept-between-runs"></a>**A driver kept between runs**
   ([ADR-0019](../adr/0019-keep-the-driver-between-runs.md)). `engine`'s `KeptDrivers` holds it, with its claim, after
   a run that may keep it has completed. `boot` asks its `HeldDevices` for the device it picked: a session that may use
   the driver, in the same locale, gets driver and claim if it answers `health` within 2 s. Any other session in this
   process stops it and claims the device anew. Its output goes to each run's own `driver.log`, hiding the secrets of
-  every run it served; what it writes in between is dropped. It's stopped after 10 idle minutes or 50 uses.
+  every run it served; what it writes in between is dropped. It's stopped after 10 idle minutes or 50 uses, when
+  its project is let go of (its window closed, the app's setting turned off), or when another process asks for the
+  device, which the claim says (`DeviceClaim::is_wanted`, looked at twice a second).
 - A crash report appears a few seconds after the crash, so the lifecycle waits for it as long as the platform takes
   (iOS: 8 s) rather than reading too early.
 

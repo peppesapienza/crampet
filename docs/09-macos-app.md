@@ -41,7 +41,9 @@ time for them, then stops the runtime, which kills every process tree still runn
 - **Switching checkouts.** Planned (#132): the project switcher in the title bar, and ⌘K, list the project's
   checkouts, then recent projects. Until then the title bar shows only the window's checkout.
 - **Welcome**: recent projects, Open…, Init, a doctor summary. It opens when no project window is open.
-- **Settings**: appearance (Light / Dark / System, dark by default: D57). Planned: the default device and budgets.
+- **Settings**: appearance (Light / Dark / System, dark by default: D57), and "Keep the simulator ready between runs"
+  (on by default, kept in the machine's `settings.json`; the app's runs then share a driver until the project's
+  window closes, [ADR-0019](adr/0019-keep-the-driver-between-runs.md)). Planned: the default device and budgets.
   How agents sign in lives on each window's Agents screen (#197), next to the roles that use them.
 - **Agents** (a place in every project window's sidebar; the status bar opens Claude Code's page, #197,
   [ADR-0017](adr/0017-own-claude-login-by-default.md)): the agent programs (Claude Code; Codex with #198) and, per

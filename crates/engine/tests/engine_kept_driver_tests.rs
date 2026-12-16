@@ -146,6 +146,38 @@ async fn a_plain_run_and_a_device_session_start_their_own() {
 }
 
 #[tokio::test]
+async fn the_machine_s_setting_stops_the_driver_when_turned_off() {
+    let (engine, platform, project) = set_up(Setup::default()).await;
+    assert!(engine.keeps_simulator_ready().unwrap(), "on at first");
+    run(&engine, &project, keeping()).await;
+
+    engine.release_simulators(&project.root.join("another"));
+    assert_eq!(drivers(&platform), ["startDriver sim-1", "restDriver"]);
+    engine.set_keeps_simulator_ready(false).unwrap();
+    engine.shutdown().await;
+
+    assert!(!engine.keeps_simulator_ready().unwrap());
+    engine.set_keeps_simulator_ready(true).unwrap();
+    assert!(engine.keeps_simulator_ready().unwrap());
+    assert_eq!(
+        drivers(&platform),
+        ["startDriver sim-1", "restDriver", "stopDriver"]
+    );
+}
+
+/// The window closes, or the setting goes off, while its run is under way.
+#[tokio::test]
+async fn a_project_let_go_during_its_run_leaves_no_driver() {
+    let (engine, platform, project) = set_up(Setup::default()).await;
+
+    let handle = engine.start_run(&project, keeping()).await.unwrap();
+    engine.release_simulators(&project.root);
+    collect(engine.events(&handle.session, 1).await).await;
+
+    assert_eq!(drivers(&platform), ["startDriver sim-1", "stopDriver"]);
+}
+
+#[tokio::test]
 async fn a_cancelled_run_stops_its_driver() {
     let (engine, platform, project) = set_up(Setup {
         ui: Some(ui_driver(&Arc::new(HangingDriver))),

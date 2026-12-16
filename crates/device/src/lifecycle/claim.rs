@@ -12,8 +12,17 @@ pub trait DeviceClaim: Send + Sync + Debug {
     /// waits for that instead of being refused.
     fn ending(&self) {}
 
-    /// The session goes on after all, with another driver.
+    /// A session is using the device (again).
     fn continuing(&self) {}
+
+    /// No session is using the device: only a kept driver holds it (ADR-0019), so whoever wants
+    /// it next asks for it and waits, instead of being refused.
+    fn idle(&self) {}
+
+    /// Whether another process has asked for the idle device. It looks each time it's called.
+    fn is_wanted(&self) -> bool {
+        false
+    }
 }
 
 /// No claim, for tests and devices nothing else can reach.

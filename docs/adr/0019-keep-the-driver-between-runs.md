@@ -32,7 +32,7 @@ reinstall and relaunch (one try, iOS 27.2).
 
 ### Who keeps one
 - **The app**, between the runs it starts, when "Keep the simulator ready between runs" is on in Settings. It's a machine
-  setting (`settings.json`), off at first.
+  setting (`settings.json`), off until the checks under Validation held, and on by default since (2026-12-16).
 - **`crampet run --watch`**, a new option: run the selected flows, wait, and run them again when a flow file or
   `crampet.yaml` changes, or on Enter (for a change in the app's code). Ctrl-C ends it. Each rerun is a run session of its
   own, with its own folder. `--watch` with `--ci` or `--junit` is a usage error.
@@ -114,8 +114,11 @@ A line can arrive late, so a run's log hides its own secrets **and** those of ev
 ## Validation
 Steps 1 to 3 on 2026-12-16, iOS 27.2: reruns took 6.6 s at the median (n=10). Of 50 runs of the six flows on one driver
 all passed, the first ten reruns averaging 99.1 s and the last ten 99.0 s, with the runner's memory falling from 320 to
-230 MB. 10 of 10 runs passed after a `SIGKILL` of an idle `--watch`. Neither of two passwords was in either log. What's
-left is the app's part.
+230 MB. 10 of 10 runs passed after a `SIGKILL` of an idle `--watch`. Neither of two passwords was in either log.
+
+Step 4, the same day: with an idle kept driver, `crampet run` in another process passed 10 of 10 in 13.3 s at the median
+(about 2 s of it is the handover), and during a run it was refused in 0.3 s at most. The holder was `--watch`, which
+shares all of this with the app; the app's own part is tested on a fake platform. So the setting is on by default.
 
 - A rerun of the one-step flow under `--watch` takes under 7.5 s at the median on the benchmark machine, n=10.
 - 50 reruns of the fixture's six flows on one kept driver pass, and the last ten take no longer than the first ten.

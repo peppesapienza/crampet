@@ -11,7 +11,13 @@ use crampet_device::{DeviceClaim, DeviceId, DeviceLocale, HeldDevices, LaunchedD
 use crampet_primitives::SecretRedaction;
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+
+/// For whom a driver is kept: one per project, cancelled when its drivers are to go, those its
+/// runs under way would leave included.
+pub(crate) type Keeper = CancellationToken;
 
 /// A running driver, and what decides whether another run can use it.
 #[derive(Clone)]
@@ -78,12 +84,15 @@ struct Shared {
 #[derive(Default)]
 struct State {
     idle: HashMap<DeviceId, Idle>,
+    /// By the project's folder.
+    keepers: HashMap<PathBuf, Keeper>,
     kept: u64,
 }
 
 struct Idle {
     driver: StopOnDrop,
-    /// Tells this stay from the driver's earlier ones, whose timers may still be running.
+    keeper: Keeper,
+    /// Tells this stay from the driver's earlier ones, which may still be watched.
     stay: u64,
 }
 
@@ -109,6 +118,14 @@ impl KeptDrivers {
     /// many runs may have slowed down.
     const IDLE_LIMIT: Duration = Duration::from_mins(10);
     const MAX_USES: u32 = 50;
+    /// How often to look for another process that wants an idle driver's device.
+    const LOOK: Duration = Duration::from_millis(500);
+
+    pub(crate) fn keeper(&self, project: &Path) -> Keeper {
+        let mut state = self.0.state();
+        let keeper = state.keepers.entry(project.to_owned()).or_default();
+        keeper.clone()
+    }
 
     pub(crate) fn guard(&self, driver: ReusableDriver) -> StopOnDrop {
         StopOnDrop {
@@ -118,48 +135,76 @@ impl KeptDrivers {
     }
 
     /// Keeps `driver`, which has just served a run, for the next one on its device, or stops it
-    /// when it's worn out or gone.
-    pub(crate) async fn keep(&self, mut driver: ReusableDriver) {
+    /// when it's worn out or gone, or `keeper` is.
+    pub(crate) async fn keep(&self, mut driver: ReusableDriver, keeper: &Keeper) {
         driver.uses += 1;
-        self.rest(driver).await;
+        self.rest(driver, keeper).await;
     }
 
-    async fn rest(&self, driver: ReusableDriver) {
+    async fn rest(&self, driver: ReusableDriver, keeper: &Keeper) {
         let (uses, device) = (driver.uses, driver.device.clone());
         let is_fit = uses < Self::MAX_USES
+            && !keeper.is_cancelled()
             && !driver.running.has_exited().await
             && driver.running.log_to(None).is_ok();
         let driver = self.guard(driver);
-        if !is_fit {
-            tracing::debug!(%device, uses, "driver not kept");
-            driver.stop().await;
-            return;
-        }
         let stay = {
             let mut state = self.0.state();
-            state.kept += 1;
-            let stay = state.kept;
-            state.idle.insert(device.clone(), Idle { driver, stay });
-            stay
+            // Again, under the lock `let_go` cancels it in.
+            if is_fit && !keeper.is_cancelled() {
+                state.kept += 1;
+                let stay = state.kept;
+                driver.driver().claim.idle();
+                let idle = Idle {
+                    driver,
+                    keeper: keeper.clone(),
+                    stay,
+                };
+                state.idle.insert(device.clone(), idle);
+                Ok(stay)
+            } else {
+                Err(driver)
+            }
+        };
+        let stay = match stay {
+            Ok(stay) => stay,
+            Err(driver) => {
+                tracing::debug!(%device, uses, "driver not kept");
+                driver.stop().await;
+                return;
+            }
         };
         tracing::debug!(%device, uses, "driver kept for the next run");
         let shared = Arc::downgrade(&self.0);
-        // A timer of its own: nothing awaits an idle driver. It holds the drivers only weakly.
+        // A task of its own: nothing awaits an idle driver. It holds the drivers only weakly.
         tokio::spawn(async move {
-            tokio::time::sleep(Self::IDLE_LIMIT).await;
-            stop_expired(&shared, &device, stay);
+            let expires = Instant::now() + Self::IDLE_LIMIT;
+            while goes_on(&shared, &device, stay, expires) {
+                tokio::time::sleep(Self::LOOK).await;
+            }
         });
     }
 
     fn take(&self, device: &DeviceId) -> Option<StopOnDrop> {
-        self.0.state().idle.remove(device).map(|idle| idle.driver)
+        let driver = self.0.state().idle.remove(device)?.driver;
+        // Whoever wants the device from here on is refused, not left waiting.
+        driver.driver().claim.continuing();
+        Some(driver)
     }
 
-    pub(crate) async fn stop_all(&self) {
-        let idle = std::mem::take(&mut self.0.state().idle);
+    /// Begins to stop the drivers kept for `project`, or for all of them, and has the runs under
+    /// way stop theirs. `stopped` waits for it.
+    pub(crate) fn let_go(&self, project: Option<&Path>) {
+        let mut state = self.0.state();
+        state.keepers.retain(|folder, keeper| {
+            let goes = project.is_none_or(|project| project == folder);
+            if goes {
+                keeper.cancel();
+            }
+            !goes
+        });
         // Dropping one begins its stop.
-        drop(idle);
-        self.stopped().await;
+        state.idle.retain(|_, idle| !idle.keeper.is_cancelled());
     }
 
     /// Waits for every stop in progress, those a cancelled preparation left behind included.
@@ -168,35 +213,46 @@ impl KeptDrivers {
     }
 }
 
-/// Ends a stay that lasted too long, unless the driver has been used since.
-fn stop_expired(shared: &Weak<Shared>, device: &DeviceId, stay: u64) {
+/// Whether the driver is still in its `stay`, which ends here when it has lasted too long or
+/// another process wants the device.
+fn goes_on(shared: &Weak<Shared>, device: &DeviceId, stay: u64, expires: Instant) -> bool {
     let Some(shared) = shared.upgrade() else {
-        return;
+        return false;
     };
     let mut state = shared.state();
-    if state.idle.get(device).is_some_and(|idle| idle.stay == stay) {
-        tracing::debug!(%device, "driver idle for too long");
-        // Under the lock: a `stop_all` or a run that comes now finds it stopping, not gone.
-        state.idle.remove(device);
+    let Some(idle) = state.idle.get(device).filter(|idle| idle.stay == stay) else {
+        return false;
+    };
+    let is_wanted = idle.driver.driver().claim.is_wanted();
+    if !is_wanted && Instant::now() < expires {
+        return true;
     }
+    tracing::debug!(%device, is_wanted, "kept driver stopped");
+    // Under the lock: a `let_go` or a run that comes now finds it stopping, not gone.
+    state.idle.remove(device);
+    false
 }
 
 /// One preparation's way to the kept drivers: the boot takes the one on its device, if this
 /// session may use it and it still answers, and stops it otherwise.
 pub(crate) struct Handover<'a> {
     kept: &'a KeptDrivers,
-    /// Whether this session uses a kept driver and leaves its own.
-    keeps_driver: bool,
+    /// Set when this session uses a kept driver and leaves its own.
+    keeper: Option<&'a Keeper>,
     locale: &'a DeviceLocale,
     /// Here through every check of it, so a preparation dropped in one doesn't lose it.
     taken: Mutex<Option<StopOnDrop>>,
 }
 
 impl<'a> Handover<'a> {
-    pub(crate) fn new(kept: &'a KeptDrivers, keeps_driver: bool, locale: &'a DeviceLocale) -> Self {
+    pub(crate) fn new(
+        kept: &'a KeptDrivers,
+        keeper: Option<&'a Keeper>,
+        locale: &'a DeviceLocale,
+    ) -> Self {
         Self {
             kept,
-            keeps_driver,
+            keeper,
             locale,
             taken: Mutex::new(None),
         }
@@ -240,8 +296,8 @@ impl<'a> Handover<'a> {
         let Some(driver) = started.or_else(|| self.slot().take()) else {
             return;
         };
-        if self.keeps_driver {
-            self.kept.rest(driver.release()).await;
+        if let Some(keeper) = self.keeper {
+            self.kept.rest(driver.release(), keeper).await;
         } else {
             driver.stop().await;
         }
@@ -254,7 +310,8 @@ impl HeldDevices for Handover<'_> {
         let kept = self.kept.take(device)?;
         let driver = kept.driver().clone();
         *self.slot() = Some(kept);
-        if self.keeps_driver && driver.locale == *self.locale && driver.running.answers().await {
+        if self.keeper.is_some() && driver.locale == *self.locale && driver.running.answers().await
+        {
             return Some(driver.claim);
         }
         tracing::debug!(%device, "kept driver stopped: this session can't use it");

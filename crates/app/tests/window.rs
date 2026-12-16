@@ -327,6 +327,55 @@ fn settings_choose_the_appearance_and_keep_it(cx: &mut TestAppContext) {
     assert_eq!(app.stored().appearance(), Appearance::Light);
 }
 
+/// What happened to the driver between runs.
+fn kept_and_stopped(app: &Running) -> Vec<String> {
+    let mut log = app.harness.platform.log();
+    log.retain(|call| ["restDriver", "reuseDriver", "stopDriver"].contains(&call.as_str()));
+    log
+}
+
+#[gpui::test]
+fn the_driver_stays_for_the_next_run_until_the_window_closes(cx: &mut TestAppContext) {
+    let app = Running::start(cx, |_, _| {});
+    let (window, project) = app.open_project(cx);
+    pick_the_simulator(cx, &project);
+
+    keys(cx, &window, "secondary-r");
+    eventually(cx, "the driver is kept", |_| {
+        kept_and_stopped(&app) == ["restDriver"]
+    });
+    keys(cx, &window, "secondary-w");
+    eventually(cx, "closing the window stops it", |_| {
+        kept_and_stopped(&app) == ["restDriver", "stopDriver"]
+    });
+}
+
+#[gpui::test]
+fn settings_choose_whether_the_driver_stays(cx: &mut TestAppContext) {
+    let app = Running::start(cx, |_, _| {});
+    let (window, project) = app.open_project(cx);
+    pick_the_simulator(cx, &project);
+    cx.update(desktop::open_settings);
+    eventually(cx, "Settings opens", |cx| {
+        desktop::find(&Key::Settings, cx).is_some()
+    });
+    cx.update(|cx| {
+        let settings = desktop::find(&Key::Settings, cx).unwrap();
+        let Content::Settings(settings) = settings.shell.read(cx).content().clone() else {
+            panic!("not Settings")
+        };
+        settings.update(cx, |settings, cx| settings.keep_simulator_ready(false, cx));
+    });
+    eventually(cx, "the choice is saved", |_| {
+        !app.harness.engine.keeps_simulator_ready().unwrap()
+    });
+
+    keys(cx, &window, "secondary-r");
+    eventually(cx, "the run stops its driver", |_| {
+        kept_and_stopped(&app) == ["stopDriver"]
+    });
+}
+
 #[gpui::test]
 fn quick_look_follows_the_evidence_model(cx: &mut TestAppContext) {
     let app = Running::start(cx, |_, _| {});

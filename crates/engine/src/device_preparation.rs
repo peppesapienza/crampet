@@ -13,7 +13,7 @@ use crampet_primitives::{CrampetError, Platform, SecretRedaction};
 use crampet_projects::{Build, Project};
 
 use crate::adapters::PlatformAdapters;
-use crate::kept_drivers::{Handover, ReusableDriver, StopOnDrop};
+use crate::kept_drivers::{Handover, Keeper, ReusableDriver, StopOnDrop};
 use crate::{Engine, elapsed_ms};
 
 /// A device ready to be driven: booted, the app installed, the driver up.
@@ -32,7 +32,7 @@ pub(crate) struct Preparation<'a> {
     pub(crate) driver_log: &'a Path,
     pub(crate) redaction: &'a SecretRedaction,
     /// `RunRequest::keeps_driver`: a driver kept on the device is used instead of a new one.
-    pub(crate) keeps_driver: bool,
+    pub(crate) keeper: Option<&'a Keeper>,
 }
 
 impl Engine {
@@ -42,7 +42,7 @@ impl Engine {
     /// both are there, while the app builds and installs. `building` is called before anything
     /// starts, `preparing_device` once both builds are done; `driver_up` gets the driver the
     /// moment it is healthy, so a caller that is cancelled before this returns can still stop it.
-    /// On failure the driver is stopped, or kept if `keeps_driver`. When this is dropped it's
+    /// On failure the driver is stopped, or kept if there's a `keeper`. When this is dropped it's
     /// stopped in the background: `KeptDrivers::stopped` waits for that.
     ///
     /// Errors come in the order the work used to run in: a build's (the app's, then the
@@ -58,7 +58,7 @@ impl Engine {
         let adapters = self.adapters().on(preparation.platform)?;
         let handover = Handover::new(
             self.kept_drivers(),
-            preparation.keeps_driver,
+            preparation.keeper,
             &preparation.spec.locale,
         );
         let started = Instant::now();

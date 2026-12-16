@@ -2,6 +2,7 @@
 
 mod preview;
 mod sign_in;
+mod simulator;
 
 use std::path::{Path, PathBuf};
 
@@ -13,6 +14,7 @@ use crampet_projects::config::{AgentProgram, AgentRole};
 
 pub use preview::PreviewAgentAccess;
 pub use sign_in::{AgentSignInModel, SignInCancel, TestOutcome};
+pub use simulator::{SimulatorSetting, SimulatorSettingModel};
 
 /// How agents authenticate, as the Agents screen drives it (ADR-0017): Engine's methods of the
 /// same names.
