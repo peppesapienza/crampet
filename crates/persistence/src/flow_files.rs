@@ -33,8 +33,7 @@ impl FlowFiles {
         if !self.directory.exists() {
             return Ok(BTreeMap::new());
         }
-        let mut paths = Vec::new();
-        list(&self.directory, "", &mut paths).map_err(|error| {
+        let paths = self.paths().map_err(|error| {
             CrampetError::new(
                 Code::Internal,
                 format!(
@@ -45,9 +44,6 @@ impl FlowFiles {
         })?;
         let mut files = BTreeMap::new();
         for path in paths {
-            if !path.ends_with(Flow::FILE_EXTENSION) {
-                continue;
-            }
             let text = fs::read_to_string(self.file(&path)).map_err(|error| {
                 CrampetError::new(
                     Code::FlowInvalid,
@@ -57,6 +53,22 @@ impl FlowFiles {
             files.insert(path, text);
         }
         Ok(files)
+    }
+
+    /// Each flow file's path under `directory` (with `/` on every OS).
+    fn paths(&self) -> std::io::Result<Vec<String>> {
+        let mut paths = Vec::new();
+        list(&self.directory, "", &mut paths)?;
+        paths.retain(|path| path.ends_with(Flow::FILE_EXTENSION));
+        Ok(paths)
+    }
+
+    /// The flow files there are now.
+    pub(crate) fn files(&self) -> std::io::Result<Vec<PathBuf>> {
+        if !self.directory.exists() {
+            return Ok(Vec::new());
+        }
+        Ok(self.paths()?.iter().map(|path| self.file(path)).collect())
     }
 
     fn file(&self, path: &str) -> PathBuf {

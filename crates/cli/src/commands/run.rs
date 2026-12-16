@@ -2,12 +2,16 @@
 //! key (boundary 4). Each option is one of `RunRequest`'s (D51).
 
 use std::collections::BTreeMap;
+use std::io::BufRead;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crampet_device::{DeviceId, DeviceLocale};
-use crampet_engine::RunRequest;
+use crampet_engine::{Engine, ProjectWatch, RunRequest};
 use crampet_execution::{HealMode, Trigger};
 use crampet_primitives::{CrampetError, FlowId};
+use crampet_projects::Project;
+use tokio::sync::mpsc;
 
 use super::{VariableAssignment, absolute, device_options, engine, heal_mode};
 use crate::help::UsageError;
@@ -16,6 +20,9 @@ use crate::output::report_error;
 use crate::parse::Parsed;
 use crate::report::RunReport;
 use crate::spec::Spec;
+
+/// The exit code of a run a Ctrl-C cancelled.
+const CANCELLED: u8 = 130;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunCommand {
@@ -27,6 +34,7 @@ pub struct RunCommand {
     pub device: Option<DeviceId>,
     pub heal: HealMode,
     pub ci: bool,
+    pub watch: bool,
     pub no_recording: bool,
     pub artifacts_directory: Option<String>,
     pub junit: Option<String>,
@@ -40,6 +48,14 @@ impl RunCommand {
         let heal = parsed
             .chosen(spec, "heal", heal_mode)?
             .unwrap_or(HealMode::Off);
+        let watch = parsed.flag("watch");
+        for other in ["ci", "junit"] {
+            if watch && (parsed.flag(other) || parsed.one(other).is_some()) {
+                return Err(UsageError::Validation(format!(
+                    "--watch can't be used with --{other}"
+                )));
+            }
+        }
         Ok(Self {
             flows: parsed.many("flow").into_iter().map(FlowId::new).collect(),
             tags: parsed.many("tag"),
@@ -49,6 +65,7 @@ impl RunCommand {
             device,
             heal,
             ci: parsed.flag("ci"),
+            watch,
             no_recording: parsed.flag("no-recording"),
             artifacts_directory: parsed.one("artifacts-dir").map(str::to_owned),
             junit: parsed.one("junit").map(str::to_owned),
@@ -73,7 +90,7 @@ impl RunCommand {
             heal: self.heal,
             trigger: if self.ci { Trigger::Ci } else { Trigger::Cli },
             record_screen: !self.no_recording,
-            keeps_driver: false,
+            keeps_driver: self.watch,
             artifacts_directory: self.artifacts_directory.as_deref().map(absolute),
         }
     }
@@ -86,7 +103,63 @@ impl RunCommand {
     pub async fn execute(self, mut interrupt: Interrupt) -> Result<u8, CrampetError> {
         let engine = engine()?;
         let project = engine.open_project(&self.project).await?;
-        let handle = engine.start_run(&project, self.request()).await?;
+        if self.watch {
+            return Ok(self.watch(&engine, &project, interrupt).await);
+        }
+        let report = self.run(&engine, &project, &mut interrupt).await?;
+        if let Some(file) = self.junit_file()
+            && let Err(error) = report.junit().write(&file)
+        {
+            // CI would read a missing report as no tests: a run that passed fails without it.
+            report_error(&error);
+            return Ok(match report.exit_code() {
+                0 => 2,
+                code => code,
+            });
+        }
+        Ok(report.exit_code())
+    }
+
+    /// Runs until Ctrl-C: 130 when it stops a run, else 0.
+    async fn watch(&self, engine: &Engine, project: &Project, interrupt: Interrupt) -> u8 {
+        let mut interrupt = interrupt.or_terminated();
+        let mut enter = enter_presses();
+        let mut changes = ProjectWatch::new(project);
+        let code = loop {
+            changes.mark();
+            match self.run(engine, project, &mut interrupt).await {
+                Ok(report) if report.exit_code() == CANCELLED => break CANCELLED,
+                Ok(_) => {}
+                // A flow being edited may not read yet: the next change may fix it.
+                Err(error) => {
+                    report_error(&error);
+                    tracing::error!("{error:#}");
+                }
+            }
+            // Enter during the run isn't a wish for another.
+            while enter.try_recv().is_ok() {}
+            println!(
+                "\nWaiting for a change to a flow or crampet.yaml. Enter runs again, Ctrl-C ends."
+            );
+            tokio::select! {
+                () = interrupt.pressed() => break 0,
+                () = changes.changed() => {}
+                Some(()) = enter.recv() => {}
+            }
+            println!();
+        };
+        engine.shutdown().await;
+        code
+    }
+
+    /// One run session, printed to its end.
+    async fn run(
+        &self,
+        engine: &Engine,
+        project: &Project,
+        interrupt: &mut Interrupt,
+    ) -> Result<RunReport, CrampetError> {
+        let handle = engine.start_run(project, self.request()).await?;
         println!("{}", RunReport::header(&handle));
         let stream = engine.events(&handle.session, 1).await;
         let following = RunReport::new(handle.folder.clone()).following(stream);
@@ -112,16 +185,39 @@ impl RunCommand {
         if let Some(failure) = &failure {
             report_error(failure);
         }
-        if let Some(file) = self.junit_file()
-            && let Err(error) = report.junit().write(&file)
-        {
-            // CI would read a missing report as no tests: a run that passed fails without it.
-            report_error(&error);
-            return Ok(match report.exit_code() {
-                0 => 2,
-                code => code,
-            });
-        }
-        Ok(report.exit_code())
+        Ok(report)
     }
+}
+
+/// Each line read from stdin; none once it's closed, as when a script runs the command.
+fn enter_presses() -> mpsc::UnboundedReceiver<()> {
+    let (sender, presses) = mpsc::unbounded_channel();
+    // A thread, not a runtime's: the read can't be cancelled, and would hold up the exit.
+    std::thread::spawn(move || {
+        let mut line = Vec::new();
+        loop {
+            while is_in_background() {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            line.clear();
+            // Bytes: what's typed before Enter may not be UTF-8, and doesn't matter.
+            match std::io::stdin().lock().read_until(b'\n', &mut line) {
+                Ok(read) if read > 0 && sender.send(()).is_ok() => {}
+                _ => return,
+            }
+        }
+    });
+    presses
+}
+
+/// Whether the shell runs this as a background job (`&`): reading the terminal would suspend it.
+#[cfg(unix)]
+fn is_in_background() -> bool {
+    rustix::termios::tcgetpgrp(std::io::stdin())
+        .is_ok_and(|foreground| foreground != rustix::process::getpgrp())
+}
+
+#[cfg(not(unix))]
+fn is_in_background() -> bool {
+    false
 }

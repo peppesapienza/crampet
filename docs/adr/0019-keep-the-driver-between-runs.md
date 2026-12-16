@@ -112,6 +112,11 @@ A line can arrive late, so a run's log hides its own secrets **and** those of ev
 4. The app's setting, and the request file that frees an idle driver.
 
 ## Validation
+Steps 1 to 3 on 2026-12-16, iOS 27.2: reruns took 6.6 s at the median (n=10). Of 50 runs of the six flows on one driver
+all passed, the first ten reruns averaging 99.1 s and the last ten 99.0 s, with the runner's memory falling from 320 to
+230 MB. 10 of 10 runs passed after a `SIGKILL` of an idle `--watch`. Neither of two passwords was in either log. What's
+left is the app's part.
+
 - A rerun of the one-step flow under `--watch` takes under 7.5 s at the median on the benchmark machine, n=10.
 - 50 reruns of the fixture's six flows on one kept driver pass, and the last ten take no longer than the first ten.
 - With an idle kept driver in the app, `crampet run` on the same simulator passes, 10 of 10. During a run, it fails within

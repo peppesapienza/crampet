@@ -1,8 +1,10 @@
 //! A project's checkout on disk.
 
+use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
@@ -83,6 +85,24 @@ impl ProjectFolder {
             )
         })?;
         ProjectConfig::from_yaml_text(&text, Some(".crampet/crampet.yaml"))
+    }
+
+    /// When each flow file and `crampet.yaml` was last written, and its size: it differs once one
+    /// is edited, added, renamed or removed. `None` when the flows can't be listed, as while a
+    /// folder of them is being removed.
+    #[must_use]
+    pub fn stamps(&self) -> Option<BTreeMap<PathBuf, (SystemTime, u64)>> {
+        let flows = self.flows().files().ok()?;
+        let stamps = flows
+            .into_iter()
+            .chain([self.config_file()])
+            .filter_map(|file| {
+                let metadata = fs::metadata(&file).ok()?;
+                let stamp = (metadata.modified().ok()?, metadata.len());
+                Some((file, stamp))
+            })
+            .collect();
+        Some(stamps)
     }
 
     /// Checks that the project is still here before a use case reads or writes its files: a

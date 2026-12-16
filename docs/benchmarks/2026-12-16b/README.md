@@ -30,3 +30,10 @@ n=10 for the start and the journeys, 30 for an action; every run passed. Machine
 A one-step flow spends ~5.5 s before the flow begins and ~4.5 s from there to the end of its first action: the
 `clearState` reinstall, the launch and the first snapshot. Next: skip the duplicate install (#360, ~0.4 s), and keep the
 driver running between runs (#361).
+
+## Reruns on one driver, that evening
+
+`crampet run --watch` (#374, [ADR-0019](../../adr/0019-keep-the-driver-between-runs.md)) keeps its driver between runs.
+Only Crampet was timed, n=10, all passed (`raw-watch/`): a rerun of the one-step flow takes **6.6 s**, a separate
+`crampet run` 11.2 s. agent-device's 6.4 s above is the fair comparison for a rerun, as its daemon stays up too, but it
+was measured hours earlier. Separate `crampet run` commands are as slow as before.
