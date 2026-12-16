@@ -470,6 +470,8 @@ def cat_coldstart(ctx: Ctx, tools: list[str]) -> None:
             install_app(ctx)
         r = one_step(ctx, t, ports, f"cold-{i}")
         emit(ctx, "coldstart", {"case": "one-step-flow", "iter": i, **r})
+    if "crampet" in tools:
+        watch_reruns(ctx)
     # The settings that matter most to each competitor's start, so neither is tuned in silence.
     for i in range(ctx.n if "maestro" in tools else 0):
         install_app(ctx)
@@ -480,6 +482,44 @@ def cat_coldstart(ctx: Ctx, tools: list[str]) -> None:
         install_app(ctx)
         r = agent_device_run(ctx, ports / "one-step.yaml", f"defaults-{i}", pinned=False)
         emit(ctx, "coldstart", {"case": "one-step-flow (runner not pinned)", "iter": i, **r})
+
+
+def watch_reruns(ctx: Ctx) -> None:
+    """Reruns in one `crampet run --watch`, each from Enter to its summary (ADR-0019)."""
+    argv = [str(ctx.crampet), "run", "--watch", "--flow", "bench.one-step", "--device-id", ctx.udid]
+    p = subprocess.Popen(argv, cwd=ctx.project, env=ctx.base_env(), text=True, bufsize=1,
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+    lines: list[str] = []
+    killer = threading.Timer(900 + 60 * ctx.n, p.kill)
+    killer.start()
+
+    def until_waiting() -> bool:
+        passed = False
+        for line in p.stdout:
+            lines.append(line)
+            passed = passed or line.endswith(": 1 passed\n")
+            if line.startswith("Waiting for a change"):
+                return passed
+        raise RuntimeError("crampet run --watch ended")
+
+    try:
+        until_waiting()
+        for i in range(ctx.n):
+            t = time.monotonic()
+            p.stdin.write("\n")
+            p.stdin.flush()
+            passed = until_waiting()
+            emit(ctx, "coldstart", {"tool": "crampet", "case": "one-step-flow (--watch rerun)",
+                                    "iter": i, "passed": passed,
+                                    "wall_ms": round((time.monotonic() - t) * 1000)})
+    finally:
+        p.send_signal(signal.SIGINT)
+        p.wait(timeout=60)
+        killer.cancel()
+        log = ctx.logs / "crampet" / "one-step-watch.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(ctx.scrub("".join(lines)))
 
 
 def one_step(ctx: Ctx, tool: str, ports: Path, tag: str) -> dict:

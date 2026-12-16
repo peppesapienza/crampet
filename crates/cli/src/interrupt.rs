@@ -37,6 +37,27 @@ impl Interrupt {
         Ok(Self { pressed })
     }
 
+    /// Also pressed when the terminal closes or the process is asked to end, for a command that
+    /// waits with something running: either would leave it behind.
+    #[must_use]
+    pub fn or_terminated(self) -> Self {
+        let Ok(mut termination) = Termination::new() else {
+            return self;
+        };
+        let mut by_hand = self;
+        let (sender, pressed) = watch::channel(false);
+        // Lives as long as the process, like the listener.
+        tokio::spawn(async move {
+            tokio::select! {
+                () = by_hand.pressed() => {}
+                () = termination.received() => {}
+            }
+            let _ = sender.send(true);
+            sender.closed().await;
+        });
+        Self { pressed }
+    }
+
     /// Returns once Ctrl-C has been pressed.
     pub async fn pressed(&mut self) {
         if self.pressed.wait_for(|pressed| *pressed).await.is_err() {
@@ -57,6 +78,44 @@ impl Signals {
 
     async fn recv(&mut self) -> bool {
         self.0.recv().await.is_some()
+    }
+}
+
+#[cfg(unix)]
+struct Termination {
+    hangup: tokio::signal::unix::Signal,
+    terminate: tokio::signal::unix::Signal,
+}
+
+#[cfg(unix)]
+impl Termination {
+    fn new() -> std::io::Result<Self> {
+        use tokio::signal::unix::{SignalKind, signal};
+        Ok(Self {
+            hangup: signal(SignalKind::hangup())?,
+            terminate: signal(SignalKind::terminate())?,
+        })
+    }
+
+    async fn received(&mut self) {
+        tokio::select! {
+            _ = self.hangup.recv() => {}
+            _ = self.terminate.recv() => {}
+        }
+    }
+}
+
+#[cfg(windows)]
+struct Termination(tokio::signal::windows::CtrlClose);
+
+#[cfg(windows)]
+impl Termination {
+    fn new() -> std::io::Result<Self> {
+        tokio::signal::windows::ctrl_close().map(Self)
+    }
+
+    async fn received(&mut self) {
+        self.0.recv().await;
     }
 }
 

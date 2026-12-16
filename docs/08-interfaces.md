@@ -397,7 +397,11 @@ with `2`, before anything is built. `--locale` sets the simulator's language and
 simulator of that model and OS creates one (D66), `--ci` records the run's trigger
 as `ci`, and `--artifacts-dir` puts the session's folder (`events.ndjson`, `artifacts/`, the frame track of §3.1 in it) in `<dir>/<sessionId>/`
 instead of the store. `--no-recording` doesn't record the screen (§3.1): less CPU on the device runner, but no frame
-track to replay; `--ci` records by default. `--heal` takes only `off` for now, its default even with `--ci` until healing exists (`propose`
+track to replay; `--ci` records by default. `--watch` runs the flows, waits, and runs them again when a flow file or
+`crampet.yaml` changes (`ProjectWatch`; a change made during a run counts) or on Enter, until Ctrl-C. Each is a run session of its own, and they
+share one driver ([ADR-0019](adr/0019-keep-the-driver-between-runs.md)), so the simulator stays taken in between. A flow
+that doesn't read or an app that doesn't build is reported, and the next change or Enter tries again. Ctrl-C exits
+130 when it stops a run, 0 while waiting. With `--ci` or `--junit` it's a usage error. `--heal` takes only `off` for now, its default even with `--ci` until healing exists (`propose`
 is CI's default then, Q5); the run needs no API key and never calls an agent (boundary 4).
 
 It prints a line as the session builds and prepares the simulator, the device, OS, locale and app fingerprint once

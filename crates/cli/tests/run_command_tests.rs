@@ -88,6 +88,18 @@ fn no_recording_turns_off_the_screen_recording() {
 }
 
 #[test]
+fn watch_keeps_the_driver_and_is_for_people() {
+    assert!(!parse(&[]).unwrap().request().keeps_driver);
+    assert!(parse(&["--watch"]).unwrap().request().keeps_driver);
+
+    for other in [&["--ci"][..], &["--junit", "out.xml"]] {
+        let error = parse(&[&["--watch"], other].concat()).unwrap_err();
+        let expected = format!("--watch can't be used with {}", other[0]);
+        assert_eq!(error.message(), expected);
+    }
+}
+
+#[test]
 fn repeated_options_add_up_and_a_later_var_wins() {
     let request = parse(&[
         "--flow",

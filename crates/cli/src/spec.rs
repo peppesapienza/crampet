@@ -250,6 +250,11 @@ pub const RUN: Spec = leaf(
      quits at once. --junit also writes the results as JUnit XML once the run ends, \
      cancelled or not.\n\
      \n\
+     --watch runs the flows again when a flow or crampet.yaml changes, or when you press \
+     Enter, which is how to rerun after changing the app. It keeps the driver running in \
+     between, so a rerun starts sooner; no other run can use the simulator meanwhile. Ctrl-C \
+     ends it: 130 if it stops a run, 0 if it was waiting, whatever the last run did.\n\
+     \n\
      Exit codes: 0 every flow passed; 1 a flow failed; 2 the run couldn't start or go on (the \
      project, an environment, the build, the simulator, the driver); 130 cancelled.",
     &[
@@ -288,6 +293,10 @@ pub const RUN: Spec = leaf(
         .default("off")
         .values(&["off"]),
         Arg::flag("ci", "Record the run as one CI started."),
+        Arg::flag(
+            "watch",
+            "Run again on each change to a flow or crampet.yaml, or on Enter, until Ctrl-C.",
+        ),
         Arg::flag(
             "no-recording",
             "Don't record the screen: less CPU, and the replay shows each step's snapshot instead.",

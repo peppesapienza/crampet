@@ -32,6 +32,7 @@ mod machine_settings;
 mod outcome;
 mod pipeline;
 pub mod progress;
+mod project_watch;
 mod projects;
 mod recording;
 mod request;
@@ -60,6 +61,7 @@ pub use evidence::{EvidenceFile, LastGreenEvidence, SessionEvidence, SessionFram
 pub use junit::{JunitReport, local_hostname};
 pub use live_session::EventStream;
 pub use outcome::RunOutcome;
+pub use project_watch::ProjectWatch;
 pub use request::{RunHandle, RunRequest, SessionFiles};
 pub use sessions::{SessionKind, SessionSummary, SummaryFlow};
 pub use started::StartedSession;
