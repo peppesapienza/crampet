@@ -1,5 +1,5 @@
 # 0019 — Keep the driver running between runs, inside the process that started it
-Status: Proposed · Date: 2026-12-16
+Status: Accepted · Date: 2026-12-16
 
 ## Context
 Every run starts CrampetDriver and stops it. Since #360 the start overlaps the app's build, so on a one-step flow (11.5 s,
