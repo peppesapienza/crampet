@@ -11,7 +11,7 @@ use std::sync::Arc;
 use crampet_device::{DeviceId, DeviceInfo, DeviceState, OsVersion};
 use crampet_engine::Engine;
 use crampet_primitives::error::Code;
-use crampet_projects::config::{Container, IosDevice, IosTarget};
+use crampet_projects::config::{Container, IosDevice, IosTarget, Services};
 use crampet_projects::{AppTarget, XcodeApp};
 use support::{FakeBuildStrategy, fake_adapters, simulator};
 
@@ -77,6 +77,7 @@ fn pinned(model: &str, os: &str) -> IosDevice {
     IosDevice {
         model: model.to_owned(),
         os: Some(os.to_owned()),
+        services: Services::default(),
     }
 }
 

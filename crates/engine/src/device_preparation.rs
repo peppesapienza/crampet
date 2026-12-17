@@ -1,6 +1,7 @@
 //! Getting a device ready to be driven: what a run, an authoring session and a device session
 //! all start from.
 
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -9,7 +10,7 @@ use std::time::Instant;
 
 use crampet_device::{BootedDevice, DeviceInfo, DeviceSpec, LaunchedDriver};
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, Platform, SecretRedaction};
+use crampet_primitives::{CrampetError, Platform, SecretRedaction, SystemService};
 use crampet_projects::{Build, Project};
 
 use crate::adapters::PlatformAdapters;
@@ -19,6 +20,7 @@ use crate::{Engine, elapsed_ms};
 /// A device ready to be driven: booted, the app installed, the driver up.
 pub(crate) struct PreparedDevice {
     pub(crate) info: DeviceInfo,
+    pub(crate) services_off: BTreeSet<SystemService>,
     pub(crate) build: Build,
     pub(crate) driver: ReusableDriver,
 }
@@ -217,7 +219,7 @@ impl<'a> Work<'a> {
 
     /// Starts the install and the driver, each once what it needs is there.
     fn start_what_is_ready(&mut self) {
-        let Some(BootedDevice { info, claim }) = self.boot.value() else {
+        let Some(BootedDevice { info, claim, .. }) = self.boot.value() else {
             return;
         };
         if self.start.is_idle()
@@ -297,11 +299,14 @@ impl<'a> Work<'a> {
 
     fn into_prepared(mut self) -> PreparedDevice {
         // The driver holds the claim from here on.
-        let info = self.boot.take().expect("the boot is done").info;
+        let BootedDevice {
+            info, services_off, ..
+        } = self.boot.take().expect("the boot is done");
         let build = self.app_build.take().expect("the app's build is done");
         let driver = self.start.take().expect("the driver is up").release();
         PreparedDevice {
             info,
+            services_off,
             build,
             driver,
         }

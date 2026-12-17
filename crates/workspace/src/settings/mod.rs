@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use crampet_engine::sign_in::AgentSignIn;
 use crampet_primitives::CrampetError;
 use crampet_projects::Project;
-use crampet_projects::config::{AgentProgram, AgentRole};
+use crampet_projects::config::{AgentProgram, AgentRole, ServicesChange};
 
 pub use preview::PreviewAgentAccess;
 pub use sign_in::{AgentSignInModel, SignInCancel, TestOutcome};
@@ -48,16 +48,22 @@ pub trait AgentAccess: Send + Sync + std::fmt::Debug {
     async fn test_agent_sign_in(&self) -> Result<(), CrampetError>;
 }
 
-/// Which agent and model each of a project's roles uses, in its `crampet.yaml`: #308's
-/// `Engine::set_agent`.
+/// What the app changes in a project's `crampet.yaml`.
 #[async_trait]
-pub trait AgentConfiguring: Send + Sync + std::fmt::Debug {
-    /// Returns the project with the new config.
+pub trait ProjectConfiguring: Send + Sync + std::fmt::Debug {
+    /// `Engine::set_agent` (#308): returns the project with the new config.
     async fn set_agent(
         &self,
         role: AgentRole,
         program: Option<AgentProgram>,
         model: Option<&str>,
+        project: &Project,
+    ) -> Result<Project, CrampetError>;
+
+    /// `Engine::set_services` (D84): returns the project with the new config.
+    async fn set_services(
+        &self,
+        change: &ServicesChange,
         project: &Project,
     ) -> Result<Project, CrampetError>;
 }

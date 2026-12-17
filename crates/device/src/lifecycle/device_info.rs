@@ -1,8 +1,10 @@
 use std::cmp::Ordering;
+use std::collections::BTreeSet;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 
+use crampet_primitives::SystemService;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::DeviceLocale;
@@ -196,6 +198,10 @@ pub struct DeviceSpec {
     pub os_version: Option<OsVersion>,
     /// The language and region the device must run in; booting sets it when it differs (D29).
     pub locale: DeviceLocale,
+    /// The services a device of `model` goes without (D84): when there are any, it's one the
+    /// lifecycle created for that, never the user's. An `id`'s device stays as it is.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub services_off: BTreeSet<SystemService>,
 }
 
 impl DeviceSpec {
@@ -206,6 +212,7 @@ impl DeviceSpec {
             model: Some(model.into()),
             os_version,
             locale: DeviceLocale::standard(),
+            services_off: BTreeSet::new(),
         }
     }
 
@@ -215,12 +222,19 @@ impl DeviceSpec {
             model: None,
             os_version: None,
             locale: DeviceLocale::standard(),
+            services_off: BTreeSet::new(),
         }
     }
 
     #[must_use]
     pub fn with_locale(mut self, locale: DeviceLocale) -> Self {
         self.locale = locale;
+        self
+    }
+
+    #[must_use]
+    pub fn without_services(mut self, off: BTreeSet<SystemService>) -> Self {
+        self.services_off = off;
         self
     }
 

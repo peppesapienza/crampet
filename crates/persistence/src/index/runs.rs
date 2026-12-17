@@ -475,6 +475,7 @@ fn run_row(row: &Row<'_>) -> Result<Run, Failure> {
             os_name: row.get(8)?,
             os_version: column(row, 9)?,
             locale: column(row, 10)?,
+            services_off: std::collections::BTreeSet::new(),
             build: row.get(11)?,
             revision,
             trigger: column::<Trigger>(row, 14)?,

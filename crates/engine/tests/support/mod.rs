@@ -660,6 +660,7 @@ impl DeviceLifecycle for FakeLifecycle {
         Ok(BootedDevice {
             info: booted_device(),
             claim: held.take(&sim_1()).await.unwrap_or_else(|| Arc::new(())),
+            services_off: spec.services_off.clone(),
         })
     }
 

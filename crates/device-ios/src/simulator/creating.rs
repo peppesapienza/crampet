@@ -11,12 +11,14 @@ use crate::choosing::install_hint;
 
 impl SimctlLifecycle {
     /// Creates a simulator of `model` on the newest installed iOS runtime that matches
-    /// `os_version` and can run it. `DEVICE_NOT_FOUND` when no matching runtime is installed
-    /// (Crampet doesn't download one) or none of them runs the model.
+    /// `os_version` and can run it; `is_reduced`, one to go without services. `DEVICE_NOT_FOUND`
+    /// when no matching runtime is installed (Crampet doesn't download one) or none of them runs
+    /// the model.
     pub(super) async fn create(
         &self,
         model: &str,
         os_version: Option<&OsVersion>,
+        is_reduced: bool,
     ) -> Result<DeviceInfo, CrampetError> {
         let list: SimctlRuntimeList =
             decode_simctl_list(&self.simctl(&["list", "-j", "runtimes"]).await?.stdout)?;
@@ -52,7 +54,11 @@ impl SimctlLifecycle {
             else {
                 continue;
             };
-            let name = created_name(model, version);
+            let name = if is_reduced {
+                reduced_name(model, version)
+            } else {
+                created_name(model, version)
+            };
             let output = self
                 .simctl(&["create", &name, &kind.identifier, &runtime.identifier])
                 .await?;
@@ -107,8 +113,18 @@ fn created_name(model: &str, os_version: &OsVersion) -> String {
     format!("Crampet {model} (iOS {os_version})")
 }
 
+/// One made to go without some services (D84): the projects that do share it, and it's set for
+/// each as it boots.
+fn reduced_name(model: &str, os_version: &OsVersion) -> String {
+    format!("Crampet {model} (iOS {os_version}, fewer services)")
+}
+
+pub(super) fn is_reduced(device: &DeviceInfo) -> bool {
+    device.name == reduced_name(&device.model, &device.os_version)
+}
+
 fn is_created(device: &DeviceInfo) -> bool {
-    device.name == created_name(&device.model, &device.os_version)
+    is_reduced(device) || device.name == created_name(&device.model, &device.os_version)
 }
 
 /// The shape of `simctl list -j runtimes`.

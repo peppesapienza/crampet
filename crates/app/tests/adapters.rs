@@ -26,7 +26,7 @@ use crampet_workspace::evidence::EvidenceReading;
 use crampet_workspace::flows::FlowCatalog;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEvents, SessionListing};
-use crampet_workspace::settings::{AgentAccess, AgentConfiguring};
+use crampet_workspace::settings::{AgentAccess, ProjectConfiguring};
 use crampet_workspace::welcome::{Doctoring, ProjectInitializing, RecentProjectListing};
 use crampet_workspace::window::{ProjectOpening, ProjectServices};
 use engine_support::runs::{HangingDriver, Setup, flow, on_sim_1, set_up};

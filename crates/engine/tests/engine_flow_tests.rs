@@ -177,6 +177,7 @@ async fn insert(runs: &SqliteRunRepository, project: &ProjectId, at: SystemTime)
         os_name: "iOS".to_owned(),
         os_version: OsVersion::new(vec![27, 0]),
         locale: DeviceLocale::standard(),
+        services_off: std::collections::BTreeSet::new(),
         build: None,
         revision: None,
         trigger: Trigger::App,

@@ -20,8 +20,8 @@ use crampet_engine::{
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, FlowId, SessionId};
-use crampet_projects::config::{AgentProgram, AgentRole};
+use crampet_primitives::{CrampetError, FlowId, SessionId, SystemService};
+use crampet_projects::config::{AgentProgram, AgentRole, Services, ServicesChange};
 use crampet_projects::{Project, ProjectConfig};
 use crampet_workspace::authoring::AuthoringSessions;
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming};
@@ -30,10 +30,10 @@ use crampet_workspace::flows::FlowCatalog;
 use crampet_workspace::replay::FrameTrackReading;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
-use crampet_workspace::settings::{AgentAccess, AgentConfiguring, PreviewAgentAccess};
+use crampet_workspace::settings::{AgentAccess, PreviewAgentAccess, ProjectConfiguring};
 use crampet_workspace::step::Step;
 use crampet_workspace::window::{
-    CheckoutReference, ProjectOpening, ProjectWindowModel, Route, SessionTab,
+    CheckoutReference, ConfigChange, ProjectOpening, ProjectWindowModel, Route, SessionTab,
 };
 
 #[derive(Debug)]
@@ -216,7 +216,7 @@ impl DeviceStreaming for FakeServices {
 }
 
 #[async_trait]
-impl AgentConfiguring for FakeServices {
+impl ProjectConfiguring for FakeServices {
     /// Reads the file, takes a while, then writes it, as Engine's does.
     async fn set_agent(
         &self,
@@ -237,6 +237,17 @@ impl AgentConfiguring for FakeServices {
             program,
             model.map(str::to_owned),
         ));
+        *self.saved_config.lock().unwrap() = Some(config.clone());
+        Ok(Project::new(project.root.clone(), config))
+    }
+
+    async fn set_services(
+        &self,
+        change: &ServicesChange,
+        project: &Project,
+    ) -> Result<Project, CrampetError> {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let config = project.config.with_services(change)?;
         *self.saved_config.lock().unwrap() = Some(config.clone());
         Ok(Project::new(project.root.clone(), config))
     }
@@ -433,7 +444,35 @@ mod project_window_model_agent {
             model_of(&model, AgentRole::Planner).as_deref(),
             Some("opus")
         );
-        assert!(model.agent_role_failure.is_none());
+        assert!(model.config_failure.is_none());
+    }
+
+    #[tokio::test]
+    async fn quick_service_changes_all_land() {
+        let mut model = window(&FakeServices::new(false));
+        model.open().await;
+        let first = model.begin_change(ConfigChange::Services(ServicesChange::FastMode(true)));
+        for service in [SystemService::Push, SystemService::Photos] {
+            let waits = model.begin_change(ConfigChange::Services(ServicesChange::Set(
+                vec![service],
+                true,
+            )));
+            assert!(waits.is_done());
+        }
+        first.run(&mut model).await;
+
+        let services = model
+            .project()
+            .unwrap()
+            .config
+            .device
+            .ios
+            .clone()
+            .unwrap()
+            .services;
+        let keep = [SystemService::Push, SystemService::Photos].into();
+        assert_eq!(services, Services::Fast { keep });
+        assert!(model.config_failure.is_none());
     }
 
     #[tokio::test]

@@ -158,6 +158,7 @@ impl RunPipeline {
         };
         let PreparedDevice {
             info,
+            services_off,
             build,
             driver: ReusableDriver {
                 running: driver, ..
@@ -177,6 +178,7 @@ impl RunPipeline {
             os_name: info.os_name.clone(),
             os_version: info.os_version.clone(),
             locale: self.device.locale.clone(),
+            services_off,
             build: Some(build.fingerprint.clone()),
             revision: None,
             trigger: self.request.trigger,

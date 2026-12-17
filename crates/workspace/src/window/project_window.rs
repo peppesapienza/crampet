@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crampet_primitives::{CrampetError, FlowId, SessionId};
 use crampet_projects::Project;
-use crampet_projects::config::{AgentProgram, AgentRole};
+use crampet_projects::config::{AgentProgram, AgentRole, ServicesChange};
 
 use super::{CheckoutReference, ProjectOpening, Route};
 use crate::authoring::{AuthoringModel, AuthoringSessions};
@@ -13,7 +13,7 @@ use crate::flows::{FlowCatalog, FlowsModel};
 use crate::replay::{FrameTrackReading, ReplayModel};
 use crate::runs::{RunLauncher, RunSetupModel};
 use crate::sessions::{SessionEvents, SessionListModel, SessionListing};
-use crate::settings::{AgentAccess, AgentConfiguring, AgentSignInModel};
+use crate::settings::{AgentAccess, AgentSignInModel, ProjectConfiguring};
 use crate::step::Step;
 
 /// What a project window needs from Engine: opening the checkout, its flows and its sessions.
@@ -29,7 +29,7 @@ pub trait ProjectServices:
     + EvidenceReading
     + FrameTrackReading
     + AgentAccess
-    + AgentConfiguring
+    + ProjectConfiguring
 {
 }
 
@@ -44,8 +44,17 @@ impl<T> ProjectServices for T where
         + EvidenceReading
         + FrameTrackReading
         + AgentAccess
-        + AgentConfiguring
+        + ProjectConfiguring
 {
+}
+
+/// A change to the project's `crampet.yaml`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigChange {
+    /// The agent and model a role uses; `None` is the default.
+    Agent(AgentRole, Option<AgentProgram>, Option<String>),
+    /// The services the project's simulator goes without (D84).
+    Services(ServicesChange),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -110,16 +119,16 @@ pub struct ProjectWindowModel {
     pub agents: AgentSignInModel,
     /// The program the Agents screen shows, kept like an opened flow while the window lives.
     pub agent_page: Option<AgentPage>,
-    /// Why the last change to a role's agent or model wasn't saved; the user dismisses it.
-    pub agent_role_failure: Option<CrampetError>,
-    /// Role changes waiting for the save under way.
-    agent_saves: VecDeque<(AgentRole, Option<AgentProgram>, Option<String>)>,
-    is_saving_agent: bool,
+    /// Why the last change to `crampet.yaml` wasn't saved; the user dismisses it.
+    pub config_failure: Option<CrampetError>,
+    /// Changes waiting for the save under way.
+    config_saves: VecDeque<ConfigChange>,
+    is_saving_config: bool,
     /// The sessions this window started: the only ones this process can stop.
     started_here: HashSet<SessionId>,
     projects: Arc<dyn ProjectOpening>,
     catalog: Arc<dyn FlowCatalog>,
-    agent_configuration: Arc<dyn AgentConfiguring>,
+    configuration: Arc<dyn ProjectConfiguring>,
 }
 
 impl ProjectWindowModel {
@@ -150,13 +159,13 @@ impl ProjectWindowModel {
             frame_reader: services.clone(),
             agents: AgentSignInModel::new(services.clone()),
             agent_page: None,
-            agent_role_failure: None,
-            agent_saves: VecDeque::new(),
-            is_saving_agent: false,
+            config_failure: None,
+            config_saves: VecDeque::new(),
+            is_saving_config: false,
             started_here: HashSet::new(),
             projects: services.clone(),
             catalog: services.clone(),
-            agent_configuration: services,
+            configuration: services,
         }
     }
 
@@ -309,39 +318,50 @@ impl ProjectWindowModel {
         program: Option<AgentProgram>,
         model: Option<&str>,
     ) -> Step<Self> {
-        self.agent_saves
-            .push_back((role, program, model.map(str::to_owned)));
-        if self.is_saving_agent {
+        self.begin_change(ConfigChange::Agent(role, program, model.map(str::to_owned)))
+    }
+
+    /// Saves `change` in `crampet.yaml` after those under way, and keeps the config written.
+    pub fn begin_change(&mut self, change: ConfigChange) -> Step<Self> {
+        self.config_saves.push_back(change);
+        if self.is_saving_config {
             // The save under way starts this one when it's done.
             return Step::Done;
         }
-        self.next_agent_save()
+        self.next_config_save()
     }
 
-    fn next_agent_save(&mut self) -> Step<Self> {
-        let Some((role, program, model)) = self.agent_saves.pop_front() else {
-            self.is_saving_agent = false;
+    fn next_config_save(&mut self) -> Step<Self> {
+        let Some(change) = self.config_saves.pop_front() else {
+            self.is_saving_config = false;
             return Step::Done;
         };
         let Some(project) = self.project().cloned() else {
-            self.agent_saves.clear();
-            self.is_saving_agent = false;
+            self.config_saves.clear();
+            self.is_saving_config = false;
             return Step::Done;
         };
-        self.is_saving_agent = true;
-        let configuration = Arc::clone(&self.agent_configuration);
+        self.is_saving_config = true;
+        let configuration = Arc::clone(&self.configuration);
         Step::wait(
             async move {
-                configuration
-                    .set_agent(role, program, model.as_deref(), &project)
-                    .await
+                match change {
+                    ConfigChange::Agent(role, program, model) => {
+                        configuration
+                            .set_agent(role, program, model.as_deref(), &project)
+                            .await
+                    }
+                    ConfigChange::Services(change) => {
+                        configuration.set_services(&change, &project).await
+                    }
+                }
             },
             |window: &mut Self, saved| {
                 match saved {
                     Ok(project) => window.phase = WindowPhase::Opened(Box::new(project)),
-                    Err(error) => window.agent_role_failure = Some(error),
+                    Err(error) => window.config_failure = Some(error),
                 }
-                window.next_agent_save()
+                window.next_config_save()
             },
         )
     }

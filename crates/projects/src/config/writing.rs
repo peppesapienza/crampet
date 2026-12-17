@@ -2,13 +2,15 @@
 //! defaults left out. Text from the app (prompt titles, buttons, labels) is always double-quoted;
 //! names only when plain YAML would misread them. Comments aren't kept (O4).
 
-use crampet_primitives::Keyword;
+use std::collections::BTreeSet;
+
+use crampet_primitives::{Keyword, SystemService};
 use crampet_yaml::Writer;
 
 use super::reading::DEFAULT_KEY;
 use super::{
     AgentProgram, AgentRole, Agents, AutoApply, Container, Defaults, Device, Evidence, Healing,
-    Interruption, IosTarget, ProjectConfig, Targets,
+    Interruption, IosTarget, ProjectConfig, Services, Targets,
 };
 
 /// A key and its value as written.
@@ -214,6 +216,7 @@ fn device_pairs(device: &Device) -> Vec<Pair> {
         let pairs: Vec<Pair> = [
             Some(("model", Writer::flow_plain(&ios.model))),
             ios.os.as_ref().map(|os| ("os", Writer::flow_plain(os))),
+            services_value(&ios.services).map(|services| ("services", services)),
         ]
         .into_iter()
         .flatten()
@@ -232,6 +235,20 @@ fn device_pairs(device: &Device) -> Vec<Pair> {
     .into_iter()
     .flatten()
     .collect()
+}
+
+fn services_value(services: &Services) -> Option<String> {
+    let list = |services: &BTreeSet<SystemService>| {
+        let names: Vec<String> = services.iter().map(|s| s.as_str().to_owned()).collect();
+        Writer::list(&names)
+    };
+    let pairs = match services {
+        Services::Without(off) if off.is_empty() => return None,
+        Services::Without(off) => vec![("off", list(off))],
+        Services::Fast { keep } if keep.is_empty() => vec![("fast", "true".to_owned())],
+        Services::Fast { keep } => vec![("fast", "true".to_owned()), ("keep", list(keep))],
+    };
+    Some(Writer::map(&pairs))
 }
 
 fn defaults_pairs(defaults: &Defaults) -> Vec<Pair> {

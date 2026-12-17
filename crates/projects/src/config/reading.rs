@@ -5,13 +5,13 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, ProjectId};
+use crampet_primitives::{CrampetError, ProjectId, SystemService};
 use crampet_yaml::{Cursor, Format, FromYaml, KeywordReading, LaterKeys, ReadError};
 
 use super::{
     Agent, AgentProgram, AgentRole, Agents, AutoApply, Budget, Change, Container, Defaults, Device,
-    Environment, Evidence, Healing, Interruption, IosDevice, IosTarget, ProjectConfig, Targets,
-    is_environment_name,
+    Environment, Evidence, Healing, Interruption, IosDevice, IosTarget, ProjectConfig, Services,
+    Targets, is_environment_name,
 };
 
 pub(super) const FILE: Format = Format::new("crampet.yaml", Code::ConfigInvalid, None);
@@ -177,11 +177,48 @@ impl FromYaml for Device {
 
 impl FromYaml for IosDevice {
     fn from_yaml(cursor: &Cursor<'_>) -> Result<Self, ReadError> {
-        let fields = cursor.strict_mapping(&["model", "os"], "an iOS device", &NONE)?;
+        let fields = cursor.strict_mapping(&["model", "os", "services"], "an iOS device", &NONE)?;
         Ok(IosDevice {
             model: fields.decode("model")?,
             os: fields.decode_optional("os")?,
+            services: fields.decode_optional("services")?.unwrap_or_default(),
         })
+    }
+}
+
+impl FromYaml for Services {
+    fn from_yaml(cursor: &Cursor<'_>) -> Result<Self, ReadError> {
+        let fields = cursor.strict_mapping(&["fast", "keep", "off"], "services", &NONE)?;
+        let fast: Option<bool> = fields.decode_optional("fast")?;
+        let keep: Option<Vec<Service>> = fields.decode_optional("keep")?;
+        let off: Option<Vec<Service>> = fields.decode_optional("off")?;
+        let set = |listed: Option<Vec<Service>>| {
+            let listed = listed.unwrap_or_default().into_iter();
+            listed.map(|Service(service)| service).collect()
+        };
+        match (fast.unwrap_or_default(), keep, off) {
+            (true, keep, None) => Ok(Services::Fast { keep: set(keep) }),
+            (false, None, off) => Ok(Services::Without(set(off))),
+            (true, _, Some(_)) => Err(ReadError::new(
+                &fields.path_to("off"),
+                "`fast: true` turns every service off already",
+            )
+            .with_hint("List the ones the app needs in `keep`, or leave `fast` out")),
+            (false, Some(_), _) => Err(ReadError::new(
+                &fields.path_to("keep"),
+                "`keep` is for `fast: true`: every service is on without it",
+            )
+            .with_hint("Add `fast: true`, or list what to turn off in `off`")),
+        }
+    }
+}
+
+/// `SystemService` is Primitives', and so is none of this crate's traits to implement on it.
+struct Service(SystemService);
+
+impl FromYaml for Service {
+    fn from_yaml(cursor: &Cursor<'_>) -> Result<Self, ReadError> {
+        cursor.keyword("a system service").map(Self)
     }
 }
 

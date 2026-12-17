@@ -61,10 +61,7 @@ impl ProjectWindow {
             Route::Flows => self.flows_screen(window, cx),
             Route::Runs => self.runs_screen(now, cx),
             Route::HealInbox => placeholder(Route::HealInbox, "Heal proposals waiting for review."),
-            Route::Environments => placeholder(
-                Route::Environments,
-                "Each environment's variables and secrets, by name only.",
-            ),
+            Route::Environments => self.environments_screen(cx),
             Route::Agents => self.agents_screen(window, cx),
             Route::Session(_) => {
                 let content = self

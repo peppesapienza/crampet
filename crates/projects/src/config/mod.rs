@@ -4,11 +4,11 @@
 mod reading;
 mod writing;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::Duration;
 
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, Keyword, Platform, ProjectId};
+use crampet_primitives::{CrampetError, Keyword, Platform, ProjectId, SystemService};
 
 use crate::AppTarget;
 use crate::keywords;
@@ -70,6 +70,18 @@ impl ProjectConfig {
 
     pub fn agents(&self) -> &Agents {
         &self.agents
+    }
+
+    /// This config with its iOS device's services changed. `CONFIG_INVALID` when it pins no
+    /// device: an unpinned simulator isn't Crampet's to change.
+    pub fn with_services(&self, change: &ServicesChange) -> Result<ProjectConfig, CrampetError> {
+        let mut config = self.clone();
+        let Some(ios) = &mut config.device.ios else {
+            return Err(invalid("crampet.yaml names no iOS simulator to run on")
+                .with_hint("Set device.ios.model, such as iPhone 17"));
+        };
+        ios.services = change.applied(std::mem::take(&mut ios.services));
+        Ok(config)
     }
 
     /// This config with `agents` in place of its own.
@@ -214,6 +226,87 @@ pub struct IosDevice {
     pub model: String,
     /// The OS version, `27` (any 27.x) or `27.0`; the newest installed one when `None`.
     pub os: Option<String>,
+    pub services: Services,
+}
+
+/// The system services the project's simulator goes without (D84).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Services {
+    /// Every one but these, those a later Crampet adds included: the fast mode.
+    Fast { keep: BTreeSet<SystemService> },
+    /// Only these are off.
+    Without(BTreeSet<SystemService>),
+}
+
+impl Default for Services {
+    /// Every one is on, as Xcode makes a simulator.
+    fn default() -> Self {
+        Self::Without(BTreeSet::new())
+    }
+}
+
+impl Services {
+    pub fn fast() -> Self {
+        Self::Fast {
+            keep: BTreeSet::new(),
+        }
+    }
+
+    pub fn is_fast(&self) -> bool {
+        matches!(self, Self::Fast { .. })
+    }
+
+    pub fn is_on(&self, service: SystemService) -> bool {
+        match self {
+            Self::Fast { keep } => keep.contains(&service),
+            Self::Without(off) => !off.contains(&service),
+        }
+    }
+
+    pub fn off(&self) -> BTreeSet<SystemService> {
+        let services = SystemService::ALL.iter().copied();
+        services.filter(|service| !self.is_on(*service)).collect()
+    }
+
+    /// These with `service` on or off, the fast mode staying what it is.
+    #[must_use]
+    pub fn setting(mut self, service: SystemService, on: bool) -> Self {
+        let (listed, is_listed) = match &mut self {
+            Self::Fast { keep } => (keep, on),
+            Self::Without(off) => (off, !on),
+        };
+        if is_listed {
+            listed.insert(service);
+        } else {
+            listed.remove(&service);
+        }
+        self
+    }
+}
+
+/// A change to a project's services, made to those in its file rather than to a copy read before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ServicesChange {
+    /// These on, or off.
+    Set(Vec<SystemService>, bool),
+    /// In or out of the fast mode, from which nothing changes when it's so already.
+    FastMode(bool),
+    Replace(Services),
+}
+
+impl ServicesChange {
+    #[must_use]
+    pub fn applied(&self, services: Services) -> Services {
+        match self {
+            Self::Set(named, on) => named.iter().fold(services, |services, service| {
+                services.setting(*service, *on)
+            }),
+            Self::FastMode(is_fast) if *is_fast == services.is_fast() => services,
+            Self::FastMode(true) => Services::fast(),
+            Self::FastMode(false) => Services::default(),
+            Self::Replace(new) => new.clone(),
+        }
+    }
 }
 
 // Environments, defaults, interruptions, evidence

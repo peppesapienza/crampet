@@ -11,7 +11,9 @@ use crampet_primitives::{CrampetError, SessionId};
 use crampet_projects::Project;
 use serde::{Deserialize, Serialize};
 
-pub use project_window::{AgentPage, ProjectServices, ProjectWindowModel, SessionTab, WindowPhase};
+pub use project_window::{
+    AgentPage, ConfigChange, ProjectServices, ProjectWindowModel, SessionTab, WindowPhase,
+};
 
 /// The app's color scheme setting (D57): the view layer stores it under `STORAGE_KEY` and
 /// applies it to every window, where `System` follows the OS.

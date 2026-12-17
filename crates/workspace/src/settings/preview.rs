@@ -5,9 +5,9 @@ use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::{Account, AgentVariable, ClaudeExecutable, Login, VariableSource};
 use crampet_primitives::CrampetError;
 use crampet_projects::Project;
-use crampet_projects::config::{AgentProgram, AgentRole};
+use crampet_projects::config::{AgentProgram, AgentRole, ServicesChange};
 
-use super::{AgentAccess, AgentConfiguring};
+use super::{AgentAccess, ProjectConfiguring};
 
 /// An `AgentAccess` for previews: signed in with a Claude account in `~/.claude`, one variable
 /// set, every action a no-op.
@@ -102,7 +102,7 @@ impl AgentAccess for PreviewAgentAccess {
 }
 
 #[async_trait]
-impl AgentConfiguring for PreviewAgentAccess {
+impl ProjectConfiguring for PreviewAgentAccess {
     async fn set_agent(
         &self,
         _role: AgentRole,
@@ -111,5 +111,14 @@ impl AgentConfiguring for PreviewAgentAccess {
         project: &Project,
     ) -> Result<Project, CrampetError> {
         Ok(project.clone())
+    }
+
+    async fn set_services(
+        &self,
+        change: &ServicesChange,
+        project: &Project,
+    ) -> Result<Project, CrampetError> {
+        let config = project.config.with_services(change)?;
+        Ok(Project::new(project.root.clone(), config))
     }
 }

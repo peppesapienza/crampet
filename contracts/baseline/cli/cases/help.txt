@@ -19,6 +19,8 @@ SUBCOMMANDS:
                           schemes build.
   build                   Build the app under test for the simulator.
   run                     Run the project's flows on a simulator, without AI.
+  services                Show and change which iOS services the project's
+                          simulator goes without.
   env                     Import and list an environment's variables and
                           secrets (names only, never values).
   auth                    Show and change how agents sign in: variables, an API
