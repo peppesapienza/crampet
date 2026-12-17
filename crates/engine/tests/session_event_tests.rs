@@ -57,6 +57,7 @@ fn setup() -> RunSetup {
         os_name: "iOS".to_owned(),
         os_version: OsVersion::new(vec![27, 0]),
         locale: DeviceLocale::standard(),
+        services_off: std::collections::BTreeSet::new(),
         build: Some("b7e1".to_owned()),
         revision: Some(Revision {
             commit: "8c0b474".to_owned(),

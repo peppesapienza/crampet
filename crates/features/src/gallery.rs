@@ -23,8 +23,10 @@ use crampet_engine::{
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, FlowId, FlowSnapshotId, ProjectId, SessionId};
-use crampet_projects::config::{AgentProgram, AgentRole, Container, IosTarget};
+use crampet_primitives::{
+    CrampetError, FlowId, FlowSnapshotId, ProjectId, SessionId, SystemService,
+};
+use crampet_projects::config::{AgentProgram, AgentRole, Container, IosTarget, ServicesChange};
 use crampet_projects::{
     AppTarget, KnownProject, Project, ProjectConfig, ProjectDescriptor, ProjectKind,
 };
@@ -38,13 +40,14 @@ use crampet_workspace::sessions::{
     Pacing, SessionEntries, SessionEvents, SessionListing, SessionReplay,
 };
 use crampet_workspace::settings::{
-    AgentAccess, AgentConfiguring, PreviewAgentAccess, SimulatorSetting,
+    AgentAccess, PreviewAgentAccess, ProjectConfiguring, SimulatorSetting,
 };
 use crampet_workspace::welcome::{
     DoctorChecks, Doctoring, ProjectInitializing, RecentProjectListing,
 };
 use crampet_workspace::window::{
-    AgentPage, Appearance, CheckoutReference, ProjectOpening, ProjectWindowModel, Route, SessionTab,
+    AgentPage, Appearance, CheckoutReference, ConfigChange, ProjectOpening, ProjectWindowModel,
+    Route, SessionTab,
 };
 
 use crate::runtime;
@@ -101,6 +104,9 @@ pub fn pages() -> Vec<Page> {
         ("Device focus", |_, cx| window_page("device-focus", cx)),
         ("Heal inbox", |_, cx| window_page("heal", cx)),
         ("Environments", |_, cx| window_page("environments", cx)),
+        ("Environments, fast mode", |_, cx| {
+            window_page("environments-fast", cx)
+        }),
         ("Agents", |_, cx| window_page("agents", cx)),
         ("Claude Code", |_, cx| window_page("claude-code", cx)),
         ("Claude Code variables", |_, cx| {
@@ -195,7 +201,7 @@ fn show(
         "runs" | "new-run" | "sidebar" => Route::Runs,
         "heal" => Route::HealInbox,
         "author-start" => Route::Author,
-        "environments" => Route::Environments,
+        "environments" | "environments-fast" => Route::Environments,
         "agents" | "claude-code" | "claude-code-variables" => Route::Agents,
         "session-failed" => Route::Session(session("boot-timeout")),
         "session-replay" | "session-replay-failure" => Route::Session(session("failed-step")),
@@ -218,6 +224,15 @@ fn show(
         }
         "session-evidence" => window.model.session_tab = SessionTab::Evidence,
         key if key.starts_with("session-replay") => window.model.session_tab = SessionTab::Replay,
+        "environments-fast" => {
+            window.change_config(ConfigChange::Services(ServicesChange::FastMode(true)), cx);
+            for service in [SystemService::Push, SystemService::Photos] {
+                window.change_config(
+                    ConfigChange::Services(ServicesChange::Set(vec![service], true)),
+                    cx,
+                );
+            }
+        }
         "new-run" => window.present_new_run(),
         "device-focus" => window.present_focus(),
         _ => {}
@@ -784,7 +799,7 @@ impl AgentAccess for Previews {
 }
 
 #[async_trait]
-impl AgentConfiguring for Previews {
+impl ProjectConfiguring for Previews {
     async fn set_agent(
         &self,
         role: AgentRole,
@@ -795,6 +810,14 @@ impl AgentConfiguring for Previews {
         PreviewAgentAccess
             .set_agent(role, program, model, project)
             .await
+    }
+
+    async fn set_services(
+        &self,
+        change: &ServicesChange,
+        project: &Project,
+    ) -> Result<Project, CrampetError> {
+        PreviewAgentAccess.set_services(change, project).await
     }
 }
 

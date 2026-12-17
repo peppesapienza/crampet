@@ -12,8 +12,10 @@ use crampet_engine::{Engine, EngineConfiguration};
 use crampet_flows::FlowSummary;
 use crampet_persistence::{IndexStore, ProjectFolder, SqliteProjectRepository};
 use crampet_primitives::error::Code;
-use crampet_primitives::{FlowId, ProjectId};
-use crampet_projects::config::{AgentRole, Container, IosTarget, Targets};
+use crampet_primitives::{FlowId, ProjectId, SystemService};
+use crampet_projects::config::{
+    AgentRole, Container, IosDevice, IosTarget, Services, ServicesChange, Targets,
+};
 use crampet_projects::{ProjectConfig, ProjectKind, ProjectRepository};
 use support::PROJECT_ID;
 use support::flows::{SETTINGS, SIGN_IN, files as flows};
@@ -386,4 +388,34 @@ async fn setting_a_roles_agent_writes_it_to_the_projects_config() {
     assert_eq!(written.config, set.config);
     assert_eq!(reset.config.agents().get(AgentRole::Planner).model, None);
     assert_eq!(reset.config.agents(), project.config.agents());
+}
+
+#[tokio::test]
+async fn changing_a_service_keeps_what_the_file_says_since() {
+    let engine = support::engine(&[]);
+    let root = support::project(None, &flows(&[]));
+    let mut config = engine.open_project(&root).await.unwrap().config;
+    config.device.ios = Some(IosDevice {
+        model: "iPhone 17".to_owned(),
+        os: None,
+        services: Services::default(),
+    });
+    ProjectFolder::new(&root).save(&config).unwrap();
+    let opened = engine.open_project(&root).await.unwrap();
+
+    let fast = Services::fast().setting(SystemService::Push, true);
+    Engine::set_services(&ServicesChange::Replace(fast.clone()), &opened).unwrap();
+    // `opened` still has every service on.
+    let keep_siri = ServicesChange::Set(vec![SystemService::Siri], true);
+    let project = Engine::set_services(&keep_siri, &opened).unwrap();
+
+    let services = project.config.device.ios.clone().unwrap().services;
+    assert_eq!(services, fast.setting(SystemService::Siri, true));
+
+    // No difference: the file keeps its comments.
+    let file = root.join(".crampet/crampet.yaml");
+    let commented = format!("# ours\n{}", fs::read_to_string(&file).unwrap());
+    fs::write(&file, &commented).unwrap();
+    Engine::set_services(&keep_siri, &project).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), commented);
 }

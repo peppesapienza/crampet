@@ -1,15 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use crampet_device::{
-    Appearance, DeviceId, DeviceLifecycle, DeviceLocale, DeviceSettings, DeviceSpec, DeviceState,
-    LogLevel, OsVersion, StatusBar,
+    Appearance, DeviceClaim, DeviceId, DeviceLifecycle, DeviceLocale, DeviceSettings, DeviceSpec,
+    DeviceState, HeldDevices, LogLevel, OsVersion, StatusBar,
 };
 use crampet_primitives::error::Code;
-use crampet_primitives::{Permission, permission};
+use crampet_primitives::{Permission, SystemService, permission};
 use crampet_processes::{ProcessCommand, RunningProcess};
 
 use super::crashes::IpsReport;
@@ -588,6 +588,258 @@ async fn a_model_no_runtime_runs_lists_the_models() {
         r#"Xcode has no "iPhone 18" simulator for iOS 26"#
     );
     assert_eq!(error.hint.as_deref(), Some("Models: iPhone Air, iPhone 17"));
+}
+
+fn overrides(file: &Path) -> BTreeMap<String, bool> {
+    let jobs = plist::Value::from_file(file).unwrap().into_dictionary();
+    let jobs = jobs.unwrap().into_iter();
+    jobs.map(|(job, off)| (job, off.as_boolean().unwrap()))
+        .collect()
+}
+
+/// A Mac with the fixture's simulators and the one Crampet makes to go without services, once
+/// it's created. launchd says the overrides file's jobs are off.
+fn reduced_runner(folder: &Path) -> FakeProcessRunner {
+    reduced_runner_whose_launchd(folder, Reply::stdout)
+}
+
+/// `answers` is given what launchd would say.
+fn reduced_runner_whose_launchd(
+    folder: &Path,
+    answers: impl Fn(String) -> Reply + Send + Sync + 'static,
+) -> FakeProcessRunner {
+    let file = folder.join("com.apple.CoreSimulator.SimDevice.NEW/disabled.plist");
+    let state = std::sync::Mutex::new(None::<&str>);
+    FakeProcessRunner::replying(move |command| {
+        let mut state = state.lock().unwrap();
+        let arguments: Vec<&str> = command.arguments.iter().map(String::as_str).collect();
+        match arguments[1..] {
+            ["list", "-j", "runtimes"] => Reply::stdout(simctl_fixtures::runtimes()),
+            ["list", ..] => {
+                let mut list: serde_json::Value =
+                    serde_json::from_str(simctl_fixtures::devices()).unwrap();
+                if let Some(state) = *state {
+                    let runtime = "com.apple.CoreSimulator.SimRuntime.iOS-27-0";
+                    let device = serde_json::json!({
+                        "udid": "NEW", "name": "Crampet iPhone 17 (iOS 27.0, fewer services)",
+                        "state": state, "isAvailable": true,
+                        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+                    });
+                    let devices = list["devices"][runtime].as_array_mut().unwrap();
+                    devices.push(device);
+                }
+                Reply::stdout(list.to_string())
+            }
+            ["create", ..] => {
+                *state = Some("Shutdown");
+                Reply::stdout("NEW\n")
+            }
+            ["boot", "NEW"] => {
+                *state = Some("Booted");
+                Reply::default()
+            }
+            ["shutdown", "NEW"] => {
+                *state = Some("Shutdown");
+                Reply::default()
+            }
+            ["spawn", "NEW", "launchctl", ..] => {
+                let off = if file.exists() {
+                    overrides(&file)
+                } else {
+                    BTreeMap::new()
+                };
+                let line = |(job, off): (&String, &bool)| {
+                    format!(
+                        "\"{job}\" => {}\n",
+                        if *off { "disabled" } else { "enabled" }
+                    )
+                };
+                answers(off.iter().map(line).collect())
+            }
+            _ => locale(command, "en_US").unwrap_or_default(),
+        }
+    })
+}
+
+#[tokio::test]
+async fn a_simulator_without_services_is_one_crampet_makes() {
+    let (claims, folder) = (
+        Temporary::folder("crampet-claims"),
+        Temporary::folder("crampet-overrides"),
+    );
+    let runner = reduced_runner(&folder.0);
+    let lifecycle = SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
+        .with_overrides_directory(&folder.0);
+    let count = |verb: &str| {
+        let commands = runner.xcrun_arguments();
+        commands.iter().filter(|a| a[1] == verb).count()
+    };
+
+    // The booted iPhone 17 is the user's.
+    let siri = without(SystemService::Siri);
+    let booted = lifecycle.boot(&siri, &()).await.unwrap();
+    assert_eq!(booted.info.id, DeviceId::new("NEW"));
+    assert_eq!(booted.info.model, "iPhone 17");
+    assert_eq!(booted.services_off, siri.services_off);
+    assert_eq!(
+        (count("create"), count("boot"), count("shutdown")),
+        (1, 1, 0)
+    );
+    drop(booted);
+
+    // As it was: used as it is.
+    let booted = lifecycle.boot(&siri, &()).await.unwrap();
+    assert_eq!(booted.services_off, siri.services_off);
+    assert_eq!(
+        (count("create"), count("boot"), count("shutdown")),
+        (1, 1, 0)
+    );
+    drop(booted);
+
+    // Another project's services: set again, which takes a boot.
+    let push = without(SystemService::Push);
+    let booted = lifecycle.boot(&push, &()).await.unwrap();
+    assert_eq!(booted.info.id, DeviceId::new("NEW"));
+    assert_eq!(booted.services_off, push.services_off);
+    assert_eq!(
+        (count("create"), count("boot"), count("shutdown")),
+        (1, 2, 1)
+    );
+    let file = folder
+        .0
+        .join("com.apple.CoreSimulator.SimDevice.NEW/disabled.plist");
+    let jobs = overrides(&file);
+    assert!(jobs["com.apple.apsd"]);
+    assert!(!jobs["com.apple.siriactionsd"], "on again");
+    drop(booted);
+
+    // A project that says nothing about services keeps to the user's.
+    let device = lifecycle
+        .boot(&DeviceSpec::model("iPhone 17", None), &())
+        .await
+        .unwrap();
+    assert_eq!(device.info.id, DeviceId::new(BOOTED_IPHONE_17));
+    assert!(device.services_off.is_empty());
+}
+
+#[tokio::test]
+async fn a_run_goes_on_with_services_that_cant_be_turned_off() {
+    let claims = Temporary::folder("crampet-claims");
+    let blocked = Temporary::folder("crampet-overrides");
+    std::fs::write(blocked.0.join("file"), "").unwrap();
+    let booted = SimctlLifecycle::new(reduced_runner(&blocked.0))
+        .with_claims_directory(&claims.0)
+        .with_overrides_directory(blocked.0.join("file"))
+        .boot(&without(SystemService::Siri), &())
+        .await
+        .unwrap();
+    assert!(booted.services_off.is_empty());
+}
+
+fn without(service: SystemService) -> DeviceSpec {
+    DeviceSpec::model("iPhone 17", None).without_services(BTreeSet::from([service]))
+}
+
+/// Another session boots the simulator while this one waits for its claim.
+#[derive(Debug)]
+struct BootedMeanwhile(SimctlLifecycle);
+
+#[async_trait::async_trait]
+impl HeldDevices for BootedMeanwhile {
+    async fn take(&self, id: &DeviceId) -> Option<Arc<dyn DeviceClaim>> {
+        self.0.simctl(&["boot", id.as_str()]).await.unwrap();
+        None
+    }
+}
+
+#[tokio::test]
+async fn services_change_only_once_a_simulator_booted_meanwhile_is_shut_down() {
+    let claims = Temporary::folder("crampet-claims");
+    let folder = Temporary::folder("crampet-overrides");
+    let runner = reduced_runner(&folder.0);
+    let lifecycle = SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
+        .with_overrides_directory(&folder.0);
+
+    let held = BootedMeanwhile(SimctlLifecycle::new(runner.clone()));
+    let push = without(SystemService::Push);
+    let booted = lifecycle.boot(&push, &held).await.unwrap();
+
+    assert_eq!(booted.services_off, push.services_off);
+    let commands = runner.xcrun_arguments();
+    let power: Vec<&str> = commands
+        .iter()
+        .map(|arguments| arguments[1].as_str())
+        .filter(|verb| ["boot", "shutdown"].contains(verb))
+        .collect();
+    assert_eq!(power, ["boot", "shutdown", "boot"]);
+}
+
+#[tokio::test]
+async fn every_run_says_which_services_stayed_on() {
+    let claims = Temporary::folder("crampet-claims");
+    let folder = Temporary::folder("crampet-overrides");
+    let runner = reduced_runner_whose_launchd(&folder.0, |_| Reply::default());
+    let lifecycle = SimctlLifecycle::new(runner)
+        .with_claims_directory(&claims.0)
+        .with_overrides_directory(&folder.0);
+    for _ in ["booting it", "already booted"] {
+        let spec = without(SystemService::Siri);
+        let booted = lifecycle.boot(&spec, &()).await.unwrap();
+        assert!(booted.services_off.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_launchd_that_doesnt_answer_fails_no_run() {
+    let claims = Temporary::folder("crampet-claims");
+    let folder = Temporary::folder("crampet-overrides");
+    let runner = reduced_runner_whose_launchd(&folder.0, |_| Reply::failure(1, "busy"));
+    let siri = without(SystemService::Siri);
+    let booted = SimctlLifecycle::new(runner)
+        .with_claims_directory(&claims.0)
+        .with_overrides_directory(&folder.0)
+        .boot(&siri, &())
+        .await
+        .unwrap();
+    assert_eq!(booted.services_off, siri.services_off);
+}
+
+#[tokio::test]
+async fn a_simulator_without_services_picked_by_its_id_says_whats_off_and_stays_so() {
+    let claims = Temporary::folder("crampet-claims");
+    let folder = Temporary::folder("crampet-overrides");
+    let runner = reduced_runner(&folder.0);
+    let lifecycle = SimctlLifecycle::new(runner.clone())
+        .with_claims_directory(&claims.0)
+        .with_overrides_directory(&folder.0);
+    let siri = without(SystemService::Siri);
+    drop(lifecycle.boot(&siri, &()).await.unwrap());
+
+    let by_id = DeviceSpec::id(DeviceId::new("NEW"));
+    let by_id = by_id.without_services(BTreeSet::from([SystemService::Push]));
+    let booted = lifecycle.boot(&by_id, &()).await.unwrap();
+
+    assert_eq!(booted.services_off, siri.services_off);
+    assert!(!runner.xcrun_arguments().iter().any(|a| a[1] == "shutdown"));
+}
+
+#[tokio::test]
+async fn a_damaged_overrides_file_is_replaced() {
+    let claims = Temporary::folder("crampet-claims");
+    let folder = Temporary::folder("crampet-overrides");
+    let simulator = folder.0.join("com.apple.CoreSimulator.SimDevice.NEW");
+    std::fs::create_dir(&simulator).unwrap();
+    std::fs::write(simulator.join("disabled.plist"), "<plist><dict><key>").unwrap();
+    let siri = without(SystemService::Siri);
+    let booted = SimctlLifecycle::new(reduced_runner(&folder.0))
+        .with_claims_directory(&claims.0)
+        .with_overrides_directory(&folder.0)
+        .boot(&siri, &())
+        .await
+        .unwrap();
+    assert_eq!(booted.services_off, siri.services_off);
 }
 
 #[tokio::test]

@@ -1,7 +1,9 @@
+use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use crampet_primitives::SystemService;
 
 use super::{DeviceId, DeviceInfo};
 
@@ -49,4 +51,6 @@ impl HeldDevices for () {
 pub struct BootedDevice {
     pub info: DeviceInfo,
     pub claim: Arc<dyn DeviceClaim>,
+    /// The services it's really without: the spec's, unless the platform left some on.
+    pub services_off: BTreeSet<SystemService>,
 }

@@ -21,11 +21,12 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Rust rebuild (D72–D76, [ADR-0018](docs/adr/0018-rust-rebuild-with-gpui.md)):** done up to the cutover; the Swift
   host is gone. The plan, crate map and what the port was checked against are in
   [docs/13-rust-rebuild.md](docs/13-rust-rebuild.md). New features start at M9 (D74).
-- **Built:** the run path and authoring. `crampet` has `init`, `inspect`, `build`, `run`, `device`, `env`, `auth`,
-  `doctor` and `author`, all through `Engine`. Of healing (M11), only the patch invariants (#49). Not yet: N
+- **Built:** the run path and authoring. `crampet` has `init`, `inspect`, `build`, `run`, `services`, `device`, `env`,
+  `auth`, `doctor` and `author`, all through `Engine`. Of healing (M11), only the patch invariants (#49). Not yet: N
   consecutive verification runs (#33).
 - **App (GPUI):** Welcome/Projects, Flows, Runs with the Evidence tab and the live device mirror, Agents (sign-in,
-  ADR-0017, and each role's model) and Author. Overview, Heal and Environments are placeholders.
+  ADR-0017, and each role's model) and Author, and Environments (the simulator's services,
+  D84). Overview and Heal are placeholders.
 - **Fixture:** `fixtures/sample-ios-app`, with hand-written flows in `.crampet/flows/`; the soak needs
   `.crampet/env/local.env` in it.
 - **CI:** `rust.yml` runs on every PR that touches the workspace, on the three OSes. `ci.yml` (the iOS driver and

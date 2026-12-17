@@ -1,0 +1,29 @@
+$ crampet services --help
+exit: 0
+--- stdout
+OVERVIEW: Show and change which iOS services the project's simulator goes
+without.
+
+Siri, widgets, News and the rest start with every simulator and slow its first
+minutes, the run in them included. Turned off, the project's flows run on a
+simulator Crampet makes for that; yours are never changed. A flow that needs a
+service that's off fails, so keep those your app uses. Saved in crampet.yaml,
+for your team and CI, which loses its comments.
+
+USAGE: crampet services <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+SUBCOMMANDS:
+  list (default)          List the services, whether each is on and what an app
+                          needs it for.
+  fast                    Turn every service off, except those you keep.
+  on                      Turn services on.
+  off                     Turn services off.
+  reset                   Turn every service on, and run on your own simulator
+                          again.
+
+  See 'crampet help services <subcommand>' for detailed help.
+--- stderr

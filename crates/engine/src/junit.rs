@@ -130,6 +130,10 @@ impl JunitReport {
                 format!("{} {}", setup.os_name, setup.os_version),
             ));
             properties.push(("locale".to_owned(), setup.locale.to_string()));
+            if !setup.services_off.is_empty() {
+                let off: Vec<&str> = setup.services_off.iter().map(|s| s.as_str()).collect();
+                properties.push(("servicesOff".to_owned(), off.join(" ")));
+            }
             if let Some(build) = &setup.build {
                 properties.push(("app".to_owned(), build.clone()));
             }

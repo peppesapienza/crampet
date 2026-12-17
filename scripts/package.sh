@@ -56,11 +56,12 @@ esac
 
 cargo build --release --locked --bin crampet-app --bin crampet
 
-# The icons' and the code font's licences, which have to come with them.
+# The licences of the icons, the code font and simslim's lists, which have to come with them.
 mkdir "$stage/licenses"
 for asset in lilex lucide; do
   cp "crates/design-system/assets/$asset/LICENSE" "$stage/licenses/$asset.txt"
 done
+cp crates/device-ios/simslim/LICENSE "$stage/licenses/simslim.txt"
 
 # cargo-packager reads its configuration beside the staged files.
 packager() {

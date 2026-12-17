@@ -80,5 +80,5 @@ fn help_pages_and_usage_errors_are_the_swift_builds() {
         assert_eq!(stderr, case.stderr, "{}", case.name);
         checked += 1;
     }
-    assert_eq!(checked, 38);
+    assert_eq!(checked, 44);
 }

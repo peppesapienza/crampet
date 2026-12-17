@@ -14,6 +14,7 @@ pub mod permission;
 mod platform;
 mod role;
 mod secret;
+mod system_service;
 pub mod text;
 pub mod wire;
 
@@ -26,6 +27,7 @@ pub use permission::Permission;
 pub use platform::Platform;
 pub use role::Role;
 pub use secret::{RedactingSecrets, Secret, SecretRedaction};
+pub use system_service::SystemService;
 
 /// The one version string: the CLI's `--version` and the driver build cache's key (D55). Bumped
 /// at release with the app's version (#59); not the crates' version.

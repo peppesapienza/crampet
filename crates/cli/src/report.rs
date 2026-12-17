@@ -12,7 +12,7 @@ use crampet_engine::{EventStream, JunitReport, RunHandle, RunOutcome, SessionFil
 
 use crampet_execution::{RunResultStatus, StepStatus, StepWarning};
 use crampet_flows::Restriction;
-use crampet_primitives::{CrampetError, FlowId, Listed};
+use crampet_primitives::{CrampetError, FlowId, Keyword, Listed};
 
 use crate::commands::shown_folder;
 use crate::output::Shown;
@@ -100,10 +100,15 @@ impl RunReport {
                 let app = setup.build.as_deref().map_or_default(|build| {
                     format!(", app {}", build.chars().take(12).collect::<String>())
                 });
-                vec![format!(
+                let mut lines = vec![format!(
                     "Running on {}, {} {}, {}{app}",
                     setup.device_name, setup.os_name, setup.os_version, setup.locale
-                )]
+                )];
+                if !setup.services_off.is_empty() {
+                    let off: Vec<&str> = setup.services_off.iter().map(|s| s.as_str()).collect();
+                    lines.push(format!("Without {}", off.join(", ")));
+                }
+                lines
             }
             SessionEvent::RunFlowStarted { flow_id } => {
                 vec![String::new(), flow_id.to_string()]

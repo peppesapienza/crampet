@@ -33,6 +33,23 @@ first whose supported device types include the model wins. The simulator is name
 - none of them runs the model: "Xcode has no "<model>" simulator for iOS 27", with the newest runtime's models
   (`Models: …`).
 
+### Services a simulator goes without
+A project can turn off groups of iOS's background services (D84; `SystemService`, `simulator/services.rs`). They start
+with every simulator and keep the Mac busy for minutes after a boot.
+
+- **Which simulator.** One `boot` creates as above, named `Crampet <model> (iOS <version>, fewer services)`. A spec with
+  services off picks only that one, and a spec without never does. `doctor --clean` deletes it too.
+- **How.** The simulator's launchd reads which jobs are off from
+  `/private/var/tmp/com.apple.CoreSimulator.SimDevice.<udid>/disabled.plist` as it boots. `boot` writes the project's
+  there, keeping launchd's own entries, before it boots the simulator, and shuts it down first when it's booted with
+  others. It looks at the simulator once its claim is held, as sessions and projects share it.
+- **Not a given.** The file is an undocumented detail of CoreSimulator. Each `boot` asks
+  `launchctl print-disabled` what's really off, and that is what the run records (`RunSetup::services_off`), also for this
+  simulator picked by its id. A service that stayed on is a warning in Crampet's log, and the run goes on; so it does when
+  launchd doesn't answer, recording what was asked for. Below iOS 18.5 simulators forget the file, so every service stays on.
+- **Never turned off:** `gamed`, without which each XCUITest launch takes 10 s longer, `assistantd` and `sharingd`
+  (simslim's findings).
+
 ## 3. CrampetDriver (iOS, our own XCUITest runner)
 
 ### What it is

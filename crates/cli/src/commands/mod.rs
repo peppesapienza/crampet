@@ -3,6 +3,7 @@
 
 pub mod agents;
 pub mod run;
+pub mod services;
 pub mod setup;
 
 use std::path::{Path, PathBuf};
@@ -21,6 +22,7 @@ use crate::spec::{self, Spec};
 
 pub use agents::{AuthCommand, AuthorCommand, DeviceCommand, ModelChoice};
 pub use run::RunCommand;
+pub use services::ServicesCommand;
 pub use setup::{BuildCommand, EnvImportCommand, EnvListCommand, InitCommand};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,6 +34,7 @@ pub enum Command {
     Run(RunCommand),
     EnvImport(EnvImportCommand),
     EnvList(EnvListCommand),
+    Services(ServicesCommand),
     Auth(AuthCommand),
     Device(DeviceCommand),
     Author(AuthorCommand),
@@ -58,6 +61,9 @@ impl Command {
             "crampet env list" => Command::EnvList(EnvListCommand::new(parsed)),
             "crampet device" => Command::Device(DeviceCommand::new(spec, parsed)?),
             "crampet author" => Command::Author(AuthorCommand::new(spec, parsed)?),
+            name if name.starts_with("crampet services") => {
+                Command::Services(ServicesCommand::new(spec, parsed)?)
+            }
             name if name.starts_with("crampet auth") => {
                 Command::Auth(AuthCommand::new(spec, parsed)?)
             }
@@ -75,6 +81,7 @@ impl Command {
             Command::Run(command) => command.execute(interrupt).await,
             Command::EnvImport(command) => command.execute().await,
             Command::EnvList(command) => command.execute().await,
+            Command::Services(command) => command.execute().await,
             Command::Auth(command) => command.execute().await,
             Command::Device(command) => command.execute(interrupt).await,
             Command::Author(command) => command.execute(interrupt).await,

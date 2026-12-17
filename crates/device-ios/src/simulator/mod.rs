@@ -4,11 +4,12 @@ mod claim;
 mod crashes;
 mod creating;
 mod logs;
+mod services;
 mod settings;
 mod timestamp;
 mod video;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -47,6 +48,8 @@ pub struct SimctlLifecycle {
     /// Where each simulator's claim is: one place for every Crampet this user runs, whatever its
     /// store, as they share the simulators.
     claims_directory: PathBuf,
+    /// Where `CoreSimulator` keeps each simulator's launchd overrides.
+    overrides_directory: PathBuf,
 }
 
 impl Default for SimctlLifecycle {
@@ -71,12 +74,19 @@ impl SimctlLifecycle {
             boot_timeout: Duration::from_secs(300),
             crash_reports_directory: host_crash_reports(),
             claims_directory: application_support().join("Crampet/simulators"),
+            overrides_directory: PathBuf::from("/private/var/tmp"),
         }
     }
 
     #[must_use]
     pub fn with_claims_directory(mut self, directory: impl Into<PathBuf>) -> Self {
         self.claims_directory = directory.into();
+        self
+    }
+
+    #[must_use]
+    pub fn with_overrides_directory(mut self, directory: impl Into<PathBuf>) -> Self {
+        self.overrides_directory = directory.into();
         self
     }
 
@@ -167,7 +177,15 @@ impl DeviceLifecycle for SimctlLifecycle {
     ) -> Result<BootedDevice, CrampetError> {
         let started = Instant::now();
         let devices = self.list().await?;
-        let device = match (spec.select(&devices), &spec.model) {
+        // A simulator without some services is never picked by a spec that doesn't say so, and
+        // one Crampet didn't create is never changed (D84).
+        let is_reduced = spec.id.is_none() && !spec.services_off.is_empty();
+        let usable: Vec<DeviceInfo> = devices
+            .iter()
+            .filter(|device| spec.id.is_some() || creating::is_reduced(device) == is_reduced)
+            .cloned()
+            .collect();
+        let device = match (spec.select(&usable), &spec.model) {
             (Some(found), _) => {
                 tracing::debug!(
                     udid = %found.id,
@@ -179,7 +197,8 @@ impl DeviceLifecycle for SimctlLifecycle {
             }
             (None, Some(model)) => {
                 tracing::debug!(model, "simulator picked: none matches, creating one");
-                self.create(model, spec.os_version.as_ref()).await?
+                self.create(model, spec.os_version.as_ref(), is_reduced)
+                    .await?
             }
             (None, None) => {
                 return Err(CrampetError::new(
@@ -193,7 +212,11 @@ impl DeviceLifecycle for SimctlLifecycle {
             Some(claim) => claim,
             None => Arc::new(self.claim(&device).await?),
         };
-        let was_booted = device.state == DeviceState::Booted;
+        let was_booted = if is_reduced {
+            self.turn_off(&spec.services_off, &device.id).await?
+        } else {
+            device.state == DeviceState::Booted
+        };
         if !was_booted {
             let output = self.simctl_unchecked(&["boot", device.id.as_str()]).await?;
             tolerating(&output, "current state: Booted")?;
@@ -201,9 +224,16 @@ impl DeviceLifecycle for SimctlLifecycle {
         // Cheap when already booted; otherwise waits for SpringBoard and the data migrator.
         self.bootstatus(&device.id).await?;
         self.pin(&spec.locale, &device.id).await?;
+        // One picked by its id too: what's off there explains a failure as well.
+        let services_off = if creating::is_reduced(&device) {
+            self.really_off(&spec.services_off, &device.id).await
+        } else {
+            BTreeSet::new()
+        };
         tracing::info!(
             udid = %device.id,
             name = %device.name,
+            services_off = services_off.len(),
             elapsed_ms = elapsed_ms(started),
             "simulator {}",
             if was_booted { "already booted" } else { "booted" }
@@ -214,6 +244,7 @@ impl DeviceLifecycle for SimctlLifecycle {
                 ..device
             },
             claim,
+            services_off,
         })
     }
 
@@ -221,10 +252,10 @@ impl DeviceLifecycle for SimctlLifecycle {
         self.delete_created_simulators().await
     }
 
-    /// Succeeds if the device is already shut down.
+    /// Succeeds if the device is already shut down, or on its way ("Shutting Down").
     async fn shutdown(&self, id: &DeviceId) -> Result<(), CrampetError> {
         let output = self.simctl_unchecked(&["shutdown", id.as_str()]).await?;
-        tolerating(&output, "current state: Shutdown")
+        tolerating(&output, "current state: Shut")
     }
 
     async fn install(&self, artifact: &Path, id: &DeviceId) -> Result<(), CrampetError> {

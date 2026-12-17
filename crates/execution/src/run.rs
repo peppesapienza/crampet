@@ -1,13 +1,13 @@
 //! The `Run` aggregate and run history (D23).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use crampet_device::{DeviceLocale, OsVersion};
 use crampet_primitives::wire::iso8601;
 use crampet_primitives::{
-    CrampetError, FlowId, FlowSnapshotId, Platform, ProjectId, RunId, SessionId,
+    CrampetError, FlowId, FlowSnapshotId, Platform, ProjectId, RunId, SessionId, SystemService,
 };
 use serde::{Deserialize, Serialize};
 
@@ -108,6 +108,10 @@ pub struct RunSetup {
     pub os_name: String,
     pub os_version: OsVersion,
     pub locale: DeviceLocale,
+    /// The system services the simulator went without (D84), to tell a failure they cause. In the
+    /// session's log only, not in the index.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub services_off: BTreeSet<SystemService>,
     /// The fingerprint of the app it ran, a hash of the built app (D47), when it built one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<String>,

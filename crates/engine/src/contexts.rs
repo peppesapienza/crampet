@@ -51,7 +51,9 @@ pub(crate) fn pinned_ios(device: &Device) -> Result<Option<DeviceSpec>, CrampetE
         })
         .transpose()?;
     Ok(Some(
-        DeviceSpec::model(ios.model.clone(), os_version).with_locale(locale),
+        DeviceSpec::model(ios.model.clone(), os_version)
+            .with_locale(locale)
+            .without_services(ios.services.off()),
     ))
 }
 
@@ -82,10 +84,7 @@ pub(crate) fn device_spec(
         return Ok(DeviceSpec::id(id.clone()).with_locale(locale));
     }
     match pinned_ios(config)? {
-        Some(pinned) if pinned.model.is_some() => {
-            let model = pinned.model.unwrap_or_default();
-            Ok(DeviceSpec::model(model, pinned.os_version).with_locale(locale))
-        }
+        Some(pinned) if pinned.model.is_some() => Ok(pinned.with_locale(locale)),
         _ => Err(CrampetError::new(
             Code::ConfigInvalid,
             "crampet.yaml names no iOS simulator to run on",
@@ -105,7 +104,7 @@ mod tests {
     use crampet_primitives::ProjectId;
     use crampet_primitives::error::Code;
     use crampet_projects::ProjectConfig;
-    use crampet_projects::config::{Container, Device, IosDevice, IosTarget, Targets};
+    use crampet_projects::config::{Container, Device, IosDevice, IosTarget, Services, Targets};
 
     use super::{pinned_ios, runner_configuration};
 
@@ -113,6 +112,7 @@ mod tests {
         IosDevice {
             model: model.to_owned(),
             os: os.map(str::to_owned),
+            services: Services::default(),
         }
     }
 

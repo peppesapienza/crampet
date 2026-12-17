@@ -348,7 +348,7 @@ one the environment declares. It writes the file owner-only and gitignored. `lis
 `SECRET_<NAME>` env vars.
 
 `doctor --clean` first deletes every simulator runs created when a model and OS had none (D66: those named exactly
-`Crampet <model> (iOS <version>)`, whichever project's run made them), then checks as usual. `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
+`Crampet <model> (iOS <version>)`, or `(iOS <version>, fewer services)` (D84), whichever project's run made them), then checks as usual. `doctor` checks, in this order: the selected Xcode (27 or later), the available iOS simulators and their runtimes,
 where CrampetDriver is and why there (`DriverSources::locate`, D55: `CRAMPET_DRIVER_SOURCES`, next to the
 executable, or the checkout), then the driver: from sources it's built (a cache hit after the first time,
 `DriverBuild`); an install's built driver is checked against the selected Xcode instead (`DriverProducts`), a
@@ -376,6 +376,11 @@ OS's major version (D49, D66: `os: "27"`): the `--device` model (a simulator's m
 latest generation's base model: `iPhone 18` before `iPhone 18 Pro`), on the newest iOS it's available with
 (`newest` in `device-ios`). An unsupported project, a folder that's already a project, or no
 matching simulator exits `2`.
+
+`services` shows and changes which of iOS's services the project's simulator goes without (D84), in `crampet.yaml`,
+which is rewritten in canonical form without its comments (O4). Each subcommand that changes something prints the list
+as it is now. In the fast mode, `on` and `off` change what it keeps. A run without some prints them under the device's
+line, and its JUnit report has them as the `servicesOff` property.
 
 `build` builds the target `crampet.yaml` names for `--platform` in the project `--project` is in (found as `env`
 finds it) through `BuildStrategy`, as a run does: Xcode's incremental build, in a DerivedData kept per checkout, so

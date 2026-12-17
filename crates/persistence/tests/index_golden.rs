@@ -239,6 +239,7 @@ fn golden_run() -> Run {
                 os_name: "iOS".to_owned(),
                 os_version: OsVersion::new(vec![27, 0]),
                 locale: DeviceLocale::standard(),
+                services_off: std::collections::BTreeSet::new(),
                 build: Some("b1d".to_owned()),
                 revision: Some(Revision {
                     commit: "abc123".to_owned(),
@@ -265,6 +266,7 @@ fn other_run() -> Run {
                 os_name: "iOS".to_owned(),
                 os_version: OsVersion::new(vec![27, 0, 1]),
                 locale: DeviceLocale::standard(),
+                services_off: std::collections::BTreeSet::new(),
                 build: None,
                 revision: None,
                 trigger: Trigger::App,

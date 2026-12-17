@@ -15,7 +15,9 @@ use crampet_flows::{Flow, FlowLibrary, FlowRepository, FlowSummary};
 use crampet_persistence::{ProjectFolder, SqliteProjectRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, ProjectId};
-use crampet_projects::config::{AgentProgram, AgentRole, Container, Device, IosDevice, Targets};
+use crampet_projects::config::{
+    AgentProgram, AgentRole, Container, Device, IosDevice, Services, ServicesChange, Targets,
+};
 use crampet_projects::{
     AppTarget, KnownProject, Project, ProjectConfig, ProjectDescriptor, ProjectInspector,
     ProjectRepository, XcodeApp, XcodeProjectReader,
@@ -158,6 +160,22 @@ impl Engine {
         Ok(Project::new(folder.root, config))
     }
 
+    /// Changes which system services the project's simulator goes without, in `crampet.yaml`, read
+    /// and written as `set_agent` does; a change that makes no difference leaves the file alone.
+    /// `CONFIG_INVALID` when it pins no simulator.
+    pub fn set_services(
+        change: &ServicesChange,
+        project: &Project,
+    ) -> Result<Project, CrampetError> {
+        let folder = ProjectFolder::new(&project.root);
+        let current = folder.project()?.config;
+        let config = current.with_services(change)?;
+        if config != current {
+            folder.save(&config)?;
+        }
+        Ok(Project::new(folder.root, config))
+    }
+
     /// What the folder `root` holds: the kind of app, why, and for a native iOS app the apps its
     /// schemes build. Asks `xcodebuild` about each scheme, so it takes seconds; an unsupported
     /// kind is a finding, not an error. Fails with `INVALID_ARGS` when `root` isn't a folder,
@@ -211,6 +229,7 @@ fn pinning(device: &DeviceInfo) -> IosDevice {
             .components
             .first()
             .map(ToString::to_string),
+        services: Services::default(),
     }
 }
 

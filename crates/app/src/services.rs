@@ -16,7 +16,7 @@ use crampet_engine::{
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
-use crampet_projects::config::{AgentProgram, AgentRole};
+use crampet_projects::config::{AgentProgram, AgentRole, ServicesChange};
 use crampet_projects::{AppTarget, KnownProject, Project, ProjectDescriptor};
 use crampet_workspace::authoring::AuthoringSessions;
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming};
@@ -25,7 +25,7 @@ use crampet_workspace::flows::FlowCatalog;
 use crampet_workspace::replay::FrameTrackReading;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
-use crampet_workspace::settings::{AgentAccess, AgentConfiguring, SimulatorSetting};
+use crampet_workspace::settings::{AgentAccess, ProjectConfiguring, SimulatorSetting};
 use crampet_workspace::welcome::{
     DoctorChecks, Doctoring, ProjectInitializing, RecentProjectListing,
 };
@@ -351,7 +351,7 @@ impl SimulatorSetting for EngineServices {
 }
 
 #[async_trait]
-impl AgentConfiguring for EngineServices {
+impl ProjectConfiguring for EngineServices {
     async fn set_agent(
         &self,
         role: AgentRole,
@@ -361,6 +361,16 @@ impl AgentConfiguring for EngineServices {
     ) -> Result<Project, CrampetError> {
         let (model, project) = (model.map(str::to_owned), project.clone());
         self.blocking(move |_| Engine::set_agent(role, program, model.as_deref(), &project))
+            .await
+    }
+
+    async fn set_services(
+        &self,
+        change: &ServicesChange,
+        project: &Project,
+    ) -> Result<Project, CrampetError> {
+        let (change, project) = (change.clone(), project.clone());
+        self.blocking(move |_| Engine::set_services(&change, &project))
             .await
     }
 }

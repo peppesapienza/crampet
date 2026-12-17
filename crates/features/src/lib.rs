@@ -13,6 +13,7 @@ pub mod agents;
 pub mod author;
 pub mod claude_code;
 pub mod controls;
+pub mod environments;
 pub mod flows;
 pub mod runs;
 pub mod sessions;

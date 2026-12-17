@@ -124,6 +124,7 @@ fn run(count: Option<usize>) -> RunViewState {
                 os_name: "iOS".to_owned(),
                 os_version: OsVersion::new(vec![27, 0]),
                 locale: DeviceLocale::new("en_US").unwrap(),
+                services_off: std::collections::BTreeSet::new(),
                 build: None,
                 revision: None,
                 trigger: Trigger::App,

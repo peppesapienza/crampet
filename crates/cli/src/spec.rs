@@ -150,7 +150,9 @@ pub static CRAMPET: Spec = Spec {
     abstract_text: "Describe a user journey in plain English; get a deterministic, self-healing e2e test.",
     discussion: "",
     args: &[],
-    subcommands: &[DOCTOR, INIT, INSPECT, BUILD, RUN, ENV, AUTH, DEVICE, AUTHOR],
+    subcommands: &[
+        DOCTOR, INIT, INSPECT, BUILD, RUN, SERVICES, ENV, AUTH, DEVICE, AUTHOR,
+    ],
     default_subcommand: None,
 };
 
@@ -313,6 +315,59 @@ pub const RUN: Spec = leaf(
         ),
         PROJECT,
     ],
+);
+
+pub const SERVICES: Spec = Spec {
+    name: "services",
+    abstract_text: "Show and change which iOS services the project's simulator goes without.",
+    discussion: "Siri, widgets, News and the rest start with every simulator and slow its first \
+                 minutes, the run in them included. Turned off, the project's flows run on a \
+                 simulator Crampet makes for that; yours are never changed. A flow that needs a \
+                 service that's off fails, so keep those your app uses. Saved in crampet.yaml, \
+                 for your team and CI, which loses its comments.",
+    args: &[],
+    subcommands: &[
+        SERVICES_LIST,
+        SERVICES_FAST,
+        SERVICES_ON,
+        SERVICES_OFF,
+        SERVICES_RESET,
+    ],
+    default_subcommand: Some("list"),
+};
+
+pub const SERVICES_LIST: Spec = leaf(
+    "list",
+    "List the services, whether each is on and what an app needs it for.",
+    "",
+    &[PROJECT],
+);
+
+pub const SERVICES_FAST: Spec = leaf(
+    "fast",
+    "Turn every service off, except those you keep.",
+    "",
+    &[
+        Arg::option("keep", "service", "Keep these services on.").repeated(Parsing::UpToNextOption),
+        PROJECT,
+    ],
+);
+
+pub const SERVICES_ON: Spec = leaf("on", "Turn services on.", "", &[NAMED_SERVICES, PROJECT]);
+
+pub const SERVICES_OFF: Spec = leaf("off", "Turn services off.", "", &[NAMED_SERVICES, PROJECT]);
+
+const NAMED_SERVICES: Arg = Arg::positional(
+    "services",
+    "The services' names, as `crampet services` lists them.",
+)
+.repeated(Parsing::Single);
+
+pub const SERVICES_RESET: Spec = leaf(
+    "reset",
+    "Turn every service on, and run on your own simulator again.",
+    "",
+    &[PROJECT],
 );
 
 pub const ENV: Spec = Spec {

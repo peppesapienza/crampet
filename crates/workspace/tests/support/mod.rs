@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crampet_primitives::ProjectId;
-use crampet_projects::config::{Container, Environment, IosDevice, IosTarget, Targets};
+use crampet_projects::config::{Container, Environment, IosDevice, IosTarget, Services, Targets};
 use crampet_projects::{Project, ProjectConfig};
 
 pub const PROJECT_ID: &str = "3F2504E0-4F89-41D3-9A0C-0305E82C3301";
@@ -41,6 +41,7 @@ pub fn project_at(root: PathBuf, environments: &[&str], model: Option<&str>) -> 
     config.device.ios = model.map(|model| IosDevice {
         model: model.to_owned(),
         os: None,
+        services: Services::default(),
     });
     Project::new(root, config)
 }

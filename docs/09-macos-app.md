@@ -165,7 +165,9 @@ needs.
 6. **Heal inbox.** Planned (M11; a placeholder now, Engine's use cases for proposals come with it): triage
    class, confidence and rationale; the patch as a YAML diff with its invariant checks; before and after;
    verification runs; cost → Accept / Reject.
-7. **Environments.** Planned (a placeholder now): each environment's variables and secrets, by name only.
+7. **Environments.** The services the project's simulator goes without (D84): the fast mode, and a switch for each with
+   what an app needs it for, saved to `crampet.yaml` at once. Planned: each environment's variables and secrets, by
+   name only.
 8. **Agents** (#197, which superseded #44's Settings screen). Sign-in and a model per role, as listed under Scenes.
 9. **Settings.** As listed under Scenes.
 

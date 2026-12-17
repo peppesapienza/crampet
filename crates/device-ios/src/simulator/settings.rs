@@ -104,10 +104,16 @@ impl SimctlLifecycle {
         self.reboot(id).await
     }
 
-    /// Shuts the device down and boots it again once it has really shut down: `simctl shutdown`
-    /// can return while it's still shutting down, and a `boot` then fails (exit status 405, seen
-    /// once in five reboots on 2026-10-12).
     async fn reboot(&self, id: &DeviceId) -> Result<(), CrampetError> {
+        self.shut_down_fully(id).await?;
+        self.simctl(&["boot", id.as_str()]).await?;
+        self.bootstatus(id).await
+    }
+
+    /// Waits until the device has really shut down: `simctl shutdown` can return while it's still
+    /// shutting down, and a `boot` then fails (exit status 405, seen once in five reboots on
+    /// 2026-10-12).
+    pub(super) async fn shut_down_fully(&self, id: &DeviceId) -> Result<(), CrampetError> {
         use crampet_device::DeviceLifecycle;
         self.shutdown(id).await?;
         let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
@@ -115,7 +121,7 @@ impl SimctlLifecycle {
             let devices = self.list_devices(false).await?;
             if devices.iter().find(|d| &d.id == id).map(|d| d.state) == Some(DeviceState::Shutdown)
             {
-                break;
+                return Ok(());
             }
             if tokio::time::Instant::now() >= deadline {
                 return Err(CrampetError::new(
@@ -125,8 +131,6 @@ impl SimctlLifecycle {
             }
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
-        self.simctl(&["boot", id.as_str()]).await?;
-        self.bootstatus(id).await
     }
 
     /// The locale the booted device runs in; `None` when it has none set or its first language

@@ -4,11 +4,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, Platform};
+use crampet_primitives::{CrampetError, Keyword, Platform, SystemService};
 use crampet_projects::ProjectConfig;
 use crampet_projects::config::{
     Agent, AgentProgram, AgentRole, Agents, Budget, Change, Container, HealMode, Interruption,
-    IosDevice, Screenshots,
+    IosDevice, Screenshots, Services, ServicesChange,
 };
 
 /// A config that sets every key to something other than its default, in canonical form.
@@ -236,7 +236,8 @@ fn reads_every_key() {
         config.device.ios,
         Some(IosDevice {
             model: "iPhone 17 Pro".to_owned(),
-            os: Some("27.0".to_owned())
+            os: Some("27.0".to_owned()),
+            services: Services::default(),
         })
     );
 
@@ -502,4 +503,78 @@ fn yaml_is_the_agents_section_alone() {
 
     let agents = Agents::default().setting(AgentRole::Triage, None, Some("opus".to_owned()));
     assert_eq!(agents.yaml(), "agents:\n  triage:\n    model: opus\n");
+}
+
+fn with_services(services: &str) -> Result<ProjectConfig, CrampetError> {
+    read(&minimal(&format!(
+        "device:\n  ios: {{ model: iPhone 17, services: {services} }}\n"
+    )))
+}
+
+#[test]
+fn services_round_trip() {
+    for services in [
+        "{ off: [widgets, siri] }",
+        "{ fast: true }",
+        "{ fast: true, keep: [push, photos] }",
+    ] {
+        let config = with_services(services).unwrap();
+        assert!(
+            config.yaml().contains(&format!("services: {services}")),
+            "{}",
+            config.yaml()
+        );
+        assert_eq!(read(&config.yaml()).unwrap(), config);
+    }
+    for all_on in ["{}", "{ off: [] }", "{ fast: false }"] {
+        assert!(!with_services(all_on).unwrap().yaml().contains("services"));
+    }
+}
+
+#[test]
+fn services_that_contradict_themselves_are_refused() {
+    for (services, at) in [
+        ("{ fast: true, off: [siri] }", "already"),
+        ("{ keep: [siri] }", "`keep` is for"),
+        ("{ off: [sirri] }", "sirri"),
+    ] {
+        let error = with_services(services).unwrap_err();
+        assert_eq!(error.code, Code::ConfigInvalid);
+        assert!(error.message.contains(at), "{}", error.message);
+    }
+}
+
+#[test]
+fn a_service_turns_on_and_off_in_either_mode() {
+    let siri = SystemService::Siri;
+    let fast = Services::fast();
+    assert_eq!(fast.off().len(), SystemService::ALL.len());
+    let kept = fast.clone().setting(siri, true);
+    assert!(kept.is_fast() && kept.is_on(siri));
+    assert_eq!(kept.setting(siri, false), fast);
+
+    let without = Services::default().setting(siri, false);
+    assert_eq!(without.off().into_iter().collect::<Vec<_>>(), [siri]);
+    assert_eq!(without.setting(siri, true), Services::default());
+}
+
+#[test]
+fn choosing_the_mode_its_already_in_keeps_the_choices() {
+    let fast = Services::fast().setting(SystemService::Push, true);
+    let some_off = Services::default().setting(SystemService::Siri, false);
+    let mode =
+        |is_fast, services: &Services| ServicesChange::FastMode(is_fast).applied(services.clone());
+    assert_eq!(mode(true, &fast), fast);
+    assert_eq!(mode(false, &some_off), some_off);
+    assert_eq!(mode(true, &some_off), Services::fast());
+    assert_eq!(mode(false, &fast), Services::default());
+}
+
+#[test]
+fn services_need_a_pinned_simulator() {
+    let error = read(MINIMAL_CONFIG)
+        .unwrap()
+        .with_services(&ServicesChange::Replace(Services::fast()))
+        .unwrap_err();
+    assert_eq!(error.code, Code::ConfigInvalid);
 }

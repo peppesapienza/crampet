@@ -5,6 +5,7 @@ where the architecture costs us and catch regressions across releases. Each run 
 
 | Run | Tools | Headline |
 |---|---|---|
+| [2026-12-17](2026-12-17/README.md) | Crampet 3c015b3 | With iOS's background services off, a run just after a boot takes 26 s instead of 45 s, and the simulator 0.8 GB instead of 3.1 GB |
 | [2026-12-16b](2026-12-16b/README.md) | Crampet 16137e4, Maestro 2.13.0, agent-device 0.22.4 | After the first fixes: 1.5 s faster to start, ahead on `sign-in` and `delete-card`; agent-device still starts ~5 s sooner |
 | [2026-12-16](2026-12-16/README.md) | Crampet d6ff166, Maestro 2.13.0, agent-device 0.22.4 | Faster than Maestro on every journey; behind agent-device at the start, ahead on long journeys; authored tests often miss the check they were asked for |
 

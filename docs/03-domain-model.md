@@ -105,6 +105,7 @@ targets:                          # required, at least one platform
 device:
   locale: en_US                   # default en_US, for every platform (D29); `crampet run --locale` overrides it
   ios: { model: iPhone 17, os: "27" }   # os optional: any (D66); a run creates a missing simulator
+                                  # services: { off: [siri] } or { fast: true, keep: [push] }: D84, default all on
 environments:                     # names for `--env`; each lists the names its flows read (D35, D40)
   staging:                        # values: env vars, then the gitignored .crampet/env/staging.env
     vars: [TEST_USER_EMAIL]       # ${vars.…}: env var NAME or NAME=… in the file

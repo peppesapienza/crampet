@@ -36,7 +36,7 @@ use crampet_workspace::evidence::EvidenceModel;
 use crampet_workspace::flows::FlowsModel;
 use crampet_workspace::runs::RunModel;
 use crampet_workspace::step::Step;
-use crampet_workspace::window::{AgentPage, ProjectWindowModel, Route, SessionTab};
+use crampet_workspace::window::{AgentPage, ConfigChange, ProjectWindowModel, Route, SessionTab};
 
 use crate::runtime::{self, drive};
 use crate::sessions::report::ReportHost;
@@ -359,6 +359,10 @@ impl ProjectWindow {
         self.perform(|window| window.begin_set_agent(role, program, model), cx);
     }
 
+    pub(crate) fn change_config(&mut self, change: ConfigChange, cx: &mut Context<Self>) {
+        self.perform(|window| window.begin_change(change), cx);
+    }
+
     /// The flows are read fresh from disk on every visit.
     fn sync_flows(&mut self, cx: &mut Context<Self>) {
         let shows = self.model.route() == Route::Flows && self.model.flows.is_some();
@@ -645,7 +649,7 @@ impl ProjectWindow {
     fn dismiss_alert(&mut self) -> bool {
         if self.model.run_setup.start_failure.take().is_some()
             || self.model.authoring.failure.take().is_some()
-            || self.model.agent_role_failure.take().is_some()
+            || self.model.config_failure.take().is_some()
         {
             return true;
         }
@@ -654,7 +658,7 @@ impl ProjectWindow {
             .is_some_and(|evidence| evidence.comparison_failure.take().is_some())
     }
 
-    /// The failures shown in alerts: why a run didn't start, why a role's agent wasn't
+    /// The failures shown in alerts: why a run didn't start, why `crampet.yaml` wasn't
     /// saved, why a comparison couldn't be made.
     fn alert(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = cx.theme();
@@ -671,9 +675,9 @@ impl ProjectWindow {
                         window.model.authoring.failure = None;
                     },
                 )
-            } else if let Some(failure) = &self.model.agent_role_failure {
-                ("Can't Change the Agent", message(failure), |window| {
-                    window.model.agent_role_failure = None;
+            } else if let Some(failure) = &self.model.config_failure {
+                ("Can't Save crampet.yaml", message(failure), |window| {
+                    window.model.config_failure = None;
                 })
             } else {
                 let failure = self
