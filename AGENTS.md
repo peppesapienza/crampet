@@ -41,7 +41,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   [milestones](https://github.com/peppesapienza/crampet/milestones) and the
   [project board](https://github.com/users/peppesapienza/projects/3) (pick from its "Ready" column); don't record
   them here. Exit criteria are in [docs/10-roadmap.md](docs/10-roadmap.md). Reference the issue in commits and PRs
-  (`Closes #N`) and move it across the board; new work gets an issue with a milestone and an `area:` label. Design
+  (`Closes #N`) and move it across the board; new work gets an issue with a milestone and an `area:` label, written with
+  the `crampet-write-ticket` skill (its sections, in simple English). Design
   changes still go in the docs and ADRs. `.github/workflows/issue-triage.yml` labels `needs-triage` an issue that
   lacks either and comments once; the issue forms in `.github/ISSUE_TEMPLATE/` set the area.
 
@@ -251,7 +252,8 @@ prompts, and the CLI's surface (`contracts/baseline/`).
 `scripts/check.sh` is the one-shot gate before pushing: it runs the checks the change touches since `origin/main`
 (`--base <ref>` for another base, `--all` for every check, `--fix` to format first, `--e2e` to add the simulator
 suites, `--parity` to compare the CLI with `contracts/baseline/`, `--list` to print the plan) and logs to
-`.build/checks/`. `.claude/skills/` holds the `crampet-checks`, `crampet-ticket` and `crampet-cleanup` skills.
+`.build/checks/`. `.claude/skills/` holds the `crampet-write-ticket` (write or refine an
+issue), `crampet-ticket` (build one), `crampet-checks` and `crampet-cleanup` skills.
 
 ```bash
 # the workspace (toolchain pinned by rust-toolchain.toml; `source ~/.cargo/env` if cargo isn't found)

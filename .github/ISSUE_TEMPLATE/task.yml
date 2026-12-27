@@ -30,25 +30,41 @@ body:
         - docs
     validations:
       required: true
-  - type: textarea
-    id: context
+  # The sections of .claude/skills/crampet-write-ticket/SKILL.md; keep in step with it.
+  - type: input
+    id: sentence
     attributes:
-      label: Context
-      description: Why this is needed.
+      label: In one sentence
+      description: Who gets what, and why it matters. Simple words.
     validations:
       required: true
   - type: textarea
-    id: scope
+    id: description
     attributes:
-      label: Scope
-      description: What to build or change.
+      label: Description
+      description: What happens now, and what should happen instead.
     validations:
       required: true
   - type: textarea
-    id: done
+    id: criteria
     attributes:
-      label: Done when
-      description: Checklist of observable outcomes.
+      label: Acceptance criteria
+      description: Results someone can see or measure, not tasks.
       placeholder: "- [ ] ..."
     validations:
       required: true
+  - type: textarea
+    id: edges
+    attributes:
+      label: Edge cases
+      description: Unusual situations, and what should happen in each.
+      placeholder: "- Situation: what should happen"
+    validations:
+      required: false
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests to run
+      description: New tests, suites that must still pass, and whether it needs an E2E run on a simulator.
+    validations:
+      required: false
