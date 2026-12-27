@@ -195,7 +195,8 @@ they can't run in its environment, with why, D41), and returns while the session
    whether the run completed, failed or was cancelled, and the cleanup ignores the cancellation, so it gets its
    shutdown request and grace period (`stop_escalating`). A `completed` run with `RunRequest::keeps_driver` leaves
    it running instead, for the next such run on that simulator
-   ([how](device-layer/interfaces.md#a-driver-kept-between-runs), ADR-0019); `Engine::shutdown` stops it.
+   ([how](device-layer/interfaces.md#a-driver-kept-between-runs)): in this process (ADR-0019), where
+   `Engine::shutdown` stops it, or in the background service (ADR-0020).
 
 `events` replays the log from `from`, then follows it live, each entry once and in order; the stream ends once the
 session has, its index rows written, so a caller can read the results as soon as it ends. A session this engine
@@ -433,6 +434,13 @@ or ended `error`; not when the run couldn't start. It renders the same verdicts 
 `JunitReport`, whose doc comments describe the file), one testcase per flow selected or skipped. Flows the run didn't get to are
 `skipped` when it was cancelled and `error`s otherwise, so a failed build doesn't read as green in CI. A report that
 can't be written turns a run that passed into exit `2`; any other exit code stays.
+
+After `run` (not with `--ci` or `--watch`) and `device`, the driver keeps running in a background process, so the next
+one starts in about half the time ([ADR-0020](adr/0020-a-background-service-for-the-driver.md)). The command that
+starts that process says so on stderr. `background` says whether it's on, whether it's running, and which simulators
+are ready; `background off` and `on` change the machine's setting, the same as the app's "Keep the simulator ready
+between runs"; `background stop` ends the process once a run in progress is over. It ends by itself after 10 minutes without a command.
+Its log is `background/service.log` in the store. `background serve` is the process itself.
 
 Ctrl-C stops any command: the first one cancels it, so it stops its child processes in
 order (`ProcessRunner` starts each in a process group of its own, which a terminal's SIGINT doesn't reach), and

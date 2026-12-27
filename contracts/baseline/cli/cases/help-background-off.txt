@@ -1,0 +1,12 @@
+$ crampet background off --help
+exit: 0
+--- stdout
+OVERVIEW: Start every run from scratch, and stop the background process.
+
+USAGE: crampet background off
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

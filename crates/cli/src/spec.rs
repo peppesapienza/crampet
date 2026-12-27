@@ -151,7 +151,7 @@ pub static CRAMPET: Spec = Spec {
     discussion: "",
     args: &[],
     subcommands: &[
-        DOCTOR, INIT, INSPECT, BUILD, RUN, SERVICES, ENV, AUTH, DEVICE, AUTHOR,
+        DOCTOR, INIT, INSPECT, BUILD, RUN, SERVICES, BACKGROUND, ENV, AUTH, DEVICE, AUTHOR,
     ],
     default_subcommand: None,
 };
@@ -369,6 +369,49 @@ pub const SERVICES_RESET: Spec = leaf(
     "",
     &[PROJECT],
 );
+
+pub const BACKGROUND: Spec = Spec {
+    name: "background",
+    abstract_text: "Show and change whether the simulator stays ready between commands.",
+    discussion: "After `crampet run` or `crampet device`, a background process keeps the test driver \
+                 running, so the next command starts in about half the time. It stops by itself after \
+                 10 minutes without one. `run --ci` never uses it. The setting is this machine's, \
+                 and the app's too.",
+    args: &[],
+    subcommands: &[
+        leaf(
+            "status",
+            "Say whether it's on, and which simulators are ready.",
+            "",
+            &[],
+        ),
+        leaf(
+            "on",
+            "Keep the simulator ready between runs, as at first.",
+            "",
+            &[],
+        ),
+        leaf(
+            "off",
+            "Start every run from scratch, and stop the background process.",
+            "",
+            &[],
+        ),
+        leaf(
+            "stop",
+            "Stop the background process now; the next run starts another.",
+            "A run in progress ends first.",
+            &[],
+        ),
+        leaf(
+            "serve",
+            "Be the background process. Commands start it themselves.",
+            "",
+            &[],
+        ),
+    ],
+    default_subcommand: Some("status"),
+};
 
 pub const ENV: Spec = Spec {
     name: "env",

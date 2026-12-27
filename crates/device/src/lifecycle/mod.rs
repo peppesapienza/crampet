@@ -6,6 +6,7 @@ mod settings;
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use async_trait::async_trait;
@@ -38,6 +39,10 @@ pub trait DeviceLifecycle: Send + Sync {
         spec: &DeviceSpec,
         held: &dyn HeldDevices,
     ) -> Result<BootedDevice, CrampetError>;
+
+    /// Claims the device `id` for a process that keeps its driver but doesn't boot it, as `boot`
+    /// does for one that does both.
+    async fn claim(&self, id: &DeviceId) -> Result<Arc<dyn DeviceClaim>, CrampetError>;
 
     /// Deletes the devices `boot` created and returns them. `DEVICE_UNAVAILABLE` when a session has
     /// one, after deleting the others.

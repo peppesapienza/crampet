@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use crampet_device::{DeviceClaim, DeviceId, DriverLauncher, LaunchedDriver, UiDriver};
-use crampet_driver_client::HttpUiDriver;
+use crampet_device::{
+    DeviceClaim, DeviceId, DriverAddress, DriverLauncher, LaunchedDriver, UiDriver,
+};
+use crampet_driver_client::{DriverClient, HttpUiDriver};
 use crampet_primitives::{CrampetError, SecretRedaction};
 
 use super::{DriverBuild, DriverProcess, DriverProcessState, DriverSources};
@@ -80,6 +82,11 @@ impl DriverLauncher for XcuiTestDriverLauncher {
             }
         }
     }
+
+    fn connect(&self, address: &DriverAddress) -> Arc<dyn UiDriver> {
+        let client = DriverClient::on_port(address.port, Some(address.token.expose().clone()));
+        Arc::new(HttpUiDriver::new(client, IosRules))
+    }
 }
 
 #[derive(Debug)]
@@ -92,6 +99,10 @@ struct Launched {
 impl LaunchedDriver for Launched {
     fn ui(&self) -> Arc<dyn UiDriver> {
         self.ui.clone()
+    }
+
+    fn address(&self) -> Option<DriverAddress> {
+        self.process.address()
     }
 
     async fn has_exited(&self) -> bool {

@@ -27,13 +27,18 @@ impl OutputLog {
         }
     }
 
-    /// From the next line on, writes to `file`, hiding `redaction`'s secrets too. A line cut by the
-    /// change is dropped: either half could hold half a secret.
+    /// From the next line on, writes to `file`, hiding `redaction`'s secrets too; with no file,
+    /// drops the output and lets go of every secret. A line cut by the change is dropped: either
+    /// half could hold half a secret.
     pub(crate) fn switch(&mut self, file: Option<File>, redaction: &SecretRedaction) {
-        self.file = file;
-        self.redaction = self.redaction.joined(redaction);
+        self.redaction = if file.is_some() {
+            self.redaction.joined(redaction)
+        } else {
+            SecretRedaction::none()
+        };
         self.redacting =
             (!self.redaction.is_empty()).then(|| RedactingLog::new(self.redaction.clone()));
+        self.file = file;
         self.is_skipping = self.is_mid_line;
     }
 
@@ -133,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn a_switched_log_takes_whole_lines_only_and_hides_the_earlier_secrets_too() {
+    fn a_switched_log_takes_whole_lines_only_and_a_dropped_one_forgets_its_secrets() {
         let folder = std::env::temp_dir().join(format!("crampet-switch-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let file = |name: &str| File::create(folder.join(name)).unwrap();
@@ -141,18 +146,22 @@ mod tests {
 
         let mut log = OutputLog::new(file("first"), redaction());
         log.write(b"first\nType 'hun");
-        log.switch(None, &SecretRedaction::none());
-        log.write(b"ter2' into Application\nbetween runs\nType 'hun");
         log.switch(
             Some(file("second")),
             &SecretRedaction::new([("PIN", "4321")]),
         );
         log.write(b"ter2'");
-        log.write(b" late\n4321 hunter2\nlast");
+        log.write(b" late\n4321 hunter2\nType 'hun");
+        log.switch(None, &SecretRedaction::none());
+        assert!(log.redaction.is_empty());
+        log.write(b"ter2' into Application\nbetween runs\n");
+        log.switch(Some(file("third")), &redaction());
+        log.write(b"hunter2 late\nlast");
         log.finish();
 
         assert_eq!(read("first"), "first\n");
-        assert_eq!(read("second"), "${secrets.PIN} ${secrets.PASSWORD}\nlast");
+        assert_eq!(read("second"), "${secrets.PIN} ${secrets.PASSWORD}\n");
+        assert_eq!(read("third"), "${secrets.PASSWORD} late\nlast");
         std::fs::remove_dir_all(folder).unwrap();
     }
 

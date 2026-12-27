@@ -18,9 +18,9 @@ pub mod wire;
 pub use elements::agent_view::{self, AgentView};
 pub use elements::{Ancestor, ElementFingerprint, ElementNode, ElementRef, Snapshot, Traits};
 pub use interaction::{
-    ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, DriverLauncher,
-    ElementAction, ElementQuery, ElementTarget, Interruption, LaunchedDriver, Method, UiDriver,
-    UiDriverHealth,
+    ActionOutcome, AlertAction, AppState, DeviceAlert, DeviceButton, DeviceFrame, DriverAddress,
+    DriverLauncher, ElementAction, ElementQuery, ElementTarget, Interruption, LaunchedDriver,
+    Method, UiDriver, UiDriverHealth,
 };
 pub use lifecycle::{
     Appearance, BatteryState, BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo,

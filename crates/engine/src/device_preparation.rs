@@ -14,6 +14,7 @@ use crampet_primitives::{CrampetError, Platform, SecretRedaction, SystemService}
 use crampet_projects::{Build, Project};
 
 use crate::adapters::PlatformAdapters;
+use crate::background::Background;
 use crate::kept_drivers::{Handover, Keeper, ReusableDriver, StopOnDrop};
 use crate::{Engine, elapsed_ms};
 
@@ -33,8 +34,10 @@ pub(crate) struct Preparation<'a> {
     /// The driver's log, with `redaction`'s secrets hidden (D43).
     pub(crate) driver_log: &'a Path,
     pub(crate) redaction: &'a SecretRedaction,
-    /// `RunRequest::keeps_driver`: a driver kept on the device is used instead of a new one.
+    /// `KeepsDriver::InProcess`: a driver kept on the device is used instead of a new one.
     pub(crate) keeper: Option<&'a Keeper>,
+    /// `KeepsDriver::InBackground`: the same, with those of the background service.
+    pub(crate) background: Option<&'a Background>,
 }
 
 impl Engine {
@@ -62,7 +65,8 @@ impl Engine {
             self.kept_drivers(),
             preparation.keeper,
             &preparation.spec.locale,
-        );
+        )
+        .with_background(preparation.background, preparation.platform);
         let started = Instant::now();
         building()?;
         // The device adapter logs the boot, the install and the driver's start; the engine logs
@@ -230,25 +234,13 @@ impl<'a> Work<'a> {
             let Preparation {
                 driver_log: log,
                 redaction,
-                spec,
                 ..
             } = *self.preparation;
             let handover = self.handover;
             self.start = Task::running(async move {
-                if let Some(kept) = handover.reuse(&products, log, redaction).await {
-                    return Ok(kept);
-                }
-                let running = drivers
-                    .start(&products, &id, Arc::clone(&claim), log, redaction)
-                    .await?;
-                Ok(handover.guard(ReusableDriver {
-                    running: Arc::from(running),
-                    claim,
-                    device: id,
-                    locale: spec.locale.clone(),
-                    products,
-                    uses: 0,
-                }))
+                handover
+                    .start(drivers.as_ref(), &products, &id, &claim, log, redaction)
+                    .await
             });
         }
         if self.install.is_idle()

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use crampet_cli::commands::RunCommand;
 use crampet_cli::help::UsageError;
 use crampet_device::{DeviceId, DeviceLocale};
-use crampet_engine::RunRequest;
+use crampet_engine::{KeepsDriver, RunRequest};
 use crampet_execution::{HealMode, Trigger};
 use crampet_primitives::FlowId;
 
@@ -21,7 +21,13 @@ fn current_directory() -> PathBuf {
 
 #[test]
 fn no_options_is_a_plain_run() {
-    assert_eq!(parse(&[]).unwrap().request(), RunRequest::default());
+    assert_eq!(
+        parse(&[]).unwrap().request(),
+        RunRequest {
+            keeps_driver: KeepsDriver::InBackground,
+            ..RunRequest::default()
+        }
+    );
 }
 
 #[test]
@@ -89,8 +95,13 @@ fn no_recording_turns_off_the_screen_recording() {
 
 #[test]
 fn watch_keeps_the_driver_and_is_for_people() {
-    assert!(!parse(&[]).unwrap().request().keeps_driver);
-    assert!(parse(&["--watch"]).unwrap().request().keeps_driver);
+    for (arguments, keeps) in [
+        (&[][..], KeepsDriver::InBackground),
+        (&["--watch"], KeepsDriver::InProcess),
+        (&["--ci"], KeepsDriver::No),
+    ] {
+        assert_eq!(parse(arguments).unwrap().request().keeps_driver, keeps);
+    }
 
     for other in [&["--ci"][..], &["--junit", "out.xml"]] {
         let error = parse(&[&["--watch"], other].concat()).unwrap_err();

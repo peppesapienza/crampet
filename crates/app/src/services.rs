@@ -9,8 +9,8 @@ use async_trait::async_trait;
 use crampet_device::{DeviceInfo, ScreenFrames, Snapshot};
 use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::{
-    AuthoringReply, AuthoringRequest, Engine, LastGreenEvidence, RunRequest, SessionEvidence,
-    SessionFrame, SessionSummary,
+    AuthoringReply, AuthoringRequest, Engine, KeepsDriver, LastGreenEvidence, RunRequest,
+    SessionEvidence, SessionFrame, SessionSummary,
 };
 
 use crampet_execution::{RecordedResult, StepPath};
@@ -128,10 +128,13 @@ impl RunLauncher for EngineServices {
         let project = project.clone();
         self.write(|engine| async move {
             // Settings that don't read only make the run slower.
-            request.keeps_driver = engine.keeps_simulator_ready().unwrap_or_else(|error| {
+            let is_kept = engine.keeps_simulator_ready().unwrap_or_else(|error| {
                 tracing::warn!("the simulator isn't kept ready: {error:#}");
                 false
             });
+            if is_kept {
+                request.keeps_driver = KeepsDriver::InProcess;
+            }
             let handle = engine.start_run(&project, request).await?;
             Ok(handle.session)
         })

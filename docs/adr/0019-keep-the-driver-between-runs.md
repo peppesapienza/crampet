@@ -79,9 +79,11 @@ disturb the first.
 ### Logs and secrets
 Each run's `driver.log` starts when it takes the driver and ends when it lets go. Output in between is read and dropped.
 A line can arrive late, so a run's log hides its own secrets **and** those of every run that driver served before.
+Amended by [ADR-0020](0020-a-background-service-for-the-driver.md) (2026-12-27): the earlier runs' values aren't kept;
+a run that doesn't hide them all too gets a new driver.
 
 ## Alternatives considered
-- **A background service**, started by the first `crampet run` and shared by later ones, as agent-device has. It's the only
+- **A background service** (accepted since, [ADR-0020](0020-a-background-service-for-the-driver.md)), started by the first `crampet run` and shared by later ones, as agent-device has. It's the only
   option that speeds up separate `crampet run` commands, which is what a script or a coding agent issues, and what the
   benchmark times. It also adds a process the user didn't start: an API and a token between it and the CLI, secrets sent
   across on each run, its own version to match after an upgrade, its own shutdown and crash handling, and a way to find

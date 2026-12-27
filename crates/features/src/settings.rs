@@ -85,9 +85,9 @@ impl Render for SettingsView {
                 .child(failure.message.clone())
                 .children(failure.hint.clone().map(|hint| div().child(hint))),
             None => div().child(
-                "The next run in the app starts about 5 seconds sooner. Until then the simulator \
-                 uses a few hundred MB; it's let go of after 10 idle minutes, when the project's \
-                 window closes, or when another Crampet needs it.",
+                "The next run starts about 5 seconds sooner, in the app and with the crampet \
+                 command. Until then the simulator uses a few hundred MB. It's let go of after 10 \
+                 idle minutes, or when the project's window closes.",
             ),
         };
         div().w(px(WIDTH)).child(

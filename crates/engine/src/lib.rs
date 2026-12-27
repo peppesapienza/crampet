@@ -11,6 +11,7 @@ mod authoring;
 mod authoring_control;
 mod authoring_pipeline;
 mod authoring_request;
+mod background;
 mod builds;
 mod claude_setup;
 mod configuration;
@@ -53,6 +54,7 @@ use crampet_projects::{Project, ProjectRepository};
 
 pub use adapters::{Adapters, PlatformAdapters, ios_needs_a_mac};
 pub use authoring_request::{AuthoringHandle, AuthoringReply, AuthoringRequest};
+pub use background::{BackgroundStatus, KeptDriver};
 pub use configuration::EngineConfiguration;
 pub use crampet_agents::KeyStoreName;
 pub use device_workbench::{DeviceRequest, DeviceToolResult, DeviceWorkbench, WorkbenchTool};
@@ -62,10 +64,11 @@ pub use junit::{JunitReport, local_hostname};
 pub use live_session::EventStream;
 pub use outcome::RunOutcome;
 pub use project_watch::ProjectWatch;
-pub use request::{RunHandle, RunRequest, SessionFiles};
+pub use request::{KeepsDriver, RunHandle, RunRequest, SessionFiles};
 pub use sessions::{SessionKind, SessionSummary, SummaryFlow};
 pub use started::StartedSession;
 
+use background::Background;
 use kept_drivers::KeptDrivers;
 use started::StartedSessions;
 
@@ -85,6 +88,7 @@ struct Inner {
     index: Mutex<Option<IndexStore>>,
     started: Mutex<StartedSessions>,
     kept_drivers: KeptDrivers,
+    background: Option<Background>,
     /// The authoring sessions this engine is running, for `reply`.
     authoring: Mutex<HashMap<SessionId, Arc<authoring_control::AuthoringControl>>>,
 }
@@ -100,6 +104,7 @@ impl Engine {
     pub fn with_adapters(configuration: EngineConfiguration, adapters: Adapters) -> Self {
         Self {
             inner: Arc::new(Inner {
+                background: Background::new(&configuration),
                 configuration,
                 adapters,
                 index: Mutex::new(None),
@@ -146,6 +151,18 @@ impl Engine {
 
     pub(crate) fn kept_drivers(&self) -> &KeptDrivers {
         &self.inner.kept_drivers
+    }
+
+    pub(crate) fn background(&self) -> Option<&Background> {
+        self.inner.background.as_ref()
+    }
+
+    /// The background service, for a session that `keeps` its driver there.
+    pub(crate) fn background_for(&self, keeps: KeepsDriver) -> Option<&Background> {
+        // Settings that can't be read are an agent's or `doctor`'s to report, not a run's.
+        let is_on =
+            keeps == KeepsDriver::InBackground && self.keeps_simulator_ready().unwrap_or(false);
+        self.background().filter(|_| is_on)
     }
 
     pub(crate) fn authoring(

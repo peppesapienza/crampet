@@ -6,13 +6,14 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use crampet_agent_tools::{
     AgentTool, DeviceTools, DeviceToolsOptions, LifecycleRelauncher, SecretScope, ToolImage,
 };
-use crampet_device::{DeviceId, DeviceInfo, DeviceLocale, DeviceSession, LaunchedDriver};
+use crampet_device::{DeviceId, DeviceInfo, DeviceLocale, DeviceSession};
 use crampet_persistence::SessionStore;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SecretRedaction, SessionId};
@@ -22,6 +23,8 @@ use crampet_secrets::ProjectSecrets;
 use crate::Engine;
 use crate::contexts::device_spec;
 use crate::device_preparation::Preparation;
+use crate::kept_drivers::ReusableDriver;
+use crate::request::KeepsDriver;
 
 /// What `Engine::open_device` asks for: which simulator, in which locale, with which secrets, and
 /// how the app starts.
@@ -35,6 +38,8 @@ pub struct DeviceRequest {
     pub environment: Option<String>,
     /// Passed to the app on every launch, such as the fixture's `-crampetSkipLogin`.
     pub launch_arguments: Vec<String>,
+    /// `InProcess` isn't offered: nothing would use the driver again.
+    pub keeps_driver: KeepsDriver,
 }
 
 /// What a device tool returned, as the agent would see it.
@@ -68,8 +73,10 @@ pub struct DeviceWorkbench {
     pub tools: Vec<WorkbenchTool>,
     by_name: HashMap<String, AgentTool>,
     scope: SecretScope,
-    driver: Arc<dyn LaunchedDriver>,
+    driver: ReusableDriver,
     pictures: Mutex<u32>,
+    /// Calls that didn't return: under way, or dropped halfway.
+    unfinished: AtomicUsize,
 }
 
 impl fmt::Debug for DeviceWorkbench {
@@ -86,7 +93,7 @@ impl DeviceWorkbench {
     fn new(
         device: DeviceInfo,
         app_id: String,
-        driver: Arc<dyn LaunchedDriver>,
+        driver: ReusableDriver,
         driver_log: PathBuf,
         folder: PathBuf,
         tools: Vec<AgentTool>,
@@ -112,6 +119,7 @@ impl DeviceWorkbench {
             scope,
             driver,
             pictures: Mutex::new(0),
+            unfinished: AtomicUsize::new(0),
         }
     }
 
@@ -131,7 +139,10 @@ impl DeviceWorkbench {
             )
             .with_hint(format!("The tools are {}", self.names())));
         };
-        let output = tool.call_text(arguments).await?;
+        self.unfinished.fetch_add(1, Ordering::SeqCst);
+        let output = tool.call_text(arguments).await;
+        self.unfinished.fetch_sub(1, Ordering::SeqCst);
+        let output = output?;
         // As `AgentToolServer` does (boundary 7): the tools don't redact, and the scope is read
         // after the call because `fill_secret` adds to it while it runs.
         let image = output
@@ -146,9 +157,13 @@ impl DeviceWorkbench {
         })
     }
 
-    /// Stops the driver. The simulator stays booted, as after a run.
+    /// Stops the driver, or leaves it to the background service that started it, unless a call was
+    /// dropped halfway: the driver may still be at it. The simulator stays booted, as after a run.
     pub async fn stop(&self) {
-        self.driver.stop().await;
+        match &self.driver.lease {
+            Some(lease) if self.unfinished.load(Ordering::SeqCst) == 0 => lease.release(true).await,
+            _ => self.driver.running.stop().await,
+        }
     }
 
     fn names(&self) -> String {
@@ -246,6 +261,7 @@ impl Engine {
                     driver_log: &log,
                     redaction: &redaction,
                     keeper: None,
+                    background: self.background_for(request.keeps_driver),
                 },
                 || Ok(()),
                 || Ok(()),
@@ -297,7 +313,7 @@ impl Engine {
             Ok((tools, scope)) => Ok(DeviceWorkbench::new(
                 prepared.info,
                 app_id,
-                driver,
+                prepared.driver,
                 log,
                 folder.path,
                 tools,

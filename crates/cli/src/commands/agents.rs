@@ -10,7 +10,7 @@ use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::sign_in::{ApiKeySource, Credential, Login, VariableSource};
 use crampet_engine::{
     AuthoringReply, AuthoringRequest, DeviceRequest, DeviceToolResult, DeviceWorkbench, Engine,
-    KeyStoreName,
+    KeepsDriver, KeyStoreName,
 };
 
 use crampet_primitives::{CrampetError, FlowId, Keyword, SessionId};
@@ -542,6 +542,7 @@ impl DeviceCommand {
             locale: self.locale.clone(),
             environment: self.env.clone(),
             launch_arguments: self.launch_arguments.clone(),
+            keeps_driver: KeepsDriver::InBackground,
         }
     }
 
@@ -564,6 +565,7 @@ impl DeviceCommand {
             () = interrupt.pressed() => 130,
         };
         bench.stop().await;
+        super::background::say_if_started(&engine).await;
         Ok(code)
     }
 }

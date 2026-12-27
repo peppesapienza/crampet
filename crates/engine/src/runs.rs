@@ -25,7 +25,7 @@ use crate::Engine;
 use crate::contexts::device_spec;
 use crate::live_session::{EventStream, LiveSession};
 use crate::pipeline::RunPipeline;
-use crate::request::{RunHandle, RunRequest, SessionFiles};
+use crate::request::{KeepsDriver, RunHandle, RunRequest, SessionFiles};
 use crate::session_event::{SessionEntry, SessionEvent, SessionState, SkippedFlow};
 
 impl Engine {
@@ -53,7 +53,8 @@ impl Engine {
             );
         }
         let project = &Self::reload(project)?;
-        let keeper = (request.keeps_driver).then(|| self.kept_drivers().keeper(&project.root));
+        let keeper = (request.keeps_driver == KeepsDriver::InProcess)
+            .then(|| self.kept_drivers().keeper(&project.root));
         // One target per project until Android (ADR-0008): `crampet.yaml` always has one.
         let Some(platform) = project.config.targets.platforms().first().copied() else {
             return Err(CrampetError::new(
@@ -230,8 +231,9 @@ impl Engine {
     }
 
     /// Stops a session and returns once it has ended `cancelled`, its driver and every process it
-    /// started stopped. Does nothing for a session that has ended or that this engine didn't
-    /// start.
+    /// started stopped. Except a driver the background service is still starting: the service stops
+    /// it, and the next session waits for that. Does nothing for a session that has ended or that
+    /// this engine didn't start.
     pub async fn cancel(&self, session: &SessionId) {
         let running = self.started().running(session);
         if let Some(running) = running {

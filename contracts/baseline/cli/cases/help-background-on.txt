@@ -1,0 +1,12 @@
+$ crampet background on --help
+exit: 0
+--- stdout
+OVERVIEW: Keep the simulator ready between runs, as at first.
+
+USAGE: crampet background on
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

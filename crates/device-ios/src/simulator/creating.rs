@@ -89,7 +89,7 @@ impl SimctlLifecycle {
         let mut deleted = Vec::new();
         let mut in_use = None;
         for device in self.list().await?.into_iter().filter(is_created) {
-            let _claim = match self.claim(&device).await {
+            let _claim = match self.claim_named(&device.id, &device.name).await {
                 Ok(claim) => claim,
                 Err(error) if error.code == Code::DeviceUnavailable => {
                     in_use = Some(error);

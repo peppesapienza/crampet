@@ -14,15 +14,15 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use crampet_device::{
     BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
-    DeviceSettings, DeviceSpec, DeviceState, DriverLauncher, HeldDevices, LaunchedDriver, LogLine,
-    OsVersion, UiDriver,
+    DeviceSettings, DeviceSpec, DeviceState, DriverAddress, DriverLauncher, HeldDevices,
+    LaunchedDriver, LogLine, OsVersion, UiDriver,
 };
 use crampet_engine::session_event::{SessionEntry, SessionEvent};
 use crampet_engine::{Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters};
 
 use crampet_primitives::error::Code;
 use crampet_primitives::{
-    CrampetError, Keyword, Permission, ProjectId, SecretRedaction, permission,
+    CrampetError, Keyword, Permission, ProjectId, Secret, SecretRedaction, permission,
 };
 use crampet_projects::config::Container;
 use crampet_projects::{AppTarget, Build, BuildStrategy, XcodeApp, XcodeProjectReader};
@@ -327,6 +327,10 @@ impl DriverLauncher for NoDrivers {
     ) -> Result<Box<dyn LaunchedDriver>, CrampetError> {
         no_driver()
     }
+
+    fn connect(&self, _: &DriverAddress) -> Arc<dyn UiDriver> {
+        unreachable!("no driver starts")
+    }
 }
 
 /// Every driver start ended in a stop (a second one is harmless), or was dropped half-way:
@@ -490,6 +494,19 @@ impl DriverLauncher for FakeDrivers {
             is_stuck: Arc::clone(&self.is_stuck),
         }))
     }
+
+    fn connect(&self, address: &DriverAddress) -> Arc<dyn UiDriver> {
+        assert_eq!(*address, driver_address());
+        Arc::clone(&self.ui)
+    }
+}
+
+/// Where every `FakeDriver` says it answers.
+fn driver_address() -> DriverAddress {
+    DriverAddress {
+        port: 1,
+        token: Secret::new("token".to_owned()),
+    }
 }
 
 fn write_typed(typed: Option<&str>, log: &Path, redaction: &SecretRedaction) {
@@ -514,6 +531,10 @@ pub struct FakeDriver {
 impl LaunchedDriver for FakeDriver {
     fn ui(&self) -> Arc<dyn UiDriver> {
         Arc::clone(&self.ui)
+    }
+
+    fn address(&self) -> Option<DriverAddress> {
+        Some(driver_address())
     }
 
     async fn has_exited(&self) -> bool {
@@ -662,6 +683,10 @@ impl DeviceLifecycle for FakeLifecycle {
             claim: held.take(&sim_1()).await.unwrap_or_else(|| Arc::new(())),
             services_off: spec.services_off.clone(),
         })
+    }
+
+    async fn claim(&self, _: &DeviceId) -> Result<Arc<dyn DeviceClaim>, CrampetError> {
+        Ok(Arc::new(()))
     }
 
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError> {

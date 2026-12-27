@@ -7,7 +7,7 @@ use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crampet_device::{DeviceClaim, DeviceId, DeviceInfo};
+use crampet_device::{DeviceClaim, DeviceId};
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
 use crampet_processes::ProcessCommand;
@@ -142,11 +142,15 @@ impl Drop for SimulatorClaim {
 }
 
 impl SimctlLifecycle {
-    /// Claims `device` and stops the drivers a killed Crampet left on it. `DEVICE_UNAVAILABLE`
-    /// at once when another session has it, unless that one is ending or only keeps a driver
-    /// there, which it's asked to stop.
-    pub(super) async fn claim(&self, device: &DeviceInfo) -> Result<SimulatorClaim, CrampetError> {
-        let path = self.claims_directory.join(format!("{}.lock", device.id));
+    /// Claims the simulator `id`, called `name` in errors, and stops the drivers a killed Crampet
+    /// left on it. `DEVICE_UNAVAILABLE` at once when another session has it, unless that one is
+    /// ending or only keeps a driver there, which it's asked to stop.
+    pub(super) async fn claim_named(
+        &self,
+        id: &DeviceId,
+        name: &str,
+    ) -> Result<SimulatorClaim, CrampetError> {
+        let path = self.claims_directory.join(format!("{id}.lock"));
         let file = open_lock_file(&path)?;
         // Since when the holder has been at this stage: each has a wait of its own.
         let mut at_stage = (None, Instant::now());
@@ -169,7 +173,7 @@ impl SimctlLifecycle {
                 None => UNREADABLE_WAIT,
             };
             if at_stage.1.elapsed() >= patience {
-                return Err(in_use(device, holder.as_ref()));
+                return Err(in_use(id, name, holder.as_ref()));
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
@@ -181,7 +185,7 @@ impl SimctlLifecycle {
             request: Request::path(&path),
         };
         claim.write(&Holder::this_process(Stage::Running));
-        self.stop_leftover_drivers(&device.id).await;
+        self.stop_leftover_drivers(id).await;
         Ok(claim)
     }
 
@@ -244,7 +248,7 @@ fn driver_groups(processes: &str, id: &DeviceId) -> BTreeSet<u32> {
         .collect()
 }
 
-fn in_use(device: &DeviceInfo, holder: Option<&Holder>) -> CrampetError {
+fn in_use(id: &DeviceId, name: &str, holder: Option<&Holder>) -> CrampetError {
     let user = match holder {
         Some(holder) if holder.pid == std::process::id() => {
             "another session of this Crampet".to_owned()
@@ -254,7 +258,7 @@ fn in_use(device: &DeviceInfo, holder: Option<&Holder>) -> CrampetError {
     };
     CrampetError::new(
         Code::DeviceUnavailable,
-        format!("{} ({}) is in use by {user}", device.name, device.id),
+        format!("{name} ({id}) is in use by {user}"),
     )
     .with_hint("Wait for it to finish or stop it, or use another simulator")
 }

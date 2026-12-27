@@ -16,7 +16,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use async_trait::async_trait;
 use crampet_device::{
-    BootedDevice, CrashReport, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
+    BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
     DeviceSettings, DeviceSpec, DeviceState, HeldDevices, LogLine, OsVersion,
 };
 use crampet_primitives::error::Code;
@@ -210,7 +210,7 @@ impl DeviceLifecycle for SimctlLifecycle {
         };
         let claim = match held.take(&device.id).await {
             Some(claim) => claim,
-            None => Arc::new(self.claim(&device).await?),
+            None => Arc::new(self.claim_named(&device.id, &device.name).await?),
         };
         let was_booted = if is_reduced {
             self.turn_off(&spec.services_off, &device.id).await?
@@ -246,6 +246,10 @@ impl DeviceLifecycle for SimctlLifecycle {
             claim,
             services_off,
         })
+    }
+
+    async fn claim(&self, id: &DeviceId) -> Result<Arc<dyn DeviceClaim>, CrampetError> {
+        Ok(Arc::new(self.claim_named(id, "The simulator").await?))
     }
 
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError> {

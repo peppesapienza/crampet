@@ -1,0 +1,28 @@
+$ crampet background --help
+exit: 0
+--- stdout
+OVERVIEW: Show and change whether the simulator stays ready between commands.
+
+After `crampet run` or `crampet device`, a background process keeps the test
+driver running, so the next command starts in about half the time. It stops by
+itself after 10 minutes without one. `run --ci` never uses it. The setting is
+this machine's, and the app's too.
+
+USAGE: crampet background <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+SUBCOMMANDS:
+  status (default)        Say whether it's on, and which simulators are ready.
+  on                      Keep the simulator ready between runs, as at first.
+  off                     Start every run from scratch, and stop the background
+                          process.
+  stop                    Stop the background process now; the next run starts
+                          another.
+  serve                   Be the background process. Commands start it
+                          themselves.
+
+  See 'crampet help background <subcommand>' for detailed help.
+--- stderr
