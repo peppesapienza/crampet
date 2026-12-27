@@ -97,6 +97,7 @@ async fn frames_stream_while_the_fixture_flows_run() {
             AppUnderTest {
                 app_id: APP_ID.into(),
                 build: app.clone(),
+                is_newly_installed: false,
             },
             device.clone(),
             lifecycle.clone(),

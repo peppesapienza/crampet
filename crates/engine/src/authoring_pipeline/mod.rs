@@ -295,6 +295,7 @@ impl AuthoringPipeline {
                     redaction: &self.redaction,
                     keeper: None,
                     background: None,
+                    clears_state_of: None,
                 },
                 || Ok(()),
                 || Ok(()),
@@ -316,6 +317,7 @@ impl AuthoringPipeline {
             AppUnderTest {
                 app_id: self.app_id.clone(),
                 build: prepared.build.artifact.clone(),
+                is_newly_installed: false,
             },
             id.clone(),
             Arc::clone(&lifecycle),

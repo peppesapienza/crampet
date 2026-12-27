@@ -138,6 +138,7 @@ fn runner(device: &Arc<FakeDevice>, flows: Vec<Flow>, screenshots: Screenshots) 
         AppUnderTest {
             app_id: APP.to_owned(),
             build: PathBuf::from("/builds/App.app"),
+            is_newly_installed: false,
         },
         DeviceId::new("fake"),
         device.clone(),

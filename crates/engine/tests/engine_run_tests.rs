@@ -9,7 +9,7 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crampet_device_test_support::ui_driver;
+use crampet_device_test_support::{ScriptedDriver, ui_driver};
 use crampet_engine::RunRequest;
 use crampet_engine::StartedSession;
 use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
@@ -18,7 +18,7 @@ use crampet_execution::{HealMode, RunRepository, RunResultStatus, RunStatus};
 use crampet_persistence::{EventLog, SqliteRunRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};
-use support::runs::{HangingDriver, Setup, flow, flows, on_sim_1, set_up};
+use support::runs::{Foreground, HangingDriver, Setup, flow, flows, on_sim_1, screens, set_up};
 use support::{assert_nothing_left_running, collect, summary};
 
 const NO_ASSERTION: &str = "warning a/home.flow.yaml: Nothing is asserted after `s2`, the last \
@@ -831,4 +831,62 @@ async fn cancelling_while_the_driver_starts_stops_it() {
 
     assert_eq!(ended_with(&engine, &handle).await, SessionState::Cancelled);
     assert_nothing_left_running(&platform.log());
+}
+
+/// The first flow's `clearState` is the preparation's install; a later flow's is its own.
+#[tokio::test]
+async fn a_run_that_starts_with_no_data_installs_the_app_once() {
+    let clean = |id: &str, clears_state: bool| {
+        format!(
+            "crampet: 0\nid: {id}\nname: Clean\nintent: Start with no data\npreconditions:\n  \
+             launchApp: {{ clearState: {clears_state} }}\nsteps:\n  - id: s1\n    intent: Home shows\n    \
+             assertVisible: {{ selector: {{ id: \"home.title\" }} }}\n"
+        )
+    };
+    let cases: [(&[&str], &[&str]); 3] = [
+        (&["d.clean"], &["uninstall", "install"]),
+        (
+            &["d.clean", "e.clean"],
+            &["uninstall", "install", "uninstall", "install"],
+        ),
+        (
+            &["c.keeps", "d.clean"],
+            &["install", "uninstall", "install"],
+        ),
+    ];
+    for (flows, expected) in cases {
+        let scripted = Arc::new(ScriptedDriver::new(screens()));
+        let (engine, platform, project) = set_up(Setup {
+            ui: Some(ui_driver(&Arc::new(Foreground(scripted)))),
+            extra_flows: [("c.keeps", false), ("d.clean", true), ("e.clean", true)]
+                .into_iter()
+                .map(|(id, clears)| (format!("{id}.flow.yaml"), clean(id, clears)))
+                .collect(),
+            ..Setup::default()
+        })
+        .await;
+        let request = RunRequest {
+            flows: flows.iter().map(|id| FlowId::new(*id)).collect(),
+            ..on_sim_1()
+        };
+
+        let handle = engine.start_run(&project, request).await.unwrap();
+        let entries = collect(engine.events(&handle.session, 1).await).await;
+
+        let passed = entries
+            .iter()
+            .filter(|entry| summary(&entry.event).ends_with("clean passed"))
+            .count();
+        assert_eq!(
+            passed,
+            flows.iter().filter(|id| id.ends_with("clean")).count()
+        );
+        let log = platform.log();
+        let installs: Vec<&str> = log
+            .iter()
+            .filter(|call| call.contains("install"))
+            .map(|call| call.split(' ').next().unwrap())
+            .collect();
+        assert_eq!(installs, expected, "{flows:?}");
+    }
 }

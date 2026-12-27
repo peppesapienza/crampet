@@ -34,11 +34,9 @@ impl FlowExecution<'_> {
             };
             lifecycle.prepare(device, &settings).await?;
         }
-        if preconditions
-            .launch_app
-            .as_ref()
-            .is_some_and(|launch| launch.clear_state)
-        {
+        // The top level's come before anything has launched the app.
+        let is_clear = is_top_level && self.runner.app.is_newly_installed;
+        if preconditions.clears_state() && !is_clear {
             self.reinstall().await?;
         }
         let mut permissions: Vec<_> = preconditions.permissions.iter().collect();
