@@ -46,5 +46,7 @@ Owner decisions are listed in [docs/11-decisions.md](docs/11-decisions.md); ask 
 ## How work is tracked
 
 Work is GitHub issues, each with a milestone and an `area:` label, on the
-[project board](https://github.com/users/peppesapienza/projects/3); create one before a change that has none. Pick
+[project board](https://github.com/users/peppesapienza/projects/3); create one before a change that has none. The
+issue forms ask for what a ticket needs: one sentence, a description, acceptance criteria, edge cases and the tests to
+run. With Claude Code, `/crampet-write-ticket` writes or refines one. Pick
 from the "Ready" column or the current milestone ([docs/10-roadmap.md](docs/10-roadmap.md)).

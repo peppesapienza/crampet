@@ -14,6 +14,9 @@ session that started you overrides any step here.
 
 - Read the issue with `gh issue view <N> --comments`. Note its milestone and the issues it depends
   on or blocks.
+- Its acceptance criteria say when you're done, and each edge case needs its expected result. An older
+  issue may not have these sections: work out the criteria yourself and put them in your report.
+- An open question that changes what you build goes to the owner before you build that part.
 - Read the doc sections it touches (AGENTS.md, Docs index), and look up any decision it cites
   (`grep -rn '^| D44 ' docs/decisions/`).
 - If the issue conflicts with a recorded decision or an ADR, build the part that doesn't and leave
@@ -59,7 +62,8 @@ retry once. If it times out again, report it as load on the Mac, not as a bug in
 ## 5. Build, then check
 
 Build it the way AGENTS.md says. When you change a boundary, an interface or the flow format,
-update its doc as well. Then use the `crampet-checks` skill (`scripts/check.sh --fix`).
+update its doc as well. Then use the `crampet-checks` skill (`scripts/check.sh --fix`),
+and run what the issue lists under "Tests to run".
 
 For a UI change, try to see it in the running app. If you can't (no access, a black display, a
 locked screen, another worktree's Crampet already running), say so. Don't imply that you looked.
@@ -84,10 +88,11 @@ End with this shape, so the session that started you can merge reports into one 
 #<N> <title>: done | partial | blocked
 Branch: <branch>  Commits: <sha> <subject>, …  (Closes|Refs #N; not pushed)
 Checks: <the summary block from scripts/check.sh>
-Not covered: <E2E not run / not seen in the app / …>
+Criteria: <met>/<all>; <each one not met, and why>
+Not covered: <a test the issue lists that you didn't run / E2E not run / not seen in the app / …>
 Left out: <what the issue asks for that isn't built, and why>
 Needs the owner: <decisions, conflicts with D-numbers, settings only they can change>
 Overlaps: <shared files touched, which other open branches will likely conflict>
 ```
 
-Leave out the lines that are empty, but keep `Checks` and `Not covered`.
+Leave out the lines that are empty, but keep `Checks`, `Criteria` and `Not covered`.
