@@ -136,5 +136,7 @@ Release build, iOS 27.2, on a Mac that was also building. Medians, n=10:
 - Repeats: 50 one-step runs and 10 runs of the six flows, all passed, instead of 50 runs of the six flows (~80 min).
   First and last ten one-step runs: 6.8 s and 6.7 s. The six flows took 100.5–104.4 s each, with no trend.
 - `SIGKILL` of the command, then of the service: the next run passed 10 of 10 each, with one driver.
+- After an upgrade (the same build at another path): the next command retired the old service and passed, 3 of 3, and
+  the one after it took 6.9–7.0 s.
 - Secrets: none in the store or in the service's environment. The check found an older leak, in Xcode's build records
   (#388).

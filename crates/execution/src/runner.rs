@@ -49,6 +49,9 @@ pub struct AppUnderTest {
     pub app_id: String,
     /// The installable build (a `.app` bundle on iOS).
     pub build: PathBuf,
+    /// Whether it was installed with no data and hasn't been launched since, so a flow whose
+    /// preconditions clear its state has it already. Only for the first flow of a run.
+    pub is_newly_installed: bool,
 }
 
 /// Where `runFlow` finds the flows it calls: the project's `FlowLibrary`, loaded once per run.

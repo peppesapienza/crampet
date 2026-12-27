@@ -135,6 +135,13 @@ impl Preconditions {
     pub fn is_empty(&self) -> bool {
         self.launch_app.is_none() && self.permissions.is_empty() && self.system_prompts.is_none()
     }
+
+    /// Whether the app starts with none of its data.
+    pub fn clears_state(&self) -> bool {
+        self.launch_app
+            .as_ref()
+            .is_some_and(|launch| launch.clear_state)
+    }
 }
 
 /// The OS's own prompts that no journey asks for, which Crampet can stop from showing: iOS's

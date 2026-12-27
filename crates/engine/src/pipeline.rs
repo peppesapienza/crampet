@@ -116,6 +116,10 @@ impl RunPipeline {
     async fn prepare_and_run(&self, progress: &Mutex<Progress>) -> Result<(), CrampetError> {
         let lifecycle = Arc::clone(&self.engine.adapters().on(self.platform)?.devices);
         let log = self.session.folder.artifacts().join("driver.log");
+        let clears_state = self
+            .flows
+            .first()
+            .is_some_and(|flow| flow.preconditions.clears_state());
         let prepared = self
             .engine
             .prepare_device(
@@ -127,6 +131,7 @@ impl RunPipeline {
                     redaction: &self.redaction,
                     keeper: self.keeper.as_ref(),
                     background: self.engine.background_for(self.request.keeps_driver),
+                    clears_state_of: clears_state.then_some(self.app_id.as_str()),
                 },
                 || {
                     self.record(&SessionEvent::state_changed(SessionState::Building))
@@ -219,17 +224,19 @@ impl RunPipeline {
             .is_recorded = true;
 
         self.record(&SessionEvent::state_changed(SessionState::Executing))?;
-        let runner = Runner::new(
-            AppUnderTest {
-                app_id: self.app_id.clone(),
-                build: build.artifact.clone(),
-            },
-            info.id.clone(),
-            lifecycle,
-            Arc::new(self.library.clone()),
-            runner_configuration(&self.project.config),
-        );
-        for flow in &self.flows {
+        let library = Arc::new(self.library.clone());
+        for (index, flow) in self.flows.iter().enumerate() {
+            let runner = Runner::new(
+                AppUnderTest {
+                    app_id: self.app_id.clone(),
+                    build: build.artifact.clone(),
+                    is_newly_installed: clears_state && index == 0,
+                },
+                info.id.clone(),
+                Arc::clone(&lifecycle),
+                library.clone(),
+                runner_configuration(&self.project.config),
+            );
             self.run_flow(flow, &runner, driver.as_ref()).await?;
             if driver.has_exited().await {
                 return Err(CrampetError::new(

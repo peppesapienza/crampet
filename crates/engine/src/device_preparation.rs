@@ -38,6 +38,9 @@ pub(crate) struct Preparation<'a> {
     pub(crate) keeper: Option<&'a Keeper>,
     /// `KeepsDriver::InBackground`: the same, with those of the background service.
     pub(crate) background: Option<&'a Background>,
+    /// The app to install with none of its data, by id; `None` keeps what's there. The driver
+    /// starts meanwhile, so it costs less here than in the first flow (#360).
+    pub(crate) clears_state_of: Option<&'a str>,
 }
 
 impl Engine {
@@ -248,7 +251,13 @@ impl<'a> Work<'a> {
         {
             let (devices, id) = (Arc::clone(&self.adapters.devices), info.id.clone());
             let artifact = build.artifact.clone();
-            self.install = Task::running(async move { devices.install(&artifact, &id).await });
+            let clears_state_of = self.preparation.clears_state_of;
+            self.install = Task::running(async move {
+                match clears_state_of {
+                    Some(app_id) => devices.reinstall(app_id, &artifact, &id).await,
+                    None => devices.install(&artifact, &id).await,
+                }
+            });
         }
     }
 

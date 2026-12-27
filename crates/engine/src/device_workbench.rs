@@ -262,6 +262,7 @@ impl Engine {
                     redaction: &redaction,
                     keeper: None,
                     background: self.background_for(request.keeps_driver),
+                    clears_state_of: None,
                 },
                 || Ok(()),
                 || Ok(()),

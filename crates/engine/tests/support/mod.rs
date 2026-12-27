@@ -716,8 +716,10 @@ impl DeviceLifecycle for FakeLifecycle {
         Ok(())
     }
 
-    async fn uninstall(&self, _: &str, _: &DeviceId) -> Result<(), CrampetError> {
-        self.only_lists()
+    async fn uninstall(&self, app_id: &str, _: &DeviceId) -> Result<(), CrampetError> {
+        self.only_lists()?;
+        self.log.note(format!("uninstall {app_id}"));
+        Ok(())
     }
 
     async fn launch(

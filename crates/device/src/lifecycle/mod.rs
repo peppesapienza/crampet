@@ -54,6 +54,7 @@ pub trait DeviceLifecycle: Send + Sync {
     /// Installs an app build (a `.app` bundle on iOS), replacing any installed copy.
     async fn install(&self, artifact: &Path, id: &DeviceId) -> Result<(), CrampetError>;
 
+    /// Removes the app with its data. Succeeds when it isn't installed, as simctl does.
     async fn uninstall(&self, app_id: &str, id: &DeviceId) -> Result<(), CrampetError>;
 
     /// Launches the app, terminating a running copy first. `environment` reaches the app
