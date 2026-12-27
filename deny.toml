@@ -10,6 +10,11 @@ targets = [
 
 [advisories]
 yanked = "deny"
+ignore = [
+  # Linux only: another local program can make D-Bus calls fail. zbus 6 has the fix; keyring 3 holds
+  # zbus 4 and GPUI's accessibility crates hold zbus 5 (#386).
+  { id = "RUSTSEC-2026-0724", reason = "no fixed release of zbus 4 or 5" },
+]
 
 [licenses]
 # All fine in an MIT app. MPL-2.0 covers only the files of the crate that has it, which Crampet
