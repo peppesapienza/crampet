@@ -11,7 +11,8 @@ pub struct ProcessCommand {
     pub executable: PathBuf,
     pub arguments: Vec<String>,
     /// Merged over this process's environment, or the whole environment when
-    /// `inherits_environment` is false.
+    /// `inherits_environment` is false. The `SECRET_*` variables are never inherited: Xcode writes
+    /// its environment into build records, and an agent mustn't see them (boundary 7).
     pub environment: BTreeMap<String, String>,
     pub inherits_environment: bool,
     pub current_directory: Option<PathBuf>,

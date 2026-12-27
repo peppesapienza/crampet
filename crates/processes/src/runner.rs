@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
@@ -7,7 +8,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, SecretRedaction};
+use crampet_primitives::{CrampetError, SECRET_PREFIX, SecretRedaction};
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -306,6 +307,17 @@ fn elapsed_ms(since: Instant) -> u64 {
     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
+/// As the OS matches a variable's name (D78): Windows ignores its case.
+fn is_secret(name: &OsStr) -> bool {
+    let (name, prefix) = (name.as_encoded_bytes(), SECRET_PREFIX.as_bytes());
+    if cfg!(windows) {
+        let start = name.get(..prefix.len());
+        start.is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    } else {
+        name.starts_with(prefix)
+    }
+}
+
 fn spawn(command: &ProcessCommand, stdout: Stdio, stderr: Stdio) -> Result<Child, CrampetError> {
     let mut process = Command::new(&command.executable);
     process
@@ -315,6 +327,11 @@ fn spawn(command: &ProcessCommand, stdout: Stdio, stderr: Stdio) -> Result<Child
         .stderr(stderr);
     if !command.inherits_environment {
         process.env_clear();
+    }
+    for (name, _) in std::env::vars_os() {
+        if is_secret(&name) {
+            process.env_remove(name);
+        }
     }
     process.envs(&command.environment);
     if let Some(directory) = &command.current_directory {

@@ -26,7 +26,7 @@ pub use listed::Listed;
 pub use permission::Permission;
 pub use platform::Platform;
 pub use role::Role;
-pub use secret::{RedactingSecrets, Secret, SecretRedaction};
+pub use secret::{RedactingSecrets, SECRET_PREFIX, Secret, SecretRedaction};
 pub use system_service::SystemService;
 
 /// The one version string: the CLI's `--version` and the driver build cache's key (D55). Bumped

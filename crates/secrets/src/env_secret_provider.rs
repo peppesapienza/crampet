@@ -3,11 +3,10 @@ use std::fmt;
 
 use async_trait::async_trait;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, Secret};
+use crampet_primitives::{CrampetError, SECRET_PREFIX, Secret};
 use crampet_projects::{SecretProvider, VariableName};
 
 use crate::env_names::EnvNames;
-use crate::environment_file::SECRET_PREFIX;
 
 /// Secrets from the process environment: `SECRET_<NAME>` holds `${secrets.NAME}`, as a pipeline
 /// passes them or a local run overrides the environment's file (D39, D40). The prefix is the
