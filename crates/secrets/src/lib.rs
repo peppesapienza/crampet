@@ -11,6 +11,6 @@ mod project_secrets;
 mod project_variables;
 
 pub use env_secret_provider::{EnvSecretProvider, process_environment};
-pub use environment_file::{EnvironmentFile, Names, SECRET_PREFIX};
+pub use environment_file::{EnvironmentFile, Names};
 pub use project_secrets::{ProjectSecrets, Source};
 pub use project_variables::ProjectVariables;

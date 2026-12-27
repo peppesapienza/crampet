@@ -4,8 +4,8 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, SECRET_PREFIX};
 use crampet_projects::config::Environment;
 
 use crate::contents::{Contents, is_newline};
@@ -33,9 +33,6 @@ pub struct Names {
     pub variables: Vec<String>,
     pub secrets: Vec<String>,
 }
-
-/// What marks an entry, or an env var, as a secret: `SECRET_<NAME>` holds `${secrets.NAME}`.
-pub const SECRET_PREFIX: &str = "SECRET_";
 
 /// The `.gitignore` line that keeps every environment's file out of git.
 const IGNORED: &str = "env/*.env";

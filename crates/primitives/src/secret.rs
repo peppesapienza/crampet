@@ -4,6 +4,10 @@ use std::fmt;
 
 use crate::CrampetError;
 
+/// What marks an env var, or an environment file's entry, as a secret: `SECRET_<NAME>` holds
+/// `${secrets.NAME}`.
+pub const SECRET_PREFIX: &str = "SECRET_";
+
 /// A value that must not be printed: an API key, a bearer token, a secret's value. `Debug` shows
 /// `Secret(<redacted>)` and there is no `Display`, so logging, `{:?}` and a test failure can't
 /// leak it; `expose` is the one way to the value, at the place that needs it.

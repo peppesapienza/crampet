@@ -413,3 +413,33 @@ async fn a_detached_process_outlives_its_runtime_in_a_session_of_its_own() {
     );
     std::fs::remove_dir_all(done.parent().unwrap()).unwrap();
 }
+
+/// Runs itself again with a secret, as a test can't set its own environment without `unsafe`.
+#[tokio::test]
+async fn a_child_inherits_everything_but_the_secrets() {
+    const NAME: &str = "a_child_inherits_everything_but_the_secrets";
+    if std::env::var_os("CRAMPET_TEST_RERUN").is_none() {
+        let again = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME])
+            .env("CRAMPET_TEST_RERUN", "1")
+            .env("SECRET_PIN", "1234")
+            .env("SECRETARY", "kept")
+            .env("secret_key", "kept")
+            .output()
+            .unwrap();
+        assert!(again.status.success(), "{again:?}");
+        return;
+    }
+    let mut command = tool("/usr/bin/env", &[]);
+    command
+        .environment
+        .insert("SECRET_GIVEN".to_owned(), "on purpose".to_owned());
+
+    let output = runner().run(&command, None, true).await.unwrap();
+
+    let environment = String::from_utf8(output.stdout).unwrap();
+    assert!(!environment.contains("SECRET_PIN"));
+    assert!(environment.contains("SECRETARY=kept"));
+    assert!(environment.contains("secret_key=kept"));
+    assert!(environment.contains("SECRET_GIVEN=on purpose"));
+}

@@ -309,6 +309,9 @@ SECRET_TEST_USER_PASSWORD=…
 - **Lookup**: a variable from `--var`, then the env var `NAME`, then the file; only a declared variable is read from
   the env or the file, so a flow can't read the runner's other env vars (a CI token) into logs. A secret from the env
   var `SECRET_NAME` (the prefix is its allow-list), then the file. An empty value is unset.
+- **What Crampet starts gets no `SECRET_*` env var** (`xcodebuild`, `simctl`, `claude`): Xcode writes its environment
+  into its build records. A build phase that needs a secret reads it under another name. Records from before
+  2026-12-27 can hold values passed this way: delete the store's `builds/` folder, which the next build makes again.
 - A name can't be both a variable and a secret, and every name is `[A-Za-z_][A-Za-z0-9_]*` (`CONFIG_INVALID`).
 - **Selecting one**: `crampet run --env <name>` must name an environment `crampet.yaml` declares
   (`ProjectConfig::environment`; otherwise `INVALID_ARGS` listing them). An environment's name is letters,

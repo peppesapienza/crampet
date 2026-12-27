@@ -60,8 +60,8 @@ mod tests {
     use crampet_projects::config::Environment;
 
     use super::*;
-    use crate::environment_file::SECRET_PREFIX;
     use crate::{EnvSecretProvider, EnvironmentFile, ProjectSecrets, ProjectVariables, Source};
+    use crampet_primitives::SECRET_PREFIX;
 
     #[test]
     fn folds_case_only_when_told_to() {
