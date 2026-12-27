@@ -256,6 +256,7 @@ sequenceDiagram
 ~/Library/Application Support/Crampet/
   crampet.sqlite                          # rebuildable index (§5.1)
   settings.json                           # this machine's settings, shared by the app and the CLI
+  background/                             # the background service's address, lock and log (ADR-0020)
   driver/<crampet-version>/<xcode-build>/<source-hash>/   # CrampetDriver built from sources (.xctestrun) cache (D55); installs ship it built
   builds/<projectId>/<checkout>/          # the app's DerivedData, kept per checkout for incremental builds (D47)
   builds/<projectId>/<checkout>.apps/     # the copies of the built app that builds hand out, a day each (D48)

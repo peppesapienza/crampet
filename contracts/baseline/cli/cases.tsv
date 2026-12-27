@@ -5,6 +5,7 @@ help-inspect	inspect --help
 help-build	build --help
 help-run	run --help
 help-services	services --help
+help-background	background --help
 help-env	env --help
 help-auth	auth --help
 help-device	device --help
@@ -14,6 +15,11 @@ help-services-fast	services fast --help
 help-services-on	services on --help
 help-services-off	services off --help
 help-services-reset	services reset --help
+help-background-status	background status --help
+help-background-on	background on --help
+help-background-off	background off --help
+help-background-stop	background stop --help
+help-background-serve	background serve --help
 help-env-import	env import --help
 help-env-list	env list --help
 help-auth-status	auth status --help

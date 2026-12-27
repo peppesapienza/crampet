@@ -35,10 +35,16 @@ Choosing and booting a device:
   ([ADR-0019](../adr/0019-keep-the-driver-between-runs.md)). `engine`'s `KeptDrivers` holds it, with its claim, after
   a run that may keep it has completed. `boot` asks its `HeldDevices` for the device it picked: a session that may use
   the driver, in the same locale, gets driver and claim if it answers `health` within 2 s. Any other session in this
-  process stops it and claims the device anew. Its output goes to each run's own `driver.log`, hiding the secrets of
-  every run it served; what it writes in between is dropped. It's stopped after 10 idle minutes or 50 uses, when
+  process stops it and claims the device anew. Its output goes to each run's own `driver.log`; what it writes in
+  between is dropped. A line can come late, so a run gets the driver only if it hides every secret of the runs
+  before (`SeenSecrets` compares hashes: the values are let go of when each run ends). It's stopped after 10 idle minutes or 50 uses, when
   its project is let go of (its window closed, the app's setting turned off), or when another process asks for the
   device, which the claim says (`DeviceClaim::is_wanted`, looked at twice a second).
+- **Between commands** ([ADR-0020](../adr/0020-a-background-service-for-the-driver.md)) the same `KeptDrivers` runs in
+  a process of its own, `engine`'s `background` module. A command's `HeldDevices` asks it for the device over a
+  connection that stays open, the lease: the service claims the device, starts or reuses the driver, and gives its
+  address, which `DriverLauncher::connect` drives directly. A connection that closes without a release stops the
+  driver. No service, or none that can have the device: the command claims it and starts its own driver.
 - A crash report appears a few seconds after the crash, so the lifecycle waits for it as long as the platform takes
   (iOS: 8 s) rather than reading too early.
 

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crampet_device_test_support::ui_driver;
 use crampet_engine::session_event::{SessionEvent, SessionState};
-use crampet_engine::{DeviceRequest, Engine, RunHandle, RunRequest};
+use crampet_engine::{DeviceRequest, Engine, KeepsDriver, RunHandle, RunRequest};
 use crampet_primitives::FlowId;
 use crampet_projects::Project;
 use support::runs::{HangingDriver, Setup, on_sim_1, set_up};
@@ -17,7 +17,7 @@ use support::{FakePlatform, collect, sim_1};
 fn keeping() -> RunRequest {
     RunRequest {
         flows: vec![FlowId::new("b.next")],
-        keeps_driver: true,
+        keeps_driver: KeepsDriver::InProcess,
         ..on_sim_1()
     }
 }
@@ -119,7 +119,7 @@ async fn a_plain_run_and_a_device_session_start_their_own() {
         &engine,
         &project,
         RunRequest {
-            keeps_driver: false,
+            keeps_driver: KeepsDriver::No,
             ..keeping()
         },
     )

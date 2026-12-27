@@ -32,9 +32,7 @@ pub struct RunRequest {
     /// Whether the session records the device's screen into its frame track (D81). Off saves the
     /// on-device runner's CPU; the replay then shows the steps' snapshots.
     pub record_screen: bool,
-    /// Whether the run may use the driver the last such run on its device left, and leave its own
-    /// for the next one (ADR-0019). For a caller that stays open and ends with `Engine::shutdown`.
-    pub keeps_driver: bool,
+    pub keeps_driver: KeepsDriver,
     /// `--artifacts-dir`: the session's folder goes in this directory (`<dir>/<sessionId>/`), for
     /// CI to upload, instead of the machine's store.
     pub artifacts_directory: Option<PathBuf>,
@@ -52,10 +50,23 @@ impl Default for RunRequest {
             heal: HealMode::Off,
             trigger: Trigger::Cli,
             record_screen: true,
-            keeps_driver: false,
+            keeps_driver: KeepsDriver::No,
             artifacts_directory: None,
         }
     }
+}
+
+/// Whether a session may use the driver the last such session on its device left, and leaves its own
+/// for the next one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum KeepsDriver {
+    #[default]
+    No,
+    /// In this process (ADR-0019), for a caller that stays open and ends with `Engine::shutdown`.
+    InProcess,
+    /// In the background service (ADR-0020), unless this machine's setting is off
+    /// (`Engine::keeps_simulator_ready`) or there's no service to be had.
+    InBackground,
 }
 
 /// A run session that has started: what `start_run` returns. Its progress and results are the

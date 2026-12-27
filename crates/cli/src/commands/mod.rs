@@ -2,6 +2,7 @@
 //! and what it does: it calls `Engine` and prints, with no business logic of its own (boundary 1).
 
 pub mod agents;
+pub mod background;
 pub mod run;
 pub mod services;
 pub mod setup;
@@ -21,6 +22,7 @@ use crate::parse::Parsed;
 use crate::spec::{self, Spec};
 
 pub use agents::{AuthCommand, AuthorCommand, DeviceCommand, ModelChoice};
+pub use background::BackgroundCommand;
 pub use run::RunCommand;
 pub use services::ServicesCommand;
 pub use setup::{BuildCommand, EnvImportCommand, EnvListCommand, InitCommand};
@@ -35,6 +37,7 @@ pub enum Command {
     EnvImport(EnvImportCommand),
     EnvList(EnvListCommand),
     Services(ServicesCommand),
+    Background(BackgroundCommand),
     Auth(AuthCommand),
     Device(DeviceCommand),
     Author(AuthorCommand),
@@ -64,6 +67,9 @@ impl Command {
             name if name.starts_with("crampet services") => {
                 Command::Services(ServicesCommand::new(spec, parsed)?)
             }
+            name if name.starts_with("crampet background") => {
+                Command::Background(BackgroundCommand::new(spec))
+            }
             name if name.starts_with("crampet auth") => {
                 Command::Auth(AuthCommand::new(spec, parsed)?)
             }
@@ -82,6 +88,7 @@ impl Command {
             Command::EnvImport(command) => command.execute().await,
             Command::EnvList(command) => command.execute().await,
             Command::Services(command) => command.execute().await,
+            Command::Background(command) => command.execute(interrupt).await,
             Command::Auth(command) => command.execute().await,
             Command::Device(command) => command.execute(interrupt).await,
             Command::Author(command) => command.execute(interrupt).await,
@@ -93,14 +100,20 @@ impl Command {
     pub fn handles_interrupts(&self) -> bool {
         matches!(
             self,
-            Command::Run(_) | Command::Author(_) | Command::Device(_)
+            Command::Run(_)
+                | Command::Author(_)
+                | Command::Device(_)
+                | Command::Background(BackgroundCommand::Serve)
         )
     }
 }
 
 /// An engine on this machine's store (`CRAMPET_STORE`, else the OS's) and real adapters.
 pub fn engine() -> Result<Engine, CrampetError> {
-    Ok(Engine::new(EngineConfiguration::from_process()?))
+    let configuration = EngineConfiguration::from_process()?;
+    // Without its path a command only starts its own driver.
+    let crampet = std::env::current_exe().ok();
+    Ok(Engine::new(configuration.with_background(crampet)))
 }
 
 /// A command-line path, absolute against the current directory as it is when parsed, with `.`

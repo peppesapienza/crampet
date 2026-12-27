@@ -88,9 +88,10 @@ impl RunPipeline {
         self.session.device_stopped();
         self.session.stop_recording().await;
         // After a cancel or an error the driver may still be in the middle of something.
-        if let (SessionState::Completed, Some(driver), Some(keeper)) =
-            (state, reusable, &self.keeper)
-        {
+        let reusable = reusable.filter(|_| state == SessionState::Completed);
+        if let Some(lease) = reusable.as_ref().and_then(|driver| driver.lease.as_ref()) {
+            lease.release(true).await;
+        } else if let (Some(driver), Some(keeper)) = (reusable, &self.keeper) {
             self.engine.kept_drivers().keep(driver, keeper).await;
         } else {
             if let Some(driver) = driver {
@@ -125,6 +126,7 @@ impl RunPipeline {
                     driver_log: &log,
                     redaction: &self.redaction,
                     keeper: self.keeper.as_ref(),
+                    background: self.engine.background_for(self.request.keeps_driver),
                 },
                 || {
                     self.record(&SessionEvent::state_changed(SessionState::Building))

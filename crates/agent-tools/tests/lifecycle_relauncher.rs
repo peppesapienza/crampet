@@ -103,6 +103,13 @@ impl DeviceLifecycle for RecordingLifecycle {
         Err(unused())
     }
 
+    async fn claim(
+        &self,
+        _: &DeviceId,
+    ) -> Result<Arc<dyn crampet_device::DeviceClaim>, CrampetError> {
+        Ok(Arc::new(()))
+    }
+
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
         Err(unused())
     }

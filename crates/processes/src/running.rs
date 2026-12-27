@@ -116,9 +116,10 @@ pub trait RunningProcess: Send + Sync + Debug {
         self.wait_for_exit().await;
     }
 
-    /// Writes the child's output to `output` from its next line on (created or truncated; dropped
-    /// when `None`), hiding `redaction`'s secrets and every one hidden so far, as a line can come
-    /// late. Only for a child started with an output file.
+    /// Writes the child's output to `output` from its next line on (created or truncated), hiding
+    /// `redaction`'s secrets and every one hidden so far, as a line can come late. `None` drops the
+    /// output and lets go of the secrets: whoever gives it an output again hides them again. Only
+    /// for a child started with an output file.
     fn redirect_output(
         &self,
         output: Option<&Path>,

@@ -19,6 +19,9 @@ pub struct EngineConfiguration {
     /// override the environment's file (D39, D40). It may hold secrets, so the configuration
     /// prints without it.
     pub environment: BTreeMap<String, String>,
+    /// The `crampet` that `KeepsDriver::InBackground` starts the background service with; `None`
+    /// never starts one.
+    pub background: Option<PathBuf>,
 }
 
 impl EngineConfiguration {
@@ -26,14 +29,23 @@ impl EngineConfiguration {
         Self {
             store: store.into(),
             environment,
+            background: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_background(mut self, crampet: Option<PathBuf>) -> Self {
+        self.background = crampet;
+        self
     }
 
     /// The store `CRAMPET_STORE` names, else the OS's (`~/Library/Application Support/Crampet` on
     /// macOS), with this process's environment. Fails with `STORAGE_FAILED` without a home folder.
     pub fn from_process() -> Result<Self, CrampetError> {
+        let store = crampet_persistence::store::default_location()?;
         Ok(Self::new(
-            crampet_persistence::store::default_location()?,
+            // The background service runs in another folder.
+            std::path::absolute(&store).unwrap_or(store),
             crampet_secrets::process_environment(),
         ))
     }

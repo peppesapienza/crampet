@@ -115,6 +115,24 @@ impl SecretRedaction {
         joined
     }
 
+    /// Each value with the text shown for it, for the one place that hands a redaction to another
+    /// process of the user's (ADR-0020); `from_exposed` is its other end.
+    pub fn exposed(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.replacements
+            .iter()
+            .map(|replacement| (replacement.value.as_str(), replacement.shown.as_str()))
+    }
+
+    pub fn from_exposed(replacements: impl IntoIterator<Item = (String, String)>) -> Self {
+        Self::sorted(
+            replacements
+                .into_iter()
+                .filter(|(value, _)| !value.is_empty())
+                .map(|(value, shown)| Replacement { value, shown })
+                .collect(),
+        )
+    }
+
     /// Whether there is nothing to redact, so callers can skip rebuilding what they would map.
     pub fn is_empty(&self) -> bool {
         self.replacements.is_empty()

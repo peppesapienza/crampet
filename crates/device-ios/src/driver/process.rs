@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
-use crampet_device::{DeviceClaim, DeviceId};
+use crampet_device::{DeviceClaim, DeviceId, DriverAddress};
 use crampet_driver_api::commands::{self, HealthCommand, ShutdownCommand};
 use crampet_driver_api::{EmptyPayload, HealthInfo, environment};
 use crampet_driver_client::DriverClient;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, SecretRedaction};
+use crampet_primitives::{CrampetError, Secret, SecretRedaction};
 use crampet_processes::{ProcessCommand, ProcessRunner, ProcessRunning, RunningProcess, StopGrace};
 use tokio::sync::watch;
 
@@ -64,6 +64,7 @@ pub enum DriverProcessState {
 struct Shared {
     state: DriverProcessState,
     client: Option<DriverClient>,
+    address: Option<DriverAddress>,
     health: Option<HealthInfo>,
     child: Option<Arc<dyn RunningProcess>>,
     generation: u64,
@@ -97,6 +98,7 @@ impl DriverProcess {
             shared: Arc::new(Mutex::new(Shared {
                 state: DriverProcessState::Idle,
                 client: None,
+                address: None,
                 health: None,
                 child: None,
                 generation: 0,
@@ -141,6 +143,11 @@ impl DriverProcess {
     /// The running driver's client; `None` unless `state` is `Ready`.
     pub fn client(&self) -> Option<DriverClient> {
         self.shared().client.clone()
+    }
+
+    /// Where the running driver answers; `None` unless `state` is `Ready`.
+    pub fn address(&self) -> Option<DriverAddress> {
+        self.shared().address.clone()
     }
 
     /// What the driver answered to `health` when it became ready (including its
@@ -220,6 +227,7 @@ impl DriverProcess {
             let mut shared = self.shared();
             shared.state = DriverProcessState::Stopped;
             shared.health = None;
+            shared.address = None;
             (shared.child.take(), shared.client.take())
         };
         let Some(child) = child.filter(|child| child.is_running()) else {
@@ -258,8 +266,8 @@ impl DriverProcess {
             .is_ok()
     }
 
-    /// Writes the running driver's output to this log instead, also hiding these secrets; drops it
-    /// for `None`.
+    /// Writes the running driver's output to this log instead, also hiding these secrets; for
+    /// `None`, drops it and lets go of them.
     pub fn log_to(&self, log: Option<(&Path, &SecretRedaction)>) -> Result<(), CrampetError> {
         let child = self.shared().child.clone().ok_or_else(|| {
             CrampetError::new(Code::DriverUnavailable, "The driver isn't running")
@@ -312,7 +320,7 @@ impl DriverProcess {
             claim: self.claim().clone(),
         }));
 
-        let client = DriverClient::on_port(port, Some(token));
+        let client = DriverClient::on_port(port, Some(token.clone()));
         let result = self
             .wait_until_healthy(&client, child.as_ref(), &mut cancelled)
             .await
@@ -336,6 +344,10 @@ impl DriverProcess {
                 let mut shared = self.shared();
                 shared.state = DriverProcessState::Ready;
                 shared.client = Some(client.clone());
+                shared.address = Some(DriverAddress {
+                    port,
+                    token: Secret::new(token),
+                });
                 shared.health = Some(health);
                 let elapsed_ms = elapsed_ms(started);
                 tracing::info!(port, elapsed_ms, "driver started and answering");
@@ -481,6 +493,7 @@ fn watch_exit(shared: Weak<Mutex<Shared>>, child: Arc<dyn RunningProcess>, gener
         }
         shared.child = None;
         shared.client = None;
+        shared.address = None;
         shared.health = None;
         if shared.state != DriverProcessState::Stopped {
             tracing::debug!(exit_code = code, "driver exited on its own");

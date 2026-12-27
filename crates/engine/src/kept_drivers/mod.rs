@@ -1,5 +1,8 @@
 //! Drivers that outlive the run that started them, for the next one on their device (ADR-0019).
-//! Nothing outlives the engine: whoever keeps drivers ends with `Engine::shutdown`.
+//! Nothing here outlives the engine: whoever keeps drivers ends with `Engine::shutdown`. The background
+//! service (ADR-0020) is an engine that only does this.
+
+mod seen_secrets;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -7,13 +10,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use crampet_device::{DeviceClaim, DeviceId, DeviceLocale, HeldDevices, LaunchedDriver};
-use crampet_primitives::SecretRedaction;
+use crampet_device::{
+    DeviceClaim, DeviceId, DeviceLocale, DriverLauncher, HeldDevices, LaunchedDriver,
+};
+use crampet_primitives::{CrampetError, Platform, SecretRedaction};
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+
+use crate::background::{Background, KeptDriver, Lease};
+use seen_secrets::SeenSecrets;
 
 /// For whom a driver is kept: one per project, cancelled when its drivers are to go, those its
 /// runs under way would leave included.
@@ -31,6 +39,9 @@ pub(crate) struct ReusableDriver {
     pub(crate) products: PathBuf,
     /// How many times it has been kept.
     pub(crate) uses: u32,
+    seen: SeenSecrets,
+    /// Set when it runs in the background service, which keeps it.
+    pub(crate) lease: Option<Lease>,
 }
 
 /// A driver stopped if this is dropped holding it: a cancelled preparation can't await.
@@ -94,6 +105,7 @@ struct Idle {
     keeper: Keeper,
     /// Tells this stay from the driver's earlier ones, which may still be watched.
     stay: u64,
+    expires: Instant,
 }
 
 impl Shared {
@@ -159,6 +171,7 @@ impl KeptDrivers {
                     driver,
                     keeper: keeper.clone(),
                     stay,
+                    expires: Instant::now() + Self::IDLE_LIMIT,
                 };
                 state.idle.insert(device.clone(), idle);
                 Ok(stay)
@@ -178,8 +191,7 @@ impl KeptDrivers {
         let shared = Arc::downgrade(&self.0);
         // A task of its own: nothing awaits an idle driver. It holds the drivers only weakly.
         tokio::spawn(async move {
-            let expires = Instant::now() + Self::IDLE_LIMIT;
-            while goes_on(&shared, &device, stay, expires) {
+            while goes_on(&shared, &device, stay) {
                 tokio::time::sleep(Self::LOOK).await;
             }
         });
@@ -207,6 +219,24 @@ impl KeptDrivers {
         state.idle.retain(|_, idle| !idle.keeper.is_cancelled());
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.state().idle.is_empty()
+    }
+
+    pub(crate) fn list(&self) -> Vec<KeptDriver> {
+        let state = self.0.state();
+        let mut kept: Vec<KeptDriver> = state
+            .idle
+            .iter()
+            .map(|(device, idle)| KeptDriver {
+                device: device.clone(),
+                stops_in: idle.expires.saturating_duration_since(Instant::now()),
+            })
+            .collect();
+        kept.sort_by(|a, b| a.device.cmp(&b.device));
+        kept
+    }
+
     /// Waits for every stop in progress, those a cancelled preparation left behind included.
     pub(crate) async fn stopped(&self) {
         self.0.stopping.wait().await;
@@ -215,7 +245,7 @@ impl KeptDrivers {
 
 /// Whether the driver is still in its `stay`, which ends here when it has lasted too long or
 /// another process wants the device.
-fn goes_on(shared: &Weak<Shared>, device: &DeviceId, stay: u64, expires: Instant) -> bool {
+fn goes_on(shared: &Weak<Shared>, device: &DeviceId, stay: u64) -> bool {
     let Some(shared) = shared.upgrade() else {
         return false;
     };
@@ -224,7 +254,7 @@ fn goes_on(shared: &Weak<Shared>, device: &DeviceId, stay: u64, expires: Instant
         return false;
     };
     let is_wanted = idle.driver.driver().claim.is_wanted();
-    if !is_wanted && Instant::now() < expires {
+    if !is_wanted && Instant::now() < idle.expires {
         return true;
     }
     tracing::debug!(%device, is_wanted, "kept driver stopped");
@@ -233,15 +263,18 @@ fn goes_on(shared: &Weak<Shared>, device: &DeviceId, stay: u64, expires: Instant
     false
 }
 
-/// One preparation's way to the kept drivers: the boot takes the one on its device, if this
-/// session may use it and it still answers, and stops it otherwise.
+/// One preparation's way to the kept drivers, here or in the background service: the boot takes the
+/// one on its device, if this session may use it and it still answers, and stops it otherwise.
 pub(crate) struct Handover<'a> {
     kept: &'a KeptDrivers,
-    /// Set when this session uses a kept driver and leaves its own.
+    /// Set when this session uses a driver kept here and leaves its own.
     keeper: Option<&'a Keeper>,
+    /// Set when the background service does both for it.
+    background: Option<(&'a Background, Platform)>,
     locale: &'a DeviceLocale,
     /// Here through every check of it, so a preparation dropped in one doesn't lose it.
     taken: Mutex<Option<StopOnDrop>>,
+    lease: Mutex<Option<Lease>>,
 }
 
 impl<'a> Handover<'a> {
@@ -253,9 +286,21 @@ impl<'a> Handover<'a> {
         Self {
             kept,
             keeper,
+            background: None,
             locale,
             taken: Mutex::new(None),
+            lease: Mutex::new(None),
         }
+    }
+
+    #[must_use]
+    pub(crate) fn with_background(
+        mut self,
+        background: Option<&'a Background>,
+        platform: Platform,
+    ) -> Self {
+        self.background = background.map(|background| (background, platform));
+        self
     }
 
     fn slot(&self) -> MutexGuard<'_, Option<StopOnDrop>> {
@@ -265,7 +310,7 @@ impl<'a> Handover<'a> {
     /// The driver the boot took, if there is one, logging to this session's `log`; stopped
     /// instead if it isn't what `products` would start or no longer answers: the boot may have
     /// rebooted the device since it was taken.
-    pub(crate) async fn reuse(
+    async fn reuse(
         &self,
         products: &Path,
         log: &Path,
@@ -273,10 +318,14 @@ impl<'a> Handover<'a> {
     ) -> Option<StopOnDrop> {
         let driver = self.slot().as_ref()?.driver().clone();
         let is_fit = driver.products == products
+            && driver.seen.are_all_in(redaction)
             && driver.running.answers().await
             && driver.running.log_to(Some((log, redaction))).is_ok();
-        let taken = self.slot().take()?;
+        let mut taken = self.slot().take()?;
         if is_fit {
+            if let Some(driver) = &mut taken.driver {
+                driver.seen = SeenSecrets::of(redaction);
+            }
             tracing::info!(device = %driver.device, uses = driver.uses, "driver reused");
             return Some(taken);
         }
@@ -286,13 +335,59 @@ impl<'a> Handover<'a> {
         None
     }
 
-    pub(crate) fn guard(&self, driver: ReusableDriver) -> StopOnDrop {
-        self.kept.guard(driver)
+    fn lease(&self) -> Option<Lease> {
+        let lease = self.lease.lock().unwrap_or_else(PoisonError::into_inner);
+        lease.clone()
+    }
+
+    /// A driver of `products` on `device`: the kept one if it fits, else a new one, started in the
+    /// background service when it holds the device.
+    pub(crate) async fn start(
+        &self,
+        drivers: &dyn DriverLauncher,
+        products: &Path,
+        device: &DeviceId,
+        claim: &Arc<dyn DeviceClaim>,
+        log: &Path,
+        redaction: &SecretRedaction,
+    ) -> Result<StopOnDrop, CrampetError> {
+        if let Some(kept) = self.reuse(products, log, redaction).await {
+            return Ok(kept);
+        }
+        let lease = self.lease();
+        let running = match &lease {
+            Some(lease) => lease.start(drivers, products, log, redaction).await?,
+            None => Arc::from(
+                drivers
+                    .start(products, device, Arc::clone(claim), log, redaction)
+                    .await?,
+            ),
+        };
+        Ok(self.kept.guard(ReusableDriver {
+            running,
+            claim: Arc::clone(claim),
+            device: device.clone(),
+            locale: self.locale.clone(),
+            products: products.to_owned(),
+            uses: 0,
+            seen: SeenSecrets::of(redaction),
+            lease,
+        }))
+    }
+
+    /// `KeptDrivers::keep`, for a driver this preparation started.
+    pub(crate) async fn keep(&self, driver: StopOnDrop, keeper: &Keeper) {
+        self.kept.keep(driver.release(), keeper).await;
     }
 
     /// After a preparation that failed, with the driver it `started` if it got that far: no
     /// session has driven with it, so it's as good as it was.
     pub(crate) async fn give_back(&self, started: Option<StopOnDrop>) {
+        if let Some(lease) = self.lease() {
+            drop(started.map(StopOnDrop::release));
+            lease.release(false).await;
+            return;
+        }
         let Some(driver) = started.or_else(|| self.slot().take()) else {
             return;
         };
@@ -304,9 +399,9 @@ impl<'a> Handover<'a> {
     }
 }
 
-#[async_trait]
-impl HeldDevices for Handover<'_> {
-    async fn take(&self, device: &DeviceId) -> Option<Arc<dyn DeviceClaim>> {
+impl Handover<'_> {
+    /// The claim of the driver kept here, if this session can use it.
+    pub(crate) async fn take_kept(&self, device: &DeviceId) -> Option<Arc<dyn DeviceClaim>> {
         let kept = self.kept.take(device)?;
         let driver = kept.driver().clone();
         *self.slot() = Some(kept);
@@ -320,6 +415,20 @@ impl HeldDevices for Handover<'_> {
         let kept = self.slot().take()?;
         kept.stop().await;
         None
+    }
+}
+
+#[async_trait]
+impl HeldDevices for Handover<'_> {
+    async fn take(&self, device: &DeviceId) -> Option<Arc<dyn DeviceClaim>> {
+        if let Some(claim) = self.take_kept(device).await {
+            return Some(claim);
+        }
+        let (background, platform) = self.background?;
+        let lease = background.lease(platform, device, self.locale).await?;
+        let claim = lease.claim();
+        *self.lease.lock().unwrap_or_else(PoisonError::into_inner) = Some(lease);
+        Some(claim)
     }
 }
 

@@ -59,7 +59,8 @@ holders.
 Loopback TCP, one JSON message a line, the same on the three OSes. **The connection is the lease**, so the kernel says
 when a command died. The port and a random token are in a file in the store that only the user can read (`0600`; the
 user's ACL on Windows). The first line must carry the token, or the connection is closed; a web page's request isn't
-JSON, so it gets nowhere. One service per store.
+JSON, so it gets nowhere. The service answers with a second value from that file before it's sent any secret: a killed
+one leaves the file behind, and another user's process can have its port by then. One service per store.
 
 ### Secrets
 The command sends the values its run can type, because the driver's log has to hide them (ADR-0019). **The service
@@ -123,3 +124,17 @@ says so in one line, with how to stop it.
 - Two runs with different secrets: neither is in any file under the store, or in the service's log, and the second
   gets a driver of its own.
 - After an upgrade with an old service running, the next command passes, and the one after it is fast.
+
+### Results (2026-12-27, #385)
+Release build, iOS 27.2, on a Mac that was also building. Medians, n=10:
+
+| | Without the service | With it | Bar |
+|---|---|---|---|
+| `crampet run`, one step | 11.4 s | first 10.8 s, second 6.9 s | first no slower, second < 7.5 s |
+| `crampet device`, first screen | 9.35 s | 5.25 s | < 5.5 s |
+
+- Repeats: 50 one-step runs and 10 runs of the six flows, all passed, instead of 50 runs of the six flows (~80 min).
+  First and last ten one-step runs: 6.8 s and 6.7 s. The six flows took 100.5–104.4 s each, with no trend.
+- `SIGKILL` of the command, then of the service: the next run passed 10 of 10 each, with one driver.
+- Secrets: none in the store or in the service's environment. The check found an older leak, in Xcode's build records
+  (#388).

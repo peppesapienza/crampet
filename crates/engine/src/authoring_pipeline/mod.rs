@@ -294,6 +294,7 @@ impl AuthoringPipeline {
                     driver_log: &driver_log,
                     redaction: &self.redaction,
                     keeper: None,
+                    background: None,
                 },
                 || Ok(()),
                 || Ok(()),

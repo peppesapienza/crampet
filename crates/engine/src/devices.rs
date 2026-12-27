@@ -26,23 +26,26 @@ impl Engine {
             .await
     }
 
-    /// Whether the app's runs leave their driver for the next one (`RunRequest::keeps_driver`,
-    /// ADR-0019): a setting of this machine's, on unless turned off. `STORAGE_FAILED` when the settings
-    /// can't be read.
+    /// Whether the app's runs and the CLI's commands leave their driver for the next one
+    /// (`RunRequest::keeps_driver`, ADR-0019 and ADR-0020): a setting of this machine's, on unless
+    /// turned off. `STORAGE_FAILED` when the settings can't be read.
     pub fn keeps_simulator_ready(&self) -> Result<bool, CrampetError> {
         let settings = MachineSettings::read(&self.configuration().settings())?;
         Ok(settings.keep_simulator_ready.unwrap_or(true))
     }
 
-    /// Turning it off has the kept drivers stop, without waiting for them; a run under way stops
-    /// its own at its end. Needs a Tokio runtime. `STORAGE_FAILED` when the settings can't be
-    /// written.
+    /// Turning it off has the kept drivers stop, the background service's too, without waiting for
+    /// them; a run under way stops its own at its end. Needs a Tokio runtime. `STORAGE_FAILED` when
+    /// the settings can't be written.
     pub fn set_keeps_simulator_ready(&self, keeps: bool) -> Result<(), CrampetError> {
         MachineSettings::update(&self.configuration().settings(), |settings| {
             settings.keep_simulator_ready = (!keeps).then_some(false);
         })?;
         if !keeps {
             self.kept_drivers().let_go(None);
+            // Nothing here depends on how that goes: an unused driver stops by itself in the end.
+            let engine = self.clone();
+            tokio::spawn(async move { engine.stop_background().await });
         }
         Ok(())
     }

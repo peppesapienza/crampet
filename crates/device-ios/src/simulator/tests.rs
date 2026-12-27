@@ -877,7 +877,7 @@ async fn delete_created_leaves_the_users_simulators() {
         [strings(&["simctl", "delete", id])]
     );
 
-    let _in_use = lifecycle.claim(&deleted[0]).await.unwrap();
+    let _in_use = lifecycle.claim(&deleted[0].id).await.unwrap();
     let error = lifecycle.delete_created().await.unwrap_err();
     assert_eq!(error.code, Code::DeviceUnavailable);
     assert_eq!(runner.xcrun_arguments().len(), 3, "only listed again");

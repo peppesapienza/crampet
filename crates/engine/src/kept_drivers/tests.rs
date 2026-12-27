@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use async_trait::async_trait;
-use crampet_device::UiDriver;
+use crampet_device::{DriverAddress, UiDriver};
 use crampet_primitives::CrampetError;
 
 use super::*;
@@ -19,6 +19,10 @@ struct FakeDriver {
 impl LaunchedDriver for FakeDriver {
     fn ui(&self) -> Arc<dyn UiDriver> {
         unreachable!("nothing drives here")
+    }
+
+    fn address(&self) -> Option<DriverAddress> {
+        None
     }
 
     async fn has_exited(&self) -> bool {
@@ -46,6 +50,8 @@ fn reusable(running: &Arc<FakeDriver>) -> ReusableDriver {
         locale: DeviceLocale::default(),
         products: PathBuf::from("/a.xctestrun"),
         uses: 0,
+        seen: SeenSecrets::of(&SecretRedaction::none()),
+        lease: None,
     }
 }
 
@@ -117,6 +123,29 @@ async fn a_driver_from_other_products_or_that_has_exited_is_stopped() {
     let exited = Arc::new(FakeDriver::default());
     exited.exited.store(true, Ordering::SeqCst);
     assert!(!reuse(&exited, "/a.xctestrun").await);
+}
+
+#[tokio::test]
+async fn a_driver_goes_only_to_a_session_that_hides_the_secrets_it_typed() {
+    let hiding = |secrets: &[(&str, &str)]| SecretRedaction::new(secrets.iter().copied());
+    for (next, is_reused) in [
+        (hiding(&[("PIN", "4321"), ("PASSWORD", "hunter2")]), true),
+        (hiding(&[("PIN", "1234")]), false),
+        (SecretRedaction::none(), false),
+    ] {
+        let (kept, locale) = (KeptDrivers::default(), DeviceLocale::default());
+        let (driver, keeper) = (Arc::default(), Keeper::new());
+        let handover = Handover::new(&kept, Some(&keeper), &locale);
+        *handover.slot() = Some(kept.guard(ReusableDriver {
+            seen: SeenSecrets::of(&hiding(&[("PIN", "4321")])),
+            ..reusable(&driver)
+        }));
+
+        let reused = handover.reuse(Path::new("/a.xctestrun"), Path::new("/log"), &next);
+
+        assert_eq!(reused.await.map(StopOnDrop::release).is_some(), is_reused);
+        assert_eq!(stops(&driver), u32::from(!is_reused));
+    }
 }
 
 #[tokio::test(start_paused = true)]

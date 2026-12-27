@@ -551,6 +551,13 @@ impl DeviceLifecycle for FakeDevice {
         ))
     }
 
+    async fn claim(
+        &self,
+        _: &DeviceId,
+    ) -> Result<std::sync::Arc<dyn crampet_device::DeviceClaim>, CrampetError> {
+        Ok(std::sync::Arc::new(()))
+    }
+
     async fn delete_created(&self) -> Result<Vec<DeviceInfo>, CrampetError> {
         Ok(Vec::new())
     }

@@ -375,3 +375,41 @@ async fn start_trapping(signals: &str) -> Box<dyn StreamingProcess> {
     tokio::spawn(async move { while lines.next().await.is_some() {} });
     child
 }
+
+#[tokio::test]
+async fn a_detached_process_outlives_its_runtime_in_a_session_of_its_own() {
+    let folder = std::env::temp_dir().join(format!("crampet-detached-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let (done, errors) = (folder.join("done"), folder.join("errors"));
+    std::fs::write(&errors, "another's\n").unwrap();
+    let script = format!(
+        "echo starting >&2; sleep 0.3; ps -o pgid= -p $$ > '{0}.tmp'; echo $$ >> '{0}.tmp'; mv '{0}.tmp' '{0}'",
+        done.display()
+    );
+    let command = ProcessCommand::new("/bin/sh", ["-c", &script]);
+
+    std::thread::spawn(move || {
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(async { crampet_processes::start_detached(&command, &errors) })
+            .unwrap();
+        assert!(!folder.join("done").exists());
+    })
+    .join()
+    .unwrap();
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !done.exists() {
+        assert!(std::time::Instant::now() < deadline, "it was stopped");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let written = std::fs::read_to_string(&done).unwrap();
+    let ids: Vec<&str> = written.split_whitespace().collect();
+    assert_eq!(ids[0], ids[1], "it leads its own group");
+    let errors = done.with_file_name("errors");
+    assert_eq!(
+        std::fs::read_to_string(errors).unwrap(),
+        "another's\nstarting\n"
+    );
+    std::fs::remove_dir_all(done.parent().unwrap()).unwrap();
+}

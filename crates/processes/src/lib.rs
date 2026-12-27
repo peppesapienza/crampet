@@ -16,7 +16,7 @@ mod running;
 mod tree;
 
 pub use command::{ProcessCommand, ProcessOutput};
-pub use runner::ProcessRunner;
+pub use runner::{ProcessRunner, start_detached};
 pub use running::{Lines, ProcessRunning, RunningProcess, StopGrace, StreamingProcess};
 pub use tree::Stop;
 

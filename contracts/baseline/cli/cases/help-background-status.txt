@@ -1,0 +1,12 @@
+$ crampet background status --help
+exit: 0
+--- stdout
+OVERVIEW: Say whether it's on, and which simulators are ready.
+
+USAGE: crampet background status
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

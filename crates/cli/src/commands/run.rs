@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crampet_device::{DeviceId, DeviceLocale};
-use crampet_engine::{Engine, ProjectWatch, RunRequest};
+use crampet_engine::{Engine, KeepsDriver, ProjectWatch, RunRequest};
 use crampet_execution::{HealMode, Trigger};
 use crampet_primitives::{CrampetError, FlowId};
 use crampet_projects::Project;
@@ -90,7 +90,12 @@ impl RunCommand {
             heal: self.heal,
             trigger: if self.ci { Trigger::Ci } else { Trigger::Cli },
             record_screen: !self.no_recording,
-            keeps_driver: self.watch,
+            keeps_driver: match (self.watch, self.ci) {
+                (true, _) => KeepsDriver::InProcess,
+                // A clean start, and no process left behind.
+                (false, true) => KeepsDriver::No,
+                (false, false) => KeepsDriver::InBackground,
+            },
             artifacts_directory: self.artifacts_directory.as_deref().map(absolute),
         }
     }
@@ -107,6 +112,7 @@ impl RunCommand {
             return Ok(self.watch(&engine, &project, interrupt).await);
         }
         let report = self.run(&engine, &project, &mut interrupt).await?;
+        super::background::say_if_started(&engine).await;
         if let Some(file) = self.junit_file()
             && let Err(error) = report.junit().write(&file)
         {

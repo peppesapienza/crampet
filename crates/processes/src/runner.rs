@@ -1,4 +1,4 @@
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
 use std::process::Stdio;
@@ -38,6 +38,20 @@ impl Default for ProcessRunner {
             output_limit: 64 << 20,
         }
     }
+}
+
+/// Starts `command` as a process that outlives this one and that no one here waits for or stops:
+/// in a session of its own, without this process's standard streams. Its stderr goes to `errors`
+/// (created or appended to: another one may be writing there). Needs a Tokio runtime, which reaps it if it ends first.
+pub fn start_detached(command: &ProcessCommand, errors: &Path) -> Result<(), CrampetError> {
+    let command = ProcessCommand {
+        detaches_from_terminal: true,
+        ..command.clone()
+    };
+    let errors = open(errors, OpenOptions::new().create(true).append(true))?;
+    spawn(&command, Stdio::null(), Stdio::from(errors))?;
+    command.log_started("detached");
+    Ok(())
 }
 
 type Captured = Result<(Vec<u8>, Vec<u8>), CrampetError>;
@@ -322,7 +336,15 @@ fn adopt(command: &ProcessCommand, child: &Child) -> Result<ProcessTree, Crampet
 }
 
 pub(crate) fn create(path: &Path) -> Result<File, CrampetError> {
-    File::create(path).map_err(|e| {
+    open(
+        path,
+        OpenOptions::new().create(true).write(true).truncate(true),
+    )
+}
+
+#[track_caller]
+fn open(path: &Path, options: &OpenOptions) -> Result<File, CrampetError> {
+    options.open(path).map_err(|e| {
         CrampetError::new(
             Code::ProcessFailed,
             format!("Can't create output file {}: {e}", path.display()),

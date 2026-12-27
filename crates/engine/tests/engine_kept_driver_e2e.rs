@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use crampet_device::DeviceId;
 use crampet_engine::session_event::{SessionEvent, SessionState};
-use crampet_engine::{Engine, EngineConfiguration, RunRequest};
+use crampet_engine::{Engine, EngineConfiguration, KeepsDriver, RunRequest};
 use crampet_execution::RunResultStatus;
 use crampet_primitives::FlowId;
 use crampet_projects::Project;
@@ -30,7 +30,7 @@ async fn run(engine: &Engine, project: &Project, flows: &[&str]) -> (String, Dur
         device: std::env::var("CRAMPET_E2E_DEVICE_ID")
             .ok()
             .map(DeviceId::new),
-        keeps_driver: true,
+        keeps_driver: KeepsDriver::InProcess,
         ..RunRequest::default()
     };
     let handle = engine.start_run(project, request).await.unwrap();

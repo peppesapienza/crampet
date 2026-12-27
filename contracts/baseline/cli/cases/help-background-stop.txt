@@ -1,0 +1,14 @@
+$ crampet background stop --help
+exit: 0
+--- stdout
+OVERVIEW: Stop the background process now; the next run starts another.
+
+A run in progress ends first.
+
+USAGE: crampet background stop
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

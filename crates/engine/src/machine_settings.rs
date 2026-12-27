@@ -24,7 +24,8 @@ pub(crate) struct MachineSettings {
     /// In the order they were added; `None` so a file without them still decodes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) agent_variables: Option<Vec<AgentVariableSetting>>,
-    /// Whether the app keeps its driver running between runs (ADR-0019); `None` is on.
+    /// Whether drivers are kept running between runs, by the app (ADR-0019) and by the background
+    /// service (ADR-0020); `None` is on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) keep_simulator_ready: Option<bool>,
 }

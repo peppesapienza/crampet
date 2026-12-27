@@ -1,0 +1,12 @@
+$ crampet background serve --help
+exit: 0
+--- stdout
+OVERVIEW: Be the background process. Commands start it themselves.
+
+USAGE: crampet background serve
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr
