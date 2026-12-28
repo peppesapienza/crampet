@@ -417,6 +417,11 @@ impl FakePlatform {
     pub fn log(&self) -> Vec<String> {
         self.calls.entries()
     }
+
+    /// The log itself, for a fake that behaves by what has happened so far.
+    pub fn calls(&self) -> Arc<CallLog> {
+        Arc::clone(&self.calls)
+    }
 }
 
 /// A driver that is `ui`.

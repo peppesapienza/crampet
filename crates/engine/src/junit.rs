@@ -186,12 +186,14 @@ impl JunitReport {
         TestCase {
             name: flow.id.to_string(),
             duration: None,
-            verdict: CaseVerdict::Problem {
-                element: Element::Error,
-                kind: self.session_ending(),
-                message: format!("stopped{at} before it finished"),
-                details: details.join("\n"),
-            },
+            verdict: CaseVerdict::Problem(
+                Element::Error,
+                Problem {
+                    kind: self.session_ending(),
+                    message: format!("stopped{at} before it finished"),
+                    details: details.join("\n"),
+                },
+            ),
         }
     }
 
@@ -199,13 +201,30 @@ impl JunitReport {
         let duration = Some(Duration::from_millis(
             u64::try_from(result.duration_ms).unwrap_or(0),
         ));
-        if result.status == RunResultStatus::Passed {
-            return TestCase {
-                name: flow.id.to_string(),
-                duration,
-                verdict: CaseVerdict::Passed,
-            };
+        let verdict = match result.status {
+            RunResultStatus::Passed => CaseVerdict::Passed,
+            RunResultStatus::Flaky => CaseVerdict::Flaky(
+                flow.earlier
+                    .iter()
+                    .filter_map(|attempt| Some(self.problem(attempt, attempt.result.as_ref()?)))
+                    .collect(),
+            ),
+            RunResultStatus::Failed => {
+                CaseVerdict::Problem(Element::Failure, self.problem(flow, result))
+            }
+            RunResultStatus::Error => {
+                CaseVerdict::Problem(Element::Error, self.problem(flow, result))
+            }
+        };
+        TestCase {
+            name: flow.id.to_string(),
+            duration,
+            verdict,
         }
+    }
+
+    /// Why an attempt that didn't pass stopped, and where its evidence is.
+    fn problem(&self, flow: &ProgressFlow, result: &FlowRecord) -> Problem {
         let mut details = Vec::new();
         if let Some(path) = &result.stopped_at {
             details.push(match flow.intent(path) {
@@ -234,27 +253,17 @@ impl JunitReport {
         .flatten()
         .collect::<Vec<_>>()
         .join(": ");
-        let failed = result.status == RunResultStatus::Failed;
         let message = if !message.is_empty() {
             message
-        } else if failed {
+        } else if result.status == RunResultStatus::Failed {
             "failed".to_owned()
         } else {
             "couldn't go on".to_owned()
         };
-        TestCase {
-            name: flow.id.to_string(),
-            duration,
-            verdict: CaseVerdict::Problem {
-                element: if failed {
-                    Element::Failure
-                } else {
-                    Element::Error
-                },
-                kind,
-                message,
-                details: details.join("\n"),
-            },
+        Problem {
+            kind,
+            message,
+            details: details.join("\n"),
         }
     }
 
@@ -265,15 +274,17 @@ impl JunitReport {
             return CaseVerdict::Skipped("not run: the run was cancelled".to_owned());
         }
         let error = self.progress.error.as_ref();
-        CaseVerdict::Problem {
-            element: Element::Error,
-            kind: self.session_ending(),
-            message: format!(
-                "not run: {}",
-                error.map_or("the run ended early", |error| error.message.as_str())
-            ),
-            details: error.map_or_default(|error| error.lines().join("\n")),
-        }
+        CaseVerdict::Problem(
+            Element::Error,
+            Problem {
+                kind: self.session_ending(),
+                message: format!(
+                    "not run: {}",
+                    error.map_or("the run ended early", |error| error.message.as_str())
+                ),
+                details: error.map_or_default(|error| error.lines().join("\n")),
+            },
+        )
     }
 
     /// The type of a stopped or unrun flow's error: the session's error code, else how it ended.
@@ -302,6 +313,7 @@ fn status(status: RunResultStatus) -> &'static str {
         RunResultStatus::Passed => "passed",
         RunResultStatus::Failed => "failed",
         RunResultStatus::Error => "error",
+        RunResultStatus::Flaky => "flaky",
     }
 }
 
@@ -333,21 +345,35 @@ impl Element {
 
 enum CaseVerdict {
     Passed,
+    /// Passed, after these attempts failed (D85).
+    Flaky(Vec<Problem>),
     /// A `failure` or an `error`.
-    Problem {
-        element: Element,
-        kind: String,
-        message: String,
-        details: String,
-    },
+    Problem(Element, Problem),
     Skipped(String),
+}
+
+struct Problem {
+    kind: String,
+    message: String,
+    details: String,
+}
+
+impl Problem {
+    fn line(&self, element: &str) -> String {
+        format!(
+            "      <{element} message=\"{}\" type=\"{}\">{}</{element}>",
+            attribute_escaped(&self.message),
+            attribute_escaped(&self.kind),
+            text_escaped(&self.details)
+        )
+    }
 }
 
 impl CaseVerdict {
     fn element(&self) -> Option<Element> {
         match self {
-            CaseVerdict::Passed => None,
-            CaseVerdict::Problem { element, .. } => Some(*element),
+            CaseVerdict::Passed | CaseVerdict::Flaky(_) => None,
+            CaseVerdict::Problem(element, _) => Some(*element),
             CaseVerdict::Skipped(_) => Some(Element::Skipped),
         }
     }
@@ -379,24 +405,15 @@ impl TestCase {
                 ),
                 "    </testcase>".to_owned(),
             ],
-            CaseVerdict::Problem {
-                element,
-                kind,
-                message,
-                details,
-            } => {
-                let element = element.as_str();
-                vec![
-                    open + ">",
-                    format!(
-                        "      <{element} message=\"{}\" type=\"{}\">{}</{element}>",
-                        attribute_escaped(message),
-                        attribute_escaped(kind),
-                        text_escaped(details)
-                    ),
-                    "    </testcase>".to_owned(),
-                ]
-            }
+            CaseVerdict::Flaky(failures) => std::iter::once(open + ">")
+                .chain(failures.iter().map(|failure| failure.line("flakyFailure")))
+                .chain(["    </testcase>".to_owned()])
+                .collect(),
+            CaseVerdict::Problem(element, problem) => vec![
+                open + ">",
+                problem.line(element.as_str()),
+                "    </testcase>".to_owned(),
+            ],
         }
     }
 }

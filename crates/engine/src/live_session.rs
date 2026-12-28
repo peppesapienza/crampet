@@ -124,9 +124,13 @@ impl LiveSession {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Writes a run's evidence to the session's folder and logs each file (D30).
-    pub(crate) fn record_evidence(&self, result: &RunResult) -> Result<(), CrampetError> {
-        let evidence = result.evidence_files();
+    /// Writes the evidence of a flow's `attempt` to the session's folder and logs each file (D30).
+    pub(crate) fn record_evidence(
+        &self,
+        result: &RunResult,
+        attempt: u32,
+    ) -> Result<(), CrampetError> {
+        let evidence = result.evidence_files(attempt);
         self.folder.write_evidence(&evidence)?;
         for file in evidence {
             self.record(&SessionEvent::ArtifactCreated { path: file.path })?;

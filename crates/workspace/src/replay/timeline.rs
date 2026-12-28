@@ -84,13 +84,11 @@ impl ReplayEvent {
                     StepStatus::Passed | StepStatus::Skipped => Marker::Warning,
                 },
             },
-            ReplayEventKind::FlowFinished { result } => {
-                if result.status == RunResultStatus::Passed {
-                    Marker::Flow
-                } else {
-                    Marker::Failure
-                }
-            }
+            ReplayEventKind::FlowFinished { result } => match result.status {
+                RunResultStatus::Passed => Marker::Flow,
+                RunResultStatus::Flaky => Marker::Warning,
+                RunResultStatus::Failed | RunResultStatus::Error => Marker::Failure,
+            },
             ReplayEventKind::Log { level, .. } => {
                 if *level == LogLevel::Error {
                     Marker::Failure

@@ -2,9 +2,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
-use crampet_device::{DeviceSession, DeviceSpec, LaunchedDriver};
+use crampet_device::{DeviceLifecycle, DeviceSession, DeviceSpec, LaunchedDriver};
 use crampet_execution::{
-    AppUnderTest, Run, RunEvent, RunRepository, RunResult, RunSetup, RunStatus, Runner, Variables,
+    AppUnderTest, Run, RunEvent, RunRepository, RunResult, RunResultStatus, RunSetup, RunStatus,
+    Runner, Variables,
 };
 use crampet_flows::{Flow, FlowLibrary};
 use crampet_primitives::error::Code;
@@ -21,9 +22,8 @@ use crate::session_event::{
 };
 use crate::{Engine, elapsed_ms};
 
-/// How many times a run starts its driver again (D86). Each flow runs once, so it starts at
-/// most once for a flow.
-const MAX_RESTARTS: u32 = 3;
+/// How many times a run starts its driver again, at most once for a flow (D86).
+const MAX_RESTARTS: usize = 3;
 
 /// A run session's work, once `start_run` has checked its inputs (docs/03-domain-model.md, Run
 /// session): `building` the app and the driver, `preparingDevice` (boot in the run's locale,
@@ -231,9 +231,14 @@ impl RunPipeline {
 
         self.record(&SessionEvent::state_changed(SessionState::Executing))?;
         let library = Arc::new(self.library.clone());
-        let mut restarts = 0;
+        // The flows during which the driver was started again.
+        let mut restarted = Vec::new();
+        let retries = self
+            .request
+            .retries
+            .unwrap_or(self.project.config.defaults.retries);
         for (index, flow) in self.flows.iter().enumerate() {
-            let runner = Runner::new(
+            let mut runner = Runner::new(
                 AppUnderTest {
                     app_id: self.app_id.clone(),
                     build: build.artifact.clone(),
@@ -244,17 +249,28 @@ impl RunPipeline {
                 library.clone(),
                 runner_configuration(&self.project.config),
             );
-            let result = self.run_flow(flow, &runner, driver.as_ref()).await?;
-            if !has_stopped(driver.as_ref(), &result).await {
-                continue;
-            }
-            let is_last = index + 1 == self.flows.len();
-            match self
-                .after_driver_stopped(flow, is_last, &mut restarts, progress)
-                .await?
-            {
-                Some(next) => driver = next,
-                None => break,
+            for attempt in 1.. {
+                if attempt > 1 {
+                    // A retry starts from a clean state.
+                    reinstall(lifecycle.as_ref(), &mut runner).await?;
+                }
+                let result = self
+                    .run_flow(flow, attempt, &runner, driver.as_ref())
+                    .await?;
+                // A flow that couldn't go on says nothing that running it again would settle.
+                let runs_again = result.status == RunResultStatus::Failed && attempt <= retries;
+                if has_stopped(driver.as_ref(), &result).await {
+                    let is_last = !runs_again && index + 1 == self.flows.len();
+                    let next = self
+                        .after_driver_stopped(flow, is_last, &mut restarted, progress)
+                        .await?;
+                    if let Some(next) = next {
+                        driver = next;
+                    }
+                }
+                if !runs_again {
+                    break;
+                }
             }
         }
         Ok(())
@@ -266,7 +282,7 @@ impl RunPipeline {
         &self,
         flow: &Flow,
         is_last: bool,
-        restarts: &mut u32,
+        restarted: &mut Vec<FlowId>,
         progress: &Mutex<Progress>,
     ) -> Result<Option<Arc<dyn LaunchedDriver>>, CrampetError> {
         self.session.device_restarting();
@@ -277,7 +293,7 @@ impl RunPipeline {
             progress.reusable.take()
         }
         .expect("a run has its driver while it runs flows");
-        let is_over_limit = *restarts == MAX_RESTARTS;
+        let is_over_limit = restarted.len() == MAX_RESTARTS || restarted.contains(&flow.id);
         let starts_again = !is_last && !is_over_limit;
         let kept = self.engine.kept_drivers();
         // The guard stops it even if the run is cancelled now.
@@ -300,7 +316,8 @@ impl RunPipeline {
                 return Err(CrampetError::new(
                     Code::DriverUnavailable,
                     format!(
-                        "The driver stopped during `{}`, after starting again {MAX_RESTARTS} times",
+                        "The driver stopped during `{}`: it starts again at most once for a flow \
+                         and {MAX_RESTARTS} times in a run",
                         flow.id
                     ),
                 )
@@ -311,9 +328,9 @@ impl RunPipeline {
             }
             return Ok(None);
         }
-        *restarts += 1;
+        restarted.push(flow.id.clone());
         // A log of its own: the one that stopped keeps what it said.
-        let name = format!("driver-{}.log", *restarts + 1);
+        let name = format!("driver-{}.log", restarted.len() + 1);
         let log = self.session.folder.artifacts().join(&name);
         let drivers = Arc::clone(&self.engine.adapters().on(self.platform)?.drivers);
         let new = kept
@@ -334,6 +351,7 @@ impl RunPipeline {
     async fn run_flow(
         &self,
         flow: &Flow,
+        attempt: u32,
         runner: &Runner,
         driver: &dyn LaunchedDriver,
     ) -> Result<RunResult, CrampetError> {
@@ -354,21 +372,25 @@ impl RunPipeline {
                 *failure = Some(error);
             }
         };
-        let result = runner
+        let mut result = runner
             .run(flow, &device_session, &self.variables, &events)
             .await;
         if let Some(error) = failure.into_inner().unwrap_or_else(PoisonError::into_inner) {
             return Err(error);
         }
+        if attempt > 1 && result.status == RunResultStatus::Passed {
+            result.status = RunResultStatus::Flaky;
+        }
         tracing::info!(
             session = %self.session.id,
             flow = %flow.id,
+            attempt,
             status = ?result.status,
             steps = result.steps.len(),
             elapsed_ms = u64::try_from(result.duration.as_millis()).unwrap_or(u64::MAX),
             "flow finished"
         );
-        self.session.record_evidence(&result)?;
+        self.session.record_evidence(&result, attempt)?;
         let finished = self.record(&SessionEvent::RunFlowFinished {
             result: FlowRecord::from(&result),
         })?;
@@ -401,6 +423,18 @@ impl RunPipeline {
     fn record(&self, event: &SessionEvent) -> Result<SessionEntry, CrampetError> {
         self.session.record(event)
     }
+}
+
+/// Puts the app back with none of its data, so the runner doesn't have to.
+async fn reinstall(
+    lifecycle: &dyn DeviceLifecycle,
+    runner: &mut Runner,
+) -> Result<(), CrampetError> {
+    lifecycle
+        .reinstall(&runner.app.app_id, &runner.app.build, &runner.device)
+        .await?;
+    runner.app.is_newly_installed = true;
+    Ok(())
 }
 
 /// Whether the driver stopped serving during the flow: it exited, or the flow couldn't reach it

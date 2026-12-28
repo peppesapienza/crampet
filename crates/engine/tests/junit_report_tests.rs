@@ -112,7 +112,7 @@ fn xml(events: Vec<SessionEvent>, flows: &[&str], skipped: Vec<SkippedFlow>) -> 
 
 /// A flow's events: step s1 passes; then, unless the flow passed, s2 stops it.
 fn flow(flow: &str, status: RunResultStatus) -> Vec<SessionEvent> {
-    let passed = status == RunResultStatus::Passed;
+    let passed = status.has_passed();
     let mut events = vec![
         SessionEvent::RunFlowStarted { flow_id: id(flow) },
         SessionEvent::RunStepStarted {
@@ -379,4 +379,27 @@ fn writes_the_file_creating_its_folder() {
     report.write(&file).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), report.xml());
     fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_flaky_flow_passes_and_keeps_its_failed_attempts() {
+    let mut events = flow("a", RunResultStatus::Failed);
+    events.extend(flow("a", RunResultStatus::Flaky));
+    events.push(state(SessionState::Completed));
+    let xml = xml(events, &["a"], vec![]);
+
+    assert!(
+        xml.contains(r#"tests="1" failures="0" errors="0" skipped="0""#),
+        "{xml}"
+    );
+    assert!(
+        xml.contains(&format!(
+            "{}\n      {}{}",
+            r#"<testcase name="a" classname="crampet" time="12.000">"#,
+            r#"<flakyFailure message="at s2: Nothing matches home.greeting" type="TARGET_NOT_FOUND">"#,
+            "s2: Home greets the user",
+        )),
+        "{xml}"
+    );
+    assert!(xml.contains("</flakyFailure>\n    </testcase>"), "{xml}");
 }

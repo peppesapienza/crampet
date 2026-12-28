@@ -30,6 +30,7 @@ environments:
 defaults:
   timeoutMs: 15000
   verificationRuns: 5
+  retries: 2
 interruptions:
   - title: "Enjoying App?"
     buttons: ["Not Now", "Rate"]
@@ -198,6 +199,7 @@ fn refusals() -> Vec<(String, &'static str)> {
             minimal("defaults: { verificationRuns: 0 }"),
             "at least one verification run",
         ),
+        (minimal("defaults: { retries: -1 }"), "Retries must be 0"),
         (
             minimal("defaults: { timeoutMs: 0 }"),
             "The timeout must be positive",
@@ -250,6 +252,7 @@ fn reads_every_key() {
 
     assert_eq!(config.defaults.timeout, Duration::from_secs(15));
     assert_eq!(config.defaults.verification_runs, 5);
+    assert_eq!(config.defaults.retries, 2);
 
     assert_eq!(
         config.interruptions,
@@ -361,7 +364,7 @@ fn defaults_match_the_decisions() {
 fn writes_defaults_as_nothing() {
     let explicit = read(&minimal(
         "device: { locale: en_US }
-defaults: { timeoutMs: 10000, verificationRuns: 3 }
+defaults: { timeoutMs: 10000, verificationRuns: 3, retries: 0 }
 evidence: { screenshots: divergence }
 healing: { mode: propose, autoApply: { maxOps: 2 } }
 agents:

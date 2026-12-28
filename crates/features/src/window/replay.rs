@@ -388,6 +388,7 @@ fn event_title(event: &ReplayEvent, replay: &ReplayModel) -> (String, Option<Str
         ReplayEventKind::FlowFinished { result } => (
             match (result.status, &result.stopped_at) {
                 (RunResultStatus::Passed, _) => format!("{} passed", name(&result.flow_id)),
+                (RunResultStatus::Flaky, _) => format!("{} was flaky", name(&result.flow_id)),
                 (_, Some(path)) => {
                     format!("{} failed at {}", name(&result.flow_id), step_title(path))
                 }

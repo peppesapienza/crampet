@@ -302,7 +302,9 @@ fn action_line(action: &TraceAction) -> String {
 fn verdict(result: &FlowRecord, run: i64, runs: i64) -> String {
     let duration = Duration::from_millis(u64::try_from(result.duration_ms).unwrap_or_default());
     match result.status {
-        RunResultStatus::Passed => format!("  Run {run} of {runs} passed ({}).", duration.shown()),
+        RunResultStatus::Passed | RunResultStatus::Flaky => {
+            format!("  Run {run} of {runs} passed ({}).", duration.shown())
+        }
         RunResultStatus::Failed | RunResultStatus::Error => {
             let at = result
                 .stopped_at

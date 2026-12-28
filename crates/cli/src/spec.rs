@@ -257,8 +257,9 @@ pub const RUN: Spec = leaf(
      between, so a rerun starts sooner; no other run can use the simulator meanwhile. Ctrl-C \
      ends it: 130 if it stops a run, 0 if it was waiting, whatever the last run did.\n\
      \n\
-     Exit codes: 0 every flow passed; 1 a flow failed; 2 the run couldn't start or go on (the \
-     project, an environment, the build, the simulator, the driver); 130 cancelled.",
+     Exit codes: 0 every flow passed, flaky ones included (see --retries); 1 a flow failed; 2 \
+     the run couldn't start or go on (the project, an environment, the build, the simulator, the \
+     driver); 130 cancelled.",
     &[
         Arg::option(
             "flow",
@@ -294,6 +295,12 @@ pub const RUN: Spec = leaf(
         )
         .default("off")
         .values(&["off"]),
+        Arg::option(
+            "retries",
+            "n",
+            "Run a failed flow again up to n times; one that then passes is flaky (default: \
+             crampet.yaml's, or 0).",
+        ),
         Arg::flag("ci", "Record the run as one CI started."),
         Arg::flag(
             "watch",

@@ -195,6 +195,11 @@ they can't run in its environment, with why, D41), and returns while the session
    log of its own (`driver-2.log`, …), and the flows left run. A `log` warning records it. After 3 restarts in a run
    the next stop ends it `error` with `DRIVER_UNAVAILABLE`, and so does a restart that fails, with its own error
    (D86).
+
+   With retries (`RunRequest::retries`, else `defaults.retries`; D85), a `failed` flow runs again at once, up to that
+   many times: the app is reinstalled, then the attempt is logged as a flow of its own (`runFlowStarted` …
+   `runFlowFinished` with the same id), with its evidence in `<flow-id>@<attempt>` (D30) and its own result in the
+   index. An attempt that passes after a failed one is `flaky`. An `error` isn't retried.
 5. The terminal `stateChanged`, then the run's end in the index at the entry's time. The driver is stopped first,
    whether the run completed, failed or was cancelled, and the cleanup ignores the cancellation, so it gets its
    shutdown request and grace period (`stop_escalating`). A `completed` run with `RunRequest::keeps_driver` leaves
@@ -297,6 +302,8 @@ The index's rows for a run can be rebuilt from these alone: `runStarted` and the
 `runs` row, `runStepResult` and `runFlowFinished` a result with its steps, and `runStarted`'s texts the version of
 every flow that ran. `RunProgress` folds them, `runSelected` included, into a verdict per flow (finished, stopped
 midway, skipped, not run) that the CLI's summary and JUnit render, so either can be rebuilt for a past session too.
+A retried flow has one verdict, its latest attempt's; when a cancel or an `error` cuts a retry short, the failure
+before it stands.
 A log older than `runSelected` folds as if it selected the flows that started. Authoring sessions' events are above;
 heal sessions will add theirs.
 
@@ -417,7 +424,7 @@ is CI's default then, Q5); the run needs no API key and never calls an agent (bo
 
 It prints a line as the session builds and prepares the simulator, the device, OS, locale and app fingerprint once
 the run has started, then each flow's steps as they finish (status, path, intent, duration, then warnings or the
-error) and how the flow ended; of the log's lines, only warnings and errors. The summary gives the counts (passed, failed, errored, stopped, skipped, not run), each flow that
+error) and how the flow ended; of the log's lines, only warnings and errors. The summary gives the counts (passed, failed, errored, flaky, stopped, skipped, not run), each flow that
 didn't pass with the step it stopped at, its error and the full paths of the evidence where it stopped
 (`divergence.png`, `divergence.snapshot.json`, `crash.ips`, D30, told apart by `EvidenceFile.Kind`) and its folder
 of step snapshots, the flow a cancel or an error stopped midway and its step, the skipped flows with why
@@ -431,13 +438,14 @@ request) and everything it started and logs `cancelled`; the summary still print
 same verdict): `130` cancelled (as a shell reports an interrupt); else `1` a flow failed; else `2` the run couldn't
 start, ended `error` or didn't end, or a flow couldn't go on (a flow result's `error` status: the device or the driver);
 else `0`. A failure wins over an error, so a driver crash after a failed flow doesn't hide the failure. Skipped
-flows don't count.
+flows don't count, and a flaky one counts as passed (D85).
 
 `--junit <path>` also writes the run as JUnit XML (#19) once the session ends, whether it completed, was cancelled
 or ended `error`; not when the run couldn't start. It renders the same verdicts as the summary (Engine's
 `JunitReport`, whose doc comments describe the file), one testcase per flow selected or skipped. Flows the run didn't get to are
 `skipped` when it was cancelled and `error`s otherwise, so a failed build doesn't read as green in CI. A report that
-can't be written turns a run that passed into exit `2`; any other exit code stays.
+can't be written turns a run that passed into exit `2`; any other exit code stays. A flaky flow's testcase passes and
+holds its failed attempts as `flakyFailure`, as Maven Surefire does.
 
 After `run` (not with `--ci` or `--watch`) and `device`, the driver keeps running in a background process, so the next
 one starts in about half the time ([ADR-0020](adr/0020-a-background-service-for-the-driver.md)). The command that

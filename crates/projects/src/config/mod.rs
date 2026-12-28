@@ -378,20 +378,30 @@ pub struct Defaults {
     pub timeout: Duration,
     /// How many clean runs in a row make a flow golden or verify a heal: 3.
     pub verification_runs: i64,
+    /// How many times a run runs a failed flow again: 0 (D85).
+    pub retries: u32,
 }
 
 impl Defaults {
-    /// Fails with `CONFIG_INVALID` when either isn't positive.
-    pub fn new(timeout: Duration, verification_runs: i64) -> Result<Self, CrampetError> {
+    /// Fails with `CONFIG_INVALID` when the timeout or the runs aren't positive, or the retries
+    /// are negative.
+    pub fn new(
+        timeout: Duration,
+        verification_runs: i64,
+        retries: i64,
+    ) -> Result<Self, CrampetError> {
         if timeout.is_zero() {
             return Err(invalid("The timeout must be positive"));
         }
         if verification_runs <= 0 {
             return Err(invalid("There must be at least one verification run"));
         }
+        let retries = u32::try_from(retries)
+            .map_err(|_| invalid("Retries must be 0 or a small positive number"))?;
         Ok(Self {
             timeout,
             verification_runs,
+            retries,
         })
     }
 }
@@ -401,6 +411,7 @@ impl Default for Defaults {
         Self {
             timeout: Duration::from_secs(10),
             verification_runs: 3,
+            retries: 0,
         }
     }
 }

@@ -113,6 +113,7 @@ environments:                     # names for `--env`; each lists the names its 
 defaults:
   timeoutMs: 10000                # a step's wait when it has no timeoutMs (D14)
   verificationRuns: 3             # clean runs that make a flow golden or verify a heal
+  retries: 0                      # times a run runs a failed flow again (D85); `run --retries` wins
 interruptions:                    # default none; matched exactly, in the device's language (D15)
   - title: "Enjoying App?"
     buttons: ["Not Now", "Rate"]  # optional: the prompt's buttons, exactly, in order; must include press
@@ -198,7 +199,7 @@ environment and heal mode. The device name is the simulator's own, so on one a r
 "Crampet iPhone 17 (iOS 27.0)", not the model (owner's choice, #199).
 
 - **Results.** A `RunResult` is one flow's run: `passed`; `failed` (the app isn't as a step expects); `error` (the run
-  couldn't go on). Its steps include nested `runFlow` steps by `StepPath` (`s1/s3`); a step is `skipped` when it was
+  couldn't go on); `flaky` (passed on a retry, after failing, D85). Its steps include nested `runFlow` steps by `StepPath` (`s1/s3`); a step is `skipped` when it was
   optional and its element didn't show. Every step keeps its snapshot, secrets redacted, and a screenshot with
   `evidence: { screenshots: every-step }` (D26). A `Divergence` is where a run stopped, for triage and healing.
 - **History.** `RecordedResult` is a result as history keeps it: no evidence (that's in the D30 files), plus the

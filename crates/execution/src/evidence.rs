@@ -14,7 +14,7 @@ use crate::result::{RunResult, StepPath, StepResult};
 ///   path with nested calls joined by `~`, then `.snapshot.json` or `.png`: `004-s1~s3.png`;
 /// - where the run stopped: `divergence.snapshot.json`, `divergence.png` and `crash.ips`.
 ///
-/// A retry's folder will be `<flow-id>@<attempt>`.
+/// A retry's folder is `<flow-id>@<attempt>`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvidenceFile {
     /// Relative to the session's `artifacts/` folder: `auth.login/004-s1~s3.png`.
@@ -63,15 +63,19 @@ impl EvidenceKind {
     }
 }
 
-/// The folder of a flow's evidence under a session's `artifacts/` (D30).
-pub fn evidence_folder(flow: &FlowId) -> &str {
-    &flow.0
+/// The folder of an attempt's evidence under a session's `artifacts/` (D30), counting from 1.
+pub fn evidence_folder(flow: &FlowId, attempt: u32) -> String {
+    if attempt > 1 {
+        format!("{flow}@{attempt}")
+    } else {
+        flow.to_string()
+    }
 }
 
 impl RunResult {
-    /// The run's evidence, named by convention (D30), in run order.
-    pub fn evidence_files(&self) -> Vec<EvidenceFile> {
-        let folder = evidence_folder(&self.flow_id);
+    /// The evidence of the flow's `attempt`, named by convention (D30), in run order.
+    pub fn evidence_files(&self, attempt: u32) -> Vec<EvidenceFile> {
+        let folder = evidence_folder(&self.flow_id, attempt);
         let mut files = Vec::new();
         for (index, step) in self.steps.iter().enumerate() {
             let name = format!("{folder}/{}", step.evidence_name(index + 1));

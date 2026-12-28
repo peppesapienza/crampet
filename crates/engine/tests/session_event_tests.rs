@@ -298,7 +298,7 @@ fn no_flows_evidence_folder_can_be_the_walks_screens() {
     assert_eq!(SessionEvent::walk_screen(12), "walk~screens/012.jpg");
     // A flow named like the folder's parts keeps its evidence apart.
     assert_ne!(
-        evidence_folder(&id("walk")),
+        evidence_folder(&id("walk"), 1),
         SessionEvent::WALK_SCREENS_FOLDER
     );
 }

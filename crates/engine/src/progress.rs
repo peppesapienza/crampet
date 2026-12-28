@@ -53,10 +53,15 @@ pub struct LogLine {
 }
 
 /// A flow of the run and how far it got. A `runFlow` step's called flow isn't a flow of its own:
-/// its steps are in `steps` of the flow that called it, with their own `flow_id`.
+/// its steps are in `steps` of the flow that called it, with their own `flow_id`. A retried flow
+/// is one flow: its latest attempt, with those before it in `earlier` (D85).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProgressFlow {
     pub id: FlowId,
+    /// Which attempt this is, from 1.
+    pub attempt: u32,
+    /// The attempts before this one, oldest first: each failed.
+    pub earlier: Vec<ProgressFlow>,
     pub steps: Vec<ProgressStep>,
     /// Its evidence (D30), as paths under `artifacts/`.
     pub artifacts: Vec<String>,
@@ -82,6 +87,8 @@ impl ProgressFlow {
     fn new(id: FlowId) -> Self {
         Self {
             id,
+            attempt: 1,
+            earlier: Vec::new(),
             steps: Vec::new(),
             artifacts: Vec::new(),
             result: None,
@@ -91,6 +98,27 @@ impl ProgressFlow {
 
     pub fn is_running(&self) -> bool {
         self.result.is_none()
+    }
+
+    /// The attempt the run's verdict is about: the latest, unless it couldn't get to a verdict
+    /// (cancelled, or the run couldn't go on) and one before it failed, which stands.
+    pub fn decisive(&self) -> &ProgressFlow {
+        let is_without_verdict = self.is_stopped
+            || self
+                .result
+                .as_ref()
+                .is_some_and(|result| result.status == RunResultStatus::Error);
+        match self.earlier.last() {
+            Some(failed) if is_without_verdict => failed,
+            _ => self,
+        }
+    }
+
+    /// The attempt numbered `attempt`, the latest or an earlier one.
+    pub fn attempt(&self, attempt: u32) -> Option<&ProgressFlow> {
+        std::iter::once(self)
+            .chain(&self.earlier)
+            .find(|flow| flow.attempt == attempt)
     }
 
     /// Running now, which a flow stopped by the session's end isn't.
@@ -120,7 +148,7 @@ impl ProgressFlow {
             .cloned()
             .collect();
         if stopped.len() < self.artifacts.len() {
-            stopped.push(format!("{}/", evidence_folder(&self.id)));
+            stopped.push(format!("{}/", evidence_folder(&self.id, self.attempt)));
         }
         stopped
     }
@@ -167,14 +195,15 @@ impl RunProgress {
     pub fn results(&self) -> Vec<FlowRecord> {
         self.flows
             .iter()
-            .filter_map(|flow| flow.result.clone())
+            .filter_map(|flow| flow.decisive().result.clone())
             .collect()
     }
 
     pub fn count(&self, status: RunResultStatus) -> usize {
         self.flows
             .iter()
-            .filter(|flow| flow.result.as_ref().is_some_and(|r| r.status == status))
+            .filter_map(|flow| flow.decisive().result.as_ref())
+            .filter(|result| result.status == status)
             .count()
     }
 
@@ -212,7 +241,7 @@ impl RunProgress {
                 });
             }
             SessionEvent::RunFlowStarted { flow_id } => {
-                self.flows.push(ProgressFlow::new(flow_id.clone()));
+                self.start_flow(flow_id);
             }
             SessionEvent::RunStepStarted {
                 path,
@@ -259,6 +288,20 @@ impl RunProgress {
             // An authoring session's: a run's progress has none.
             _ => {}
         }
+    }
+
+    /// A flow that starts again right after it ended is a retry.
+    fn start_flow(&mut self, id: &FlowId) {
+        let mut flow = ProgressFlow::new(id.clone());
+        let retried = self
+            .flows
+            .pop_if(|last| last.id == *id && !last.is_running());
+        if let Some(mut retried) = retried {
+            flow.earlier = std::mem::take(&mut retried.earlier);
+            flow.attempt = retried.attempt + 1;
+            flow.earlier.push(retried);
+        }
+        self.flows.push(flow);
     }
 
     fn stop_unfinished_work(&mut self) {
@@ -322,6 +365,7 @@ pub enum Verdict {
 impl Verdict {
     /// The last flow with an id wins, as a dictionary keeps the last value.
     fn of(flow: &ProgressFlow) -> Self {
+        let flow = flow.decisive();
         match &flow.result {
             Some(result) => Verdict::Finished(flow.clone(), result.clone()),
             None => Verdict::Stopped(flow.clone()),

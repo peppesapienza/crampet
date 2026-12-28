@@ -99,7 +99,7 @@ fn flow(id: &str, status: RunResultStatus) -> Vec<SessionEvent> {
             path: format!("{id}/001-s1.snapshot.json"),
         },
     ];
-    let passed = status == RunResultStatus::Passed;
+    let passed = status.has_passed();
     if !passed {
         events.extend([
             SessionEvent::RunStepStarted {
@@ -419,4 +419,23 @@ fn the_junit_report_is_the_summarys() {
         xml.contains(r#"<skipped message="not run: the run was cancelled"/>"#),
         "{xml}"
     );
+}
+
+#[test]
+fn a_flaky_flow_is_shown_with_what_failed_and_the_run_passes() {
+    let report = report(concat(vec![
+        flow("a", RunResultStatus::Failed),
+        flow("a", RunResultStatus::Flaky),
+        flow("b", RunResultStatus::Passed),
+        vec![state(SessionState::Completed)],
+    ]));
+
+    let summary = report.summary();
+
+    assert!(summary.contains("1 passed, 1 flaky"), "{summary}");
+    assert!(
+        summary.contains("! a flaky: passed on attempt 2\n✗ a failed at s2: Home greets the user"),
+        "{summary}"
+    );
+    assert_eq!(report.exit_code(), 0);
 }
