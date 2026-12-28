@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
-use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, MODEL_KEY_VARIABLES};
 use crampet_processes::{ProcessCommand, ProcessOutput, ProcessRunning};
 use crampet_projects::config::Container;
 
@@ -25,7 +25,21 @@ pub fn xcrun<S: Into<String>>(
     command
 }
 
-/// Runs `xcrun xcodebuild <arguments>`, the one way this crate calls it.
+/// `xcrun <arguments>` for an `xcodebuild`, which never inherits a model provider's key: it
+/// writes its environment into build records (#390).
+pub(crate) fn xcodebuild_command(
+    arguments: impl IntoIterator<Item = String>,
+    environment: BTreeMap<String, String>,
+) -> ProcessCommand {
+    let mut command = xcrun(
+        std::iter::once("xcodebuild".to_owned()).chain(arguments),
+        environment,
+    );
+    command.withheld_variables = &MODEL_KEY_VARIABLES;
+    command
+}
+
+/// Runs `xcrun xcodebuild <arguments>` to its end.
 ///
 /// `TOOLCHAIN_MISSING` when there's no usable Xcode (only the Command Line Tools, or none),
 /// whatever `check` says; otherwise what `run` fails with.
@@ -35,10 +49,7 @@ pub(crate) async fn xcodebuild(
     timeout: Option<Duration>,
     check: bool,
 ) -> Result<ProcessOutput, CrampetError> {
-    let command = xcrun(
-        std::iter::once("xcodebuild".to_owned()).chain(arguments),
-        BTreeMap::new(),
-    );
+    let command = xcodebuild_command(arguments, BTreeMap::new());
     let output = runner.run(&command, timeout, false).await?;
     if !output.succeeded() {
         let failure = output.failure();

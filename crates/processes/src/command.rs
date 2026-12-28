@@ -15,6 +15,8 @@ pub struct ProcessCommand {
     /// its environment into build records, and an agent mustn't see them (boundary 7).
     pub environment: BTreeMap<String, String>,
     pub inherits_environment: bool,
+    /// Variables not to inherit either, for this command only.
+    pub withheld_variables: &'static [&'static str],
     pub current_directory: Option<PathBuf>,
     /// Starts the child in a session of its own (Unix), with no controlling terminal.
     pub detaches_from_terminal: bool,
@@ -52,6 +54,7 @@ impl ProcessCommand {
             arguments: arguments.into_iter().map(Into::into).collect(),
             environment: BTreeMap::new(),
             inherits_environment: true,
+            withheld_variables: &[],
             current_directory: None,
             detaches_from_terminal: false,
         }

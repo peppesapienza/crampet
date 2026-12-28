@@ -12,7 +12,7 @@ use crampet_driver_api::{
 };
 use crampet_http::{HttpRequest, HttpResponse, HttpServer};
 use crampet_primitives::error::Code;
-use crampet_primitives::{Platform, SecretRedaction};
+use crampet_primitives::{MODEL_KEY_VARIABLES, Platform, SecretRedaction};
 use crampet_processes::{ProcessCommand, RunningProcess};
 
 use super::super::{DriverProcess, DriverProcessState};
@@ -71,6 +71,7 @@ async fn start_launches_the_driver_and_waits_until_healthy() {
 
     let command = runner.commands()[0].clone();
     assert_eq!(command.executable.to_str(), Some("/usr/bin/xcrun"));
+    assert_eq!(command.withheld_variables, MODEL_KEY_VARIABLES);
     assert_eq!(
         command.arguments,
         [

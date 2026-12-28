@@ -15,7 +15,7 @@ use crampet_processes::{ProcessCommand, ProcessRunner, ProcessRunning, RunningPr
 use tokio::sync::watch;
 
 use super::SERVE_TEST;
-use crate::toolchain::xcrun;
+use crate::toolchain::xcodebuild_command;
 use crate::{elapsed_ms, swift_duration};
 
 /// How long one `health` request gets.
@@ -377,16 +377,16 @@ impl DriverProcess {
     }
 
     fn serve_command(&self, port: u16, token: &str) -> ProcessCommand {
-        xcrun(
+        xcodebuild_command(
             [
-                "xcodebuild",
                 "test-without-building",
                 "-xctestrun",
                 &self.xctestrun.to_string_lossy(),
                 "-destination",
                 &format!("id={}", self.device),
                 SERVE_TEST,
-            ],
+            ]
+            .map(str::to_owned),
             BTreeMap::from([
                 (
                     format!("TEST_RUNNER_{}", environment::PORT),
