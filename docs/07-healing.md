@@ -1,6 +1,7 @@
 # 07 — Self-healing
 
-> **Status:** the design for M11, being built. The patch invariants (`HealPatch`) exist; runs still stop at the divergence.
+> **Status:** the design for M11, being built. The domain model (`crates/healing`) exists; runs still stop at the
+> divergence.
 
 Self-healing is the product's core promise and its biggest risk: **a test that "heals" a real bug into a pass is
 worse than no test.** Every design choice here optimises for heal *precision* over heal *rate*.
@@ -17,15 +18,16 @@ session handles one cause: failures at the same step of the same flow file are o
 1. **Divergence.** The runner fails a step and records the step id, the expectation, the error code, a snapshot, a
    screenshot and a crash report if any (`divergence.snapshot.json`, `divergence.png`, `crash.ips`).
 2. **Deterministic checks (no LLM)**
-   - App not running or a crash report present → `regression`. If the crash is in a known system component → `environment`.
+   - A crash report of the app → `regression`; of another process → `environment`.
    - The flow's result is `error`, or the build, install, boot or driver failed → `environment`.
+   - Without a report, a `failed` flow whose app isn't running → `regression`.
    - Otherwise the flow runs again from clean state (the *reproduction*):
      - passes → `flaky`, or `resolved` when the app's build isn't the run's;
      - fails at the same step → continue to triage;
      - fails at a different step → recorded as flaky, and the new failure goes to triage.
 3. **Triage (LLM, one structured call, text only).** Compares the failing screen with the last-green evidence of the
    same step and with the step intent. Output: `{class, confidence, rationale}`. A confidence under 0.7, or `unknown`,
-   ends as `NeedsHuman` (D87).
+   ends as `NeedsHuman` (D87), and so does `flaky`, which only running the flow again can show.
 4. **Heal (drift only).** The Healer gets the live device session, which the reproduction left at the failing step, and
    the **step intent**. It must achieve the same intent, leave the app where the *next* step expects it, and return a
    JSON Patch of the flow that owns the step via `propose_patch`.
@@ -41,7 +43,8 @@ session handles one cause: failures at the same step of the same flow file are o
 6. **Verification.** The flow that failed runs N times from clean state (default 3) with the repairs in place, and all
    runs must pass.
    - It fails at the same step: the Healer is told why and tries once more, then `NeedsHuman`.
-   - It fails at a later step: the repair stands, and the new failure goes to triage (3 repairs at most per session).
+   - It fails at another step: the repair stands, and the new failure goes to triage (3 repairs at most per session).
+   - The app crashes: `SuspectedRegression`.
    - The device or the driver fails: `environment`, and the patch isn't blamed.
 7. **Proposal.** The repairs (one per flow file, as patch and YAML diff), before/after screenshots, the recording,
    triage rationale and cost. It is `superseded` when one of its flow files has changed since (D23).

@@ -1507,8 +1507,12 @@ dependencies = [
 name = "crampet-healing"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
+ "crampet-device",
+ "crampet-execution",
  "crampet-flows",
  "crampet-primitives",
+ "serde",
  "serde_json",
 ]
 
