@@ -28,6 +28,7 @@ uuid.workspace = true
 crampet-authoring.workspace = true
 crampet-device-test-support.workspace = true
 crampet-flows.workspace = true
+crampet-healing.workspace = true
 reqwest.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 

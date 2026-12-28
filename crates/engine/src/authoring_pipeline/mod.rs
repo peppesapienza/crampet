@@ -671,12 +671,16 @@ impl OperatorHost for Host {
         &self,
         _session: &SessionId,
     ) -> Result<Option<ExplorationOutcome>, CrampetError> {
-        Ok(self.tools.take_turn_end().map(|end| match end {
+        Ok(self.tools.take_turn_end().and_then(|end| match end {
             TurnEnd::Finished {
                 summary,
                 assertions,
-            } => ExplorationOutcome::Finished(ExplorationReport::new(summary, assertions)),
-            TurnEnd::Asked { question } => ExplorationOutcome::Asked { question },
+            } => Some(ExplorationOutcome::Finished(ExplorationReport::new(
+                summary, assertions,
+            ))),
+            TurnEnd::Asked { question } => Some(ExplorationOutcome::Asked { question }),
+            // A Healer's ends; authoring's tools have neither.
+            TurnEnd::Proposed { .. } | TurnEnd::Unreachable { .. } => None,
         }))
     }
 

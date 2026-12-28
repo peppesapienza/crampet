@@ -140,7 +140,8 @@ deliberately separate from `CrampetError`, which belongs to the host; the driver
 - A tool session is bound to one `DeviceSession` and one `SecretScope` (`DeviceTools`, optionally with a
   `TraceRecorder` on that scope, served by `AgentToolServer`, which redacts every
   tool's result through the scope and, given a `ToolBudget`, refuses calls past it). `ask_user` and `finish` end the
-  turn: the host reads how with `DeviceTools::take_turn_end`. Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
+  turn: the host reads how with `DeviceTools::take_turn_end`. A heal session serves `DeviceTools::heal_tools`
+  instead, whose turn ends are `propose_patch` and `report_unreachable`. Its device calls run one at a time, in arrival order. Tool calls after the session closes return an error (404).
 
 ## 3. Engine public API
 

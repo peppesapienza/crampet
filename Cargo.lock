@@ -1228,6 +1228,7 @@ dependencies = [
  "crampet-device",
  "crampet-device-test-support",
  "crampet-flows",
+ "crampet-healing",
  "crampet-http",
  "crampet-primitives",
  "crampet-projects",

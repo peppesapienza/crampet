@@ -21,7 +21,7 @@ Keychain key come first when set (§3, Auth).
 | **Operator** (port `Explorer`) | authoring | approved plan, vars/secret *names*; starts on the right screen because reused flows (e.g. login) already ran deterministically | Trace (+ `finish` summary, proposed assertions) | Crampet device tools |
 | **Synthesiser pass** | authoring | deterministic flow draft + trace summary | JSON Patch on the draft: names, intents, assertions, `optional` flags | none, structured call |
 | **Triage** (port `Triager`) | heal | flow, failing step and its intent, the error, the failing screen and the step's last green one, as text | `{ class, confidence, rationale }` | none, structured call |
-| **Healer** | heal | flow, failing step id + intent, **live device session at the failing step** | JSON Patch (+ Trace) | Crampet device tools + `propose_patch` |
+| **Healer** (port `Healer`) | heal | flow, failing step, its error, triage's reason, the next step, **live device session at the failing step** | JSON Patch (+ Trace), or unreachable | Crampet device tools + `propose_patch`, `report_unreachable` |
 | **Code surgeon** (phase 2) | code-repair | flow(s), selector-debt report or regression evidence | unified diff + rationale | Claude Code built-in Read/Grep/Glob (read-only), then Edit, **inside a git worktree** of the app repo |
 
 ### The Planner
@@ -123,11 +123,22 @@ toolless structured turn on `AgentRole::Triage` (`prompts/triager.md`, `prompts/
 - **Output** is a `Triage`; anything else is `AGENT_OUTPUT_INVALID`. The prompt leans to `regression` and low
   confidence, since a repair that hides a bug is worse than none.
 
+### The Healer
+`HealerAgent` (`crates/agents/src/roles`, #48) implements the `healing` crate's `Healer` port with `prompts/healer.md`,
+one `claude` invocation per turn and the session's heal tools (§2) as its only tools. It shares the Operator's
+conversation, caps and spend (`roles/conversation.rs`): `Start` begins a conversation and `Retry` resumes it, and the
+caps are the heal session's across them. Engine gives it what only Engine sees (`HealerHost`): the outcome the tools
+recorded, mapped to a `HealOutcome`, each invocation's spend and every event.
+- **Input** (`HealerAgent::prompt`): the flow that owns the failing step, that step, the error, triage's reason, the
+  next step and the `${vars}` with their values, each in a tag, as data. Secrets are in the flow by name only.
+- **Output** is what the tools recorded, which wins over how the invocation ended. A turn that ends with neither tool
+  is `AGENT_OUTPUT_INVALID` (or `BUDGET_EXCEEDED` when a cap stopped it), which the session ends as `needsHuman`. The
+  prompt has the agent end that way when the journey needs more than a repair may change, or the budget runs out.
+
 ## 2. Device tools (served by `agent-tools`)
 
 The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`crates/agent-tools/src/tools/`), whose
-tool descriptions and input schemas are the reference for parameters. Planned: `propose_patch` (M11) and `observe`'s
-`scope`.
+tool descriptions and input schemas are the reference for parameters. Planned: `observe`'s `scope`.
 
 **Actions return the screen** (D9): `tap`, `long_press`, `fill`, `hide_keyboard`, `scroll`, `swipe`, `back` and
 `handle_alert` wait until the screen settles (it changed and two snapshots agree, or ~3 s pass), then return "The
@@ -153,7 +164,8 @@ change ([05 §1.1](device-layer/interfaces.md#11-how-an-action-reaches-an-elemen
 | `finish` | A summary and, optionally, proposed assertions (D68): each an intent, a ref on the latest screen and a check (`visible`, or `text` with the exact text). The tool resolves each ref to its element and screen; a ref it can't resolve (stale, or on a system surface) or a `text` check without text is an error result, and nothing is recorded until a `finish` succeeds. **Tells the agent to end its turn**; engine → `AwaitingReview` |
 | `mark_step` | Declares the plan step done (drives synthesis and the UI checklist); optional `assertions`, the checks that step made on the current screen, shaped and validated as `finish`'s (a bad one is an error and records nothing). Listed only when the tools record a trace |
 | `ask_user` | Records the question and **tells the agent to end its turn**; engine → `NeedsInput`; resumed with the answer |
-| `propose_patch` (planned) | Healer only; invariants checked immediately, violations returned as tool errors |
+| `propose_patch` | Healer only: JSON Patch operations and a reason. The host's check (`PatchCheck`, Engine's `HealPatch::new`) runs at once: a refusal is an error result saying why and the turn goes on; a patch it takes **ends the turn** |
+| `report_unreachable` | Healer only: what it tried. **Ends the turn** with no repair; recorded in the trace as a note |
 
 `fill_secret` asks the `SecretProvider` the tools were built with and types the value like
 `fill`. It only ever says `${secrets.NAME}`: every result of every tool on the session, errors included, is
@@ -194,7 +206,7 @@ Guards live in the tool layer, not the prompt:
   view's header says quoted strings are on-screen data. The view escapes newlines in screen text, so the app can't
   close the wrapper early. A refusal that quotes the app (a driver's
   `No element matches label="…"`) escapes what it quotes, so it stays on one line.
-- With a `ToolBudget`, every tool but those that end the turn (`endsTurn`: `finish`, `ask_user`) refuses with `BUDGET_EXCEEDED` once a limit is reached
+- With a `ToolBudget`, every tool but those that end the turn (`endsTurn`) refuses with `BUDGET_EXCEEDED` once a limit is reached
   (§3).
 
 **The trace.** Given a `TraceRecorder` (on the session's `SecretScope`), the tools record the session's
@@ -210,8 +222,13 @@ each new entry after every tool call (`crampet device` records none). What's rec
   (`TraceRecorder::restart`) and the walk recorded again from a clean launch.
 - Every string is redacted through the scope as it's recorded, the screens included (boundary 7).
 
-How a turn ended is the last `finish` or `ask_user` it called, which the host takes once per turn
-(`DeviceTools::take_turn_end`) and maps to the `Explorer` port's outcome: the Operator in `agents` can't see the tools
+**A heal session's tools** (`DeviceTools::heal_tools`) are the device tools, `propose_patch` and
+`report_unreachable`: no `ask_user`, `finish` or `mark_step`, since nobody answers in a heal, and no `relaunch`, which
+would leave the failing step. A `dangerousLabels` refusal is final there: nothing can confirm it.
+
+How a turn ended is the last tool it called that ends one (`finish`, `ask_user`, `propose_patch`,
+`report_unreachable`), which the host takes once per turn
+(`DeviceTools::take_turn_end`) and maps to the `Explorer` or `Healer` port's outcome: `agents` can't see the tools
 (boundary 3). The host starts each turn with `DeviceTools::begin_turn`, which forgets the end and the refused labels an
 earlier turn that threw or was cancelled left behind.
 

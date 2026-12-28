@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crampet_device::{AlertAction, ElementNode};
@@ -28,6 +29,8 @@ struct Inner {
     confirmed: Mutex<HashSet<String>>,
     /// Labels refused since the host last took them, as `crampet.yaml` writes them.
     refused: Mutex<BTreeSet<String>>,
+    /// Nobody can confirm, so a refusal is final.
+    is_final: AtomicBool,
 }
 
 impl DangerousLabels {
@@ -59,6 +62,11 @@ impl DangerousLabels {
         std::mem::take(&mut *lock(&self.inner.refused))
             .into_iter()
             .collect()
+    }
+
+    /// For a session nobody answers: a refusal stops saying to ask.
+    pub(crate) fn forbid_confirmation(&self) {
+        self.inner.is_final.store(true, Ordering::Relaxed);
     }
 
     /// One action's check (`tap e3`). End it with `Attempt::end`, so a confirmation it used is
@@ -157,6 +165,18 @@ impl Attempt {
             "guard refused action"
         );
         lock(&inner.refused).extend(labels);
+        if inner.is_final.load(Ordering::Relaxed) {
+            return Err(CrampetError::new(
+                Code::ConfirmationRequired,
+                format!(
+                    "{} is a dangerous action in this project, so you may not {}: nobody can \
+                     confirm it during a repair",
+                    quoted(&missing),
+                    self.action
+                ),
+            )
+            .with_hint("Reach the intent without it, or call `report_unreachable`"));
+        }
         Err(CrampetError::new(
             Code::ConfirmationRequired,
             format!(
