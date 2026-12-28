@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crampet_device_test_support::{ScriptedDriver, ui_driver};
+use crampet_engine::Engine;
 use crampet_engine::RunRequest;
 use crampet_engine::StartedSession;
 use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
@@ -18,8 +19,9 @@ use crampet_execution::{HealMode, RunRepository, RunResultStatus, RunStatus};
 use crampet_persistence::{EventLog, SqliteRunRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};
+use crampet_projects::Project;
 use support::runs::{Foreground, HangingDriver, Setup, flow, flows, on_sim_1, screens, set_up};
-use support::{assert_nothing_left_running, collect, summary};
+use support::{FakePlatform, Restarts, Stops, assert_nothing_left_running, collect, summary};
 
 const NO_ASSERTION: &str = "warning a/home.flow.yaml: Nothing is asserted after `s2`, the last \
                             action: the flow passes whatever it did";
@@ -889,4 +891,168 @@ async fn a_run_that_starts_with_no_data_installs_the_app_once() {
             .collect();
         assert_eq!(installs, expected, "{flows:?}");
     }
+}
+
+// A driver that stops during a flow (D86)
+
+/// Flows that pass on the first screen, `t.1` to `t.<count>`.
+async fn set_up_titles(count: usize) -> (Engine, FakePlatform, Project, RunRequest) {
+    let titles = (1..=count).map(|n| {
+        let assertion = r#"assertVisible: { selector: { id: "home.title" } }"#;
+        (
+            format!("t/{n}.flow.yaml"),
+            flow(&format!("t.{n}"), assertion, None),
+        )
+    });
+    let (engine, platform, project) = set_up(Setup {
+        extra_flows: titles.collect(),
+        ..Setup::default()
+    })
+    .await;
+    let request = RunRequest {
+        flows: (1..=count).map(|n| FlowId::new(format!("t.{n}"))).collect(),
+        ..on_sim_1()
+    };
+    (engine, platform, project, request)
+}
+
+async fn run_to_end(engine: &Engine, project: &Project, request: RunRequest) -> Vec<SessionEntry> {
+    let handle = engine.start_run(project, request).await.unwrap();
+    collect(engine.events(&handle.session, 1).await).await
+}
+
+/// The flows' ends, the warnings, the driver logs and the run's end, in order.
+fn story(entries: &[SessionEntry]) -> Vec<String> {
+    let mut story = summaries(entries);
+    story.retain(|line| {
+        ["finished", "warning The driver", "artifact driver"]
+            .iter()
+            .any(|start| line.starts_with(start))
+    });
+    story.push(summaries(entries).pop().unwrap());
+    story
+}
+
+fn driver_calls(platform: &FakePlatform) -> Vec<String> {
+    let mut log = platform.log();
+    log.retain(|call| call.contains("Driver") && call != "buildDriver");
+    log
+}
+
+const STARTED: &str = "startDriver sim-1";
+
+#[tokio::test]
+async fn a_driver_that_stops_costs_one_flow_and_the_run_goes_on() {
+    let (engine, platform, project, request) = set_up_titles(3).await;
+    platform.drivers.stop_in_use(Stops::Exiting, 1);
+
+    let entries = run_to_end(&engine, &project, request).await;
+
+    assert_eq!(
+        story(&entries),
+        [
+            "artifact driver.log",
+            "finished t.1 error",
+            "warning The driver stopped during `t.1`; starting it again",
+            "artifact driver-2.log",
+            "finished t.2 passed",
+            "finished t.3 passed",
+            "state completed",
+        ]
+    );
+    assert_eq!(
+        driver_calls(&platform),
+        [STARTED, "stopDriver", STARTED, "stopDriver"]
+    );
+}
+
+#[tokio::test]
+async fn a_driver_that_only_stops_answering_is_started_again_too() {
+    let (engine, platform, project, request) = set_up_titles(2).await;
+    platform.drivers.stop_in_use(Stops::NotAnswering, 1);
+
+    let entries = run_to_end(&engine, &project, request).await;
+
+    assert!(story(&entries).contains(&"finished t.2 passed".to_owned()));
+    assert_eq!(
+        driver_calls(&platform),
+        [STARTED, "stopDriver", STARTED, "stopDriver"]
+    );
+}
+
+#[tokio::test]
+async fn a_run_ends_when_its_driver_stops_after_starting_again_three_times() {
+    let (engine, platform, project, request) = set_up_titles(5).await;
+    platform.drivers.stop_in_use(Stops::Exiting, usize::MAX);
+
+    let entries = run_to_end(&engine, &project, request).await;
+
+    assert_eq!(
+        summaries(&entries).last().unwrap(),
+        "state error DRIVER_UNAVAILABLE"
+    );
+    let finished = story(&entries)
+        .into_iter()
+        .filter(|line| line.starts_with("finished"))
+        .collect::<Vec<_>>();
+    assert_eq!(finished.len(), 4, "{finished:?}");
+    assert_eq!(driver_calls(&platform), [STARTED, "stopDriver"].repeat(4));
+}
+
+#[tokio::test]
+async fn a_driver_that_stops_during_the_last_flow_isnt_started_again() {
+    let (engine, platform, project, request) = set_up_titles(1).await;
+    platform.drivers.stop_in_use(Stops::Exiting, 1);
+
+    let entries = run_to_end(&engine, &project, request).await;
+
+    assert_eq!(
+        story(&entries),
+        [
+            "artifact driver.log",
+            "finished t.1 error",
+            "warning The driver stopped during `t.1`",
+            "state completed",
+        ]
+    );
+    assert_eq!(driver_calls(&platform), [STARTED, "stopDriver"]);
+}
+
+#[tokio::test]
+async fn a_driver_that_doesnt_start_again_ends_the_run_with_its_error() {
+    let (engine, platform, project, request) = set_up_titles(2).await;
+    platform.drivers.stop_in_use(Stops::Exiting, 1);
+    let failure = CrampetError::new(Code::DriverStartFailed, "No driver");
+    platform.drivers.on_restart(Restarts::Fail(failure));
+
+    let entries = run_to_end(&engine, &project, request).await;
+
+    assert_eq!(
+        summaries(&entries).last().unwrap(),
+        "state error DRIVER_START_FAILED"
+    );
+}
+
+#[tokio::test]
+async fn a_run_cancelled_while_its_driver_starts_again_leaves_no_driver() {
+    let (engine, platform, project, request) = set_up_titles(2).await;
+    platform.drivers.stop_in_use(Stops::Exiting, 1);
+    platform.drivers.on_restart(Restarts::Hang);
+    let handle = engine.start_run(&project, request).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while driver_calls(&platform).len() < 3 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    engine.cancel(&handle.session).await;
+
+    let entries = collect(engine.events(&handle.session, 1).await).await;
+    assert_eq!(summaries(&entries).last().unwrap(), "state cancelled");
+    assert_eq!(
+        driver_calls(&platform),
+        [STARTED, "stopDriver", STARTED, "abortDriverStart"]
+    );
 }

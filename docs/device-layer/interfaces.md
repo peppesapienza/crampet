@@ -210,13 +210,15 @@ needn't implement it.
 - **A device that comes later.** The stream takes a closure that is awaited when iteration starts; `None` ends it.
   It is asked again when the driver turns out to be gone, and `None` then means the driver went away on purpose,
   so the stream ends without an error: that is how `Engine::screen_frames` follows a run session, whose driver may not
-  be up yet and stops with the session.
+  be up yet and stops with the session. Another driver in its answer is polled instead; `awaiting_replacement` waits
+  for one, for a run that starts its driver again (D86).
 - **One capture for two readers.** A session records its screen ([08 §3.1](../08-interfaces.md#31-the-frame-track))
   with `capture`, one frame outside any polling. While a mirror polls, `tapped` hands its frames to the recorder,
   which then takes no periodic ones of its own, so the two don't share the ~10 captures a second.
 - **A failed frame is skipped** (a timeout, an XCTest exception, a mismatched answer); the poller asks again at its
   next turn. The stream ends only when the consumer stops or the driver is gone: `DRIVER_UNAVAILABLE` five requests in
-  a row ends it, throwing that error, while one refused connection under load is skipped like any other failure.
+  a row ends it, throwing that error unless another driver takes its place, while one refused connection under load is
+  skipped like any other failure.
 
 `HttpUiDriver::screen_frame` is `POST /v1/screen/frame` with the default quality and an `offMain` capture,
 timing out after 5 s. A run session's frames come through `Engine::screen_frames`

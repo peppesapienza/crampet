@@ -27,6 +27,7 @@ pub struct ScreenFrames {
     scale: f64,
     device: DeviceSource,
     tap: Option<Tap>,
+    replaced_within: Duration,
 }
 
 impl fmt::Debug for ScreenFrames {
@@ -44,6 +45,8 @@ const REQUESTS_IN_FLIGHT: u32 = 2;
 /// Requests in a row that can't reach the driver before it counts as gone: a refused connection
 /// under load may pass, a stopped driver doesn't.
 const UNREACHABLE_LIMIT: u32 = 5;
+/// How often to ask whether a gone driver has been replaced.
+const REPLACEMENT_LOOK: Duration = Duration::from_millis(200);
 
 impl ScreenFrames {
     pub const DEFAULT_RATE: f64 = 8.0;
@@ -53,7 +56,7 @@ impl ScreenFrames {
     /// - `scale`: of the screen's pixels, in (0, 1].
     /// - `device`: the driver to poll, awaited when polling starts; `None` ends the stream.
     ///   Asked again when the driver turns out to be gone: `None` then means it went away on
-    ///   purpose, and the stream ends without an error.
+    ///   purpose, and the stream ends without an error; another driver is polled in its place.
     ///
     /// Fails with `INVALID_ARGS` for a `rate` or `scale` out of range.
     pub fn new<F>(
@@ -79,6 +82,7 @@ impl ScreenFrames {
             scale,
             device: Arc::new(move || Box::pin(device())),
             tap: None,
+            replaced_within: Duration::ZERO,
         })
     }
 
@@ -94,6 +98,14 @@ impl ScreenFrames {
     #[must_use]
     pub fn tapped(mut self, tap: impl Fn(&DeviceFrame) + Send + Sync + 'static) -> Self {
         self.tap = Some(Arc::new(tap));
+        self
+    }
+
+    /// For a `device` whose driver can be started again: how long it may keep giving the one
+    /// that's gone, while that's being noticed, before the stream ends with its error.
+    #[must_use]
+    pub fn awaiting_replacement(mut self, limit: Duration) -> Self {
+        self.replaced_within = limit;
         self
     }
 
@@ -114,22 +126,45 @@ impl ScreenFrames {
         // Polling outlives this call and is driven by nobody's `await`: the consumer only reads
         // what it hands out, and dropping `Frames` aborts it, so no structured scope can hold it.
         let polling = tokio::spawn(async move {
-            match (frames.device)().await {
+            let error = match (frames.device)().await {
                 Ok(Some(driver)) => frames.poll(driver, &polling_channel).await,
-                Ok(None) => {}
-                Err(error) => {
-                    polling_channel.finish(Some(error));
-                    return;
-                }
-            }
-            polling_channel.finish(None);
+                Ok(None) => None,
+                Err(error) => Some(error),
+            };
+            polling_channel.finish(error);
         });
         Frames { channel, polling }
     }
 
-    /// Runs the pollers until one ends the stream, then stops the others.
-    async fn poll(&self, driver: Arc<dyn UiDriver>, channel: &Arc<Channel>) {
+    /// Polls `driver`, then each one that replaces it, until the stream ends; with the error
+    /// that ends it, if one does.
+    async fn poll(
+        &self,
+        mut driver: Arc<dyn UiDriver>,
+        channel: &Arc<Channel>,
+    ) -> Option<CrampetError> {
         let progress = Arc::new(Mutex::new(Progress::default()));
+        loop {
+            let error = self.poll_one(&driver, &progress, channel).await?;
+            driver = match self.replacement(&driver).await {
+                Ok(Some(next)) => next,
+                Ok(None) => return None,
+                Err(()) => return Some(error),
+            };
+            progress
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .unreachable = 0;
+        }
+    }
+
+    /// Runs the pollers until one stops, then stops the others; `Some` when the driver is gone.
+    async fn poll_one(
+        &self,
+        driver: &Arc<dyn UiDriver>,
+        progress: &Arc<Mutex<Progress>>,
+        channel: &Arc<Channel>,
+    ) -> Option<CrampetError> {
         let mut pollers = JoinSet::new();
         for slot in 0..REQUESTS_IN_FLIGHT {
             let (frames, driver, progress, channel) = (
@@ -140,8 +175,24 @@ impl ScreenFrames {
             );
             pollers.spawn(async move { frames.run(slot, driver, progress, channel).await });
         }
-        pollers.join_next().await;
-        pollers.abort_all();
+        let ended = pollers.join_next().await;
+        pollers.shutdown().await;
+        ended?.ok().flatten()
+    }
+
+    /// The driver to poll instead of the `gone` one: `None` when the device went on purpose,
+    /// `Err` when there's still no other.
+    async fn replacement(&self, gone: &Arc<dyn UiDriver>) -> Result<Option<Arc<dyn UiDriver>>, ()> {
+        let deadline = Instant::now() + self.replaced_within;
+        loop {
+            match (self.device)().await {
+                Ok(Some(next)) if !Arc::ptr_eq(&next, gone) => return Ok(Some(next)),
+                Ok(Some(_)) if Instant::now() < deadline => {}
+                Ok(Some(_)) => return Err(()),
+                Ok(None) | Err(_) => return Ok(None),
+            }
+            tokio::time::sleep(REPLACEMENT_LOOK).await;
+        }
     }
 
     /// Starts a request every `REQUESTS_IN_FLIGHT` periods, staggered from the other slots by
@@ -152,7 +203,7 @@ impl ScreenFrames {
         driver: Arc<dyn UiDriver>,
         progress: Arc<Mutex<Progress>>,
         channel: Arc<Channel>,
-    ) {
+    ) -> Option<CrampetError> {
         let period = Duration::from_secs_f64(1.0 / self.rate);
         let mut next = Instant::now() + period * slot;
         loop {
@@ -178,7 +229,7 @@ impl ScreenFrames {
                             tap(&frame);
                         }
                         if !channel.send(frame) {
-                            return;
+                            return None;
                         }
                     }
                 }
@@ -189,9 +240,7 @@ impl ScreenFrames {
                         progress.unreachable >= UNREACHABLE_LIMIT
                     };
                     if gone {
-                        let stopped = !matches!((self.device)().await, Ok(Some(_)));
-                        channel.finish((!stopped).then_some(error));
-                        return;
+                        return Some(error);
                     }
                 }
                 // A failed frame is skipped.

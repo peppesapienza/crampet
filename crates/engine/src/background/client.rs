@@ -215,7 +215,7 @@ impl Lease {
                 token: Secret::new(token),
             },
             Reply::Failed(error) => return Err(error),
-            Reply::Exited(_) | Reply::Done => return Err(gone(None)),
+            Reply::Exited(_) | Reply::Answers(_) | Reply::Done => return Err(gone(None)),
         };
         Ok(Arc::new(LeasedDriver {
             lease: self.clone(),
@@ -292,7 +292,10 @@ impl LaunchedDriver for LeasedDriver {
     }
 
     async fn answers(&self) -> bool {
-        !self.has_exited().await
+        matches!(
+            self.lease.ask(&Request::Answers).await,
+            Ok(Reply::Answers(true))
+        )
     }
 
     fn log_to(&self, _: Option<(&Path, &SecretRedaction)>) -> Result<(), CrampetError> {

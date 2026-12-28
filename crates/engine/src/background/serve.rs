@@ -248,6 +248,10 @@ impl Service {
                     Some(driver) => driver.driver().running.has_exited().await,
                     None => true,
                 }),
+                Request::Answers => Reply::Answers(match &driver {
+                    Some(driver) => driver.driver().running.answers().await,
+                    None => false,
+                }),
                 Request::Stop => {
                     if let Some(driver) = driver.take() {
                         driver.stop().await;

@@ -66,6 +66,7 @@ pub(super) enum Request {
         secrets: Vec<(String, String)>,
     },
     HasExited,
+    Answers,
     Stop,
     /// The command is done with the device. The driver is kept if it `served` a session to its
     /// end, or no session at all.
@@ -79,6 +80,7 @@ pub(super) enum Request {
 pub(super) enum Reply {
     Started { port: u16, token: String },
     Exited(bool),
+    Answers(bool),
     Done,
     Failed(CrampetError),
 }

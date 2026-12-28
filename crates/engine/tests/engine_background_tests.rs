@@ -16,8 +16,8 @@ use crampet_engine::{
 };
 use crampet_primitives::FlowId;
 use crampet_projects::Project;
-use support::runs::{Foreground, HangingDriver, Setup, on_sim_1, screens, set_up};
-use support::{FakePlatform, collect};
+use support::runs::{Foreground, HangingDriver, Setup, flow, on_sim_1, screens, set_up};
+use support::{FakePlatform, Stops, collect};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
@@ -491,4 +491,51 @@ async fn a_device_session_dropped_in_a_call_stops_its_driver() {
         commands.wait_for(end).await;
         assert_eq!(commands.drivers(), [STARTED, end]);
     }
+}
+
+#[tokio::test]
+async fn a_driver_that_stops_is_started_again_in_the_service() {
+    let title = r#"assertVisible: { selector: { id: "home.title" } }"#;
+    let mut commands = Commands::new(Setup {
+        extra_flows: ["t.1", "t.2"]
+            .map(|id| (format!("{id}.flow.yaml"), flow(id, title, None)))
+            .into(),
+        ..Setup::default()
+    })
+    .await;
+    // `xcodebuild` outlives its test runner, so only the service can tell it stopped answering.
+    commands
+        .platform
+        .drivers
+        .stop_in_use(Stops::NotAnswering, 1);
+
+    let (_, state) = commands
+        .run(RunRequest {
+            flows: vec![FlowId::new("t.1"), FlowId::new("t.2")],
+            ..in_background()
+        })
+        .await;
+
+    assert_eq!(state, SessionState::Completed);
+    // The new one is the one kept.
+    assert_eq!(
+        commands.drivers(),
+        [STARTED, "stopDriver", STARTED, "restDriver"]
+    );
+    commands.end_service().await;
+    assert_eq!(commands.drivers().last().unwrap(), "stopDriver");
+}
+
+#[tokio::test]
+async fn a_driver_that_stopped_during_the_last_flow_isnt_left_to_the_service() {
+    let commands = Commands::new(Setup::default()).await;
+    commands
+        .platform
+        .drivers
+        .stop_in_use(Stops::NotAnswering, 1);
+
+    commands.run(in_background()).await;
+
+    commands.wait_for("stopDriver").await;
+    assert_eq!(commands.drivers(), [STARTED, "stopDriver"]);
 }
