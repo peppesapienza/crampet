@@ -33,6 +33,7 @@ pub struct RunCommand {
     pub locale: Option<DeviceLocale>,
     pub device: Option<DeviceId>,
     pub heal: HealMode,
+    pub retries: Option<u32>,
     pub ci: bool,
     pub watch: bool,
     pub no_recording: bool,
@@ -48,6 +49,10 @@ impl RunCommand {
         let heal = parsed
             .chosen(spec, "heal", heal_mode)?
             .unwrap_or(HealMode::Off);
+        let retries = parsed.transformed(spec, "retries", |word| {
+            word.parse()
+                .map_err(|_| format!("'{word}' isn't a number of retries"))
+        })?;
         let watch = parsed.flag("watch");
         for other in ["ci", "junit"] {
             if watch && (parsed.flag(other) || parsed.one(other).is_some()) {
@@ -64,6 +69,7 @@ impl RunCommand {
             locale,
             device,
             heal,
+            retries,
             ci: parsed.flag("ci"),
             watch,
             no_recording: parsed.flag("no-recording"),
@@ -88,6 +94,7 @@ impl RunCommand {
             locale: self.locale.clone(),
             device: self.device.clone(),
             heal: self.heal,
+            retries: self.retries,
             trigger: if self.ci { Trigger::Ci } else { Trigger::Cli },
             record_screen: !self.no_recording,
             keeps_driver: match (self.watch, self.ci) {

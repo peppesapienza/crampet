@@ -1,6 +1,7 @@
 //! Run history in the index.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::time::SystemTime;
 
 use async_trait::async_trait;
@@ -33,7 +34,8 @@ impl SqliteRunRepository {
     }
 
     /// Each run's flows that have a result, with their status, in the order they ran: what a list
-    /// of runs says of each without reading its steps.
+    /// of runs says of each without reading its steps. A retried flow is there once, with its last
+    /// attempt's status, or the failure before it when a retry couldn't go on (D85).
     pub async fn statuses(
         &self,
         runs: &[RunId],
@@ -57,7 +59,15 @@ impl SqliteRunRepository {
                                     .map_err(|e| conversion(1, e))?,
                             ))
                         })?;
-                        let results = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+                        let mut results: Vec<(FlowId, RunResultStatus)> = Vec::new();
+                        for row in rows {
+                            let (flow, status) = row?;
+                            match results.iter_mut().find(|(known, _)| *known == flow) {
+                                Some(_) if status == RunResultStatus::Error => {}
+                                Some((_, known)) => *known = status,
+                                None => results.push((flow, status)),
+                            }
+                        }
                         if !results.is_empty() {
                             statuses.insert(run, results);
                         }
@@ -294,8 +304,12 @@ impl RunRepository for SqliteRunRepository {
                     flow.as_str().to_owned().into(),
                 ];
                 if let Some(status) = status {
-                    sql += " AND result.status = ?";
-                    arguments.push(raw(&status).into());
+                    let flaky =
+                        (status == RunResultStatus::Passed).then_some(RunResultStatus::Flaky);
+                    let statuses: Vec<_> = [Some(status), flaky].into_iter().flatten().collect();
+                    let slots = vec!["?"; statuses.len()].join(", ");
+                    let _ = write!(sql, " AND result.status IN ({slots})");
+                    arguments.extend(statuses.iter().map(|status| raw(status).into()));
                 }
                 if let Some(finished_by) = finished_by {
                     sql += " AND result.finished_at <= ?";

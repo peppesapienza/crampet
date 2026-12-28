@@ -470,7 +470,9 @@ pub fn role_title(role: &str) -> String {
 pub fn verdict(verification: &Verification) -> String {
     let Verification { run, runs, result } = verification;
     match result.status {
-        RunResultStatus::Passed => format!("Passed {run} of {runs} runs from a clean launch"),
+        RunResultStatus::Passed | RunResultStatus::Flaky => {
+            format!("Passed {run} of {runs} runs from a clean launch")
+        }
         RunResultStatus::Failed | RunResultStatus::Error => {
             let at = result
                 .stopped_at
@@ -491,6 +493,7 @@ fn raw_status(status: RunResultStatus) -> &'static str {
         RunResultStatus::Passed => "passed",
         RunResultStatus::Failed => "failed",
         RunResultStatus::Error => "error",
+        RunResultStatus::Flaky => "flaky",
     }
 }
 

@@ -251,15 +251,20 @@ impl FromYaml for Environment {
 
 impl FromYaml for Defaults {
     fn from_yaml(cursor: &Cursor<'_>) -> Result<Self, ReadError> {
-        let fields =
-            cursor.strict_mapping(&["timeoutMs", "verificationRuns"], "defaults", &NONE)?;
+        let fields = cursor.strict_mapping(
+            &["timeoutMs", "verificationRuns", "retries"],
+            "defaults",
+            &NONE,
+        )?;
         let timeout: Option<i64> = fields.decode_optional("timeoutMs")?;
         let runs: Option<i64> = fields.decode_optional("verificationRuns")?;
+        let retries: Option<i64> = fields.decode_optional("retries")?;
         let defaults = Defaults::default();
         cursor.checking(|| {
             Defaults::new(
                 timeout.map_or(defaults.timeout, milliseconds),
                 runs.unwrap_or(defaults.verification_runs),
+                retries.unwrap_or(defaults.retries.into()),
             )
         })
     }

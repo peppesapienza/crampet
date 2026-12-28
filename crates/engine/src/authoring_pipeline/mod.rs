@@ -531,7 +531,7 @@ impl AuthoringPipeline {
                 .runner
                 .run(draft, &exploration.device, &self.variables, &|_| {})
                 .await;
-            self.session().record_evidence(&result)?;
+            self.session().record_evidence(&result, 1)?;
             self.session().record(&SessionEvent::DraftVerified {
                 attempt: i64::try_from(attempt).unwrap_or(i64::MAX),
                 run,

@@ -28,6 +28,8 @@ pub struct RunRequest {
     pub device: Option<DeviceId>,
     /// `--heal`: only `off` for now; the run never calls an agent then (boundary 4).
     pub heal: HealMode,
+    /// `--retries`: how many times a failed flow runs again; `None` for `crampet.yaml`'s (D85).
+    pub retries: Option<u32>,
     pub trigger: Trigger,
     /// Whether the session records the device's screen into its frame track (D81). Off saves the
     /// on-device runner's CPU; the replay then shows the steps' snapshots.
@@ -48,6 +50,7 @@ impl Default for RunRequest {
             locale: None,
             device: None,
             heal: HealMode::Off,
+            retries: None,
             trigger: Trigger::Cli,
             record_screen: true,
             keeps_driver: KeepsDriver::No,

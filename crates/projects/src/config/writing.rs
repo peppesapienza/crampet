@@ -266,6 +266,12 @@ fn defaults_pairs(defaults: &Defaults) -> Vec<Pair> {
             &standard.verification_runs,
             i64::to_string,
         ),
+        changed(
+            "retries",
+            &defaults.retries,
+            &standard.retries,
+            u32::to_string,
+        ),
     ]
     .into_iter()
     .flatten()

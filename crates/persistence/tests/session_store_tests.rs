@@ -63,7 +63,7 @@ fn writes_a_runs_evidence_in_the_d30_layout() {
     let result = fixture_run(&crash);
     let folder = folder_in(location.path());
 
-    folder.write_evidence(&result.evidence_files()).unwrap();
+    folder.write_evidence(&result.evidence_files(1)).unwrap();
 
     let flow = "auth.sign-in-open-settings";
     let mut expected: Vec<String> = (1..=6)
@@ -105,7 +105,7 @@ fn lists_and_reads_back_the_evidence() {
     let folder = folder_in(location.path());
     assert_eq!(folder.artifact_files().unwrap(), []);
 
-    folder.write_evidence(&result.evidence_files()).unwrap();
+    folder.write_evidence(&result.evidence_files(1)).unwrap();
     fs::write(folder.artifacts().join("driver.log"), b"log").unwrap();
 
     let files = folder.artifact_files().unwrap();
@@ -166,12 +166,12 @@ fn writing_again_replaces_the_evidence() {
     fs::write(&crash, b"first").unwrap();
     let folder = folder_in(location.path());
     folder
-        .write_evidence(&fixture_run(&crash).evidence_files())
+        .write_evidence(&fixture_run(&crash).evidence_files(1))
         .unwrap();
 
     fs::write(&crash, b"second").unwrap();
     folder
-        .write_evidence(&fixture_run(&crash).evidence_files())
+        .write_evidence(&fixture_run(&crash).evidence_files(1))
         .unwrap();
 
     let copied = folder

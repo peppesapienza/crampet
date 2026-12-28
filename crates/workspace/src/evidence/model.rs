@@ -423,19 +423,25 @@ async fn read_stops(
 ) -> Vec<Stop> {
     let run = &run;
     let mut found = Vec::new();
-    for flow in &run.flows {
+    for latest_attempt in &run.flows {
+        let flow = latest_attempt.decisive();
         let Some(result) = &flow.result else { continue };
-        if result.status == RunResultStatus::Passed {
+        if result.status.has_passed() {
             continue;
         }
         let divergences: Vec<&EvidenceItem> = items
             .iter()
             .filter(|i| i.flow_id.as_ref() == Some(&flow.id) && i.is_divergence)
             .collect();
-        let latest = divergences.iter().map(|i| i.attempt).max();
+        // The last folder, unless a retry after the verdict's attempt left its own.
+        let attempt = if flow.attempt < latest_attempt.attempt {
+            Some(flow.attempt)
+        } else {
+            divergences.iter().map(|i| i.attempt).max()
+        };
         let own: Vec<&&EvidenceItem> = divergences
             .iter()
-            .filter(|i| Some(i.attempt) == latest)
+            .filter(|i| Some(i.attempt) == attempt)
             .collect();
         let stopped_step = result
             .stopped_at

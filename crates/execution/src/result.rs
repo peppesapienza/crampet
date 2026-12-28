@@ -199,6 +199,15 @@ pub enum RunResultStatus {
     Failed,
     /// The run couldn't go on (the device, the driver, the launch): says nothing about the app.
     Error,
+    /// Passed on a retry, after failing (D85): the last attempt's result.
+    Flaky,
+}
+
+impl RunResultStatus {
+    /// Whether the flow got to its end with every step as it expects, the first time or not.
+    pub fn has_passed(self) -> bool {
+        matches!(self, Self::Passed | Self::Flaky)
+    }
 }
 
 /// The step a run stopped at, with the evidence triage and healing start from

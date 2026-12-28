@@ -111,7 +111,13 @@ impl RunReport {
                 lines
             }
             SessionEvent::RunFlowStarted { flow_id } => {
-                vec![String::new(), flow_id.to_string()]
+                let title = match self.progress.flows.last() {
+                    Some(flow) if flow.attempt > 1 => {
+                        format!("{flow_id} (attempt {})", flow.attempt)
+                    }
+                    _ => flow_id.to_string(),
+                };
+                vec![String::new(), title]
             }
             SessionEvent::RunStepResult { step } => {
                 let intent = self
@@ -158,6 +164,7 @@ impl RunReport {
             (passed, "passed"),
             (count(RunResultStatus::Failed), "failed"),
             (count(RunResultStatus::Error), "errored"),
+            (count(RunResultStatus::Flaky), "flaky"),
             (stopped.len(), "stopped"),
             (skipped.len(), "skipped"),
             (not_run.len(), "not run"),
@@ -185,15 +192,19 @@ impl RunReport {
         let mut lines = vec![String::new(), format!("{ending}{duration}: {counted}")];
         for (flow, result) in &didnt_pass {
             lines.push(String::new());
-            let intent = result
-                .stopped_at
-                .as_ref()
-                .and_then(|path| flow.intent(path));
-            lines.extend(flow_summary(
-                result,
-                intent,
-                &flow.evidence_in(&self.folder),
-            ));
+            if result.status == RunResultStatus::Flaky {
+                lines.push(format!(
+                    "! {} flaky: passed on attempt {}",
+                    flow.id, flow.attempt
+                ));
+                for attempt in &flow.earlier {
+                    if let Some(failed) = &attempt.result {
+                        lines.extend(self.attempt_summary(attempt, failed));
+                    }
+                }
+            } else {
+                lines.extend(self.attempt_summary(flow, result));
+            }
         }
         for flow in &stopped {
             let step = flow
@@ -220,6 +231,14 @@ impl RunReport {
         lines.push(String::new());
         lines.push(format!("Session: {}", shown_folder(&self.folder.path)));
         lines.join("\n")
+    }
+
+    fn attempt_summary(&self, flow: &ProgressFlow, result: &FlowRecord) -> Vec<String> {
+        let intent = result
+            .stopped_at
+            .as_ref()
+            .and_then(|path| flow.intent(path));
+        flow_summary(result, intent, &flow.evidence_in(&self.folder))
     }
 
     pub fn outcome(&self) -> RunOutcome {
@@ -270,10 +289,10 @@ fn step_lines(step: &StepRecord, intent: Option<&str>) -> Vec<String> {
 /// `✗ auth.sign-in failed at s5 in 12.0 s`; the error too when it couldn't go on, as no step
 /// showed it.
 fn flow_lines(result: &FlowRecord) -> Vec<String> {
-    let mark = if result.status == RunResultStatus::Passed {
-        "✓"
-    } else {
-        "✗"
+    let mark = match result.status {
+        RunResultStatus::Passed => "✓",
+        RunResultStatus::Flaky => "!",
+        RunResultStatus::Failed | RunResultStatus::Error => "✗",
     };
     let at = result
         .stopped_at
@@ -326,6 +345,7 @@ fn outcome(status: RunResultStatus) -> &'static str {
         RunResultStatus::Passed => "passed",
         RunResultStatus::Failed => "failed",
         RunResultStatus::Error => "couldn't go on",
+        RunResultStatus::Flaky => "flaky",
     }
 }
 

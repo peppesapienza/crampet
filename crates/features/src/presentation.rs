@@ -150,8 +150,20 @@ fn passed_count(summary: &SessionSummary) -> usize {
         .count()
 }
 
+fn flaky_count(summary: &SessionSummary) -> usize {
+    summary
+        .flows
+        .iter()
+        .filter(|f| f.status == RunResultStatus::Flaky)
+        .count()
+}
+
 fn failed_count(summary: &SessionSummary) -> usize {
-    summary.flows.len() - passed_count(summary)
+    summary
+        .flows
+        .iter()
+        .filter(|f| !f.status.has_passed())
+        .count()
 }
 
 /// `Run · 5 passed, 1 failed`: the kind, then where it is or how it ended.
@@ -164,12 +176,22 @@ pub fn session_status_line(summary: &SessionSummary) -> String {
         SessionState::Error => "Error".to_owned(),
         SessionState::Cancelled => "Cancelled".to_owned(),
         SessionState::Abandoned => "Abandoned".to_owned(),
-        SessionState::Completed => match (passed_count(summary), failed_count(summary)) {
-            (0, 0) => "No flows".to_owned(),
-            (passed, 0) => format!("{passed} passed"),
-            (0, failed) => format!("{failed} failed"),
-            (passed, failed) => format!("{passed} passed, {failed} failed"),
-        },
+        SessionState::Completed => {
+            let counts: Vec<String> = [
+                (passed_count(summary), "passed"),
+                (failed_count(summary), "failed"),
+                (flaky_count(summary), "flaky"),
+            ]
+            .into_iter()
+            .filter(|(count, _)| *count > 0)
+            .map(|(count, what)| format!("{count} {what}"))
+            .collect();
+            if counts.is_empty() {
+                "No flows".to_owned()
+            } else {
+                counts.join(", ")
+            }
+        }
     };
     format!("Run · {status}")
 }
@@ -182,7 +204,13 @@ pub fn session_tone(summary: &SessionSummary) -> StatusTone {
         | SessionState::Executing => StatusTone::Running,
         SessionState::Cancelled => StatusTone::Neutral,
         SessionState::Abandoned => StatusTone::Attention,
-        SessionState::Completed if failed_count(summary) == 0 => StatusTone::Pass,
+        SessionState::Completed if failed_count(summary) == 0 => {
+            if flaky_count(summary) == 0 {
+                StatusTone::Pass
+            } else {
+                StatusTone::Attention
+            }
+        }
         SessionState::Completed | SessionState::Error => StatusTone::Fail,
     }
 }
@@ -197,9 +225,10 @@ pub fn session_result_title(summary: &SessionSummary) -> String {
         SessionState::Error => "Error".to_owned(),
         SessionState::Cancelled => "Cancelled".to_owned(),
         SessionState::Abandoned => "Abandoned".to_owned(),
-        SessionState::Completed => match failed_count(summary) {
-            0 => "Passed".to_owned(),
-            failed => format!("{failed} failed"),
+        SessionState::Completed => match (failed_count(summary), flaky_count(summary)) {
+            (0, 0) => "Passed".to_owned(),
+            (0, flaky) => format!("{flaky} flaky"),
+            (failed, _) => format!("{failed} failed"),
         },
     }
 }
@@ -227,6 +256,7 @@ pub fn result_title(status: RunResultStatus) -> &'static str {
         RunResultStatus::Passed => "Passed",
         RunResultStatus::Failed => "Failed",
         RunResultStatus::Error => "Error",
+        RunResultStatus::Flaky => "Flaky",
     }
 }
 
@@ -234,6 +264,7 @@ pub fn result_tone(status: RunResultStatus) -> StatusTone {
     match status {
         RunResultStatus::Passed => StatusTone::Pass,
         RunResultStatus::Failed | RunResultStatus::Error => StatusTone::Fail,
+        RunResultStatus::Flaky => StatusTone::Attention,
     }
 }
 
@@ -371,6 +402,7 @@ pub fn phase_marks(run: &RunViewState) -> Vec<(&'static str, PhaseMark)> {
 }
 
 pub fn flow_status_title(flow: &ProgressFlow) -> &'static str {
+    let flow = flow.decisive();
     match &flow.result {
         Some(result) => result_title(result.status),
         None if flow.is_stopped => "Stopped",
@@ -379,6 +411,7 @@ pub fn flow_status_title(flow: &ProgressFlow) -> &'static str {
 }
 
 pub fn flow_tone(flow: &ProgressFlow) -> StatusTone {
+    let flow = flow.decisive();
     match &flow.result {
         Some(result) => result_tone(result.status),
         None if flow.is_stopped => StatusTone::Neutral,

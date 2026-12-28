@@ -680,3 +680,54 @@ async fn a_run_needs_a_known_project() {
         fixture.start_run(ProjectId::new("unknown"), start()).await,
     );
 }
+
+/// A retried flow has a result for each attempt (D85).
+#[tokio::test]
+async fn a_retried_flow_is_listed_once_and_a_flaky_one_counts_as_passed() {
+    let fixture = Fixture::new().await;
+    let run = fixture.run_at(start()).await;
+    let flows = texts(&[("auth.login", LOGIN), ("pay.card", PAY)]);
+    let flaky = RunResult {
+        status: RunResultStatus::Flaky,
+        ..passed("auth.login")
+    };
+    let errored = RunResult {
+        status: RunResultStatus::Error,
+        ..failed("pay.card")
+    };
+    for (seconds, result) in [failed("auth.login"), flaky, failed("pay.card"), errored]
+        .iter()
+        .enumerate()
+    {
+        let finished = start() + secs(seconds as u64);
+        fixture
+            .runs
+            .append(result, &flows, finished, &run.id)
+            .await
+            .unwrap();
+    }
+
+    let statuses = fixture.runs.statuses(&[run.id]).await.unwrap();
+    let green = fixture
+        .runs
+        .history(
+            &flow("auth.login"),
+            &project(),
+            Some(RunResultStatus::Passed),
+            None,
+            5,
+        )
+        .await
+        .unwrap();
+
+    // A retry that couldn't go on doesn't replace the failure before it.
+    assert_eq!(
+        statuses[&run.id],
+        [
+            (flow("auth.login"), RunResultStatus::Flaky),
+            (flow("pay.card"), RunResultStatus::Failed),
+        ]
+    );
+    assert_eq!(green.len(), 1);
+    assert_eq!(green[0].status, RunResultStatus::Flaky);
+}

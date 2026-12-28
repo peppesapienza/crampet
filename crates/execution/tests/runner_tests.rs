@@ -1083,7 +1083,7 @@ async fn evidence_is_named_in_run_order() {
     );
     let result = run_with(&flow, &device("welcome"), vec![sign_in]).await;
 
-    let files = result.evidence_files();
+    let files = result.evidence_files(1);
     let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(
         paths,

@@ -197,7 +197,8 @@ pub trait RunRepository: Send + Sync {
     /// A project's runs, newest first.
     async fn runs(&self, project: &ProjectId, limit: usize) -> Result<Vec<Run>, CrampetError>;
 
-    /// A flow's results in a project, newest first; with `status`, only those, and with
+    /// A flow's results in a project, newest first; with `status`, only those (`Passed` takes
+    /// `Flaky` too: the flow did pass), and with
     /// `finished_by`, only those finished by then. The last green result is
     /// `history(flow, project, Some(Passed), None, 1)`.
     async fn history(

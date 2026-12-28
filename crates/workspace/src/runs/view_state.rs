@@ -69,7 +69,7 @@ impl RunViewState {
 
     /// Failed or errored.
     pub fn failed_flow_count(&self) -> usize {
-        self.finished_flow_count() - self.passed_flow_count()
+        self.progress.count(RunResultStatus::Failed) + self.progress.count(RunResultStatus::Error)
     }
 
     /// The flow's name, once the run has started.

@@ -162,10 +162,13 @@ impl EvidenceItem {
             .into_iter()
             .map(|(folder, items)| {
                 let flow_id = items.first().and_then(|i| i.flow_id.clone());
+                // Each attempt has a folder of its own.
+                let attempt = items.first().map_or(1, |item| item.attempt);
                 let status = flow_id.as_ref().and_then(|id| {
                     run.flows
                         .iter()
                         .find(|f| &f.id == id)
+                        .and_then(|f| f.attempt(attempt))
                         .and_then(|f| f.result.as_ref())
                         .map(|r| r.status)
                 });

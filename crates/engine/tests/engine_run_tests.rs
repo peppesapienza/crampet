@@ -6,13 +6,17 @@ mod support;
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use crampet_device_test_support::{ScriptedDriver, ui_driver};
+use async_trait::async_trait;
+use crampet_device::{ActionOutcome, ElementAction, ElementTarget, Snapshot};
+use crampet_device_test_support::{ScreenOnlyDriver, ScriptedDriver, stacking, ui_driver};
 use crampet_engine::Engine;
+use crampet_engine::RunOutcome;
 use crampet_engine::RunRequest;
 use crampet_engine::StartedSession;
+use crampet_engine::progress::{RunProgress, Verdict};
 use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
 
 use crampet_execution::{HealMode, RunRepository, RunResultStatus, RunStatus};
@@ -21,7 +25,9 @@ use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};
 use crampet_projects::Project;
 use support::runs::{Foreground, HangingDriver, Setup, flow, flows, on_sim_1, screens, set_up};
-use support::{FakePlatform, Restarts, Stops, assert_nothing_left_running, collect, summary};
+use support::{
+    CallLog, FakePlatform, Restarts, Stops, assert_nothing_left_running, collect, summary,
+};
 
 const NO_ASSERTION: &str = "warning a/home.flow.yaml: Nothing is asserted after `s2`, the last \
                             action: the flow passes whatever it did";
@@ -1055,4 +1061,173 @@ async fn a_run_cancelled_while_its_driver_starts_again_leaves_no_driver() {
         driver_calls(&platform),
         [STARTED, "stopDriver", STARTED, "abortDriverStart"]
     );
+}
+
+// Retries (D85)
+
+/// Home's title shows once the app has been installed more than `installs` times: the run
+/// installs it once, then each retry again. With `hangs_instead`, a retry never gets a screen.
+struct TitleAfter {
+    installs: usize,
+    hangs_instead: bool,
+    calls: Arc<OnceLock<Arc<CallLog>>>,
+}
+
+#[async_trait]
+impl ScreenOnlyDriver for TitleAfter {
+    async fn snapshot(&self, _: &str, generation: u64, _: bool) -> Result<Snapshot, CrampetError> {
+        let installs = self.calls.get().map_or(0, |calls| {
+            let entries = calls.entries();
+            entries.iter().filter(|c| c.starts_with("install")).count()
+        });
+        if self.hangs_instead && installs > 1 {
+            std::future::pending::<()>().await;
+        }
+        let title = (installs > self.installs).then(|| screens().remove(0).remove(0));
+        Ok(stacking(title.as_slice(), &[], generation))
+    }
+
+    async fn act(
+        &self,
+        _: &ElementAction,
+        _: &ElementTarget,
+        _: &str,
+        _: Duration,
+    ) -> Result<ActionOutcome, CrampetError> {
+        Err(CrampetError::new(Code::Internal, "Nothing to act on"))
+    }
+}
+
+/// A run of the flow `t.1`, which fails until its app has been installed `installs` more times.
+async fn set_up_flaky(installs: usize, hangs_instead: bool) -> (Engine, Project) {
+    let calls = Arc::new(OnceLock::new());
+    let driver = TitleAfter {
+        installs,
+        hangs_instead,
+        calls: Arc::clone(&calls),
+    };
+    let assertion = r#"assertVisible: { selector: { id: "home.title" } }"#;
+    let (engine, platform, project) = set_up(Setup {
+        ui: Some(ui_driver(&Arc::new(driver))),
+        extra_flows: BTreeMap::from([("t/1.flow.yaml".to_owned(), flow("t.1", assertion, None))]),
+        ..Setup::default()
+    })
+    .await;
+    let _ = calls.set(platform.calls());
+    (engine, project)
+}
+
+fn retrying(retries: u32) -> RunRequest {
+    RunRequest {
+        flows: ids(&["t.1"]),
+        retries: Some(retries),
+        ..on_sim_1()
+    }
+}
+
+fn progress_of(entries: &[SessionEntry]) -> RunProgress {
+    let mut progress = RunProgress::new();
+    for entry in entries {
+        progress.apply(entry);
+    }
+    progress
+}
+
+fn finished(entries: &[SessionEntry]) -> Vec<String> {
+    let mut lines = summaries(entries);
+    lines.retain(|line| line.starts_with("finished"));
+    lines
+}
+
+#[tokio::test]
+async fn a_flow_that_fails_and_then_passes_is_flaky_and_the_run_passes() {
+    let (engine, project) = set_up_flaky(1, false).await;
+
+    let entries = run_to_end(&engine, &project, retrying(3)).await;
+
+    assert_eq!(
+        finished(&entries),
+        ["finished t.1 failed", "finished t.1 flaky"]
+    );
+    let progress = progress_of(&entries);
+    assert_eq!(progress.outcome(), RunOutcome::Passed);
+    assert_eq!(progress.flows.len(), 1);
+    assert_eq!(progress.flows[0].attempt, 2);
+    let artifacts = summaries(&entries);
+    assert!(artifacts.contains(&"artifact t.1/divergence.snapshot.json".to_owned()));
+    assert!(artifacts.contains(&"artifact t.1@2/001-s1.snapshot.json".to_owned()));
+    let sessions = engine.sessions(&project, 1).await.unwrap();
+    let statuses: Vec<_> = sessions[0].flows.iter().map(|f| f.status).collect();
+    assert_eq!(statuses, [RunResultStatus::Flaky]);
+}
+
+#[tokio::test]
+async fn a_flow_still_failing_after_its_last_retry_is_failed() {
+    let (engine, project) = set_up_flaky(usize::MAX, false).await;
+
+    let entries = run_to_end(&engine, &project, retrying(2)).await;
+
+    assert_eq!(finished(&entries), ["finished t.1 failed"; 3]);
+    let progress = progress_of(&entries);
+    assert_eq!(progress.outcome(), RunOutcome::Failed);
+    assert_eq!(progress.count(RunResultStatus::Failed), 1);
+    assert_eq!(
+        progress.flows[0].evidence(),
+        [
+            "t.1@3/divergence.snapshot.json",
+            "t.1@3/divergence.png",
+            "t.1@3/"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn crampet_yaml_asks_for_retries_and_without_them_a_flow_runs_once() {
+    // The third install is the second run's retry.
+    let (engine, project) = set_up_flaky(2, false).await;
+    let request = RunRequest {
+        retries: None,
+        ..retrying(0)
+    };
+    let once = run_to_end(&engine, &project, request.clone()).await;
+    assert_eq!(finished(&once), ["finished t.1 failed"]);
+
+    let file = project.root.join(".crampet/crampet.yaml");
+    let mut yaml = fs::read_to_string(&file).unwrap();
+    yaml.push_str("defaults: { retries: 1 }\n");
+    fs::write(&file, yaml).unwrap();
+    let project = engine.open_project(&project.root).await.unwrap();
+    let retried = run_to_end(&engine, &project, request).await;
+
+    assert_eq!(
+        finished(&retried),
+        ["finished t.1 failed", "finished t.1 flaky"]
+    );
+}
+
+#[tokio::test]
+async fn a_run_cancelled_during_a_retry_keeps_the_first_failure() {
+    let (engine, project) = set_up_flaky(usize::MAX, true).await;
+    let handle = engine.start_run(&project, retrying(1)).await.unwrap();
+    let mut stream = engine.events(&handle.session, 1).await;
+    let mut entries = Vec::new();
+    let mut starts = 0;
+    while let Some(entry) = stream.next().await {
+        let entry = entry.unwrap();
+        if matches!(entry.event, SessionEvent::RunStepStarted { .. }) {
+            starts += 1;
+            if starts == 2 {
+                engine.cancel(&handle.session).await;
+            }
+        }
+        entries.push(entry);
+    }
+
+    let progress = progress_of(&entries);
+    assert_eq!(progress.outcome(), RunOutcome::Cancelled);
+    assert!(matches!(
+        &progress.verdicts()[..],
+        [Verdict::Finished(flow, result)]
+            if flow.attempt == 1 && result.status == RunResultStatus::Failed
+    ));
 }
