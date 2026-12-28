@@ -87,7 +87,12 @@ fn assert_same(expected: &Value, actual: &Value, what: &str) {
 
 #[test]
 fn prompts_are_the_swift_builds() {
-    for role in AgentRole::ALL {
+    // The healing roles are newer than the Swift build.
+    for role in [
+        AgentRole::Planner,
+        AgentRole::Operator,
+        AgentRole::Synthesizer,
+    ] {
         let name = role.as_str();
         assert_eq!(
             role.system_prompt(),

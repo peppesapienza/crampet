@@ -1,8 +1,9 @@
-//! The agent roles of docs/06-agents.md §1 behind crampet-authoring's ports.
+//! The agent roles of docs/06-agents.md §1 behind the Authoring and Healing ports.
 
 mod operator;
 mod planner;
 mod synthesis_reviewer;
+mod triager;
 
 use std::path::Path;
 use std::time::Instant;
@@ -14,12 +15,13 @@ use tracing::info;
 pub use operator::{OperatorAgent, OperatorHost, Spend};
 pub use planner::PlannerAgent;
 pub use synthesis_reviewer::SynthesisReviewerAgent;
+pub use triager::TriagerAgent;
 
 use crate::backend::{AgentBackend, EventHandler};
 use crate::claude_code::{ClaudeCodeResult, ClaudeModel, Subtype, SystemPrompt, Turn};
 
-/// A role, with its system prompt and output schema: the Swift build's `Prompts/` files, byte
-/// for byte (a contract, 13 §2).
+/// A role, with its system prompt and output schema: files under `prompts/`, which are
+/// contracts (13 §2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AgentRole {
     /// Turns the user's intent into a plan to review. One structured call, no tools.
@@ -29,16 +31,24 @@ pub enum AgentRole {
     /// The Synthesiser pass: polishes the deterministic draft as a patch. One structured call,
     /// no tools.
     Synthesizer,
+    /// Classes a failed step the rules can't. One structured call, no tools.
+    Triage,
 }
 
 impl AgentRole {
-    pub const ALL: [Self; 3] = [Self::Planner, Self::Operator, Self::Synthesizer];
+    pub const ALL: [Self; 4] = [
+        Self::Planner,
+        Self::Operator,
+        Self::Synthesizer,
+        Self::Triage,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Planner => "planner",
             Self::Operator => "operator",
             Self::Synthesizer => "synthesizer",
+            Self::Triage => "triage",
         }
     }
 
@@ -55,6 +65,7 @@ impl AgentRole {
             Self::Planner => include_str!("../../prompts/planner.md"),
             Self::Operator => include_str!("../../prompts/operator.md"),
             Self::Synthesizer => include_str!("../../prompts/synthesizer.md"),
+            Self::Triage => include_str!("../../prompts/triager.md"),
         }
     }
 
@@ -64,6 +75,7 @@ impl AgentRole {
         match self {
             Self::Planner => Some(include_str!("../../prompts/planner.schema.json")),
             Self::Synthesizer => Some(include_str!("../../prompts/synthesizer.schema.json")),
+            Self::Triage => Some(include_str!("../../prompts/triager.schema.json")),
             Self::Operator => None,
         }
     }

@@ -20,7 +20,7 @@ Keychain key come first when set (§3, Auth).
 | **Planner** | authoring | user intent, project summary, existing flows (id + intent) | step outline (intents), reused flow refs, required vars/secrets, open questions | none, single structured call |
 | **Operator** (port `Explorer`) | authoring | approved plan, vars/secret *names*; starts on the right screen because reused flows (e.g. login) already ran deterministically | Trace (+ `finish` summary, proposed assertions) | Crampet device tools |
 | **Synthesiser pass** | authoring | deterministic flow draft + trace summary | JSON Patch on the draft: names, intents, assertions, `optional` flags | none, structured call |
-| **Triage** | heal | flow, divergence, rerun result, evidence (snapshot, screenshot, crash/log excerpt), last-green evidence of the step | `{ class, confidence, rationale }` | none, structured call |
+| **Triage** (port `Triager`) | heal | flow, failing step and its intent, the error, the failing screen and the step's last green one, as text | `{ class, confidence, rationale }` | none, structured call |
 | **Healer** | heal | flow, failing step id + intent, **live device session at the failing step** | JSON Patch (+ Trace) | Crampet device tools + `propose_patch` |
 | **Code surgeon** (phase 2) | code-repair | flow(s), selector-debt report or regression evidence | unified diff + rationale | Claude Code built-in Read/Grep/Glob (read-only), then Edit, **inside a git worktree** of the app repo |
 
@@ -111,6 +111,17 @@ in a fixed `synthesizer` directory under the scratch directory. Its failures are
 
 <!-- docs/decisions links to the anchor this heading had before the crate was renamed -->
 <a id="2-device-tools-served-by-agenttools"></a>
+
+### Triage
+`TriagerAgent` (`crates/agents/src/roles`, #47) implements the `healing` crate's `Triager` port the same way: one
+toolless structured turn on `AgentRole::Triage` (`prompts/triager.md`, `prompts/triager.schema.json`), in a fixed
+`triage` directory. Its failures are the Planner's.
+- **Input** (`TriagerAgent::prompt`): the flow that owns the failing step, that step, the error, the failing screen and
+  the last green one, each in a tag, as data, then whether the step is an assertion or locked. The screens are agent
+  views with what's off screen, so a control pushed below the fold doesn't look removed; a missing one is said in
+  words. Never a screenshot: a picture can't be redacted (boundary 7, ADR-0021). Engine redacts the request.
+- **Output** is a `Triage`; anything else is `AGENT_OUTPUT_INVALID`. The prompt leans to `regression` and low
+  confidence, since a repair that hides a bug is worse than none.
 
 ## 2. Device tools (served by `agent-tools`)
 

@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["class", "confidence", "rationale"],
+  "properties": {
+    "class": { "enum": ["drift", "regression", "flaky", "environment", "unknown"] },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "rationale": { "type": "string" }
+  }
+}
