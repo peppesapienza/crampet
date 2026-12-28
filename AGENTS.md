@@ -18,20 +18,16 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 
 ## Current state (keep this short: history is in git, the issues and docs/decisions/)
 
-- **Rust rebuild (D72–D76, [ADR-0018](docs/adr/0018-rust-rebuild-with-gpui.md)):** done up to the cutover; the Swift
-  host is gone. The plan, crate map and what the port was checked against are in
-  [docs/13-rust-rebuild.md](docs/13-rust-rebuild.md). New features start at M9 (D74).
-- **Built:** the run path and authoring. `crampet` has `init`, `inspect`, `build`, `run`, `services`, `background`,
-  `device`, `env`, `auth`, `doctor` and `author`, all through `Engine`. Of healing (M11), only the domain model (`healing`). Not yet: N
-  consecutive verification runs (#33).
-- **App (GPUI):** Welcome/Projects, Flows, Runs with the Evidence tab and the live device mirror, Agents (sign-in,
-  ADR-0017, and each role's model) and Author, and Environments (the simulator's services,
-  D84). Overview and Heal are placeholders.
+- **Built:** the run path and authoring, in the CLI and the app. Of healing (M11), only the domain model (`healing`): the
+  app's Heal screen is a placeholder, and so is Overview.
+- **History:** the host was Swift until the Rust rebuild ([docs/13-rust-rebuild.md](docs/13-rust-rebuild.md)). Older
+  ADRs and decisions use the Swift names.
 - **Fixture:** `fixtures/sample-ios-app`, with hand-written flows in `.crampet/flows/`; the soak needs
   `.crampet/env/local.env` in it.
-- **CI:** `rust.yml` runs on every PR that touches the workspace, on the three OSes. `ci.yml` (the iOS driver and
-  fixture) and `commits.yml` run by hand only (the macOS runner's credits ran out), so run `scripts/check.sh` before
-  pushing. E2E is never run in CI.
+- **CI:** `rust.yml` runs fmt, clippy, the tests, the parity comparison and an app smoke test on the three OSes, for
+  every PR that touches the workspace, `contracts/` or the fixtures. `ci.yml` (the iOS driver and fixture) and
+  `commits.yml` run by hand only (the macOS runner's credits ran out), so run `scripts/check.sh` before pushing. E2E
+  is never run in CI. `package.yml` runs by hand or on the `package` label.
 - **Android:** not started; it's M10 (#67). The seams and what's still iOS-only are in
   [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
@@ -40,11 +36,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Tracking:** work is GitHub issues, not checklists in `docs/`. What's in progress and what's next live only in the
   [milestones](https://github.com/peppesapienza/crampet/milestones) and the
   [project board](https://github.com/users/peppesapienza/projects/3) (pick from its "Ready" column); don't record
-  them here. Exit criteria are in [docs/10-roadmap.md](docs/10-roadmap.md). Reference the issue in commits and PRs
-  (`Closes #N`) and move it across the board; new work gets an issue with a milestone and an `area:` label, written with
-  the `crampet-write-ticket` skill (its sections, in simple English). Design
-  changes still go in the docs and ADRs. `.github/workflows/issue-triage.yml` labels `needs-triage` an issue that
-  lacks either and comments once; the issue forms in `.github/ISSUE_TEMPLATE/` set the area.
+  them here. Move an issue across the board as you work on it. New work gets an issue, written with the
+  `crampet-write-ticket` skill. Design changes still go in the docs and ADRs.
 
 ## Architecture in one paragraph
 
@@ -57,6 +50,9 @@ does (needed for CI). Two child processes do the heavy lifting:
 - **Claude Code** (`claude -p`, with the user's own Claude login by default, ADR-0017; `--bare` only with an API
   key or a cloud provider) runs the agents. It reaches the device only through Crampet's MCP tool endpoint, which
   is served in-process.
+
+Between `crampet` commands, a background service (`crampet background`, the same executable) keeps the driver running.
+It owns drivers, never runs, and no run needs it ([ADR-0020](docs/adr/0020-a-background-service-for-the-driver.md)).
 
 Deterministic runs never touch an LLM.
 Details: [docs/02-architecture.md](docs/02-architecture.md).
@@ -166,19 +162,14 @@ prompts, and the CLI's surface (`contracts/baseline/`).
 
 ## Conventions
 
-- Commits: [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), `type(scope)!: subject`.
-  - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-  - Scope is optional and lowercase; use the crate folder (`flows`, `device-ios`, `engine`, `cli`) or `app`,
-    `driver`, `fixture`, `docs`. `!` marks a breaking change.
-  - Every commit links a GitHub issue on its own line in the body or footer: `Closes #N` when it finishes the issue,
-    `Refs #N` when it's a step towards it (`Fixes` and `Resolves` also work). No issue yet? Create one first
-    (milestone and `area:` label). A reference in the subject (`(#3)`) doesn't count. Merge and revert messages are
-    exempt.
+- Commits: [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), `type(scope)!: subject`. The scope
+  is the crate folder (`flows`, `device-ios`) or `app`, `driver`, `fixture`, `docs`.
+  - Every commit links a GitHub issue on its own line in the body: `Closes #N` when it finishes the issue, `Refs #N`
+    when it's a step towards it. No issue yet? Create one first (milestone and `area:` label).
+  - No `Co-Authored-By` or other AI attribution trailer.
   - GitHub PRs are rebase-merged, so every commit lands on `main` as written: squash `fixup!`/`wip` commits
     (`git rebase -i --autosquash`) before merging.
-  - `.githooks/commit-msg` enforces this through `scripts/check-commit-message.sh`. Enable it once per clone with
-    `git config core.hooksPath .githooks` (a worktree shares the clone's config).
-  - `scripts/check-commit-range.sh origin/main` checks a branch's commits; CI's `commits.yml` adds `--check-issues`.
+  - `.githooks/commit-msg` checks the format and the issue line; enable it once per clone (Commands).
 - Formatting and lints: `rustfmt` (`max_width = 100`) and `clippy -D warnings` (pedantic). Turn a lint off where it
   fires, with `#[expect(…, reason = "…")]`, not `#[allow]`: it warns once it's no longer needed. `#[allow]` is for one
   that fires only in some builds. Code that ships doesn't `unwrap`: it returns an error, or says with `expect` why it
@@ -229,8 +220,8 @@ prompts, and the CLI's surface (`contracts/baseline/`).
   `cargo deny check` holds them to `deny.toml`: no known vulnerability or yanked release, and only the licences and
   git sources it lists.
 - Tests: `cargo nextest`. Tests that need a simulator or Xcode are `#[ignore]`d and skip unless `CRAMPET_E2E=1`.
-  One simulator runs one XCUITest session at a time: parallel E2E runs (two worktrees, two agents) each pass their
-  own simulator's UDID in `CRAMPET_E2E_DEVICE_ID` (default: an "iPhone 17").
+  One simulator runs one XCUITest session at a time, so from a worktree, or beside another session, create your own
+  and pass its UDID in `CRAMPET_E2E_DEVICE_ID`; never use the default "iPhone 17" there.
 - Swift (the driver and the fixture app only): `swift format` with `.swift-format` (2 spaces, 100 columns), Swift 6
   strict concurrency.
 - When you change a boundary, an interface or the flow format, update the matching doc in `docs/`. New architectural
@@ -242,44 +233,26 @@ prompts, and the CLI's surface (`contracts/baseline/`).
 
 ## Commands
 
-`scripts/check.sh` is the one-shot gate before pushing: it runs the checks the change touches since `origin/main`
-(`--base <ref>` for another base, `--all` for every check, `--fix` to format first, `--e2e` to add the simulator
-suites, `--parity` to compare the CLI with `contracts/baseline/`, `--list` to print the plan) and logs to
-`.build/checks/`. `.claude/skills/` holds the `crampet-write-ticket` (write or refine an
-issue), `crampet-ticket` (build one), `crampet-checks` and `crampet-cleanup` skills.
+`scripts/check.sh` is the gate before pushing: it runs the checks the change touches since `origin/main` and logs to
+`.build/checks/`. Prefer it to running the checks by hand: it also denies `unwrap` in code that ships and warnings in
+the docs, and it holds the Swift driver's and fixture's commands. `.claude/skills/` holds the `crampet-write-ticket`
+(write or refine an issue), `crampet-ticket` (build one), `crampet-checks` and `crampet-cleanup` skills.
 
 ```bash
-# the workspace (toolchain pinned by rust-toolchain.toml; `source ~/.cargo/env` if cargo isn't found)
-cargo build --workspace
-cargo nextest run --workspace                      # every crate's tests, the dependency-rule test included
-cargo fmt --all --check
+scripts/check.sh --fix                             # format, then check what changed (--help: --all, --e2e, --parity, --list, …)
+
+# while working (toolchain pinned by rust-toolchain.toml; `source ~/.cargo/env` if cargo isn't found)
+cargo nextest run -p crampet-flows                 # one crate's tests (--workspace: all, the dependency-rule test included)
 cargo clippy --workspace --all-targets -- -D warnings
-cargo deny check                                   # vulnerabilities, licences, sources (cargo install --locked cargo-deny)
 cargo run -p crampet-cli --bin crampet -- --help   # the CLI from its sources
 cargo run -p crampet-app                           # the desktop app (CRAMPET_STORE=<folder> for a scratch store)
 cargo run -p crampet-gallery --bin gallery         # every component and screen, over recorded data
 docker run --rm --init -v "$PWD":/src -w /src rust:1.100 cargo test --workspace   # the Linux run (--init reaps the process-tree tests' orphans)
-scripts/parity/compare.sh --cli target/debug/crampet   # a CLI against contracts/baseline (--e2e --device-id <udid>: the soak)
 scripts/package.sh                                 # this OS's packages, into .build/package/ (packaging/README.md)
-
-# the iOS driver and the fixture app (macOS)
-swift test --package-path drivers/ios/CrampetDriverCore    # the driver's package, its side of contracts/driver included
-xcodebuild -project drivers/ios/CrampetDriver.xcodeproj -scheme CrampetDriver -destination 'generic/platform=iOS Simulator' build-for-testing
-xcodebuild -project fixtures/sample-ios-app/SampleApp.xcodeproj -scheme SampleApp -destination 'generic/platform=iOS Simulator' build
-swift format -i -r drivers/ios fixtures/sample-ios-app
-swift format lint -r --strict drivers/ios fixtures/sample-ios-app
 
 # once per clone: enforce conventional commit messages
 git config core.hooksPath .githooks
 ```
-
-Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing identity (e.g. CI).
-
-CI: `rust.yml` runs fmt, clippy, the tests and the parity comparison on GitHub-hosted macOS, Linux and Windows
-runners for every PR that touches the workspace, `contracts/` or the fixtures, and opens the app on each, uploading
-screenshots (`scripts/smoke-app.sh`). `ci.yml` builds and tests the driver and the fixture, and `commits.yml` checks
-commit messages: both are started by hand while the runner's credits are out. `package.yml` runs by hand or on the
-`package` label.
 
 ## Docs index
 

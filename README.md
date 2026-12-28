@@ -47,8 +47,8 @@ and the work is tracked on the [project board](https://github.com/users/peppesap
 
 **Next**
 
-- [ ] **M9 Authoring and the app, finished:** N verification runs before a flow is golden, the eval harness, the
-  Author and Runs screens finished, and session video and replay
+- [ ] **M9 Authoring and the app, finished:** the Author and Runs screens finished, and a flow authored and run on
+  a real iOS app
 - [ ] **M10 Android:** a Kotlin driver serving the same API, from a macOS, Linux or Windows host
 - [ ] **M11 Healing:** triage, the Healer, patch invariants, verified proposals and the Heal inbox (only the patch
   invariants are built)
