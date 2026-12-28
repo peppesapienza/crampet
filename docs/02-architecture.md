@@ -4,7 +4,7 @@
 > - §1 shape of the system (diagram) · §2 crates and responsibilities · §2.1 context map and dependency rule
 > - §3 the three pipelines (authoring, run, heal) · §4 how an agent turn flows
 > - §5 data and persistence: §5.1 the `crampet.sqlite` index, §5.2 session folders and event logs
-> - §6 cross-cutting: determinism, test data, auth walls, environments and secrets, security of agent actions, observability and cost, concurrency
+> - §6 cross-cutting: determinism, test data, auth walls, environments and secrets, security of agent actions, observability and cost, logging, concurrency
 > - §7 extensibility seams (Android, React Native, web)
 
 ## 1. Shape of the system
@@ -416,6 +416,24 @@ Screen text from the app under test is untrusted: server-driven content can carr
 - Every agent session records model, turns, `total_cost_usd` and the Claude transcript path.
 - Per-session costs are shown in the UI and stored in SQLite.
 - A session's event log is its structured log; the app and the CLI print errors to stderr.
+
+### Logging
+The `tracing` macros are for whoever debugs Crampet itself; events are the user's record. The app and the CLI pick the
+level with `CRAMPET_LOG` (the app writes `warn` and up by default).
+
+- **`error`:** a failure the user sees.
+- **`warn`:** a failure Crampet swallows or works around.
+- **`info`:** a session's milestones, with how long they took (a run or authoring session starts and ends, a build, a
+  boot, an install, the driver starting, an agent's turn): a handful of lines per session, a few per step at most.
+- **`debug`:** what explains a failure (each driver request, child process, MCP tool call, step).
+- No `trace` yet.
+
+Values go in fields (`info!(flows = 3, elapsed_ms = 812, "run started")`). Log ids, names, codes, counts, durations and
+paths: never a secret, typed text, a prompt, a model's output, an element tree or an event payload.
+
+A disabled macro costs an atomic load and evaluates nothing, so its arguments may cost what they like. Nothing at
+`info` or above runs per frame, per element or per streamed line; nothing logs inside a loop over a snapshot. No
+`#[instrument]`, and no `format!` outside the macro just to log.
 
 ### Concurrency
 - v1 runs one device and one active session per project.

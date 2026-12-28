@@ -22,9 +22,8 @@ gh pr list --state open --json number,headRefName -q '.[]|"\(.number) \(.headRef
 for b in $(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin | grep -v -e '/HEAD$' -e '^origin$' -e 'main$'); do
   echo "$b unique: $(git cherry origin/main $b | grep -c '^+')"
 done
-# uncommitted files per worktree, and what is under .claude/worktrees
-for w in $(git worktree list --porcelain | awk '/^worktree /{print $2}' | tail -n +2); do echo "$(basename $w): $(git -C $w status --short | wc -l) dirty"; done
-ls .claude/worktrees
+# uncommitted files per worktree, by full path (they can be in any folder)
+for w in $(git worktree list --porcelain | awk '/^worktree /{print $2}' | tail -n +2); do echo "$w: $(git -C "$w" status --short | wc -l) dirty"; done
 ```
 
 Never use `git branch --merged`: PRs are rebase-merged, so merged branches look unmerged.
@@ -56,7 +55,7 @@ Re-check each branch's `unique` count in the loop and skip it if it changed.
 
 ```bash
 bash -c '
-for w in <worktree-dirs>; do git worktree remove .claude/worktrees/$w; done
+for w in <full-worktree-paths>; do git worktree remove "$w"; done
 git worktree prune
 for b in <branches>; do
   [ "$(git cherry origin/main $b | grep -c "^+")" = 0 ] && git branch -D $b || echo "SKIP $b"
@@ -69,7 +68,8 @@ for b in <branches-with-a-remote>; do git push origin --delete $b; done'
 - A local-only branch has no remote: `git push origin --delete` errors with "remote ref does not exist". That's
   fine, ignore it.
 - A worktree folder can survive `git worktree remove` when a build (`cargo`, the Xcode indexer) is writing
-  into it. Check `pgrep -fl <name>`; once it's gone, `rm -rf` that one folder under `.claude/worktrees/`.
+  into it. Check `pgrep -fl <name>`; once it's gone, `rm -rf` that one folder, by its
+  full path.
 - Don't touch the user's current branch, an open PR's branch, or a dirty worktree.
 
 ## 5. Report

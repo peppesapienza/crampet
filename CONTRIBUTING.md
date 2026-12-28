@@ -20,7 +20,8 @@ git config core.hooksPath .githooks
 
 Before pushing, run `scripts/check.sh`: it runs the checks your change touches since `origin/main` (`--list`
 prints the plan, `--fix` formats first, `--e2e` adds the simulator suites). CI covers the Rust workspace only, so
-this is the gate for the rest. The individual build, test and format commands are in [AGENTS.md › Commands](AGENTS.md#commands).
+this is the gate for the rest, and it holds the exact commands. The ones for working on a crate or running the app are
+in [AGENTS.md › Commands](AGENTS.md#commands).
 
 E2E tests drive a simulator against `fixtures/sample-ios-app` and are off unless `CRAMPET_E2E=1`; parallel runs
 each need their own simulator in `CRAMPET_E2E_DEVICE_ID` ([AGENTS.md › Conventions](AGENTS.md#conventions)).
@@ -29,7 +30,7 @@ each need their own simulator in `CRAMPET_E2E_DEVICE_ID` ([AGENTS.md › Convent
 
 `cargo fmt` for Rust, and clippy must pass with `-D warnings`. The driver and the fixture app use the toolchain's
 `swift format` with the repo's `.swift-format`; the lint must pass with `--strict`. `scripts/check.sh --fix` formats
-both. The exact commands are in [AGENTS.md](AGENTS.md#commands).
+both.
 
 ## Commits
 
