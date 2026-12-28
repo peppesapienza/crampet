@@ -25,6 +25,7 @@ one and set the old one's status to `Superseded by NNNN`.
 | [0018](0018-rust-rebuild-with-gpui.md) | Rebuild Crampet in Rust for macOS, Linux and Windows, with a GPUI app | Accepted; libraries Proposed until R0 |
 | [0019](0019-keep-the-driver-between-runs.md) | Keep the driver running between runs, inside the process that started it | Accepted |
 | [0020](0020-a-background-service-for-the-driver.md) | A background service that keeps the driver between `crampet` commands | Accepted |
+| [0021](0021-heal-sessions.md) | A heal is its own session, after the run | Accepted |
 
 "Accepted" = owner decision (see [../11-decisions.md](../11-decisions.md)). M0 spikes may still surface technical
 facts that require a superseding ADR. "Proposed" = technical default awaiting M0/M1 validation.

@@ -1,6 +1,6 @@
 # 07 — Self-healing
 
-> **Status:** the design for M11; not built yet (`Healing` is an empty module). Runs today stop at the divergence.
+> **Status:** the design for M11, being built. The patch invariants (`HealPatch`) exist; runs still stop at the divergence.
 
 Self-healing is the product's core promise and its biggest risk: **a test that "heals" a real bug into a pass is
 worse than no test.** Every design choice here optimises for heal *precision* over heal *rate*.
@@ -11,21 +11,24 @@ agent-driven and verified, and it produces a **proposal**, not a rewrite. See [A
 
 ## Pipeline
 
+A heal is a session of its own, which starts after the run has ended ([ADR-0021](adr/0021-heal-sessions.md)). One
+session handles one cause: failures at the same step of the same flow file are one group.
+
 1. **Divergence.** The runner fails a step and records the step id, the expectation, the error code, a snapshot, a
-   screenshot and a crash report if any (`divergence.snapshot.json`, `divergence.png`, `crash.ips`). Planned (M11): the
-   device log tail, and the `DeviceSession` and driver **kept alive** at that point (today the run moves on).
+   screenshot and a crash report if any (`divergence.snapshot.json`, `divergence.png`, `crash.ips`).
 2. **Deterministic checks (no LLM)**
    - App not running or a crash report present → `regression`. If the crash is in a known system component → `environment`.
-   - Build, install, boot, driver health or backend-hook failures → `environment`.
-   - Deterministic rerun of the flow from clean state:
-     - passes → `flaky` (recorded; repeated flakiness surfaces in the UI as its own problem);
+   - The flow's result is `error`, or the build, install, boot or driver failed → `environment`.
+   - Otherwise the flow runs again from clean state (the *reproduction*):
+     - passes → `flaky`, or `resolved` when the app's build isn't the run's;
      - fails at the same step → continue to triage;
-     - fails at a different step → mark `flaky` and triage the new failure.
-3. **Triage (LLM, structured call).** Compares the failing screen with the last-green evidence of the same step and
-   with the step intent. Output: `{class, confidence, rationale}`. Below the confidence threshold → `NeedsHuman`.
-4. **Heal (drift only).** The Healer gets the live session positioned at the failing step. If the session was lost, it
-   is re-positioned by deterministically replaying the earlier steps. The Healer also gets the **step intent**. It must
-   achieve the same intent, leave the app where the *next* step expects it, and return a JSON Patch via `propose_patch`.
+     - fails at a different step → recorded as flaky, and the new failure goes to triage.
+3. **Triage (LLM, one structured call, text only).** Compares the failing screen with the last-green evidence of the
+   same step and with the step intent. Output: `{class, confidence, rationale}`. A confidence under 0.7, or `unknown`,
+   ends as `NeedsHuman` (D87).
+4. **Heal (drift only).** The Healer gets the live device session, which the reproduction left at the failing step, and
+   the **step intent**. It must achieve the same intent, leave the app where the *next* step expects it, and return a
+   JSON Patch of the flow that owns the step via `propose_patch`.
 5. **Invariant checks on the patch (code, no LLM; `crates/healing/src/heal_patch.rs`)**
    - It must not modify or remove `locked` steps or assertion steps, not even an assertion's selector, so the number
      of assertions can't fall.
@@ -35,8 +38,13 @@ agent-driven and verified, and it produces a **proposal**, not a rewrite. See [A
      `timeoutMs`, `locked` or `note`. So is removing or reordering steps, or inserting a `locked` one (only a person
      locks a step).
    - Size limit (default ≤ 5 ops). Anything larger is escalated to `NeedsHuman` as "journey changed".
-6. **Verification.** The patched flow runs N times from clean state (default 3), and all runs must pass.
-7. **Proposal.** Patch, YAML diff, before/after screenshots, video, triage rationale and cost.
+6. **Verification.** The flow that failed runs N times from clean state (default 3) with the repairs in place, and all
+   runs must pass.
+   - It fails at the same step: the Healer is told why and tries once more, then `NeedsHuman`.
+   - It fails at a later step: the repair stands, and the new failure goes to triage (3 repairs at most per session).
+   - The device or the driver fails: `environment`, and the patch isn't blamed.
+7. **Proposal.** The repairs (one per flow file, as patch and YAML diff), before/after screenshots, the recording,
+   triage rationale and cost. It is `superseded` when one of its flow files has changed since (D23).
 8. **Application**, governed by policy (below).
 
 If the Healer can't reach the intent (the element is genuinely gone, an error screen is shown, …) the session ends
@@ -69,7 +77,8 @@ healing:
 
 ## Selector drift as an early warning
 When a step passes via a fallback selector, the runner emits a `selectorDrift` warning. Crampet offers a zero-LLM
-proposal ("promote fallback to primary"), which is the cheapest heal and is caught before anything fails.
+proposal ("promote fallback to primary"), which is the cheapest heal and is caught before anything fails. It needs no
+verification runs, because the flow has just passed with that selector (D87).
 
 ## Phase 2 hooks
 - `SuspectedRegression` + repo access → the Code surgeon inspects `git log`/`git diff` since the last green build to
