@@ -443,3 +443,27 @@ async fn a_child_inherits_everything_but_the_secrets() {
     assert!(environment.contains("secret_key=kept"));
     assert!(environment.contains("SECRET_GIVEN=on purpose"));
 }
+
+#[tokio::test]
+async fn a_child_doesnt_inherit_the_variables_withheld_from_it() {
+    const NAME: &str = "a_child_doesnt_inherit_the_variables_withheld_from_it";
+    if std::env::var_os("CRAMPET_TEST_RERUN").is_none() {
+        let again = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME])
+            .env("CRAMPET_TEST_RERUN", "1")
+            .env("WITHHELD_KEY", "1234")
+            .env("OTHER_KEY", "kept")
+            .output()
+            .unwrap();
+        assert!(again.status.success(), "{again:?}");
+        return;
+    }
+    let mut command = tool("/usr/bin/env", &[]);
+    command.withheld_variables = &["WITHHELD_KEY"];
+
+    let output = runner().run(&command, None, true).await.unwrap();
+
+    let environment = String::from_utf8(output.stdout).unwrap();
+    assert!(!environment.contains("WITHHELD_KEY"));
+    assert!(environment.contains("OTHER_KEY=kept"));
+}

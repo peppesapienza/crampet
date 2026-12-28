@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use crampet_primitives::ProjectId;
 use crampet_primitives::error::Code;
+use crampet_primitives::{MODEL_KEY_VARIABLES, ProjectId};
 use crampet_processes::ProcessCommand;
 use crampet_projects::config::{Container, IosTarget};
 use crampet_projects::{AppTarget, BuildStrategy};
@@ -409,6 +409,18 @@ async fn builds_into_the_checkouts_derived_data() {
     assert!(build.artifact.exists());
     assert_eq!(build.fingerprint.len(), 16);
     assert!(build.fingerprint.chars().all(|c| c.is_ascii_hexdigit()));
+}
+
+#[tokio::test]
+async fn the_apps_build_gets_no_model_providers_key() {
+    let test = Strategy::new();
+    let runner = default_xcodebuild();
+
+    test.build(&runner, &test.root(), false).await.unwrap();
+
+    for command in runner.commands() {
+        assert_eq!(command.withheld_variables, MODEL_KEY_VARIABLES);
+    }
 }
 
 #[tokio::test]

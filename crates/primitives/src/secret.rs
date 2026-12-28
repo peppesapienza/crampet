@@ -8,6 +8,10 @@ use crate::CrampetError;
 /// `${secrets.NAME}`.
 pub const SECRET_PREFIX: &str = "SECRET_";
 
+/// The env vars holding a model provider's key, which no build gets: Xcode writes its environment
+/// into build records. The other AWS variables reach builds, as a build phase may use them (#390).
+pub const MODEL_KEY_VARIABLES: [&str; 2] = ["ANTHROPIC_API_KEY", "AWS_BEARER_TOKEN_BEDROCK"];
+
 /// A value that must not be printed: an API key, a bearer token, a secret's value. `Debug` shows
 /// `Secret(<redacted>)` and there is no `Display`, so logging, `{:?}` and a test failure can't
 /// leak it; `expose` is the one way to the value, at the place that needs it.

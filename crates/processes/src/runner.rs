@@ -333,6 +333,9 @@ fn spawn(command: &ProcessCommand, stdout: Stdio, stderr: Stdio) -> Result<Child
             process.env_remove(name);
         }
     }
+    for name in command.withheld_variables {
+        process.env_remove(name);
+    }
     process.envs(&command.environment);
     if let Some(directory) = &command.current_directory {
         process.current_dir(directory);

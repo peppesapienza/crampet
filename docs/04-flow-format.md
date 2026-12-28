@@ -312,6 +312,10 @@ SECRET_TEST_USER_PASSWORD=…
 - **What Crampet starts gets no `SECRET_*` env var** (`xcodebuild`, `simctl`, `claude`): Xcode writes its environment
   into its build records. A build phase that needs a secret reads it under another name. Records from before
   2026-12-27 can hold values passed this way: delete the store's `builds/` folder, which the next build makes again.
+- **No `xcodebuild` gets `ANTHROPIC_API_KEY` or `AWS_BEARER_TOKEN_BEDROCK`** either. The other AWS variables
+  (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, …) do reach the app's build, as a build phase
+  may need them, so they can end up in Xcode's build records under the store's `builds/` folder. Records from before
+  2026-12-28 can hold the two keys: delete that folder too.
 - A name can't be both a variable and a secret, and every name is `[A-Za-z_][A-Za-z0-9_]*` (`CONFIG_INVALID`).
 - **Selecting one**: `crampet run --env <name>` must name an environment `crampet.yaml` declares
   (`ProjectConfig::environment`; otherwise `INVALID_ARGS` listing them). An environment's name is letters,

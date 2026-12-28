@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use crampet_primitives::MODEL_KEY_VARIABLES;
 use crampet_primitives::error::Code;
 
 use crate::driver::DriverBuild;
@@ -159,6 +160,7 @@ async fn builds_once_then_hits_the_cache() {
     );
     assert!(cold.xctestrun.exists());
 
+    assert_eq!(runner.commands()[0].withheld_variables, MODEL_KEY_VARIABLES);
     let arguments = &runner.commands()[0].arguments;
     assert_eq!(
         arguments[..3],
