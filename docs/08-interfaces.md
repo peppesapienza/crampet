@@ -146,7 +146,7 @@ deliberately separate from `CrampetError`, which belongs to the host; the driver
 ## 3. Engine public API
 
 The API is the public methods of `Engine`, one module per area in `crates/engine/src` (`projects`, `flows`,
-`builds`, `runs`, `authoring`, `sessions`, `evidence`, `frames`, `devices`, `device_workbench`, `environments`,
+`builds`, `runs`, `authoring`, `heal`, `sessions`, `evidence`, `frames`, `devices`, `device_workbench`, `environments`,
 `doctor`, `agents`), with the values they take and return beside them (`EngineConfiguration`, `RunRequest`,
 `RunHandle`, `SessionSummary`, `SessionEvent`, `RunOutcome`). This section is what spans several of them.
 
@@ -252,6 +252,29 @@ where the reused flows leave it and records the walk again. The index doesn't
 list authoring sessions yet: `sessions` shows runs only, and an ended authoring session is replayed from its
 folder through `events` while this engine remembers it.
 
+**Heal sessions (ADR-0021).** `heal_requests` says what a finished run has to heal, a `HealRequest` per cause: the
+failures at the same step of the same flow file, rebuilt from the run's log and evidence. A retried flow counts once,
+by its verdict and its last attempt's evidence, so a flaky one needs no heal. A request carries what a reproduction
+needs (environment, locale and, set by the caller, variables, device and `KeepsDriver`). `start_heal` checks it first,
+as `start_run` does: the run has that failure, and the failed flow and every flow it calls read as they did in the
+run, else `INVALID_ARGS` says to run the flow again. It opens the session's log, records the heal and returns while
+the session goes on by itself through the states of [03](03-domain-model.md#heal-session-healing--healsession); its id
+is its proposal's. Heal sessions run one after another. No flow file is written.
+
+A session logs `healStarted` (the cause), then a `healStateChanged` for each state; the terminal one ends it, after
+the proposal is stored, and carries the `error` of a `failed` or `environmentIssue` session. A proposal that can't be
+stored ends it `failed`. Between them: `healClassified` (the rules), `healFlowRun` (each run of the failed flow;
+`attempt` 1 is the reproduction, and `defaults.retries` doesn't apply) and `healReproduced`, `healTriaged`,
+`healRepaired` (the flow before and after, and why), `healVerified` or `healVerificationFailed`, `healUnreachable`,
+`healNeedsHuman`, and the agents' `agentStarted`, `agentSaid` and `agentSpent` as in authoring. A run's evidence is in
+`artifacts/<flow-id>/`, each later one's in `artifacts/<flow-id>@<attempt>/` (D30); the verification runs take a
+screenshot of every step. Secrets are redacted in the events, the screens and what the agents are given, and a repair
+that would write one into a flow is refused. The agents' budget is the healer's, over the whole session: once it's
+spent, or its time is up, the session ends `needsHuman`. `cancel` stops the agent, its tools and the driver, and makes
+no proposal.
+
+The agents and the record of heals are reached through `HealingAdapters`; without one, `start_heal` is `UNSUPPORTED`.
+
 **Device frames (D62).** `Engine::screen_frames` is how the app follows a session's device: a stream of
 `DeviceFrame`s (JPEG, pixel size, capture time), the session's `ScreenFrames`
 ([05 §1.3](device-layer/interfaces.md#13-screen-frames)) behind a lookup. It throws `INVALID_ARGS` for a session this
@@ -307,8 +330,8 @@ every flow that ran. `RunProgress` folds them, `runSelected` included, into a ve
 midway, skipped, not run) that the CLI's summary and JUnit render, so either can be rebuilt for a past session too.
 A retried flow has one verdict, its latest attempt's; when a cancel or an `error` cuts a retry short, the failure
 before it stands.
-A log older than `runSelected` folds as if it selected the flows that started. Authoring sessions' events are above;
-heal sessions will add theirs.
+A log older than `runSelected` folds as if it selected the flows that started. Authoring and heal sessions' events are
+above.
 
 ## 4. CLI (`crampet`)
 

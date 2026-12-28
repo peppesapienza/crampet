@@ -4,25 +4,24 @@
 //! the device and runs its flows on its own, recording each step in its event log, which `events`
 //! streams. Deterministic: no LLM, so no API key is needed (boundary 4).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use crampet_execution::{HealMode, Variables};
+use crampet_execution::HealMode;
 use crampet_persistence::lock::State;
 use crampet_persistence::{
     EventLog, SessionFolder, SessionLock, SessionStore, SqliteProjectRepository,
     SqliteRunRepository,
 };
 use crampet_primitives::error::Code;
-use crampet_primitives::wire::iso8601;
-use crampet_primitives::{CrampetError, RunId, SecretRedaction, SessionId};
-use crampet_projects::{Project, ProjectRepository, SecretProvider};
-use crampet_secrets::{ProjectSecrets, ProjectVariables};
+use crampet_primitives::{CrampetError, RunId, SessionId};
+use crampet_projects::{Project, ProjectRepository};
 
 use crate::Engine;
 use crate::contexts::device_spec;
+use crate::environments::SessionValues;
 use crate::live_session::{EventStream, LiveSession};
 use crate::pipeline::RunPipeline;
 use crate::request::{KeepsDriver, RunHandle, RunRequest, SessionFiles};
@@ -84,43 +83,18 @@ impl Engine {
             return Err(CrampetError::new(Code::InvalidArguments, message));
         }
 
-        let file = request
-            .environment
-            .as_deref()
-            .map(|name| Self::environment_file(name, project))
-            .transpose()?;
-        let values = match &file {
-            Some(file) => ProjectVariables::new(file.clone(), self.environment()).values()?,
-            None => BTreeMap::new(),
-        };
-        let provider = ProjectSecrets::reading(file, self.environment());
-        // Read once: what a step types is the value the log redacts (D43).
-        let secrets: BTreeMap<String, String> = provider
-            .values()?
-            .into_iter()
-            .map(|(name, value)| (name, value.into_exposed()))
-            .collect();
-        let redaction = SecretRedaction::new(&secrets);
         let run = RunId::new();
-        let mut merged: HashMap<String, String> = values.into_iter().collect();
-        merged.extend(request.variables.clone());
-        let known = Arc::new(secrets);
-        let variables = Variables::new(
-            merged,
+        let SessionValues {
+            redaction,
+            variables,
+            ..
+        } = self.session_values(
+            project,
+            request.environment.as_deref(),
+            &request.variables,
             run.to_string(),
-            run_timestamp(SystemTime::now()),
             platform,
-            move |name: String| {
-                let known = Arc::clone(&known);
-                let provider = provider.clone();
-                async move {
-                    match known.get(&name) {
-                        Some(value) => Ok(value.clone()),
-                        None => provider.secret(&name).await,
-                    }
-                }
-            },
-        );
+        )?;
         variables.check(&selection.flows, &library)?;
 
         // `runs.project_id` refers to the project's row: unlike opening, a run fails without it.
@@ -256,10 +230,4 @@ impl Engine {
         self.kept_drivers().let_go(None);
         self.kept_drivers().stopped().await;
     }
-}
-
-/// `${run.timestamp}`: `20261017T091200Z`, UTC, to the second, without separators so it fits in
-/// an email address or a name.
-pub(crate) fn run_timestamp(now: SystemTime) -> String {
-    iso8601::format(now).replace(['-', ':'], "")
 }

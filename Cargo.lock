@@ -1428,6 +1428,7 @@ dependencies = [
  "crampet-device-test-support",
  "crampet-execution",
  "crampet-flows",
+ "crampet-healing",
  "crampet-persistence",
  "crampet-primitives",
  "crampet-processes",

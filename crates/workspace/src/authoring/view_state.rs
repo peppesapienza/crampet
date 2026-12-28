@@ -417,7 +417,8 @@ impl AuthoringViewState {
             }
             SessionEvent::Log { level, message } => Some(Item::Log(*level, message.clone())),
             // `finish` is the recording's, which `ExplorationFinished` shows; `apply` keeps the
-            // draft the pass reviewed; the rest are a run's, and the verification's evidence.
+            // draft the pass reviewed; the rest are a run's or a heal's, and the verification's
+            // evidence.
             SessionEvent::TraceFinished { .. }
             | SessionEvent::DraftReviewed { .. }
             | SessionEvent::ArtifactCreated { .. }
@@ -427,7 +428,18 @@ impl AuthoringViewState {
             | SessionEvent::RunFlowStarted { .. }
             | SessionEvent::RunStepStarted { .. }
             | SessionEvent::RunStepResult { .. }
-            | SessionEvent::RunFlowFinished { .. } => None,
+            | SessionEvent::RunFlowFinished { .. }
+            | SessionEvent::HealStarted { .. }
+            | SessionEvent::HealStateChanged { .. }
+            | SessionEvent::HealFlowRun { .. }
+            | SessionEvent::HealClassified { .. }
+            | SessionEvent::HealReproduced { .. }
+            | SessionEvent::HealTriaged { .. }
+            | SessionEvent::HealRepaired { .. }
+            | SessionEvent::HealVerified { .. }
+            | SessionEvent::HealVerificationFailed { .. }
+            | SessionEvent::HealUnreachable { .. }
+            | SessionEvent::HealNeedsHuman { .. } => None,
         }
     }
 

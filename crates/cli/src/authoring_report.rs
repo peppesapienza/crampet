@@ -167,7 +167,18 @@ impl AuthoringReport {
             | SessionEvent::RunFlowStarted { .. }
             | SessionEvent::RunStepStarted { .. }
             | SessionEvent::RunStepResult { .. }
-            | SessionEvent::RunFlowFinished { .. } => Vec::new(),
+            | SessionEvent::RunFlowFinished { .. }
+            | SessionEvent::HealStarted { .. }
+            | SessionEvent::HealStateChanged { .. }
+            | SessionEvent::HealFlowRun { .. }
+            | SessionEvent::HealClassified { .. }
+            | SessionEvent::HealReproduced { .. }
+            | SessionEvent::HealTriaged { .. }
+            | SessionEvent::HealRepaired { .. }
+            | SessionEvent::HealVerified { .. }
+            | SessionEvent::HealVerificationFailed { .. }
+            | SessionEvent::HealUnreachable { .. }
+            | SessionEvent::HealNeedsHuman { .. } => Vec::new(),
         }
     }
 
