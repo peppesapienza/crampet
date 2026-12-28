@@ -64,7 +64,7 @@ pub use junit::{JunitReport, local_hostname};
 pub use live_session::EventStream;
 pub use outcome::RunOutcome;
 pub use project_watch::ProjectWatch;
-pub use request::{KeepsDriver, RunHandle, RunRequest, SessionFiles};
+pub use request::{KeepsDriver, Recording, RunHandle, RunRequest, SessionFiles};
 pub use sessions::{SessionKind, SessionSummary, SummaryFlow};
 pub use started::StartedSession;
 

@@ -13,6 +13,39 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until, timeout};
 
+use crate::Recording;
+
+/// How often a recording takes pictures of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pace {
+    /// `Recording::Steps`.
+    Steps,
+    /// `Recording::Continuous`.
+    Continuous,
+}
+
+impl Pace {
+    /// How long without a frame before the recording captures one.
+    fn idle(self) -> Duration {
+        match self {
+            // So a long wait still shows progress.
+            Self::Steps => Duration::from_secs(5),
+            Self::Continuous => Recorder::TICK,
+        }
+    }
+}
+
+impl Recording {
+    /// The pace it records at; `None` when it doesn't record.
+    pub(crate) fn pace(self) -> Option<Pace> {
+        match self {
+            Self::Off => None,
+            Self::Steps => Some(Pace::Steps),
+            Self::Continuous => Some(Pace::Continuous),
+        }
+    }
+}
+
 /// The newest frame the recording has seen, its own or a mirror's: what a step's start keeps.
 /// A mirror's are taken rather than captured again, as two readers polling would share the ~10
 /// captures a second the driver has (spike #134).
@@ -49,7 +82,7 @@ impl Latest {
 #[derive(Debug)]
 struct Mark {
     seq: u64,
-    /// The frame it keeps, taken already; `None` to capture one now.
+    /// A start's picture, taken already; `None` to capture one, as every result does.
     frame: Option<DeviceFrame>,
 }
 
@@ -66,25 +99,28 @@ pub(crate) struct Recorder {
 }
 
 impl Recorder {
-    /// Frames a second: enough to follow a journey; a change between two is lost unless a step
-    /// ends on it.
-    pub(crate) const RATE: f64 = 4.0;
+    /// How often it takes a frame: a mirror's newest, which costs no capture, else its own once
+    /// its pace's idle time is up.
+    const TICK: Duration = Duration::from_millis(250);
     /// Of the screen's pixels, as the mirror in the inspector (~23 KB a frame).
     pub(crate) const SCALE: f64 = 0.33;
     /// How long `stop` waits for the frame in flight.
     const STOP_LIMIT: Duration = Duration::from_secs(2);
 
-    pub(crate) fn start(frames: ScreenFrames, track: FrameTrack) -> Self {
+    pub(crate) fn start(frames: ScreenFrames, track: FrameTrack, pace: Pace) -> Self {
         let (marks, marked) = mpsc::unbounded_channel();
         let latest = Arc::new(Latest::default());
         let unframed = Arc::new(AtomicUsize::new(0));
-        let recording = Recording {
+        let recording = Capturing {
+            pace,
             frames,
             latest: Arc::clone(&latest),
             unframed: Arc::clone(&unframed),
             track,
             current: None,
             previous: None,
+            left: None,
+            failed: false,
             looked: SystemTime::UNIX_EPOCH,
         };
         // It records beside the session's own work, which it mustn't hold up; `stop` joins it.
@@ -102,8 +138,9 @@ impl Recorder {
         self.latest.offer(frame);
     }
 
-    /// The step numbered `seq` in the log is starting: keeps the newest frame there is, which
-    /// is from before it acts. A capture now could come after, as the run doesn't wait for it.
+    /// The step numbered `seq` in the log is starting: keeps a frame from before it acts, the
+    /// newest there is or, at `Pace::Steps`, the one of the last result. A capture now could come
+    /// after, as the run doesn't wait for it.
     pub(crate) fn mark_start(&self, seq: u64) {
         let frame = self.latest.get();
         self.mark(Mark { seq, frame });
@@ -148,7 +185,9 @@ struct Picture {
     captured_at: SystemTime,
 }
 
-struct Recording {
+/// The recording's task.
+struct Capturing {
+    pace: Pace,
     frames: ScreenFrames,
     latest: Arc<Latest>,
     unframed: Arc<AtomicUsize>,
@@ -157,14 +196,21 @@ struct Recording {
     /// either again.
     current: Option<Picture>,
     previous: Option<Picture>,
+    /// The frame captured for the last result, which may still have been on its way when the
+    /// next step started.
+    left: Option<DeviceFrame>,
+    /// The last capture failed, so a result still waiting has none on its way: its driver may
+    /// be starting again.
+    failed: bool,
     /// When the last frame taken at a tick or for a result was captured.
     looked: SystemTime,
 }
 
-impl Recording {
+impl Capturing {
     async fn run(mut self, mut marks: mpsc::UnboundedReceiver<Mark>) -> Result<bool, CrampetError> {
-        let period = Duration::from_secs_f64(1.0 / Recorder::RATE);
         let mut next = Instant::now();
+        // When it captures, unless something else has by then.
+        let mut due = next;
         // The marks that need a capture, held past one that fails.
         let mut waiting = Vec::new();
         loop {
@@ -179,20 +225,31 @@ impl Recording {
             }
             for mark in arrived {
                 match mark.frame {
-                    Some(frame) => self.keep(&frame, &[mark.seq])?,
-                    None => waiting.push(mark.seq),
+                    // At `Steps` the picture there is may be seconds old, so behind a result
+                    // whose capture is coming it shares that one.
+                    Some(frame)
+                        if waiting.is_empty() || self.failed || self.pace == Pace::Continuous =>
+                    {
+                        let left = self.left.clone();
+                        let newer = left.filter(|left| left.captured_at > frame.captured_at);
+                        self.keep(&newer.unwrap_or(frame), &[mark.seq])?;
+                    }
+                    _ => waiting.push(mark.seq),
                 }
             }
             if waiting.is_empty() && !stopped && Instant::now() < next {
                 continue;
             }
-            next = Instant::now() + period;
+            let ticked = Instant::now();
+            next = ticked + Recorder::TICK;
             // A result and the last frame take a capture of their own.
             let tapped = (waiting.is_empty() && !stopped)
-                .then(|| self.latest.newer(self.looked, period))
+                .then(|| self.latest.newer(self.looked, Recorder::TICK))
                 .flatten();
             let frame = if let Some(frame) = tapped {
                 frame
+            } else if waiting.is_empty() && !stopped && Instant::now() < due {
+                continue;
             } else {
                 match self.frames.capture().await {
                     Ok(Some(frame)) => {
@@ -207,12 +264,21 @@ impl Recording {
                     }) => return Ok(false),
                     // A failed frame is skipped, as the mirror's are.
                     Err(_) if stopped => return Ok(true),
-                    Err(_) => continue,
+                    Err(_) => {
+                        self.failed = true;
+                        continue;
+                    }
                 }
             };
+            self.failed = false;
+            // From the tick, as a capture's own time would otherwise halve the continuous pace.
+            due = ticked + self.pace.idle();
             self.looked = frame.captured_at;
             self.keep(&frame, &waiting)?;
-            waiting.clear();
+            if !waiting.is_empty() {
+                waiting.clear();
+                self.left = Some(frame);
+            }
             if stopped {
                 return Ok(true);
             }

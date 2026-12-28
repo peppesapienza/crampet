@@ -29,9 +29,7 @@ pub struct RunRequest {
     /// `--heal`: only `off` for now; the run never calls an agent then (boundary 4).
     pub heal: HealMode,
     pub trigger: Trigger,
-    /// Whether the session records the device's screen into its frame track (D81). Off saves the
-    /// on-device runner's CPU; the replay then shows the steps' snapshots.
-    pub record_screen: bool,
+    pub recording: Recording,
     pub keeps_driver: KeepsDriver,
     /// `--artifacts-dir`: the session's folder goes in this directory (`<dir>/<sessionId>/`), for
     /// CI to upload, instead of the machine's store.
@@ -49,11 +47,25 @@ impl Default for RunRequest {
             device: None,
             heal: HealMode::Off,
             trigger: Trigger::Cli,
-            record_screen: true,
+            recording: Recording::Continuous,
             keeps_driver: KeepsDriver::No,
             artifacts_directory: None,
         }
     }
+}
+
+/// How a session records the device's screen into its frame track (D81). A capture costs the
+/// on-device runner ~125 ms of CPU, so fewer of them make a cheaper run (#358).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Recording {
+    /// No track; the replay shows the steps' snapshots.
+    Off,
+    /// A picture for each step, and after 5 s without one: what changes and changes back between
+    /// two steps is missed.
+    Steps,
+    /// A few pictures a second.
+    #[default]
+    Continuous,
 }
 
 /// Whether a session may use the driver the last such session on its device left, and leaves its own

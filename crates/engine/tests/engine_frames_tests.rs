@@ -13,7 +13,7 @@ use crampet_device::{
 };
 use crampet_device_test_support::{ScreenOnlyDriver, ui_driver};
 use crampet_engine::session_event::{LogLevel, SessionEvent};
-use crampet_engine::{Engine, RunRequest};
+use crampet_engine::{Engine, Recording, RunRequest};
 
 use crampet_persistence::SessionFolder;
 use crampet_primitives::error::Code;
@@ -189,7 +189,7 @@ async fn a_run_that_does_not_record_its_screen_keeps_no_frame_track() {
             .start_run(
                 &project,
                 RunRequest {
-                    record_screen: false,
+                    recording: Recording::Off,
                     ..request()
                 },
             )

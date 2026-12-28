@@ -178,8 +178,8 @@ impl RunPipeline {
                 },
         } = prepared;
         self.session.device_up(driver.ui());
-        if self.request.record_screen {
-            self.session.start_recording()?;
+        if let Some(pace) = self.request.recording.pace() {
+            self.session.start_recording(pace)?;
         }
         self.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),

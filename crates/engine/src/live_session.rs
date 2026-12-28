@@ -9,7 +9,7 @@ use crampet_persistence::{EventLog, SessionFolder, SessionLock};
 use crampet_primitives::{CrampetError, SecretRedaction, SessionId};
 use tokio::sync::{mpsc, watch};
 
-use crate::recording::Recorder;
+use crate::recording::{Pace, Recorder};
 use crate::session_event::{LogLevel, SessionEntry, SessionEvent};
 
 /// A session this engine runs, a run or an authoring one. Every event is appended to
@@ -183,16 +183,16 @@ impl LiveSession {
     /// Records the session's screen into its frame track until `stop_recording`, with a frame
     /// for each step's start and end that `record` logs. Called once a driver is up; a later
     /// `device_up` moves it to the new one.
-    pub(crate) fn start_recording(&self) -> Result<(), CrampetError> {
+    pub(crate) fn start_recording(&self, pace: Pace) -> Result<(), CrampetError> {
         let driver = Arc::clone(&self.recorded_driver);
-        let frames = ScreenFrames::new(Recorder::RATE, Recorder::SCALE, move || {
+        let frames = ScreenFrames::new(ScreenFrames::DEFAULT_RATE, Recorder::SCALE, move || {
             let driver = driver
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone();
             async move { Ok(driver) }
         })?;
-        *self.recorder() = Some(Recorder::start(frames, self.folder.frame_track()));
+        *self.recorder() = Some(Recorder::start(frames, self.folder.frame_track(), pace));
         Ok(())
     }
 

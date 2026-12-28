@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use crampet_cli::commands::RunCommand;
 use crampet_cli::help::UsageError;
 use crampet_device::{DeviceId, DeviceLocale};
-use crampet_engine::{KeepsDriver, RunRequest};
+use crampet_engine::{KeepsDriver, Recording, RunRequest};
 use crampet_execution::{HealMode, Trigger};
 use crampet_primitives::FlowId;
 
@@ -83,14 +83,18 @@ fn each_option_maps_to_the_request() {
 }
 
 #[test]
-fn no_recording_turns_off_the_screen_recording() {
-    assert!(parse(&[]).unwrap().request().record_screen);
-    assert!(parse(&["--ci"]).unwrap().request().record_screen);
+fn only_a_ci_run_records_by_steps() {
+    for (arguments, recording) in [
+        (&[][..], Recording::Continuous),
+        (&["--watch"], Recording::Continuous),
+        (&["--ci"], Recording::Steps),
+        (&["--no-recording"], Recording::Off),
+        (&["--ci", "--no-recording"], Recording::Off),
+    ] {
+        let request = parse(arguments).unwrap().request();
 
-    let request = parse(&["--ci", "--no-recording"]).unwrap().request();
-
-    assert!(!request.record_screen);
-    assert_eq!(request.trigger, Trigger::Ci);
+        assert_eq!(request.recording, recording, "{arguments:?}");
+    }
 }
 
 #[test]

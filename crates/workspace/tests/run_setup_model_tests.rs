@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use crampet_device::{DeviceId, DeviceInfo, DeviceState, OsVersion};
-use crampet_engine::RunRequest;
+use crampet_engine::{Recording, RunRequest};
 use crampet_execution::{HealMode, Trigger};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
@@ -138,7 +138,10 @@ async fn the_screen_recording_switch_reaches_the_request() {
     model.record_screen = false;
     model.start(Vec::new(), Vec::new()).await;
 
-    assert!(!launcher.requests.lock().unwrap()[0].record_screen);
+    assert_eq!(
+        launcher.requests.lock().unwrap()[0].recording,
+        Recording::Off
+    );
 }
 
 #[tokio::test]
@@ -149,7 +152,10 @@ async fn a_run_records_its_screen_unless_the_switch_is_off() {
 
     model.start(Vec::new(), Vec::new()).await;
 
-    assert!(launcher.requests.lock().unwrap()[0].record_screen);
+    assert_eq!(
+        launcher.requests.lock().unwrap()[0].recording,
+        Recording::Continuous
+    );
 }
 
 #[tokio::test]

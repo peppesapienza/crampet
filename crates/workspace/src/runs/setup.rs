@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crampet_device::{DeviceId, DeviceInfo};
-use crampet_engine::RunRequest;
+use crampet_engine::{Recording, RunRequest};
 use crampet_execution::Trigger;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
 use crampet_projects::Project;
@@ -24,7 +24,7 @@ pub struct RunSetupModel {
     pub device: Option<DeviceId>,
     /// The model `crampet.yaml` pins, as the device picker names its default.
     pub pinned_model: Option<String>,
-    /// Whether runs record the screen (`RunRequest::record_screen`); on by default.
+    /// Whether runs record the screen, continuously (`RunRequest::recording`); on by default.
     pub record_screen: bool,
     /// Why the devices couldn't be listed.
     pub devices_failure: Option<CrampetError>,
@@ -136,7 +136,11 @@ impl RunSetupModel {
             environment: self.environment.clone(),
             device: self.device.clone(),
             trigger: Trigger::App,
-            record_screen: self.record_screen,
+            recording: if self.record_screen {
+                Recording::Continuous
+            } else {
+                Recording::Off
+            },
             ..RunRequest::default()
         };
         let launcher = Arc::clone(&self.launcher);

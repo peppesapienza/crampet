@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crampet_device::{DeviceId, DeviceLocale};
-use crampet_engine::{Engine, KeepsDriver, ProjectWatch, RunRequest};
+use crampet_engine::{Engine, KeepsDriver, ProjectWatch, Recording, RunRequest};
 use crampet_execution::{HealMode, Trigger};
 use crampet_primitives::{CrampetError, FlowId};
 use crampet_projects::Project;
@@ -89,7 +89,13 @@ impl RunCommand {
             device: self.device.clone(),
             heal: self.heal,
             trigger: if self.ci { Trigger::Ci } else { Trigger::Cli },
-            record_screen: !self.no_recording,
+            recording: if self.no_recording {
+                Recording::Off
+            } else if self.ci {
+                Recording::Steps
+            } else {
+                Recording::Continuous
+            },
             keeps_driver: match (self.watch, self.ci) {
                 (true, _) => KeepsDriver::InProcess,
                 // A clean start, and no process left behind.

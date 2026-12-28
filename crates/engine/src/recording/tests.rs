@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use crampet_device::{DeviceFrame, ScreenFrames};
@@ -7,7 +7,7 @@ use crampet_persistence::{SessionFolder, TrackedFrame};
 use crampet_primitives::Size;
 use tokio::time::sleep;
 
-use super::Recorder;
+use super::{Pace, Recorder};
 
 struct Recorded {
     driver: Arc<PictureDriver>,
@@ -15,15 +15,29 @@ struct Recorded {
     recorder: Recorder,
 }
 
-fn record() -> Recorded {
-    let driver = Arc::new(PictureDriver::default());
-    driver.show(b"home");
+fn track_folder() -> SessionFolder {
     let folder = SessionFolder::new(
         std::env::temp_dir().join(format!("crampet-frames-{}", uuid::Uuid::new_v4())),
     );
     std::fs::create_dir_all(folder.artifacts()).unwrap();
-    let frames = ScreenFrames::of(ui_driver(&driver), Recorder::RATE, Recorder::SCALE).unwrap();
-    let recorder = Recorder::start(frames, folder.frame_track());
+    folder
+}
+
+fn record() -> Recorded {
+    record_at(Pace::Steps)
+}
+
+fn record_at(pace: Pace) -> Recorded {
+    let driver = Arc::new(PictureDriver::default());
+    driver.show(b"home");
+    let folder = track_folder();
+    let frames = ScreenFrames::of(
+        ui_driver(&driver),
+        ScreenFrames::DEFAULT_RATE,
+        Recorder::SCALE,
+    )
+    .unwrap();
+    let recorder = Recorder::start(frames, folder.frame_track(), pace);
     Recorded {
         driver,
         folder,
@@ -54,11 +68,11 @@ fn line(file: &str, bytes: &[u8], seq: Option<u64>) -> (String, Vec<u8>, Option<
 async fn a_screen_that_doesnt_change_is_written_once() {
     let recorded = record();
 
-    sleep(Duration::from_secs(2)).await;
+    sleep(Duration::from_secs(12)).await;
     recorded.driver.show(b"settings");
-    sleep(Duration::from_secs(2)).await;
+    sleep(Duration::from_secs(12)).await;
 
-    assert!(recorded.driver.captures() >= 15);
+    assert!(recorded.driver.captures() >= 4);
     assert_eq!(
         recorded.lines(),
         [
@@ -103,10 +117,50 @@ async fn a_start_before_any_frame_captures_one() {
     );
 }
 
-/// The runner logs a result and the next step's start back to back.
 #[tokio::test(start_paused = true)]
-async fn a_start_right_after_a_result_doesnt_wait_for_the_results_capture() {
+async fn a_screen_nobody_marks_is_captured_once_in_a_while() {
     let recorded = record();
+
+    sleep(Duration::from_secs(21)).await;
+
+    // The first, then one every 5 s.
+    assert_eq!(recorded.driver.captures(), 5);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_continuous_recording_captures_four_times_a_second() {
+    let recorded = record_at(Pace::Continuous);
+
+    sleep(Duration::from_millis(1990)).await;
+
+    assert_eq!(recorded.driver.captures(), 8);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_change_between_two_steps_is_kept_only_by_a_continuous_recording() {
+    for (pace, pictures) in [(Pace::Steps, 1), (Pace::Continuous, 2)] {
+        let recorded = record_at(pace);
+        sleep(Duration::from_millis(10)).await;
+
+        recorded.driver.show(b"spinner");
+        sleep(Duration::from_secs(1)).await;
+        recorded.driver.show(b"home");
+        sleep(Duration::from_secs(1)).await;
+
+        let mut files: Vec<_> = recorded
+            .lines()
+            .into_iter()
+            .map(|(file, ..)| file)
+            .collect();
+        files.sort();
+        files.dedup();
+        assert_eq!(files.len(), pictures, "{pace:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_continuous_start_right_after_a_result_doesnt_wait_for_the_results_capture() {
+    let recorded = record_at(Pace::Continuous);
     sleep(Duration::from_millis(10)).await;
 
     recorded.driver.show(b"settings");
@@ -120,6 +174,27 @@ async fn a_start_right_after_a_result_doesnt_wait_for_the_results_capture() {
             line("run~frames/1.jpg", b"home", None),
             line("run~frames/1.jpg", b"home", Some(9)),
             line("run~frames/2.jpg", b"settings", Some(8)),
+        ]
+    );
+}
+
+/// The runner logs a result and the next step's start back to back.
+#[tokio::test(start_paused = true)]
+async fn a_start_right_after_a_result_names_the_results_picture() {
+    let recorded = record();
+    sleep(Duration::from_millis(10)).await;
+
+    recorded.driver.show(b"settings");
+    recorded.recorder.mark_result(8);
+    recorded.recorder.mark_start(9);
+    sleep(Duration::from_millis(10)).await;
+
+    assert_eq!(
+        recorded.lines(),
+        [
+            line("run~frames/1.jpg", b"home", None),
+            line("run~frames/2.jpg", b"settings", Some(8)),
+            line("run~frames/2.jpg", b"settings", Some(9)),
         ]
     );
 }
@@ -140,6 +215,60 @@ async fn a_results_mark_outlives_a_failed_capture() {
             line("run~frames/1.jpg", b"home", Some(5)),
         ]
     );
+}
+
+/// A driver being started again can't take the result's picture before the next step acts.
+#[tokio::test(start_paused = true)]
+async fn a_start_after_a_results_failed_capture_keeps_the_picture_there_was() {
+    let recorded = record();
+    sleep(Duration::from_millis(10)).await;
+
+    recorded.driver.fail(1);
+    recorded.recorder.mark_result(5);
+    sleep(Duration::from_millis(10)).await;
+    // The step acts at once, as in `a_steps_start_keeps_the_screen_from_before_it_acts`.
+    recorded.driver.show(b"tapped");
+    recorded.recorder.mark_start(6);
+    sleep(Duration::from_millis(10)).await;
+
+    assert_eq!(
+        recorded.lines(),
+        [
+            line("run~frames/1.jpg", b"home", None),
+            line("run~frames/1.jpg", b"home", Some(6)),
+            line("run~frames/2.jpg", b"tapped", Some(5)),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_result_waiting_while_the_driver_is_replaced_gets_the_new_ones_screen() {
+    let driver = Arc::new(PictureDriver::default());
+    driver.show(b"home");
+    let folder = track_folder();
+    let replacement = Arc::new(PictureDriver::default());
+    replacement.show(b"relaunched");
+    let current = Arc::new(Mutex::new(ui_driver(&driver)));
+    let read = Arc::clone(&current);
+    let frames = ScreenFrames::new(ScreenFrames::DEFAULT_RATE, Recorder::SCALE, move || {
+        let driver = read.lock().unwrap().clone();
+        async move { Ok(Some(driver)) }
+    })
+    .unwrap();
+    let recorder = Recorder::start(frames, folder.frame_track(), Pace::Steps);
+    sleep(Duration::from_millis(10)).await;
+
+    driver.fail(usize::MAX);
+    recorder.mark_result(5);
+    sleep(Duration::from_secs(1)).await;
+    *current.lock().unwrap() = ui_driver(&replacement);
+    sleep(Duration::from_secs(1)).await;
+
+    assert_eq!(recorder.stop().await.unwrap(), 0);
+    let track = folder.frames().unwrap();
+    let result = track.iter().find(|frame| frame.seq == Some(5)).unwrap();
+    let picture = std::fs::read(folder.artifacts().join(&result.file)).unwrap();
+    assert_eq!(picture, b"relaunched");
 }
 
 #[tokio::test(start_paused = true)]
