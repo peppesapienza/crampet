@@ -280,16 +280,18 @@ artifacts/run~frames/index.ndjson     # one line per frame
   picture's pixels.
 - A line is written when the screen has changed, and for every `runStepStarted` and `runStepResult`, with `seq`
   naming that entry. A picture seen a moment before is named again rather than written again.
-- A `runStepStarted` line names the newest picture the recording already had when the entry was logged: one captured
-  before the step acts. Neither the run nor the track waits for a capture, one still on its way included, so the
-  picture can be a few hundred milliseconds old, and older than the one of the step that just ended. Only when there
-  is none yet is one captured for it.
+- A `runStepStarted` line names a picture from before the step acts: the newest one the recording already had when
+  the entry was logged, or, for a run recorded step by step, the one of the last `runStepResult` if that is newer, as
+  it may still have been on its way then. The run never waits for a capture. Only when there is no picture yet is one
+  captured for it.
 - A `runStepResult` line names a picture captured after the result was logged.
 - The picture of a step's start or end is the line with its `seq`; the one at any other moment `t` is the line with
   the latest `at` that isn't after `t`. Lines aren't always written in `at` order.
-- Four frames a second at 0.33 of the screen's pixels. While a live mirror is open the recorder takes its captures
-  instead of adding periodic ones, so sizes follow the mirror's scale then. A change shorter than a period may be
-  missed.
+- Pictures are 0.33 of the screen's pixels. A recording captures for each `runStepResult`, when it stops, and at its
+  own pace (`Recording`): about four a second, so a change shorter than that may be missed; or, for `crampet run
+  --ci`, only when 5 seconds pass without a picture, so what changes and changes back between two steps is missed (a
+  capture costs about 125 ms of CPU on the simulator, #358). While a live mirror is open it takes the mirror's newest
+  picture instead of capturing its own, which costs no capture; sizes follow the mirror's scale then.
 - Pictures aren't redacted, like screenshots (D26). They are never sent to an agent (boundary 7).
 - Frames are written as they come, so a session that is cancelled or whose process dies keeps them; a reader skips a
   torn last line. A track that can't be written, or a step mark left without a picture when the recording stops, is
@@ -414,7 +416,7 @@ with `2`, before anything is built. `--locale` sets the simulator's language and
 simulator of that model and OS creates one (D66), `--ci` records the run's trigger
 as `ci`, and `--artifacts-dir` puts the session's folder (`events.ndjson`, `artifacts/`, the frame track of §3.1 in it) in `<dir>/<sessionId>/`
 instead of the store. `--no-recording` doesn't record the screen (§3.1): less CPU on the device runner, but no frame
-track to replay; `--ci` records by default. `--watch` runs the flows, waits, and runs them again when a flow file or
+track to replay. A `--ci` run records one picture per step (§3.1), and any other a few a second. `--watch` runs the flows, waits, and runs them again when a flow file or
 `crampet.yaml` changes (`ProjectWatch`; a change made during a run counts) or on Enter, until Ctrl-C. Each is a run session of its own, and they
 share one driver ([ADR-0019](adr/0019-keep-the-driver-between-runs.md)), and another
 Crampet that needs the simulator in between gets it: the next run then starts a new one. A flow
