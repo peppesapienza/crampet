@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, watch};
 use crate::recording::{Pace, Recorder};
 use crate::session_event::{LogLevel, SessionEntry, SessionEvent};
 
-/// A session this engine runs, a run or an authoring one. Every event is appended to
+/// A session this engine runs: a run, an authoring or a heal one. Every event is appended to
 /// `events.ndjson`, then handed to each live stream. A stream replays the file from where it
 /// asks, then follows, and ends once the session has: after its terminal state change, and a
 /// run's index written.
@@ -145,6 +145,9 @@ impl LiveSession {
             error: Some(error), ..
         }
         | SessionEvent::AuthoringStateChanged {
+            error: Some(error), ..
+        }
+        | SessionEvent::HealStateChanged {
             error: Some(error), ..
         } = event
         {

@@ -12,6 +12,7 @@
 //! ```
 
 pub mod authoring;
+pub mod healing;
 
 use std::time::SystemTime;
 
@@ -26,13 +27,14 @@ use crampet_primitives::{CrampetError, FlowId, ProjectId, RunId, SecretRedaction
 use serde::{Deserialize, Serialize};
 
 pub use authoring::{AuthoringState, PlanQuestion, PlanRecord, TraceAction, TraceOutcome};
+pub use healing::{HealClass, HealState, ReproductionOutcome};
 
 /// An event of a session with its number and time, as its `events.ndjson` holds it (D42).
 pub type SessionEntry = Entry<SessionEvent>;
 
-/// Run and authoring sessions' events; heal events are added with heal sessions. An authoring
-/// session's are `authoring…`, the plan's, the agents', the trace's and the draft's (the
-/// `authoring` module holds their payloads).
+/// Run, authoring and heal sessions' events. An authoring session's are `authoring…`, the plan's,
+/// the trace's and the draft's, a heal session's `heal…`; both have the agents' (the `authoring`
+/// and `healing` modules hold their payloads).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SessionEvent {
@@ -198,6 +200,68 @@ pub enum SessionEvent {
         flow_id: FlowId,
         path: String,
     },
+
+    // Heal sessions (docs/03-domain-model.md, Heal session).
+    /// The cause a heal session is for, logged first: step `step` of the flow `flow_id`, where
+    /// `failed_flow_id`, which the session runs, and `also_failing` stopped in the run.
+    HealStarted {
+        #[serde(rename = "projectID")]
+        project_id: ProjectId,
+        #[serde(rename = "runID")]
+        run_id: RunId,
+        #[serde(rename = "flowID")]
+        flow_id: FlowId,
+        step: String,
+        #[serde(rename = "failedFlowID")]
+        failed_flow_id: FlowId,
+        also_failing: Vec<FlowId>,
+    },
+    /// The heal session moved to `state`; a terminal one ends it. `error` is why it `failed` or
+    /// is an `environmentIssue`.
+    HealStateChanged {
+        state: HealState,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<CrampetError>,
+    },
+    /// How one run of the failed flow went: `attempt` 1 is the reproduction, the later ones are
+    /// verification runs. Its evidence is in `artifacts/<flow-id>@<attempt>/` (D30), the first's
+    /// in `<flow-id>/`.
+    HealFlowRun {
+        attempt: u32,
+        result: FlowRecord,
+    },
+    /// The plain rules classed a failure, with no model.
+    HealClassified {
+        class: HealClass,
+    },
+    HealReproduced {
+        outcome: ReproductionOutcome,
+    },
+    HealTriaged {
+        class: HealClass,
+        confidence: f64,
+        rationale: String,
+    },
+    /// A patch that passed the invariants, to be verified: the flow as it was and as `patched`,
+    /// with the session's earlier repair of it.
+    HealRepaired {
+        base: FlowText,
+        patched: FlowText,
+        reason: String,
+    },
+    HealVerified {
+        runs: u32,
+    },
+    HealVerificationFailed {
+        error: CrampetError,
+    },
+    /// The Healer couldn't reach the step's intent.
+    HealUnreachable {
+        tried: String,
+    },
+    HealNeedsHuman {
+        reason: String,
+    },
 }
 
 /// Where a session is in its state machine (docs/03-domain-model.md, State machines); run
@@ -260,6 +324,7 @@ impl SessionEvent {
         match self {
             SessionEvent::StateChanged { state, .. } => state.is_terminal(),
             SessionEvent::AuthoringStateChanged { state, .. } => state.is_terminal(),
+            SessionEvent::HealStateChanged { state, .. } => state.is_terminal(),
             _ => false,
         }
     }
@@ -539,8 +604,50 @@ impl LoggedEvent for SessionEvent {
                 runs: *runs,
                 result: result.redacting(redaction),
             },
-            // A draft's text is built from the redacted trace, and is the flow's version (D23).
-            SessionEvent::RunSelected { .. }
+            SessionEvent::HealStateChanged { state, error: e } => SessionEvent::HealStateChanged {
+                state: *state,
+                error: error(e),
+            },
+            SessionEvent::HealFlowRun { attempt, result } => SessionEvent::HealFlowRun {
+                attempt: *attempt,
+                result: result.redacting(redaction),
+            },
+            SessionEvent::HealTriaged {
+                class,
+                confidence,
+                rationale,
+            } => SessionEvent::HealTriaged {
+                class: *class,
+                confidence: *confidence,
+                rationale: text(rationale),
+            },
+            SessionEvent::HealRepaired {
+                base,
+                patched,
+                reason,
+            } => SessionEvent::HealRepaired {
+                base: base.clone(),
+                patched: patched.clone(),
+                reason: text(reason),
+            },
+            SessionEvent::HealVerificationFailed { error: e } => {
+                SessionEvent::HealVerificationFailed {
+                    error: e.redacting(redaction),
+                }
+            }
+            SessionEvent::HealUnreachable { tried } => {
+                SessionEvent::HealUnreachable { tried: text(tried) }
+            }
+            SessionEvent::HealNeedsHuman { reason } => SessionEvent::HealNeedsHuman {
+                reason: text(reason),
+            },
+            // A draft's text is built from the redacted trace, and is the flow's version (D23);
+            // a repaired flow with a secret in it is refused before it's logged.
+            SessionEvent::HealStarted { .. }
+            | SessionEvent::HealClassified { .. }
+            | SessionEvent::HealReproduced { .. }
+            | SessionEvent::HealVerified { .. }
+            | SessionEvent::RunSelected { .. }
             | SessionEvent::RunStarted { .. }
             | SessionEvent::RunFlowStarted { .. }
             | SessionEvent::RunStepStarted { .. }

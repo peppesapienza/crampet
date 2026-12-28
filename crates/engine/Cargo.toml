@@ -16,6 +16,7 @@ crampet-device.workspace = true
 crampet-device-ios.workspace = true
 crampet-execution.workspace = true
 crampet-flows.workspace = true
+crampet-healing.workspace = true
 crampet-persistence.workspace = true
 crampet-primitives.workspace = true
 crampet-processes.workspace = true

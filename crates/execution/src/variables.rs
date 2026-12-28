@@ -6,7 +6,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use crampet_flows::{Flow, FlowLibrary, Part, Template, Variable};
+use crampet_flows::{AppLaunch, Flow, FlowLibrary, Part, Template, Variable};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, Keyword, Platform};
 
@@ -111,6 +111,24 @@ impl Variables {
             Variable::Secret(name) if secrets.contains_key(name) => Ok(secrets[name].clone()),
             _ => self.value(variable),
         })
+    }
+
+    /// `launch`'s arguments and environment with every variable replaced, for whoever starts the
+    /// app as the flow does. They may hold a secret, as `resolve`'s result may.
+    pub async fn launch_values(
+        &self,
+        launch: &AppLaunch,
+    ) -> Result<(Vec<String>, HashMap<String, String>), CrampetError> {
+        let mut arguments = Vec::new();
+        for argument in &launch.arguments {
+            arguments.push(self.resolve(argument, &self.secrets(argument).await?)?);
+        }
+        let mut environment = HashMap::new();
+        for (name, value) in &launch.environment {
+            let value = self.resolve(value, &self.secrets(value).await?)?;
+            environment.insert(name.clone(), value);
+        }
+        Ok((arguments, environment))
     }
 
     /// For a called flow: these, with `overrides` replacing `vars` of the same name.

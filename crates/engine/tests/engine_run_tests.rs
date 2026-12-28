@@ -1162,6 +1162,17 @@ async fn a_flow_that_fails_and_then_passes_is_flaky_and_the_run_passes() {
 }
 
 #[tokio::test]
+async fn a_flaky_flow_leaves_nothing_to_heal() {
+    let (engine, project) = set_up_flaky(1, false).await;
+
+    let run = engine.start_run(&project, retrying(1)).await.unwrap();
+    collect(engine.events(&run.session, 1).await).await;
+
+    let requests = engine.heal_requests(&project, &run.run).await.unwrap();
+    assert!(requests.is_empty(), "{requests:?}");
+}
+
+#[tokio::test]
 async fn a_flow_still_failing_after_its_last_retry_is_failed() {
     let (engine, project) = set_up_flaky(usize::MAX, false).await;
 

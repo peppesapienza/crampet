@@ -11,6 +11,7 @@ use crampet_primitives::{CrampetError, Keyword, Platform};
 use crampet_projects::{BuildStrategy, XcodeProjectReader};
 
 use crate::EngineConfiguration;
+use crate::HealingAdapters;
 use crate::agent_stores::{MemoryKeyStore, NoLoginShell};
 
 /// What builds, boots and drives apps, per platform (ADR-0008), and what reads Xcode projects.
@@ -24,6 +25,8 @@ pub struct Adapters {
     pub login_shell: Arc<dyn LoginShellReading>,
     /// What agents run on; `None` for `claude` as `ClaudeSetup` finds it. Tests script one.
     pub agents: Option<Arc<dyn AgentBackend>>,
+    /// A heal session's agents and the record of heals; without them no heal starts.
+    pub healing: Option<Arc<dyn HealingAdapters>>,
 }
 
 /// One platform's adapters: its build tool, its devices and its UI driver.
@@ -72,6 +75,7 @@ impl Adapters {
             agent_secrets: Arc::new(MemoryKeyStore::default()),
             login_shell: Arc::new(NoLoginShell),
             agents: None,
+            healing: None,
         }
     }
 
@@ -97,6 +101,15 @@ impl Adapters {
     pub fn with_agents(self, backend: impl AgentBackend + 'static) -> Self {
         Self {
             agents: Some(Arc::new(backend)),
+            ..self
+        }
+    }
+
+    /// With heal sessions reaching their agents and their record through `healing`.
+    #[must_use]
+    pub fn with_healing(self, healing: impl HealingAdapters + 'static) -> Self {
+        Self {
+            healing: Some(Arc::new(healing)),
             ..self
         }
     }

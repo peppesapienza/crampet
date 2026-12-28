@@ -198,6 +198,7 @@ pub struct FakeBuildStrategy {
     failure: Option<CrampetError>,
     fails_next: AtomicBool,
     gate: watch::Sender<bool>,
+    fingerprint: Mutex<String>,
 }
 
 impl FakeBuildStrategy {
@@ -208,6 +209,7 @@ impl FakeBuildStrategy {
             failure,
             fails_next: AtomicBool::new(false),
             gate: watch::Sender::new(!gated),
+            fingerprint: Mutex::new("0123456789abcdef".to_owned()),
         }
     }
 
@@ -224,6 +226,16 @@ impl FakeBuildStrategy {
 
     pub fn release(&self) {
         self.gate.send_replace(true);
+    }
+
+    /// Makes later builds another build of the app.
+    pub fn change_app(&self) {
+        "fedcba9876543210".clone_into(
+            &mut self
+                .fingerprint
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
     }
 }
 
@@ -261,7 +273,11 @@ impl BuildStrategy for FakeBuildStrategy {
         }
         Ok(Build {
             target: target.clone(),
-            fingerprint: "0123456789abcdef".to_owned(),
+            fingerprint: self
+                .fingerprint
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone(),
             artifact: root.join("Build/App.app"),
             created_at: SystemTime::now(),
         })
@@ -678,6 +694,7 @@ pub struct FakeLifecycle {
     boot_failure: Mutex<Option<CrampetError>>,
     install_gate: watch::Sender<bool>,
     install_failure: Mutex<Option<CrampetError>>,
+    crash: Mutex<Option<CrashReport>>,
 }
 
 impl FakeLifecycle {
@@ -688,7 +705,13 @@ impl FakeLifecycle {
             boot_failure: Mutex::new(None),
             install_gate: watch::Sender::new(true),
             install_failure: Mutex::new(None),
+            crash: Mutex::new(None),
         }
+    }
+
+    /// Every crash report asked for is `report`.
+    pub fn crash(&self, report: CrashReport) {
+        *self.crash.lock().unwrap_or_else(PoisonError::into_inner) = Some(report);
     }
 
     /// Makes every `boot` fail.
@@ -905,6 +928,10 @@ impl DeviceLifecycle for FakeLifecycle {
         _: SystemTime,
     ) -> Result<Option<CrashReport>, CrampetError> {
         self.only_lists()?;
-        Ok(None)
+        Ok(self
+            .crash
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone())
     }
 }

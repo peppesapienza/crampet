@@ -25,6 +25,8 @@ pub mod evals;
 mod evidence;
 mod flows;
 mod frames;
+mod heal;
+mod heal_pipeline;
 mod junit;
 mod kept_drivers;
 mod live;
@@ -57,9 +59,12 @@ pub use authoring_request::{AuthoringHandle, AuthoringReply, AuthoringRequest};
 pub use background::{BackgroundStatus, KeptDriver};
 pub use configuration::EngineConfiguration;
 pub use crampet_agents::KeyStoreName;
+pub use crampet_healing::Cause;
 pub use device_workbench::{DeviceRequest, DeviceToolResult, DeviceWorkbench, WorkbenchTool};
 pub use environments::{ValueSummary, value_summary};
 pub use evidence::{EvidenceFile, LastGreenEvidence, SessionEvidence, SessionFrame};
+pub use heal::{HealHandle, HealRequest};
+pub use heal_pipeline::ports::{HealAgents, HealBench, HealLog, HealingAdapters};
 pub use junit::{JunitReport, local_hostname};
 pub use live_session::EventStream;
 pub use outcome::RunOutcome;
@@ -89,6 +94,8 @@ struct Inner {
     started: Mutex<StartedSessions>,
     kept_drivers: KeptDrivers,
     background: Option<Background>,
+    /// Held by the heal session at work: heals run one after another (ADR-0021).
+    healing: Arc<tokio::sync::Mutex<()>>,
     /// The authoring sessions this engine is running, for `reply`.
     authoring: Mutex<HashMap<SessionId, Arc<authoring_control::AuthoringControl>>>,
 }
@@ -110,6 +117,7 @@ impl Engine {
                 index: Mutex::new(None),
                 started: Mutex::new(StartedSessions::default()),
                 kept_drivers: KeptDrivers::default(),
+                healing: Arc::default(),
                 authoring: Mutex::default(),
             }),
         }
@@ -151,6 +159,10 @@ impl Engine {
 
     pub(crate) fn kept_drivers(&self) -> &KeptDrivers {
         &self.inner.kept_drivers
+    }
+
+    pub(crate) fn healing_turn(&self) -> Arc<tokio::sync::Mutex<()>> {
+        Arc::clone(&self.inner.healing)
     }
 
     pub(crate) fn background(&self) -> Option<&Background> {
