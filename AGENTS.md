@@ -29,9 +29,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   D84). Overview and Heal are placeholders.
 - **Fixture:** `fixtures/sample-ios-app`, with hand-written flows in `.crampet/flows/`; the soak needs
   `.crampet/env/local.env` in it.
-- **CI:** `rust.yml` runs on every PR that touches the workspace, on the three OSes. `ci.yml` (the iOS driver and
-  fixture) and `commits.yml` run by hand only (the macOS runner's credits ran out), so run `scripts/check.sh` before
-  pushing. E2E is never run in CI.
+- **CI:** `rust.yml` runs on every PR that touches the workspace, on the three OSes, and `commits.yml` on every PR.
+  `ci.yml` (the iOS driver and fixture) runs by hand only (the macOS runner's credits ran out), so run
+  `scripts/check.sh` before pushing. E2E is never run in CI.
 - **Android:** not started; it's M10 (#67). The seams and what's still iOS-only are in
   [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
@@ -284,9 +284,9 @@ Add `CODE_SIGNING_ALLOWED=NO` to xcodebuild commands when there's no signing ide
 
 CI: `rust.yml` runs fmt, clippy, the tests and the parity comparison on GitHub-hosted macOS, Linux and Windows
 runners for every PR that touches the workspace, `contracts/` or the fixtures, and opens the app on each, uploading
-screenshots (`scripts/smoke-app.sh`). `ci.yml` builds and tests the driver and the fixture, and `commits.yml` checks
-commit messages: both are started by hand while the runner's credits are out. `package.yml` runs by hand or on the
-`package` label.
+screenshots (`scripts/smoke-app.sh`). `commits.yml` checks the commit messages of every PR. `ci.yml` builds and tests
+the driver and the fixture, and is started by hand while the runner's credits are out. `package.yml` runs by hand or
+on the `package` label.
 
 ## Docs index
 

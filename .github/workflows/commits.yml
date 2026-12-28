@@ -1,14 +1,15 @@
 name: Commits
 
 # Branch commits land on main as written (PRs are rebase-merged), so each one is checked.
-# Disabled while the runner credits are exhausted: it only runs when started by hand from the
-# Actions tab, on the commits the chosen branch has beyond main (use `scripts/check-commit-range.sh
-# origin/main` locally meanwhile). To re-enable, restore the triggers below, drop `workflow_dispatch`
-# and restore the PR event's base and head in the step's env.
+# It runs on every pull request to main, with no path filter, so it always reports and can be a
+# required check. Started by hand, it checks the commits the chosen branch has beyond main.
+# Never `pull_request_target`: it runs the pull request's own scripts, so the token stays read-only.
 on:
   workflow_dispatch:
-  # pull_request:
-  #   branches: [main]
+  pull_request:
+    branches: [main]
+    # `edited` covers a stacked pull request retargeted to main.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -27,10 +28,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          # The head's own commits, not the merge commit a pull request checks out by default.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Check conventional commits and linked issues
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: origin/main
-          HEAD: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: scripts/check-commit-range.sh --check-issues "$BASE" "$HEAD"
