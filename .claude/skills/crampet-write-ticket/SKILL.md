@@ -105,6 +105,18 @@ Don't lose a fact, a measurement or a ticked box: move it to the section where i
 Every issue has one milestone and at least one `area:` label (`gh label list`), plus `bug`, `enhancement`, `chore`,
 `decision` or `epic`. For a milestone, take the one whose goal it serves ([roadmap](../../../docs/10-roadmap.md)).
 
+For a refine, read the issue again just before the edit, and look at the result before you run anything else: a yes
+can come hours after the draft.
+
+```bash
+gh issue view <N> --json state,title,body,comments,projectItems
+```
+
+- The title, body or comments changed since you drafted: stop, update the draft and show it again.
+- It's closed, or its card is in "In progress" or "In review": stop and ask, even if you already have a yes.
+- You overwrote a newer version anyway: restore it from the issue's edit history (`userContentEdits` in GitHub's
+  GraphQL API) and say so.
+
 Write the body to a file in a temporary folder, one line per paragraph or bullet: GitHub shows each line break in an
 issue. Then:
 
