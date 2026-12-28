@@ -14,7 +14,8 @@ behind the migration (the crate map, conventions and parity checks) is in [13-ru
 
 On GitHub (2026-12-05), M1–M3 are closed with their open issues moved to M9 (or M4, M5, M7 where the migration
 needs them). The old M4 Healing, M5 CI & distribution, M6 Code-aware and M7 Android were renamed M11, M13, M14 and
-M10. Android comes before healing (owner, 2026-12-05).
+M10. Healing comes before Android (owner, 2026-12-28; the other way round
+before that), so its numbers are iOS only at first.
 
 ## How work is tracked
 
@@ -233,8 +234,8 @@ authored on Android.
 ## M11 — Healing
 
 The pipeline of [07-healing](07-healing.md): divergence handoff, deterministic checks, triage, the Healer, patch
-invariants, verification, proposals, policy and the Heal inbox. Evaluated on the fixtures' drift and bug variants,
-iOS and Android.
+invariants, verification, proposals, policy and the Heal inbox. Evaluated on the iOS fixture's drift and
+bug variants; Android's follow with M10.
 
 **Exit:** drift heal precision ≥ 90%, and **zero** passing patches on bug variants.
 

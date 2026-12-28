@@ -29,7 +29,7 @@ Aggregates in bold. Dependencies and the dependency rule: [02-architecture §2.1
 |---|---|---|
 | `Flow` | Flows | Step ids are unique within the flow and stable (patches address ids, not indices). Every step has an intent and exactly one action. No computed version: two flows are the same version when their canonical text is equal (D23). |
 | `Run` | Execution | Pinned to one setup (device, OS, locale, build, commit) and, per result, to the snapshots of every flow that ran (D23). Results are appended as flows finish; a finished run is immutable. |
-| `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. It applies only to its base flow: the current flow's canonical text equals `baseFlow` (otherwise `superseded`). |
+| `HealProposal` | Healing | The patch never touches `locked` or assertion steps and never reduces the assertion count; size is bounded. Each repair applies only to its base flow: the current flow's canonical text equals the base's (otherwise the proposal is `superseded`). |
 | `Project` | Projects | One checkout of the project: its root and the `.crampet/crampet.yaml` parsed from it. `id` comes from `crampet.yaml` (`project.id`, D36), not from the root path, so every clone and worktree shares it; Engine's use cases take the `Project`, not the id (D45). Its descriptor isn't part of it: inspecting is a separate call, and `supported` is true only for `iosNative` in v1. |
 
 ## Primitives
@@ -272,13 +272,12 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
 
 ## Healing
 
-**Planned (M11).** `crates/healing` holds the patch invariants (`HealPatch`) so far; the design is
-[07-healing](07-healing.md). Triage classes a
-failure as `drift`, `regression`, `flaky`, `environment` or `unknown`. A `HealProposal` (the aggregate) carries its run
-and flow, the canonical text of the flow it patches, the triage with its confidence and rationale, the patch (by step
-id, reviewed as a YAML diff), before/after evidence, the verification runs and its cost; its status is `pending`,
-`accepted`, `rejected`, `superseded` or `autoApplied`. Its invariant is checked when it's created (table above). The
-heal policy is 07's. Ports: `Triager` and `Healer` (`agents`), `ProposalRepository` (`persistence`).
+**Being built (M11).** The design is [07-healing](07-healing.md) and [ADR-0021](adr/0021-heal-sessions.md). A failure
+is classed as `drift`, `regression`, `flaky`, `environment` or `unknown`, by plain rules or by the Triager. A
+`HealProposal` (the aggregate) carries its run and flow, the triage with its confidence and rationale, its repairs, the
+before/after evidence, the verification runs and its cost. A repair is a `HealPatch` of one flow file with the canonical
+text it was made from. A proposal is `pending`, `accepted`, `rejected`, `superseded` or `autoApplied`. The heal policy
+is 07's. Ports: `Triager` and `Healer` (`agents`), `HealRepository` (`persistence`).
 
 ## Sessions (application layer)
 
@@ -376,7 +375,8 @@ Each state is a `SessionState`, logged as a `stateChanged` event ([08 §3](08-in
 a terminal one ends the run, with the `Run.Status` of the same name. The run itself starts (`runStarted`, its row in
 the index) between `PreparingDevice` and `Executing`, once its setup is known (D51): a session that ends in `Error`
 before that has no run.
-Each failed flow spawns a heal session unless the run's heal mode is `off`.
+Unless the run's heal mode is `off`, its failures are healed after it has ended, in heal sessions of their own
+([ADR-0021](adr/0021-heal-sessions.md)).
 
 `Abandoned` isn't a transition of the machine: it is what a reader reports for a session in any non-terminal state whose
 process died (killed, crashed), so its log never got a terminal event. The writer holds `session.lock` while it can
@@ -384,31 +384,36 @@ write; a free lock and a log without a terminal entry mean the writer is gone ([
 It is derived on every read and never logged, so the log and the index stay as the dead process left them.
 
 ### Heal session (Healing · `HealSession`)
-Planned (M11); the steps are [07-healing](07-healing.md).
+The session decides and Engine acts, as with authoring. The steps are [07-healing](07-healing.md).
 ```mermaid
 stateDiagram-v2
-  [*] --> Reproducing: deterministic checks + rerun
-  Reproducing --> Flaky: rerun passes
-  Reproducing --> EnvironmentIssue: build/device/backend unreachable
-  Reproducing --> SuspectedRegression: app crashed
-  Reproducing --> Triaging: fails again at same step
+  [*] --> SuspectedRegression: rules, the app crashed
+  [*] --> EnvironmentIssue: rules, the device or driver failed
+  [*] --> Reproducing: rules can't tell
+  [*] --> Proposed: a fallback to promote (no device, no agent)
+  Reproducing --> Flaky: passes, same build
+  Reproducing --> Resolved: passes, another build
+  Reproducing --> EnvironmentIssue
+  Reproducing --> SuspectedRegression: the app crashed
+  Reproducing --> Triaging: fails
   Triaging --> EnvironmentIssue
   Triaging --> SuspectedRegression
   Triaging --> Healing: drift
   Triaging --> NeedsHuman: unknown / low confidence
-  Healing --> Verifying: patch drafted + invariants pass
+  Healing --> Verifying: a patch that passes the invariants
   Healing --> SuspectedRegression: intent unreachable
-  Healing --> NeedsHuman: patch violates invariants / too large
-  Verifying --> Healing: verification failed (bounded)
+  Healing --> NeedsHuman: no allowed patch, or budget spent
+  Verifying --> Healing: fails at the same step, once
+  Verifying --> Triaging: fails at a later step, 3 repairs at most
+  Verifying --> NeedsHuman: tries or repairs used up
+  Verifying --> EnvironmentIssue
   Verifying --> Proposed: N/N passed
-  Proposed --> Accepted
-  Proposed --> Rejected
-  Proposed --> AutoApplied: only if policy mode = auto
+  Proposed --> [*]
   Flaky --> [*]
+  Resolved --> [*]
   EnvironmentIssue --> [*]
   SuspectedRegression --> [*]
   NeedsHuman --> [*]
-  Accepted --> [*]
-  Rejected --> [*]
-  AutoApplied --> [*]
 ```
+From every state but the terminal ones, an error goes to `failed` and a cancel to `cancelled`. A proposal's own status
+(`accepted`, …) isn't a session state: a person decides after the session has ended.

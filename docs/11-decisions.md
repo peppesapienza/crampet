@@ -112,6 +112,9 @@ Read one with `grep -rn '^| D44 ' docs/decisions/`. A new decision goes in the m
 | D82 | How the Rust app is packaged on each OS (R-O10) | [Product and stack](decisions/product-and-stack.md) |
 | D83 | What the Rust app looks like (amends D56, D58, D77) | [Mac app](decisions/app.md) |
 | D84 | Simulators without some of iOS's services | [Runs and projects](decisions/runs-and-projects.md) |
+| D85 | Flaky flows | [Runs and projects](decisions/runs-and-projects.md) |
+| D86 | A driver that stops during a run | [Runs and projects](decisions/runs-and-projects.md) |
+| D87 | Healing's limits | [Runs and projects](decisions/runs-and-projects.md) |
 | — | Future Android | [Product and stack](decisions/product-and-stack.md) |
 
 ## Still open (working assumption in bold; confirm when reached)
