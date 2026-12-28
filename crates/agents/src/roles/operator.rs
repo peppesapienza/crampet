@@ -1,20 +1,16 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use crampet_authoring::{ExplorationOutcome, ExplorationTurn, Explorer, Plan};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
-use uuid::Uuid;
 
-use crate::backend::{AgentBackend, EventHandler};
-use crate::claude_code::{
-    ClaudeCodeEvent, ClaudeCodeResult, ClaudeModel, Conversation, McpServer, Session, SystemPrompt,
-    Turn,
-};
-use crate::roles::{AgentRole, log_finished, log_started, numbered, section};
+use crate::backend::AgentBackend;
+use crate::claude_code::{ClaudeCodeEvent, ClaudeModel, McpServer};
+use crate::roles::conversation::{ConversationTurn, Conversations, Reports, Spend};
+use crate::roles::{AgentRole, numbered, section};
 
 /// What only the host (Engine) can see or must record. Agents never imports `AgentTools`
 /// (boundary 3), so the tools' record comes back through it.
@@ -41,12 +37,6 @@ pub trait OperatorHost: Send + Sync {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Spend {
-    pub turns: i64,
-    pub usd: f64,
-}
-
 /// The Operator on an agent backend: walks an approved plan on the device through Crampet's MCP
 /// tools, one `claude` invocation per turn, resuming one conversation (docs/06-agents.md §1).
 ///
@@ -67,7 +57,7 @@ pub struct OperatorAgent {
     /// passed: the prompt names them for `fill_secret` (boundary 7).
     pub variables: BTreeMap<String, String>,
     host: Arc<dyn OperatorHost>,
-    sessions: Arc<Mutex<HashMap<SessionId, SessionState>>>,
+    conversations: Conversations,
 }
 
 impl std::fmt::Debug for OperatorAgent {
@@ -83,23 +73,6 @@ impl std::fmt::Debug for OperatorAgent {
             .field("variables", &self.variables.keys().collect::<Vec<_>>())
             .finish_non_exhaustive()
     }
-}
-
-/// A session's conversation with the agent, once one exists, and what all its invocations
-/// spent: Claude Code's caps are the session's, not one invocation's.
-#[derive(Debug, Default)]
-struct SessionState {
-    conversation: Option<Uuid>,
-    turns: i64,
-    usd: f64,
-}
-
-/// What one invocation's event handler saw, shared with `explore`.
-#[derive(Debug, Default)]
-struct Invocation {
-    session: Mutex<Option<Session>>,
-    /// Whether its spend was accounted, from the `result` event or the return.
-    accounted: AtomicBool,
 }
 
 impl OperatorAgent {
@@ -118,7 +91,7 @@ impl OperatorAgent {
             max_turns: None,
             variables: BTreeMap::new(),
             host,
-            sessions: Arc::default(),
+            conversations: Conversations::default(),
         }
     }
 
@@ -188,127 +161,16 @@ impl OperatorAgent {
         ]
         .join("\n"))
     }
-
-    /// Passes each event to the host and accounts the result as it's reported, so a turn that
-    /// fails or is dropped after its result still counts it.
-    fn event_handler(
-        &self,
-        invocation: &Arc<Invocation>,
-        conversation: &Conversation,
-        session: SessionId,
-    ) -> EventHandler {
-        let (invocation, host, sessions) = (
-            Arc::clone(invocation),
-            Arc::clone(&self.host),
-            Arc::clone(&self.sessions),
-        );
-        let conversation = conversation.clone();
-        Arc::new(move |event: ClaudeCodeEvent| {
-            let (invocation, host, sessions) = (
-                Arc::clone(&invocation),
-                Arc::clone(&host),
-                Arc::clone(&sessions),
-            );
-            let conversation = conversation.clone();
-            Box::pin(async move {
-                let finished = match &event {
-                    ClaudeCodeEvent::Started(started) => {
-                        *invocation
-                            .session
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner) = Some(started.clone());
-                        None
-                    }
-                    ClaudeCodeEvent::Finished(result) => Some(result.clone()),
-                    _ => None,
-                };
-                host.event(&session, event).await;
-                // Accounted as it's reported, so a turn that fails or is dropped after its
-                // result still counts it.
-                if let Some(result) = finished {
-                    account(
-                        &sessions,
-                        host.as_ref(),
-                        &invocation,
-                        &result,
-                        &conversation,
-                        &session,
-                    )
-                    .await;
-                }
-            })
-        })
-    }
-
-    /// The conversation the turn runs in and what the session spent before it.
-    fn state(
-        &self,
-        turn: &ExplorationTurn,
-        session: &SessionId,
-    ) -> Result<(Conversation, Spend), CrampetError> {
-        let sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        let state = sessions.get(session);
-        let spent = Spend {
-            turns: state.map_or(0, |state| state.turns),
-            usd: state.map_or(0.0, |state| state.usd),
-        };
-        match turn {
-            // A new id on every start, so starting again after a failed first turn never
-            // collides with a conversation Claude Code already saved.
-            ExplorationTurn::Start(_) => Ok((Conversation::New(Uuid::new_v4()), spent)),
-            ExplorationTurn::Answer(_) | ExplorationTurn::Feedback(_) => {
-                let id = state.and_then(|state| state.conversation).ok_or_else(|| {
-                    CrampetError::new(
-                        Code::InvalidArguments,
-                        format!("The Operator has no conversation to resume in session {session}"),
-                    )
-                    .with_hint("Start the exploration first")
-                })?;
-                Ok((Conversation::Resume(id.hyphenated().to_string()), spent))
-            }
-        }
-    }
 }
 
-/// Adds what an invocation spent to the session's, for Claude Code's caps and the host's budget,
-/// once per invocation.
-async fn account(
-    sessions: &Mutex<HashMap<SessionId, SessionState>>,
-    host: &dyn OperatorHost,
-    invocation: &Invocation,
-    result: &ClaudeCodeResult,
-    conversation: &Conversation,
-    session: &SessionId,
-) {
-    if invocation.accounted.swap(true, Ordering::SeqCst) {
-        return;
+#[async_trait]
+impl Reports for Arc<dyn OperatorHost> {
+    async fn spent(&self, session: &SessionId, spend: Spend) {
+        self.as_ref().spent(session, spend).await;
     }
-    let spend = Spend {
-        turns: result.turns,
-        usd: result.cost_usd,
-    };
-    {
-        let mut sessions = sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        let state = sessions.entry(*session).or_default();
-        // Only once `claude` reported a result is there a conversation to resume.
-        if let Conversation::New(id) = conversation {
-            state.conversation = Some(*id);
-        }
-        state.turns += spend.turns;
-        state.usd += spend.usd;
-    }
-    host.spent(session, spend).await;
-}
 
-/// What's left of a cap, refused once it's spent: Claude Code would stop at once anyway.
-fn left<Amount: PartialOrd + Default>(amount: Amount) -> Result<Amount, CrampetError> {
-    if amount > Amount::default() {
-        Ok(amount)
-    } else {
-        Err(CrampetError::new(
-            Code::BudgetExceeded,
-            "The Operator's budget for this session is spent",
-        ))
+    async fn event(&self, session: &SessionId, event: ClaudeCodeEvent) {
+        self.as_ref().event(session, event).await;
     }
 }
 
@@ -328,69 +190,32 @@ impl Explorer for OperatorAgent {
         turn: ExplorationTurn,
         session: &SessionId,
     ) -> Result<ExplorationOutcome, CrampetError> {
-        let prompt = self.prompt(&turn)?;
-        let (conversation, spent) = self.state(&turn, session)?;
-        let claude_turn = Turn {
-            conversation: conversation.clone(),
-            model: Some(self.model.clone()),
-            system_prompt: Some(SystemPrompt::Replacing(
-                AgentRole::Operator.system_prompt().to_owned(),
-            )),
-            mcp_server: Some(self.tools.clone()),
-            max_budget_usd: self
-                .max_budget_usd
-                .map(|cap| left(cap - spent.usd))
-                .transpose()?,
-            max_turns: self
-                .max_turns
-                .map(|cap| left(cap - spent.turns))
-                .transpose()?,
-            ..Turn::new(
-                prompt,
-                self.scratch_directory.join(AgentRole::Operator.as_str()),
+        let invoked = self
+            .conversations
+            .run(
+                ConversationTurn {
+                    role: AgentRole::Operator,
+                    name: "The Operator",
+                    prompt: self.prompt(&turn)?,
+                    resumes: !matches!(turn, ExplorationTurn::Start(_)),
+                    model: &self.model,
+                    tools: &self.tools,
+                    scratch_directory: &self.scratch_directory,
+                    max_budget_usd: self.max_budget_usd,
+                    max_turns: self.max_turns,
+                },
+                session,
+                self.backend.as_ref(),
+                Arc::new(Arc::clone(&self.host)),
             )
-        };
-
-        let invocation = Arc::new(Invocation::default());
-        let on_event = self.event_handler(&invocation, &conversation, *session);
-        // A turn that died before its result has nothing to count.
-        let started = log_started(AgentRole::Operator, &self.model, Some(session));
-        let run = self.backend.run_with_events(claude_turn, on_event).await;
-        log_finished(AgentRole::Operator, Some(session), started, &run);
-        let result = run?;
-        account(
-            &self.sessions,
-            self.host.as_ref(),
-            &invocation,
-            &result,
-            &conversation,
-            session,
-        )
-        .await;
+            .await?;
 
         // The tools' record wins: an agent that called `finish` and then hit a cap still
         // finished.
         if let Some(outcome) = self.host.outcome(session).await? {
             return Ok(outcome);
         }
-        result.check_completed("The Operator")?;
-        let started = invocation
-            .session
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        if let Some(started) = started.filter(|started| !started.is_connected(&self.tools.name)) {
-            let status = started
-                .mcp_servers
-                .get(&self.tools.name)
-                .map_or("not listed", |status| status.as_str());
-            return Err(CrampetError::new(
-                Code::AgentBackendUnavailable,
-                format!("The Operator couldn't reach Crampet's device tools ({status})"),
-            )
-            .with_hint("Run `crampet doctor`"));
-        }
-        let said = result.text.as_deref().unwrap_or_default().trim();
+        let said = invoked.last_words("The Operator", &self.tools)?;
         Ok(ExplorationOutcome::Asked {
             question: if said.is_empty() {
                 "The Operator stopped without finishing or asking anything. How should it go on?"

@@ -1,5 +1,6 @@
 pub(crate) mod dangerous;
 pub(crate) mod device;
+pub(crate) mod heal;
 mod navigation;
 pub(crate) mod relauncher;
 mod secrets;

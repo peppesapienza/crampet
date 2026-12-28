@@ -1,5 +1,7 @@
 //! The agent roles of docs/06-agents.md §1 behind the Authoring and Healing ports.
 
+mod conversation;
+mod healer;
 mod operator;
 mod planner;
 mod synthesis_reviewer;
@@ -12,7 +14,9 @@ use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, SessionId};
 use tracing::info;
 
-pub use operator::{OperatorAgent, OperatorHost, Spend};
+pub use conversation::Spend;
+pub use healer::{HealerAgent, HealerHost};
+pub use operator::{OperatorAgent, OperatorHost};
 pub use planner::PlannerAgent;
 pub use synthesis_reviewer::SynthesisReviewerAgent;
 pub use triager::TriagerAgent;
@@ -33,14 +37,17 @@ pub enum AgentRole {
     Synthesizer,
     /// Classes a failed step the rules can't. One structured call, no tools.
     Triage,
+    /// Repairs a drifted step on the device, through the heal tools.
+    Healer,
 }
 
 impl AgentRole {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Planner,
         Self::Operator,
         Self::Synthesizer,
         Self::Triage,
+        Self::Healer,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -49,6 +56,7 @@ impl AgentRole {
             Self::Operator => "operator",
             Self::Synthesizer => "synthesizer",
             Self::Triage => "triage",
+            Self::Healer => "healer",
         }
     }
 
@@ -66,6 +74,7 @@ impl AgentRole {
             Self::Operator => include_str!("../../prompts/operator.md"),
             Self::Synthesizer => include_str!("../../prompts/synthesizer.md"),
             Self::Triage => include_str!("../../prompts/triager.md"),
+            Self::Healer => include_str!("../../prompts/healer.md"),
         }
     }
 
@@ -76,7 +85,7 @@ impl AgentRole {
             Self::Planner => Some(include_str!("../../prompts/planner.schema.json")),
             Self::Synthesizer => Some(include_str!("../../prompts/synthesizer.schema.json")),
             Self::Triage => Some(include_str!("../../prompts/triager.schema.json")),
-            Self::Operator => None,
+            Self::Operator | Self::Healer => None,
         }
     }
 }
@@ -120,7 +129,7 @@ impl StructuredTurn<'_> {
     }
 }
 
-/// Logs a turn's start at `info` and returns when it began. The session is the Operator's.
+/// Logs a turn's start at `info` and returns when it began. The session is a looping role's.
 pub(crate) fn log_started(
     role: AgentRole,
     model: &ClaudeModel,

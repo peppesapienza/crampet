@@ -6,8 +6,10 @@ use crampet_device::{ActionReport, DeviceSession, ElementNode, ElementRef, Settl
 use crampet_primitives::CrampetError;
 use crampet_projects::SecretProvider;
 use serde::Deserialize;
+use serde_json::Value;
 
 use super::dangerous::DangerousLabels;
+use super::heal::PatchCheck;
 use super::relauncher::AppRelauncher;
 use super::tool::{AgentTool, ToolOutput};
 use crate::hosting::recorder::TraceRecorder;
@@ -69,7 +71,7 @@ impl fmt::Debug for DeviceTools {
     }
 }
 
-/// How the agent ended its turn, redacted: the last `finish` or `ask_user` it called.
+/// How the agent ended its turn, redacted: the last tool it called that ends one.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TurnEnd {
     /// `assertions` are the proposed assertions' intents, for review; the trace's `finish` entry
@@ -80,6 +82,15 @@ pub enum TurnEnd {
     },
     Asked {
         question: String,
+    },
+    /// A Healer's `propose_patch` that the host's check took: its JSON Patch operations.
+    Proposed {
+        operations: Value,
+        reason: String,
+    },
+    /// A Healer's `report_unreachable`.
+    Unreachable {
+        tried: String,
     },
 }
 
@@ -157,7 +168,7 @@ impl DeviceTools {
     }
 
     /// How the agent ended the turn that just ended, and forgets it for the next one; `None`
-    /// when it called neither `finish` nor `ask_user`.
+    /// when it called none of the tools that end one.
     pub fn take_turn_end(&self) -> Option<TurnEnd> {
         self.turn_end().take()
     }
@@ -170,7 +181,7 @@ impl DeviceTools {
         let _ = self.dangerous_labels().take_refused();
     }
 
-    /// What `finish` and `ask_user` call: the last one of a turn counts.
+    /// What the tools that end a turn call: the last one of a turn counts.
     pub(crate) fn end(&self, turn: TurnEnd) {
         *self.turn_end() = Some(turn);
     }
@@ -185,9 +196,27 @@ impl DeviceTools {
     /// Not redacted themselves: a field shows what was typed into it, so serve them with
     /// `open_session` and `scope`, which redacts every result (boundary 7).
     pub fn tools(&self) -> Result<Vec<AgentTool>, CrampetError> {
-        let mut tools = self.device_tools()?;
+        let mut tools = self.screen_tools()?;
+        tools.push(self.ask_user_tool()?);
+        tools.push(self.finish_tool()?);
+        tools.extend(self.navigation_tools()?);
         tools.extend(self.fill_secret_tool()?);
         tools.extend(self.mark_step_tool()?);
+        Ok(tools)
+    }
+
+    /// The tools of a heal session (ADR-0021), served as `tools()` are: the device's,
+    /// `propose_patch` and `report_unreachable`. Nobody answers during a heal, so there is no
+    /// `ask_user`, and `dangerousLabels` can't be confirmed. There's no `relaunch` either: the
+    /// Healer starts at the failing step, which a relaunch would leave.
+    pub fn heal_tools(&self, check: PatchCheck) -> Result<Vec<AgentTool>, CrampetError> {
+        self.dangerous_labels().forbid_confirmation();
+        let mut tools = self.screen_tools()?;
+        tools.extend(self.navigation_tools()?);
+        tools.retain(|tool| tool.name != "relaunch");
+        tools.extend(self.fill_secret_tool()?);
+        tools.push(self.propose_patch_tool(check)?);
+        tools.push(self.report_unreachable_tool()?);
         Ok(tools)
     }
 
@@ -210,8 +239,9 @@ impl DeviceTools {
         })
     }
 
-    fn device_tools(&self) -> Result<Vec<AgentTool>, CrampetError> {
-        let mut tools = vec![
+    /// `observe` and the actions on what it shows.
+    fn screen_tools(&self) -> Result<Vec<AgentTool>, CrampetError> {
+        Ok(vec![
             self.tool(
                 "observe",
                 "Returns the current screen: one line per element, with a ref (e12) to act on. \
@@ -291,11 +321,7 @@ impl DeviceTools {
                     )))
                 },
             )?,
-            self.ask_user_tool()?,
-            self.finish_tool()?,
-        ];
-        tools.extend(self.navigation_tools()?);
-        Ok(tools)
+        ])
     }
 }
 
