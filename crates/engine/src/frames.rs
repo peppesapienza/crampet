@@ -1,6 +1,7 @@
 //! A running session's device as frames, for the app's live mirror (D62).
 
 use std::sync::{Arc, Weak};
+use std::time::Duration;
 
 use crampet_device::ScreenFrames;
 use crampet_primitives::error::Code;
@@ -8,6 +9,10 @@ use crampet_primitives::{CrampetError, SessionId};
 
 use crate::Engine;
 use crate::started::Entry;
+
+/// How long a mirror waits for a run to notice that its driver stopped: the failing flow still
+/// takes its evidence first (D86).
+const REPLACEMENT_LIMIT: Duration = Duration::from_secs(30);
 
 impl Engine {
     /// The device frames of a session this engine started. Starting them waits for the
@@ -36,11 +41,13 @@ impl Engine {
                         })
                     }
                 })?;
-                Ok(frames.tapped(move |frame| {
-                    if let Some(recorded) = recorded.upgrade() {
-                        recorded.tap_frame(frame);
-                    }
-                }))
+                Ok(frames
+                    .awaiting_replacement(REPLACEMENT_LIMIT)
+                    .tapped(move |frame| {
+                        if let Some(recorded) = recorded.upgrade() {
+                            recorded.tap_frame(frame);
+                        }
+                    }))
             }
             // Its driver has stopped with it.
             Some(Entry::Ended(_)) => ScreenFrames::new(rate, scale, || async { Ok(None) }),

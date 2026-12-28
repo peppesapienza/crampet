@@ -190,7 +190,11 @@ they can't run in its environment, with why, D41), and returns while the session
    fingerprint. A build, device or driver that fails before this ends the session `error`, with no run in the index.
 4. `executing`: each flow on a new `DeviceSession`, through `Runner`. Its steps are logged as they start and
    finish; when it ends, its evidence is written (D30, `artifactCreated` for each file), then `runFlowFinished`,
-   then its result in the index. A driver that exits during a flow ends the run `error` after that flow.
+   then its result in the index. A driver that stops during a flow (its process exits, or it can't be reached) costs
+   that flow, which is an `error`: the driver is started again, in the background service when it ran there, with a
+   log of its own (`driver-2.log`, …), and the flows left run. A `log` warning records it. After 3 restarts in a run
+   the next stop ends it `error` with `DRIVER_UNAVAILABLE`, and so does a restart that fails, with its own error
+   (D86).
 5. The terminal `stateChanged`, then the run's end in the index at the entry's time. The driver is stopped first,
    whether the run completed, failed or was cancelled, and the cleanup ignores the cancellation, so it gets its
    shutdown request and grace period (`stop_escalating`). A `completed` run with `RunRequest::keeps_driver` leaves
@@ -248,8 +252,8 @@ folder through `events` while this engine remembers it.
 engine didn't start and for a `rate` or `scale` out of range. It runs only while it is read: nothing is captured
 before, and dropping it stops it. Reading before the driver is up (`building`,
 `preparingDevice`) waits for it; the stream ends, without an error, once the session has ended and its driver
-stopped, or at once for a session that ended without a device. A frame that fails is skipped, and a driver that
-vanishes while the session is still using it ends the stream with `DRIVER_UNAVAILABLE`. Frames bypass the event log:
+stopped, or at once for a session that ended without a device. A frame that fails is skipped. A driver a run starts
+again is followed; one that vanishes and isn't replaced in 30 s ends the stream with `DRIVER_UNAVAILABLE`. Frames bypass the event log:
 they are not events. What a session records of its screen is §3.1.
 
 ### 3.1 The frame track

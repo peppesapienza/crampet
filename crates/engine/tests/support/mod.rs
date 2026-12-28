@@ -7,16 +7,18 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use crampet_device::{
-    BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo, DeviceLifecycle, DeviceRecording,
-    DeviceSettings, DeviceSpec, DeviceState, DriverAddress, DriverLauncher, HeldDevices,
-    LaunchedDriver, LogLine, OsVersion, UiDriver,
+    ActionOutcome, BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo, DeviceLifecycle,
+    DeviceRecording, DeviceSettings, DeviceSpec, DeviceState, DriverAddress, DriverLauncher,
+    ElementAction, ElementTarget, HeldDevices, LaunchedDriver, LogLine, OsVersion, Snapshot,
+    UiDriver,
 };
+use crampet_device_test_support::{ScreenOnlyDriver, ui_driver};
 use crampet_engine::session_event::{SessionEntry, SessionEvent};
 use crampet_engine::{Adapters, Engine, EngineConfiguration, EventStream, PlatformAdapters};
 
@@ -391,6 +393,10 @@ impl FakePlatform {
                 start_gate: watch::Sender::new(true),
                 start_failure: Mutex::new(None),
                 is_stuck: Arc::default(),
+                starts: AtomicUsize::new(0),
+                doomed: Mutex::new(None),
+                restarts: Mutex::new(Restarts::Start),
+                latest_ui: Mutex::new(None),
             }),
             calls,
         }
@@ -421,9 +427,41 @@ pub struct FakeDrivers {
     start_gate: watch::Sender<bool>,
     start_failure: Mutex<Option<CrampetError>>,
     is_stuck: Arc<AtomicBool>,
+    starts: AtomicUsize,
+    /// How the first drivers stop, and how many of them do.
+    doomed: Mutex<Option<(Stops, usize)>>,
+    restarts: Mutex<Restarts>,
+    /// The last one started, which `connect` reaches.
+    latest_ui: Mutex<Option<Arc<dyn UiDriver>>>,
+}
+
+/// How a driver stops serving, at its first request.
+#[derive(Debug, Clone, Copy)]
+pub enum Stops {
+    /// Its process exits.
+    Exiting,
+    /// Its process stays, as `xcodebuild` does for a while after its test runner dies.
+    NotAnswering,
+}
+
+/// What every start after the first does.
+#[derive(Debug, Clone)]
+pub enum Restarts {
+    Start,
+    Fail(CrampetError),
+    Hang,
 }
 
 impl FakeDrivers {
+    /// Makes the first `drivers` that start stop serving, each at its first request.
+    pub fn stop_in_use(&self, stops: Stops, drivers: usize) {
+        *self.doomed.lock().unwrap_or_else(PoisonError::into_inner) = Some((stops, drivers));
+    }
+
+    pub fn on_restart(&self, restarts: Restarts) {
+        *self.restarts.lock().unwrap_or_else(PoisonError::into_inner) = restarts;
+    }
+
     /// Makes every `start` wait for `release_start`.
     pub fn hold_start(&self) {
         self.start_gate.send_replace(false);
@@ -486,18 +524,53 @@ impl DriverLauncher for FakeDrivers {
         if let Some(failure) = failure {
             return Err(failure);
         }
+        let earlier = self.starts.fetch_add(1, Ordering::SeqCst);
+        if earlier > 0 {
+            let restarts = self
+                .restarts
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            match restarts {
+                Restarts::Start => {}
+                Restarts::Fail(failure) => return Err(failure),
+                Restarts::Hang => {
+                    let _aborted = StartInProgress(Some(&self.log));
+                    std::future::pending::<()>().await;
+                }
+            }
+        }
         write_typed(self.typed.as_deref(), log, redaction);
+        let doomed = *self.doomed.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_gone = Arc::new(AtomicBool::new(false));
+        let (ui, stops) = match doomed {
+            Some((stops, drivers)) if earlier < drivers => (
+                ui_driver(&Arc::new(Vanishing(Arc::clone(&is_gone)))),
+                Some(stops),
+            ),
+            _ => (Arc::clone(&self.ui), None),
+        };
+        *self
+            .latest_ui
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&ui));
         Ok(Box::new(FakeDriver {
-            ui: Arc::clone(&self.ui),
+            ui,
             log: Arc::clone(&self.log),
             typed: self.typed.clone(),
             is_stuck: Arc::clone(&self.is_stuck),
+            is_gone,
+            stops,
         }))
     }
 
     fn connect(&self, address: &DriverAddress) -> Arc<dyn UiDriver> {
         assert_eq!(*address, driver_address());
-        Arc::clone(&self.ui)
+        let latest = self
+            .latest_ui
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(latest.as_ref().expect("a driver has started"))
     }
 }
 
@@ -525,6 +598,38 @@ pub struct FakeDriver {
     log: Arc<CallLog>,
     typed: Option<String>,
     is_stuck: Arc<AtomicBool>,
+    is_gone: Arc<AtomicBool>,
+    stops: Option<Stops>,
+}
+
+/// The UI of a driver that stops at its first request.
+struct Vanishing(Arc<AtomicBool>);
+
+impl Vanishing {
+    fn gone<T>(&self) -> Result<T, CrampetError> {
+        self.0.store(true, Ordering::SeqCst);
+        Err(CrampetError::new(
+            Code::DriverUnavailable,
+            "Can't reach the driver",
+        ))
+    }
+}
+
+#[async_trait]
+impl ScreenOnlyDriver for Vanishing {
+    async fn snapshot(&self, _: &str, _: u64, _: bool) -> Result<Snapshot, CrampetError> {
+        self.gone()
+    }
+
+    async fn act(
+        &self,
+        _: &ElementAction,
+        _: &ElementTarget,
+        _: &str,
+        _: Duration,
+    ) -> Result<ActionOutcome, CrampetError> {
+        self.gone()
+    }
 }
 
 #[async_trait]
@@ -538,11 +643,11 @@ impl LaunchedDriver for FakeDriver {
     }
 
     async fn has_exited(&self) -> bool {
-        false
+        matches!(self.stops, Some(Stops::Exiting)) && self.is_gone.load(Ordering::SeqCst)
     }
 
     async fn answers(&self) -> bool {
-        !self.is_stuck.load(Ordering::SeqCst)
+        !self.is_stuck.load(Ordering::SeqCst) && !self.is_gone.load(Ordering::SeqCst)
     }
 
     fn log_to(&self, log: Option<(&Path, &SecretRedaction)>) -> Result<(), CrampetError> {

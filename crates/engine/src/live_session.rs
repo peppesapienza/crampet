@@ -29,6 +29,9 @@ pub(crate) struct LiveSession {
     ended: watch::Sender<bool>,
     device: watch::Sender<DeviceState>,
     recorder: Mutex<Option<Recorder>>,
+    /// The last driver up, which the recording reads: its last frame is taken after
+    /// `device_stopped`.
+    recorded_driver: Arc<Mutex<Option<Arc<dyn UiDriver>>>>,
 }
 
 /// Where the session's driver is, for `Engine::screen_frames`.
@@ -113,6 +116,7 @@ impl LiveSession {
             ended: watch::channel(false).0,
             device: watch::channel(DeviceState::Pending).0,
             recorder: Mutex::new(None),
+            recorded_driver: Arc::default(),
         })
     }
 
@@ -176,10 +180,18 @@ impl LiveSession {
         }
     }
 
-    /// Records `driver`'s screen into the session's frame track until `stop_recording`, with a
-    /// frame for each step's start and end that `record` logs.
-    pub(crate) fn start_recording(&self, driver: Arc<dyn UiDriver>) -> Result<(), CrampetError> {
-        let frames = ScreenFrames::of(driver, Recorder::RATE, Recorder::SCALE)?;
+    /// Records the session's screen into its frame track until `stop_recording`, with a frame
+    /// for each step's start and end that `record` logs. Called once a driver is up; a later
+    /// `device_up` moves it to the new one.
+    pub(crate) fn start_recording(&self) -> Result<(), CrampetError> {
+        let driver = Arc::clone(&self.recorded_driver);
+        let frames = ScreenFrames::new(Recorder::RATE, Recorder::SCALE, move || {
+            let driver = driver
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            async move { Ok(driver) }
+        })?;
         *self.recorder() = Some(Recorder::start(frames, self.folder.frame_track()));
         Ok(())
     }
@@ -254,7 +266,16 @@ impl LiveSession {
     }
 
     pub(crate) fn device_up(&self, driver: Arc<dyn UiDriver>) {
+        *self
+            .recorded_driver
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&driver));
         self.device.send_replace(DeviceState::Up(driver));
+    }
+
+    /// The driver is being started again: `wait_for_device` waits for the next `device_up`.
+    pub(crate) fn device_restarting(&self) {
+        self.device.send_replace(DeviceState::Pending);
     }
 
     pub(crate) fn device_stopped(&self) {

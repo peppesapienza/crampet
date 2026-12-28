@@ -146,6 +146,31 @@ impl KeptDrivers {
         }
     }
 
+    /// Stops `old`, which no longer serves, and starts another like it on the same claim, in
+    /// the background service when `old` ran there (D86).
+    pub(crate) async fn replace(
+        &self,
+        old: StopOnDrop,
+        drivers: &dyn DriverLauncher,
+        log: &Path,
+        redaction: &SecretRedaction,
+    ) -> Result<ReusableDriver, CrampetError> {
+        let ReusableDriver {
+            claim,
+            device,
+            locale,
+            products,
+            lease,
+            ..
+        } = old.driver().clone();
+        let handover = Handover::new(self, None, &locale).with_lease(lease);
+        old.stop().await;
+        let new = handover
+            .start(drivers, &products, &device, &claim, log, redaction)
+            .await?;
+        Ok(new.release())
+    }
+
     /// Keeps `driver`, which has just served a run, for the next one on its device, or stops it
     /// when it's worn out or gone, or `keeper` is.
     pub(crate) async fn keep(&self, mut driver: ReusableDriver, keeper: &Keeper) {
@@ -303,6 +328,12 @@ impl<'a> Handover<'a> {
         self
     }
 
+    /// For a driver that takes the place of one the background service ran.
+    fn with_lease(mut self, lease: Option<Lease>) -> Self {
+        self.lease = Mutex::new(lease);
+        self
+    }
+
     fn slot(&self) -> MutexGuard<'_, Option<StopOnDrop>> {
         self.taken.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -355,6 +386,8 @@ impl<'a> Handover<'a> {
             return Ok(kept);
         }
         let lease = self.lease();
+        // One stopped before on this claim left it marked as ending.
+        claim.continuing();
         let running = match &lease {
             Some(lease) => lease.start(drivers, products, log, redaction).await?,
             None => Arc::from(

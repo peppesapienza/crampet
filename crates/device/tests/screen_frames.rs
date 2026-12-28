@@ -260,6 +260,29 @@ async fn ends_when_the_driver_is_gone() {
     assert_eq!(error, gone);
 }
 
+#[tokio::test(start_paused = true)]
+async fn goes_on_with_the_driver_that_replaces_a_gone_one() {
+    let gone = FrameDriver::failing(Duration::from_millis(2), |_| {
+        Some(CrampetError::new(Code::DriverUnavailable, "Gone"))
+    });
+    let next = FrameDriver::new(Duration::from_millis(2));
+    // The one that's gone is given once more before the replacement is there.
+    let asked = Arc::new(AtomicUsize::new(0));
+    let drivers = (ui_driver(&gone), ui_driver(&next));
+    let frames = ScreenFrames::new(50.0, ScreenFrames::DEFAULT_SCALE, move || {
+        let driver = if asked.fetch_add(1, Ordering::SeqCst) < 2 {
+            drivers.0.clone()
+        } else {
+            drivers.1.clone()
+        };
+        async move { Ok(Some(driver)) }
+    })
+    .unwrap()
+    .awaiting_replacement(Duration::from_secs(1));
+
+    assert_eq!(take(frames.start(), 2).await.unwrap().len(), 2);
+}
+
 #[tokio::test]
 async fn one_unreachable_request_is_skipped() {
     let driver = FrameDriver::failing(Duration::from_millis(2), |call| {

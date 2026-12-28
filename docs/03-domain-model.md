@@ -363,6 +363,7 @@ stateDiagram-v2
   PreparingDevice --> Error: device/driver unavailable
   Executing --> Executing: next flow
   Executing --> Completed: all flows done
+  Executing --> Error: the driver stopped too often, or didn't start again (D86)
   Queued --> Cancelled: cancel
   Building --> Cancelled: cancel
   PreparingDevice --> Cancelled: cancel

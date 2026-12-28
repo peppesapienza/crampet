@@ -98,8 +98,8 @@ In `crates/device-ios/src/driver` (`DriverBuild`, `DriverProcess`):
    Cold start is 5–12 s (S1 and the E2E test); the default budget is 60 s. An early exit or a timeout fails with
    `DRIVER_START_FAILED` and the log tail.
 4. Keep the driver alive across flows in a run. `DriverProcess` watches the child and reports `.exited(code)` if it
-   dies; `stop()` sends `/v1/shutdown`, then escalates SIGINT → SIGTERM → SIGKILL. Planned: restarting it on a crash
-   or a failed health check, recorded as an `environment` event.
+   dies; `stop()` sends `/v1/shutdown`, then escalates SIGINT → SIGTERM → SIGKILL. A run starts a driver that
+   stopped during a flow again (D86, [08 §3](../08-interfaces.md)).
 
 ### One session per simulator
 XCUITest can't share a simulator: a second driver fails to start and ends the first (2 of 2 tries, 2026-12-16, #371).

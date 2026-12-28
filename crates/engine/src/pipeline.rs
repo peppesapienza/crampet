@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use crampet_device::{DeviceSession, DeviceSpec, LaunchedDriver};
 use crampet_execution::{
-    AppUnderTest, Run, RunEvent, RunRepository, RunSetup, RunStatus, Runner, Variables,
+    AppUnderTest, Run, RunEvent, RunRepository, RunResult, RunSetup, RunStatus, Runner, Variables,
 };
 use crampet_flows::{Flow, FlowLibrary};
 use crampet_primitives::error::Code;
@@ -17,9 +17,13 @@ use crate::kept_drivers::{Keeper, ReusableDriver};
 use crate::live_session::LiveSession;
 use crate::request::RunRequest;
 use crate::session_event::{
-    FlowRecord, FlowText, SessionEntry, SessionEvent, SessionState, StepRecord,
+    FlowRecord, FlowText, LogLevel, SessionEntry, SessionEvent, SessionState, StepRecord,
 };
 use crate::{Engine, elapsed_ms};
+
+/// How many times a run starts its driver again (D86). Each flow runs once, so it starts at
+/// most once for a flow.
+const MAX_RESTARTS: u32 = 3;
 
 /// A run session's work, once `start_run` has checked its inputs (docs/03-domain-model.md, Run
 /// session): `building` the app and the driver, `preparingDevice` (boot in the run's locale,
@@ -167,13 +171,15 @@ impl RunPipeline {
             info,
             services_off,
             build,
-            driver: ReusableDriver {
-                running: driver, ..
-            },
+            driver:
+                ReusableDriver {
+                    running: mut driver,
+                    ..
+                },
         } = prepared;
         self.session.device_up(driver.ui());
         if self.request.record_screen {
-            self.session.start_recording(driver.ui())?;
+            self.session.start_recording()?;
         }
         self.record(&SessionEvent::ArtifactCreated {
             path: "driver.log".to_owned(),
@@ -225,6 +231,7 @@ impl RunPipeline {
 
         self.record(&SessionEvent::state_changed(SessionState::Executing))?;
         let library = Arc::new(self.library.clone());
+        let mut restarts = 0;
         for (index, flow) in self.flows.iter().enumerate() {
             let runner = Runner::new(
                 AppUnderTest {
@@ -237,16 +244,90 @@ impl RunPipeline {
                 library.clone(),
                 runner_configuration(&self.project.config),
             );
-            self.run_flow(flow, &runner, driver.as_ref()).await?;
-            if driver.has_exited().await {
-                return Err(CrampetError::new(
-                    Code::DriverUnavailable,
-                    format!("The driver exited during `{}`", flow.id),
-                )
-                .with_hint(format!("Its log is {}", log.display())));
+            let result = self.run_flow(flow, &runner, driver.as_ref()).await?;
+            if !has_stopped(driver.as_ref(), &result).await {
+                continue;
+            }
+            let is_last = index + 1 == self.flows.len();
+            match self
+                .after_driver_stopped(flow, is_last, &mut restarts, progress)
+                .await?
+            {
+                Some(next) => driver = next,
+                None => break,
             }
         }
         Ok(())
+    }
+
+    /// Lets go of the driver that stopped during `flow`, and starts another for the flows left
+    /// (D86); `None` after the last. `DRIVER_UNAVAILABLE` once it has stopped too often.
+    async fn after_driver_stopped(
+        &self,
+        flow: &Flow,
+        is_last: bool,
+        restarts: &mut u32,
+        progress: &Mutex<Progress>,
+    ) -> Result<Option<Arc<dyn LaunchedDriver>>, CrampetError> {
+        self.session.device_restarting();
+        // Out of `progress`, so the run's end can't keep it for another.
+        let stopped = {
+            let mut progress = progress.lock().unwrap_or_else(PoisonError::into_inner);
+            progress.driver = None;
+            progress.reusable.take()
+        }
+        .expect("a run has its driver while it runs flows");
+        let is_over_limit = *restarts == MAX_RESTARTS;
+        let starts_again = !is_last && !is_over_limit;
+        let kept = self.engine.kept_drivers();
+        // The guard stops it even if the run is cancelled now.
+        let stopped = kept.guard(stopped);
+        self.record(&SessionEvent::Log {
+            level: LogLevel::Warning,
+            message: format!(
+                "The driver stopped during `{}`{}",
+                flow.id,
+                if starts_again {
+                    "; starting it again"
+                } else {
+                    ""
+                }
+            ),
+        })?;
+        if !starts_again {
+            stopped.stop().await;
+            if is_over_limit {
+                return Err(CrampetError::new(
+                    Code::DriverUnavailable,
+                    format!(
+                        "The driver stopped during `{}`, after starting again {MAX_RESTARTS} times",
+                        flow.id
+                    ),
+                )
+                .with_hint(format!(
+                    "Its logs are in {}",
+                    self.session.folder.artifacts().display()
+                )));
+            }
+            return Ok(None);
+        }
+        *restarts += 1;
+        // A log of its own: the one that stopped keeps what it said.
+        let name = format!("driver-{}.log", *restarts + 1);
+        let log = self.session.folder.artifacts().join(&name);
+        let drivers = Arc::clone(&self.engine.adapters().on(self.platform)?.drivers);
+        let new = kept
+            .replace(stopped, drivers.as_ref(), &log, &self.redaction)
+            .await?;
+        let running = Arc::clone(&new.running);
+        {
+            let mut progress = progress.lock().unwrap_or_else(PoisonError::into_inner);
+            progress.driver = Some(Arc::clone(&running));
+            progress.reusable = Some(new);
+        }
+        self.session.device_up(running.ui());
+        self.record(&SessionEvent::ArtifactCreated { path: name })?;
+        Ok(Some(running))
     }
 
     /// Runs one flow on a fresh device session, then writes its evidence (D30) and its result.
@@ -255,7 +336,7 @@ impl RunPipeline {
         flow: &Flow,
         runner: &Runner,
         driver: &dyn LaunchedDriver,
-    ) -> Result<(), CrampetError> {
+    ) -> Result<RunResult, CrampetError> {
         self.record(&SessionEvent::RunFlowStarted {
             flow_id: flow.id.clone(),
         })?;
@@ -294,7 +375,7 @@ impl RunPipeline {
         self.runs
             .append(&result, &self.texts, finished.at, &self.run)
             .await?;
-        Ok(())
+        Ok(result)
     }
 
     /// Logs the terminal state and, when the run is in the index, its end at the same time; then
@@ -320,6 +401,17 @@ impl RunPipeline {
     fn record(&self, event: &SessionEvent) -> Result<SessionEntry, CrampetError> {
         self.session.record(event)
     }
+}
+
+/// Whether the driver stopped serving during the flow: it exited, or the flow couldn't reach it
+/// and it doesn't answer (its test runner can die before `xcodebuild` does).
+async fn has_stopped(driver: &dyn LaunchedDriver, result: &RunResult) -> bool {
+    driver.has_exited().await
+        || (result
+            .divergence
+            .as_ref()
+            .is_some_and(|divergence| divergence.error.code == Code::DriverUnavailable)
+            && !driver.answers().await)
 }
 
 impl From<RunEvent> for SessionEvent {
