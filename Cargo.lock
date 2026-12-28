@@ -1249,7 +1249,9 @@ version = "0.0.1"
 dependencies = [
  "async-trait",
  "crampet-authoring",
+ "crampet-device",
  "crampet-flows",
+ "crampet-healing",
  "crampet-primitives",
  "crampet-processes",
  "directories",

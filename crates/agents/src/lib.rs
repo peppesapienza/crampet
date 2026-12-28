@@ -6,8 +6,8 @@
 //!   (ADR-0007, ADR-0012).
 //! - `AgentBackend`: what a role runs a turn on (`ClaudeCodeCli`; tests use a fake).
 //! - `roles`: `AgentRole`, each role's default model, system prompt and output schema
-//!   (`prompts/`, the Swift build's files byte for byte), and the roles behind crampet-authoring's
-//!   ports (`PlannerAgent`, `OperatorAgent`, `SynthesisReviewerAgent`).
+//!   (`prompts/`), and the roles behind crampet-authoring's ports (`PlannerAgent`,
+//!   `OperatorAgent`, `SynthesisReviewerAgent`) and crampet-healing's (`TriagerAgent`).
 //!
 //! See docs/06-agents.md.
 
@@ -25,4 +25,4 @@ pub use key_store::{
     AgentSecretStore, ApiKeyStore, KeyStoreName, KeychainAgentSecretStore, KeychainApiKeyStore,
 };
 pub use login_shell::{LoginShell, LoginShellReading};
-pub use roles::{AgentRole, OperatorAgent, PlannerAgent, SynthesisReviewerAgent};
+pub use roles::{AgentRole, OperatorAgent, PlannerAgent, SynthesisReviewerAgent, TriagerAgent};

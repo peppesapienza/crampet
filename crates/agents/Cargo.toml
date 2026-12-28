@@ -1,6 +1,6 @@
 [package]
 name = "crampet-agents"
-description = "Runs agents on the Claude Code CLI: the only crate that spawns `claude` (boundary 3); the roles behind the authoring ports"
+description = "Runs agents on the Claude Code CLI: the only crate that spawns `claude` (boundary 3); the roles behind the authoring and healing ports"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,9 @@ publish.workspace = true
 [dependencies]
 async-trait.workspace = true
 crampet-authoring.workspace = true
+crampet-device.workspace = true
 crampet-flows.workspace = true
+crampet-healing.workspace = true
 crampet-primitives.workspace = true
 crampet-processes.workspace = true
 directories.workspace = true
