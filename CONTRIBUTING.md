@@ -19,8 +19,8 @@ git config core.hooksPath .githooks
 ## Build and test
 
 Before pushing, run `scripts/check.sh`: it runs the checks your change touches since `origin/main` (`--list`
-prints the plan, `--fix` formats first, `--e2e` adds the simulator suites). CI covers the Rust workspace only, so
-this is the gate for the rest. The individual build, test and format commands are in [AGENTS.md › Commands](AGENTS.md#commands).
+prints the plan, `--fix` formats first, `--e2e` adds the simulator suites). CI covers the Rust workspace and commit
+messages only, so this is the gate for the rest. The individual build, test and format commands are in [AGENTS.md › Commands](AGENTS.md#commands).
 
 E2E tests drive a simulator against `fixtures/sample-ios-app` and are off unless `CRAMPET_E2E=1`; parallel runs
 each need their own simulator in `CRAMPET_E2E_DEVICE_ID` ([AGENTS.md › Conventions](AGENTS.md#conventions)).
@@ -34,8 +34,8 @@ both. The exact commands are in [AGENTS.md](AGENTS.md#commands).
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(scope)!: subject`. The body
-links an issue on its own line, `Closes #N` or `Refs #N`. The hook checks this. PRs are rebase-merged, so
-squash `fixup!` and `wip` commits first. Details: [AGENTS.md](AGENTS.md#conventions).
+links an issue on its own line, `Closes #N` or `Refs #N`. The hook checks this, and so does CI on each PR. PRs are
+rebase-merged, so squash `fixup!` and `wip` commits first. Details: [AGENTS.md](AGENTS.md#conventions).
 
 ## Architecture decisions
 
