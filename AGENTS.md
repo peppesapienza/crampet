@@ -31,8 +31,8 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
 - **Android:** not started; it's M10 (#67). The seams and what's still iOS-only are in
   [docs/device-layer/android.md](docs/device-layer/android.md).
 - Owner decisions are recorded in [docs/11-decisions.md](docs/11-decisions.md). Don't reopen them without asking.
-  The questions still open ([13 §10](docs/13-rust-rebuild.md#10-open-questions)) are owner calls: follow their
-  working assumption.
+  One rebuild question is still open, R-O11: Crampet's own Android driver or Appium's
+  ([13 §10](docs/13-rust-rebuild.md#10-open-questions)). Follow its working assumption, our own.
 - **Tracking:** work is GitHub issues, not checklists in `docs/`. What's in progress and what's next live only in the
   [milestones](https://github.com/peppesapienza/crampet/milestones) and the
   [project board](https://github.com/users/peppesapienza/projects/3) (pick from its "Ready" column); don't record
@@ -244,6 +244,7 @@ scripts/check.sh --fix                             # format, then check what cha
 # while working (toolchain pinned by rust-toolchain.toml; `source ~/.cargo/env` if cargo isn't found)
 cargo nextest run -p crampet-flows                 # one crate's tests (--workspace: all, the dependency-rule test included)
 cargo clippy --workspace --all-targets -- -D warnings
+CRAMPET_E2E=1 CRAMPET_E2E_DEVICE_ID=<udid> cargo nextest run -p crampet-device-ios --test ui_driver_e2e --run-ignored all --test-threads 1   # one E2E suite (add a test's name for one test)
 cargo run -p crampet-cli --bin crampet -- --help   # the CLI from its sources
 cargo run -p crampet-app                           # the desktop app (CRAMPET_STORE=<folder> for a scratch store)
 cargo run -p crampet-gallery --bin gallery         # every component and screen, over recorded data
@@ -252,6 +253,8 @@ scripts/package.sh                                 # this OS's packages, into .b
 
 # once per clone: enforce conventional commit messages
 git config core.hooksPath .githooks
+# once per machine: check.sh needs it when a dependency changes
+cargo install --locked cargo-deny
 ```
 
 ## Docs index
