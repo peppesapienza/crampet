@@ -274,17 +274,17 @@ intent, how it launched the app (the draft's `preconditions.launchApp`) and the 
 
 **Being built (M11).** The design is [07-healing](07-healing.md) and [ADR-0021](adr/0021-heal-sessions.md). A failure
 is classed as `drift`, `regression`, `flaky`, `environment` or `unknown`, by plain rules or by the Triager. A
-`HealProposal` (the aggregate) carries its run and flow, the triage with its confidence and rationale, its repairs, the
-before/after evidence, the verification runs and its cost. A repair is a `HealPatch` of one flow file with the canonical
-text it was made from. A proposal is `pending`, `accepted`, `rejected`, `superseded` or `autoApplied`. The heal policy
-is 07's. Ports: `Triager` and `Healer` (`agents`), `HealRepository` (`persistence`).
+`HealProposal` (the aggregate) carries its run and flow, the least sure triage behind its repairs, the repairs, the
+number of verification runs and its cost; its evidence is in its session's folder. A repair is a `HealPatch` of one
+flow file, which holds the flow it was made from. A proposal is `pending`, `accepted`, `rejected`, `superseded` or
+`autoApplied`. The heal policy is 07's. Ports: `Triager` and `Healer` (`agents`), `HealRepository` (`persistence`).
 
 ## Sessions (application layer)
 
 A session is an `engine` concept: a long-running, event-logged use case with an id, a state machine and a cost. Each
 kind wraps its context's model: `AuthoringSession` (Authoring), `Run` (Execution), `HealSession` (Healing), and
 code repair (phase 2). A run session's states are `SessionState` (`crates/engine/src/session_event/`); an authoring
-session's are `AuthoringState`, logged as `authoringStateChanged`, and heal states join with heal sessions.
+session's are `AuthoringState`, logged as `authoringStateChanged`, and a heal session's are `HealSession`'s `State`.
 
 ## State machines
 
@@ -399,13 +399,14 @@ stateDiagram-v2
   Triaging --> EnvironmentIssue
   Triaging --> SuspectedRegression
   Triaging --> Healing: drift
-  Triaging --> NeedsHuman: unknown / low confidence
+  Triaging --> NeedsHuman: unknown, flaky, low confidence or no answer
   Healing --> Verifying: a patch that passes the invariants
   Healing --> SuspectedRegression: intent unreachable
   Healing --> NeedsHuman: no allowed patch, or budget spent
   Verifying --> Healing: fails at the same step, once
-  Verifying --> Triaging: fails at a later step, 3 repairs at most
+  Verifying --> Triaging: fails at another step, 3 repairs at most
   Verifying --> NeedsHuman: tries or repairs used up
+  Verifying --> SuspectedRegression: the app crashed
   Verifying --> EnvironmentIssue
   Verifying --> Proposed: N/N passed
   Proposed --> [*]
@@ -415,5 +416,8 @@ stateDiagram-v2
   SuspectedRegression --> [*]
   NeedsHuman --> [*]
 ```
-From every state but the terminal ones, an error goes to `failed` and a cancel to `cancelled`. A proposal's own status
+A repair's own step is the one it repairs and any it inserts: failing there drops the repair, and failing anywhere
+else keeps it. From every state but the terminal ones, a failing build, device or driver goes to `environmentIssue`,
+another error to `failed` and a cancel to `cancelled`; a Triager or Healer that gives no answer, a spent budget
+included, goes to `needsHuman`. A proposal's own status
 (`accepted`, …) isn't a session state: a person decides after the session has ended.
