@@ -1,0 +1,22 @@
+$ crampet proposals --help
+exit: 0
+--- stdout
+OVERVIEW: Review the repairs healing proposed, and accept or reject them.
+
+Accepting writes the repaired flow files, which you commit. A proposal whose
+flow file has changed since is superseded, and can't be accepted.
+
+USAGE: crampet proposals <subcommand>
+
+OPTIONS:
+  --version               Show the version.
+  -h, --help              Show help information.
+
+SUBCOMMANDS:
+  list (default)          List the project's proposals, newest first.
+  show                    Show a proposal's diff, triage, checks and pictures.
+  accept                  Write the proposal's flow files.
+  reject                  Reject the proposal; no flow file changes.
+
+  See 'crampet help proposals <subcommand>' for detailed help.
+--- stderr

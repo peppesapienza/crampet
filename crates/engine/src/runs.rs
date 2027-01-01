@@ -9,7 +9,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use crampet_execution::HealMode;
 use crampet_persistence::lock::State;
 use crampet_persistence::{
     EventLog, SessionFolder, SessionLock, SessionStore, SqliteProjectRepository,
@@ -35,7 +34,7 @@ impl Engine {
     ///   in the environment, a `${vars.…}` without a value, or no flow to run;
     /// - `CONFIG_INVALID` when `crampet.yaml` pins no device or an invalid one;
     /// - `FLOW_INVALID` when the flows don't read as a set;
-    /// - `UNSUPPORTED` for a heal mode other than `off` or a platform Crampet can't run here;
+    /// - `UNSUPPORTED` for a platform Crampet can't run here;
     /// - `STORAGE_FAILED` when the index or the session's log can't be written.
     ///
     /// Needs a Tokio runtime: the session runs as a task of its own.
@@ -45,12 +44,6 @@ impl Engine {
         project: &Project,
         request: RunRequest,
     ) -> Result<RunHandle, CrampetError> {
-        if request.heal != HealMode::Off {
-            return Err(
-                CrampetError::new(Code::Unsupported, "Healing isn't available yet")
-                    .with_hint("Run with --heal off"),
-            );
-        }
         let project = &Self::reload(project)?;
         let keeper = (request.keeps_driver == KeepsDriver::InProcess)
             .then(|| self.kept_drivers().keeper(&project.root));

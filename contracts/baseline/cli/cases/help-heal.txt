@@ -1,0 +1,31 @@
+$ crampet heal --help
+exit: 0
+--- stdout
+OVERVIEW: Repair the failures of a run that's over, with agents.
+
+Runs each failed flow again, finds out why it failed and, when the app changed,
+asks an agent for a repair and verifies it. A repair is a proposal, which
+`crampet proposals` accepts or rejects: no flow file changes before that,
+unless the run's heal mode was auto and healing.autoApply allows it. The run
+doesn't keep its --var values, so give them again. Agents run on the user's
+Claude login unless `crampet auth` says otherwise. Ctrl-C stops the heal.
+
+Exit codes: 0 every failure got a proposal or needs no repair; 1 one didn't; 2
+a heal couldn't start; 3 every repair was applied and every failed flow passed
+with one; 130 cancelled.
+
+USAGE: crampet heal <run-id> [--var <NAME=value> ...] [--device-id <udid>] [--project <project>]
+
+ARGUMENTS:
+  <run-id>                The run, as `crampet run` names it.
+
+OPTIONS:
+  --var <NAME=value>      Give ${vars.NAME} this value, over the environment's.
+  --device-id <udid>      Run on this simulator instead of the model
+                          crampet.yaml pins.
+  --project <project>     A folder in the project; its nearest ancestor holding
+                          .crampet is the root. (default: .)
+  --version               Show the version.
+  -h, --help              Show help information.
+
+--- stderr

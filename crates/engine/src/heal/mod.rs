@@ -13,14 +13,13 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use crampet_device::{DeviceId, DeviceLocale};
-use crampet_execution::{Run, RunRepository, RunStatus};
+use crampet_execution::{HealMode, Run, RunRepository, RunStatus};
 use crampet_flows::FlowLibrary;
 use crampet_healing::{Cause, HealRecord, HealRepository, HealSession, Origin, causes};
 use crampet_persistence::{SessionFolder, SessionStore, SqliteRunRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, RunId, SessionId};
 use crampet_projects::Project;
-use crampet_projects::config::HealMode;
 
 use self::failures::RunRecord;
 use crate::Engine;
@@ -58,8 +57,8 @@ pub struct HealHandle {
 impl Engine {
     /// What the finished run `run` of `project` has to heal: a request per cause, in the order the
     /// flows ran, none when no flow failed. `INVALID_ARGS` for a run the index doesn't have, of
-    /// another project or still running; `STORAGE_FAILED` when its folder can't be read, or isn't
-    /// in the store (`--artifacts-dir`).
+    /// another project or still running; `STORAGE_FAILED` when its folder can't be read, which
+    /// one given `--artifacts-dir` can be only by the engine that ran it.
     pub async fn heal_requests(
         &self,
         project: &Project,
@@ -86,20 +85,19 @@ impl Engine {
             .collect())
     }
 
-    /// The heals to start on their own once `run` is over, by the project's `healing.mode`:
-    /// none when it's `off`, or when someone cancelled the run. Fails as `heal_requests` does.
+    /// The heals to start on their own once `run` is over: none when its heal mode is `off`, or
+    /// when someone cancelled it. Fails as `heal_requests` does.
     pub async fn automatic_heal_requests(
         &self,
         project: &Project,
         run: &RunId,
     ) -> Result<Vec<HealRequest>, CrampetError> {
         let project = &Self::reload(project)?;
-        if project.config.healing.mode == HealMode::Off
-            || self.finished_run(project, run).await?.0.status == RunStatus::Cancelled
-        {
+        let (run, _) = self.finished_run(project, run).await?;
+        if run.setup.heal_mode == HealMode::Off || run.status == RunStatus::Cancelled {
             return Ok(Vec::new());
         }
-        self.heal_requests(project, run).await
+        self.heal_requests(project, &run.id).await
     }
 
     /// Starts healing one cause of a run's failures, and returns once its start is logged. What it
@@ -257,15 +255,15 @@ impl Engine {
                     format!("The project has no run {id}"),
                 )
             })?;
-        let folder =
-            SessionStore::new(&self.configuration().store).folder(&run.session_id, &run.project_id);
+        // This engine's own run may have its folder outside the store (`--artifacts-dir`).
+        let folder = self.folder_of(&run.session_id).await?;
         if !folder.events().exists() {
             return Err(CrampetError::new(
                 Code::StorageFailed,
                 format!("Run {id} has no log in the store"),
             )
             .with_hint(
-                "A run with --artifacts-dir keeps its log there, where it can't be healed",
+                "A run with --artifacts-dir keeps its log there: only that command can heal it",
             ));
         }
         // A run whose process died stays `running` in the index, and is over (ADR-0016).

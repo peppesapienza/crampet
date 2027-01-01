@@ -196,7 +196,7 @@ impl RunPipeline {
             revision: None,
             trigger: self.request.trigger,
             environment: self.request.environment.clone(),
-            heal_mode: self.request.heal,
+            heal_mode: self.request.heal_mode(self.project.config.healing.mode),
         };
         let mut texts: Vec<FlowText> = self
             .texts

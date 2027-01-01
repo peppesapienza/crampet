@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use crampet_device::{DeviceId, DeviceInfo, DeviceState, OsVersion};
 use crampet_engine::{Recording, RunRequest};
-use crampet_execution::{HealMode, Trigger};
+use crampet_execution::Trigger;
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
 use crampet_projects::Project;
@@ -124,7 +124,7 @@ async fn starts_a_run_with_the_picked_environment_and_device() {
     assert_eq!(request.environment.as_deref(), Some("staging"));
     assert_eq!(request.device, Some(air().id));
     assert_eq!(request.trigger, Trigger::App);
-    assert_eq!(request.heal, HealMode::Off);
+    assert_eq!(request.heal, None);
     assert_eq!(model.device_title(), "iPhone Air");
 }
 

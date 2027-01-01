@@ -4,7 +4,7 @@
 
 use std::time::SystemTime;
 
-use crampet_execution::{StepStatus, StepWarning};
+use crampet_execution::{HealMode, StepStatus, StepWarning};
 use crampet_flows::StepId;
 use crampet_healing::session::State;
 use crampet_healing::{
@@ -13,7 +13,6 @@ use crampet_healing::{
 use crampet_persistence::{SessionStore, SqliteHealRepository};
 use crampet_primitives::{CrampetError, FlowId, RunId, SecretRedaction, SessionId};
 use crampet_projects::Project;
-use crampet_projects::config::HealMode;
 
 use super::failures::RunLog;
 use super::no_target;
@@ -35,22 +34,22 @@ struct Drifted {
 impl Engine {
     /// Proposes promoting the fallbacks that steps of the finished run `run` passed through: one
     /// proposal for each flow file, and the ids of those made, for `heal` and `accept_heal`.
-    /// None with `healing.mode: off`, for a flow that has changed since the run, or for a change
-    /// that's already waiting or was rejected. Fails as `heal_requests` does.
+    /// None for a run with heal mode `off`, for a flow that has changed since the run, or for a
+    /// change that's already waiting or was rejected. Fails as `heal_requests` does.
     pub async fn promote_fallbacks(
         &self,
         project: &Project,
         run: &RunId,
     ) -> Result<Vec<SessionId>, CrampetError> {
         let project = &Self::reload(project)?;
-        if project.config.healing.mode == HealMode::Off {
-            return Ok(Vec::new());
-        }
         let Some(platform) = project.config.targets.platforms().first().copied() else {
             return Err(no_target());
         };
         let app_id = project.config.targets.target(platform)?.app_id().to_owned();
         let (run, folder) = self.finished_run(project, run).await?;
+        if run.setup.heal_mode == HealMode::Off {
+            return Ok(Vec::new());
+        }
         let log = RunLog::read(&folder)?;
         let drifted = drifted(&log.progress);
         if drifted.is_empty() {

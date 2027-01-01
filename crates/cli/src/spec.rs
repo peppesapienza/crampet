@@ -151,7 +151,8 @@ pub static CRAMPET: Spec = Spec {
     discussion: "",
     args: &[],
     subcommands: &[
-        DOCTOR, INIT, INSPECT, BUILD, RUN, SERVICES, BACKGROUND, ENV, AUTH, DEVICE, AUTHOR,
+        DOCTOR, INIT, INSPECT, BUILD, RUN, HEAL, PROPOSALS, SERVICES, BACKGROUND, ENV, AUTH,
+        DEVICE, AUTHOR,
     ],
     default_subcommand: None,
 };
@@ -257,9 +258,14 @@ pub const RUN: Spec = leaf(
      between, so a rerun starts sooner; no other run can use the simulator meanwhile. Ctrl-C \
      ends it: 130 if it stops a run, 0 if it was waiting, whatever the last run did.\n\
      \n\
+     After the run, unless its heal mode is off, each failure is healed with agents, as \
+     `crampet heal` does: a verified repair is a proposal for `crampet proposals`. A run \
+     never turns green by healing. With --watch, only --heal turns healing on.\n\
+     \n\
      Exit codes: 0 every flow passed, flaky ones included (see --retries); 1 a flow failed; 2 \
      the run couldn't start or go on (the project, an environment, the build, the simulator, the \
-     driver); 130 cancelled.",
+     driver); 3 --heal auto applied repairs the flow files have to commit, and every flow that \
+     failed passed with one; 130 cancelled.",
     &[
         Arg::option(
             "flow",
@@ -286,15 +292,14 @@ pub const RUN: Spec = leaf(
             "udid",
             "Run on this simulator instead of the model crampet.yaml pins.",
         ),
-        // Only `off` is offered, though `propose` and `auto` parse: Engine refuses them until
-        // healing exists (M11).
         Arg::option(
             "heal",
             "mode",
-            "What to do with failures; only off for now.",
+            "What to do with failures: nothing, propose repairs, or also apply those \
+             healing.autoApply allows (default: crampet.yaml's healing.mode, which --ci doesn't \
+             take auto from).",
         )
-        .default("off")
-        .values(&["off"]),
+        .values(&["off", "propose", "auto"]),
         Arg::option(
             "retries",
             "n",
@@ -322,6 +327,81 @@ pub const RUN: Spec = leaf(
         ),
         PROJECT,
     ],
+);
+
+pub const HEAL: Spec = leaf(
+    "heal",
+    "Repair the failures of a run that's over, with agents.",
+    "Runs each failed flow again, finds out why it failed and, when the app changed, asks an \
+     agent for a repair and verifies it. A repair is a proposal, which `crampet proposals` \
+     accepts or rejects: no flow file changes before that, unless the run's heal mode was auto \
+     and healing.autoApply allows it. The run doesn't keep its --var values, so give them \
+     again. Agents run on the user's Claude login unless `crampet auth` says otherwise. Ctrl-C \
+     stops the heal.\n\
+     \n\
+     Exit codes: 0 every failure got a proposal or needs no repair; 1 one didn't; 2 a heal \
+     couldn't start; 3 every repair was applied and every failed flow passed with one; 130 \
+     cancelled.",
+    &[
+        Arg::positional("run-id", "The run, as `crampet run` names it."),
+        Arg::option(
+            "var",
+            "NAME=value",
+            "Give ${vars.NAME} this value, over the environment's.",
+        )
+        .repeated(Parsing::UpToNextOption),
+        Arg::option(
+            "device-id",
+            "udid",
+            "Run on this simulator instead of the model crampet.yaml pins.",
+        ),
+        PROJECT,
+    ],
+);
+
+pub const PROPOSALS: Spec = Spec {
+    name: "proposals",
+    abstract_text: "Review the repairs healing proposed, and accept or reject them.",
+    discussion: "Accepting writes the repaired flow files, which you commit. A proposal whose \
+                 flow file has changed since is superseded, and can't be accepted.",
+    args: &[],
+    subcommands: &[
+        PROPOSALS_LIST,
+        PROPOSALS_SHOW,
+        PROPOSALS_ACCEPT,
+        PROPOSALS_REJECT,
+    ],
+    default_subcommand: Some("list"),
+};
+
+const PROPOSAL_ID: Arg = Arg::positional("id", "The proposal, as `crampet proposals` lists it.");
+
+pub const PROPOSALS_LIST: Spec = leaf(
+    "list",
+    "List the project's proposals, newest first.",
+    "",
+    &[PROJECT],
+);
+
+pub const PROPOSALS_SHOW: Spec = leaf(
+    "show",
+    "Show a proposal's diff, triage, checks and pictures.",
+    "",
+    &[PROPOSAL_ID, PROJECT],
+);
+
+pub const PROPOSALS_ACCEPT: Spec = leaf(
+    "accept",
+    "Write the proposal's flow files.",
+    "",
+    &[PROPOSAL_ID, PROJECT],
+);
+
+pub const PROPOSALS_REJECT: Spec = leaf(
+    "reject",
+    "Reject the proposal; no flow file changes.",
+    "",
+    &[PROPOSAL_ID, PROJECT],
 );
 
 pub const SERVICES: Spec = Spec {

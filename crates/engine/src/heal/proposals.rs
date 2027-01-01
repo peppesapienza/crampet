@@ -6,14 +6,20 @@ use std::fs;
 use std::path::Path;
 use std::time::SystemTime;
 
+use crampet_execution::{HealMode, RunRepository};
 use crampet_flows::{Flow, FlowLibrary};
-use crampet_healing::{Decision, HealProposal, HealRecord, HealRepository, ProposalStatus};
+use crampet_healing::heal_patch::Change;
+use crampet_healing::{
+    Decision, HealPolicy, HealProposal, HealRecord, HealRepository, ProposalStatus,
+};
 use crampet_persistence::{
     ProjectFolder, SessionFolder, SessionLock, SessionStore, SqliteHealRepository,
+    SqliteRunRepository,
 };
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, FlowId, RunId, SessionId};
+use crampet_primitives::{CrampetError, FlowId, Keyword, RunId, SessionId};
 use crampet_projects::Project;
+use crampet_projects::config::AutoApply;
 
 use crate::Engine;
 use crate::session_event::{HealClass, HealState};
@@ -116,17 +122,62 @@ impl Engine {
     /// can't be written, another process deciding at the same time included.
     pub async fn accept_heal(&self, project: &Project, id: &SessionId) -> Result<(), CrampetError> {
         let project = &Self::reload(project)?;
+        self.apply_heal(project, id, Decision::Accepted, |_| true)
+            .await
+            .map(drop)
+    }
+
+    /// Accepts the proposal without a person, as `accept_heal` does, when the run it healed had
+    /// mode `auto`, `healing.autoApply` allows it (`HealPolicy`) and it isn't superseded; `false`
+    /// leaves it as it was.
+    pub async fn auto_apply_heal(
+        &self,
+        project: &Project,
+        id: &SessionId,
+    ) -> Result<bool, CrampetError> {
+        let project = &Self::reload(project)?;
+        let record = self
+            .heal_record(&self.heal_repository()?, project, id)
+            .await?;
+        let run = SqliteRunRepository::new(self.index()?)
+            .run(&record.run_id)
+            .await?;
+        if run.is_none_or(|run| run.setup.heal_mode != HealMode::Auto) {
+            return Ok(false);
+        }
+        let policy = policy(&project.config.healing.auto_apply);
+        self.apply_heal(project, id, Decision::AutoApplied, |proposal| {
+            policy.allows(proposal)
+        })
+        .await
+    }
+
+    /// Writes the proposal's flows and records `decision`, when `allows` does.
+    async fn apply_heal(
+        &self,
+        project: &Project,
+        id: &SessionId,
+        decision: Decision,
+        allows: impl FnOnce(&HealProposal) -> bool + Send,
+    ) -> Result<bool, CrampetError> {
         // Held over the check, the writes and the decision.
         let _lock = self.decision_lock()?;
         let repository = self.heal_repository()?;
         let proposal = self.undecided(&repository, project, id).await?;
         let current = self.flow_texts(project).await?;
         if proposal.status(None, &current) == ProposalStatus::Superseded {
+            // No one asked for it, so it's no error: another repair of the file came first.
+            if decision == Decision::AutoApplied {
+                return Ok(false);
+            }
             return Err(CrampetError::new(
                 Code::InvalidArguments,
                 format!("Heal {id} is superseded: a flow it repairs has changed since"),
             )
             .with_hint("Run the flow again, then heal that run"));
+        }
+        if !allows(&proposal) {
+            return Ok(false);
         }
         let patched: Vec<Flow> = proposal
             .repairs
@@ -137,12 +188,12 @@ impl Engine {
             .flows()
             .replace(&patched)
             .await?;
-        if let Err(error) = repository.decide(id, Decision::Accepted).await {
+        if let Err(error) = repository.decide(id, decision).await {
             replaced.undo()?;
             return Err(error);
         }
-        tracing::info!(session = %id, flows = patched.len(), "heal accepted");
-        Ok(())
+        tracing::info!(session = %id, flows = patched.len(), decision = ?decision, "heal accepted");
+        Ok(true)
     }
 
     /// Records the heal's proposal as rejected; no flow file changes. Fails as `accept_heal`
@@ -262,6 +313,24 @@ impl Engine {
             .iter()
             .map(|flow| (flow.id.clone(), flow.yaml()))
             .collect())
+    }
+}
+
+fn policy(auto_apply: &AutoApply) -> HealPolicy {
+    HealPolicy {
+        // `maxOps` is at least 1.
+        max_operations: usize::try_from(auto_apply.max_ops).unwrap_or(0),
+        // Both name a kind of change as `allowedOps` spells it.
+        allowed_changes: Change::ALL
+            .into_iter()
+            .filter(|change| {
+                auto_apply
+                    .allowed_ops
+                    .iter()
+                    .any(|allowed| allowed.as_str() == change.as_str())
+            })
+            .collect(),
+        min_confidence: auto_apply.min_confidence,
     }
 }
 

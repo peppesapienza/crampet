@@ -22,9 +22,9 @@ Full vision: [docs/01-vision.md](docs/01-vision.md).
   host is gone. The plan, crate map and what the port was checked against are in
   [docs/13-rust-rebuild.md](docs/13-rust-rebuild.md). New features start at M9 (D74).
 - **Built:** the run path and authoring. `crampet` has `init`, `inspect`, `build`, `run`, `services`, `background`,
-  `device`, `env`, `auth`, `doctor` and `author`, all through `Engine`. Of healing (M11), `Engine`
-  heals a failed run into a proposal, and accepts or rejects it; the app shows it, with no command yet (#51). Not yet: N
-  consecutive verification runs (#33).
+  `device`, `env`, `auth`, `doctor`, `author`, `heal` and `proposals`, all through `Engine`. Of healing (M11),
+  `run` heals a failed run into proposals, which `proposals` accepts or rejects, and the app shows them; no CI
+  files yet (#55). Not yet: N consecutive verification runs (#33).
 - **App (GPUI):** Welcome/Projects, Flows, Runs with the Evidence tab and the live device mirror, Agents (sign-in,
   ADR-0017, and each role's model) and Author, and Environments (the simulator's services,
   D84) and the Heal Inbox. Overview is a placeholder.

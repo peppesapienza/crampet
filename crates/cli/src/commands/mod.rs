@@ -3,10 +3,13 @@
 
 pub mod agents;
 pub mod background;
+pub mod heal;
+pub mod proposals;
 pub mod run;
 pub mod services;
 pub mod setup;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crampet_device::{DeviceId, DeviceLocale};
@@ -23,6 +26,8 @@ use crate::spec::{self, Spec};
 
 pub use agents::{AuthCommand, AuthorCommand, DeviceCommand, ModelChoice};
 pub use background::BackgroundCommand;
+pub use heal::HealCommand;
+pub use proposals::ProposalsCommand;
 pub use run::RunCommand;
 pub use services::ServicesCommand;
 pub use setup::{BuildCommand, EnvImportCommand, EnvListCommand, InitCommand};
@@ -34,6 +39,8 @@ pub enum Command {
     Inspect { folder: PathBuf },
     Build(BuildCommand),
     Run(RunCommand),
+    Heal(HealCommand),
+    Proposals(ProposalsCommand),
     EnvImport(EnvImportCommand),
     EnvList(EnvListCommand),
     Services(ServicesCommand),
@@ -60,6 +67,10 @@ impl Command {
             },
             "crampet build" => Command::Build(BuildCommand::new(spec, parsed)?),
             "crampet run" => Command::Run(RunCommand::new(spec, parsed)?),
+            "crampet heal" => Command::Heal(HealCommand::new(spec, parsed)?),
+            name if name.starts_with("crampet proposals") => {
+                Command::Proposals(ProposalsCommand::new(spec, parsed)?)
+            }
             "crampet env import" => Command::EnvImport(EnvImportCommand::new(spec, parsed)?),
             "crampet env list" => Command::EnvList(EnvListCommand::new(parsed)),
             "crampet device" => Command::Device(DeviceCommand::new(spec, parsed)?),
@@ -85,6 +96,8 @@ impl Command {
             Command::Inspect { folder } => setup::inspect(&folder).await,
             Command::Build(command) => command.execute().await,
             Command::Run(command) => command.execute(interrupt).await,
+            Command::Heal(command) => command.execute(interrupt).await,
+            Command::Proposals(command) => command.execute().await,
             Command::EnvImport(command) => command.execute().await,
             Command::EnvList(command) => command.execute().await,
             Command::Services(command) => command.execute().await,
@@ -101,6 +114,7 @@ impl Command {
         matches!(
             self,
             Command::Run(_)
+                | Command::Heal(_)
                 | Command::Author(_)
                 | Command::Device(_)
                 | Command::Background(BackgroundCommand::Serve)
@@ -172,6 +186,14 @@ impl VariableAssignment {
     }
 }
 
+/// The `--var`s by name: a later one wins.
+fn variable_values(assignments: &[VariableAssignment]) -> BTreeMap<String, String> {
+    assignments
+        .iter()
+        .map(|assignment| (assignment.name.clone(), assignment.value.clone()))
+        .collect()
+}
+
 /// `--locale`.
 pub fn locale(argument: &str) -> Result<DeviceLocale, String> {
     DeviceLocale::new(argument).ok_or_else(|| {
@@ -179,8 +201,7 @@ pub fn locale(argument: &str) -> Result<DeviceLocale, String> {
     })
 }
 
-/// `--heal`: help offers only `off`, but every mode parses; Engine refuses the others until
-/// healing exists (M11).
+/// `--heal`.
 pub fn heal_mode(word: &str) -> Option<HealMode> {
     match word {
         "off" => Some(HealMode::Off),

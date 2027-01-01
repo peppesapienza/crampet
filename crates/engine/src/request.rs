@@ -8,6 +8,7 @@ use crampet_execution::{HealMode, Trigger};
 use crampet_flows::Restriction;
 use crampet_persistence::SessionFolder;
 use crampet_primitives::{FlowId, RunId, SessionId};
+use crampet_projects::config;
 
 /// What `crampet run` asks for, and the app's Run button: which flows, in which environment, on
 /// which device, and where the evidence goes. `Default` is what a plain `crampet run` uses.
@@ -26,8 +27,9 @@ pub struct RunRequest {
     pub locale: Option<DeviceLocale>,
     /// A simulator to run on, by id, instead of the model `crampet.yaml` names.
     pub device: Option<DeviceId>,
-    /// `--heal`: only `off` for now; the run never calls an agent then (boundary 4).
-    pub heal: HealMode,
+    /// `--heal`: what may be done with failures once the run is over, which the run records;
+    /// `None` for `crampet.yaml`'s `healing.mode`. The run itself never calls an agent.
+    pub heal: Option<HealMode>,
     /// `--retries`: how many times a failed flow runs again; `None` for `crampet.yaml`'s (D85).
     pub retries: Option<u32>,
     pub trigger: Trigger,
@@ -47,13 +49,25 @@ impl Default for RunRequest {
             variables: BTreeMap::new(),
             locale: None,
             device: None,
-            heal: HealMode::Off,
+            heal: None,
             retries: None,
             trigger: Trigger::Cli,
             recording: Recording::Continuous,
             keeps_driver: KeepsDriver::No,
             artifacts_directory: None,
         }
+    }
+}
+
+impl RunRequest {
+    /// The mode the run records, `configured` being `crampet.yaml`'s. A CI run takes `auto`
+    /// only from `--heal`: a change to the checkout is for the pipeline to ask for.
+    pub(crate) fn heal_mode(&self, configured: config::HealMode) -> HealMode {
+        self.heal.unwrap_or(match configured {
+            config::HealMode::Off => HealMode::Off,
+            config::HealMode::Auto if self.trigger != Trigger::Ci => HealMode::Auto,
+            config::HealMode::Propose | config::HealMode::Auto => HealMode::Propose,
+        })
     }
 }
 
