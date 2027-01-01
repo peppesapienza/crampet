@@ -1,6 +1,8 @@
 //! Authoring evals (docs/06-agents.md §6): intents run through the real authoring session with a
 //! scripted reviewer, and a report to compare across models (D12).
 
+pub mod heal;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
@@ -475,7 +477,7 @@ impl EvalReport {
 }
 
 /// An error as a table cell: one line, no pipes, its first 100 characters; the JSON has it whole.
-fn cell(text: &str) -> String {
+pub(crate) fn cell(text: &str) -> String {
     const LONGEST: usize = 100;
     let line = text.lines().next().unwrap_or_default().replace('|', "/");
     if line.chars().count() > LONGEST {
@@ -485,7 +487,7 @@ fn cell(text: &str) -> String {
     }
 }
 
-fn minutes(ms: u64) -> String {
+pub(crate) fn minutes(ms: u64) -> String {
     #[expect(
         clippy::cast_precision_loss,
         reason = "a wall-clock in minutes, to one decimal"

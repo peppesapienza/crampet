@@ -19,5 +19,5 @@ while [[ $# -gt 0 ]]; do
 done
 
 cd "$(dirname "$0")/.."
-CRAMPET_EVALS=1 cargo nextest run -p crampet-engine --test e2e evals:: --run-ignored only \
+CRAMPET_EVALS=1 cargo nextest run -p crampet-engine --test e2e evals::authoring_evals --run-ignored only \
   --no-capture

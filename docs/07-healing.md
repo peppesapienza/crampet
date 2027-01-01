@@ -104,6 +104,17 @@ verification runs, because the flow has just passed with that selector (D87).
 - Nor for a change a pending proposal already makes, or an identical one that was rejected. Both hold for the same
   flow text: once the file changes, it's asked again.
 
+## Evals
+`scripts/heal-evals.sh` runs each fixture variant's flow and heals what fails, each variant 5 times (D87); the
+exit of M11 is at least 90% of the proposals right and none on a bug. `crates/engine/tests/e2e/heal_evals.rs` says
+which flow each variant runs and what its patch has to change.
+- **No hints.** The app is built as the variant, so no flow, argument or path names it; the harness checks the
+  session folders for the names.
+- **Last green.** The flow first passes on `baseline`, in a copy of the project with its own id.
+- A run that measured nothing (device, build, a flow that passed on reproduction) is run again. A drift the flow
+  passes without a repair is reported apart.
+- An agent that can't answer (a usage limit, an API error) stops the eval: it's neither right nor wrong.
+
 ## Phase 2 hooks
 - `SuspectedRegression` + repo access → the Code surgeon inspects `git log`/`git diff` since the last green build to
   point at likely culprits.

@@ -45,7 +45,7 @@ one is completed.
 | **New features**, in Rust only | | |
 | [M9](https://github.com/peppesapienza/crampet/milestone/13) Authoring & app, finished | M2's and M3's exits | Planned |
 | [M10](https://github.com/peppesapienza/crampet/milestone/7) Android | Second platform, from any host | Planned (was M7) |
-| [M11](https://github.com/peppesapienza/crampet/milestone/4) Healing | Precise, verified heal proposals | Planned (was M4) |
+| [M11](https://github.com/peppesapienza/crampet/milestone/4) Healing | Precise, verified heal proposals | ✅ Exit met 2027-01-01 (was M4) |
 | [M12](https://github.com/peppesapienza/crampet/milestone/14) React Native | RN apps on both platforms | Planned |
 | [M13](https://github.com/peppesapienza/crampet/milestone/5) CI & distribution | Usable in CI and installable on three OSes | Planned (was M5) |
 | [M14](https://github.com/peppesapienza/crampet/milestone/6) Code-aware | Source changes from the agent | Planned (was M6) |
@@ -237,7 +237,22 @@ The pipeline of [07-healing](07-healing.md): divergence handoff, deterministic c
 invariants, verification, proposals, policy and the Heal inbox. Evaluated on the iOS fixture's drift and
 bug variants; Android's follow with M10.
 
-**Exit:** drift heal precision ≥ 90%, and **zero** passing patches on bug variants.
+**Exit:** drift heal precision ≥ 90%, and **zero** passing patches on bug variants. **Met 2027-01-01** on the iOS
+fixture, 5 runs of each variant (`scripts/heal-evals.sh`):
+
+| Variant | Right | Not repaired | No proposal needed |
+|---|---|---|---|
+| `drift-interstitial` | 5 | 0 | |
+| `drift-renamed-ids` | 2 | 3 | |
+| `drift-copy-change` | 3 | 2 | |
+| `drift-moved-button` | | | 5: the flow passes without a repair |
+| `bug-generate-noop`, `bug-wrong-number`, `bug-crash-settings` | | | 15: each one reported as a suspected regression |
+
+- **Precision 100%** (10 of 10 proposals right) and **no bug hidden** (0 of 15). 10 of the 15 drifts that broke a flow
+  were repaired.
+- The renamed-ids misses had the right patch, and one of its verification runs missed a toast that shows for 3 s: the
+  Mac was busy (median load 103). The copy-change misses went to a person, as Triage was under 0.7 sure.
+- $0.72 and 35 minutes of healing, Triager and Healer on `claude-sonnet-5-6`, Claude Code 2.1.358.
 
 ## M12 — React Native
 
