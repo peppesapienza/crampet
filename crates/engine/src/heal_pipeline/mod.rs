@@ -14,7 +14,7 @@ mod agents;
 mod device;
 pub(crate) mod live;
 pub(crate) mod ports;
-mod record;
+pub(crate) mod record;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};

@@ -2,8 +2,10 @@
 //! finished run has to heal, and `start_heal` checks one of those and starts its session, which
 //! goes on by itself (`HealPipeline`). It's followed with `events` and stopped with `cancel`, as a
 //! run is. No flow file is written: a session ends with a proposal at most (boundary 5).
+//! `promote_fallbacks` makes the proposals that need no session at work.
 
 mod failures;
+mod promotion;
 pub(crate) mod proposals;
 
 use std::collections::BTreeMap;

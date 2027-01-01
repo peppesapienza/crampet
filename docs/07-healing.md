@@ -85,6 +85,16 @@ When a step passes via a fallback selector, the runner emits a `selectorDrift` w
 proposal ("promote fallback to primary"), which is the cheapest heal and is caught before anything fails. It needs no
 verification runs, because the flow has just passed with that selector (D87).
 
+- The fallback that passed becomes the selector, and the old selector becomes the last fallback, so a build that
+  still has the old one passes too.
+- One proposal per flow file, the one that owns the step, which may be a called flow. It passes the same patch checks
+  as any repair: a locked step is left out. A patch has at most 5 operations, one per step, so steps past that drift
+  again after the first proposal is accepted.
+- A step that passed counts even when its flow was retried or failed later.
+- None is made with `healing.mode: off`, or for a flow that has changed since the run.
+- Nor for a change a pending proposal already makes, or an identical one that was rejected. Both hold for the same
+  flow text: once the file changes, it's asked again.
+
 ## Phase 2 hooks
 - `SuspectedRegression` + repo access → the Code surgeon inspects `git log`/`git diff` since the last green build to
   point at likely culprits.
