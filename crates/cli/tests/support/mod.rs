@@ -1,4 +1,4 @@
-//! Parsing one command's arguments, as the Swift tests' `Command.parse([...])` did.
+//! Parsing one command's arguments.
 
 use crampet_cli::commands::spec_of;
 use crampet_cli::help::UsageError;

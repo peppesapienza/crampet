@@ -1,5 +1,4 @@
-//! Tool calls log, turns write `trace.json`, and a restart starts both
-//! over.
+//! Tool calls log, turns write `trace.json`, and a restart starts both over.
 
 use std::collections::HashMap;
 use std::fs;
@@ -17,24 +16,17 @@ use crate::live_session::LiveSession;
 use crate::session_event::SessionEvent;
 
 #[tokio::test]
-async fn logging_leaves_the_file_to_the_turns_save() {
+async fn logging_leaves_the_trace_file_to_the_turns_save() {
     with_trace_log(None, |trace, recorder, folder| async move {
+        // Given an entry, logged
         recorder.record_user("Tap the second item");
         trace.log().await.unwrap();
         assert!(!folder.trace().exists());
 
+        // When the turn saves, with nothing new to log
         trace.save().await.unwrap();
-        assert_eq!(folder.read_trace().unwrap().entries().len(), 1);
-    })
-    .await;
-}
 
-#[tokio::test]
-async fn saving_writes_the_trace_even_with_nothing_new_to_log() {
-    with_trace_log(None, |trace, recorder, folder| async move {
-        recorder.record_user("Tap the second item");
-        trace.log().await.unwrap();
-        trace.save().await.unwrap();
+        // Then the file holds the entry
         assert_eq!(folder.read_trace().unwrap().entries().len(), 1);
     })
     .await;
@@ -43,13 +35,17 @@ async fn saving_writes_the_trace_even_with_nothing_new_to_log() {
 #[tokio::test]
 async fn restarting_writes_only_the_new_recording() {
     with_trace_log(None, |trace, recorder, folder| async move {
+        // Given a saved recording
         recorder.record_user("Tap the first item");
         recorder.record_user("Go back");
         trace.save().await.unwrap();
+
+        // When it starts over
         trace.restart().await;
         recorder.record_user("Tap the second item");
         trace.save().await.unwrap();
 
+        // Then the file holds only the new entry
         let saved = folder.read_trace().unwrap();
         let entries = saved.entries();
         assert_eq!(entries.len(), 1);
@@ -64,16 +60,20 @@ async fn restarting_writes_only_the_new_recording() {
 #[tokio::test]
 async fn actions_keep_the_screen_they_left_and_a_restart_does_not_reuse_its_name() {
     with_trace_log(Some(vec![1, 2, 3]), |trace, recorder, folder| async move {
+        // Given two actions logged at once
         recorder.record(action());
         recorder.record(action());
         trace.log().await.unwrap();
         // Words alone leave the screen as it was.
         recorder.record_user("Again");
         trace.log().await.unwrap();
+
+        // When the recording starts over and records another
         trace.restart().await;
         recorder.record(action());
         trace.save().await.unwrap();
 
+        // Then one picture per log, never overwritten
         let shape: Vec<String> = events(&folder)
             .into_iter()
             .map(|event| match event {
@@ -100,9 +100,14 @@ async fn actions_keep_the_screen_they_left_and_a_restart_does_not_reuse_its_name
 
 #[tokio::test]
 async fn no_picture_logs_nothing() {
+    // Given a driver with no picture
     with_trace_log(None, |trace, recorder, folder| async move {
         recorder.record(action());
+
+        // When the action is logged
         trace.log().await.unwrap();
+
+        // Then no picture is stored
         assert_eq!(events(&folder).len(), 1);
         assert!(!folder.artifacts().exists());
     })

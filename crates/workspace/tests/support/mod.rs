@@ -1,6 +1,4 @@
-//! What several suites share: the fake project the Swift tests' `Project.fake` builds.
-
-#![allow(dead_code, reason = "each test binary uses some of the support")]
+//! What several suites share: a fake project and log entries.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,7 +14,7 @@ pub fn work_app() -> PathBuf {
     PathBuf::from("/work/app")
 }
 
-/// `Project.fake`: an iOS app at `/work/app`, with these environments and the pinned model.
+/// An iOS app at `/work/app`, with these environments and the pinned model.
 pub fn project(environments: &[&str], model: Option<&str>) -> Project {
     project_at(work_app(), environments, model)
 }
@@ -59,7 +57,7 @@ pub fn entry(
     crampet_engine::session_event::SessionEntry { seq, at, event }
 }
 
-/// `Date(timeIntervalSince1970: seconds)`.
+/// `seconds` after the Unix epoch.
 pub fn date(seconds: f64) -> std::time::SystemTime {
     std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(seconds)
 }

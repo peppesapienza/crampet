@@ -474,8 +474,13 @@ mod tests {
 
     #[test]
     fn the_target_follows_the_title_and_is_the_part_in_code() {
+        // When a title has a target
         let (words, code) = titled("Tapped".into(), Some("#home.continue".into()));
+
+        // Then the target follows, marked as code
         assert_eq!(words, "Tapped #home.continue");
+
+        // When / Then without one there's no code
         assert_eq!(&words[code.expect("a target")], "#home.continue");
         assert_eq!(
             titled("Read the screen".into(), None),
@@ -485,6 +490,7 @@ mod tests {
 
     #[test]
     fn a_disclosure_opens_while_running_until_the_person_chooses() {
+        // When / Then the person's choice wins over running
         assert!(!is_expanded(None, false));
         assert!(is_expanded(None, true));
         assert!(!is_expanded(Some(false), true));

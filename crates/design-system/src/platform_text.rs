@@ -210,78 +210,70 @@ mod tests {
     }
 
     #[test]
-    fn macos_reads_as_the_swift_app() {
-        let table = PlatformText::MACOS;
-        assert_eq!(
-            words(table),
-            [
-                "This Mac",
-                "every Mac",
-                "Finder",
-                "Reveal in Finder",
-                "Show in Finder"
-            ]
-        );
-        assert_eq!(hints(table), ["⌘K", "⌘.", "⌘,", "⌘↩", "⌥⌘I", "⎋", "←"]);
-        assert_eq!(
-            store_and_preview(table),
-            (["the Keychain", "Keychain", "Quick Look"], true)
-        );
-        // Modifiers in the order macOS menus draw them.
-        let all = Shortcut::new(Key::Character('r'), ALL);
-        assert_eq!(table.shortcut(all), "⌃⌥⇧⌘R");
+    fn each_os_names_its_own_places_and_keys() {
+        // Given each OS's table, and what it writes
+        let cases = [
+            (
+                "macOS",
+                PlatformText::MACOS,
+                [
+                    "This Mac",
+                    "every Mac",
+                    "Finder",
+                    "Reveal in Finder",
+                    "Show in Finder",
+                ],
+                ["⌘K", "⌘.", "⌘,", "⌘↩", "⌥⌘I", "⎋", "←"],
+                // Modifiers in the order macOS menus draw them.
+                "⌃⌥⇧⌘R",
+                (["the Keychain", "Keychain", "Quick Look"], true),
+            ),
+            (
+                "Linux",
+                PlatformText::LINUX,
+                [
+                    "This Computer",
+                    "every computer",
+                    "Files",
+                    "Show in Files",
+                    "Show in Files",
+                ],
+                PC_HINTS,
+                "Ctrl+Alt+Shift+R",
+                (["the keyring", "keyring", "Open"], false),
+            ),
+            (
+                "Windows",
+                PlatformText::WINDOWS,
+                [
+                    "This Computer",
+                    "every computer",
+                    "File Explorer",
+                    "Show in File Explorer",
+                    "Show in File Explorer",
+                ],
+                PC_HINTS,
+                "Ctrl+Alt+Shift+R",
+                (["Credential Manager", "Credential Manager", "Open"], false),
+            ),
+        ];
+        for (os, table, named, hinted, all, store) in cases {
+            // When / Then it writes them
+            assert_eq!(words(table), named, "{os}");
+            assert_eq!(hints(table), hinted, "{os}");
+            let every_modifier = Shortcut::new(Key::Character('r'), ALL);
+            assert_eq!(table.shortcut(every_modifier), all, "{os}");
+            assert_eq!(store_and_preview(table), store, "{os}");
+        }
     }
 
-    #[test]
-    fn linux_names_files_and_ctrl() {
-        let table = PlatformText::LINUX;
-        assert_eq!(
-            words(table),
-            [
-                "This Computer",
-                "every computer",
-                "Files",
-                "Show in Files",
-                "Show in Files"
-            ]
-        );
-        assert_eq!(
-            hints(table),
-            [
-                "Ctrl+K",
-                "Ctrl+.",
-                "Ctrl+,",
-                "Ctrl+Enter",
-                "Ctrl+Alt+I",
-                "Esc",
-                "←"
-            ]
-        );
-        let all = Shortcut::new(Key::Character('r'), ALL);
-        assert_eq!(table.shortcut(all), "Ctrl+Alt+Shift+R");
-        assert_eq!(
-            store_and_preview(table),
-            (["the keyring", "keyring", "Open"], false)
-        );
-    }
-
-    #[test]
-    fn windows_names_file_explorer_and_ctrl() {
-        let table = PlatformText::WINDOWS;
-        assert_eq!(
-            words(table),
-            [
-                "This Computer",
-                "every computer",
-                "File Explorer",
-                "Show in File Explorer",
-                "Show in File Explorer"
-            ]
-        );
-        assert_eq!(hints(table), hints(PlatformText::LINUX));
-        assert_eq!(
-            store_and_preview(table),
-            (["Credential Manager", "Credential Manager", "Open"], false)
-        );
-    }
+    const PC_HINTS: [&str; 7] = [
+        "Ctrl+K",
+        "Ctrl+.",
+        "Ctrl+,",
+        "Ctrl+Enter",
+        "Ctrl+Alt+I",
+        "Esc",
+        "←",
+    ];
 }

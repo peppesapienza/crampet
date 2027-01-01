@@ -155,7 +155,11 @@ impl HealPipeline {
             environment,
         ));
         Ok(Device {
-            session: Arc::new(DeviceSession::new(self.app_id.clone(), driver.ui())),
+            session: Arc::new(DeviceSession::with_timing(
+                self.app_id.clone(),
+                driver.ui(),
+                self.engine.adapters().timing,
+            )),
             relauncher,
             id: info.id,
             lifecycle,

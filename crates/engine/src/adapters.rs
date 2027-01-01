@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use crampet_agents::{
     AgentBackend, AgentSecretStore, ApiKeyStore, ClaudeCodeResult, LoginShellReading, Turn,
 };
-use crampet_device::{DeviceLifecycle, DriverLauncher};
+use crampet_device::{DeviceLifecycle, DriverLauncher, SessionTiming};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Keyword, Platform};
 use crampet_projects::{BuildStrategy, XcodeProjectReader};
@@ -30,6 +30,9 @@ pub struct Adapters {
     pub login_shell: Arc<dyn LoginShellReading>,
     /// What agents run on; `None` for `claude` as `ClaudeSetup` finds it (`with_claude`).
     pub agents: Option<Arc<dyn AgentBackend>>,
+    /// How long device sessions wait for a screen to settle. Tests shorten it: a fake screen that
+    /// never changes would take all of it, for each action.
+    pub timing: SessionTiming,
     /// A heal session's agents: the live ones, which run on `agents`. Tests script them.
     pub healing: Arc<dyn HealingAdapters>,
 }
@@ -80,6 +83,7 @@ impl Adapters {
             agent_secrets: Arc::new(MemoryKeyStore::default()),
             login_shell: Arc::new(NoLoginShell),
             agents: None,
+            timing: SessionTiming::default(),
             healing: Arc::new(LiveHealing),
         }
         .without_agents()
@@ -124,6 +128,12 @@ impl Adapters {
             agents: None,
             ..self
         }
+    }
+
+    /// With device sessions that wait this long.
+    #[must_use]
+    pub fn with_timing(self, timing: SessionTiming) -> Self {
+        Self { timing, ..self }
     }
 
     /// With heal sessions reaching their agents through `healing`.

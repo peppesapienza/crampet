@@ -63,7 +63,7 @@ xcrun simctl launch <udid> dev.crampet.fixtures.sampleapp -crampetTestMode -cram
 
 Hand-written flows in `.crampet/flows/`, in canonical form, covering every M1 action.
 `crates/device-ios/tests/screen_frames_e2e.rs` runs each once on a simulator
-(`CRAMPET_E2E=1 cargo nextest run -p crampet-device-ios --test screen_frames_e2e --run-ignored all`).
+(`CRAMPET_E2E=1 cargo nextest run -p crampet-device-ios --test e2e screen_frames:: --run-ignored all`).
 
 | Flow | What it covers |
 |---|---|

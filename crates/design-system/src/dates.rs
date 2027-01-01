@@ -155,8 +155,11 @@ mod tests {
 
     #[test]
     fn ages_count_up_then_give_the_local_date() {
+        // Given a fixed now
         let now = UNIX_EPOCH + Duration::from_mins(29_950_000);
         let ago = |s| now - Duration::from_secs(s);
+
+        // When / Then ages count seconds to days, then give the zone's date
         assert_eq!(age_in(ago(59), now, &TimeZone::UTC), "now");
         assert_eq!(age_in(ago(4 * 60), now, &TimeZone::UTC), "4m");
         assert_eq!(age_in(ago(2 * 3600), now, &TimeZone::UTC), "2h");
@@ -172,6 +175,7 @@ mod tests {
 
     #[test]
     fn relative_dates_name_the_nearest_unit() {
+        // Given a fixed now and times before it
         let now = UNIX_EPOCH + Duration::from_mins(29_950_000);
         let ago = |s| now - Duration::from_secs(s);
         let cases = [
@@ -188,8 +192,12 @@ mod tests {
             (31_536_000, "last year", "last yr"),
             (63_072_000, "2 years ago", "2 yrs ago"),
         ];
+
+        // When / Then each names its nearest unit, long and short
         for (seconds, named, abbreviated) in cases {
             let relative = |short| relative_in(ago(seconds), now, short, &TimeZone::UTC);
+
+            // When / Then the future reads forwards
             assert_eq!(relative(false), named, "{seconds} s");
             assert_eq!(relative(true), abbreviated, "{seconds} s");
         }
@@ -212,7 +220,10 @@ mod tests {
     // Every expectation here is what Foundation's `.relative(presentation: .named)` writes.
     #[test]
     fn days_are_the_calendar_s_either_side_of_midnight() {
+        // Given a now just after or before midnight
         let just_after = "2026-12-12T00:10";
+
+        // When / Then days count by the calendar
         assert_eq!(seen("2026-12-11T00:46", just_after), "23 hours ago");
         assert_eq!(seen("2026-12-11T00:40", just_after), "yesterday");
         assert_eq!(seen("2026-12-11T00:10", just_after), "yesterday");
@@ -227,6 +238,7 @@ mod tests {
 
     #[test]
     fn a_daylight_saving_change_leaves_the_calendar_s_days() {
+        // When / Then 23- and 25-hour days still count as one
         // Melbourne's clocks skip 2 AM on Oct 4, 2026: that day has 23 hours.
         assert_eq!(seen("2026-10-03T12:00", "2026-10-04T12:00"), "yesterday");
         assert_eq!(seen("2026-10-03T12:00", "2026-10-04T11:45"), "yesterday");
@@ -241,7 +253,10 @@ mod tests {
 
     #[test]
     fn dates_read_in_the_given_zone_as_foundation_writes_them() {
+        // Given a moment
         let date = UNIX_EPOCH + Duration::from_mins(29_950_000);
+
+        // When / Then it reads in the zone given
         assert_eq!(
             date_time_in(date, &TimeZone::UTC),
             "Dec 11, 2026 at 2:40\u{202F}PM"
@@ -256,7 +271,11 @@ mod tests {
             date_time_in(UNIX_EPOCH, &TimeZone::UTC),
             "Jan 1, 1970 at 12:00\u{202F}AM"
         );
+
+        // Given the epoch and a leap day
         let leap = UNIX_EPOCH + Duration::from_hours(264_384);
+
+        // When / Then both read right
         assert_eq!(
             date_time_in(leap, &TimeZone::UTC),
             "Feb 29, 2000 at 12:00\u{202F}AM"

@@ -96,35 +96,37 @@ impl crate::Engine {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::sync::Arc;
-
     use crampet_persistence::SessionFolder;
     use crampet_primitives::{SecretRedaction, SessionId};
 
     use super::StartedSessions;
     use crate::live_session::LiveSession;
 
-    /// `EngineRunTests.theEngineKeepsOnlyTheLastEndedSessionsFolders`.
     #[test]
     fn the_engine_keeps_only_the_last_ended_sessions_folders() {
+        // Given one session on disk, ended under a new id each time: a lock and a log apiece
+        // would make this the crate's slowest unit test
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::create_dir_all(&root).unwrap();
+        let folder = SessionFolder::new(&root);
+        let mut session =
+            LiveSession::new(SessionId::new(), folder, SecretRedaction::default()).unwrap();
         let mut started = StartedSessions::default();
-        let mut ids = Vec::new();
-        for _ in 0..=StartedSessions::ENDED_LIMIT {
-            let id = SessionId::new();
-            let folder = SessionFolder::new(root.join(id.to_string()));
-            fs::create_dir_all(folder.path()).unwrap();
-            let session =
-                Arc::new(LiveSession::new(id, folder, SecretRedaction::default()).unwrap());
-            session.end(None);
+        let ids: Vec<SessionId> = (0..=StartedSessions::ENDED_LIMIT)
+            .map(|_| SessionId::new())
+            .collect();
+
+        // When one more than the limit ends
+        for id in &ids {
+            session.id = *id;
             started.end(&session);
-            ids.push(id);
         }
 
+        // Then the oldest is forgotten
         assert_eq!(started.ended.len(), StartedSessions::ENDED_LIMIT);
         assert!(started.get(&ids[0]).is_none());
-        assert!(started.get(&ids[ids.len() - 1]).is_some());
-        fs::remove_dir_all(&root).unwrap();
+        assert!(started.get(&ids[1]).is_some());
+        drop(session);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

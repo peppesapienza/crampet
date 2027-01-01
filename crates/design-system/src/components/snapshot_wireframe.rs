@@ -358,7 +358,10 @@ mod tests {
 
     #[test]
     fn rects_sharing_an_edge_dont_intersect() {
+        // Given a square
         let a = Rect::new(0., 0., 10., 10.);
+
+        // When / Then touching isn't intersecting, overlapping is
         assert!(!a.intersects(Rect::new(10., 0., 5., 5.)));
         assert!(a.intersects(Rect::new(9.5, 0., 5., 5.)));
         assert!(a.intersects(Rect::new(2., 2., 0., 3.)));
@@ -366,15 +369,19 @@ mod tests {
 
     #[test]
     fn scales_to_the_tighter_side() {
+        // When / Then the screen fits by whichever side is tighter
         assert_eq!(scale(size(400., 800.), size(200., 200.)), 0.25);
         assert_eq!(scale(size(400., 800.), size(100., 800.)), 0.25);
     }
 
     #[test]
     fn picks_the_first_label_that_fits() {
+        // Given a box with a long and a short label
         let rect = Rect::new(0., 0., 60., 20.);
         let long = label_line(rect, size(80., 10.));
         let short = label_line(rect, size(40., 10.));
+
+        // When / Then the first that fits is picked, if any
         assert_eq!(short, Rect::new(4., 5., 40., 10.));
         assert_eq!(fitting_label(rect, &[long, short]), Some(1));
         assert_eq!(fitting_label(rect, &[long]), None);
@@ -382,16 +389,23 @@ mod tests {
 
     #[test]
     fn a_smaller_box_or_a_later_twin_covers_a_label() {
+        // Given a bar holding a button
         let bar = Rect::new(0., 0., 100., 40.);
         let button = Rect::new(50., 10., 20., 20.);
         let line = label_line(bar, size(60., 10.));
+
+        // When / Then the smaller box covers the bar's label, not the reverse
         assert!(label_is_covered(0, &[bar, button], line));
         assert!(!label_is_covered(
             1,
             &[bar, button],
             label_line(button, size(10., 10.))
         ));
+
+        // Given two equal boxes
         let twin = bar;
+
+        // When / Then the later one covers the earlier
         assert!(label_is_covered(0, &[bar, twin], line));
         assert!(!label_is_covered(1, &[bar, twin], line));
     }

@@ -304,24 +304,31 @@ mod tests {
     #[test]
     fn a_flow_id_is_made_from_the_intents_first_words() {
         let library = FlowLibrary::from_files(&BTreeMap::new()).unwrap();
-        assert_eq!(
-            new_id(&library, "Continue past the welcome").0,
-            "authored.continue-past-the-welcome"
-        );
-        assert_eq!(
-            new_id(
-                &library,
-                "Öffne die Kontodetails, schließe sie und gehe zurück"
-            )
-            .0,
-            "authored.offne-die-kontodetails-schlie-e-sie"
-        );
-        assert_eq!(new_id(&library, "  !! ").0, "authored.flow");
+        // Given plain, accented and wordless intents
+        for (intent, id) in [
+            (
+                "Continue past the welcome",
+                "authored.continue-past-the-welcome",
+            ),
+            (
+                "Öffne die Kontodetails, schließe sie und gehe zurück",
+                "authored.offne-die-kontodetails-schlie-e-sie",
+            ),
+            ("  !! ", "authored.flow"),
+        ] {
+            // When / then the id is made from its words
+            assert_eq!(new_id(&library, intent).0, id, "{intent:?}");
+        }
     }
 
     #[test]
-    fn a_flow_name_is_the_intents_first_line() {
-        assert_eq!(flow_name("\nOpen it\nthen close"), "Open it");
-        assert_eq!(flow_name(&"x".repeat(81)).chars().count(), 80);
+    fn a_flow_name_is_the_intents_first_line_cut_to_80_characters() {
+        let long = "x".repeat(81);
+        let cut = format!("{}…", "x".repeat(79));
+        // A short first line and one too long
+        for (intent, name) in [("\nOpen it\nthen close", "Open it"), (&long, &cut)] {
+            // When / then the name is that line
+            assert_eq!(flow_name(intent), name, "{intent:?}");
+        }
     }
 }

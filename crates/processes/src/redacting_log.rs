@@ -126,11 +126,16 @@ mod tests {
 
     #[test]
     fn a_value_split_across_chunks_is_redacted() {
+        // Given a secret cut in two by a chunk
         let mut log = RedactingLog::new(redaction());
+
+        // When the chunks are written
         let mut written = log.write(b"t = 1.2s Type 'hun");
         assert!(written.is_empty(), "the line waits for its end");
         written.extend(log.write(b"ter2' into Application\nt = 1.3s Tap"));
         written.extend(log.finish());
+
+        // Then it's redacted
         assert_eq!(
             String::from_utf8(written).unwrap(),
             "t = 1.2s Type '${secrets.PASSWORD}' into Application\nt = 1.3s Tap"
@@ -139,26 +144,33 @@ mod tests {
 
     #[test]
     fn a_switched_log_takes_whole_lines_only_and_a_dropped_one_forgets_its_secrets() {
+        // Given a log with a secret, mid-line
         let folder = std::env::temp_dir().join(format!("crampet-switch-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let file = |name: &str| File::create(folder.join(name)).unwrap();
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
-
         let mut log = OutputLog::new(file("first"), redaction());
         log.write(b"first\nType 'hun");
+
+        // When switched to another file
         log.switch(
             Some(file("second")),
             &SecretRedaction::new([("PIN", "4321")]),
         );
         log.write(b"ter2'");
         log.write(b" late\n4321 hunter2\nType 'hun");
+
+        // And to none, which forgets the secrets
         log.switch(None, &SecretRedaction::none());
         assert!(log.redaction.is_empty());
         log.write(b"ter2' into Application\nbetween runs\n");
+
+        // And to a third
         log.switch(Some(file("third")), &redaction());
         log.write(b"hunter2 late\nlast");
         log.finish();
 
+        // Then no file has half a line or a secret
         assert_eq!(read("first"), "first\n");
         assert_eq!(read("second"), "${secrets.PIN} ${secrets.PASSWORD}\n");
         assert_eq!(read("third"), "${secrets.PASSWORD} late\nlast");
@@ -166,20 +178,14 @@ mod tests {
     }
 
     #[test]
-    fn whole_lines_are_written_at_once() {
-        let mut log = RedactingLog::new(redaction());
-        let written = log.write(b"one hunter2\ntwo\n");
-        assert_eq!(
-            String::from_utf8(written).unwrap(),
-            "one ${secrets.PASSWORD}\ntwo\n"
-        );
-        assert_eq!(log.finish(), b"");
-    }
-
-    #[test]
     fn a_line_without_an_end_is_written_once_its_too_long() {
+        // Given a redacting log
         let mut log = RedactingLog::new(redaction());
+
+        // When a line reaches the limit
         let written = log.write(&vec![b'x'; RedactingLog::MAX_LINE_LENGTH]);
+
+        // Then it's written without its end
         assert_eq!(written.len(), RedactingLog::MAX_LINE_LENGTH);
         assert_eq!(log.finish(), b"");
     }

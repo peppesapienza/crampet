@@ -157,9 +157,11 @@ mod tests {
 
     #[test]
     fn only_the_tracks_folder_is_the_tracks() {
+        // When / Then its files are the track's
         assert!(FrameTrack::holds("run~frames/index.ndjson"));
         assert!(FrameTrack::holds("run~frames/12.jpg"));
-        // A flow may be named `frames` or `frames.ndjson`: its evidence is its own.
+
+        // And a flow's evidence isn't, even for a flow named `frames`
         assert!(!FrameTrack::holds("frames/001-s1.png"));
         assert!(!FrameTrack::holds("frames.ndjson/001-s1.png"));
         assert!(!FrameTrack::holds("driver.log"));

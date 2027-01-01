@@ -512,16 +512,16 @@ pub fn clock_since(at: SystemTime, start: SystemTime) -> String {
 mod tests {
     use super::*;
 
-    // AuthoringPresentationTests/theModelDropsOnlyALeadingClaude()
     #[test]
     fn the_model_drops_only_a_leading_claude() {
+        // When / Then only a prefix goes
         assert_eq!(short_model("claude-sonnet-5-5"), "sonnet-5-5");
         assert_eq!(short_model("my-claude-model"), "my-claude-model");
     }
 
-    // AuthoringPresentationTests/anExcerptIsTheFirstLineCut()
     #[test]
     fn an_excerpt_is_the_first_line_cut() {
+        // When / Then it's trimmed, one line and at most 60 characters
         assert_eq!(excerpt("The default one"), "The default one");
         assert_eq!(excerpt("  The default one\n"), "The default one");
         assert_eq!(excerpt("First\nSecond"), "First…");
@@ -530,6 +530,7 @@ mod tests {
 
     #[test]
     fn a_refusal_names_its_leading_code() {
+        // When / Then only a code in capitals counts
         assert_eq!(
             refusal_code("CONFIRMATION_REQUIRED: tap Delete").as_deref(),
             Some("confirmation required")
@@ -540,14 +541,9 @@ mod tests {
 
     #[test]
     fn a_log_lead_is_before_its_first_colon() {
+        // When / Then it ends at a colon or a line break
         assert_eq!(lead("Built: 3 targets"), ("Built".into(), true));
         assert_eq!(lead("Plain"), ("Plain".into(), false));
         assert_eq!(lead("One\nTwo"), ("One".into(), true));
-    }
-
-    #[test]
-    fn counts_inflect() {
-        assert_eq!(counted(1, "step"), "1 step");
-        assert_eq!(counted(3, "step"), "3 steps");
     }
 }

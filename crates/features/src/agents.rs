@@ -438,6 +438,7 @@ mod tests {
 
     #[test]
     fn a_models_choice_is_its_alias_or_a_pinned_id() {
+        // When / Then none, an alias, a full id or a typed one
         assert_eq!(model_choice(&agent(None), false), ModelChoice::Standard);
         assert_eq!(
             model_choice(&agent(Some("opus")), false),

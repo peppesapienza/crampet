@@ -118,9 +118,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_choice_is_saved_and_read_back() {
+        // Given a setting that's off
         let saved = Arc::new(Saved::default());
         let mut model = SimulatorSettingModel::new(saved.clone());
+
+        // When it's turned on
         model.begin_set(true).run(&mut model).await;
+
+        // Then it's saved, and a new model reads it
         assert!(*saved.keeps.lock().unwrap());
 
         let mut reopened = SimulatorSettingModel::new(saved);
@@ -130,12 +135,17 @@ mod tests {
 
     #[tokio::test]
     async fn a_choice_that_cant_be_saved_is_undone() {
+        // Given a setting that refuses writes
         let mut model = SimulatorSettingModel::new(Arc::new(Saved {
             refuses: true,
             ..Saved::default()
         }));
         model.begin_load().run(&mut model).await;
+
+        // When it's turned on
         let step = model.begin_set(true);
+
+        // Then it shows at once, then goes back and says why
         assert!(model.keeps_ready, "shown at once");
         step.run(&mut model).await;
         assert!(!model.keeps_ready);
@@ -144,21 +154,31 @@ mod tests {
 
     #[tokio::test]
     async fn the_last_of_quick_choices_is_saved() {
+        // Given a first choice still saving
         let saved = Arc::new(Saved::default());
         let mut model = SimulatorSettingModel::new(saved.clone());
+
+        // When a second is made before it lands
         let first = model.begin_set(true);
         assert!(model.begin_set(false).is_done(), "waits for the first");
         first.run(&mut model).await;
+
+        // Then the second is what's saved
         assert!(!*saved.keeps.lock().unwrap());
         assert!(!model.keeps_ready);
     }
 
     #[tokio::test]
     async fn reading_late_doesnt_undo_a_choice() {
+        // Given a read still pending
         let mut model = SimulatorSettingModel::new(Arc::new(Saved::default()));
         let load = model.begin_load();
+
+        // When a choice is made before it answers
         let _ = model.begin_set(true);
         load.run(&mut model).await;
+
+        // Then the choice stands
         assert!(model.keeps_ready);
     }
 }

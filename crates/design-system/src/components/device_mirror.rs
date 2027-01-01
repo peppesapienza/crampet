@@ -215,41 +215,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn says_why_a_screen_is_still() {
-        let captions: Vec<_> = [
-            DeviceMirrorStatus::Waiting,
-            DeviceMirrorStatus::Live(Some(7.6)),
-            DeviceMirrorStatus::Stopped,
-            DeviceMirrorStatus::Ended,
-            DeviceMirrorStatus::Unavailable("gone".into()),
-        ]
-        .iter()
-        .map(DeviceMirrorStatus::caption)
-        .collect();
-        assert_eq!(
-            captions,
-            [
+    fn each_status_says_why_the_screen_is_still_and_how_fast_it_moves() {
+        // Given every status, with its caption and frame rate help
+        for (status, caption, help) in [
+            (
+                DeviceMirrorStatus::Waiting,
                 Some("Waiting for device"),
                 None,
-                Some("Paused"),
-                Some("Session ended"),
-                Some("No live device")
-            ]
-        );
-    }
-
-    #[test]
-    fn helps_with_the_frame_rate() {
-        assert_eq!(
-            DeviceMirrorStatus::Live(Some(7.64))
-                .frame_rate_help()
-                .as_deref(),
-            Some("7.6 frames a second")
-        );
-        assert_eq!(
-            DeviceMirrorStatus::Live(None).frame_rate_help().as_deref(),
-            Some("Measuring the frame rate")
-        );
-        assert_eq!(DeviceMirrorStatus::Ended.frame_rate_help(), None);
+            ),
+            (
+                DeviceMirrorStatus::Live(Some(7.64)),
+                None,
+                Some("7.6 frames a second"),
+            ),
+            (
+                DeviceMirrorStatus::Live(None),
+                None,
+                Some("Measuring the frame rate"),
+            ),
+            (DeviceMirrorStatus::Stopped, Some("Paused"), None),
+            (DeviceMirrorStatus::Ended, Some("Session ended"), None),
+            (
+                DeviceMirrorStatus::Unavailable("gone".into()),
+                Some("No live device"),
+                None,
+            ),
+        ] {
+            // When / Then it says so
+            assert_eq!(status.caption(), caption, "{caption:?}");
+            assert_eq!(status.frame_rate_help().as_deref(), help, "{caption:?}");
+        }
     }
 }

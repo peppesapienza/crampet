@@ -95,10 +95,24 @@ fn authored() -> IntentReport {
     report
 }
 
+/// A session that spent 5 turns and failed with `error` after a minute.
+fn failed(error: &str) -> IntentReport {
+    let end = SessionEvent::AuthoringStateChanged {
+        state: AuthoringState::Failed,
+        error: Some(CrampetError::new(Code::BudgetExceeded, error)),
+    };
+    IntentReport::from_entries(
+        &intent("otp"),
+        &entries(vec![(0, spent("operator", 5, 0.5)), (60, end)]),
+    )
+}
+
 #[test]
 fn a_session_s_events_sum_into_its_row() {
-    let report = authored();
+    // Given a session that saved a flow which passed its rerun
+    let mut report = authored();
 
+    // Then its events are summed, and it is verified
     assert_eq!(report.state, Some(AuthoringState::Done));
     assert!(report.saved);
     assert_eq!(report.turns, 10);
@@ -110,25 +124,18 @@ fn a_session_s_events_sum_into_its_row() {
     assert_eq!(report.roles["planner"].turns, 1);
     assert_eq!(report.roles["operator"].turns, 9);
     assert!(report.verified());
+
+    // Then not verified once its flow fails its own run
+    report.rerun = Some(RunResultStatus::Failed);
+    assert!(!report.verified());
 }
 
 #[test]
 fn a_failed_session_keeps_its_error_and_is_not_verified() {
-    let report = IntentReport::from_entries(
-        &intent("otp"),
-        &entries(vec![
-            (0, state(AuthoringState::Planning)),
-            (3, spent("operator", 80, 1.5)),
-            (
-                4,
-                SessionEvent::AuthoringStateChanged {
-                    state: AuthoringState::Failed,
-                    error: Some(CrampetError::new(Code::BudgetExceeded, "Budget spent")),
-                },
-            ),
-        ]),
-    );
+    // Given / When
+    let report = failed("Budget spent");
 
+    // Then the row carries the failure
     assert_eq!(report.state, Some(AuthoringState::Failed));
     assert_eq!(report.error.as_deref(), Some("Budget spent"));
     assert!(!report.saved);
@@ -136,32 +143,24 @@ fn a_failed_session_keeps_its_error_and_is_not_verified() {
 }
 
 #[test]
-fn a_flow_that_fails_its_own_run_is_authored_but_not_verified() {
-    let mut report = authored();
-    report.rerun = Some(RunResultStatus::Failed);
-
-    assert!(!report.verified());
-}
-
-#[test]
 fn no_events_make_an_empty_row() {
+    // When a report is read from no events
     let report = IntentReport::from_entries(&intent("none"), &[]);
 
+    // Then it has no state and took no time
     assert_eq!(report.state, None);
     assert_eq!(report.wall_clock_ms, 0);
 }
 
 #[test]
 fn totals_add_up_the_rows() {
-    let failed = IntentReport::from_entries(
-        &intent("otp"),
-        &entries(vec![
-            (0, spent("operator", 5, 0.5)),
-            (60, state(AuthoringState::Failed)),
-        ]),
-    );
-    let report = EvalReport::new(SystemTime::UNIX_EPOCH, vec![authored(), failed]);
+    // Given an authored row and a failed one
+    let rows = vec![authored(), failed("Budget spent")];
 
+    // When they are totalled
+    let report = EvalReport::new(SystemTime::UNIX_EPOCH, rows);
+
+    // Then the totals sum both rows
     assert_eq!(report.totals.intents, 2);
     assert_eq!(report.totals.authored, 1);
     assert_eq!(report.totals.verified, 1);
@@ -175,19 +174,14 @@ fn totals_add_up_the_rows() {
 
 #[test]
 fn the_table_has_a_row_per_intent_and_the_totals() {
-    let failed = IntentReport::from_entries(
-        &intent("otp"),
-        &entries(vec![(
-            0,
-            SessionEvent::AuthoringStateChanged {
-                state: AuthoringState::Failed,
-                error: Some(CrampetError::new(Code::BudgetExceeded, "a | b")),
-            },
-        )]),
-    );
-    let table = EvalReport::new(SystemTime::UNIX_EPOCH, vec![authored(), failed]).table();
-    let lines: Vec<&str> = table.lines().collect();
+    // Given a failure whose error would break a cell
+    let rows = vec![authored(), failed("a | b\nand more")];
 
+    // When the table is written
+    let table = EvalReport::new(SystemTime::UNIX_EPOCH, rows).table();
+
+    // Then the error stays in one cell
+    let lines: Vec<&str> = table.lines().collect();
     assert_eq!(lines.len(), 7);
     assert_eq!(
         lines[2],
@@ -195,23 +189,51 @@ fn the_table_has_a_row_per_intent_and_the_totals() {
     );
     assert_eq!(
         lines[3],
-        "| otp | no: a / b | no | 0 | 0 | 0 | $0.00 | 0.0 min |  |"
+        "| otp | no: a / b | no | 0 | 0 | 5 | $0.50 | 1.0 min |  |"
     );
     assert_eq!(
         lines[4],
-        "| **Total** | 1/2 | 1/2 | | | 10 | $0.07 | 1.5 min | |"
+        "| **Total** | 1/2 | 1/2 | | | 15 | $0.57 | 2.5 min | |"
     );
     assert_eq!(
         lines[6],
-        "By role: operator 9 turns $0.06, planner 1 turn $0.01."
+        "By role: operator 14 turns $0.56, planner 1 turn $0.01."
+    );
+}
+
+#[test]
+fn a_long_error_is_cut_short_in_the_table() {
+    // When a long error becomes a cell
+    let cut = cell(&"x".repeat(150));
+
+    // Then it is cut at 100 characters
+    assert_eq!(cut, format!("{}…", "x".repeat(100)));
+}
+
+#[test]
+fn a_rerun_that_gave_no_result_shows_why_in_the_table() {
+    // A row whose rerun has only an error
+    let mut row = authored();
+    row.rerun = None;
+    row.rerun_error = Some("The run ended without the flow's result".to_owned());
+
+    // When the table is written
+    let table = EvalReport::new(SystemTime::UNIX_EPOCH, vec![row]).table();
+
+    // Then the row shows the error
+    assert!(
+        table.contains("| sign-in | yes | no: The run ended without the flow's result |"),
+        "{table}"
     );
 }
 
 #[test]
 fn the_json_names_its_fields_in_camel_case() {
+    // When the report is written as JSON
     let json = EvalReport::new(SystemTime::UNIX_EPOCH, vec![authored()]).json();
-    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
 
+    // Then its fields are camel case
+    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(value["schemaVersion"], 2);
     assert_eq!(value["totals"]["verified"], 1);
     assert_eq!(value["intents"][0]["rerun"], "passed");
@@ -224,44 +246,63 @@ fn the_json_names_its_fields_in_camel_case() {
 }
 
 #[test]
-fn an_eval_set_reads_from_json_and_refuses_repeated_ids() {
+fn an_eval_set_reads_from_json() {
+    // When a set is read
     let set = EvalSet::from_json(
-        r#"{"intents":[{"id":"a","intent":"Do a","launchArguments":["-x"]},{"id":"b","intent":"Do b"}]}"#,
+        r#"{"intents":[{"id":"sign-in_2","intent":"Do a","launchArguments":["-x"]},{"id":"b","intent":"Do b"}]}"#,
     )
     .unwrap();
+
+    // Then launch arguments are optional
     assert_eq!(set.intents[0].launch_arguments, vec!["-x".to_owned()]);
     assert_eq!(set.intents[1].launch_arguments, Vec::<String>::new());
+}
 
-    let repeated =
-        EvalSet::from_json(r#"{"intents":[{"id":"a","intent":"x"},{"id":"a","intent":"y"}]}"#);
-    assert_eq!(repeated.unwrap_err().code, Code::InvalidArguments);
+#[test]
+fn an_eval_set_refuses_ids_that_repeat_or_cannot_make_a_flow_id() {
+    let one = |id: &str| format!(r#"{{"intents":[{{"id":"{id}","intent":"x"}}]}}"#);
+    let repeated = r#"{"intents":[{"id":"a","intent":"x"},{"id":"a","intent":"y"}]}"#;
+    // Each set with a bad id
+    for text in [
+        repeated.to_owned(),
+        one("../escape"),
+        one("a/b"),
+        one(""),
+        one("two words"),
+        one("a..b"),
+    ] {
+        // When / then it is refused
+        let error = EvalSet::from_json(&text).unwrap_err();
+        assert_eq!(error.code, Code::InvalidArguments, "{text}");
+    }
+    // An intent is required.
     assert!(EvalSet::from_json(r#"{"intents":[{"id":"a"}]}"#).is_err());
 }
 
 #[test]
 fn the_reviewer_approves_and_answers_every_review() {
+    // A hurried reviewer
     let mut reviewer = HurriedReviewer::default();
-    assert_eq!(reviewer.reply(&state(AuthoringState::Planning)), None);
-    assert_eq!(
-        reviewer.reply(&state(AuthoringState::AwaitingPlanReview)),
-        Some(AuthoringReply::ApprovePlan)
-    );
-    assert!(matches!(
-        reviewer.reply(&state(AuthoringState::NeedsInput)),
-        Some(AuthoringReply::Answer { .. })
-    ));
-    assert_eq!(
-        reviewer.reply(&state(AuthoringState::AwaitingReview)),
-        Some(AuthoringReply::ApproveRecording)
-    );
-    assert_eq!(
-        reviewer.reply(&state(AuthoringState::AwaitingSave)),
-        Some(AuthoringReply::Save)
-    );
+    for (waiting, reply) in [
+        (AuthoringState::Planning, None),
+        (
+            AuthoringState::AwaitingPlanReview,
+            Some(AuthoringReply::ApprovePlan),
+        ),
+        (
+            AuthoringState::AwaitingReview,
+            Some(AuthoringReply::ApproveRecording),
+        ),
+        (AuthoringState::AwaitingSave, Some(AuthoringReply::Save)),
+    ] {
+        // When / then each state gets its reply
+        assert_eq!(reviewer.reply(&state(waiting)), reply, "{waiting:?}");
+    }
 }
 
 #[test]
 fn the_reviewer_answers_a_plan_s_open_questions_before_approving_it() {
+    // Given a proposed plan with a question
     let plan = PlanRecord {
         intents: vec!["Sign in".to_owned()],
         reused_flows: Vec::new(),
@@ -275,11 +316,14 @@ fn the_reviewer_answers_a_plan_s_open_questions_before_approving_it() {
     let mut reviewer = HurriedReviewer::default();
     assert_eq!(reviewer.reply(&SessionEvent::PlanProposed { plan }), None);
 
+    // When it waits for the plan's review
     let Some(AuthoringReply::EditPlan(edited)) =
         reviewer.reply(&state(AuthoringState::AwaitingPlanReview))
     else {
         panic!("expected the plan's questions answered");
     };
+
+    // Then it answers, and approves the edited plan
     assert_eq!(
         edited.questions[0].answer.as_deref(),
         Some("Use the defaults")
@@ -291,54 +335,26 @@ fn the_reviewer_answers_a_plan_s_open_questions_before_approving_it() {
 }
 
 #[test]
-fn a_long_error_is_cut_short_in_the_table() {
-    let long = "x".repeat(150);
-    assert_eq!(cell(&long), format!("{}…", "x".repeat(100)));
-    assert_eq!(cell("first | line\nsecond"), "first / line");
-}
+fn the_reviewer_allows_once_what_the_operator_asks_to_confirm() {
+    // Given a question that confirms a label, and one that doesn't
+    let mut reviewer = HurriedReviewer::default();
+    for (confirms, reply) in [
+        (vec!["Delete".to_owned()], AuthoringReply::allow_once()),
+        (
+            Vec::new(),
+            AuthoringReply::answer("Go ahead as you think best"),
+        ),
+    ] {
+        let asked = SessionEvent::QuestionAsked {
+            question: "Delete it?".to_owned(),
+            confirms,
+        };
+        assert_eq!(reviewer.reply(&asked), None);
 
-#[test]
-fn an_eval_set_refuses_an_id_that_cannot_make_a_flow_id() {
-    for id in ["../escape", "a/b", "", "two words", "a..b"] {
-        let text = format!(r#"{{"intents":[{{"id":"{id}","intent":"x"}}]}}"#);
+        // When / then it replies as the question asks
         assert_eq!(
-            EvalSet::from_json(&text).unwrap_err().code,
-            Code::InvalidArguments,
-            "{id:?}"
+            reviewer.reply(&state(AuthoringState::NeedsInput)),
+            Some(reply)
         );
     }
-    assert!(EvalSet::from_json(r#"{"intents":[{"id":"sign-in_2","intent":"x"}]}"#).is_ok());
-}
-
-#[test]
-fn the_reviewer_allows_once_what_the_operator_asks_to_confirm() {
-    let mut reviewer = HurriedReviewer::default();
-    let asked = |confirms: Vec<String>| SessionEvent::QuestionAsked {
-        question: "Delete it?".to_owned(),
-        confirms,
-    };
-    assert_eq!(reviewer.reply(&asked(vec!["Delete".to_owned()])), None);
-    assert_eq!(
-        reviewer.reply(&state(AuthoringState::NeedsInput)),
-        Some(AuthoringReply::allow_once())
-    );
-
-    assert_eq!(reviewer.reply(&asked(Vec::new())), None);
-    assert_eq!(
-        reviewer.reply(&state(AuthoringState::NeedsInput)),
-        Some(AuthoringReply::answer("Go ahead as you think best"))
-    );
-}
-
-#[test]
-fn a_rerun_that_gave_no_result_shows_why_in_the_table() {
-    let mut row = authored();
-    row.rerun = None;
-    row.rerun_error = Some("The run ended without the flow's result".to_owned());
-    let table = EvalReport::new(SystemTime::UNIX_EPOCH, vec![row]).table();
-
-    assert!(
-        table.contains("| sign-in | yes | no: The run ended without the flow's result |"),
-        "{table}"
-    );
 }

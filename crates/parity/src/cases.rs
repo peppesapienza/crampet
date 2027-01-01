@@ -189,21 +189,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_subcommands_section() {
+    fn the_subcommands_are_read_from_their_section_only() {
+        // Given help text with a subcommands section, and options after it
         let help = "OVERVIEW: x\n\nUSAGE: crampet <subcommand>\n\nSUBCOMMANDS:\n  \
                     init                    Set up.\n  run (default)  Run.\n    \
                     nested  no\n  Upper  no\n\n  see  after a blank line\nOPTIONS:\n  \
                     later  no\n";
+
+        // When / Then only the subcommands section is read
         assert_eq!(subcommands(help), ["init", "run", "see"]);
     }
 
     #[test]
     fn only_the_fixtures_ios_cases_need_a_mac() {
+        // Given a case by name
         let case = |name: &str| Case {
             name: name.to_owned(),
             args: String::new(),
         };
         let needs_a_mac = !cfg!(target_os = "macos");
+
+        // When / Then only the fixtures' iOS cases need a Mac
         assert_eq!(
             case("run-unknown-env").host_dependency().is_some(),
             needs_a_mac
@@ -217,7 +223,8 @@ mod tests {
     }
 
     #[test]
-    fn reads_xcodes_major_version() {
+    fn the_xcode_major_version_is_read_from_xcodebuild() {
+        // When / Then an Xcode version's major number is read, or none
         assert_eq!(xcode_major("Xcode 27.2"), Some(27));
         assert_eq!(xcode_major("Xcode 16.4"), Some(16));
         assert_eq!(xcode_major("Xcode 27"), Some(27));
@@ -225,8 +232,11 @@ mod tests {
     }
 
     #[test]
-    fn parses_case_lines() {
+    fn case_lines_are_parsed_with_or_without_args() {
+        // Given case lines, with and without args
         let cases = Case::parse_all("help\t--help\nversion\t--version\nbare\n");
+
+        // When / Then each line is parsed into its name and args
         assert_eq!(cases[1].line(), "version\t--version");
         assert_eq!(cases[2].args, "");
     }

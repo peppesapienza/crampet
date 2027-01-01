@@ -84,12 +84,14 @@ fn fake_xcodebuild(exit_code: i32) -> FakeProcessRunner {
 /// Everything the driver compiles or pins counts (#157); nothing else does.
 #[test]
 fn source_hash_tracks_driver_sources_only() {
+    // Given driver sources and their hash
     let fixture = Fixture::new();
     let build = fixture.build(FakeProcessRunner::default());
     let original = build.source_hash().unwrap();
     assert_eq!(original.len(), 64);
     assert_eq!(build.source_hash().unwrap(), original, "stable");
 
+    // When / Then what the driver doesn't compile or pin changes nothing
     fixture.write("# edited", "drivers/ios/README.md");
     fixture.write(
         "other",
@@ -107,6 +109,7 @@ fn source_hash_tracks_driver_sources_only() {
         "docs, user state, the package's tests and its build folder don't count"
     );
 
+    // When / Then every source and pin changes it
     let mut previous = original;
     for (path, contents) in [
         (
@@ -132,6 +135,7 @@ fn source_hash_tracks_driver_sources_only() {
         previous = next;
     }
 
+    // When / Then the cache key holds the version, the Xcode build and the hash
     fixture.write(
         "// driver v2",
         "drivers/ios/CrampetDriverUITests/CrampetDriverUITests.swift",
@@ -145,13 +149,17 @@ fn source_hash_tracks_driver_sources_only() {
 }
 
 #[tokio::test]
-async fn builds_once_then_hits_the_cache() {
+async fn the_driver_is_built_once_per_xcode_build_then_taken_from_the_cache() {
+    // Given an empty cache
     let fixture = Fixture::new();
     let runner = fake_xcodebuild(0);
     let build = fixture.build(runner.clone());
     let xcode = xcode_27();
 
+    // When the driver is built
     let cold = build.build(Some(&xcode)).await.unwrap();
+
+    // Then only its products are cached, built without any model key
     assert!(!cold.was_cached);
     assert_eq!(cold.cache_key, build.cache_key(&xcode).unwrap());
     assert!(
@@ -188,12 +196,15 @@ async fn builds_once_then_hits_the_cache() {
     );
     assert_eq!(entry_names(&entry), ["Products"], "intermediates removed");
 
+    // When it's built again
     let warm = build.build(Some(&xcode)).await.unwrap();
+
+    // Then the cache answers
     assert!(warm.was_cached);
     assert_eq!(warm.xctestrun, cold.xctestrun);
     assert_eq!(runner.commands().len(), 1);
 
-    // A new Xcode build is a new key.
+    // When / Then a new Xcode build is a new key
     let new_xcode = Xcode::new(xcode.developer_directory.clone(), "27.1", "27B5");
     assert!(!build.build(Some(&new_xcode)).await.unwrap().was_cached);
 }
@@ -201,11 +212,14 @@ async fn builds_once_then_hits_the_cache() {
 /// The app and the CLI of one version share a build; another version builds its own (D55).
 #[tokio::test]
 async fn a_new_crampet_version_is_a_new_key() {
+    // Given this version and another over one cache
     let fixture = Fixture::new();
     let runner = fake_xcodebuild(0);
     let xcode = xcode_27();
     let current = fixture.build(runner.clone());
     let next = fixture.build(runner.clone()).with_crampet_version("9.9.9");
+
+    // When / Then each has a key under its version
     assert!(
         current
             .cache_key(&xcode)
@@ -218,6 +232,7 @@ async fn a_new_crampet_version_is_a_new_key() {
             .starts_with("9.9.9/27A266a/")
     );
 
+    // When / Then each builds once
     assert!(!current.build(Some(&xcode)).await.unwrap().was_cached);
     assert!(!next.build(Some(&xcode)).await.unwrap().was_cached);
     assert!(current.build(Some(&xcode)).await.unwrap().was_cached);
@@ -231,12 +246,16 @@ async fn a_new_crampet_version_is_a_new_key() {
 }
 
 #[tokio::test]
-async fn failed_build_is_build_failed_with_the_log() {
+async fn a_failed_driver_build_is_build_failed_with_the_log() {
+    // Given an Xcode that fails
     let fixture = Fixture::new();
     let build = fixture.build(fake_xcodebuild(65));
     let xcode = xcode_27();
 
+    // When the driver is built
     let error = build.build(Some(&xcode)).await.unwrap_err();
+
+    // Then the error quotes the log and points at it
     assert_eq!(error.code, Code::BuildFailed);
     assert!(error.message.contains("Build input file cannot be found"));
     let log = error.hint.unwrap().replace("Full log: ", "");
@@ -250,8 +269,13 @@ async fn failed_build_is_build_failed_with_the_log() {
 
 #[test]
 fn missing_sources_are_build_failed() {
+    // Given a folder that isn't there
     let fixture = Fixture::new();
     let build = DriverBuild::new("/nonexistent").with_cache_root(fixture.cache());
+
+    // When it's hashed
     let error = build.source_hash().unwrap_err();
+
+    // Then the build fails
     assert_eq!(error.code, Code::BuildFailed);
 }

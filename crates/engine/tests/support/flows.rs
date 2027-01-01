@@ -1,4 +1,4 @@
-//! `EngineProjectTests.signIn` and `.settings`: a flow, and one that calls it.
+//! A flow, and one that calls it.
 
 pub const SIGN_IN: &str = r#"crampet: 0
 id: auth.sign-in

@@ -287,8 +287,7 @@ mod tests {
     use super::{HostProbe, driver_launcher};
     use crate::{Engine, EngineConfiguration};
 
-    /// `DoctorTests.doctorAndRunsShareTheDriverCacheAndSources`. The launcher keeps its
-    /// environment to itself: what it kept shows in its `Debug`.
+    /// The launcher keeps its environment to itself: what it kept shows in its `Debug`.
     #[test]
     fn doctor_and_runs_share_the_driver_cache_and_sources() {
         let configuration = EngineConfiguration::new(

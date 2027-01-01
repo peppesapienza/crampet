@@ -60,9 +60,9 @@ pub fn quoted(text: &str) -> String {
 mod tests {
     use super::*;
 
-    /// Swift 6.4's `"\(double)"` for each value, printed once by a throwaway Swift script.
     #[test]
-    fn doubles_are_spelled_as_the_flow_file_has_them() {
+    fn a_double_is_spelled_as_the_flow_file_has_it() {
+        // Given the doubles, with Swift 6.4's spelling of each (printed once by a throwaway script)
         let cases: [(f64, &str); 29] = [
             (0.0, "0.0"),
             (-0.0, "-0.0"),
@@ -94,13 +94,18 @@ mod tests {
             (9_007_199_254_740_991.0, "9007199254740991.0"),
             (18_014_398_509_481_984.0, "1.8014398509481984e+16"),
         ];
+        // When / Then each double is spelled as Swift spells it
         for (value, expected) in cases {
             assert_eq!(double(value), expected, "{value:e}");
         }
     }
 
     #[test]
-    fn a_quoted_text_stays_on_its_line() {
-        assert_eq!(quoted("a \"b\"\n\\\u{1b}"), r#""a \"b\"\n\\\u{1b}""#);
+    fn a_quoted_text_is_escaped_and_stays_on_its_line() {
+        // Given a text with quotes, a backslash and control characters
+        let text = "a \"b\"\n\\\u{1b}";
+
+        // When / Then it is quoted and escaped on one line
+        assert_eq!(quoted(text), r#""a \"b\"\n\\\u{1b}""#);
     }
 }

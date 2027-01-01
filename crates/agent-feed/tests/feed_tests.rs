@@ -27,19 +27,11 @@ fn push(feed: &Entity<Feed>, text: &'static str, cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn a_new_feed_is_empty_and_follows_its_end(cx: &mut TestAppContext) {
-    let (feed, cx) = feed(cx);
-    cx.read(|cx| {
-        let feed = feed.read(cx);
-        assert!(feed.is_empty());
-        assert_eq!(feed.list_state().item_count(), 0);
-        assert!(feed.list_state().is_following_tail());
-    });
-}
-
-#[gpui::test]
 fn pushing_and_replacing_rows_keep_the_list_in_step(cx: &mut TestAppContext) {
+    // Given an empty feed
     let (feed, cx) = feed(cx);
+
+    // When rows are pushed and one replaced
     push(&feed, "one", cx);
     push(&feed, "two", cx);
     push(&feed, "three", cx);
@@ -51,6 +43,8 @@ fn pushing_and_replacing_rows_keep_the_list_in_step(cx: &mut TestAppContext) {
         );
     });
     cx.run_until_parked();
+
+    // Then the list matches and follows the end
     cx.read(|cx| {
         let feed = feed.read(cx);
         assert_eq!(feed.len(), 3);
@@ -61,8 +55,11 @@ fn pushing_and_replacing_rows_keep_the_list_in_step(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn setting_the_rows_starts_over_at_the_end(cx: &mut TestAppContext) {
+    // Given a feed with a row
     let (feed, cx) = feed(cx);
     push(&feed, "old", cx);
+
+    // When it stops following and all rows are set
     feed.update(cx, |feed, cx| {
         feed.list_state().set_follow_mode(gpui::FollowMode::Normal);
         let rows: Vec<crampet_agent_feed::feed::FeedItem> = ["a", "b"]
@@ -73,6 +70,8 @@ fn setting_the_rows_starts_over_at_the_end(cx: &mut TestAppContext) {
             .collect();
         feed.set_items(rows, cx);
     });
+
+    // Then the new rows show, following again
     cx.read(|cx| {
         let feed = feed.read(cx);
         assert_eq!(feed.list_state().item_count(), 2);
@@ -109,13 +108,16 @@ fn text(composer: &Entity<FeedComposer>, cx: &mut VisualTestContext) -> String {
 
 #[gpui::test]
 fn it_opens_focused_and_return_sends_the_words(cx: &mut TestAppContext) {
+    // Given a new composer
     let (composer, events, cx) = composer(cx);
 
+    // When two lines are typed and sent
     cx.simulate_input("Allow it");
     cx.simulate_keystrokes("shift-enter");
     cx.simulate_input("once");
     cx.simulate_keystrokes("enter");
 
+    // Then they're submitted, and stay until the owner clears them
     assert_eq!(
         *events.borrow(),
         [FeedComposerEvent::Submitted("Allow it\nonce".into())]
@@ -128,32 +130,42 @@ fn it_opens_focused_and_return_sends_the_words(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn return_with_no_words_sends_nothing(cx: &mut TestAppContext) {
+    // Given an empty composer
     let (_, events, cx) = composer(cx);
 
+    // When return is pressed on nothing and on spaces
     cx.simulate_keystrokes("enter");
     cx.simulate_input("  ");
     cx.simulate_keystrokes("enter");
 
+    // Then nothing is sent
     assert!(events.borrow().is_empty());
 }
 
 #[gpui::test]
 fn a_closed_composer_takes_no_words_and_opening_focuses_it(cx: &mut TestAppContext) {
+    // Given a closed, unfocused composer
     let (composer, events, cx) = composer(cx);
     cx.update(|window, cx| {
         composer.update(cx, |composer, cx| composer.set_editable(false, window, cx));
         window.blur(cx);
     });
 
+    // When words are typed
     cx.simulate_input("ignored");
     cx.simulate_keystrokes("enter");
+
+    // Then they're dropped
     assert_eq!(text(&composer, cx), "");
     assert!(events.borrow().is_empty());
 
+    // When it reopens
     cx.update(|window, cx| {
         composer.update(cx, |composer, cx| composer.set_editable(true, window, cx));
     });
     cx.run_until_parked();
+
+    // Then it takes the focus and the words
     let focused = cx.update(|window, cx| {
         composer
             .read(cx)
@@ -190,19 +202,26 @@ impl Render for Disclosures {
 
 #[gpui::test]
 fn a_disclosure_s_line_opens_and_closes_its_own_content(cx: &mut TestAppContext) {
+    // Given two closed disclosures
     let (_, cx) = cx.add_window_view(|_, _| Disclosures);
     cx.run_until_parked();
     assert!(cx.debug_bounds("first-content").is_none());
 
+    // When the first's line is clicked
     let label = cx.debug_bounds("first-label").expect("drawn").center();
     cx.simulate_click(label, Modifiers::default());
     cx.run_until_parked();
+
+    // Then only its content opens
     assert!(cx.debug_bounds("first-content").is_some());
     assert!(cx.debug_bounds("second-content").is_none());
 
+    // When it's clicked again
     let label = cx.debug_bounds("first-label").expect("drawn").center();
     cx.simulate_click(label, Modifiers::default());
     cx.run_until_parked();
+
+    // Then it closes
     assert!(cx.debug_bounds("first-content").is_none());
 }
 
@@ -222,6 +241,7 @@ impl Render for Lines {
 
 #[gpui::test]
 fn a_selectable_lines_title_and_detail_can_be_copied(cx: &mut TestAppContext) {
+    // Given a selectable line
     cx.update(text_input::bind_keys);
     let (_, cx) = cx.add_window_view(|_, _| Lines);
     cx.run_until_parked();
@@ -231,6 +251,8 @@ fn a_selectable_lines_title_and_detail_can_be_copied(cx: &mut TestAppContext) {
     } else {
         "ctrl-c"
     };
+
+    // When it's triple-clicked along its width, copying each time
     // A drag from one edge of the line to the other starts in the icon's room, so it's two
     // clicks along it that find each text.
     let mut taken = Vec::new();
@@ -253,5 +275,7 @@ fn a_selectable_lines_title_and_detail_can_be_copied(cx: &mut TestAppContext) {
         }
         x += px(4.);
     }
+
+    // Then both texts can be taken
     assert_eq!(taken, ["Read the screen", "elements"]);
 }

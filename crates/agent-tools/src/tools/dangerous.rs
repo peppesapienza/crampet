@@ -217,15 +217,21 @@ mod tests {
 
     #[test]
     fn folds_case_accents_spaces_and_width() {
-        assert_eq!(
-            fold("  R\u{E9}initialiser\u{A0}le  COMPTE "),
-            "reinitialiser le compte"
-        );
-        assert_eq!(fold("\u{FF24}elete"), "delete");
+        for (text, expected) in [
+            (
+                "  R\u{E9}initialiser\u{A0}le  COMPTE ",
+                "reinitialiser le compte",
+            ),
+            ("\u{FF24}elete", "delete"),
+        ] {
+            // When / Then the label is folded
+            assert_eq!(fold(text), expected);
+        }
     }
 
     #[test]
     fn quotes_as_swift_does() {
+        // When / Then quotes and newlines are escaped onto one line
         assert_eq!(quoted("a \"b\"\n"), r#""a \"b\"\n""#);
     }
 }

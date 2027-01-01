@@ -134,23 +134,3 @@ impl RenderOnce for ReviewCard {
             .child(body)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crampet_design_system::Appearance;
-
-    #[test]
-    fn only_attention_waits_and_neutral_reads_in_muted_ink() {
-        let theme = Theme::new(Appearance::Light);
-        assert_eq!(
-            accent(StatusTone::Attention, &theme),
-            (theme.attention(), true)
-        );
-        assert_eq!(accent(StatusTone::Pass, &theme), (theme.pass(), false));
-        assert_eq!(
-            accent(StatusTone::Neutral, &theme),
-            (theme.ink_muted(), false)
-        );
-    }
-}

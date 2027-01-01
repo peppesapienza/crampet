@@ -12,7 +12,9 @@ struct DriverContractTests {
     .appending(path: "contracts/driver")
 
   @Test func everyFileIsWhatTheTypesEncode() throws {
+    // Given the contract files, rewritten from the types when the env var asks for it
     if ProcessInfo.processInfo.environment["CRAMPET_WRITE_CONTRACTS"] == "1" { try Self.write() }
+    // When / Then each file is what the types encode
     for file in Self.files {
       let bytes = try Data(contentsOf: Self.directory.appending(path: file.path))
       #expect(
@@ -22,6 +24,7 @@ struct DriverContractTests {
   }
 
   @Test func everyFileDecodesAndReencodesToTheSameBytes() throws {
+    // When / Then each file decodes and re-encodes to the same bytes
     for file in Self.files {
       let bytes = try Data(contentsOf: Self.directory.appending(path: file.path))
       #expect(
@@ -31,6 +34,7 @@ struct DriverContractTests {
   }
 
   @Test func everyInvalidRequestFailsDecoding() throws {
+    // When / Then each invalid request fails to decode
     for file in Self.invalid {
       let bytes = try Data(contentsOf: Self.directory.appending(path: file.path))
       #expect(throws: DecodingError.self, "\(file.path)") { try file.decode(bytes) }
@@ -39,16 +43,21 @@ struct DriverContractTests {
 
   /// A file nobody checks would drift unnoticed.
   @Test func everyFileInTheDirectoryIsChecked() throws {
+    // Given the JSON files in the contract directory, and the ones the tests list
     let listed = Set(Self.files.map(\.path) + Self.invalid.map(\.path))
     let enumerator = FileManager.default.enumerator(
       at: Self.directory, includingPropertiesForKeys: [.isRegularFileKey])
     var found: Set<String> = []
+
+    // When the directory is enumerated
     while let url = enumerator?.nextObject() as? URL {
       guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
         url.pathExtension == "json"
       else { continue }
       found.insert(String(url.path.dropFirst(Self.directory.path.count + 1)))
     }
+
+    // Then it holds exactly the files the tests check
     #expect(found == listed)
   }
 

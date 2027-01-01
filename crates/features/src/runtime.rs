@@ -201,8 +201,11 @@ mod tests {
 
     #[gpui::test]
     async fn answers_apply_to_the_view_in_the_order_they_finish(cx: &mut TestAppContext) {
+        // Given a view with a slow step and a quick one that chains
         cx.update(Runtime::init);
         let counter = cx.new(|_| Counter::default());
+
+        // When both are driven
         let task = counter.update(cx, |_, cx| {
             let slow = Step::then(
                 async { tokio::time::sleep(Duration::from_millis(60)).await },
@@ -219,11 +222,14 @@ mod tests {
         });
         cx.executor().allow_parking();
         task.await;
+
+        // Then answers apply as they finish
         counter.read_with(cx, |c, _| assert_eq!(c.applied, [2, 3, 1]));
     }
 
     #[gpui::test]
     async fn dropping_the_task_stops_its_jobs(cx: &mut TestAppContext) {
+        // Given a view driving a pending job
         cx.update(Runtime::init);
         let counter = cx.new(|_| Counter::default());
         let (sent, mut finished) = mpsc::unbounded_channel::<()>();
@@ -234,8 +240,12 @@ mod tests {
             };
             drive(Step::then(job, |c: &mut Counter, ()| c.applied.push(1)), cx)
         });
+
+        // When the task is dropped
         drop(task);
         cx.executor().allow_parking();
+
+        // Then the job is aborted and nothing applies
         // The aborted job drops its sender without sending.
         assert_eq!(finished.recv().await, None);
         counter.read_with(cx, |c, _| assert_eq!(c.applied, [] as [u32; 0]));

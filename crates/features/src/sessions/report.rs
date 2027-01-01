@@ -711,11 +711,14 @@ mod tests {
 
     #[test]
     fn the_log_is_one_text_with_each_level_marked() {
+        // Given two log lines
         let line = |level, message: &str| LogLine {
             at: SystemTime::UNIX_EPOCH,
             level,
             message: message.to_owned(),
         };
+
+        // When they're made one text
         let (text, levels) = log_text(
             &[
                 line(LogLevel::Info, "Booting"),
@@ -724,6 +727,7 @@ mod tests {
             Theme::new(Appearance::Light),
         );
 
+        // Then each level is a marked range
         assert_eq!(text, "info  Booting\nerror  No simulator");
         let marked: Vec<&str> = levels
             .iter()

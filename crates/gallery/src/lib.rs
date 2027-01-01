@@ -155,10 +155,15 @@ mod tests {
 
     #[test]
     fn every_design_system_page_has_its_own_file_name() {
+        // Given every page's file name
         let slugs: Vec<String> = pages::all().iter().map(GalleryPage::slug).collect();
+
+        // When duplicates are removed
         let mut unique = slugs.clone();
         unique.sort();
         unique.dedup();
+
+        // Then there were none
         assert_eq!(unique.len(), slugs.len(), "{slugs:?}");
         assert!(slugs.contains(&"space-and-radius".to_owned()));
     }

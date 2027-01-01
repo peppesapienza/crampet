@@ -101,10 +101,9 @@ mod tests {
 
     use crampet_device::{DeviceLocale, DeviceSpec, Interruption, OsVersion};
     use crampet_execution::{Configuration, Screenshots};
-    use crampet_primitives::ProjectId;
     use crampet_primitives::error::Code;
     use crampet_projects::ProjectConfig;
-    use crampet_projects::config::{Container, Device, IosDevice, IosTarget, Services, Targets};
+    use crampet_projects::config::{Device, IosDevice, Services};
 
     use super::{pinned_ios, runner_configuration};
 
@@ -117,67 +116,64 @@ mod tests {
     }
 
     #[test]
-    fn runner_inputs_come_from_the_config() {
-        let config = ProjectConfig::from_yaml_text(
-            r#"crampet: 0
+    fn runner_inputs_come_from_the_config_and_default_to_the_runners() {
+        // Given a config that sets nothing, and one that sets everything the runner reads
+        let minimal = r"crampet: 0
 project: { id: 3F2504E0-4F89-41D3-9A0C-0305E82C3301 }
 targets:
   ios: { project: App.xcodeproj, scheme: App, bundleId: com.example.app }
-defaults: { timeoutMs: 2500 }
+";
+        let full = format!(
+            r#"{minimal}defaults: {{ timeoutMs: 2500 }}
 interruptions:
   - title: "Enjoying App?"
     buttons: ["Not Now", "Rate"]
     press: "Not Now"
-evidence: { screenshots: every-step }
-"#,
-            None,
-        )
-        .unwrap();
-
-        let configuration = runner_configuration(&config);
-
-        assert_eq!(configuration.default_timeout, Duration::from_millis(2500));
-        assert_eq!(
-            configuration.interruptions,
-            [Interruption {
+evidence: {{ screenshots: every-step }}
+"#
+        );
+        let custom = Configuration {
+            default_timeout: Duration::from_millis(2500),
+            interruptions: vec![Interruption {
                 title: "Enjoying App?".to_owned(),
                 buttons: Some(vec!["Not Now".to_owned(), "Rate".to_owned()]),
                 press: "Not Now".to_owned(),
-            }]
-        );
-        assert_eq!(configuration.screenshots, Screenshots::EveryStep);
-    }
+            }],
+            screenshots: Screenshots::EveryStep,
+        };
 
-    #[test]
-    fn default_runner_inputs_match_the_runners() {
-        let config = ProjectConfig::new(
-            ProjectId::new("3F2504E0-4F89-41D3-9A0C-0305E82C3301"),
-            Targets {
-                ios: Some(IosTarget::new(
-                    Container::Project("App.xcodeproj".to_owned()),
-                    "App",
-                    "a",
-                )),
-            },
-        )
-        .unwrap();
+        for (name, yaml, expected) in [
+            ("minimal", minimal, Configuration::default()),
+            ("full", full.as_str(), custom),
+        ] {
+            let config = ProjectConfig::from_yaml_text(yaml, None).unwrap();
 
-        let configuration = runner_configuration(&config);
-        let runners = Configuration::default();
+            // When the runner's inputs are read from it
+            let configuration = runner_configuration(&config);
 
-        assert_eq!(configuration.default_timeout, runners.default_timeout);
-        assert_eq!(configuration.interruptions, runners.interruptions);
-        assert_eq!(configuration.screenshots, runners.screenshots);
+            // Then they are the expected ones
+            assert_eq!(
+                configuration.default_timeout, expected.default_timeout,
+                "{name}"
+            );
+            assert_eq!(
+                configuration.interruptions, expected.interruptions,
+                "{name}"
+            );
+            assert_eq!(configuration.screenshots, expected.screenshots, "{name}");
+        }
     }
 
     #[test]
     fn device_spec_comes_from_the_config() {
+        // Given a pinned device and locale
         let spec = pinned_ios(&Device {
             locale: "de_DE".to_owned(),
             ios: Some(ios("iPhone 17", Some("27.0"))),
         })
         .unwrap();
 
+        // When / Then, and no device or no locale pins none or the standard one
         assert_eq!(
             spec,
             Some(
@@ -199,6 +195,7 @@ evidence: { screenshots: every-step }
 
     #[test]
     fn refuses_a_device_it_cant_pin() {
+        // Given a locale and a version that aren't ones
         for device in [
             Device {
                 locale: "German".to_owned(),
@@ -209,6 +206,7 @@ evidence: { screenshots: every-step }
                 ..Device::default()
             },
         ] {
+            // When / then it is an invalid config
             assert_eq!(
                 pinned_ios(&device).unwrap_err().code,
                 Code::ConfigInvalid,

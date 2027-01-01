@@ -169,12 +169,17 @@ mod tests {
 
     #[test]
     fn a_full_file_becomes_the_backup_and_a_new_one_starts() {
+        // Given a log capped at 100 bytes
         let store = scratch("rotate");
         let mut log = RotatingFile::open(&store, 100).unwrap();
+
+        // When thirty lines are written
         for index in 0..30 {
             log.write_all(format!("line {index:02} ......\n").as_bytes())
                 .unwrap();
         }
+
+        // Then the newest whole lines are kept across two files
         let current = fs::read_to_string(file(&store)).unwrap();
         let backup = fs::read_to_string(store.join(BACKUP)).unwrap();
         assert!(current.len() <= 100 && backup.len() <= 100);
@@ -190,21 +195,27 @@ mod tests {
 
     #[test]
     fn a_new_run_appends_to_what_is_there() {
+        // Given a log written once
         let store = scratch("append");
         RotatingFile::open(&store, 1000)
             .unwrap()
             .write_all(b"one\n")
             .unwrap();
+
+        // When a second run writes
         RotatingFile::open(&store, 1000)
             .unwrap()
             .write_all(b"two\n")
             .unwrap();
+
+        // Then both lines are there
         assert_eq!(fs::read_to_string(file(&store)).unwrap(), "one\ntwo\n");
         fs::remove_dir_all(&store).ok();
     }
 
     #[test]
     fn the_level_is_crampet_logs_or_warn() {
+        // When / Then `CRAMPET_LOG` picks the level, warn by default
         assert_eq!(level(None), LevelFilter::WARN);
         assert_eq!(level(Some("debug")), LevelFilter::DEBUG);
         assert_eq!(level(Some("loud")), LevelFilter::WARN);
@@ -212,6 +223,7 @@ mod tests {
 
     #[test]
     fn a_warning_lands_in_the_file() {
+        // Given a subscriber writing to the file
         let store = scratch("warning");
         let writer = RotatingFile::open(&store, CAP).unwrap();
         let subscriber = tracing_subscriber::fmt()
@@ -219,10 +231,14 @@ mod tests {
             .with_ansi(false)
             .with_target(false)
             .finish();
+
+        // When a warning and a debug line are logged
         tracing::subscriber::with_default(subscriber, || {
             tracing::warn!("couldn't save {}: disk full", "app.json");
             tracing::debug!("not kept");
         });
+
+        // Then only the warning is written
         let text = fs::read_to_string(file(&store)).unwrap();
         assert!(
             text.contains("WARN couldn't save app.json: disk full"),

@@ -566,6 +566,7 @@ mod tests {
 
     #[test]
     fn brief_writes_tenths_and_drops_zero_seconds_as_foundation_does() {
+        // Given durations and their text
         let cases = [
             (0, "0.0s"),
             (40, "0.0s"),
@@ -577,6 +578,8 @@ mod tests {
             (125_000, "2m 5.0s"),
             (3_725_500, "62m 5.5s"),
         ];
+
+        // When / Then each is written so
         for (ms, text) in cases {
             assert_eq!(brief(Duration::from_millis(ms)), text, "{ms} ms");
         }
@@ -584,6 +587,7 @@ mod tests {
 
     #[test]
     fn elapsed_keeps_the_first_two_units_that_arent_zero() {
+        // Given durations and their text
         let cases = [
             (0, "0s"),
             (59, "59s"),
@@ -596,6 +600,8 @@ mod tests {
             (200_000, "2d 8h"),
             (125, "2m 5s"),
         ];
+
+        // When / Then each is written so
         for (s, text) in cases {
             assert_eq!(elapsed(Duration::from_secs(s)), text, "{s} s");
         }
@@ -603,6 +609,7 @@ mod tests {
 
     #[test]
     fn byte_counts_read_as_foundations_file_style() {
+        // Given sizes and their text
         let cases = [
             (0, "Zero kB"),
             (1, "1 byte"),
@@ -622,6 +629,8 @@ mod tests {
             (5_000_000_000, "5 GB"),
             (12_345_678_901, "12.35 GB"),
         ];
+
+        // When / Then each is written so
         for (bytes, text) in cases {
             assert_eq!(byte_count(bytes), text, "{bytes} bytes");
         }
@@ -629,7 +638,10 @@ mod tests {
 
     #[test]
     fn likenesses_say_why_an_element_is_near() {
+        // Given each kind of likeness
         let title = |key, kind| likeness_title(Likeness::new(key, kind));
+
+        // When / Then it says what matched
         assert_eq!(
             title(Some(LikenessKey::Label), LikenessKind::Contains),
             "label contains it"

@@ -81,7 +81,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn categorises_as_the_bash_globs_do() {
+    fn a_path_is_categorised_as_the_bash_globs_do() {
+        // Given paths with the category each belongs to, `None` for the ones left out
+
+        // When / Then each path is categorised as the bash globs do
         for (path, expected) in [
             ("contracts/baseline/golden.tsv", None),
             ("contracts/driver/errors/TIMEOUT.json", Some("contract")),
@@ -113,7 +116,8 @@ mod tests {
     }
 
     #[test]
-    fn hashes_in_lowercase_hex() {
+    fn a_hash_is_written_in_lowercase_hex() {
+        // When / Then the hash is lowercase hex
         assert_eq!(
             hex(&Sha256::digest(b"abc")),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

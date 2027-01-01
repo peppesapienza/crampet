@@ -1,7 +1,5 @@
 //! Fakes shared by the tests: a fake `claude`, a fake backend and stream-json lines.
 
-#![allow(dead_code, reason = "each test binary uses its own part")]
-
 pub mod stream_lines;
 
 use std::path::{Path, PathBuf};
@@ -329,7 +327,7 @@ impl AgentBackend for FakeBackend {
     }
 }
 
-/// `ClaudeCodeResult.make`'s arguments.
+/// What a test changes in a turn's result; `make` fills in the rest.
 #[derive(Debug, Clone)]
 pub struct MakeResult {
     pub subtype: Subtype,

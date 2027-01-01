@@ -236,7 +236,15 @@ prompts, and the CLI's surface (`contracts/baseline/`).
 - Dependencies are deliberately few: ADR-0018 lists them, and adding one beyond that list needs a line there.
   `cargo deny check` holds them to `deny.toml`: no known vulnerability or yanked release, and only the licences and
   git sources it lists.
-- Tests: `cargo nextest`. Tests that need a simulator or Xcode are `#[ignore]`d and skip unless `CRAMPET_E2E=1`.
+- Tests: `cargo nextest`. The suite is small on purpose: the golden path, the edge cases and the contracts, not
+  coverage. Look for a test to extend before you add one.
+  - A test is one behaviour, named as a sentence, in `// Given`, `// When` and `// Then` blocks; each comment says what
+    in a few words (`// Given a field that already has text`). Leave out an empty Given. Cases that differ only in
+    their values are one test over a table, and the assert's message names the row.
+  - A test doesn't wait real time it doesn't need: give it a short `SessionTiming`, or pause tokio's clock.
+  - A crate's integration tests are one binary, `tests/it/main.rs`, and its simulator suites another,
+    `tests/e2e/main.rs`: a new file is a `mod` there, because each binary is another link.
+- Tests that need a simulator or Xcode are `#[ignore]`d and skip unless `CRAMPET_E2E=1`.
   One simulator runs one XCUITest session at a time: parallel E2E runs (two worktrees, two agents) each pass their
   own simulator's UDID in `CRAMPET_E2E_DEVICE_ID` (default: an "iPhone 17").
 - Swift (the driver and the fixture app only): `swift format` with `.swift-format` (2 spaces, 100 columns), Swift 6

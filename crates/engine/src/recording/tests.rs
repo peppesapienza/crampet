@@ -66,12 +66,15 @@ fn line(file: &str, bytes: &[u8], seq: Option<u64>) -> (String, Vec<u8>, Option<
 
 #[tokio::test(start_paused = true)]
 async fn a_screen_that_doesnt_change_is_written_once() {
+    // Given a recording
     let recorded = record();
 
+    // When the screen changes once
     sleep(Duration::from_secs(12)).await;
     recorded.driver.show(b"settings");
     sleep(Duration::from_secs(12)).await;
 
+    // Then each screen is written once, however often it was captured
     assert!(recorded.driver.captures() >= 4);
     assert_eq!(
         recorded.lines(),
@@ -84,16 +87,18 @@ async fn a_screen_that_doesnt_change_is_written_once() {
 
 #[tokio::test(start_paused = true)]
 async fn a_steps_start_keeps_the_screen_from_before_it_acts() {
+    // Given a screen already captured
     let recorded = record();
     sleep(Duration::from_millis(10)).await;
 
-    // The step acts at once: a capture made for its start would already show the result.
+    // When the step acts at once: a capture made for its start would already show the result
     recorded.driver.show(b"tapped");
     recorded.recorder.mark_start(3);
     sleep(Duration::from_millis(10)).await;
     recorded.recorder.mark_result(4);
     sleep(Duration::from_millis(10)).await;
 
+    // Then the start has the old picture, the result the new
     assert_eq!(
         recorded.lines(),
         [
@@ -106,11 +111,14 @@ async fn a_steps_start_keeps_the_screen_from_before_it_acts() {
 
 #[tokio::test(start_paused = true)]
 async fn a_start_before_any_frame_captures_one() {
+    // Given a recording with no frame yet
     let recorded = record();
 
+    // When a step's start is marked
     recorded.recorder.mark_start(7);
     sleep(Duration::from_millis(10)).await;
 
+    // Then a frame is captured for it
     assert_eq!(
         recorded.lines(),
         [line("run~frames/1.jpg", b"home", Some(7))]
@@ -163,11 +171,13 @@ async fn a_continuous_start_right_after_a_result_doesnt_wait_for_the_results_cap
     let recorded = record_at(Pace::Continuous);
     sleep(Duration::from_millis(10)).await;
 
+    // When both are marked back to back
     recorded.driver.show(b"settings");
     recorded.recorder.mark_result(8);
     recorded.recorder.mark_start(9);
     sleep(Duration::from_millis(10)).await;
 
+    // Then each mark has the right picture
     assert_eq!(
         recorded.lines(),
         [
@@ -201,13 +211,16 @@ async fn a_start_right_after_a_result_names_the_results_picture() {
 
 #[tokio::test(start_paused = true)]
 async fn a_results_mark_outlives_a_failed_capture() {
+    // Given a driver whose next captures fail
     let recorded = record();
     sleep(Duration::from_millis(10)).await;
-
     recorded.driver.fail(2);
+
+    // When a result is marked
     recorded.recorder.mark_result(5);
     sleep(Duration::from_secs(1)).await;
 
+    // Then a later capture carries its mark
     assert_eq!(
         recorded.lines(),
         [
@@ -273,10 +286,12 @@ async fn a_result_waiting_while_the_driver_is_replaced_gets_the_new_ones_screen(
 
 #[tokio::test(start_paused = true)]
 async fn a_mirrors_captures_are_recorded_instead_of_more() {
+    // Given a recording
     let recorded = record();
     sleep(Duration::from_millis(10)).await;
     let captured = recorded.driver.captures();
 
+    // When a mirror hands it frames
     for _ in 0..20 {
         recorded.recorder.tap(&DeviceFrame {
             jpeg: b"mirrored".to_vec(),
@@ -286,6 +301,7 @@ async fn a_mirrors_captures_are_recorded_instead_of_more() {
         sleep(Duration::from_millis(125)).await;
     }
 
+    // Then it captures none of its own
     assert_eq!(recorded.driver.captures(), captured);
     let pictures: Vec<_> = recorded
         .lines()
@@ -297,13 +313,18 @@ async fn a_mirrors_captures_are_recorded_instead_of_more() {
 
 #[tokio::test(start_paused = true)]
 async fn stopping_keeps_what_is_marked_and_a_last_frame() {
+    // Given a mark that has no frame yet
     let recorded = record();
     sleep(Duration::from_millis(10)).await;
-
     recorded.driver.show(b"settings");
     recorded.recorder.mark_result(3);
     let folder = recorded.folder.clone();
-    assert_eq!(recorded.recorder.stop().await.unwrap(), 0);
+
+    // When the recording stops
+    let lost = recorded.recorder.stop().await.unwrap();
+
+    // Then no mark is lost and both frames are written
+    assert_eq!(lost, 0);
 
     let seqs: Vec<_> = folder
         .frames()
@@ -316,12 +337,13 @@ async fn stopping_keeps_what_is_marked_and_a_last_frame() {
 
 #[tokio::test(start_paused = true)]
 async fn stopping_counts_the_marks_left_without_a_frame() {
+    // Given marks a driver that only fails can't picture
     let recorded = record();
     sleep(Duration::from_millis(10)).await;
-
     recorded.driver.fail(usize::MAX);
     recorded.recorder.mark_result(3);
     recorded.recorder.mark_result(4);
 
+    // When / then both marks are counted as lost
     assert_eq!(recorded.recorder.stop().await.unwrap(), 2);
 }

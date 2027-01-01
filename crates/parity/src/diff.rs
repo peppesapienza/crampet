@@ -49,10 +49,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn marks_removed_and_added_lines() {
+    fn identical_text_has_no_diff_and_changes_are_marked() {
+        // Given two texts that differ in one line
+        let (old, new) = ("x\ny\nz\n", "x\nY\nz");
+
+        // When / Then identical text has no diff, and changes are marked
         assert_eq!(diff("a", "x\n", "b", "x\n"), None);
         assert_eq!(
-            diff("a", "x\ny\nz\n", "b", "x\nY\nz").unwrap(),
+            diff("a", old, "b", new).unwrap(),
             "--- a\n+++ b\n x\n-y\n-z\n+Y\n+z\n\\ No newline at end of file\n"
         );
     }

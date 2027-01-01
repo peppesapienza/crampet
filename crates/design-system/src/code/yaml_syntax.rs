@@ -310,22 +310,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_numbers_as_swift_does() {
+    fn only_number_words_are_plain_values() {
+        // Given words that are numbers
         for word in [
             "0", "1.5", ".5", "5.", "1e5", "inf", "Infinity", "NaN", "0x10", "0x1p-2",
         ] {
+            // When / Then each reads as one
             assert!(is_plain_value(word), "{word}");
         }
+
+        // Given words that only look like them
         for word in ["1_000", "0x", "0xg", "one", "1.2.3", "0x1p"] {
+            // When / Then none does
             assert!(!is_plain_value(word), "{word}");
         }
     }
 
     #[test]
-    fn a_crlf_is_one_character() {
+    fn a_crlf_doesnt_break_the_line() {
+        // Given two lines joined by `\r\n`
         // `\r\n` is one grapheme, not a `\n`: the text is one line.
         let text = "a: 1\r\nb: 2";
+
+        // When they're tokenised
         let kinds: Vec<Kind> = tokens(text).into_iter().map(|token| token.kind).collect();
+
+        // Then it's one line
         assert_eq!(kinds, [Kind::Key, Kind::String]);
     }
 }

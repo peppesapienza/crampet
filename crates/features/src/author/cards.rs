@@ -514,14 +514,25 @@ mod tests {
 
     #[test]
     fn a_plan_with_a_question_unanswered_cant_be_approved() {
+        // Given a plan with a question
         let plan = plan();
         let mut edit = PlanEdit::new(&plan);
+
+        // Then it can't be approved
         assert!(!edit.can_approve(&plan));
         assert_eq!(edit.unanswered(&plan), 1);
+
+        // When it's answered with spaces
         edit.answers.insert("Which account?".into(), "  ".into());
+
+        // Then still not
         assert!(!edit.can_approve(&plan));
+
+        // When it's answered in words
         edit.answers
             .insert("Which account?".into(), " The default one ".into());
+
+        // Then it can, with the answer trimmed
         assert!(edit.can_approve(&plan));
         assert_eq!(
             edit.applied(&plan).questions[0].answer.as_deref(),
@@ -530,24 +541,23 @@ mod tests {
     }
 
     #[test]
-    fn the_edit_drops_empty_steps_and_keeps_the_order() {
-        let plan = plan();
-        let mut edit = PlanEdit::new(&plan);
-        edit.add_step();
-        edit.move_up(1);
-        let applied = edit.applied(&plan);
-        assert_eq!(applied.intents, ["Turn on dark mode", "Open Settings"]);
-        edit.steps.iter_mut().for_each(|step| step.text.clear());
-        assert!(!edit.can_approve(&plan));
-    }
-
-    #[test]
-    fn each_step_keeps_its_identity_as_it_moves() {
+    fn the_edit_drops_empty_steps_and_moved_steps_keep_their_identity() {
+        // Given an edit of a two-step plan
         let plan = plan();
         let mut edit = PlanEdit::new(&plan);
         let ids: Vec<u64> = edit.steps.iter().map(|s| s.id).collect();
+
+        // When an empty step is added and the second moved up
+        edit.add_step();
         edit.move_up(1);
-        assert_eq!(edit.steps[0].id, ids[1]);
-        assert_eq!(edit.steps[1].id, ids[0]);
+
+        // Then the steps apply in order without the empty one, each keeping its id
+        let applied = edit.applied(&plan);
+        assert_eq!(applied.intents, ["Turn on dark mode", "Open Settings"]);
+        assert_eq!((edit.steps[0].id, edit.steps[1].id), (ids[1], ids[0]));
+
+        // When / Then a plan with no words left can't be approved
+        edit.steps.iter_mut().for_each(|step| step.text.clear());
+        assert!(!edit.can_approve(&plan));
     }
 }

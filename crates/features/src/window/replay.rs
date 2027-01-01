@@ -673,6 +673,7 @@ mod tests {
 
     #[test]
     fn a_timecode_is_minutes_seconds_and_tenths() {
+        // When / Then durations read as a player's
         assert_eq!(timecode(Duration::ZERO), "0:00.0");
         assert_eq!(timecode(Duration::from_millis(4646)), "0:04.6");
         assert_eq!(timecode(Duration::from_millis(83_250)), "1:23.2");

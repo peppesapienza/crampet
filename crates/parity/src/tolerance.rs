@@ -93,35 +93,79 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_median_moves_within_twenty_percent_and_the_slack() {
-        // 114 s: 20% is 22.8 s.
-        assert_eq!(Median::compare("136", "114", Unit::Seconds), Median::Within);
-        assert_eq!(Median::compare("137", "114", Unit::Seconds), Median::Slower);
-        assert_eq!(Median::compare("91", "114", Unit::Seconds), Median::Faster);
-        // 2 s: the slack (1 s) is larger than 20%.
-        assert_eq!(Median::compare("3", "2", Unit::Seconds), Median::Within);
-        assert_eq!(Median::compare("3.1", "2", Unit::Seconds), Median::Slower);
-        assert_eq!(
-            Median::compare("10868", "9868", Unit::Milliseconds),
-            Median::Within
-        );
-        assert_eq!(
-            Median::compare("11868", "9868", Unit::Milliseconds),
-            Median::Slower
-        );
+    fn a_median_moves_within_twenty_percent_or_the_slack() {
+        // Given a baseline of 114 s (20% is 22.8 s), and one of 2 s where the 1 s slack is larger than 20%
+        // When / Then each median is compared with its baseline
+        for (name, new, baseline, unit, expected) in [
+            (
+                "up to 20% slower is within",
+                "136",
+                "114",
+                Unit::Seconds,
+                Median::Within,
+            ),
+            (
+                "past 20% slower is slower",
+                "137",
+                "114",
+                Unit::Seconds,
+                Median::Slower,
+            ),
+            (
+                "past 20% faster is faster",
+                "91",
+                "114",
+                Unit::Seconds,
+                Median::Faster,
+            ),
+            (
+                "the slack keeps a small run within",
+                "3",
+                "2",
+                Unit::Seconds,
+                Median::Within,
+            ),
+            (
+                "past the slack is slower",
+                "3.1",
+                "2",
+                Unit::Seconds,
+                Median::Slower,
+            ),
+            (
+                "milliseconds within 20%",
+                "10868",
+                "9868",
+                Unit::Milliseconds,
+                Median::Within,
+            ),
+            (
+                "milliseconds past 20% is slower",
+                "11868",
+                "9868",
+                Unit::Milliseconds,
+                Median::Slower,
+            ),
+        ] {
+            assert_eq!(Median::compare(new, baseline, unit), expected, "{name}");
+        }
     }
 
     #[test]
-    fn allows_the_baseline_rate_plus_one() {
-        // The baseline: 18 of 20 passed.
+    fn a_run_may_fail_the_baseline_rate_plus_one_point() {
+        // Given a baseline of 18 of 20 passed
+        // When / Then the allowed failures are the baseline rate plus one
         assert_eq!(allowed_failures(20, 18, 20), 3);
         assert_eq!(allowed_failures(5, 18, 20), 1);
         assert_eq!(allowed_failures(10, 18, 20), 2);
     }
 
     #[test]
-    fn the_median_is_the_lower_middle() {
+    fn the_median_is_the_lower_middle_and_no_values_have_no_stats() {
+        // Given lists of times: an even-sized one, an odd one and an empty one
         let values = |list: &[&str]| list.iter().map(|v| (*v).to_owned()).collect::<Vec<_>>();
+
+        // When / Then the lower middle is the median, and an empty list has none
         assert_eq!(
             stats(&values(&["115", "107", "230", "114"])),
             Some(("107".into(), "114".into(), "230".into()))

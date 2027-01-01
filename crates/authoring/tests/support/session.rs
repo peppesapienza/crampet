@@ -1,4 +1,4 @@
-//! Sessions in each state, along the happy path where there is one (`AuthoringSessionTests`).
+//! Sessions in each state, along the happy path where there is one.
 
 use std::collections::HashSet;
 

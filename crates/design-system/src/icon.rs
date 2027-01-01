@@ -298,26 +298,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_icon_has_an_svg_of_its_own() {
+    fn every_icon_is_a_lucide_svg_of_its_own_shipped_with_its_licence() {
+        // Given the embedded icons
         let mut files = HashSet::new();
         for icon in Icon::ALL {
+            // When its file is read
             let svg = std::str::from_utf8(icon.svg()).expect("UTF-8");
+
+            // Then it's a Lucide SVG of the licensed version, listed once
             assert!(svg.contains("<svg"), "{}", icon.file());
             assert!(svg.contains("lucide"), "{} names its source", icon.file());
-            assert!(files.insert(icon.file()), "{} is listed twice", icon.file());
-        }
-    }
-
-    #[test]
-    fn the_licence_ships_with_the_icons() {
-        assert!(LUCIDE_LICENSE.starts_with("ISC License"));
-        for icon in Icon::ALL {
-            let svg = std::str::from_utf8(icon.svg()).expect("UTF-8");
             assert!(
                 svg.contains(LUCIDE_VERSION),
                 "{} is from v{LUCIDE_VERSION}",
                 icon.file()
             );
+            assert!(files.insert(icon.file()), "{} is listed twice", icon.file());
         }
+        assert!(LUCIDE_LICENSE.starts_with("ISC License"));
     }
 }

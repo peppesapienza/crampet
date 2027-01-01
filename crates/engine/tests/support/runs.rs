@@ -1,5 +1,4 @@
-//! `EngineRunTests.setUp`: the fixture project and fake platform the run and session suites
-//! share.
+//! The fixture project and fake platform that the run and session suites share.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -8,13 +7,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 use crampet_device::{ActionOutcome, AppState, ElementAction, ElementTarget, Snapshot, UiDriver};
 use crampet_device_test_support::{Element, ScreenOnlyDriver, ScriptedDriver, ui_driver};
-use crampet_engine::{Engine, RunRequest};
+use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
+use crampet_engine::{Engine, RunHandle, RunRequest};
 
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, Role};
+use crampet_primitives::{CrampetError, FlowId, Role};
 use crampet_projects::Project;
 
-use super::{FakePlatform, sim_1};
+use super::{FakePlatform, collect, sim_1};
 
 /// Home, with a button to the next screen, then the next screen.
 pub fn screens() -> Vec<Vec<Element>> {
@@ -65,6 +65,7 @@ steps:
     intent: Home shows its title
     assertVisible:
       selector: { id: "home.title" }
+    timeoutMs: 200
   - id: s2
     intent: Go to the next screen
     tapOn:
@@ -129,6 +130,33 @@ pub fn on_sim_1() -> RunRequest {
     }
 }
 
+/// A run of one flow on `sim-1`.
+pub fn only(flow: &str) -> RunRequest {
+    RunRequest {
+        flows: vec![FlowId::new(flow)],
+        ..on_sim_1()
+    }
+}
+
+/// Starts a run and waits for its session to end.
+pub async fn run_to_end(
+    engine: &Engine,
+    project: &Project,
+    request: RunRequest,
+) -> (RunHandle, Vec<SessionEntry>) {
+    let handle = engine.start_run(project, request).await.unwrap();
+    let entries = collect(engine.events(&handle.session, 1).await).await;
+    (handle, entries)
+}
+
+/// The state and error a session ended with.
+pub fn end_of(entries: &[SessionEntry]) -> (SessionState, Option<CrampetError>) {
+    match entries.last().map(|entry| entry.event.clone()) {
+        Some(SessionEvent::StateChanged { state, error }) => (state, error),
+        other => panic!("a session ends with a state, not {other:?}"),
+    }
+}
+
 /// A driver whose screen never comes: a step waits until it's cancelled.
 pub struct HangingDriver;
 
@@ -150,8 +178,7 @@ impl ScreenOnlyDriver for HangingDriver {
     }
 }
 
-/// `ForegroundDriver`: a scripted driver whose app is always in the foreground, as a launched
-/// one is.
+/// A scripted driver whose app is always in the foreground, as a launched one is.
 pub struct Foreground(pub Arc<ScriptedDriver>);
 
 #[async_trait]

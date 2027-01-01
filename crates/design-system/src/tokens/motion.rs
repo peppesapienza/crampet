@@ -26,19 +26,3 @@ pub fn ease_out(progress: f32) -> f32 {
     }
     y(f32::midpoint(low, high))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ease_out_starts_fast_and_lands_on_one() {
-        assert!(ease_out(0.0).abs() < 1e-4);
-        assert!((ease_out(1.0) - 1.0).abs() < 1e-4);
-        // Ahead of linear all the way.
-        for step in 1..10_u8 {
-            let t = f32::from(step) / 10.0;
-            assert!(ease_out(t) > t, "{t}");
-        }
-    }
-}

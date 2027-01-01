@@ -1,8 +1,6 @@
-//! A fake driver on 127.0.0.1 for the tests: Swift's `DriverRouter` semantics (bearer token,
+//! A fake driver on 127.0.0.1 for the tests: the driver's router semantics (bearer token,
 //! 404 `UNKNOWN_COMMAND`, 400 `INVALID_ARGS`, the envelope) over handlers the test sets, or a
 //! handler that answers whatever bytes the test wants.
-
-#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -84,7 +82,7 @@ pub struct Recorded {
 
 type Handler = Arc<dyn Fn(Recorded) -> Pin<Box<dyn Future<Output = Reply> + Send>> + Send + Sync>;
 
-/// Routes by method and path, as `DriverRouter` does.
+/// Routes by method and path, as the driver does.
 #[derive(Default)]
 pub struct Router {
     routes: HashMap<(String, String), Handler>,
@@ -97,7 +95,7 @@ fn method<E: DriverEndpoint>() -> &'static str {
     }
 }
 
-/// The request's payload; an empty body is an empty payload, as `DriverRouter` takes it.
+/// The request's payload; an empty body is an empty payload, as the driver takes it.
 fn payload<P: DeserializeOwned>(body: &[u8]) -> Result<P, DriverError> {
     let body = if body.is_empty() {
         &br#"{"payload":{}}"#[..]
@@ -231,7 +229,7 @@ struct Shared {
     requests: Arc<Mutex<Vec<Recorded>>>,
 }
 
-/// Serves `router` behind the bearer `token`, as a `DriverRouter` would.
+/// Serves `router` behind the bearer `token`, as the driver would.
 pub async fn serve_router(token: Option<&str>, table: Router) -> Server {
     let token = token.map(str::to_owned);
     let routes = Arc::new(table.routes);
@@ -265,7 +263,7 @@ pub async fn serve_router(token: Option<&str>, table: Router) -> Server {
     .await
 }
 
-/// Serves `respond` for every request, as Swift's `withServer` does.
+/// Serves `respond` for every request.
 pub async fn serve(
     respond: impl Fn(Recorded) -> Pin<Box<dyn Future<Output = Reply> + Send>> + Send + Sync + 'static,
 ) -> Server {

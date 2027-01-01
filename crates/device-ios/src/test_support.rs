@@ -317,7 +317,7 @@ pub(crate) fn argument_after(command: &ProcessCommand, flag: &str) -> String {
     command.arguments[index + 1].clone()
 }
 
-/// `simctl` output captured on a Mac, the same as the Swift suites'.
+/// `simctl` output captured on a Mac.
 pub(crate) mod simctl_fixtures {
     pub(crate) const BOOTED_IPHONE_17: &str = "434520FE-6536-47E8-BAEF-84D1A8A00F6D";
     pub(crate) const IPHONE_17_ON_IOS_26: &str = "D67F0145-631B-4118-AFA0-5300AF417F51";
