@@ -12,12 +12,14 @@
 
 mod agents;
 mod device;
+pub(crate) mod live;
 pub(crate) mod ports;
 mod record;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crampet_agents::AgentBackend;
 use crampet_device::{DeviceSpec, LaunchedDriver};
 use crampet_execution::Variables;
 use crampet_flows::{Flow, FlowLibrary};
@@ -52,6 +54,8 @@ pub(crate) struct HealPipeline {
     pub(crate) run_session: SessionId,
     pub(crate) run_build: Option<String>,
     pub(crate) healing: Arc<dyn HealingAdapters>,
+    /// `None` for a session the rules end, which needs no agent.
+    pub(crate) backend: Option<Arc<dyn AgentBackend>>,
     pub(crate) repository: Arc<dyn HealRepository>,
     /// What the repository was told at the start.
     pub(crate) record: HealRecord,

@@ -273,8 +273,9 @@ that would write one into a flow is refused. The agents' budget is the healer's,
 spent, or its time is up, the session ends `needsHuman`. `cancel` stops the agent, its tools and the driver, and makes
 no proposal.
 
-A session's agents, and where it records the heal, are reached through `HealingAdapters`; without one, `start_heal`
-is `UNSUPPORTED`.
+A cause the rules decide (a crash) needs no agent: its session ends at once, with no `claude` and no sign-in. For
+any other, `start_heal` is `AGENT_BACKEND_UNAVAILABLE` when `claude` can't be found. The Healer's actions are logged
+as its trace, as in authoring. Tests script the agents through `HealingAdapters`.
 
 After a session, `heals` lists a project's, `heal` reads one with its proposal, and `accept_heal` and `reject_heal`
 decide about it. They need no agents. `events` and `evidence` find a past heal session in the index, and one whose

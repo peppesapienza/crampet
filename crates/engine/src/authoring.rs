@@ -179,11 +179,7 @@ impl Engine {
             platform,
             engine: self.clone(),
             backend,
-            scratch: self
-                .configuration()
-                .store
-                .join("agents")
-                .join(id.to_string()),
+            scratch: self.agent_scratch(&id),
             values,
             names: declared.map_or_else(Default::default, |declared| {
                 (declared.vars, declared.secrets)

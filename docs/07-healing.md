@@ -1,8 +1,8 @@
 # 07 — Self-healing
 
-> **Status:** the design for M11, being built. The domain model (`crates/healing`) and the heal session
-> (`crates/engine`, [08 §3](08-interfaces.md#3-engine-public-api)) and the record of heals exist; its agents aren't
-> connected yet, so no heal runs.
+> **Status:** M11 is being built. `Engine` heals a run's failure into a stored proposal, which it can accept or
+> reject ([08 §3](08-interfaces.md#3-engine-public-api)). The CLI and the app don't offer it yet (#51, #53), and `run`
+> doesn't heal by itself.
 
 Self-healing is the product's core promise and its biggest risk: **a test that "heals" a real bug into a pass is
 worse than no test.** Every design choice here optimises for heal *precision* over heal *rate*.

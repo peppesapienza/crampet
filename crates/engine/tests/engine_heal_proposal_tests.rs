@@ -19,9 +19,7 @@ use support::collect;
 
 /// One flow, `a.open`, that taps `old`, in an app that has renamed it to `new`.
 async fn renamed() -> Heals {
-    let heals = Heals::new(&[("a.open", tapping("a.open", &["old"]))], &["new"]).await;
-    heals.record_on_disk();
-    heals
+    Heals::new(&[("a.open", tapping("a.open", &["old"]))], &["new"]).await
 }
 
 /// Heals the failure of `a.open` into a pending proposal.
@@ -58,7 +56,6 @@ steps:
         &["signin.new", "account.new"],
     )
     .await;
-    heals.record_on_disk();
     let request = heals.failure(&["b.account"]).await;
     heals.script.drift();
     heals.script.heal(Heal::Tap("signin.new"));
@@ -247,7 +244,6 @@ async fn a_secret_in_a_reason_is_not_in_the_proposal_file() {
         Some("SECRET_TEST_USER_PASSWORD=hunter2-secret\n"),
     )
     .await;
-    heals.record_on_disk();
     let mut request = heals.failure(&["a.open"]).await;
     request.environment = Some("staging".to_owned());
     "It typed hunter2-secret".clone_into(

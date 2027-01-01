@@ -1,5 +1,5 @@
 //! Fakes for heal sessions: an app whose screen the test changes, scripted Triager and Healer,
-//! and a repository in memory.
+//! and the project they heal.
 #![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::{BTreeMap, VecDeque};
@@ -11,18 +11,22 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use crampet_agents::claude_code::Content;
+use crampet_agents::{AgentBackend, AgentRole, ClaudeCodeResult, Turn};
 use crampet_device::{ActionOutcome, AppState, ElementAction, ElementTarget, Method, Snapshot};
 use crampet_device_test_support::{Element, ScreenOnlyDriver, stacking, ui_driver};
 use crampet_engine::session_event::{HealState, SessionEntry, SessionEvent};
-use crampet_engine::{Engine, HealAgents, HealBench, HealRequest, HealingAdapters, RunRequest};
+use crampet_engine::{
+    Adapters, Engine, HealAgents, HealBench, HealRequest, HealSummary, HealingAdapters, RunRequest,
+};
 use crampet_flows::{FlowPatch, StepId};
 use crampet_healing::{
-    Decision, FailureClass, HealOutcome, HealPatch, HealProposal, HealRecord, HealRepository,
-    HealTask, HealTurn, Healer, Triage, TriageRequest, Triager,
+    FailureClass, HealOutcome, HealPatch, HealProposal, HealTask, HealTurn, Healer, Triage,
+    TriageRequest, Triager,
 };
-use crampet_persistence::{SessionStore, SqliteHealRepository};
+use crampet_persistence::SessionStore;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, ProjectId, Role, SessionId};
+use crampet_primitives::{CrampetError, Role, SessionId};
 use crampet_projects::Project;
 use tokio::sync::Notify;
 
@@ -129,12 +133,8 @@ pub struct Script {
     pub stopped: AtomicUsize,
     /// Notified when a `Heal::Hang` turn starts.
     pub hanging: Notify,
-    pub records: Mutex<BTreeMap<String, HealRecord>>,
-    pub proposals: Mutex<Vec<HealProposal>>,
-    /// Makes storing a proposal fail.
-    pub refuses_proposals: AtomicBool,
-    /// Where heals are recorded instead of in memory.
-    pub repository: Mutex<Option<Arc<dyn HealRepository>>>,
+    /// Makes the next heal's proposal impossible to store, by this folder of sessions.
+    pub blocks_proposal_in: Mutex<Option<PathBuf>>,
 }
 
 impl Script {
@@ -149,10 +149,6 @@ impl Script {
     pub fn heal(&self, heal: Heal) {
         lock(&self.heals).push_back(heal);
     }
-
-    pub fn record(&self, session: &SessionId) -> HealRecord {
-        lock(&self.records)[&session.to_string()].clone()
-    }
 }
 
 /// The patch that makes the step tap the button `to`.
@@ -163,8 +159,6 @@ fn retap(task_step: &StepId, to: &str) -> serde_json::Value {
         "value": { "id": to },
     }])
 }
-
-pub struct Fakes(pub Arc<Script>);
 
 struct Agents {
     script: Arc<Script>,
@@ -179,13 +173,6 @@ struct FakeHealing {
 
 #[async_trait]
 impl HealingAdapters for FakeHealing {
-    fn repository(&self) -> Result<Arc<dyn HealRepository>, CrampetError> {
-        Ok(match lock(&self.script.repository).as_ref() {
-            Some(repository) => Arc::clone(repository),
-            None => Arc::new(Fakes(Arc::clone(&self.script))),
-        })
-    }
-
     async fn agents(&self, bench: HealBench) -> Result<Box<dyn HealAgents>, CrampetError> {
         self.script.made.fetch_add(1, Ordering::SeqCst);
         lock(&self.script.variables).clone_from(&bench.variables);
@@ -216,10 +203,10 @@ impl HealAgents for Agents {
 impl Triager for Agents {
     async fn triage(&self, request: TriageRequest) -> Result<Triage, CrampetError> {
         lock(&self.script.requests).push(request);
-        self.bench.log.started("triage", "haiku");
+        self.bench.log.started(AgentRole::Triage, "haiku");
         self.bench
             .log
-            .spent("triage", *lock(&self.script.triage_turns), 0.25);
+            .spent(AgentRole::Triage, *lock(&self.script.triage_turns), 0.25);
         lock(&self.script.triages)
             .pop_front()
             .expect("a scripted triage")
@@ -228,7 +215,11 @@ impl Triager for Agents {
 
 #[async_trait]
 impl Healer for Agents {
-    async fn heal(&self, turn: HealTurn, _: &SessionId) -> Result<HealOutcome, CrampetError> {
+    async fn heal(&self, turn: HealTurn, session: &SessionId) -> Result<HealOutcome, CrampetError> {
+        if let Some(sessions) = lock(&self.script.blocks_proposal_in).take() {
+            let folder = sessions.join(session.to_string());
+            fs::create_dir(folder.join("proposal.json")).unwrap();
+        }
         match turn {
             HealTurn::Start(task) => lock(&self.script.tasks).push(*task),
             HealTurn::Retry(error) => lock(&self.script.retries).push(error),
@@ -237,8 +228,11 @@ impl Healer for Agents {
         let heal = lock(&self.script.heals)
             .pop_front()
             .expect("a scripted heal");
-        self.bench.log.said("healer", "Looking for the button");
-        self.bench.log.spent("healer", 2, 0.5);
+        self.bench.log.said(
+            AgentRole::Healer,
+            &[Content::Text("Looking for the button".to_owned())],
+        );
+        self.bench.log.spent(AgentRole::Healer, 2, 0.5);
         let operations = match heal {
             Heal::Tap(to) => retap(&task.step, to),
             Heal::BreakThenTap(to) => {
@@ -266,43 +260,14 @@ impl Healer for Agents {
     }
 }
 
+/// The backend `start_heal` finds, which scripted agents never call.
+#[derive(Debug)]
+struct NoAgents;
+
 #[async_trait]
-impl HealRepository for Fakes {
-    async fn insert(&self, heal: &HealRecord) -> Result<(), CrampetError> {
-        lock(&self.0.records).insert(heal.id.to_string(), heal.clone());
-        Ok(())
-    }
-
-    async fn finish(
-        &self,
-        heal: &HealRecord,
-        proposal: Option<&HealProposal>,
-    ) -> Result<(), CrampetError> {
-        if proposal.is_some() && self.0.refuses_proposals.load(Ordering::SeqCst) {
-            return Err(CrampetError::new(Code::StorageFailed, "The disk is full"));
-        }
-        lock(&self.0.records).insert(heal.id.to_string(), heal.clone());
-        lock(&self.0.proposals).extend(proposal.cloned());
-        Ok(())
-    }
-
-    async fn heals(&self, _: &ProjectId) -> Result<Vec<HealRecord>, CrampetError> {
-        Ok(lock(&self.0.records).values().cloned().collect())
-    }
-
-    async fn heal(&self, id: &SessionId) -> Result<Option<HealRecord>, CrampetError> {
-        Ok(lock(&self.0.records).get(&id.to_string()).cloned())
-    }
-
-    async fn proposal(&self, id: &SessionId) -> Result<Option<HealProposal>, CrampetError> {
-        Ok(lock(&self.0.proposals)
-            .iter()
-            .find(|p| p.id == *id)
-            .cloned())
-    }
-
-    async fn decide(&self, _: &SessionId, _: Decision) -> Result<(), CrampetError> {
-        Err(CrampetError::new(Code::Unsupported, "No heal decides"))
+impl AgentBackend for NoAgents {
+    async fn run(&self, _: Turn) -> Result<ClaudeCodeResult, CrampetError> {
+        Err(CrampetError::new(Code::Internal, "No agent runs here"))
     }
 }
 
@@ -345,15 +310,36 @@ impl Heals {
         buttons: &[&str],
         staging: Option<&str>,
     ) -> Self {
+        let scripted = |adapters: Adapters, script: &Arc<Script>, app: &Arc<App>| {
+            adapters.with_agents(NoAgents).with_healing(FakeHealing {
+                script: Arc::clone(script),
+                app: Arc::clone(app),
+            })
+        };
+        Self::on(flows, buttons, staging, scripted).await
+    }
+
+    /// With the live heal agents on the adapters `agents` makes: its own backend, or none.
+    pub async fn live(
+        flows: &[(&str, String)],
+        buttons: &[&str],
+        agents: impl FnOnce(Adapters) -> Adapters,
+    ) -> Self {
+        Self::on(flows, buttons, None, |adapters, _, _| agents(adapters)).await
+    }
+
+    async fn on(
+        flows: &[(&str, String)],
+        buttons: &[&str],
+        staging: Option<&str>,
+        agents: impl FnOnce(Adapters, &Arc<Script>, &Arc<App>) -> Adapters,
+    ) -> Self {
         let app = Arc::new(App::default());
         app.show(buttons);
         let platform = FakePlatform::new(ui_driver(&app), None, false, None);
         let script = Arc::new(Script::default());
         "The button was renamed".clone_into(&mut lock(&script.reason));
-        let engine = engine_with(platform.adapters().with_healing(FakeHealing {
-            script: Arc::clone(&script),
-            app: Arc::clone(&app),
-        }));
+        let engine = engine_with(agents(platform.adapters(), &script, &app));
         let files = flows
             .iter()
             .map(|(id, text)| (format!("{id}.flow.yaml"), text.clone()))
@@ -384,13 +370,19 @@ impl Heals {
         folder.path().parent().unwrap().to_owned()
     }
 
-    /// Records heals in the engine's store, as a live platform does, instead of in memory.
-    pub fn record_on_disk(&self) {
-        let repository = SqliteHealRepository::new(
-            self.engine.index().unwrap(),
-            SessionStore::new(&self.engine.configuration().store),
-        );
-        *lock(&self.script.repository) = Some(Arc::new(repository));
+    /// The heal `id` as the engine lists it.
+    pub async fn summary(&self, id: &SessionId) -> HealSummary {
+        let heals = self.engine.heals(&self.project).await.unwrap();
+        heals.into_iter().find(|heal| heal.id == *id).unwrap()
+    }
+
+    pub async fn proposal(&self, id: &SessionId) -> Option<HealProposal> {
+        self.engine.heal(&self.project, id).await.unwrap().proposal
+    }
+
+    /// How many heals the project has recorded.
+    pub async fn recorded(&self) -> usize {
+        self.engine.heals(&self.project).await.unwrap().len()
     }
 
     /// Runs the flows `ids` and returns what there is to heal.

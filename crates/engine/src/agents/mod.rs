@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use crampet_agents::AgentBackend;
 use crampet_agents::claude_code::Configuration;
-use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
+use crampet_primitives::{CrampetError, SessionId};
 use crampet_projects::config::VariableName;
 
 use crate::Engine;
@@ -245,6 +245,14 @@ impl Engine {
         let cli = self.claude_setup().cli().await?;
         tracing::debug!(backend = "claude", "agent backend chosen");
         Ok(Arc::new(cli))
+    }
+
+    /// Holds the working directories of a session's agents.
+    pub(crate) fn agent_scratch(&self, session: &SessionId) -> PathBuf {
+        self.configuration()
+            .store
+            .join("agents")
+            .join(session.to_string())
     }
 
     pub(crate) fn claude_setup(&self) -> ClaudeSetup {

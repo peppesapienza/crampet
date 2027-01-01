@@ -44,6 +44,7 @@ pub mod session_event;
 mod sessions;
 pub mod sign_in;
 mod started;
+mod trace_log;
 
 use std::collections::HashMap;
 use std::fmt;
