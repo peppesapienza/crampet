@@ -1,6 +1,5 @@
 //! Fakes for heal sessions: an app whose screen the test changes, scripted Triager and Healer,
 //! and the project they heal.
-#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Write as _;
@@ -8,12 +7,14 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use crampet_agents::AgentRole;
 use crampet_agents::claude_code::Content;
-use crampet_device::{ActionOutcome, AppState, ElementAction, ElementTarget, Method, Snapshot};
+use crampet_device::{
+    ActionOutcome, AppState, CrashReport, ElementAction, ElementTarget, Method, Snapshot,
+};
 use crampet_device_test_support::{Element, ScreenOnlyDriver, stacking, ui_driver};
 use crampet_engine::session_event::{HealState, SessionEntry, SessionEvent};
 use crampet_engine::{
@@ -31,9 +32,9 @@ use crampet_projects::Project;
 use tokio::sync::Notify;
 
 use crate::support::runs::on_sim_1;
-use crate::support::{FakePlatform, collect, engine_with, project};
+use crate::support::{FakePlatform, collect, engine_with, folder, project};
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -148,6 +149,12 @@ impl Script {
 
     pub fn heal(&self, heal: Heal) {
         lock(&self.heals).push_back(heal);
+    }
+
+    /// Triage calls it drift, and the Healer taps `to` instead.
+    pub fn repairs_with(&self, to: &'static str) {
+        self.drift();
+        self.heal(Heal::Tap(to));
     }
 }
 
@@ -293,6 +300,29 @@ impl Heals {
         Self::configured(flows, buttons, None).await
     }
 
+    /// `b.account` calls `a.sign-in`, and both tap a button the app has renamed.
+    pub async fn two_files() -> Self {
+        let account = "crampet: 0
+id: b.account
+name: Account
+intent: Open the account
+steps:
+  - id: s1
+    intent: Sign in
+    runFlow: { ref: a.sign-in }
+  - id: s2
+    intent: Open the account
+    tapOn:
+      selector: { id: \"account.old\" }
+    timeoutMs: 200
+";
+        let flows = [
+            ("a.sign-in", tapping("a.sign-in", &["signin.old"])),
+            ("b.account", account.to_owned()),
+        ];
+        Self::new(&flows, &["signin.new", "account.new"]).await
+    }
+
     /// `new`, with `staging` as the project's `env/staging.env`.
     pub async fn configured(
         flows: &[(&str, String)],
@@ -350,6 +380,27 @@ impl Heals {
         let mut yaml = fs::read_to_string(&file).unwrap();
         writeln!(yaml, "defaults: {{ retries: {retries} }}").unwrap();
         fs::write(&file, yaml).unwrap();
+    }
+
+    /// The app stops, and leaves a crash report.
+    pub fn crash_the_app(&self) {
+        let report = folder().join("App.ips");
+        fs::write(&report, "crashed").unwrap();
+        self.app.stopped.store(true, Ordering::SeqCst);
+        self.platform.device.crash(CrashReport {
+            file: report,
+            app_id: "com.example.app".to_owned(),
+            date: SystemTime::now(),
+            exception: None,
+            reason: None,
+            frames: Vec::new(),
+        });
+    }
+
+    /// How many of the fakes' calls start with `call`.
+    pub fn calls(&self, call: &str) -> usize {
+        let log = self.platform.log();
+        log.iter().filter(|logged| logged.starts_with(call)).count()
     }
 
     /// Where the store keeps the project's session folders.

@@ -26,31 +26,63 @@ fn proposals(name: &str, args: &[&str]) -> Result<ProposalsCommand, UsageError> 
 
 #[test]
 fn heal_takes_a_run_and_what_the_run_did_not_keep() {
-    let command = heal(&[ID, "--var", "QUERY=shoes", "--device-id", "SIM"]).unwrap();
+    // Given a run id, a variable and a device
+    let arguments = [ID, "--var", "QUERY=shoes", "--device-id", "SIM"];
 
+    // When they're parsed
+    let command = heal(&arguments).unwrap();
+
+    // Then the command carries all three
     assert_eq!(command.run, RunId::parse(ID).unwrap());
     assert_eq!(command.variables[0].name, "QUERY");
     assert_eq!(command.device, Some(DeviceId::new("SIM")));
-    assert!(heal(&[]).is_err());
-    assert!(heal(&["last"]).is_err());
 }
 
 #[test]
 fn each_proposals_command_takes_a_proposal_but_list() {
+    // Given a proposal's id
     let id = SessionId::parse(ID).unwrap();
-    for (name, action) in [
-        ("crampet proposals show", ProposalsAction::Show(id)),
-        ("crampet proposals accept", ProposalsAction::Accept(id)),
-        ("crampet proposals reject", ProposalsAction::Reject(id)),
+    for (name, arguments, action) in [
+        ("crampet proposals list", &[][..], ProposalsAction::List),
+        (
+            "crampet proposals show",
+            &[ID][..],
+            ProposalsAction::Show(id),
+        ),
+        (
+            "crampet proposals accept",
+            &[ID][..],
+            ProposalsAction::Accept(id),
+        ),
+        (
+            "crampet proposals reject",
+            &[ID][..],
+            ProposalsAction::Reject(id),
+        ),
     ] {
-        assert_eq!(proposals(name, &[ID]).unwrap().action, action);
-        assert!(proposals(name, &[]).is_err(), "{name}");
-        assert!(proposals(name, &["4345"]).is_err(), "{name}");
+        // When the command is parsed
+        let command = proposals(name, arguments).unwrap();
+
+        // Then it does that to the proposal
+        assert_eq!(command.action, action, "{name}");
     }
-    assert_eq!(
-        proposals("crampet proposals list", &[]).unwrap().action,
-        ProposalsAction::List
-    );
+}
+
+#[test]
+fn a_command_without_a_whole_id_is_refused() {
+    // Given no id, or part of one
+    for arguments in [&[][..], &["last"], &["4345"]] {
+        for name in [
+            "crampet proposals show",
+            "crampet proposals accept",
+            "crampet proposals reject",
+        ] {
+            // When / Then the proposals command is refused
+            assert!(proposals(name, arguments).is_err(), "{name} {arguments:?}");
+        }
+        // When / Then so is heal
+        assert!(heal(arguments).is_err(), "{arguments:?}");
+    }
 }
 
 fn healed(states: &[HealState]) -> Healed {
@@ -68,48 +100,74 @@ fn healed(states: &[HealState]) -> Healed {
 }
 
 #[test]
-fn a_failed_run_exits_3_only_when_every_failure_s_repair_was_applied() {
-    assert_eq!(run_exit_code(1, 2, 2, 0), 3);
-    assert_eq!(run_exit_code(1, 2, 1, 0), 1);
-    assert_eq!(run_exit_code(1, 2, 1, 1), 1);
-    assert_eq!(run_exit_code(1, 0, 0, 0), 1);
-    assert_eq!(run_exit_code(2, 1, 1, 0), 2);
-}
+fn a_run_exits_3_only_when_repairs_or_promotions_were_applied_for_all_it_would_fail_for() {
+    // Given the run's own code, its failures, those repaired and the promotions applied
+    for (name, (code, failures, repaired, promoted), expected) in [
+        ("every failure repaired", (1, 2, 2, 0), 3),
+        ("one failure left", (1, 2, 1, 0), 1),
+        ("a promotion doesn't stand for a repair", (1, 2, 1, 1), 1),
+        ("a failed run with nothing counted", (1, 0, 0, 0), 1),
+        ("an error stays an error", (2, 1, 1, 0), 2),
+        ("a passing run", (0, 0, 0, 0), 0),
+        ("a passing run with a promotion", (0, 0, 0, 1), 3),
+    ] {
+        // When the exit code is chosen
+        let exit = run_exit_code(code, failures, repaired, promoted);
 
-#[test]
-fn a_passing_run_exits_3_when_a_promotion_was_applied() {
-    assert_eq!(run_exit_code(0, 0, 0, 0), 0);
-    assert_eq!(run_exit_code(0, 0, 0, 1), 3);
+        // Then it's 3 only for a fully repaired or promoted run
+        assert_eq!(exit, expected, "{name}");
+    }
 }
 
 #[test]
 fn heal_exits_by_what_came_of_each_failure() {
-    let proposed = healed(&[HealState::Proposed, HealState::Flaky]);
-    assert_eq!(heal_exit_code(&proposed, 2, 0), 0);
-    assert_eq!(heal_exit_code(&healed(&[HealState::Proposed]), 1, 1), 3);
-    assert_eq!(heal_exit_code(&healed(&[HealState::NeedsHuman]), 1, 0), 1);
-
+    // Given the ways healing a run's failures can end
     let skipped = Healed {
         no_agent: Some(CrampetError::new(Code::AgentBackendUnavailable, "No login")),
         ..Healed::default()
     };
-    assert_eq!(heal_exit_code(&skipped, 1, 0), 2);
-
     let stopped = Healed {
         interrupted: true,
         ..healed(&[HealState::Cancelled])
     };
-    assert_eq!(heal_exit_code(&stopped, 1, 0), 130);
+    for (name, ended, failures, applied, expected) in [
+        (
+            "nothing left to a person",
+            healed(&[HealState::Proposed, HealState::Flaky]),
+            2,
+            0,
+            0,
+        ),
+        (
+            "the repair applied",
+            healed(&[HealState::Proposed]),
+            1,
+            1,
+            3,
+        ),
+        ("needs a person", healed(&[HealState::NeedsHuman]), 1, 0, 1),
+        ("no agent", skipped, 1, 0, 2),
+        ("interrupted", stopped, 1, 0, 130),
+    ] {
+        // When the exit code is chosen
+        let exit = heal_exit_code(&ended, failures, applied);
+
+        // Then it says what came of them
+        assert_eq!(exit, expected, "{name}");
+    }
 }
 
 #[test]
 fn a_repair_of_a_cause_that_failed_other_flows_never_counts_towards_3() {
+    // Given two applied repairs, one leaving flows unverified
     let mut healed = healed(&[HealState::Proposed, HealState::Proposed]);
     healed.ended[1].has_unverified_flows = true;
     let applied: Vec<SessionId> = healed.proposed().collect();
 
+    // When the repairs seen passing are counted
     let repaired = healed.seen_passing(&applied);
 
+    // Then only the verified one counts, so the run still fails
     assert_eq!(repaired, 1);
     assert_eq!(run_exit_code(1, 2, repaired, 0), 1);
     assert_eq!(heal_exit_code(&healed, 2, repaired), 0);
@@ -146,7 +204,8 @@ fn state(state: HealState) -> SessionEvent {
 
 #[test]
 fn a_proposed_repair_says_why_what_it_cost_and_how_to_read_it() {
-    let (lines, outcome) = report(vec![
+    // Given a heal that ends in a proposal
+    let events = vec![
         state(HealState::Reproducing),
         SessionEvent::HealTriaged {
             class: HealClass::Drift,
@@ -159,8 +218,12 @@ fn a_proposed_repair_says_why_what_it_cost_and_how_to_read_it() {
             reason: "Tap Continue".to_owned(),
         },
         state(HealState::Proposed),
-    ]);
+    ];
 
+    // When it's reported
+    let (lines, outcome) = report(events);
+
+    // Then the progress and the outcome show
     assert_eq!(
         lines,
         [
@@ -182,13 +245,18 @@ fn a_proposed_repair_says_why_what_it_cost_and_how_to_read_it() {
 
 #[test]
 fn a_heal_without_a_repair_gives_its_reason_and_its_log() {
-    let (_, outcome) = report(vec![
+    // Given a heal that needs a person
+    let events = vec![
         SessionEvent::HealNeedsHuman {
             reason: "The journey changed".to_owned(),
         },
         state(HealState::NeedsHuman),
-    ]);
+    ];
 
+    // When it's reported
+    let (_, outcome) = report(events);
+
+    // Then the outcome gives the reason and the log
     assert_eq!(outcome[0], "✗ auth.sign-in at s2: needs a person ($0.12)");
     assert_eq!(outcome[1], "  The journey changed");
     assert_eq!(outcome[2], "  also failing: settings.open");

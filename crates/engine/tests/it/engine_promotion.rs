@@ -73,13 +73,32 @@ async fn promoted(heals: &Heals, run: &RunId) -> Vec<SessionId> {
         .unwrap()
 }
 
+/// Renames `a.open`'s step, so its file is no longer what a run used.
+fn edit(heals: &Heals) {
+    let file = heals.project.root.join(".crampet/flows/a.open.flow.yaml");
+    let edited = heals
+        .flow_file("a.open")
+        .replace("Tap new", "Tap the button");
+    fs::write(file, edited).unwrap();
+}
+
+fn turn_healing_off(heals: &Heals) {
+    let file = heals.project.root.join(".crampet/crampet.yaml");
+    let mut config = fs::read_to_string(&file).unwrap();
+    config.push_str("healing: { mode: off }\n");
+    fs::write(file, config).unwrap();
+}
+
 #[tokio::test]
 async fn a_passed_fallback_is_a_proposal_that_needs_no_agent_and_can_be_accepted() {
+    // Given a run that passed through a fallback
     let heals = renamed().await;
     let first = run(&heals, &["a.open"]).await;
 
+    // When its fallbacks are promoted
     let ids = promoted(&heals, &first).await;
 
+    // Then there's a pending proposal no agent made
     let [id] = ids[..] else {
         panic!("one proposal: {ids:?}")
     };
@@ -100,8 +119,10 @@ async fn a_passed_fallback_is_a_proposal_that_needs_no_agent_and_can_be_accepted
         Some(SessionEvent::HealStateChanged { .. })
     ));
 
+    // When it's accepted
     heals.engine.accept_heal(&heals.project, &id).await.unwrap();
 
+    // Then the two selectors swap and the next run has nothing to promote
     assert!(
         heals
             .flow_file("a.open")
@@ -113,6 +134,7 @@ async fn a_passed_fallback_is_a_proposal_that_needs_no_agent_and_can_be_accepted
 
 #[tokio::test]
 async fn the_drifted_steps_of_a_called_flow_are_one_proposal_for_its_file() {
+    // Given two flows that call one whose two steps drifted
     let heals = Heals::new(
         &[
             (
@@ -127,8 +149,10 @@ async fn the_drifted_steps_of_a_called_flow_are_one_proposal_for_its_file() {
     .await;
     let run = run(&heals, &["b.account", "c.cards"]).await;
 
+    // When they're promoted
     let ids = promoted(&heals, &run).await;
 
+    // Then one proposal patches the called file
     let [id] = ids[..] else {
         panic!("one proposal: {ids:?}")
     };
@@ -151,6 +175,7 @@ async fn the_drifted_steps_of_a_called_flow_are_one_proposal_for_its_file() {
 
 #[tokio::test]
 async fn drift_counts_when_the_flow_failed_later() {
+    // Given a flow that drifts at one step and fails at the next
     let mut flow = drifting("a.open", &[("old", "new")]);
     flow.push_str(
         "  - id: s2\n    intent: Tap\n    tapOn:\n      selector: { id: \"gone\" }\n    \
@@ -159,16 +184,19 @@ async fn drift_counts_when_the_flow_failed_later() {
     let heals = Heals::new(&[("a.open", flow)], &["new"]).await;
     let run = run(&heals, &["a.open"]).await;
 
+    // When / Then the drift is still promoted
     assert_eq!(promoted(&heals, &run).await.len(), 1);
 }
 
 #[tokio::test]
 async fn a_waiting_proposal_isnt_made_again() {
+    // Given a proposal waiting, and another run with the same drift
     let heals = renamed().await;
     let first = run(&heals, &["a.open"]).await;
     assert_eq!(promoted(&heals, &first).await.len(), 1);
     let second = run(&heals, &["a.open"]).await;
 
+    // When / Then neither run makes another
     assert_eq!(promoted(&heals, &first).await, []);
     assert_eq!(promoted(&heals, &second).await, []);
     assert_eq!(heals.engine.heals(&heals.project).await.unwrap().len(), 1);
@@ -176,55 +204,44 @@ async fn a_waiting_proposal_isnt_made_again() {
 
 #[tokio::test]
 async fn a_rejected_change_is_offered_again_only_once_the_flow_has_changed() {
+    // Given a rejected proposal
     let heals = renamed().await;
     let first = run(&heals, &["a.open"]).await;
     let id = promoted(&heals, &first).await[0];
     heals.engine.reject_heal(&heals.project, &id).await.unwrap();
 
+    // When / Then the same run offers nothing
     assert_eq!(promoted(&heals, &first).await, []);
 
-    let file = heals.project.root.join(".crampet/flows/a.open.flow.yaml");
-    let edited = heals
-        .flow_file("a.open")
-        .replace("Tap new", "Tap the button");
-    fs::write(file, edited).unwrap();
+    // When / Then after an edit, a new run offers it again
+    edit(&heals);
     let second = run(&heals, &["a.open"]).await;
 
     assert_eq!(promoted(&heals, &second).await.len(), 1);
 }
 
 #[tokio::test]
-async fn a_flow_changed_since_the_run_gets_no_proposal() {
-    let heals = renamed().await;
-    let run = run(&heals, &["a.open"]).await;
-    let file = heals.project.root.join(".crampet/flows/a.open.flow.yaml");
-    let edited = heals
-        .flow_file("a.open")
-        .replace("Tap new", "Tap the button");
-    fs::write(file, edited).unwrap();
+async fn nothing_is_proposed_for_a_changed_flow_a_locked_step_or_healing_off() {
+    let nothing: fn(&Heals) = |_| {};
+    for (name, extra, before_the_run, after_the_run) in [
+        ("changed since the run", "", nothing, edit as fn(&Heals)),
+        ("locked step", "    locked: true\n", nothing, nothing),
+        ("healing off", "", turn_healing_off as fn(&Heals), nothing),
+    ] {
+        // Given a run that passed through a fallback
+        let mut flow = drifting("a.open", &[("old", "new")]);
+        flow.push_str(extra);
+        let heals = Heals::new(&[("a.open", flow)], &["new"]).await;
+        before_the_run(&heals);
+        let run = run(&heals, &["a.open"]).await;
+        after_the_run(&heals);
 
-    assert_eq!(promoted(&heals, &run).await, []);
-}
+        // When it's promoted
+        let ids = promoted(&heals, &run).await;
 
-#[tokio::test]
-async fn a_locked_step_gets_no_proposal() {
-    let mut flow = drifting("a.open", &[("old", "new")]);
-    flow.push_str("    locked: true\n");
-    let heals = Heals::new(&[("a.open", flow)], &["new"]).await;
-    let run = run(&heals, &["a.open"]).await;
-
-    assert_eq!(promoted(&heals, &run).await, []);
-}
-
-#[tokio::test]
-async fn there_is_no_proposal_with_healing_off() {
-    let heals = renamed().await;
-    let file = heals.project.root.join(".crampet/crampet.yaml");
-    let mut config = fs::read_to_string(&file).unwrap();
-    config.push_str("healing: { mode: off }\n");
-    fs::write(file, config).unwrap();
-    let run = run(&heals, &["a.open"]).await;
-
-    assert_eq!(promoted(&heals, &run).await, []);
-    assert_eq!(heals.engine.heals(&heals.project).await.unwrap(), []);
+        // Then there is no proposal
+        assert_eq!(ids, [], "{name}");
+        let recorded = heals.engine.heals(&heals.project).await.unwrap();
+        assert_eq!(recorded, [], "{name}");
+    }
 }

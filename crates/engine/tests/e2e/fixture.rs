@@ -28,7 +28,16 @@ pub fn copy(items: &[&str]) -> PathBuf {
     root
 }
 
-/// The project with its `.crampet` folder, which has the flows.
+/// The project with its `.crampet` folder, which has the flows, and values for its `local`
+/// environment: git ignores that file, so a fresh checkout has none.
 pub fn project() -> PathBuf {
-    copy(&["SampleApp", "SampleApp.xcodeproj", ".crampet"])
+    let root = copy(&["SampleApp", "SampleApp.xcodeproj", ".crampet"]);
+    std::fs::create_dir_all(root.join(".crampet/env")).unwrap();
+    set_password(&root, "any-password");
+    root
+}
+
+pub fn set_password(root: &Path, password: &str) {
+    let values = format!("TEST_USER_EMAIL=qa@example.com\nSECRET_TEST_USER_PASSWORD={password}\n");
+    std::fs::write(root.join(".crampet/env/local.env"), values).unwrap();
 }

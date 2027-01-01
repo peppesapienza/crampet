@@ -1,6 +1,6 @@
 //! Real turns through `claude -p` on this machine's login (`~/.claude`): a Planner turn on Haiku,
-//! to compare cost and turn shape with the Swift build, and two Triage turns on its default model
-//! over hand-made screens of the fixture app. A few cents in all: run it by hand
+//! to see its cost and turn shape, and two Triage turns on the role's default model over hand-made
+//! screens of the fixture app. A few cents in all: run it by hand
 //! with `CRAMPET_LIVE_CLAUDE=1 cargo nextest run -p crampet-agents live:: --run-ignored all`.
 //! `CRAMPET_LIVE_TRANSCRIPT=<file>` also writes the raw stream-json lines there.
 
@@ -137,7 +137,6 @@ fn live() -> Option<(Arc<Recording>, Teeing)> {
     if std::env::var("CRAMPET_LIVE_CLAUDE").as_deref() != Ok("1") {
         return None;
     }
-    // Given a Planner on this machine's login
     let environment = std::env::vars().collect();
     let configuration = Configuration::discover(
         &environment,
@@ -159,6 +158,7 @@ fn live() -> Option<(Arc<Recording>, Teeing)> {
 #[tokio::test]
 #[ignore = "Runs a real `claude -p` turn: set CRAMPET_LIVE_CLAUDE=1"]
 async fn a_planner_turn_through_claude_code() {
+    // Given a Planner on this machine's login
     let Some((recording, runner)) = live() else {
         return;
     };
@@ -276,6 +276,7 @@ fn card_failure(
 #[tokio::test]
 #[ignore = "Runs two real `claude -p` turns: set CRAMPET_LIVE_CLAUDE=1"]
 async fn triage_tells_a_renamed_id_from_a_wrong_card_number() {
+    // Given a Triager, a renamed button and a wrong card number
     let Some((recording, _)) = live() else {
         return;
     };
@@ -308,6 +309,7 @@ async fn triage_tells_a_renamed_id_from_a_wrong_card_number() {
         &[number("•••• •••• •••• 4242"), done],
     );
 
+    // When both are triaged
     let drift = triager.triage(renamed).await.unwrap();
     let regression = triager.triage(wrong).await.unwrap();
 
@@ -320,6 +322,8 @@ async fn triage_tells_a_renamed_id_from_a_wrong_card_number() {
         }
     }
     println!("LIVE {drift:?}\nLIVE {regression:?}");
+
+    // Then the first is drift and the second a regression, both confidently
     assert_eq!(drift.class(), FailureClass::Drift);
     assert!(drift.is_confident());
     assert_eq!(regression.class(), FailureClass::Regression);

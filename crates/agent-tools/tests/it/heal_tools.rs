@@ -76,8 +76,10 @@ fn replace() -> Value {
 
 #[test]
 fn offers_the_device_tools_and_the_two_ends_but_none_of_authorings() {
+    // Given a session's tools
     let traced = traced(DangerousLabels::default());
 
+    // When the heal tools are listed
     let names: Vec<String> = traced
         .tools
         .heal_tools(check())
@@ -86,6 +88,7 @@ fn offers_the_device_tools_and_the_two_ends_but_none_of_authorings() {
         .map(|tool| tool.name)
         .collect();
 
+    // Then authoring's ways to ask or finish aren't among them
     assert_eq!(
         names,
         [
@@ -108,8 +111,10 @@ fn offers_the_device_tools_and_the_two_ends_but_none_of_authorings() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_accepted_patch_ends_the_turn() {
+    // Given a session's tools
     let traced = traced(DangerousLabels::default());
 
+    // When a patch the rules allow is proposed
     let output = call(
         &traced,
         "propose_patch",
@@ -117,6 +122,7 @@ async fn an_accepted_patch_ends_the_turn() {
     )
     .await;
 
+    // Then the turn ends with it
     assert!(!output.is_error, "{}", output.text);
     assert_eq!(
         traced.tools.take_turn_end(),
@@ -129,6 +135,7 @@ async fn an_accepted_patch_ends_the_turn() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_patch_that_breaks_a_rule_says_why_and_the_turn_goes_on() {
+    // Given a flow with an assertion and a locked step
     let traced = traced(DangerousLabels::default());
     let retargeted = |path| json!([{"op": "replace", "path": path, "value": {"id": "other"}}]);
 
@@ -147,6 +154,7 @@ async fn a_patch_that_breaks_a_rule_says_why_and_the_turn_goes_on() {
             "No step has the id s9",
         ),
     ] {
+        // When a patch breaks a rule
         let output = call(
             &traced,
             "propose_patch",
@@ -154,16 +162,20 @@ async fn a_patch_that_breaks_a_rule_says_why_and_the_turn_goes_on() {
         )
         .await;
 
+        // Then the agent is told which
         assert!(output.is_error);
         assert!(output.text.contains(refusal), "{}", output.text);
     }
+    // And the turn goes on
     assert_eq!(traced.tools.take_turn_end(), None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreachable_intent_ends_the_turn_and_is_in_the_trace() {
+    // Given a session's tools
     let traced = traced(DangerousLabels::default());
 
+    // When the intent is reported unreachable
     call(
         &traced,
         "report_unreachable",
@@ -171,6 +183,7 @@ async fn an_unreachable_intent_ends_the_turn_and_is_in_the_trace() {
     )
     .await;
 
+    // Then the turn ends, and the trace holds it
     assert_eq!(
         traced.tools.take_turn_end(),
         Some(TurnEnd::Unreachable {
@@ -182,16 +195,19 @@ async fn an_unreachable_intent_ends_the_turn_and_is_in_the_trace() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dangerous_label_cant_be_confirmed() {
+    // Given a screen with a dangerous button
     let traced = traced(DangerousLabels::new(["Delete"]));
     let tools = traced.tools.heal_tools(check()).unwrap();
     let screen = traced.screen().await;
     let tap = tools.iter().find(|tool| tool.name == "tap").unwrap();
 
+    // When it's tapped
     let output = tap
         .call_text(&json!({"ref": ref_of(&screen, "Delete")}).to_string())
         .await
         .unwrap();
 
+    // Then it's refused, with no way to ask
     assert!(output.is_error);
     assert!(
         output.text.contains("nobody can confirm"),
