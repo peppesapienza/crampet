@@ -11,9 +11,12 @@ targets = [
 [advisories]
 yanked = "deny"
 ignore = [
-  # Linux only: another local program can make D-Bus calls fail. zbus 6 has the fix; keyring 3 holds
-  # zbus 4 and GPUI's accessibility crates hold zbus 5 (#386).
-  { id = "RUSTSEC-2026-0724", reason = "no fixed release of zbus 4 or 5" },
+  # All four are zbus 4 and its zvariant 4, which keyring 3 holds and nobody fixes (#386). Linux
+  # only: another local program can cut Crampet off from D-Bus or use up its memory.
+  { id = "RUSTSEC-2026-0724", reason = "no fixed release of zbus 4" },
+  { id = "RUSTSEC-2026-0740", reason = "no fixed release of zbus 4" },
+  { id = "RUSTSEC-2026-0741", reason = "no fixed release of zvariant 4" },
+  { id = "RUSTSEC-2026-0752", reason = "no fixed release of zbus 4, and Crampet is no D-Bus service" },
 ]
 
 [licenses]
