@@ -381,5 +381,5 @@ trusting a new model alias, a prompt change or a role on a cheaper model (§4).
     the Operator's only.
   - Not yet: N runs per intent for determinism (#33), the UI variants.
 - **Triage:** labelled failures (renamed id, moved button, new modal, real bug, crash, backend down) → accuracy.
-- **Healing:** drift cases → correct patch? **And real-bug cases → no passing patch.** That last metric protects users;
-  run it on every prompt or model change.
+- **Healing** ([07-healing](07-healing.md#evals)): drift cases → correct patch? **And real-bug cases → no passing
+  patch.** That last metric protects users; run it on every prompt or model change.

@@ -115,6 +115,7 @@ fn offers_the_device_tools_and_the_two_ends_but_none_of_authorings() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_spent_budget_points_at_the_ends_a_heal_has() {
+    // Given a heal session with its budget spent
     let traced = traced(DangerousLabels::default());
     let spent = ToolBudget::new(Budget {
         max_turns: 0,
@@ -132,8 +133,10 @@ async fn a_spent_budget_points_at_the_ends_a_heal_has() {
         .unwrap();
     let client = Client::connected(&endpoint).await;
 
+    // When the agent calls a device tool
     let refused = client.call_tool("observe", json!({})).await;
 
+    // Then it's told to call one of the tools a heal ends with
     assert!(refused.is_error());
     assert!(
         refused
