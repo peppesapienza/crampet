@@ -280,6 +280,12 @@ number of verification runs and its cost; its evidence is in its session's folde
 flow file, which holds the flow it was made from. A proposal is `pending`, `accepted`, `rejected`, `superseded` or
 `autoApplied`. The heal policy is 07's. Ports: `Triager` and `Healer` (`agents`), `HealRepository` (`persistence`).
 
+`HealRepository` keeps two files in the session's folder and a row in the index's `heals` table
+([02 §5.1](02-architecture.md#51-the-index-crampetsqlite)). `proposal.json` is the proposal, written once when the
+session ends, with the secrets already redacted; `decision.json` is the decision, and there is one at most. The row
+holds what a list shows and can be rebuilt from the folder (D37). `superseded` is in neither: it's worked out on
+each read from the checkout's flow files (D23).
+
 ## Sessions (application layer)
 
 A session is an `engine` concept: a long-running, event-logged use case with an id, a state machine and a cost. Each

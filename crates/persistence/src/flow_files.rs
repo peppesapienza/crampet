@@ -71,6 +71,31 @@ impl FlowFiles {
         Ok(self.paths()?.iter().map(|path| self.file(path)).collect())
     }
 
+    /// Writes each of `flows` in canonical form over its file, all of them or none: when one
+    /// can't be written, the earlier ones are put back. `INTERNAL` names the file.
+    pub async fn replace(&self, flows: &[Flow]) -> Result<Replaced, CrampetError> {
+        let mut library = self.library().await?;
+        let mut files = Vec::new();
+        for flow in flows {
+            let (saved, path) = library.saving(flow.clone())?;
+            library = saved;
+            files.push((self.file(&path), flow.yaml()));
+        }
+        let mut replaced = Replaced(Vec::new());
+        for (file, text) in files {
+            let written = fs::read(&file)
+                .and_then(|original| write_atomically(&file, text.as_bytes()).map(|()| original));
+            match written {
+                Ok(original) => replaced.0.push((file, original)),
+                Err(error) => {
+                    replaced.undo()?;
+                    return Err(unwritten(&file, &error));
+                }
+            }
+        }
+        Ok(replaced)
+    }
+
     fn file(&self, path: &str) -> PathBuf {
         path.split('/')
             .fold(self.directory.clone(), |folder, part| folder.join(part))
@@ -95,6 +120,31 @@ impl FlowRepository for FlowFiles {
                 CrampetError::new(Code::Internal, format!("Couldn't write {path}: {error}"))
             })
     }
+}
+
+/// The files `FlowFiles::replace` wrote over, as they were.
+#[derive(Debug)]
+#[must_use]
+pub struct Replaced(Vec<(PathBuf, Vec<u8>)>);
+
+impl Replaced {
+    /// Puts every file back. Goes on past one that can't be written, and reports the first.
+    pub fn undo(self) -> Result<(), CrampetError> {
+        self.0
+            .into_iter()
+            .map(|(file, original)| {
+                write_atomically(&file, &original).map_err(|error| unwritten(&file, &error))
+            })
+            .fold(Ok(()), Result::and)
+    }
+}
+
+#[track_caller]
+fn unwritten(file: &Path, error: &std::io::Error) -> CrampetError {
+    CrampetError::new(
+        Code::Internal,
+        format!("Couldn't write {}: {error}", file.display()),
+    )
 }
 
 /// Every path under `folder`, folders included, `prefix` before them.

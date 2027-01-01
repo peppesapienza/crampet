@@ -6,6 +6,7 @@ use std::time::SystemTime;
 
 use crampet_device::Snapshot;
 use crampet_execution::{EvidenceFormat, EvidenceName, RunRepository, RunResultStatus, StepPath};
+use crampet_healing::HealRepository;
 use crampet_persistence::{FrameTrack, SessionFolder, SessionStore, SqliteRunRepository};
 use crampet_primitives::{CrampetError, FlowId, RunId, SessionId};
 
@@ -196,13 +197,20 @@ impl Engine {
         &self,
         session: &SessionId,
     ) -> Result<SessionFolder, CrampetError> {
-        let Some(run) = SqliteRunRepository::new(self.index()?)
+        let run = SqliteRunRepository::new(self.index()?)
             .run_in_session(session)
-            .await?
-        else {
-            return Err(unknown_session(session));
+            .await?;
+        let project = match run {
+            Some(run) => run.project_id,
+            None => {
+                self.heal_repository()?
+                    .heal(session)
+                    .await?
+                    .ok_or_else(|| unknown_session(session))?
+                    .project_id
+            }
         };
-        Ok(SessionStore::new(&self.configuration().store).folder(session, &run.project_id))
+        Ok(SessionStore::new(&self.configuration().store).folder(session, &project))
     }
 }
 

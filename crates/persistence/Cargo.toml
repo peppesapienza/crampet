@@ -12,6 +12,7 @@ async-trait.workspace = true
 crampet-device.workspace = true
 crampet-execution.workspace = true
 crampet-flows.workspace = true
+crampet-healing.workspace = true
 crampet-primitives.workspace = true
 crampet-projects.workspace = true
 directories.workspace = true

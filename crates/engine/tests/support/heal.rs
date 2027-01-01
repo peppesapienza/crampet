@@ -1,5 +1,6 @@
 //! Fakes for heal sessions: an app whose screen the test changes, scripted Triager and Healer,
 //! and a repository in memory.
+#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Write as _;
@@ -19,7 +20,7 @@ use crampet_healing::{
     Decision, FailureClass, HealOutcome, HealPatch, HealProposal, HealRecord, HealRepository,
     HealTask, HealTurn, Healer, Triage, TriageRequest, Triager,
 };
-use crampet_persistence::SessionStore;
+use crampet_persistence::{SessionStore, SqliteHealRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, ProjectId, Role, SessionId};
 use crampet_projects::Project;
@@ -132,6 +133,8 @@ pub struct Script {
     pub proposals: Mutex<Vec<HealProposal>>,
     /// Makes storing a proposal fail.
     pub refuses_proposals: AtomicBool,
+    /// Where heals are recorded instead of in memory.
+    pub repository: Mutex<Option<Arc<dyn HealRepository>>>,
 }
 
 impl Script {
@@ -177,7 +180,10 @@ struct FakeHealing {
 #[async_trait]
 impl HealingAdapters for FakeHealing {
     fn repository(&self) -> Result<Arc<dyn HealRepository>, CrampetError> {
-        Ok(Arc::new(Fakes(Arc::clone(&self.script))))
+        Ok(match lock(&self.script.repository).as_ref() {
+            Some(repository) => Arc::clone(repository),
+            None => Arc::new(Fakes(Arc::clone(&self.script))),
+        })
     }
 
     async fn agents(&self, bench: HealBench) -> Result<Box<dyn HealAgents>, CrampetError> {
@@ -376,6 +382,15 @@ impl Heals {
         let folder = SessionStore::new(&self.engine.configuration().store)
             .folder(&SessionId::new(), self.project.id());
         folder.path().parent().unwrap().to_owned()
+    }
+
+    /// Records heals in the engine's store, as a live platform does, instead of in memory.
+    pub fn record_on_disk(&self) {
+        let repository = SqliteHealRepository::new(
+            self.engine.index().unwrap(),
+            SessionStore::new(&self.engine.configuration().store),
+        );
+        *lock(&self.script.repository) = Some(Arc::new(repository));
     }
 
     /// Runs the flows `ids` and returns what there is to heal.

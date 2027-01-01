@@ -4,6 +4,7 @@
 //! run is. No flow file is written: a session ends with a proposal at most (boundary 5).
 
 mod failures;
+pub(crate) mod proposals;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

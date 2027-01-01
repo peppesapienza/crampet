@@ -71,9 +71,7 @@ impl HealProposal {
         current: &HashMap<FlowId, String>,
     ) -> ProposalStatus {
         match decision {
-            Some(Decision::Accepted) => ProposalStatus::Accepted,
-            Some(Decision::Rejected) => ProposalStatus::Rejected,
-            Some(Decision::AutoApplied) => ProposalStatus::AutoApplied,
+            Some(decision) => decision.into(),
             None if self
                 .repairs
                 .iter()
@@ -82,6 +80,16 @@ impl HealProposal {
                 ProposalStatus::Pending
             }
             None => ProposalStatus::Superseded,
+        }
+    }
+}
+
+impl From<Decision> for ProposalStatus {
+    fn from(decision: Decision) -> Self {
+        match decision {
+            Decision::Accepted => ProposalStatus::Accepted,
+            Decision::Rejected => ProposalStatus::Rejected,
+            Decision::AutoApplied => ProposalStatus::AutoApplied,
         }
     }
 }

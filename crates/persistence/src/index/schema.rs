@@ -1,7 +1,7 @@
 //! The index's schema (docs/02-architecture.md §5.1), one migration per version. Never edit a
 //! migration that has shipped: add one.
 //!
-//! The statements are the ones GRDB's schema DSL ran in the Swift build, word for word: SQLite
+//! v1's statements are the ones GRDB's schema DSL ran in the Swift build, word for word: SQLite
 //! keeps a table's text as it was created, and the two builds share the file, so `.schema` must
 //! read the same (contracts/baseline/run/shape.txt).
 //!
@@ -15,7 +15,7 @@ pub(super) const MIGRATIONS_TABLE: &str =
     "CREATE TABLE IF NOT EXISTS grdb_migrations (identifier TEXT NOT NULL PRIMARY KEY)";
 
 /// Each migration, by identifier, in order.
-pub(super) const MIGRATIONS: &[(&str, &str)] = &[("v1", V1)];
+pub(super) const MIGRATIONS: &[(&str, &str)] = &[("v1", V1), ("v2", V2)];
 
 const V1: &str = r#"
 CREATE TABLE "projects" ("id" TEXT PRIMARY KEY NOT NULL, "root" TEXT NOT NULL, "seen_at" DOUBLE NOT NULL);
@@ -35,4 +35,9 @@ CREATE INDEX "run_result_by_flow" ON "run_results"("flow_id", "finished_at");
 CREATE TABLE "called_flows" ("run_result_id" INTEGER NOT NULL REFERENCES "run_results"("id") ON DELETE CASCADE, "flow_id" TEXT NOT NULL, "flow_snapshot_id" INTEGER NOT NULL REFERENCES "flow_snapshots"("id"), PRIMARY KEY ("run_result_id", "flow_id"));
 CREATE INDEX "called_flows_on_flow_snapshot_id" ON "called_flows"("flow_snapshot_id");
 CREATE TABLE "step_results" ("run_result_id" INTEGER NOT NULL REFERENCES "run_results"("id") ON DELETE CASCADE, "position" INTEGER NOT NULL, "path" TEXT NOT NULL, "flow_id" TEXT NOT NULL, "status" TEXT NOT NULL, "duration_ms" INTEGER NOT NULL, "warnings" TEXT NOT NULL, "error_code" TEXT, "error_message" TEXT, "error_hint" TEXT, PRIMARY KEY ("run_result_id", "position"));
+"#;
+
+const V2: &str = r#"
+CREATE TABLE "heals" ("id" TEXT PRIMARY KEY NOT NULL, "project_id" TEXT NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE, "run_id" TEXT NOT NULL REFERENCES "runs"("id") ON DELETE CASCADE, "flow_id" TEXT NOT NULL, "started_at" DOUBLE NOT NULL, "state" TEXT NOT NULL, "class" TEXT, "cost_usd" DOUBLE NOT NULL, "decision" TEXT);
+CREATE INDEX "heal_by_project" ON "heals"("project_id", "started_at");
 "#;

@@ -1,7 +1,7 @@
 # 07 — Self-healing
 
 > **Status:** the design for M11, being built. The domain model (`crates/healing`) and the heal session
-> (`crates/engine`, [08 §3](08-interfaces.md#3-engine-public-api)) exist; its agents and the record of heals aren't
+> (`crates/engine`, [08 §3](08-interfaces.md#3-engine-public-api)) and the record of heals exist; its agents aren't
 > connected yet, so no heal runs.
 
 Self-healing is the product's core promise and its biggest risk: **a test that "heals" a real bug into a pass is
@@ -49,7 +49,8 @@ session handles one cause: failures at the same step of the same flow file are o
    - The device or the driver fails: `environment`, and the patch isn't blamed.
 7. **Proposal.** The repairs (one per flow file, as patch and YAML diff), before/after screenshots, the recording,
    triage rationale and cost. It is `superseded` when one of its flow files has changed since (D23).
-8. **Application**, governed by policy (below).
+8. **Application**, governed by policy (below). Accepting writes every flow file of the proposal in canonical form,
+   or none, and only a pending proposal can be accepted. Any undecided one can be rejected.
 
 If the Healer can't reach the intent (the element is genuinely gone, an error screen is shown, …) the session ends
 as `SuspectedRegression`, with the exploration trace as evidence. That makes a useful bug report with no patch.

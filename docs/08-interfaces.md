@@ -273,7 +273,15 @@ that would write one into a flow is refused. The agents' budget is the healer's,
 spent, or its time is up, the session ends `needsHuman`. `cancel` stops the agent, its tools and the driver, and makes
 no proposal.
 
-The agents and the record of heals are reached through `HealingAdapters`; without one, `start_heal` is `UNSUPPORTED`.
+A session's agents, and where it records the heal, are reached through `HealingAdapters`; without one, `start_heal`
+is `UNSUPPORTED`.
+
+After a session, `heals` lists a project's, `heal` reads one with its proposal, and `accept_heal` and `reject_heal`
+decide about it. They need no agents. `events` and `evidence` find a past heal session in the index, and one whose
+process died reads as abandoned (ADR-0016). `accept_heal` writes every flow file the proposal repairs or none: when
+one can't be written, or the decision can't be recorded, the earlier ones are put back and the proposal stays
+pending. A lock in the store (`heals.lock`) is held over the superseded check, the writes and the decision, so of two
+processes deciding at once, one is told to try again.
 
 **Device frames (D62).** `Engine::screen_frames` is how the app follows a session's device: a stream of
 `DeviceFrame`s (JPEG, pixel size, capture time), the session's `ScreenFrames`

@@ -109,7 +109,10 @@ async fn the_migrations_create_the_swift_builds_schema() {
     let store = IndexStore::open(&path).unwrap();
     drop(store);
 
-    assert_eq!(schema(&path), (baseline_schema(), vec!["v1".to_owned()]));
+    assert_eq!(
+        schema(&path),
+        (baseline_schema(), vec!["v1".to_owned(), "v2".to_owned()])
+    );
 }
 
 /// A copy of the Swift build's index, so opening it (which writes WAL files) leaves the fixture
@@ -121,10 +124,11 @@ fn swift_index(folder: &TemporaryFolder) -> PathBuf {
 }
 
 #[tokio::test]
-async fn the_swift_builds_index_has_the_baseline_schema() {
+async fn the_swift_builds_index_has_the_first_tables_of_the_baseline_schema() {
     let folder = TemporaryFolder::new();
-    let path = swift_index(&folder);
-    assert_eq!(schema(&path), (baseline_schema(), vec!["v1".to_owned()]));
+    let (schema, migrations) = schema(&swift_index(&folder));
+    assert!(baseline_schema().starts_with(&schema), "{schema}");
+    assert_eq!(migrations, ["v1"]);
 }
 
 #[tokio::test]
@@ -132,7 +136,7 @@ async fn a_swift_written_index_opens_migrates_and_reads_back() {
     let folder = TemporaryFolder::new();
     let path = swift_index(&folder);
     let store = IndexStore::open(&path).unwrap();
-    assert_eq!(store.applied_migrations().await.unwrap(), ["v1"]);
+    assert_eq!(store.applied_migrations().await.unwrap(), ["v1", "v2"]);
 
     let projects = SqliteProjectRepository::new(store.clone())
         .projects()
@@ -218,8 +222,11 @@ async fn writes_the_rows_the_swift_build_wrote() {
     let folder = TemporaryFolder::new();
     let path = folder.join("rust/crampet.sqlite");
     write_the_golden_rows(IndexStore::open(&path).unwrap()).await;
+    let golden = swift_index(&folder);
+    // Migrated, so both list the same migrations.
+    drop(IndexStore::open(&golden).unwrap());
 
-    assert_eq!(rows(&path), rows(&swift_index(&folder)));
+    assert_eq!(rows(&path), rows(&golden));
 }
 
 const PROJECT: &str = "8E2F0B6C-3A51-4D0B-9C1E-5B7A1F2D4C33";
