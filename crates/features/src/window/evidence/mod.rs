@@ -21,6 +21,7 @@ use crampet_workspace::evidence::EvidencePhase;
 use super::ProjectWindow;
 use crate::sessions::report::failure_message;
 
+pub(crate) use image::evidence_image;
 pub use image::image_size;
 pub(super) use wireframe::{screen_size, wireframe};
 

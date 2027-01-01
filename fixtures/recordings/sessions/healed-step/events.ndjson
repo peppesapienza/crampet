@@ -1,0 +1,32 @@
+{"seq":1,"at":"2026-12-29T09:00:01Z","event":{"healStarted":{"alsoFailing":["auth.sign-in"],"failedFlowID":"auth.sign-in-open-settings","flowID":"auth.sign-in-open-settings","projectID":"DDA1AF22-EE29-4753-8EE9-9C27C5640389","runID":"6F1C0A52-9A57-4D6C-8F43-3B8B3C1C7A10","step":"s4"}}}
+{"seq":2,"at":"2026-12-29T09:00:01Z","event":{"healStateChanged":{"state":"reproducing"}}}
+{"seq":3,"at":"2026-12-29T09:00:14Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/divergence.png"}}}
+{"seq":4,"at":"2026-12-29T09:00:14Z","event":{"healFlowRun":{"attempt":1,"result":{"durationMs":9120,"error":{"code":"TARGET_NOT_FOUND","message":"No element matched button \"Continue\""},"flowID":"auth.sign-in-open-settings","status":"failed","stoppedAt":"s4"}}}}
+{"seq":5,"at":"2026-12-29T09:00:14Z","event":{"healReproduced":{"outcome":"sameFailure"}}}
+{"seq":6,"at":"2026-12-29T09:00:14Z","event":{"healStateChanged":{"state":"triaging"}}}
+{"seq":7,"at":"2026-12-29T09:00:19Z","event":{"healTriaged":{"class":"drift","confidence":0.92,"rationale":"The sign-in form is the same, but its button now reads \"Sign in\" where it read \"Continue\"."}}}
+{"seq":8,"at":"2026-12-29T09:00:19Z","event":{"healStateChanged":{"state":"healing"}}}
+{"seq":9,"at":"2026-12-29T09:00:41Z","event":{"healStateChanged":{"state":"verifying"}}}
+{"seq":10,"at":"2026-12-29T09:01:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@2/001-s1.png"}}}
+{"seq":11,"at":"2026-12-29T09:01:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@2/002-s2.png"}}}
+{"seq":12,"at":"2026-12-29T09:01:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@2/003-s3.png"}}}
+{"seq":13,"at":"2026-12-29T09:01:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@2/004-s4.png"}}}
+{"seq":14,"at":"2026-12-29T09:01:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@2/005-s5.png"}}}
+{"seq":15,"at":"2026-12-29T09:01:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@2/006-s6.png"}}}
+{"seq":16,"at":"2026-12-29T09:01:10Z","event":{"healFlowRun":{"attempt":2,"result":{"durationMs":8280,"flowID":"auth.sign-in-open-settings","status":"passed"}}}}
+{"seq":17,"at":"2026-12-29T09:02:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@3/001-s1.png"}}}
+{"seq":18,"at":"2026-12-29T09:02:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@3/002-s2.png"}}}
+{"seq":19,"at":"2026-12-29T09:02:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@3/003-s3.png"}}}
+{"seq":20,"at":"2026-12-29T09:02:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@3/004-s4.png"}}}
+{"seq":21,"at":"2026-12-29T09:02:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@3/005-s5.png"}}}
+{"seq":22,"at":"2026-12-29T09:02:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@3/006-s6.png"}}}
+{"seq":23,"at":"2026-12-29T09:02:10Z","event":{"healFlowRun":{"attempt":3,"result":{"durationMs":8420,"flowID":"auth.sign-in-open-settings","status":"passed"}}}}
+{"seq":24,"at":"2026-12-29T09:03:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@4/001-s1.png"}}}
+{"seq":25,"at":"2026-12-29T09:03:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@4/002-s2.png"}}}
+{"seq":26,"at":"2026-12-29T09:03:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@4/003-s3.png"}}}
+{"seq":27,"at":"2026-12-29T09:03:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@4/004-s4.png"}}}
+{"seq":28,"at":"2026-12-29T09:03:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@4/005-s5.png"}}}
+{"seq":29,"at":"2026-12-29T09:03:10Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings@4/006-s6.png"}}}
+{"seq":30,"at":"2026-12-29T09:03:10Z","event":{"healFlowRun":{"attempt":4,"result":{"durationMs":8560,"flowID":"auth.sign-in-open-settings","status":"passed"}}}}
+{"seq":31,"at":"2026-12-29T09:03:12Z","event":{"healVerified":{"runs":3}}}
+{"seq":32,"at":"2026-12-29T09:03:12Z","event":{"healStateChanged":{"state":"proposed"}}}

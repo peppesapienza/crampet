@@ -15,6 +15,7 @@ pub mod claude_code;
 pub mod controls;
 pub mod environments;
 pub mod flows;
+pub mod heals;
 pub mod runs;
 pub mod sessions;
 pub mod welcome;

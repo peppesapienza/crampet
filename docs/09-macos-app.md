@@ -163,9 +163,19 @@ needs.
      nearest elements, marked) and its tree, a screenshot, a log's last 200 lines.
    - The nearest elements are the app's only: the runner's `TARGET_NOT_FOUND` message doesn't list them yet. The
      Debug menu's Recorded Session window keeps the plain list of paths.
-6. **Heal inbox.** Planned (M11; a placeholder now, Engine's use cases for proposals come with it): triage
-   class, confidence and rationale; the patch as a YAML diff with its invariant checks; before and after;
-   verification runs; cost → Accept / Reject.
+6. **Heal inbox** (#53). The sidebar counts the proposals that can be accepted. The inbox lists the project's
+   heals in three groups: to review (pending proposals), working, and past ones (superseded included), with why a heal has
+   no repair under its flow. A row opens the heal's page: Accept and Reject while nobody has decided (Accept is off
+   once superseded, and Reject stays); the cost; the triage; per repaired flow file, why, what the patch invariants hold and the YAML
+   diff; the screen where the flow stopped and the repaired step's screen; and each run of the failed flow, with the
+   last run's picture per step. A heal records no frame track, so there is no video; a picture its log announced and
+   the folder lacks is said to be gone. The list is read again every 2 s while the inbox shows or a heal works, as
+   heals also start and are decided from the CLI. An open heal's page follows its log (`HealViewState`).
+   A card with nothing to show isn't drawn: a promoted fallback's page says it needed no runs (D87).
+   - **After a run** the window started, passed or not, it calls `Engine::promote_fallbacks` (a failure is only
+     logged). It then asks `Engine::automatic_heal_requests` what `healing.mode` wants healed
+     and starts each (they run one after another, ADR-0021); a heal this window started has Cancel (⌘.). A heal
+     that can't start (Claude Code isn't found, say) is a line on the inbox, not an alert. `auto` only proposes until #51 applies.
 7. **Environments.** The services the project's simulator goes without (D84): the fast mode, and a switch for each with
    what an app needs it for, saved to `crampet.yaml` at once. Planned: each environment's variables and secrets, by
    name only.
@@ -217,7 +227,7 @@ needs.
   there), with every step's snapshot, the divergence's files and the track (its driver log left out, as it names
   the machine's paths); the gallery also shows it without its track, for the snapshot fallback.
 - `authored-flow` is an authoring session recorded from Engine's scripted authoring test (fake device, scripted
-  agents); heal logs are hand-written until those sessions exist. Record them again when `SessionEvent` changes (D46).
+  agents); heal logs (`healed-step`, `heal-needs-human`, `promoted-fallback`) are hand-written while no real heal is recorded. Record them again when `SessionEvent` changes (D46).
 - The reducers are `workspace`'s tests; the windows' tests drive GPUI without a screen, and CI opens the app on each
   OS and uploads screenshots.
 

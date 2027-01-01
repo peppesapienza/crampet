@@ -51,7 +51,10 @@ fn every_recorded_session_reads_back_and_writes_the_same_lines() {
             "failed-step",
             "fixture-flows",
             "frame-track",
-            "orphaned-run"
+            "heal-needs-human",
+            "healed-step",
+            "orphaned-run",
+            "promoted-fallback"
         ]
     );
     for session in sessions {

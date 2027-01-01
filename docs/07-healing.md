@@ -1,7 +1,7 @@
 # 07 — Self-healing
 
 > **Status:** M11 is being built. `Engine` heals a run's failure into a stored proposal, which it can accept or
-> reject ([08 §3](08-interfaces.md#3-engine-public-api)). The CLI and the app don't offer it yet (#51, #53), and `run`
+> reject ([08 §3](08-interfaces.md#3-engine-public-api)). The app offers it; the CLI doesn't yet (#51), and `crampet run`
 > doesn't heal by itself.
 
 Self-healing is the product's core promise and its biggest risk: **a test that "heals" a real bug into a pass is
@@ -72,7 +72,7 @@ healing:
   is the healer's, `agents.healer.budget` (40 turns, $2, 10 min; Q10, D38). The whole file:
   [03 `crampet.yaml`](03-domain-model.md#crampetyaml).
 
-- **Locally (app):** proposals appear in the Heal inbox. Accepting one writes the flow file, and the user commits.
+- **Locally (app):** proposals appear in the Heal inbox, which also starts a failed run's heals by `mode` and proposes a run's drifted fallbacks. Accepting one writes the flow file, and the user commits.
 - **CI (`crampet run --ci`, default `--heal propose`; `--heal` takes only `off` until M11):**
   - The job **fails** for the original failure. Healing never turns red into green in the same run.
   - Verified proposals are written to the artifacts dir as `.patch` files (YAML diffs) plus `heal-summary.md`.

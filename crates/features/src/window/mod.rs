@@ -29,11 +29,13 @@ use gpui::{
 use crampet_design_system::{
     ActiveTheme, Button, ButtonKind, Space, Stroke, TextStyle, TypeStyled,
 };
+use crampet_engine::HealSummary;
 use crampet_engine::session_event::SessionState;
 use crampet_primitives::{CrampetError, FlowId, SessionId};
 use crampet_projects::config::{AgentProgram, AgentRole};
 use crampet_workspace::evidence::EvidenceModel;
 use crampet_workspace::flows::FlowsModel;
+use crampet_workspace::heals::HealsModel;
 use crampet_workspace::runs::RunModel;
 use crampet_workspace::step::Step;
 use crampet_workspace::window::{AgentPage, ConfigChange, ProjectWindowModel, Route, SessionTab};
@@ -42,6 +44,7 @@ use crate::runtime::{self, drive};
 use crate::sessions::report::ReportHost;
 use crampet_design_system::sheet;
 
+pub(crate) use evidence::evidence_image;
 pub use evidence::image_size;
 pub use mirror::{INSPECTOR_SCALE, Mirror};
 
@@ -109,6 +112,19 @@ pub(crate) struct SessionPage {
     pub(crate) follow: Task<()>,
 }
 
+/// The open heal's tasks, each keyed by what it was started for.
+#[derive(Default)]
+pub(crate) struct HealTasks {
+    followed: Option<SessionId>,
+    follow: Option<Task<()>>,
+    /// A run more, its end or a decision changes what there is to read.
+    loaded: Option<(SessionId, usize, bool, Option<HealSummary>)>,
+    load: Option<Task<()>>,
+}
+
+/// How often the heals are read again: one can start, end or be decided from the CLI.
+const HEALS_POLL: Duration = Duration::from_secs(2);
+
 /// A picker the toolbar has open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Menu {
@@ -154,6 +170,12 @@ pub struct ProjectWindow {
     pub(crate) open_task: Task<()>,
     pub(crate) agents_refreshed: bool,
     pub(crate) agents_task: Task<()>,
+    /// The Heal Inbox reads the heals each time it shows.
+    pub(crate) heals_shown: bool,
+    /// Follows and reads the heal on screen.
+    pub(crate) heal_tasks: HealTasks,
+    /// Reads the heals again while one works or the inbox shows.
+    pub(crate) heals_poll: Option<Task<()>>,
     /// The Flows screen reads the flows each time it shows.
     pub(crate) flows_shown: bool,
     pub(crate) flows_task: Task<()>,
@@ -218,6 +240,9 @@ impl ProjectWindow {
             open_task: Task::ready(()),
             agents_refreshed: false,
             agents_task: Task::ready(()),
+            heals_shown: false,
+            heal_tasks: HealTasks::default(),
+            heals_poll: None,
             flows_shown: false,
             flows_task: Task::ready(()),
             session: None,
@@ -318,6 +343,7 @@ impl ProjectWindow {
         self.sync_agents(cx);
         self.sync_author(cx);
         self.sync_flows(cx);
+        self.sync_heals(cx);
         self.sync_session(cx);
         self.sync_evidence(cx);
         self.sync_replay(cx);
@@ -373,6 +399,53 @@ impl ProjectWindow {
             self.flows_task = Task::ready(());
         }
         self.flows_shown = shows;
+    }
+
+    /// The inbox's list, and the open heal's log and files. Leaving the screen stops following.
+    fn sync_heals(&mut self, cx: &mut Context<Self>) {
+        let shows = self.model.route() == Route::HealInbox && self.model.project().is_some();
+        if shows && !self.heals_shown {
+            self.perform(|model| model.heals_step(HealsModel::begin_refresh), cx);
+        }
+        self.heals_shown = shows;
+        self.sync_heals_poll(shows || self.model.heals.is_working(), cx);
+        let Some(id) = self.model.heals.page().map(|p| p.id).filter(|_| shows) else {
+            self.heal_tasks = HealTasks::default();
+            return;
+        };
+        if self.heal_tasks.followed != Some(id) {
+            self.heal_tasks.followed = Some(id);
+            let step = Self::window_step(self.model.heals_step(HealsModel::begin_follow));
+            self.heal_tasks.follow = Some(self.run(step, cx));
+        }
+        let Some(page) = self.model.heals.page() else {
+            return;
+        };
+        let summary = self.model.heals.heals.iter().find(|h| h.id == id).cloned();
+        let key = (id, page.state.runs.len(), page.state.is_over(), summary);
+        if self.heal_tasks.loaded.as_ref() != Some(&key) {
+            self.heal_tasks.loaded = Some(key);
+            let step = Self::window_step(self.model.heals_step(HealsModel::begin_load_page));
+            self.heal_tasks.load = Some(self.run(step, cx));
+        }
+    }
+
+    fn sync_heals_poll(&mut self, polls: bool, cx: &mut Context<Self>) {
+        if !polls {
+            self.heals_poll = None;
+        } else if self.heals_poll.is_none() && !self.preloading {
+            self.heals_poll = Some(cx.spawn(async move |window, cx| {
+                loop {
+                    cx.background_executor().timer(HEALS_POLL).await;
+                    let refreshed = window.update(cx, |window, cx| {
+                        window.perform(|model| model.heals_step(HealsModel::begin_refresh), cx);
+                    });
+                    if refreshed.is_err() {
+                        return;
+                    }
+                }
+            }));
+        }
     }
 
     /// `SessionDetail`: a session the sidebar lists, followed by id from Engine; another session
@@ -602,6 +675,7 @@ impl ProjectWindow {
                 }
             }
             Route::Agents => self.model.agent_page = None,
+            Route::HealInbox => self.model.heals.show(None),
             _ => {}
         }
         cx.notify();
@@ -650,6 +724,7 @@ impl ProjectWindow {
         if self.model.run_setup.start_failure.take().is_some()
             || self.model.authoring.failure.take().is_some()
             || self.model.config_failure.take().is_some()
+            || self.model.heals.decision_failure.take().is_some()
         {
             return true;
         }
@@ -678,6 +753,10 @@ impl ProjectWindow {
             } else if let Some(failure) = &self.model.config_failure {
                 ("Can't Save crampet.yaml", message(failure), |window| {
                     window.model.config_failure = None;
+                })
+            } else if let Some(failure) = &self.model.heals.decision_failure {
+                ("Can't Decide on the Proposal", message(failure), |window| {
+                    window.model.heals.decision_failure = None;
                 })
             } else {
                 let failure = self

@@ -612,7 +612,10 @@ fn recorded_sessions_round_trip_byte_for_byte() {
             "failed-step",
             "fixture-flows",
             "frame-track",
-            "orphaned-run"
+            "heal-needs-human",
+            "healed-step",
+            "orphaned-run",
+            "promoted-fallback"
         ]
     );
 }

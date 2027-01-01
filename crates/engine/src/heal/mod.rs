@@ -20,6 +20,7 @@ use crampet_persistence::{SessionFolder, SessionStore, SqliteRunRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, RunId, SessionId};
 use crampet_projects::Project;
+use crampet_projects::config::HealMode;
 
 use self::failures::RunRecord;
 use crate::Engine;
@@ -83,6 +84,22 @@ impl Engine {
                 keeps_driver: KeepsDriver::No,
             })
             .collect())
+    }
+
+    /// The heals to start on their own once `run` is over, by the project's `healing.mode`:
+    /// none when it's `off`, or when someone cancelled the run. Fails as `heal_requests` does.
+    pub async fn automatic_heal_requests(
+        &self,
+        project: &Project,
+        run: &RunId,
+    ) -> Result<Vec<HealRequest>, CrampetError> {
+        let project = &Self::reload(project)?;
+        if project.config.healing.mode == HealMode::Off
+            || self.finished_run(project, run).await?.0.status == RunStatus::Cancelled
+        {
+            return Ok(Vec::new());
+        }
+        self.heal_requests(project, run).await
     }
 
     /// Starts healing one cause of a run's failures, and returns once its start is logged. What it

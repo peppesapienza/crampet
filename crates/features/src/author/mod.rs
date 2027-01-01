@@ -10,7 +10,7 @@ mod cards;
 mod composer;
 mod feed;
 pub(crate) mod presentation;
-mod review;
+pub(crate) mod review;
 
 use gpui::prelude::*;
 use gpui::{

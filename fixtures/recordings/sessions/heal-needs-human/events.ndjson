@@ -1,0 +1,9 @@
+{"seq":1,"at":"2026-12-29T09:00:01Z","event":{"healStarted":{"alsoFailing":["auth.sign-in"],"failedFlowID":"auth.sign-in-open-settings","flowID":"auth.sign-in-open-settings","projectID":"DDA1AF22-EE29-4753-8EE9-9C27C5640389","runID":"6F1C0A52-9A57-4D6C-8F43-3B8B3C1C7A10","step":"s4"}}}
+{"seq":2,"at":"2026-12-29T09:00:01Z","event":{"healStateChanged":{"state":"reproducing"}}}
+{"seq":3,"at":"2026-12-29T09:00:14Z","event":{"artifactCreated":{"path":"auth.sign-in-open-settings/divergence.png"}}}
+{"seq":4,"at":"2026-12-29T09:00:14Z","event":{"healFlowRun":{"attempt":1,"result":{"durationMs":9120,"error":{"code":"TARGET_NOT_FOUND","message":"No element matched button \"Continue\""},"flowID":"auth.sign-in-open-settings","status":"failed","stoppedAt":"s4"}}}}
+{"seq":5,"at":"2026-12-29T09:00:14Z","event":{"healReproduced":{"outcome":"sameFailure"}}}
+{"seq":6,"at":"2026-12-29T09:00:14Z","event":{"healStateChanged":{"state":"triaging"}}}
+{"seq":7,"at":"2026-12-29T09:00:19Z","event":{"healTriaged":{"class":"unknown","confidence":0.45,"rationale":"The screen after signing in shows an error banner that the last green run didn't have."}}}
+{"seq":8,"at":"2026-12-29T09:00:19Z","event":{"healNeedsHuman":{"reason":"Triage isn't sure enough (0.45)"}}}
+{"seq":9,"at":"2026-12-29T09:00:19Z","event":{"healStateChanged":{"state":"needsHuman"}}}

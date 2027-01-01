@@ -9,19 +9,20 @@ use async_trait::async_trait;
 use crampet_device::{DeviceInfo, ScreenFrames, Snapshot};
 use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::{
-    AuthoringReply, AuthoringRequest, Engine, KeepsDriver, LastGreenEvidence, RunRequest,
-    SessionEvidence, SessionFrame, SessionSummary,
+    AuthoringReply, AuthoringRequest, Engine, HealDetail, HealRequest, HealSummary, KeepsDriver,
+    LastGreenEvidence, RunRequest, SessionEvidence, SessionFrame, SessionSummary,
 };
 
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
-use crampet_primitives::{CrampetError, FlowId, SessionId};
+use crampet_primitives::{CrampetError, FlowId, RunId, SessionId};
 use crampet_projects::config::{AgentProgram, AgentRole, ServicesChange};
 use crampet_projects::{AppTarget, KnownProject, Project, ProjectDescriptor};
 use crampet_workspace::authoring::AuthoringSessions;
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming};
 use crampet_workspace::evidence::EvidenceReading;
 use crampet_workspace::flows::FlowCatalog;
+use crampet_workspace::heals::Healing;
 use crampet_workspace::replay::FrameTrackReading;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
@@ -118,6 +119,80 @@ impl SessionListing for EngineServices {
     }
 }
 
+/// Whether the sessions the app starts share a driver, as the machine's settings say.
+fn keeps_driver(engine: &Engine) -> KeepsDriver {
+    // Settings that don't read only make the session slower.
+    let is_kept = engine.keeps_simulator_ready().unwrap_or_else(|error| {
+        tracing::warn!("the simulator isn't kept ready: {error:#}");
+        false
+    });
+    if is_kept {
+        KeepsDriver::InProcess
+    } else {
+        KeepsDriver::No
+    }
+}
+
+#[async_trait]
+impl Healing for EngineServices {
+    async fn heals(&self, project: &Project) -> Result<Vec<HealSummary>, CrampetError> {
+        let project = project.clone();
+        self.read(|engine| async move { engine.heals(&project).await })
+            .await
+    }
+
+    async fn heal(&self, project: &Project, id: &SessionId) -> Result<HealDetail, CrampetError> {
+        let (project, id) = (project.clone(), *id);
+        self.read(|engine| async move { engine.heal(&project, &id).await })
+            .await
+    }
+
+    async fn accept_heal(&self, project: &Project, id: &SessionId) -> Result<(), CrampetError> {
+        let (project, id) = (project.clone(), *id);
+        self.write(|engine| async move { engine.accept_heal(&project, &id).await })
+            .await
+    }
+
+    async fn reject_heal(&self, project: &Project, id: &SessionId) -> Result<(), CrampetError> {
+        let (project, id) = (project.clone(), *id);
+        self.write(|engine| async move { engine.reject_heal(&project, &id).await })
+            .await
+    }
+
+    async fn promote_fallbacks(&self, project: &Project, run: &RunId) {
+        let (project, run) = (project.clone(), *run);
+        let promoted = self
+            .write(|engine| async move { engine.promote_fallbacks(&project, &run).await })
+            .await;
+        if let Err(error) = promoted {
+            tracing::warn!(%run, "the run's fallbacks weren't proposed: {error:#}");
+        }
+    }
+
+    async fn heal_requests(
+        &self,
+        project: &Project,
+        run: &RunId,
+    ) -> Result<Vec<HealRequest>, CrampetError> {
+        let (project, run) = (project.clone(), *run);
+        self.read(|engine| async move { engine.automatic_heal_requests(&project, &run).await })
+            .await
+    }
+
+    async fn start_heal(
+        &self,
+        project: &Project,
+        mut request: HealRequest,
+    ) -> Result<SessionId, CrampetError> {
+        let project = project.clone();
+        self.write(|engine| async move {
+            request.keeps_driver = keeps_driver(&engine);
+            Ok(engine.start_heal(&project, request).await?.session)
+        })
+        .await
+    }
+}
+
 #[async_trait]
 impl RunLauncher for EngineServices {
     async fn launch(
@@ -127,14 +202,7 @@ impl RunLauncher for EngineServices {
     ) -> Result<SessionId, CrampetError> {
         let project = project.clone();
         self.write(|engine| async move {
-            // Settings that don't read only make the run slower.
-            let is_kept = engine.keeps_simulator_ready().unwrap_or_else(|error| {
-                tracing::warn!("the simulator isn't kept ready: {error:#}");
-                false
-            });
-            if is_kept {
-                request.keeps_driver = KeepsDriver::InProcess;
-            }
+            request.keeps_driver = keeps_driver(&engine);
             let handle = engine.start_run(&project, request).await?;
             Ok(handle.session)
         })

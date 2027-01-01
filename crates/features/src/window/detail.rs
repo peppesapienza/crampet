@@ -12,7 +12,7 @@ use crampet_workspace::window::{Route, WindowPhase};
 
 use super::ProjectWindow;
 use super::toolbar::back_link;
-use crate::presentation::{route_icon, route_title};
+use crate::presentation::route_icon;
 use crate::sessions::report::{ReportEvidence, RunReport};
 use crampet_design_system::{ContentUnavailable, Spinner};
 
@@ -60,7 +60,7 @@ impl ProjectWindow {
             Route::Author => self.author_screen(window, cx),
             Route::Flows => self.flows_screen(window, cx),
             Route::Runs => self.runs_screen(now, cx),
-            Route::HealInbox => placeholder(Route::HealInbox, "Heal proposals waiting for review."),
+            Route::HealInbox => self.heals_screen(now, cx),
             Route::Environments => self.environments_screen(cx),
             Route::Agents => self.agents_screen(window, cx),
             Route::Session(_) => {
@@ -99,11 +99,4 @@ impl ProjectWindow {
             }
         }
     }
-}
-
-/// A place whose screen isn't built yet.
-pub fn placeholder(route: Route, message: &'static str) -> AnyElement {
-    ContentUnavailable::new(route_title(route), route_icon(route))
-        .description(message)
-        .into_any_element()
 }

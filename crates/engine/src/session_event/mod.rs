@@ -214,6 +214,7 @@ pub enum SessionEvent {
         step: String,
         #[serde(rename = "failedFlowID")]
         failed_flow_id: FlowId,
+        #[serde(rename = "alsoFailing")]
         also_failing: Vec<FlowId>,
     },
     /// The heal session moved to `state`; a terminal one ends it. `error` is why it `failed` or
