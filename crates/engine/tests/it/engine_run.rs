@@ -970,11 +970,14 @@ fn finished(entries: &[SessionEntry]) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_flow_that_fails_and_then_passes_is_flaky_and_the_run_passes() {
+async fn a_flow_that_fails_and_then_passes_is_flaky_and_leaves_nothing_to_heal() {
+    // Given a flow that passes on its second attempt
     let (engine, project) = set_up_flaky(1, false).await;
 
-    let (_, entries) = run_to_end(&engine, &project, retrying(3)).await;
+    // When it runs with retries
+    let (run, entries) = run_to_end(&engine, &project, retrying(3)).await;
 
+    // Then it's flaky and the run passes
     assert_eq!(
         finished(&entries),
         ["finished t.1 failed", "finished t.1 flaky"]
@@ -983,30 +986,27 @@ async fn a_flow_that_fails_and_then_passes_is_flaky_and_the_run_passes() {
     assert_eq!(progress.outcome(), RunOutcome::Passed);
     assert_eq!(progress.flows.len(), 1);
     assert_eq!(progress.flows[0].attempt, 2);
-    let artifacts = summaries(&entries);
-    assert!(artifacts.contains(&"artifact t.1/divergence.snapshot.json".to_owned()));
-    assert!(artifacts.contains(&"artifact t.1@2/001-s1.snapshot.json".to_owned()));
     let sessions = engine.sessions(&project, 1).await.unwrap();
     let statuses: Vec<_> = sessions[0].flows.iter().map(|f| f.status).collect();
     assert_eq!(statuses, [RunResultStatus::Flaky]);
-}
 
-#[tokio::test]
-async fn a_flaky_flow_leaves_nothing_to_heal() {
-    let (engine, project) = set_up_flaky(1, false).await;
-
-    let (run, _) = run_to_end(&engine, &project, retrying(1)).await;
-
+    // Then each attempt keeps its evidence, and there's nothing to heal
+    let artifacts = summaries(&entries);
+    assert!(artifacts.contains(&"artifact t.1/divergence.snapshot.json".to_owned()));
+    assert!(artifacts.contains(&"artifact t.1@2/001-s1.snapshot.json".to_owned()));
     let requests = engine.heal_requests(&project, &run.run).await.unwrap();
     assert!(requests.is_empty(), "{requests:?}");
 }
 
 #[tokio::test]
 async fn a_flow_still_failing_after_its_last_retry_is_failed() {
+    // Given a flow that never passes
     let (engine, project) = set_up_flaky(usize::MAX, false).await;
 
+    // When it runs with two retries
     let (_, entries) = run_to_end(&engine, &project, retrying(2)).await;
 
+    // Then it fails once, with the last attempt's evidence
     assert_eq!(finished(&entries), ["finished t.1 failed"; 3]);
     let progress = progress_of(&entries);
     assert_eq!(progress.outcome(), RunOutcome::Failed);
@@ -1023,15 +1023,20 @@ async fn a_flow_still_failing_after_its_last_retry_is_failed() {
 
 #[tokio::test]
 async fn crampet_yaml_asks_for_retries_and_without_them_a_flow_runs_once() {
-    // The third install is the second run's retry.
+    // Given a flow that passes on its third attempt: the second run's retry
     let (engine, project) = set_up_flaky(2, false).await;
     let request = RunRequest {
         retries: None,
         ..retrying(0)
     };
+
+    // When it runs with no retries asked for
     let (_, once) = run_to_end(&engine, &project, request.clone()).await;
+
+    // Then it runs once
     assert_eq!(finished(&once), ["finished t.1 failed"]);
 
+    // When `crampet.yaml` asks for one
     let file = project.root.join(".crampet/crampet.yaml");
     let mut yaml = fs::read_to_string(&file).unwrap();
     yaml.push_str("defaults: { retries: 1 }\n");
@@ -1039,6 +1044,7 @@ async fn crampet_yaml_asks_for_retries_and_without_them_a_flow_runs_once() {
     let project = engine.open_project(&project.root).await.unwrap();
     let (_, retried) = run_to_end(&engine, &project, request).await;
 
+    // Then it's retried
     assert_eq!(
         finished(&retried),
         ["finished t.1 failed", "finished t.1 flaky"]
@@ -1047,8 +1053,11 @@ async fn crampet_yaml_asks_for_retries_and_without_them_a_flow_runs_once() {
 
 #[tokio::test]
 async fn a_run_cancelled_during_a_retry_keeps_the_first_failure() {
+    // Given a retry that never gets a screen
     let (engine, project) = set_up_flaky(usize::MAX, true).await;
     let handle = engine.start_run(&project, retrying(1)).await.unwrap();
+
+    // When the run is cancelled as its second attempt starts a step
     let mut stream = engine.events(&handle.session, 1).await;
     let mut entries = Vec::new();
     let mut starts = 0;
@@ -1063,6 +1072,7 @@ async fn a_run_cancelled_during_a_retry_keeps_the_first_failure() {
         entries.push(entry);
     }
 
+    // Then the first attempt's failure is the flow's verdict
     let progress = progress_of(&entries);
     assert_eq!(progress.outcome(), RunOutcome::Cancelled);
     assert!(matches!(

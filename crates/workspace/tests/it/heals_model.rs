@@ -162,69 +162,73 @@ fn run_log() -> Vec<SessionEntry> {
     Engine::recorded_events(&folder, 1).unwrap()
 }
 
+/// An inbox with one proposal to review, and its id.
+async fn one_to_review(refusal: Option<CrampetError>) -> (HealsModel, Arc<Fake>, SessionId) {
+    let heal = summary(HealState::Proposed, Some(ProposalStatus::Pending));
+    let id = heal.id;
+    let (model, fake) = opened(Fake {
+        heals: Mutex::new(vec![heal]),
+        refusal,
+        ..Fake::default()
+    })
+    .await;
+    (model, fake, id)
+}
+
 #[tokio::test]
 async fn the_sidebar_counts_the_proposals_that_can_be_accepted() {
-    let heals = vec![
-        summary(HealState::Proposed, Some(ProposalStatus::Pending)),
-        summary(HealState::Proposed, Some(ProposalStatus::Superseded)),
-        summary(HealState::Proposed, Some(ProposalStatus::Accepted)),
-        summary(HealState::Verifying, None),
-        summary(HealState::NeedsHuman, None),
-    ];
+    // Given heals in every group
+    use HealState::{NeedsHuman, Proposed, Verifying};
+    use ProposalStatus::{Accepted, Pending, Superseded};
+    let (heals, expected): (Vec<_>, Vec<_>) = [
+        (summary(Proposed, Some(Pending)), HealGroup::ToReview),
+        (summary(Proposed, Some(Superseded)), HealGroup::Past),
+        (summary(Proposed, Some(Accepted)), HealGroup::Past),
+        (summary(Verifying, None), HealGroup::Working),
+        (summary(NeedsHuman, None), HealGroup::Past),
+    ]
+    .into_iter()
+    .unzip();
     let groups: Vec<HealGroup> = heals.iter().map(HealGroup::of).collect();
-    assert_eq!(
-        groups,
-        [
-            HealGroup::ToReview,
-            HealGroup::Past,
-            HealGroup::Past,
-            HealGroup::Working,
-            HealGroup::Past,
-        ]
-    );
+
+    // When the inbox opens
     let (model, _) = opened(Fake {
         heals: Mutex::new(heals),
         ..Fake::default()
     })
     .await;
+
+    // Then only the one to review is counted
+    assert_eq!(groups, expected);
     assert_eq!(model.pending_count(), 1);
     assert!(model.is_working());
 }
 
 #[tokio::test]
 async fn a_refused_accept_says_why_and_reads_the_list_again() {
-    let heal = summary(HealState::Proposed, Some(ProposalStatus::Pending));
-    let id = heal.id;
-    let (mut model, fake) = opened(Fake {
-        heals: Mutex::new(vec![heal]),
-        refusal: Some(CrampetError::new(
-            Code::InvalidArguments,
-            "already accepted",
-        )),
-        ..Fake::default()
-    })
-    .await;
+    // Given a proposal accepted elsewhere since it was listed
+    let refusal = CrampetError::new(Code::InvalidArguments, "already accepted");
+    let (mut model, fake, id) = one_to_review(Some(refusal)).await;
     fake.heals.lock().unwrap()[0].proposal = Some(ProposalStatus::Accepted);
 
+    // When it's accepted
     model.begin_accept(id).run(&mut model).await;
 
+    // Then the refusal shows over the fresh list
     assert_eq!(fake.decided.lock().unwrap().as_slice(), [(id, true)]);
     assert_eq!(model.decision_failure.unwrap().message, "already accepted");
     assert_eq!(model.heals[0].proposal, Some(ProposalStatus::Accepted));
 }
 
 #[tokio::test]
-async fn a_rejected_proposal_leaves_the_list_as_engine_has_it() {
-    let heal = summary(HealState::Proposed, Some(ProposalStatus::Pending));
-    let id = heal.id;
-    let (mut model, fake) = opened(Fake {
-        heals: Mutex::new(vec![heal]),
-        ..Fake::default()
-    })
-    .await;
+async fn a_rejected_proposal_is_decided_without_a_failure() {
+    // Given a proposal to review
+    let (mut model, fake, id) = one_to_review(None).await;
 
+    // When it's rejected
     model.begin_reject(id).run(&mut model).await;
 
+    // Then Engine is told and the decision is over
     assert_eq!(fake.decided.lock().unwrap().as_slice(), [(id, false)]);
     assert!(model.decision_failure.is_none());
     assert!(!model.is_deciding());
@@ -232,25 +236,27 @@ async fn a_rejected_proposal_leaves_the_list_as_engine_has_it() {
 
 #[tokio::test]
 async fn the_page_is_read_when_it_is_shown_and_dropped_when_left() {
-    let heal = summary(HealState::NeedsHuman, None);
-    let id = heal.id;
-    let (mut model, _) = opened(Fake {
-        heals: Mutex::new(vec![heal]),
-        ..Fake::default()
-    })
-    .await;
+    // Given a listed heal
+    let (mut model, _, id) = one_to_review(None).await;
 
+    // When its page is shown
     model.show(Some(id));
     model.begin_load_page().run(&mut model).await;
 
+    // Then its detail is read
     let detail = model.page().unwrap().detail.as_ref().unwrap();
     assert_eq!(detail.as_ref().unwrap().summary.id, id);
+
+    // When it's left
     model.show(None);
+
+    // Then the page is dropped
     assert!(model.page().is_none());
 }
 
 #[tokio::test]
 async fn a_failed_run_starts_a_heal_per_cause_on_its_device() {
+    // Given a run with two causes
     let (mut model, fake) = opened(Fake {
         causes: 2,
         run_log: run_log(),
@@ -259,11 +265,11 @@ async fn a_failed_run_starts_a_heal_per_cause_on_its_device() {
     .await;
     let device = Some(DeviceId::from("sim-1"));
 
-    model
-        .begin_after_run(SessionId::new(), device.clone())
-        .run(&mut model)
-        .await;
+    // When it ends
+    let after = model.begin_after_run(SessionId::new(), device.clone());
+    after.run(&mut model).await;
 
+    // Then each cause is healed on that device
     let started = fake.started.lock().unwrap();
     assert_eq!(started.len(), 2);
     assert!(started.iter().all(|request| request.device == device));
@@ -272,6 +278,7 @@ async fn a_failed_run_starts_a_heal_per_cause_on_its_device() {
 
 #[tokio::test]
 async fn a_heal_that_cannot_start_says_why_and_the_rest_are_tried() {
+    // Given two causes, the first of which can't start
     let (mut model, fake) = opened(Fake {
         causes: 2,
         run_log: run_log(),
@@ -283,28 +290,29 @@ async fn a_heal_that_cannot_start_says_why_and_the_rest_are_tried() {
     })
     .await;
 
-    model
-        .begin_after_run(SessionId::new(), None)
-        .run(&mut model)
-        .await;
+    // When the run ends
+    let after = model.begin_after_run(SessionId::new(), None);
+    after.run(&mut model).await;
 
+    // Then the failure shows and the second starts
     assert_eq!(model.skipped.unwrap().code, Code::AgentBackendUnavailable);
     assert_eq!(fake.started.lock().unwrap().len(), 1);
 }
 
 #[tokio::test]
 async fn a_run_with_nothing_to_heal_still_proposes_its_fallbacks() {
+    // Given a run with no cause
     let (mut model, fake) = opened(Fake {
         run_log: run_log(),
         ..Fake::default()
     })
     .await;
 
-    model
-        .begin_after_run(SessionId::new(), None)
-        .run(&mut model)
-        .await;
+    // When it ends
+    let after = model.begin_after_run(SessionId::new(), None);
+    after.run(&mut model).await;
 
+    // Then its fallbacks are promoted and nothing is healed
     assert_eq!(fake.promoted.lock().unwrap().len(), 1);
     assert_eq!(fake.started.lock().unwrap().len(), 0);
 }
@@ -319,13 +327,18 @@ fn folded(name: &str) -> HealViewState {
 
 #[test]
 fn the_log_says_what_was_verified_and_why_a_heal_needs_a_person() {
-    let healed = folded("healed-step");
+    // Given the recordings of a healed step and of a stuck one
+    let names = ["healed-step", "heal-needs-human"];
+
+    // When their logs are folded
+    let [healed, stuck] = names.map(folded);
+
+    // Then the healed one shows its verification
     assert_eq!(healed.state, HealState::Proposed);
     assert_eq!(healed.verified_runs, Some(3));
     assert_eq!(healed.runs.len(), 4);
     assert_eq!(healed.cause.unwrap().step, "s4");
-
-    let stuck = folded("heal-needs-human");
+    // Then the stuck one shows why
     assert!(stuck.is_over());
     assert!(stuck.why.unwrap().contains("(0.45)"));
     assert!((stuck.triage.unwrap().confidence - 0.45).abs() < f64::EPSILON);
@@ -333,19 +346,27 @@ fn the_log_says_what_was_verified_and_why_a_heal_needs_a_person() {
 
 #[test]
 fn a_log_without_an_end_is_abandoned() {
+    // Given a folded heal
     let mut state = folded("healed-step");
+
+    // When the session is found abandoned
     state.apply(&SessionEvent::abandoned(99, SystemTime::UNIX_EPOCH));
+
+    // Then it says so, keeping the state it reached
     assert!(state.is_abandoned);
     assert!(matches!(state.state, HealState::Proposed));
 }
 
 #[test]
 fn a_repair_shows_its_diff_and_what_it_changes() {
-    let proposal =
-        Engine::recorded_proposal(&SessionReplay::fixture_folder("healed-step")).unwrap();
+    // Given a recorded proposal
+    let folder = SessionReplay::fixture_folder("healed-step");
+    let proposal = Engine::recorded_proposal(&folder).unwrap();
 
+    // When its repairs are shown
     let repairs = RepairView::of(&proposal);
 
+    // Then the change and its diff show
     assert_eq!(repairs.len(), 1);
     assert_eq!(repairs[0].changes, ["selector"]);
     assert_eq!(repairs[0].operations, 1);
@@ -354,6 +375,7 @@ fn a_repair_shows_its_diff_and_what_it_changes() {
 
 #[test]
 fn the_pictures_are_where_it_stopped_and_the_last_runs_steps_and_say_what_is_gone() {
+    // Given a healed step with two of its screenshots left
     let state = folded("healed-step");
     let file = |path: String| EvidenceFile {
         file: PathBuf::from(&path),
@@ -365,8 +387,10 @@ fn the_pictures_are_where_it_stopped_and_the_last_runs_steps_and_say_what_is_gon
         file(format!("{FLOW}@4/001-s1.png")),
     ];
 
+    // When the pictures are picked
     let pictures = Pictures::of(&state, &files);
 
+    // Then the missing ones are listed without a file
     assert!(pictures.before.unwrap().file.is_some());
     assert_eq!(pictures.steps.len(), 6);
     assert!(pictures.steps[0].file.is_some());

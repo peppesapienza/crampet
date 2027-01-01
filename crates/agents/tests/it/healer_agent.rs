@@ -111,21 +111,16 @@ fn fake() -> FakeBackend {
 }
 
 #[tokio::test]
-async fn returns_what_the_tools_recorded_and_reports_the_spend() {
+async fn a_turn_offers_the_role_the_session_tools_and_returns_what_they_recorded() {
+    // Given tools that record a repair
     let setup = setup(fake(), Some(repaired()));
 
+    // When the Healer takes a turn
     let outcome = setup.agent.heal(start(), &SessionId::new()).await.unwrap();
 
+    // Then the outcome is theirs, the spend is reported, and the turn is the role's alone
     assert_eq!(outcome, repaired());
     assert_eq!(setup.host.spends.lock().unwrap().len(), 1);
-}
-
-#[tokio::test]
-async fn a_turn_has_the_role_prompt_and_only_the_session_tools() {
-    let setup = setup(fake(), Some(repaired()));
-
-    setup.agent.heal(start(), &SessionId::new()).await.unwrap();
-
     let turn = setup.backend.turns().remove(0);
     assert_eq!(turn.model.as_ref(), Some(&setup.agent.model));
     assert_eq!(turn.mcp_server.as_ref(), Some(&setup.agent.tools));
@@ -142,8 +137,13 @@ async fn a_turn_has_the_role_prompt_and_only_the_session_tools() {
 
 #[test]
 fn the_first_message_holds_the_task_as_data() {
-    let prompt = setup(fake(), None).agent.prompt(&start());
+    // Given a Healer
+    let setup = setup(fake(), None);
 
+    // When the first message is written
+    let prompt = setup.agent.prompt(&start());
+
+    // Then each part of the task is in its section, and none can close it
     assert!(prompt.contains(&format!("<flow>\n{}\n</flow>", flow().yaml())));
     assert!(prompt.contains("<failing_step>\ns1: Generate a card\n</failing_step>"));
     assert!(prompt.contains("TARGET_NOT_FOUND: Nothing matches id=suc.generate"));
@@ -153,13 +153,17 @@ fn the_first_message_holds_the_task_as_data() {
 }
 
 #[tokio::test]
-async fn a_retry_resumes_the_conversation_and_says_why() {
+async fn a_retry_resumes_the_conversation_and_a_new_start_begins_another() {
+    // Given a session whose first turn has run
     let setup = setup(fake(), Some(repaired()));
     let session = SessionId::new();
-
     setup.agent.heal(start(), &session).await.unwrap();
-    setup.agent.heal(retry(), &session).await.unwrap();
 
+    // When it retries, then starts again
+    setup.agent.heal(retry(), &session).await.unwrap();
+    setup.agent.heal(start(), &session).await.unwrap();
+
+    // Then the retry resumes, says why and has fewer turns left; the start is new
     let turns = setup.backend.turns();
     let Conversation::New(id) = turns[0].conversation.clone() else {
         panic!("A start begins a conversation");
@@ -170,70 +174,65 @@ async fn a_retry_resumes_the_conversation_and_says_why() {
     );
     assert!(turns[1].prompt.contains("TARGET_NOT_FOUND: Still nothing"));
     assert_eq!(turns[1].max_turns.map(|left| left < 50), Some(true));
-}
-
-#[tokio::test]
-async fn another_start_begins_another_conversation() {
-    let setup = setup(fake(), Some(repaired()));
-    let session = SessionId::new();
-
-    setup.agent.heal(start(), &session).await.unwrap();
-    setup.agent.heal(start(), &session).await.unwrap();
-
-    assert!(matches!(
-        setup.backend.turns()[1].conversation,
-        Conversation::New(_)
-    ));
+    assert!(matches!(turns[2].conversation, Conversation::New(_)));
 }
 
 #[tokio::test]
 async fn a_retry_with_no_start_is_refused() {
-    let error = setup(fake(), None)
+    // Given a Healer that has had no turn
+    let setup = setup(fake(), None);
+
+    // When it's asked to retry
+    let error = setup
         .agent
         .heal(retry(), &SessionId::new())
         .await
         .unwrap_err();
 
+    // Then it's refused
     assert_eq!(error.code, Code::InvalidArguments);
 }
 
 #[tokio::test]
 async fn a_turn_that_ends_through_no_tool_is_no_answer() {
+    // Given a turn that only talks
     let backend = FakeBackend::new(make(MakeResult {
         text: Some("I looked around".into()),
         ..MakeResult::default()
     }));
 
+    // When the Healer takes it
     let error = setup(backend, None)
         .agent
         .heal(start(), &SessionId::new())
         .await
         .unwrap_err();
 
+    // Then it's no answer, quoting what was said
     assert_eq!(error.code, Code::AgentOutputInvalid);
     assert!(error.message.contains("I looked around"));
 }
 
 #[tokio::test]
 async fn a_capped_turn_is_budget_exceeded_unless_it_ended_through_a_tool() {
-    let capped = || {
-        FakeBackend::new(make(MakeResult {
+    for (name, recorded, expected) in [
+        ("no tool ended it", None, Err(Code::BudgetExceeded)),
+        ("a tool ended it", Some(repaired()), Ok(repaired())),
+    ] {
+        // Given a turn that hits its cap
+        let backend = FakeBackend::new(make(MakeResult {
             subtype: Subtype::ERROR_MAX_TURNS,
             is_error: true,
             ..MakeResult::default()
-        }))
-    };
+        }));
 
-    let error = setup(capped(), None)
-        .agent
-        .heal(start(), &SessionId::new())
-        .await
-        .unwrap_err();
-    let ended = setup(capped(), Some(repaired()))
-        .agent
-        .heal(start(), &SessionId::new())
-        .await;
+        // When the Healer takes it
+        let ended = setup(backend, recorded)
+            .agent
+            .heal(start(), &SessionId::new())
+            .await;
 
-    assert_eq!(error.code, Code::BudgetExceeded);
-    assert_eq!(ended.unwrap(), repaired());
+        // Then what the tools recorded wins over the cap
+        assert_eq!(ended.map_err(|error| error.code), expected, "{name}");
+    }
 }

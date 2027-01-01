@@ -724,6 +724,7 @@ async fn a_run_needs_a_known_project() {
 /// A retried flow has a result for each attempt (D85).
 #[tokio::test]
 async fn a_retried_flow_is_listed_once_and_a_flaky_one_counts_as_passed() {
+    // Given a run with two attempts of each flow
     let fixture = Fixture::new().await;
     let run = fixture.run_at(start()).await;
     let flows = texts(&[("auth.login", LOGIN), ("pay.card", PAY)]);
@@ -747,6 +748,7 @@ async fn a_retried_flow_is_listed_once_and_a_flaky_one_counts_as_passed() {
             .unwrap();
     }
 
+    // When its statuses and the passed history are asked for
     let statuses = fixture.runs.statuses(&[run.id]).await.unwrap();
     let green = fixture
         .runs
@@ -760,7 +762,7 @@ async fn a_retried_flow_is_listed_once_and_a_flaky_one_counts_as_passed() {
         .await
         .unwrap();
 
-    // A retry that couldn't go on doesn't replace the failure before it.
+    // Then each flow is listed once: a retry that couldn't go on doesn't replace the failure
     assert_eq!(
         statuses[&run.id],
         [

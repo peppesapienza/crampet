@@ -46,6 +46,7 @@ async fn a_renamed_id_is_promoted_from_the_fallback_that_passed() {
     if std::env::var("CRAMPET_E2E").as_deref() != Ok("1") {
         return;
     }
+    // Given a copy of the fixture whose sign-in flow meets the renamed ids
     let root = fixture::project();
     let flow = root.join(".crampet/flows/auth/sign-in.flow.yaml");
     let renamed = std::fs::read_to_string(&flow).unwrap().replace(
@@ -59,8 +60,13 @@ async fn a_renamed_id_is_promoted_from_the_fallback_that_passed() {
     ));
     let project = engine.open_project(&root).await.unwrap();
 
+    // When it runs
     let (first, warnings) = run(&engine, &project).await;
+
+    // Then it passes with a drift warning
     assert_eq!(warnings, [StepWarning::SelectorDrift { fallback: 0 }]);
+
+    // When the fallback is promoted and accepted, and it runs again
     let proposals = engine.promote_fallbacks(&project, &first).await.unwrap();
     let [proposal] = proposals[..] else {
         panic!("one proposal: {proposals:?}")
@@ -70,6 +76,8 @@ async fn a_renamed_id_is_promoted_from_the_fallback_that_passed() {
     let accepted = std::fs::read_to_string(&flow).unwrap();
     println!("{accepted}");
     let (second, warnings) = run(&engine, &project).await;
+
+    // Then there's no warning and nothing left to promote
     assert_eq!(warnings, []);
     assert_eq!(
         engine.promote_fallbacks(&project, &second).await.unwrap(),

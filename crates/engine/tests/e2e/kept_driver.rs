@@ -7,7 +7,6 @@
 //! `CRAMPET_E2E_RERUNS=<n>` also times `n` reruns of one step and of every flow, for a benchmark.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crampet_device::DeviceId;
@@ -49,12 +48,6 @@ async fn run(engine: &Engine, project: &Project, flows: &[&str]) -> (String, Dur
     (log, elapsed)
 }
 
-/// The project's `local` environment, with this password.
-fn set_password(root: &Path, password: &str) {
-    let values = format!("TEST_USER_EMAIL=qa@example.com\nSECRET_TEST_USER_PASSWORD={password}\n");
-    std::fs::write(root.join(".crampet/env/local.env"), values).unwrap();
-}
-
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a simulator: CRAMPET_E2E=1"]
 async fn reruns_share_a_driver_and_hide_each_others_secrets() {
@@ -64,13 +57,12 @@ async fn reruns_share_a_driver_and_hide_each_others_secrets() {
     // Given the fixture with a one-step flow, without the caller's variables, which win over the
     // environment's file
     let root = fixture::project();
-    std::fs::create_dir_all(root.join(".crampet/env")).unwrap();
     std::fs::copy(
         repo().join("scripts/bench/ports/crampet/one-step.flow.yaml"),
         root.join(".crampet/flows/one-step.flow.yaml"),
     )
     .unwrap();
-    set_password(&root, "first-password-of-two");
+    fixture::set_password(&root, "first-password-of-two");
     let environment: BTreeMap<String, String> = std::env::vars()
         .filter(|(name, _)| !name.contains("TEST_USER"))
         .collect();
@@ -91,7 +83,7 @@ async fn reruns_share_a_driver_and_hide_each_others_secrets() {
 
     // When two runs type two passwords
     let mut logs = vec![run(&engine, &project, &["auth.sign-in"]).await.0];
-    set_password(&root, "second-password-of-two");
+    fixture::set_password(&root, "second-password-of-two");
     logs.push(run(&engine, &project, &["auth.sign-in"]).await.0);
 
     // Then neither is in a log of the driver they share

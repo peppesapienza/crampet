@@ -1,8 +1,6 @@
 //! Heal sessions with the live agents: Triage and the Healer on a scripted backend, the Healer
 //! through the heal tools over MCP, as `claude` reaches them.
 
-use crate::support;
-
 use crate::heal;
 use crate::mcp;
 
@@ -10,16 +8,14 @@ use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use crampet_agents::claude_code::{
     Content, Conversation, McpServerStatus, Session, Subtype, TerminalReason, Usage,
 };
 use crampet_agents::{AgentBackend, ClaudeCodeEvent, ClaudeCodeResult, EventHandler, Turn};
-use crampet_device::CrashReport;
 use crampet_engine::Adapters;
 use crampet_engine::session_event::{HealState, SessionEvent};
 use crampet_primitives::CrampetError;
@@ -190,36 +186,46 @@ fn events(healed: &Healed) -> Vec<&SessionEvent> {
     healed.entries.iter().map(|entry| &entry.event).collect()
 }
 
-#[tokio::test]
-async fn the_agents_repair_a_step_through_the_heal_tools() {
-    let scripted = Scripted::with(&[repair]);
-    let heals = renamed(&scripted).await;
+/// Gives each heal role a model of its own in `crampet.yaml`.
+fn pin_models(heals: &Heals) {
     let yaml = heals.project.root.join(".crampet/crampet.yaml");
     let mut config = fs::read_to_string(&yaml).unwrap();
     config.push_str("agents:\n  triage: { model: haiku }\n  healer: { model: opus }\n");
     fs::write(&yaml, config).unwrap();
+}
 
+#[tokio::test]
+async fn the_agents_repair_a_step_through_the_heal_tools() {
+    // Given a Healer that first tries to drop the step, and a model per role
+    let scripted = Scripted::with(&[repair]);
+    let heals = renamed(&scripted).await;
+    pin_models(&heals);
+
+    // When it's healed
     let healed = healed(&heals).await;
 
-    let (told, models) = {
+    // Then the removal is refused and the repair proposed
+    {
         let script = scripted.lock();
+        let told = &script.told;
+        assert!(told[0].contains("The patch was refused"), "{told:?}");
+        assert!(told[1].starts_with("Tapped"), "{told:?}");
         let models: Vec<_> = script
             .received
             .iter()
-            .map(|turn| turn.model.as_ref().unwrap().as_str().to_owned())
+            .map(|turn| turn.model.as_ref().unwrap().as_str())
             .collect();
-        (script.told.clone(), models)
-    };
-    assert!(told[0].contains("The patch was refused"), "{told:?}");
-    assert!(told[1].starts_with("Tapped"), "{told:?}");
+        assert_eq!(models, ["haiku", "opus"]);
+    }
     assert_eq!(healed.state(), HealState::Proposed);
-    assert_eq!(models, ["haiku", "opus"]);
     let proposal = heals.proposal(&healed.session).await.unwrap();
     assert!((proposal.cost_usd - 0.02).abs() < 1e-9);
     assert!(proposal.repairs.iter().all(|repair| {
         repair.reason == "The button is renamed"
             && repair.patch.patched.yaml().contains("id: \"new\"")
     }));
+
+    // Then the Healer's turn is logged and its taps traced
     let events = events(&healed);
     assert!(events.iter().any(|event| matches!(
         event,
@@ -230,20 +236,20 @@ async fn the_agents_repair_a_step_through_the_heal_tools() {
         SessionEvent::AgentSaid { role, .. } if role == "healer"
     )));
     let folder = heals.sessions_folder().join(healed.session.to_string());
-    assert!(
-        fs::read_to_string(folder.join("trace.json"))
-            .unwrap()
-            .contains("tap")
-    );
+    let trace = fs::read_to_string(folder.join("trace.json")).unwrap();
+    assert!(trace.contains("tap"));
 }
 
 #[tokio::test]
 async fn a_failed_repair_is_retried_in_the_same_conversation() {
+    // Given a Healer that is wrong, then right
     let scripted = Scripted::with(&[wrong, repair]);
     let heals = renamed(&scripted).await;
 
+    // When it's healed
     let healed = healed(&heals).await;
 
+    // Then the second turn resumes the first with what failed
     assert_eq!(healed.state(), HealState::Proposed);
     let received = &scripted.lock().received;
     assert!(matches!(received[2].conversation, Conversation::Resume(_)));
@@ -252,11 +258,14 @@ async fn a_failed_repair_is_retried_in_the_same_conversation() {
 
 #[tokio::test]
 async fn an_intent_the_healer_cant_reach_is_a_suspected_regression() {
+    // Given a Healer that reports the step unreachable
     let scripted = Scripted::with(&[give_up]);
     let heals = renamed(&scripted).await;
 
+    // When it's healed
     let healed = healed(&heals).await;
 
+    // Then what it tried is logged
     assert_eq!(healed.state(), HealState::SuspectedRegression);
     assert!(events(&healed).iter().any(|event| matches!(
         event,
@@ -266,12 +275,15 @@ async fn an_intent_the_healer_cant_reach_is_a_suspected_regression() {
 
 #[tokio::test]
 async fn adapters_without_a_fake_fail_a_turn_instead_of_starting_claude() {
+    // Given live heal agents on a test's adapters
     let flows = [("a.open", tapping("a.open", &["old"]))];
     let heals = Heals::live(&flows, &["new"], |adapters| adapters).await;
     let drift = heals.failure(&["a.open"]).await;
 
+    // When a drift is healed
     let healed = heals.healed(drift).await;
 
+    // Then the turn fails and says why
     assert_eq!(healed.state(), HealState::NeedsHuman);
     let log = format!("{:?}", healed.entries);
     assert!(
@@ -282,32 +294,27 @@ async fn adapters_without_a_fake_fail_a_turn_instead_of_starting_claude() {
 
 #[tokio::test]
 async fn without_claude_only_a_cause_the_rules_decide_is_healed() {
+    // Given a `claude` that isn't there, whatever this machine has
     let flows = [("a.open", tapping("a.open", &["old"]))];
     let heals = Heals::live(&flows, &["new"], Adapters::with_claude).await;
-    // A `claude` that isn't there, whatever this machine has.
     let settings = heals.engine.configuration().settings();
     fs::write(&settings, r#"{"claudePath":"/nonexistent/claude"}"#).unwrap();
-    let drift = heals.failure(&["a.open"]).await;
 
+    // When a drift is healed
+    let drift = heals.failure(&["a.open"]).await;
     let refused = heals.engine.start_heal(&heals.project, drift).await;
 
+    // Then it's refused before a session starts
     let error = refused.unwrap_err();
     assert_eq!(error.code, Code::AgentBackendUnavailable);
     assert!(error.hint.is_some());
     assert_eq!(heals.recorded().await, 0);
 
-    let report = support::folder().join("App.ips");
-    fs::write(&report, "crashed").unwrap();
-    heals.app.stopped.store(true, Ordering::SeqCst);
-    heals.platform.device.crash(CrashReport {
-        file: report,
-        app_id: "com.example.app".to_owned(),
-        date: SystemTime::now(),
-        exception: None,
-        reason: None,
-        frames: Vec::new(),
-    });
+    // When a crash is healed
+    heals.crash_the_app();
     let crash = heals.failure(&["a.open"]).await;
     let healed = heals.healed(crash).await;
+
+    // Then it needs no agent
     assert_eq!(healed.state(), HealState::SuspectedRegression);
 }

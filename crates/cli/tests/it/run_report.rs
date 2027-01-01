@@ -463,6 +463,7 @@ fn the_junit_report_has_the_summarys_flows_and_evidence() {
 
 #[test]
 fn a_flaky_flow_is_shown_with_what_failed_and_the_run_passes() {
+    // Given a run where one flow passed on its second attempt
     let report = report(concat(vec![
         flow("a", RunResultStatus::Failed),
         flow("a", RunResultStatus::Flaky),
@@ -470,8 +471,10 @@ fn a_flaky_flow_is_shown_with_what_failed_and_the_run_passes() {
         vec![state(SessionState::Completed)],
     ]));
 
+    // When it's summed up
     let summary = report.summary();
 
+    // Then it shows the flaky flow with its failure, and the run passes
     assert!(summary.contains("1 passed, 1 flaky"), "{summary}");
     assert!(
         summary.contains("! a flaky: passed on attempt 2\n✗ a failed at s2: Home greets the user"),

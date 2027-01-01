@@ -66,35 +66,33 @@ async fn proposed(heals: &Heals, run: &RunId) -> SessionId {
 
 #[tokio::test]
 async fn a_run_records_the_mode_of_heal_or_of_crampet_yaml_and_ci_takes_auto_only_from_heal() {
+    // Given a project whose mode is auto
     let heals = renamed("{ mode: auto }").await;
-    let ci = RunRequest {
-        trigger: Trigger::Ci,
-        ..on_sim_1()
-    };
-    for (request, mode) in [
-        (on_sim_1(), HealMode::Auto),
-        (ci.clone(), HealMode::Propose),
+    for (name, trigger, heal, mode) in [
+        ("the project's mode", None, None, HealMode::Auto),
+        ("CI", Some(Trigger::Ci), None, HealMode::Propose),
         (
-            RunRequest {
-                heal: Some(HealMode::Auto),
-                ..ci
-            },
+            "CI with --heal auto",
+            Some(Trigger::Ci),
+            Some(HealMode::Auto),
             HealMode::Auto,
         ),
-        (
-            RunRequest {
-                heal: Some(HealMode::Off),
-                ..on_sim_1()
-            },
-            HealMode::Off,
-        ),
+        ("--heal off", None, Some(HealMode::Off), HealMode::Off),
     ] {
-        assert_eq!(run(&heals, request).await.1, mode);
+        let mut request = RunRequest { heal, ..on_sim_1() };
+        request.trigger = trigger.unwrap_or(request.trigger);
+
+        // When a run starts
+        let (_, recorded) = run(&heals, request).await;
+
+        // Then it records the mode
+        assert_eq!(recorded, mode, "{name}");
     }
 }
 
 #[tokio::test]
 async fn a_run_with_heal_off_starts_nothing_and_asks_for_no_agent() {
+    // Given a failed run with --heal off
     let heals = renamed("{ mode: propose }").await;
     let off = RunRequest {
         heal: Some(HealMode::Off),
@@ -102,8 +100,12 @@ async fn a_run_with_heal_off_starts_nothing_and_asks_for_no_agent() {
     };
     let (run, _) = run(&heals, off).await;
 
-    assert_eq!(automatic(&heals, &run).await, []);
+    // When its heals and promotions are asked for
+    let requests = automatic(&heals, &run).await;
     let promoted = heals.engine.promote_fallbacks(&heals.project, &run).await;
+
+    // Then there are none, and no agent was made
+    assert_eq!(requests, []);
     assert_eq!(promoted.unwrap(), []);
     assert_eq!(
         heals.script.made.load(std::sync::atomic::Ordering::SeqCst),
@@ -113,29 +115,28 @@ async fn a_run_with_heal_off_starts_nothing_and_asks_for_no_agent() {
 
 #[tokio::test]
 async fn auto_applies_a_proposal_within_the_limits() {
+    // Given a pending proposal in auto mode
     let heals = renamed("{ mode: auto }").await;
     let (run, _) = run(&heals, on_sim_1()).await;
     let id = proposed(&heals, &run).await;
 
+    // When it's auto-applied
     let applied = heals.engine.auto_apply_heal(&heals.project, &id).await;
 
+    // Then the flow file is the patched flow
     assert!(applied.unwrap());
     let detail = heals.engine.heal(&heals.project, &id).await.unwrap();
     assert_eq!(detail.summary.proposal, Some(ProposalStatus::AutoApplied));
-    let patched = detail
-        .proposal
-        .unwrap()
-        .repairs
-        .iter()
-        .next()
-        .cloned()
-        .unwrap();
-    assert_eq!(heals.flow_file("a.open"), patched.patch.patched.yaml());
+    let proposal = detail.proposal.unwrap();
+    let repair = proposal.repairs.iter().next().unwrap();
+    assert_eq!(heals.flow_file("a.open"), repair.patch.patched.yaml());
 }
 
 #[tokio::test]
-async fn auto_leaves_a_proposal_over_the_limits_pending() {
+async fn a_proposal_stays_pending_unless_the_mode_is_auto_and_it_is_within_the_limits() {
+    // Given a mode or limits that don't allow applying
     for healing in [
+        "{ mode: propose }",
         "{ mode: auto, autoApply: { minConfidence: 0.95 } }",
         "{ mode: auto, autoApply: { allowedOps: [waitFor] } }",
     ] {
@@ -144,32 +145,20 @@ async fn auto_leaves_a_proposal_over_the_limits_pending() {
         let (run, _) = run(&heals, on_sim_1()).await;
         let id = proposed(&heals, &run).await;
 
+        // When it's auto-applied
         let applied = heals.engine.auto_apply_heal(&heals.project, &id).await;
 
+        // Then nothing is written
         assert!(!applied.unwrap(), "{healing}");
-        assert_eq!(heals.flow_file("a.open"), before);
-        assert_eq!(
-            heals.summary(&id).await.proposal,
-            Some(ProposalStatus::Pending)
-        );
+        assert_eq!(heals.flow_file("a.open"), before, "{healing}");
+        let status = heals.summary(&id).await.proposal;
+        assert_eq!(status, Some(ProposalStatus::Pending), "{healing}");
     }
 }
 
 #[tokio::test]
-async fn a_run_that_proposes_applies_nothing() {
-    let heals = renamed("{ mode: propose }").await;
-    let before = heals.flow_file("a.open");
-    let (run, _) = run(&heals, on_sim_1()).await;
-    let id = proposed(&heals, &run).await;
-
-    let applied = heals.engine.auto_apply_heal(&heals.project, &id).await;
-
-    assert!(!applied.unwrap());
-    assert_eq!(heals.flow_file("a.open"), before);
-}
-
-#[tokio::test]
 async fn the_engine_that_ran_with_an_artifacts_folder_can_heal_the_run() {
+    // Given a failed run that kept its artifacts elsewhere
     let heals = renamed("{ mode: propose }").await;
     let request = RunRequest {
         artifacts_directory: Some(heals.project.root.join("artifacts")),
@@ -177,10 +166,10 @@ async fn the_engine_that_ran_with_an_artifacts_folder_can_heal_the_run() {
     };
     let (run, _) = run(&heals, request).await;
 
+    // When it's healed
     let id = proposed(&heals, &run).await;
 
-    assert_eq!(
-        heals.summary(&id).await.proposal,
-        Some(ProposalStatus::Pending)
-    );
+    // Then there's a pending proposal
+    let status = heals.summary(&id).await.proposal;
+    assert_eq!(status, Some(ProposalStatus::Pending));
 }

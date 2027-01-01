@@ -126,35 +126,34 @@ async fn a_start_before_any_frame_captures_one() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_screen_nobody_marks_is_captured_once_in_a_while() {
-    let recorded = record();
+async fn an_unmarked_screen_is_captured_at_the_recordings_pace() {
+    // Between steps once every 5 s after the first; continuously four times a second.
+    for (pace, millis, captures) in [(Pace::Steps, 21_000, 5), (Pace::Continuous, 1990, 8)] {
+        // Given a recording
+        let recorded = record_at(pace);
 
-    sleep(Duration::from_secs(21)).await;
+        // When time passes with no marks
+        sleep(Duration::from_millis(millis)).await;
 
-    // The first, then one every 5 s.
-    assert_eq!(recorded.driver.captures(), 5);
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_continuous_recording_captures_four_times_a_second() {
-    let recorded = record_at(Pace::Continuous);
-
-    sleep(Duration::from_millis(1990)).await;
-
-    assert_eq!(recorded.driver.captures(), 8);
+        // Then it has captured at that pace
+        assert_eq!(recorded.driver.captures(), captures, "{pace:?}");
+    }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_change_between_two_steps_is_kept_only_by_a_continuous_recording() {
     for (pace, pictures) in [(Pace::Steps, 1), (Pace::Continuous, 2)] {
+        // Given a recording
         let recorded = record_at(pace);
         sleep(Duration::from_millis(10)).await;
 
+        // When a screen comes and goes between steps
         recorded.driver.show(b"spinner");
         sleep(Duration::from_secs(1)).await;
         recorded.driver.show(b"home");
         sleep(Duration::from_secs(1)).await;
 
+        // Then only a continuous recording has it
         let mut files: Vec<_> = recorded
             .lines()
             .into_iter()
@@ -168,10 +167,11 @@ async fn a_change_between_two_steps_is_kept_only_by_a_continuous_recording() {
 
 #[tokio::test(start_paused = true)]
 async fn a_continuous_start_right_after_a_result_doesnt_wait_for_the_results_capture() {
+    // Given a continuous recording
     let recorded = record_at(Pace::Continuous);
     sleep(Duration::from_millis(10)).await;
 
-    // When both are marked back to back
+    // When a result and a start are marked back to back
     recorded.driver.show(b"settings");
     recorded.recorder.mark_result(8);
     recorded.recorder.mark_start(9);
@@ -191,14 +191,17 @@ async fn a_continuous_start_right_after_a_result_doesnt_wait_for_the_results_cap
 /// The runner logs a result and the next step's start back to back.
 #[tokio::test(start_paused = true)]
 async fn a_start_right_after_a_result_names_the_results_picture() {
+    // Given a recording between steps
     let recorded = record();
     sleep(Duration::from_millis(10)).await;
 
+    // When a result and a start are marked back to back
     recorded.driver.show(b"settings");
     recorded.recorder.mark_result(8);
     recorded.recorder.mark_start(9);
     sleep(Duration::from_millis(10)).await;
 
+    // Then both have the result's picture
     assert_eq!(
         recorded.lines(),
         [
@@ -233,17 +236,20 @@ async fn a_results_mark_outlives_a_failed_capture() {
 /// A driver being started again can't take the result's picture before the next step acts.
 #[tokio::test(start_paused = true)]
 async fn a_start_after_a_results_failed_capture_keeps_the_picture_there_was() {
+    // Given a result whose capture failed
     let recorded = record();
     sleep(Duration::from_millis(10)).await;
-
     recorded.driver.fail(1);
     recorded.recorder.mark_result(5);
     sleep(Duration::from_millis(10)).await;
+
+    // When the next step starts
     // The step acts at once, as in `a_steps_start_keeps_the_screen_from_before_it_acts`.
     recorded.driver.show(b"tapped");
     recorded.recorder.mark_start(6);
     sleep(Duration::from_millis(10)).await;
 
+    // Then its start has the screen from before it
     assert_eq!(
         recorded.lines(),
         [
@@ -256,6 +262,7 @@ async fn a_start_after_a_results_failed_capture_keeps_the_picture_there_was() {
 
 #[tokio::test(start_paused = true)]
 async fn a_result_waiting_while_the_driver_is_replaced_gets_the_new_ones_screen() {
+    // Given a recording of whichever driver is current
     let driver = Arc::new(PictureDriver::default());
     driver.show(b"home");
     let folder = track_folder();
@@ -271,12 +278,14 @@ async fn a_result_waiting_while_the_driver_is_replaced_gets_the_new_ones_screen(
     let recorder = Recorder::start(frames, folder.frame_track(), Pace::Steps);
     sleep(Duration::from_millis(10)).await;
 
+    // When a result is marked on a dying driver, which is then replaced
     driver.fail(usize::MAX);
     recorder.mark_result(5);
     sleep(Duration::from_secs(1)).await;
     *current.lock().unwrap() = ui_driver(&replacement);
     sleep(Duration::from_secs(1)).await;
 
+    // Then the mark gets the new driver's screen
     assert_eq!(recorder.stop().await.unwrap(), 0);
     let track = folder.frames().unwrap();
     let result = track.iter().find(|frame| frame.seq == Some(5)).unwrap();
@@ -325,7 +334,6 @@ async fn stopping_keeps_what_is_marked_and_a_last_frame() {
 
     // Then no mark is lost and both frames are written
     assert_eq!(lost, 0);
-
     let seqs: Vec<_> = folder
         .frames()
         .unwrap()

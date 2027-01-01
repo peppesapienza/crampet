@@ -126,10 +126,11 @@ fn state(events: &[SessionEvent]) -> Option<HealState> {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a simulator and claude: CRAMPET_E2E=1"]
-async fn heals_a_drift_and_calls_a_crash_a_regression() {
+async fn a_drift_is_healed_and_a_crash_is_called_a_regression() {
     if std::env::var("CRAMPET_E2E").as_deref() != Ok("1") {
         return;
     }
+    // Given a run with a drifted flow and a crashing one
     let device = DeviceId::new(std::env::var("CRAMPET_E2E_DEVICE_ID").unwrap());
     let root = fixture_copy();
     let mut environment: BTreeMap<String, String> = std::env::vars().collect();
@@ -149,8 +150,9 @@ async fn heals_a_drift_and_calls_a_crash_a_regression() {
         found.cloned().unwrap_or_else(|| panic!("{flow} passed"))
     };
 
-    // The rules decide this one: first, so it can't lean on an agent already made.
+    // When the crash is healed: first, so it can't lean on an agent already made
     let (_, crash) = healed(&engine, &project, cause("settings.about")).await;
+    // Then the rules alone call it a regression
     assert_eq!(state(&crash), Some(HealState::SuspectedRegression));
     assert!(crash.contains(&SessionEvent::HealClassified {
         class: HealClass::Regression
@@ -161,7 +163,10 @@ async fn heals_a_drift_and_calls_a_crash_a_regression() {
             .any(|event| matches!(event, SessionEvent::AgentStarted { .. }))
     );
 
+    // When the drift is healed
     let (session, drift) = healed(&engine, &project, cause(DRIFTED)).await;
+
+    // Then a repair is proposed
     assert_eq!(state(&drift), Some(HealState::Proposed));
     let detail = engine.heal(&project, &session).await.unwrap();
     let proposal = detail.proposal.unwrap();
