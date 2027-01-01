@@ -1,6 +1,7 @@
 //! `crampet.sqlite`, the index (D37).
 
 mod ffi;
+mod heals;
 mod projects;
 mod records;
 mod runs;
@@ -17,13 +18,14 @@ use crampet_primitives::error::Code;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 use tracing::debug;
 
+pub use heals::SqliteHealRepository;
 pub use projects::SqliteProjectRepository;
 pub use records::lookup_key;
 pub use runs::SqliteRunRepository;
 
-/// `crampet.sqlite`: the index of projects, runs, their results and the flow versions that ran
-/// (docs/02-architecture.md §5). It can be rebuilt from the sessions' event logs (D37), so it's
-/// never the only copy of anything.
+/// `crampet.sqlite`: the index of projects, runs, their results, the flow versions that ran and
+/// heals (docs/02-architecture.md §5). It can be rebuilt from the sessions' folders (D37), so
+/// it's never the only copy of anything.
 ///
 /// One file per machine, shared by the app and the CLI: WAL mode, so readers never wait, and `IMMEDIATE` write transactions that take the
 /// lock before reading, waiting up to `BUSY_TIMEOUT` for another process's write instead of

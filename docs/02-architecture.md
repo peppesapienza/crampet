@@ -255,6 +255,7 @@ sequenceDiagram
 ```
 ~/Library/Application Support/Crampet/
   crampet.sqlite                          # rebuildable index (§5.1)
+  heals.lock                              # held while a heal is accepted or rejected
   settings.json                           # this machine's settings, shared by the app and the CLI
   background/                             # the background service's address, lock and log (ADR-0020)
   driver/<crampet-version>/<xcode-build>/<source-hash>/   # CrampetDriver built from sources (.xctestrun) cache (D55); installs ship it built
@@ -263,6 +264,7 @@ sequenceDiagram
   projects/<projectId>/sessions/<sessionId>/
     events.ndjson                         # append-only event log (source of truth for the session)
     session.lock                          # held by the session's writer (§5.2)
+    proposal.json, decision.json          # a heal session's proposal, and what was decided (ADR-0021)
     artifacts/                            # evidence: snapshots (an element per line, D65), screenshots, logs, transcripts
       <flow-id>/                          # a run's evidence (D30): <flow-id>@2 for a retry
         001-s1.snapshot.json              # every step, in run order (D26)
@@ -305,6 +307,7 @@ file is the one the Swift build wrote, migrations table included, so it opens as
 | `run_results` | one flow's result in a run, with the version that ran |
 | `called_flows` | a flow a result called with `runFlow`, with its version |
 | `step_results` | one step of a result |
+| `heals` | a heal session: its run, the flow that failed, its state, class, cost and decision (ADR-0021) |
 
 - Evidence (snapshots, screenshots, crash reports) isn't in the index: it's in the session's `artifacts/` folder, named
   by D30, and found from the run's session, the flow id and the step path.

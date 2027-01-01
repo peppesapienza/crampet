@@ -435,14 +435,17 @@ fn insert_result(transaction: &Transaction<'_>, recorded: &RecordedResult) -> Re
     Ok(())
 }
 
-fn conversion(
+pub(super) fn conversion(
     column: usize,
     error: impl std::error::Error + Send + Sync + 'static,
 ) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, Box::new(error))
 }
 
-fn column<T: serde::de::DeserializeOwned>(row: &Row<'_>, index: usize) -> rusqlite::Result<T> {
+pub(super) fn column<T: serde::de::DeserializeOwned>(
+    row: &Row<'_>,
+    index: usize,
+) -> rusqlite::Result<T> {
     from_raw(&row.get::<_, String>(index)?).map_err(|error| conversion(index, error))
 }
 
@@ -502,7 +505,7 @@ fn run_row(row: &Row<'_>) -> Result<Run, Failure> {
     })
 }
 
-fn uuid_error(raw: &str) -> std::io::Error {
+pub(super) fn uuid_error(raw: &str) -> std::io::Error {
     std::io::Error::other(format!("`{raw}` isn't a UUID"))
 }
 

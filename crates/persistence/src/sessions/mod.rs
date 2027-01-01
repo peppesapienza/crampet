@@ -93,4 +93,14 @@ impl SessionFolder {
     pub fn trace(&self) -> PathBuf {
         self.path.join("trace.json")
     }
+
+    /// A heal session's `HealProposal`, written once (ADR-0021).
+    pub fn proposal(&self) -> PathBuf {
+        self.path.join("proposal.json")
+    }
+
+    /// What was decided about that proposal.
+    pub fn decision(&self) -> PathBuf {
+        self.path.join("decision.json")
+    }
 }

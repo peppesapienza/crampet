@@ -14,8 +14,8 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-pub use flow_files::FlowFiles;
-pub use index::{IndexStore, SqliteProjectRepository, SqliteRunRepository};
+pub use flow_files::{FlowFiles, Replaced};
+pub use index::{IndexStore, SqliteHealRepository, SqliteProjectRepository, SqliteRunRepository};
 pub use project_folder::ProjectFolder;
 pub use sessions::event_log::{self, EventLog, LoggedEvent};
 pub use sessions::lock::{self, SessionLock};

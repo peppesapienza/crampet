@@ -14,7 +14,7 @@ use support::{TemporaryFolder, since_1970};
 #[tokio::test]
 async fn migrates_a_new_store() {
     let store = IndexStore::in_memory().unwrap();
-    assert_eq!(store.applied_migrations().await.unwrap(), ["v1"]);
+    assert_eq!(store.applied_migrations().await.unwrap(), ["v1", "v2"]);
 }
 
 #[tokio::test]
@@ -33,7 +33,7 @@ async fn reopens_a_file_without_migrating_again() {
         .unwrap();
     let second = IndexStore::open(&path).unwrap();
 
-    assert_eq!(second.applied_migrations().await.unwrap(), ["v1"]);
+    assert_eq!(second.applied_migrations().await.unwrap(), ["v1", "v2"]);
     let known = SqliteProjectRepository::new(second)
         .projects()
         .await

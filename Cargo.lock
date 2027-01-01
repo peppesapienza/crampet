@@ -1549,6 +1549,7 @@ dependencies = [
  "crampet-device",
  "crampet-execution",
  "crampet-flows",
+ "crampet-healing",
  "crampet-primitives",
  "crampet-projects",
  "directories",

@@ -330,7 +330,10 @@ CREATE INDEX "run_result_by_flow" ON "run_results"("flow_id", "finished_at");
 CREATE TABLE "called_flows" ("run_result_id" INTEGER NOT NULL REFERENCES "run_results"("id") ON DELETE CASCADE, "flow_id" TEXT NOT NULL, "flow_snapshot_id" INTEGER NOT NULL REFERENCES "flow_snapshots"("id"), PRIMARY KEY ("run_result_id", "flow_id"));
 CREATE INDEX "called_flows_on_flow_snapshot_id" ON "called_flows"("flow_snapshot_id");
 CREATE TABLE "step_results" ("run_result_id" INTEGER NOT NULL REFERENCES "run_results"("id") ON DELETE CASCADE, "position" INTEGER NOT NULL, "path" TEXT NOT NULL, "flow_id" TEXT NOT NULL, "status" TEXT NOT NULL, "duration_ms" INTEGER NOT NULL, "warnings" TEXT NOT NULL, "error_code" TEXT, "error_message" TEXT, "error_hint" TEXT, PRIMARY KEY ("run_result_id", "position"));
+CREATE TABLE "heals" ("id" TEXT PRIMARY KEY NOT NULL, "project_id" TEXT NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE, "run_id" TEXT NOT NULL REFERENCES "runs"("id") ON DELETE CASCADE, "flow_id" TEXT NOT NULL, "started_at" DOUBLE NOT NULL, "state" TEXT NOT NULL, "class" TEXT, "cost_usd" DOUBLE NOT NULL, "decision" TEXT);
+CREATE INDEX "heal_by_project" ON "heals"("project_id", "started_at");
 migration	v1
+migration	v2
 
 # index rows for the run
 runs	completed	ios	cli	local	off	1	0
