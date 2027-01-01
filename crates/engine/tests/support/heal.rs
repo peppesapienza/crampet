@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use crampet_agents::AgentRole;
 use crampet_agents::claude_code::Content;
-use crampet_agents::{AgentBackend, AgentRole, ClaudeCodeResult, Turn};
 use crampet_device::{ActionOutcome, AppState, ElementAction, ElementTarget, Method, Snapshot};
 use crampet_device_test_support::{Element, ScreenOnlyDriver, stacking, ui_driver};
 use crampet_engine::session_event::{HealState, SessionEntry, SessionEvent};
@@ -260,17 +260,6 @@ impl Healer for Agents {
     }
 }
 
-/// The backend `start_heal` finds, which scripted agents never call.
-#[derive(Debug)]
-struct NoAgents;
-
-#[async_trait]
-impl AgentBackend for NoAgents {
-    async fn run(&self, _: Turn) -> Result<ClaudeCodeResult, CrampetError> {
-        Err(CrampetError::new(Code::Internal, "No agent runs here"))
-    }
-}
-
 /// A flow that taps each of `buttons` in turn.
 pub fn tapping(id: &str, buttons: &[&str]) -> String {
     let mut steps = String::new();
@@ -311,7 +300,7 @@ impl Heals {
         staging: Option<&str>,
     ) -> Self {
         let scripted = |adapters: Adapters, script: &Arc<Script>, app: &Arc<App>| {
-            adapters.with_agents(NoAgents).with_healing(FakeHealing {
+            adapters.with_healing(FakeHealing {
                 script: Arc::clone(script),
                 app: Arc::clone(app),
             })
@@ -319,7 +308,7 @@ impl Heals {
         Self::on(flows, buttons, staging, scripted).await
     }
 
-    /// With the live heal agents on the adapters `agents` makes: its own backend, or none.
+    /// With the live heal agents on the adapters `agents` makes, from ones where no agent starts.
     pub async fn live(
         flows: &[(&str, String)],
         buttons: &[&str],

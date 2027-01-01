@@ -62,12 +62,6 @@ impl Running {
         // Engine answers from tokio's threads.
         cx.executor().allow_parking();
         let harness = Harness::new(Engine::default());
-        // A failed run would start heals, with whatever `claude` this machine has.
-        OpenOptions::new()
-            .append(true)
-            .open(harness.project.root.join(".crampet/crampet.yaml"))
-            .and_then(|mut config| config.write_all(b"healing: { mode: off }\n"))
-            .unwrap();
         let store = engine_support::folder();
         let mut stored = Stored::load(&store);
         prepare(&mut stored, &CheckoutReference::of(&harness.project));
@@ -335,6 +329,15 @@ fn settings_choose_the_appearance_and_keep_it(cx: &mut TestAppContext) {
     assert_eq!(app.stored().appearance(), Appearance::Light);
 }
 
+/// A failed run's heals use the driver too: these tests watch what runs alone do to it.
+fn turn_healing_off(app: &Running) {
+    OpenOptions::new()
+        .append(true)
+        .open(app.harness.project.root.join(".crampet/crampet.yaml"))
+        .and_then(|mut config| config.write_all(b"healing: { mode: off }\n"))
+        .unwrap();
+}
+
 /// What happened to the driver between runs.
 fn kept_and_stopped(app: &Running) -> Vec<String> {
     let mut log = app.harness.platform.log();
@@ -345,6 +348,7 @@ fn kept_and_stopped(app: &Running) -> Vec<String> {
 #[gpui::test]
 fn the_driver_stays_for_the_next_run_until_the_window_closes(cx: &mut TestAppContext) {
     let app = Running::start(cx, |_, _| {});
+    turn_healing_off(&app);
     let (window, project) = app.open_project(cx);
     pick_the_simulator(cx, &project);
 
@@ -361,6 +365,7 @@ fn the_driver_stays_for_the_next_run_until_the_window_closes(cx: &mut TestAppCon
 #[gpui::test]
 fn settings_choose_whether_the_driver_stays(cx: &mut TestAppContext) {
     let app = Running::start(cx, |_, _| {});
+    turn_healing_off(&app);
     let (window, project) = app.open_project(cx);
     pick_the_simulator(cx, &project);
     cx.update(desktop::open_settings);

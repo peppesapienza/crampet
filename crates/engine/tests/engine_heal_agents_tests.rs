@@ -22,6 +22,7 @@ use crampet_agents::claude_code::{
 };
 use crampet_agents::{AgentBackend, ClaudeCodeEvent, ClaudeCodeResult, EventHandler, Turn};
 use crampet_device::CrashReport;
+use crampet_engine::Adapters;
 use crampet_engine::session_event::{HealState, SessionEvent};
 use crampet_primitives::CrampetError;
 use crampet_primitives::error::Code;
@@ -266,9 +267,25 @@ async fn an_intent_the_healer_cant_reach_is_a_suspected_regression() {
 }
 
 #[tokio::test]
-async fn without_claude_only_a_cause_the_rules_decide_is_healed() {
+async fn adapters_without_a_fake_fail_a_turn_instead_of_starting_claude() {
     let flows = [("a.open", tapping("a.open", &["old"]))];
     let heals = Heals::live(&flows, &["new"], |adapters| adapters).await;
+    let drift = heals.failure(&["a.open"]).await;
+
+    let healed = heals.healed(drift).await;
+
+    assert_eq!(healed.state(), HealState::NeedsHuman);
+    let log = format!("{:?}", healed.entries);
+    assert!(
+        log.contains("This test started an agent without a fake"),
+        "{log}"
+    );
+}
+
+#[tokio::test]
+async fn without_claude_only_a_cause_the_rules_decide_is_healed() {
+    let flows = [("a.open", tapping("a.open", &["old"]))];
+    let heals = Heals::live(&flows, &["new"], Adapters::with_claude).await;
     // A `claude` that isn't there, whatever this machine has.
     let settings = heals.engine.configuration().settings();
     fs::write(&settings, r#"{"claudePath":"/nonexistent/claude"}"#).unwrap();

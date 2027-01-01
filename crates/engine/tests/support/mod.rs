@@ -46,7 +46,13 @@ pub fn folder() -> PathBuf {
 
 /// An engine with a store of its own, so tests never touch the machine's.
 pub fn engine(environment: &[(&str, &str)]) -> Engine {
-    Engine::new(configuration(environment))
+    engine_on_host(configuration(environment))
+}
+
+/// This host's adapters, but no agent can start: only a live suite builds `Engine::new`.
+pub fn engine_on_host(configuration: EngineConfiguration) -> Engine {
+    let adapters = Adapters::live(&configuration).without_agents();
+    Engine::with_adapters(configuration, adapters)
 }
 
 pub fn configuration(environment: &[(&str, &str)]) -> EngineConfiguration {

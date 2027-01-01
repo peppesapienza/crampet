@@ -50,10 +50,10 @@ fn driver_launcher(
     crampet_device_ios::XcuiTestDriverLauncher::new(configuration.driver_cache(), &environment)
 }
 
-/// The Keychain stores (the same items the Swift build uses) and the login shell agents'
-/// variables come from.
+/// `claude`, the Keychain stores (the same items the Swift build uses) and the login shell
+/// agents' variables come from.
 fn with_agent_stores(adapters: Adapters, configuration: &EngineConfiguration) -> Adapters {
-    adapters.with_agent_stores(
+    adapters.with_claude().with_agent_stores(
         crampet_agents::KeychainApiKeyStore::default(),
         crampet_agents::KeychainAgentSecretStore::default(),
         crampet_agents::LoginShell::with_runner(
