@@ -272,8 +272,12 @@ impl SessionTools {
             debug!(tool = %request.name, outcome = "error", code = %Code::InvalidArguments, "tool call");
             return ToolOutput::error(format!("Unknown tool `{}`", request.name));
         };
+        let ends = self.tools.iter().filter(|tool| tool.ends_turn);
         if !tool.ends_turn
-            && let Some(refusal) = self.budget.as_ref().and_then(|budget| budget.refusal())
+            && let Some(refusal) = self
+                .budget
+                .as_ref()
+                .and_then(|budget| budget.refusal(ends.map(|tool| tool.name.as_str())))
         {
             debug!(tool = %tool.name, outcome = "error", code = %refusal.code, "tool call");
             return ToolOutput::error(refusal.to_string());

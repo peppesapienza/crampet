@@ -3,14 +3,18 @@
 use crate::support;
 
 use std::sync::Arc;
+use std::time::Duration;
 
-use crampet_agent_tools::{DangerousLabels, PatchCheck, ToolOutput, TurnEnd};
+use crampet_agent_tools::{
+    AgentToolServer, DangerousLabels, PatchCheck, ToolBudget, ToolOutput, TurnEnd,
+};
 use crampet_device_test_support::Element;
 use crampet_flows::{Flow, FlowPatch};
 use crampet_healing::HealPatch;
 use crampet_primitives::Role;
+use crampet_projects::config::Budget;
 use serde_json::{Value, json};
-use support::{NavigationDriver, TracedOptions, TracedTools, ref_of};
+use support::{Client, NavigationDriver, TracedOptions, TracedTools, ref_of};
 
 /// The fixture's card screen after a rename.
 fn card() -> Vec<Element> {
@@ -107,6 +111,38 @@ fn offers_the_device_tools_and_the_two_ends_but_none_of_authorings() {
             "report_unreachable",
         ]
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_spent_budget_points_at_the_ends_a_heal_has() {
+    let traced = traced(DangerousLabels::default());
+    let spent = ToolBudget::new(Budget {
+        max_turns: 0,
+        max_usd: 1.0,
+        max_time: Duration::from_secs(60),
+    });
+    let server = AgentToolServer::default();
+    let endpoint = server
+        .open_session(
+            traced.tools.heal_tools(check()).unwrap(),
+            traced.tools.scope().clone(),
+            Some(Arc::new(spent)),
+        )
+        .await
+        .unwrap();
+    let client = Client::connected(&endpoint).await;
+
+    let refused = client.call_tool("observe", json!({})).await;
+
+    assert!(refused.is_error());
+    assert!(
+        refused
+            .text()
+            .contains("Call `propose_patch` or `report_unreachable`, then end your turn"),
+        "{}",
+        refused.text()
+    );
+    server.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -63,14 +63,22 @@ impl ToolBudget {
     }
 
     /// What a tool that doesn't end the turn gets instead of running, or `None` while it may run.
-    pub(crate) fn refusal(&self) -> Option<CrampetError> {
+    /// `ends`: the session's tools that do, which the agent is told to call.
+    pub(crate) fn refusal<'a>(&self, ends: impl Iterator<Item = &'a str>) -> Option<CrampetError> {
         let limit = self.exceeded()?;
+        let ends: Vec<&str> = ends.collect();
+        // `finish` takes the summary the hint asks for, and authoring's text is a contract.
+        let hint = if ends.contains(&"finish") {
+            "Call `finish` saying what you did and what's left, then end your turn".to_owned()
+        } else {
+            format!("Call `{}`, then end your turn", ends.join("` or `"))
+        };
         Some(
             CrampetError::new(
                 Code::BudgetExceeded,
                 format!("This session's budget of {} is spent", self.describe(limit)),
             )
-            .with_hint("Call `finish` saying what you did and what's left, then end your turn"),
+            .with_hint(hint),
         )
     }
 
