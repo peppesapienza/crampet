@@ -135,6 +135,11 @@ recorded, mapped to a `HealOutcome`, each invocation's spend and every event.
   is `AGENT_OUTPUT_INVALID` (or `BUDGET_EXCEEDED` when a cap stopped it), which the session ends as `needsHuman`. The
   prompt has the agent end that way when the journey needs more than a repair may change, or the budget runs out.
 
+`engine` connects both in a heal session (`heal_pipeline/live.rs`), on `agents.triage.model` and
+`agents.healer.model`. The tool session serves the Healer's tools with the project's `dangerousLabels` and the
+`agents.healer.budget`, with Claude Code's own caps just past it (D38), and the session's folder keeps the actions as
+its `trace.json`.
+
 ## 2. Device tools (served by `agent-tools`)
 
 The tool set is closed and implemented over `DeviceSession` by `DeviceTools` (`crates/agent-tools/src/tools/`), whose

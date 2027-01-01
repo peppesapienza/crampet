@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use crampet_device::{DeviceId, DeviceLocale};
 use crampet_execution::{Run, RunRepository, RunStatus};
 use crampet_flows::FlowLibrary;
-use crampet_healing::{Cause, HealRecord, HealSession, Origin, causes};
+use crampet_healing::{Cause, HealRecord, HealRepository, HealSession, Origin, causes};
 use crampet_persistence::{SessionFolder, SessionStore, SqliteRunRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, RunId, SessionId};
@@ -90,6 +90,7 @@ impl Engine {
     /// - `CONFIG_INVALID` when `crampet.yaml` pins no device or an invalid one;
     /// - `FLOW_INVALID` when the project's flows don't read;
     /// - `UNSUPPORTED` for a platform Crampet can't run here;
+    /// - `AGENT_BACKEND_UNAVAILABLE` when `claude` can't be found and the cause needs an agent;
     /// - `STORAGE_FAILED` when the run's folder, the session's log or the index can't be used.
     ///
     /// Needs a Tokio runtime: the session runs as a task of its own, after the heal sessions
@@ -106,12 +107,6 @@ impl Engine {
         };
         let app_id = project.config.targets.target(platform)?.app_id().to_owned();
         self.adapters().on(platform)?;
-        let Some(healing) = self.adapters().healing.clone() else {
-            return Err(CrampetError::new(
-                Code::Unsupported,
-                "Healing isn't available yet",
-            ));
-        };
         let device = device_spec(
             request.device.as_ref(),
             request.locale.as_ref(),
@@ -161,7 +156,13 @@ impl Engine {
         };
         let (session, started) = HealSession::start(origin, request.cause.clone(), failed)?;
         let folder = SessionStore::new(&self.configuration().store).folder(&id, project.id());
-        let repository = healing.repository()?;
+        // Asked for only now: a cause the rules decide needs no agent and no sign-in.
+        let backend = if session.state().is_terminal() {
+            None
+        } else {
+            Some(self.agent_backend().await?)
+        };
+        let repository: Arc<dyn HealRepository> = Arc::new(self.heal_repository()?);
         let heal = HealRecord {
             id,
             project_id: project.id().clone(),
@@ -196,7 +197,8 @@ impl Engine {
             },
             run_session: run.session_id,
             run_build: run.setup.build.clone(),
-            healing,
+            healing: Arc::clone(&self.adapters().healing),
+            backend,
             repository,
             record: heal,
             log,

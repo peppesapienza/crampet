@@ -3,6 +3,8 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
+use crampet_agents::AgentRole;
+use crampet_agents::claude_code::Content;
 use crampet_device::{DeviceFrame, ScreenFrames, UiDriver};
 use crampet_execution::RunResult;
 use crampet_persistence::{EventLog, SessionFolder, SessionLock};
@@ -122,6 +124,40 @@ impl LiveSession {
 
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    // The agents' narration: a log that can't be written fails the session at its next state
+    // change.
+
+    /// The agent of `role` started on `model` (D12).
+    pub(crate) fn agent_started(&self, role: AgentRole, model: &str) {
+        let _ = self.record(&SessionEvent::AgentStarted {
+            role: role.as_str().to_owned(),
+            model: model.to_owned(),
+        });
+    }
+
+    /// What it says: each block of text with anything in it.
+    pub(crate) fn agent_said(&self, role: AgentRole, contents: &[Content]) {
+        for content in contents {
+            if let Content::Text(text) = content
+                && !text.trim().is_empty()
+            {
+                let _ = self.record(&SessionEvent::AgentSaid {
+                    role: role.as_str().to_owned(),
+                    text: text.clone(),
+                });
+            }
+        }
+    }
+
+    /// What one `claude` invocation spent.
+    pub(crate) fn agent_spent(&self, role: AgentRole, turns: i64, cost_usd: f64) {
+        let _ = self.record(&SessionEvent::AgentSpent {
+            role: role.as_str().to_owned(),
+            turns,
+            cost_usd,
+        });
     }
 
     /// Writes the evidence of a flow's `attempt` to the session's folder and logs each file (D30).

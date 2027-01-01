@@ -23,7 +23,7 @@ use crampet_agent_tools::{
     AgentToolServer, DangerousLabels, DeviceTools, DeviceToolsOptions, LifecycleRelauncher, Limit,
     SecretScope, ToolBudget, TraceRecorder, TurnEnd,
 };
-use crampet_agents::claude_code::{ClaudeCodeEvent, ClaudeModel, Content, McpServer};
+use crampet_agents::claude_code::{ClaudeCodeEvent, ClaudeModel, McpServer};
 use crampet_agents::roles::{OperatorHost, Spend};
 use crampet_agents::{
     AgentBackend, AgentRole, EventHandler, OperatorAgent, PlannerAgent, SynthesisReviewerAgent,
@@ -50,6 +50,7 @@ use crate::contexts::runner_configuration;
 use crate::device_preparation::Preparation;
 use crate::live_session::LiveSession;
 use crate::session_event::{FlowRecord, FlowText, LogLevel, SessionEvent};
+use crate::trace_log::TraceLog;
 
 pub(crate) struct AuthoringPipeline {
     pub(crate) control: Arc<AuthoringControl>,
@@ -240,10 +241,10 @@ impl AuthoringPipeline {
         Arc::new(move |event| {
             match event {
                 ClaudeCodeEvent::Started(info) => {
-                    log_started(&session, role, info.model.as_ref().unwrap_or(&requested));
+                    session.agent_started(role, info.model.as_ref().unwrap_or(&requested).as_str());
                 }
                 ClaudeCodeEvent::Finished(result) => {
-                    log_spent(&session, role, result.turns, result.cost_usd);
+                    session.agent_spent(role, result.turns, result.cost_usd);
                 }
                 _ => {}
             }
@@ -686,7 +687,8 @@ impl OperatorHost for Host {
 
     async fn spent(&self, _session: &SessionId, spend: Spend) {
         self.budget.add(spend.turns, spend.usd);
-        log_spent(&self.session, AgentRole::Operator, spend.turns, spend.usd);
+        self.session
+            .agent_spent(AgentRole::Operator, spend.turns, spend.usd);
     }
 
     /// Logs what the Operator's `claude` says: the model it started on (D12), its words, and the
@@ -696,19 +698,11 @@ impl OperatorHost for Host {
         match event {
             ClaudeCodeEvent::Started(info) => {
                 let model = info.model.as_ref().unwrap_or(&self.model);
-                log_started(&self.session, AgentRole::Operator, model);
+                self.session
+                    .agent_started(AgentRole::Operator, model.as_str());
             }
             ClaudeCodeEvent::Assistant(contents) => {
-                for content in contents {
-                    if let Content::Text(text) = content
-                        && !text.trim().is_empty()
-                    {
-                        let _ = self.session.record(&SessionEvent::AgentSaid {
-                            role: "operator".to_owned(),
-                            text,
-                        });
-                    }
-                }
+                self.session.agent_said(AgentRole::Operator, &contents);
             }
             ClaudeCodeEvent::ToolResults(_) => {
                 let _ = self.trace.log().await;
@@ -717,125 +711,6 @@ impl OperatorHost for Host {
             | ClaudeCodeEvent::Finished(_)
             | ClaudeCodeEvent::Other(_) => {}
         }
-    }
-}
-
-// Narration: a log that can't be written fails the session at its next state change.
-fn log_started(session: &LiveSession, role: AgentRole, model: &ClaudeModel) {
-    let _ = session.record(&SessionEvent::AgentStarted {
-        role: role.as_str().to_owned(),
-        model: model.as_str().to_owned(),
-    });
-}
-
-fn log_spent(session: &LiveSession, role: AgentRole, turns: i64, cost_usd: f64) {
-    let _ = session.record(&SessionEvent::AgentSpent {
-        role: role.as_str().to_owned(),
-        turns,
-        cost_usd,
-    });
-}
-
-/// A JPEG of the screen the action at an entry left; `None` when there's none to keep (a later
-/// call moved the device on, a secret is on screen).
-type Screen = Arc<
-    dyn Fn(usize) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<Vec<u8>>> + Send>>
-        + Send
-        + Sync,
->;
-
-/// Logs a trace's entries as they're recorded, once each and in order, and writes `trace.json`.
-/// The Operator's events log after each tool call; the pipeline saves after each turn. After
-/// logging actions it keeps a picture of the screen the last one left in `artifacts/walk~screens/`,
-/// for the human's review of the walk, unless the device has moved on since.
-///
-/// The only way to the recorder's restart, so restarting it always resets `logged` with it.
-struct TraceLog {
-    recorder: Arc<TraceRecorder>,
-    session: Arc<LiveSession>,
-    screen: Option<Screen>,
-    /// One flush at a time: two would log entries twice.
-    state: tokio::sync::Mutex<Logged>,
-}
-
-#[derive(Default)]
-struct Logged {
-    entries: usize,
-    /// Not reset by a restart: a rejected walk's pictures stay with its entries in the log.
-    screens: usize,
-}
-
-impl TraceLog {
-    fn new(
-        recorder: Arc<TraceRecorder>,
-        session: Arc<LiveSession>,
-        screen: Option<Screen>,
-    ) -> Self {
-        Self {
-            recorder,
-            session,
-            screen,
-            state: tokio::sync::Mutex::new(Logged::default()),
-        }
-    }
-
-    /// Logs what's new.
-    async fn log(&self) -> Result<(), CrampetError> {
-        self.flush(false).await
-    }
-
-    /// Logs what's new and writes `trace.json`, which costs the whole trace: once a turn, not
-    /// once a tool call.
-    async fn save(&self) -> Result<(), CrampetError> {
-        self.flush(true).await
-    }
-
-    async fn flush(&self, writing: bool) -> Result<(), CrampetError> {
-        let mut logged = self.state.lock().await;
-        let trace = self.recorder.trace();
-        let entries = trace.entries();
-        // The screen now is the one the last new action left.
-        let last_action = (logged.entries..entries.len())
-            .rev()
-            .find(|&index| matches!(entries[index], crampet_device::trace::Entry::Action(_)));
-        while logged.entries < entries.len() {
-            let index = logged.entries;
-            // Counted before it's written: a log that can't be written fails the session anyway.
-            logged.entries += 1;
-            if let Some(event) = SessionEvent::trace(&entries[index]) {
-                self.session.record(&event)?;
-            }
-            if Some(index) == last_action {
-                self.keep_screen(index, &mut logged).await?;
-            }
-        }
-        if writing {
-            self.session.folder.write_trace(&trace)?;
-        }
-        Ok(())
-    }
-
-    /// The screen the action at `entry` left, as `walk~screens/<NNN>.jpg`.
-    async fn keep_screen(&self, entry: usize, logged: &mut Logged) -> Result<(), CrampetError> {
-        let Some(screen) = &self.screen else {
-            return Ok(());
-        };
-        let Some(jpeg) = screen(entry).await else {
-            return Ok(());
-        };
-        logged.screens += 1;
-        let path = SessionEvent::walk_screen(u32::try_from(logged.screens).unwrap_or(u32::MAX));
-        self.session.folder.write_artifact(&jpeg, &path)?;
-        self.session
-            .record(&SessionEvent::ArtifactCreated { path })?;
-        Ok(())
-    }
-
-    /// Starts the trace over for a new recording; the log keeps the rejected one's entries.
-    async fn restart(&self) {
-        let mut logged = self.state.lock().await;
-        self.recorder.restart();
-        logged.entries = 0;
     }
 }
 
@@ -855,6 +730,3 @@ impl Engine {
         self.drop_session(session, ended);
     }
 }
-
-#[cfg(test)]
-mod tests;

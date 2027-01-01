@@ -1,26 +1,25 @@
-//! What a heal session reaches outside Engine through: its agents, which work on the session's
-//! device, and the record of heals. `Adapters::with_healing` sets them.
+//! What a heal session reaches its agents through, which work on the session's device.
+//! `Adapters::with_healing` replaces the live ones.
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use crampet_agent_tools::{AppRelauncher, ToolBudget};
+use crampet_agents::claude_code::Content;
+use crampet_agents::{AgentBackend, AgentRole};
 use crampet_device::DeviceSession;
-use crampet_healing::{HealRepository, Healer, Triager};
+use crampet_healing::{Healer, Triager};
 use crampet_primitives::CrampetError;
 use crampet_projects::{Project, SecretProvider};
 
 use crate::live_session::LiveSession;
-use crate::session_event::SessionEvent;
 
 /// Dropping the future of any call, here or on the agents, stops what it started.
 #[async_trait]
 pub trait HealingAdapters: Send + Sync {
-    /// Where heals are recorded.
-    fn repository(&self) -> Result<Arc<dyn HealRepository>, CrampetError>;
-
     /// One session's agents; asked once, when its first failure goes to triage.
     async fn agents(&self, bench: HealBench) -> Result<Box<dyn HealAgents>, CrampetError>;
 }
@@ -50,6 +49,10 @@ pub struct HealBench {
     pub secret_names: Vec<String>,
     /// The healer's budget for the whole session, counted from its start.
     pub budget: Arc<ToolBudget>,
+    /// What the agents run on.
+    pub backend: Arc<dyn AgentBackend>,
+    /// Holds the agents' working directories.
+    pub scratch: PathBuf,
     pub log: Arc<HealLog>,
 }
 
@@ -87,32 +90,23 @@ impl HealLog {
         }
     }
 
-    // Narration: a log that can't be written fails the session at its next state change.
-
-    /// The agent of `role` started on `model` (D12).
-    pub fn started(&self, role: &str, model: &str) {
-        let _ = self.session.record(&SessionEvent::AgentStarted {
-            role: role.to_owned(),
-            model: model.to_owned(),
-        });
+    pub fn started(&self, role: AgentRole, model: &str) {
+        self.session.agent_started(role, model);
     }
 
-    pub fn said(&self, role: &str, text: &str) {
-        let _ = self.session.record(&SessionEvent::AgentSaid {
-            role: role.to_owned(),
-            text: text.to_owned(),
-        });
+    pub fn said(&self, role: AgentRole, contents: &[Content]) {
+        self.session.agent_said(role, contents);
     }
 
     /// What one `claude` invocation spent, which counts against the session's budget.
-    pub fn spent(&self, role: &str, turns: i64, cost_usd: f64) {
+    pub fn spent(&self, role: AgentRole, turns: i64, cost_usd: f64) {
         self.budget.add(turns, cost_usd);
         *self.cost() += cost_usd;
-        let _ = self.session.record(&SessionEvent::AgentSpent {
-            role: role.to_owned(),
-            turns,
-            cost_usd,
-        });
+        self.session.agent_spent(role, turns, cost_usd);
+    }
+
+    pub(crate) fn session(&self) -> &Arc<LiveSession> {
+        &self.session
     }
 
     pub(crate) fn budget(&self) -> Arc<ToolBudget> {

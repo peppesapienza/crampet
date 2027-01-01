@@ -64,18 +64,17 @@ async fn a_repair_that_passes_every_verification_run_is_proposed() {
         healed.states(),
         [Reproducing, Triaging, Healing, Verifying, Proposed]
     );
-    let proposals = lock(&heals.script.proposals).clone();
-    assert_eq!(proposals.len(), 1);
-    assert_eq!(proposals[0].id, healed.session);
-    assert_eq!(proposals[0].verification_runs, 3);
-    assert!((proposals[0].cost_usd - 0.75).abs() < f64::EPSILON);
-    let repaired: Vec<_> = proposals[0].repairs.iter().collect();
+    let proposal = heals.proposal(&healed.session).await.unwrap();
+    assert_eq!(proposal.id, healed.session);
+    assert_eq!(proposal.verification_runs, 3);
+    assert!((proposal.cost_usd - 0.75).abs() < f64::EPSILON);
+    let repaired: Vec<_> = proposal.repairs.iter().collect();
     assert_eq!(repaired.len(), 1);
     assert!(repaired[0].patch.patched.yaml().contains("id: \"new\""));
     assert_eq!(heals.flow_file("a.open"), before);
-    let record = heals.script.record(&healed.session);
-    assert_eq!(record.state, crampet_healing::session::State::Proposed);
-    assert_eq!(record.class, Some(FailureClass::Drift));
+    let record = heals.summary(&healed.session).await;
+    assert_eq!(record.state, Proposed);
+    assert_eq!(record.class, Some(HealClass::Drift));
 
     // The reproduction and each verification run keep their evidence.
     for file in [
@@ -168,9 +167,8 @@ steps:
     let healed = heals.healed(request).await;
 
     assert_eq!(healed.state(), HealState::Proposed);
-    let proposals = lock(&heals.script.proposals);
-    assert_eq!(proposals.len(), 1);
-    let flows: Vec<_> = proposals[0]
+    let proposal = heals.proposal(&healed.session).await.unwrap();
+    let flows: Vec<_> = proposal
         .repairs
         .iter()
         .map(|repair| repair.flow_id().0.clone())
@@ -197,7 +195,7 @@ async fn a_repair_that_fails_its_checks_is_never_proposed() {
     let healed = heals.healed(request).await;
 
     assert_eq!(healed.state(), HealState::NeedsHuman);
-    assert!(lock(&heals.script.proposals).is_empty());
+    assert_eq!(heals.proposal(&healed.session).await, None);
     assert_eq!(lock(&heals.script.retries).len(), 1);
     assert_eq!(
         count(&healed, |e| matches!(
@@ -351,7 +349,7 @@ async fn an_agent_that_gives_up_or_fails_ends_the_session_without_a_proposal() {
         let healed = heals.healed(request).await;
 
         assert_eq!(healed.state(), state);
-        assert!(lock(&heals.script.proposals).is_empty());
+        assert_eq!(heals.proposal(&healed.session).await, None);
     }
 }
 
@@ -405,7 +403,7 @@ async fn a_device_that_fails_is_the_environments_and_the_repair_isnt_blamed() {
     heals.script.heal(Heal::BreakThenTap("new"));
     let healed = heals.healed(request).await;
     assert_eq!(healed.state(), HealState::EnvironmentIssue);
-    assert!(lock(&heals.script.proposals).is_empty());
+    assert_eq!(heals.proposal(&healed.session).await, None);
     assert!(lock(&heals.script.retries).is_empty());
 }
 
@@ -415,15 +413,16 @@ async fn a_proposal_that_cant_be_stored_fails_the_session() {
     let request = heals.failure(&["a.open"]).await;
     heals.script.drift();
     heals.script.heal(Heal::Tap("new"));
-    heals.script.refuses_proposals.store(true, Ordering::SeqCst);
+    *lock(&heals.script.blocks_proposal_in) = Some(heals.sessions_folder());
 
     let healed = heals.healed(request).await;
 
     assert_eq!(healed.state(), HealState::Failed);
-    assert_eq!(healed.error(), Some(Code::StorageFailed));
+    // The store writes a proposal once, so it refuses the one already there.
+    assert_eq!(healed.error(), Some(Code::InvalidArguments));
     assert_eq!(
-        heals.script.record(&healed.session).state,
-        crampet_healing::session::State::Failed
+        heals.summary(&healed.session).await.state,
+        HealState::Failed
     );
 }
 
@@ -441,7 +440,7 @@ async fn a_cancelled_session_stops_the_agents_and_the_driver_and_proposes_nothin
 
     assert_eq!(healed.state(), HealState::Cancelled);
     assert_eq!(heals.script.stopped.load(Ordering::SeqCst), 1);
-    assert!(lock(&heals.script.proposals).is_empty());
+    assert_eq!(heals.proposal(&healed.session).await, None);
     support::assert_nothing_left_running(&heals.platform.log());
 }
 
@@ -539,7 +538,7 @@ async fn a_heal_doesnt_start_for_a_flow_changed_since_the_run_or_an_unknown_caus
     let changed = changed.unwrap_err();
     assert_eq!(changed.code, Code::InvalidArguments);
     assert!(changed.hint.unwrap().contains("Run the flow again"));
-    assert!(lock(&heals.script.records).is_empty());
+    assert_eq!(heals.recorded().await, 0);
 }
 
 /// Unix only: Windows has no mode bits that keep a folder's owner from writing in it.
@@ -561,7 +560,7 @@ async fn a_heal_whose_log_cant_be_opened_leaves_no_record() {
 
     if !writable {
         assert_eq!(started.unwrap_err().code, Code::StorageFailed);
-        assert!(lock(&heals.script.records).is_empty());
+        assert_eq!(heals.recorded().await, 0);
     }
 }
 
@@ -634,7 +633,7 @@ async fn a_repair_that_would_write_a_secret_into_a_flow_needs_a_person() {
     let healed = heals.healed(request).await;
 
     assert_eq!(healed.state(), HealState::NeedsHuman);
-    assert!(lock(&heals.script.proposals).is_empty());
+    assert_eq!(heals.proposal(&healed.session).await, None);
 }
 
 #[tokio::test]

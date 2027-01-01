@@ -77,6 +77,8 @@ impl HealPipeline {
             variables: self.variables.values.clone().into_iter().collect(),
             secret_names: self.secrets.values.keys().cloned().collect(),
             budget: log.budget(),
+            backend: self.backend.clone().ok_or_else(|| lost("agent backend"))?,
+            scratch: self.engine.agent_scratch(&self.log.id),
             log,
         };
         work.agents = Some(self.healing.agents(bench).await?);
