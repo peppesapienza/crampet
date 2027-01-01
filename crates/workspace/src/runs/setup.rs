@@ -11,7 +11,7 @@ use crate::step::Step;
 
 /// What a run of the open checkout is set up with, the environment and the device the toolbar
 /// picks, and the starting and stopping of runs. `crampet.yaml` pins the model a run uses when no
-/// device is picked; heal stays off until healing exists (boundary 4).
+/// device is picked, and its `healing.mode` the run's heal mode.
 #[derive(Debug)]
 pub struct RunSetupModel {
     /// The environments `crampet.yaml` declares, sorted.

@@ -657,12 +657,14 @@ async fn a_healed_log_reads_back_from_its_folder() {
 async fn a_run_starts_heals_on_its_own_unless_the_projects_mode_is_off() {
     let heals = renamed().await;
     let run = heals.failure(&["a.open"]).await.run;
-    let automatic = || heals.engine.automatic_heal_requests(&heals.project, &run);
-    assert_eq!(automatic().await.unwrap().len(), 1);
+    let requests = heals.engine.automatic_heal_requests(&heals.project, &run);
+    assert_eq!(requests.await.unwrap().len(), 1);
 
     let config = heals.project.root.join(".crampet/crampet.yaml");
     let yaml = fs::read_to_string(&config).unwrap();
     fs::write(&config, format!("{yaml}healing:\n  mode: \"off\"\n")).unwrap();
+    let run = heals.failure(&["a.open"]).await.run;
 
-    assert_eq!(automatic().await.unwrap().len(), 0);
+    let requests = heals.engine.automatic_heal_requests(&heals.project, &run);
+    assert_eq!(requests.await.unwrap().len(), 0);
 }

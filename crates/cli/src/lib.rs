@@ -2,12 +2,13 @@
 //! did, with the same help, usage errors and exit codes, and calls `Engine` for everything else
 //! (boundary 1).
 //!
-//! Exit codes: 0 success; 1 a flow failed; 2 an environment, config or other error (`error:` and
+//! Exit codes: 0 success; 1 a flow failed; 3 healing applied repairs to commit; 2 an environment, config or other error (`error:` and
 //! `hint:` on stderr); 64 a usage error; 130 Ctrl-C.
 
 pub mod authoring_report;
 pub mod commands;
 pub mod device_input;
+pub mod heal_report;
 pub mod help;
 pub mod interrupt;
 pub mod logging;

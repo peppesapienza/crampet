@@ -1,8 +1,8 @@
 # 07 — Self-healing
 
-> **Status:** M11 is being built. `Engine` heals a run's failure into a stored proposal, which it can accept or
-> reject ([08 §3](08-interfaces.md#3-engine-public-api)). The app offers it; the CLI doesn't yet (#51), and `crampet run`
-> doesn't heal by itself.
+> **Status:** M11 is being built. `Engine` heals a run's failure into a stored proposal; the CLI starts the heals,
+> reviews them and applies what `auto` allows ([08 §4](08-interfaces.md#4-cli-crampet)), and the app shows them in its
+> Heal inbox. `--ci` writes no files for its proposals yet (#55).
 
 Self-healing is the product's core promise and its biggest risk: **a test that "heals" a real bug into a pass is
 worse than no test.** Every design choice here optimises for heal *precision* over heal *rate*.
@@ -72,13 +72,22 @@ healing:
   is the healer's, `agents.healer.budget` (40 turns, $2, 10 min; Q10, D38). The whole file:
   [03 `crampet.yaml`](03-domain-model.md#crampetyaml).
 
-- **Locally (app):** proposals appear in the Heal inbox, which also starts a failed run's heals by `mode` and proposes a run's drifted fallbacks. Accepting one writes the flow file, and the user commits.
-- **CI (`crampet run --ci`, default `--heal propose`; `--heal` takes only `off` until M11):**
+- **Locally (app):** proposals appear in the Heal inbox, which also starts a failed run's heals by its mode and proposes a run's drifted fallbacks. The app applies none on its own, in `auto` too. Accepting one writes the flow file, and the user commits.
+
+A run's heal mode is `--heal`, else `healing.mode`, and the run records it: `--ci` takes `auto` only from `--heal`.
+It decides what happens after the run: `off` heals and promotes nothing, `auto` also applies what `autoApply` allows,
+once every heal of the run is over, so that one repair doesn't stop the next heal. A proposal that an earlier one of
+the same file superseded stays unapplied.
+
+- **CI (`crampet run --ci`, default `--heal propose`):**
   - The job **fails** for the original failure. Healing never turns red into green in the same run.
   - Verified proposals are written to the artifacts dir as `.patch` files (YAML diffs) plus `heal-summary.md`.
   - Exit codes: `0` passed, `1` failures (with or without proposals), `2` environment error.
   - `--heal auto` (opt-in): applies allowed proposals to the working tree and exits `3` ("passed after healing,
-    changes pending") so a pipeline can open a PR. A PR bot is a later integration.
+    changes pending") so a pipeline can open a PR. A failed run exits `3` only when every flow that failed was seen
+    passing with an applied repair, else `1`: a cause that also failed other flows is verified with the first only
+    ([ADR-0021](adr/0021-heal-sessions.md)), so its repair is applied and the exit stays `1`. A passing run exits `3`
+    when a promoted fallback was applied. A PR bot is a later integration.
 
 ## Selector drift as an early warning
 When a step passes via a fallback selector, the runner emits a `selectorDrift` warning. Crampet offers a zero-LLM
@@ -91,7 +100,7 @@ verification runs, because the flow has just passed with that selector (D87).
   as any repair: a locked step is left out. A patch has at most 5 operations, one per step, so steps past that drift
   again after the first proposal is accepted.
 - A step that passed counts even when its flow was retried or failed later.
-- None is made with `healing.mode: off`, or for a flow that has changed since the run.
+- None is made for a run with heal mode `off`, or for a flow that has changed since the run.
 - Nor for a change a pending proposal already makes, or an identical one that was rejected. Both hold for the same
   flow text: once the file changes, it's asked again.
 

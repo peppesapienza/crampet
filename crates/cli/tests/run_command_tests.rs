@@ -74,7 +74,7 @@ fn each_option_maps_to_the_request() {
         request.device,
         Some(DeviceId::new("434520FE-6536-47E8-BAEF-84D1A8A00F6D"))
     );
-    assert_eq!(request.heal, HealMode::Off);
+    assert_eq!(request.heal, Some(HealMode::Off));
     assert_eq!(request.trigger, Trigger::Ci);
     assert_eq!(
         request.artifacts_directory,
@@ -140,14 +140,26 @@ fn repeated_options_add_up_and_a_later_var_wins() {
 }
 
 #[test]
-fn heal_modes_parse_and_engine_decides_which_run() {
+fn heal_modes_parse_and_without_one_the_project_decides() {
+    for (arguments, heal) in [
+        (&[][..], None),
+        (&["--ci"], None),
+        (&["--heal", "off"], Some(HealMode::Off)),
+        (&["--heal", "propose"], Some(HealMode::Propose)),
+        (&["--heal", "auto"], Some(HealMode::Auto)),
+    ] {
+        assert_eq!(parse(arguments).unwrap().request().heal, heal);
+    }
+}
+
+#[test]
+fn watch_heals_only_when_asked() {
+    let heal = |arguments: &[&str]| parse(arguments).unwrap().request().heal;
+
+    assert_eq!(heal(&["--watch"]), Some(HealMode::Off));
     assert_eq!(
-        parse(&["--heal", "propose"]).unwrap().request().heal,
-        HealMode::Propose
-    );
-    assert_eq!(
-        parse(&["--heal", "auto"]).unwrap().request().heal,
-        HealMode::Auto
+        heal(&["--watch", "--heal", "propose"]),
+        Some(HealMode::Propose)
     );
 }
 

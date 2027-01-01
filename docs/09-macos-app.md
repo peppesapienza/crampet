@@ -146,7 +146,8 @@ needs.
    rail, flows, the chosen flow's steps, the evidence files and the log. Its header carries the run's time, counting
    while the session has no end, and Cancel (⌘.), offered only for the runs this window started: only the `Engine`
    that started a session can stop it. The sidebar and the table list again whenever the session on screen changes
-   phase, as the one read after launching runs before the session is indexed. Heal stays off until healing exists.
+   phase, as the one read after launching runs before the session is indexed. The run records `crampet.yaml`'s heal
+   mode.
    A run whose process died shows as Abandoned (#186: Engine tells it from a live one by its session lock).
    Planned: JUnit export (M13) and a progress bar (needs a run's flow count in its
    log).
@@ -173,9 +174,9 @@ needs.
    heals also start and are decided from the CLI. An open heal's page follows its log (`HealViewState`).
    A card with nothing to show isn't drawn: a promoted fallback's page says it needed no runs (D87).
    - **After a run** the window started, passed or not, it calls `Engine::promote_fallbacks` (a failure is only
-     logged). It then asks `Engine::automatic_heal_requests` what `healing.mode` wants healed
+     logged). It then asks `Engine::automatic_heal_requests` what the run's heal mode wants healed
      and starts each (they run one after another, ADR-0021); a heal this window started has Cancel (⌘.). A heal
-     that can't start (Claude Code isn't found, say) is a line on the inbox, not an alert. `auto` only proposes until #51 applies.
+     that can't start (Claude Code isn't found, say) is a line on the inbox, not an alert. In `auto` too the app only proposes: it doesn't apply on its own.
 7. **Environments.** The services the project's simulator goes without (D84): the fast mode, and a switch for each with
    what an app needs it for, saved to `crampet.yaml` at once. Planned: each environment's variables and secrets, by
    name only.

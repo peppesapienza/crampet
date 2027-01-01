@@ -19,7 +19,7 @@ use crampet_engine::StartedSession;
 use crampet_engine::progress::{RunProgress, Verdict};
 use crampet_engine::session_event::{SessionEntry, SessionEvent, SessionState};
 
-use crampet_execution::{HealMode, RunRepository, RunResultStatus, RunStatus};
+use crampet_execution::{RunRepository, RunResultStatus, RunStatus};
 use crampet_persistence::{EventLog, SqliteRunRepository};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, FlowId};
@@ -326,13 +326,6 @@ async fn a_run_that_cant_start_throws_and_leaves_no_session() {
                 ..on_sim_1()
             },
             Code::InvalidArguments,
-        ),
-        (
-            RunRequest {
-                heal: HealMode::Propose,
-                ..on_sim_1()
-            },
-            Code::Unsupported,
         ),
         (RunRequest::default(), Code::ConfigInvalid),
     ];

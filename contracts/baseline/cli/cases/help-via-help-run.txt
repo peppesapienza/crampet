@@ -16,9 +16,15 @@ running in between, so a rerun starts sooner; no other run can use the
 simulator meanwhile. Ctrl-C ends it: 130 if it stops a run, 0 if it was
 waiting, whatever the last run did.
 
+After the run, unless its heal mode is off, each failure is healed with agents,
+as `crampet heal` does: a verified repair is a proposal for `crampet
+proposals`. A run never turns green by healing. With --watch, only --heal turns
+healing on.
+
 Exit codes: 0 every flow passed, flaky ones included (see --retries); 1 a flow
 failed; 2 the run couldn't start or go on (the project, an environment, the
-build, the simulator, the driver); 130 cancelled.
+build, the simulator, the driver); 3 --heal auto applied repairs the flow files
+have to commit, and every flow that failed passed with one; 130 cancelled.
 
 USAGE: crampet run [--flow <id> ...] [--tag <tag> ...] [--env <name>] [--var <NAME=value> ...] [--locale <locale>] [--device-id <udid>] [--heal <mode>] [--retries <n>] [--ci] [--watch] [--no-recording] [--artifacts-dir <dir>] [--junit <path>] [--project <project>]
 
@@ -32,8 +38,10 @@ OPTIONS:
                           (default: crampet.yaml's, or en_US).
   --device-id <udid>      Run on this simulator instead of the model
                           crampet.yaml pins.
-  --heal <mode>           What to do with failures; only off for now. (values:
-                          off; default: off)
+  --heal <mode>           What to do with failures: nothing, propose repairs,
+                          or also apply those healing.autoApply allows
+                          (default: crampet.yaml's healing.mode, which --ci
+                          doesn't take auto from). (values: off, propose, auto)
   --retries <n>           Run a failed flow again up to n times; one that then
                           passes is flaky (default: crampet.yaml's, or 0).
   --ci                    Record the run as one CI started.

@@ -4,12 +4,18 @@ help-init	init --help
 help-inspect	inspect --help
 help-build	build --help
 help-run	run --help
+help-heal	heal --help
+help-proposals	proposals --help
 help-services	services --help
 help-background	background --help
 help-env	env --help
 help-auth	auth --help
 help-device	device --help
 help-author	author --help
+help-proposals-list	proposals list --help
+help-proposals-show	proposals show --help
+help-proposals-accept	proposals accept --help
+help-proposals-reject	proposals reject --help
 help-services-list	services list --help
 help-services-fast	services fast --help
 help-services-on	services on --help

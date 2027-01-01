@@ -220,11 +220,11 @@ async fn a_locked_step_gets_no_proposal() {
 #[tokio::test]
 async fn there_is_no_proposal_with_healing_off() {
     let heals = renamed().await;
-    let run = run(&heals, &["a.open"]).await;
     let file = heals.project.root.join(".crampet/crampet.yaml");
     let mut config = fs::read_to_string(&file).unwrap();
     config.push_str("healing: { mode: off }\n");
     fs::write(file, config).unwrap();
+    let run = run(&heals, &["a.open"]).await;
 
     assert_eq!(promoted(&heals, &run).await, []);
     assert_eq!(heals.engine.heals(&heals.project).await.unwrap(), []);

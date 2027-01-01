@@ -19,6 +19,9 @@ SUBCOMMANDS:
                           schemes build.
   build                   Build the app under test for the simulator.
   run                     Run the project's flows on a simulator, without AI.
+  heal                    Repair the failures of a run that's over, with agents.
+  proposals               Review the repairs healing proposed, and accept or
+                          reject them.
   services                Show and change which iOS services the project's
                           simulator goes without.
   background              Show and change whether the simulator stays ready

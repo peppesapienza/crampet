@@ -255,9 +255,10 @@ folder through `events` while this engine remembers it.
 **Heal sessions (ADR-0021).** `heal_requests` says what a finished run has to heal, a `HealRequest` per cause: the
 failures at the same step of the same flow file, rebuilt from the run's log and evidence. A retried flow counts once,
 by its verdict and its last attempt's evidence, so a flaky one needs no heal. A request carries what a reproduction
-needs (environment, locale and, set by the caller, variables, device and `KeepsDriver`).
-`automatic_heal_requests` is the same, but empty when `healing.mode` is `off` or the run was cancelled: what a
-front-end starts on its own after a run. `start_heal` checks it first,
+needs (environment, locale and, set by the caller, variables, device and `KeepsDriver`). After a run, a caller asks
+`automatic_heal_requests`, which gives none when the run's heal mode is `off` or it was cancelled; an explicit
+`crampet heal` asks `heal_requests`. A run given `--artifacts-dir` can be healed only by the engine that ran it, which
+knows its folder. `start_heal` checks a request first,
 as `start_run` does: the run has that failure, and the failed flow and every flow it calls read as they did in the
 run, else `INVALID_ARGS` says to run the flow again. It opens the session's log, records the heal and returns while
 the session goes on by itself through the states of [03](03-domain-model.md#heal-session-healing--healsession); its id
@@ -284,7 +285,8 @@ as its trace, as in authoring. Tests script the agents through `HealingAdapters`
 `proposed`, with no agent, device or flow run, and the caller calls it after a run as it does `heal_requests`.
 
 After a session, `heals` lists a project's, `heal` reads one with its proposal, and `accept_heal` and `reject_heal`
-decide about it. They need no agents. `events` and `evidence` find a past heal session in the index, and one whose
+decide about it. They need no agents. `auto_apply_heal` is `accept_heal` without a person, recorded `autoApplied`:
+only for a run whose mode was `auto`, and a proposal `healing.autoApply` allows and nothing superseded. `events` and `evidence` find a past heal session in the index, and one whose
 process died reads as abandoned (ADR-0016). `accept_heal` writes every flow file the proposal repairs or none: when
 one can't be written, or the decision can't be recorded, the earlier ones are put back and the proposal stays
 pending. A lock in the store (`heals.lock`) is held over the superseded check, the writes and the decision, so of two
@@ -460,8 +462,25 @@ track to replay. A `--ci` run records one picture per step (§3.1), and any othe
 share one driver ([ADR-0019](adr/0019-keep-the-driver-between-runs.md)), and another
 Crampet that needs the simulator in between gets it: the next run then starts a new one. A flow
 that doesn't read or an app that doesn't build is reported, and the next change or Enter tries again. Ctrl-C exits
-130 when it stops a run, 0 while waiting. With `--ci` or `--junit` it's a usage error. `--heal` takes only `off` for now, its default even with `--ci` until healing exists (`propose`
-is CI's default then, Q5); the run needs no API key and never calls an agent (boundary 4).
+130 when it stops a run, 0 while waiting. With `--ci` or `--junit` it's a usage error. A watched run heals only with
+`--heal`: a heal on every save would spend an agent on a half-written flow.
+
+After the run (and after `--junit` is written), `run` heals what `automatic_heal_requests` gives, one after another,
+printing each one's outcome, cost and next command, then proposes the fallbacks the run passed through
+(`promote_fallbacks`), then applies what `auto` allows ([07 Heal policy](07-healing.md#heal-policy-crampetyaml--healing)).
+The mode is `--heal`, else `crampet.yaml`'s (Q5); `--heal off` calls no agent and needs no API key (boundary 4).
+Neither a heal nor a promotion that fails changes the run's results or exit code. When no agent can be used (no
+`claude`, no sign-in), the rest of the heals are skipped, saying how to turn healing on. Ctrl-C stops the heal at
+work and starts no other; nothing is then applied, and the exit code stays the run's.
+
+`heal <run-id>` heals a finished run later, whatever its mode: it takes the `--var`s again, as the run doesn't keep
+them, and applies proposals when the run's mode was `auto`. A run that doesn't exist, or has no failed flow, is an
+error (`2`). It exits `0` when every failure got a proposal or needs no repair (flaky, resolved), `1` when one
+didn't, `2` when a heal couldn't start or had no agent, `3` when every repair was applied and every failed flow was
+seen passing with one (as for `run`, [07](07-healing.md#heal-policy-crampetyaml--healing)), `130` on Ctrl-C. A repair
+of a cause that also failed other flows says they weren't run with it.
+`proposals` (`list`, `show`, `accept`, `reject`) calls `heals`, `heal`, `accept_heal` and `reject_heal`; a proposal
+is named by its whole id.
 
 It prints a line as the session builds and prepares the simulator, the device, OS, locale and app fingerprint once
 the run has started, then each flow's steps as they finish (status, path, intent, duration, then warnings or the
@@ -499,5 +518,5 @@ Ctrl-C stops any command: the first one cancels it, so it stops its child proces
 order (`ProcessRunner` starts each in a process group of its own, which a terminal's SIGINT doesn't reach), and
 exits `130`. A second Ctrl-C quits at once, leaving what's still running.
 
-Exit codes: `0` ok, `1` test failures, `2` environment/config error, `130` stopped by Ctrl-C; `3` (passed after
-auto-heal, changes pending) is kept for healing.
+Exit codes: `0` ok, `1` test failures, `2` environment/config error, `3` passed after auto-heal, changes pending
+(`run` and `heal`, [07](07-healing.md#heal-policy-crampetyaml--healing)), `130` stopped by Ctrl-C.

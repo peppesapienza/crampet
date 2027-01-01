@@ -58,6 +58,11 @@ impl Interrupt {
         Self { pressed }
     }
 
+    /// Whether it has been pressed, for work that mustn't start after it.
+    pub fn is_pressed(&self) -> bool {
+        *self.pressed.borrow()
+    }
+
     /// Returns once Ctrl-C has been pressed.
     pub async fn pressed(&mut self) {
         if self.pressed.wait_for(|pressed| *pressed).await.is_err() {
