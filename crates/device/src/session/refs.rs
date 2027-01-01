@@ -156,16 +156,19 @@ mod tests {
         }
     }
 
-    /// Ported from `DeviceSessionTests.refNumbersNeverGoBackwards`.
     #[test]
     fn ref_numbers_never_go_backwards() {
-        // Two screens numbered against the same memory, then committed out of order.
+        // Given two screens numbered against the same memory
         let mut refs = SessionRefs::default();
         let (_, first) = refs.number(&buttons(&["A"]));
         let (_, second) = refs.number(&buttons(&["B", "C"]));
+
+        // When they're committed out of order
         refs.commit(second);
         refs.commit(first);
         let (next, _) = refs.number(&buttons(&["D"]));
+
+        // Then the next screen starts after both
         assert_eq!(
             next.root.r#ref,
             ElementRef::new(4),

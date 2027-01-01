@@ -75,9 +75,11 @@ async fn is_handed_over(kept: &KeptDrivers, keeps_driver: bool, locale: &str) ->
 
 #[tokio::test]
 async fn the_next_session_gets_the_driver_once() {
+    // Given a kept driver
     let (kept, driver) = (KeptDrivers::default(), Arc::default());
     kept.keep(reusable(&driver), &Keeper::new()).await;
 
+    // When / then only the first session gets it
     assert!(is_handed_over(&kept, true, "en_US").await);
     assert!(!is_handed_over(&kept, true, "en_US").await);
     assert_eq!(stops(&driver), 0);
@@ -85,10 +87,11 @@ async fn the_next_session_gets_the_driver_once() {
 
 #[tokio::test]
 async fn a_session_that_cant_use_the_driver_stops_it() {
-    for (is_stuck, keeps_driver, locale) in [
-        (true, true, "en_US"),
-        (false, false, "en_US"),
-        (false, true, "de_DE"),
+    // Given a driver stuck, a session that keeps none, or one in another locale
+    for (name, is_stuck, keeps_driver, locale) in [
+        ("stuck", true, true, "en_US"),
+        ("keeps none", false, false, "en_US"),
+        ("another locale", false, true, "de_DE"),
     ] {
         let kept = KeptDrivers::default();
         let driver = Arc::new(FakeDriver {
@@ -97,13 +100,15 @@ async fn a_session_that_cant_use_the_driver_stops_it() {
         });
         kept.keep(reusable(&driver), &Keeper::new()).await;
 
-        assert!(!is_handed_over(&kept, keeps_driver, locale).await);
-        assert_eq!(stops(&driver), 1);
+        // When / then it isn't handed over and stops
+        assert!(!is_handed_over(&kept, keeps_driver, locale).await, "{name}");
+        assert_eq!(stops(&driver), 1, "{name}");
     }
 }
 
 #[tokio::test]
 async fn a_driver_from_other_products_or_that_has_exited_is_stopped() {
+    // Given a session about to reuse a driver built from `/a.xctestrun`
     let nothing = SecretRedaction::none();
     let reuse = async |driver: &Arc<FakeDriver>, products: &str| {
         let (kept, locale) = (KeptDrivers::default(), DeviceLocale::default());
@@ -115,6 +120,8 @@ async fn a_driver_from_other_products_or_that_has_exited_is_stopped() {
     };
 
     let driver = Arc::default();
+
+    // When / then only the same running products are reused
     assert!(reuse(&driver, "/a.xctestrun").await);
     assert_eq!(stops(&driver), 0);
     assert!(!reuse(&driver, "/b.xctestrun").await);
@@ -127,6 +134,7 @@ async fn a_driver_from_other_products_or_that_has_exited_is_stopped() {
 
 #[tokio::test]
 async fn a_driver_goes_only_to_a_session_that_hides_the_secrets_it_typed() {
+    // Given a driver that typed the PIN 4321
     let hiding = |secrets: &[(&str, &str)]| SecretRedaction::new(secrets.iter().copied());
     for (next, is_reused) in [
         (hiding(&[("PIN", "4321"), ("PASSWORD", "hunter2")]), true),
@@ -141,8 +149,10 @@ async fn a_driver_goes_only_to_a_session_that_hides_the_secrets_it_typed() {
             ..reusable(&driver)
         }));
 
+        // When a session with other secrets reuses it
         let reused = handover.reuse(Path::new("/a.xctestrun"), Path::new("/log"), &next);
 
+        // Then it is reused or else stopped
         assert_eq!(reused.await.map(StopOnDrop::release).is_some(), is_reused);
         assert_eq!(stops(&driver), u32::from(!is_reused));
     }
@@ -150,6 +160,7 @@ async fn a_driver_goes_only_to_a_session_that_hides_the_secrets_it_typed() {
 
 #[tokio::test(start_paused = true)]
 async fn an_idle_driver_is_stopped_after_its_limit_counted_from_its_last_run() {
+    // Given a driver handed over just before its limit, then kept again
     let (kept, driver) = (KeptDrivers::default(), Arc::default());
     let nearly = KeptDrivers::IDLE_LIMIT.mul_f64(0.99);
     kept.keep(reusable(&driver), &Keeper::new()).await;
@@ -157,8 +168,10 @@ async fn an_idle_driver_is_stopped_after_its_limit_counted_from_its_last_run() {
     assert!(is_handed_over(&kept, true, "en_US").await);
 
     kept.keep(reusable(&driver), &Keeper::new()).await;
+
+    // When / Then: the first stay's timer doesn't count, the second's does
     tokio::time::sleep(nearly).await;
-    assert_eq!(stops(&driver), 0, "the first stay's timer doesn't count");
+    assert_eq!(stops(&driver), 0);
     tokio::time::sleep(KeptDrivers::IDLE_LIMIT.mul_f64(0.02)).await;
     kept.stopped().await;
     assert_eq!(stops(&driver), 1);
@@ -167,29 +180,32 @@ async fn an_idle_driver_is_stopped_after_its_limit_counted_from_its_last_run() {
 
 #[tokio::test]
 async fn a_worn_out_driver_isnt_kept() {
+    // Given a driver at its last use
     let (kept, driver) = (KeptDrivers::default(), Arc::default());
-    kept.keep(
-        ReusableDriver {
-            uses: KeptDrivers::MAX_USES - 1,
-            ..reusable(&driver)
-        },
-        &Keeper::new(),
-    )
-    .await;
+    let worn = ReusableDriver {
+        uses: KeptDrivers::MAX_USES - 1,
+        ..reusable(&driver)
+    };
 
+    // When it is kept
+    kept.keep(worn, &Keeper::new()).await;
+
+    // Then it is stopped and not handed over
     assert_eq!(stops(&driver), 1);
     assert!(!is_handed_over(&kept, true, "en_US").await);
 }
 
 #[tokio::test]
 async fn letting_all_go_and_dropping_a_taken_driver_stop_it() {
+    // Given a kept driver
     let (kept, driver) = (KeptDrivers::default(), Arc::default());
     let keeper = kept.keeper(Path::new("/a"));
     kept.keep(reusable(&driver), &keeper).await;
+
+    // When / then each way of letting go stops it
     kept.let_go(None);
     kept.stopped().await;
     assert_eq!(stops(&driver), 1);
-
     drop(kept.guard(reusable(&driver)));
     kept.stopped().await;
     assert_eq!(stops(&driver), 2);
@@ -197,6 +213,7 @@ async fn letting_all_go_and_dropping_a_taken_driver_stop_it() {
 
 #[tokio::test]
 async fn letting_a_project_go_stops_its_driver_and_the_one_its_run_would_keep() {
+    // Given two projects' drivers
     let kept = KeptDrivers::default();
     let (one, other) = (Arc::default(), Arc::default());
     let keeper = kept.keeper(Path::new("/one"));
@@ -208,8 +225,11 @@ async fn letting_a_project_go_stops_its_driver_and_the_one_its_run_would_keep() 
     kept.keep(elsewhere, &kept.keeper(Path::new("/other")))
         .await;
 
+    // When one project is let go
     kept.let_go(Some(Path::new("/one")));
     kept.stopped().await;
+
+    // Then only its driver stops, and what a run under way would keep
     assert_eq!((stops(&one), stops(&other)), (1, 0));
 
     kept.keep(reusable(&one), &keeper).await;
@@ -221,6 +241,7 @@ async fn letting_a_project_go_stops_its_driver_and_the_one_its_run_would_keep() 
 
 #[tokio::test(start_paused = true)]
 async fn an_idle_driver_is_stopped_when_another_process_wants_its_device() {
+    // Given an idle driver whose device nobody wants
     let (kept, driver) = (KeptDrivers::default(), Arc::default());
     let claim = Arc::new(NotedClaim::default());
     let wanted = ReusableDriver {
@@ -231,10 +252,12 @@ async fn an_idle_driver_is_stopped_when_another_process_wants_its_device() {
     tokio::time::sleep(Duration::from_secs(5)).await;
     assert_eq!(stops(&driver), 0);
 
+    // When another wants it
     claim.1.store(true, Ordering::SeqCst);
     tokio::time::sleep(Duration::from_secs(1)).await;
     kept.stopped().await;
 
+    // Then it is stopped, its claim told it is ending
     assert_eq!(stops(&driver), 1);
     assert_eq!(*claim.0.lock().unwrap(), ["idle", "ending"]);
 }
@@ -263,6 +286,7 @@ impl DeviceClaim for NotedClaim {
 
 #[tokio::test]
 async fn replacing_a_taken_driver_keeps_the_device_in_use() {
+    // Given a taken driver from other products
     let (kept, locale) = (KeptDrivers::default(), DeviceLocale::default());
     let keeper = Keeper::new();
     let (driver, claim) = (Arc::default(), Arc::new(NotedClaim::default()));
@@ -272,6 +296,7 @@ async fn replacing_a_taken_driver_keeps_the_device_in_use() {
         ..reusable(&driver)
     }));
 
+    // When the session finds it can't reuse it
     let reused = handover
         .reuse(
             Path::new("/b.xctestrun"),
@@ -280,23 +305,27 @@ async fn replacing_a_taken_driver_keeps_the_device_in_use() {
         )
         .await;
 
+    // Then the claim carries on for its replacement
     assert!(reused.is_none());
     assert_eq!(*claim.0.lock().unwrap(), ["ending", "continuing"]);
 }
 
 #[tokio::test]
 async fn a_failed_preparation_doesnt_wear_the_driver_out() {
+    // Given a kept driver
     let (kept, locale) = (KeptDrivers::default(), DeviceLocale::default());
     let keeper = Keeper::new();
     let driver = Arc::default();
     kept.keep(reusable(&driver), &Keeper::new()).await;
 
+    // When it is taken and given back unused, as often as it may be used
     for _ in 0..KeptDrivers::MAX_USES {
         let handover = Handover::new(&kept, Some(&keeper), &locale);
         assert!(handover.take(&DeviceId::new(DEVICE)).await.is_some());
         handover.give_back(None).await;
     }
 
+    // Then it still runs and is handed over
     assert_eq!(stops(&driver), 0);
     assert!(is_handed_over(&kept, true, "en_US").await);
 }

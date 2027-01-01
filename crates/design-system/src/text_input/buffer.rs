@@ -500,24 +500,34 @@ mod tests {
 
     #[test]
     fn typing_replaces_the_selection_and_leaves_the_caret_after_it() {
+        // Given a selected word
         let mut buffer = buffer("Open Settings");
         buffer.move_to(5);
         buffer.select_to(13);
+
+        // When another is typed
         buffer.insert("Home");
 
+        // Then it replaces it, the caret after
         assert_eq!(buffer.text(), "Open Home");
         assert_eq!(buffer.selected_range(), 9..9);
     }
 
     #[test]
     fn arrows_move_by_grapheme_and_collapse_a_selection() {
+        // Given text with an emoji of two scalars
         let mut buffer = buffer("a👍🏽b");
+
+        // When / Then arrows step over it whole
         buffer.move_left();
         assert_eq!(buffer.cursor(), "a👍🏽".len());
         buffer.move_left();
         assert_eq!(buffer.cursor(), 1);
 
+        // When it's selected, then arrowed away from
         buffer.select_right();
+
+        // Then the selection collapses to that side
         assert_eq!(buffer.selected_text(), "👍🏽");
         buffer.move_left();
         assert_eq!(buffer.selected_range(), 1..1);
@@ -528,12 +538,16 @@ mod tests {
 
     #[test]
     fn selecting_back_past_the_anchor_reverses_the_selection() {
+        // Given a selection from the middle
         let mut buffer = buffer("abc");
         buffer.move_to(1);
         buffer.select_right();
+
+        // When it's extended back past its start
         buffer.select_left();
         buffer.select_left();
 
+        // Then it's reversed, the caret in front
         assert_eq!(buffer.selected_range(), 0..1);
         assert!(buffer.is_reversed());
         assert_eq!(buffer.cursor(), 0);
@@ -541,11 +555,16 @@ mod tests {
 
     #[test]
     fn backspace_and_delete_take_a_character_or_the_selection() {
+        // Given some text
         let mut buffer = buffer("héllo");
+
+        // When / Then backspace takes the one before, if any
         assert!(buffer.backspace());
         assert_eq!(buffer.text(), "héll");
         buffer.move_to(0);
         assert!(!buffer.backspace(), "nothing before the caret");
+
+        // When / Then delete takes the one after, or the selection, if any
         assert!(buffer.delete());
         assert_eq!(buffer.text(), "éll");
         buffer.select_all();
@@ -556,12 +575,19 @@ mod tests {
 
     #[test]
     fn copy_cut_and_paste_go_through_the_selection() {
+        // Given some text
         let mut buffer = buffer("Tap Next");
+
+        // Then nothing selected copies nothing
         assert_eq!(buffer.copy(), None);
+
+        // When a word is copied, cut and pasted over
         buffer.move_to(4);
         buffer.select_to(8);
         assert_eq!(buffer.copy().as_deref(), Some("Next"));
         assert_eq!(buffer.cut().as_deref(), Some("Next"));
+
+        // Then the paste's CRLF is one break
         assert_eq!(buffer.text(), "Tap ");
         buffer.paste("Back\r\nthen Home");
         assert_eq!(buffer.text(), "Tap Back\nthen Home");
@@ -569,21 +595,29 @@ mod tests {
 
     #[test]
     fn a_single_line_buffer_takes_line_breaks_as_spaces() {
+        // Given a single-line buffer
         let mut buffer = TextBuffer::new(false);
+
+        // When breaks are pasted, typed and set
         buffer.paste("one\ntwo");
         assert!(!buffer.newline());
         buffer.set_text("three\r\nfour");
 
+        // Then they're spaces or refused
         assert_eq!(buffer.text(), "three four");
     }
 
     #[test]
     fn a_multi_line_buffer_breaks_lines_and_finds_their_ends() {
+        // Given a multi-line buffer
         let mut buffer = buffer("first");
+
+        // When a second line is added
         assert!(buffer.newline());
         buffer.insert("second");
         buffer.move_to(8);
 
+        // Then each line's ends are found
         assert_eq!(buffer.text(), "first\nsecond");
         assert_eq!(buffer.line_start(), 6);
         assert_eq!(buffer.line_end(), 12);
@@ -593,18 +627,22 @@ mod tests {
 
     #[test]
     fn offsets_past_the_text_or_inside_a_character_are_clamped() {
+        // Given a two-byte character
         let mut buffer = buffer("é");
+
+        // When / Then moves land on a boundary inside the text
         buffer.move_to(1);
         assert_eq!(buffer.cursor(), 0);
         buffer.move_to(99);
         assert_eq!(buffer.cursor(), 2);
     }
 
-    // The two tests below are the example's own, on the buffer.
-
     #[test]
     fn native_selection_and_length_use_utf16() {
+        // Given characters of different widths
         let mut buffer = buffer("e🙂漢");
+
+        // When / Then the IME's ranges are in UTF-16
         assert_eq!(buffer.len_utf16(), 4);
         buffer.select_utf16(&(1..3));
         assert_eq!(buffer.selected_range(), 1..5);
@@ -615,7 +653,10 @@ mod tests {
 
     #[test]
     fn marked_selection_is_relative_to_inserted_text() {
+        // Given some text
         let mut buffer = buffer("A🙂Z");
+
+        // When the IME marks, re-marks and clears
         buffer.replace_and_mark_utf16(Some(&(1..3)), "é🙂", Some(&(1..3)));
         assert_eq!(buffer.text(), "Aé🙂Z");
         assert_eq!(buffer.marked_range(), Some(1..7));
@@ -627,6 +668,8 @@ mod tests {
         assert_eq!(buffer.selected_range(), 4..4);
 
         buffer.replace_and_mark_utf16(None, "", Some(&(0..0)));
+
+        // Then the marked range and selection follow
         assert_eq!(buffer.text(), "AZ");
         assert_eq!(buffer.marked_range(), None);
         assert_eq!(buffer.selected_range(), 1..1);
@@ -634,10 +677,14 @@ mod tests {
 
     #[test]
     fn committing_replaces_what_is_marked() {
+        // Given a marked composition
         let mut buffer = buffer("ka");
         buffer.replace_and_mark_utf16(Some(&(0..2)), "か", None);
+
+        // When it's committed
         buffer.replace_utf16(None, "カ");
 
+        // Then the commit replaces it
         assert_eq!(buffer.text(), "カ");
         assert_eq!(buffer.marked_range(), None);
         assert_eq!(buffer.selected_range(), 3..3);
@@ -645,8 +692,11 @@ mod tests {
 
     #[test]
     fn a_secret_shows_bullets_and_maps_its_offsets_to_them() {
+        // Given a secret
         let mut buffer = TextBuffer::new_secure();
         buffer.set_text("pé🙂d");
+
+        // When / Then it shows bullets, with offsets mapped both ways
         assert_eq!(buffer.display_text(), "••••");
         assert_eq!(
             buffer.to_display(buffer.text().len()),
@@ -665,12 +715,14 @@ mod tests {
 
     #[test]
     fn two_clicks_take_a_word_and_three_a_paragraph() {
+        // Given two lines
         let buffer = buffer("Tap Next, then wait\nCheck Home");
         let at = |offset, clicks| {
             let range = buffer.unit_at(offset, SelectionUnit::of_clicks(clicks));
             &buffer.text()[range]
         };
 
+        // When / Then clicks pick the unit
         assert_eq!(at(5, 2), "Next");
         assert_eq!(at(8, 2), ",");
         assert_eq!(at(buffer.text().len(), 2), "Home");
@@ -682,23 +734,33 @@ mod tests {
 
     #[test]
     fn dragging_from_a_word_keeps_it_selected_either_way() {
+        // Given a double-clicked word
         let mut buffer = buffer("one two three");
         let two = buffer.unit_at(4, SelectionUnit::Word);
 
+        // When the drag goes forward
         buffer.select_span(&two, &buffer.unit_at(9, SelectionUnit::Word));
+
+        // Then both words, forwards
         assert_eq!(buffer.selected_text(), "two three");
         assert!(!buffer.is_reversed());
 
+        // When the drag goes back
         buffer.select_span(&two, &buffer.unit_at(0, SelectionUnit::Word));
+
+        // Then both words, reversed
         assert_eq!(buffer.selected_text(), "one two");
         assert!(buffer.is_reversed());
     }
 
     #[test]
     fn a_secret_is_never_copied_cut_or_printed() {
+        // Given a selected secret
         let mut buffer = TextBuffer::new_secure();
         buffer.set_text("hunter2");
         buffer.select_all();
+
+        // When / Then copy, cut and Debug never give it
         assert_eq!(buffer.copy(), None);
         assert_eq!(buffer.cut(), None);
         assert_eq!(buffer.text(), "hunter2");

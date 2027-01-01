@@ -336,6 +336,7 @@ mod tests {
 
     #[gpui::test]
     fn the_checks_wrap_and_scroll_inside_the_window(cx: &mut TestAppContext) {
+        // Given failed checks with long hints
         cx.update(crate::runtime::Runtime::init);
         let services = Arc::new(crate::gallery::WelcomePreview::new());
         let (_, cx) = cx.add_window_view(|_, cx| {
@@ -345,9 +346,12 @@ mod tests {
             view.check_doctor_if_needed(cx);
             view
         });
+
+        // When they're drawn in Welcome's window
         cx.simulate_resize(size(px(WIDTH), px(HEIGHT)));
         cx.run_until_parked();
 
+        // Then they stay inside it, the hint wrapping
         let checks = cx.debug_bounds("doctor-checks").expect("drawn");
         assert!(checks.bottom() <= px(HEIGHT) - Space::XL, "{checks:?}");
         assert!(checks.right() <= px(WIDTH) - Space::XL, "{checks:?}");

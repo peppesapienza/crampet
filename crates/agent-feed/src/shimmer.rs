@@ -199,6 +199,7 @@ mod tests {
 
     #[test]
     fn a_sweep_takes_the_period_and_starts_over() {
+        // When / Then progress is the share of the period, wrapping
         assert!(progress_at(Duration::ZERO).abs() < 1e-6);
         assert!((progress_at(Duration::from_millis(400)) - 0.25).abs() < 1e-6);
         assert!((progress_at(Duration::from_millis(1200)) - 0.75).abs() < 1e-6);
@@ -207,23 +208,33 @@ mod tests {
     }
 
     #[test]
-    fn the_band_crosses_the_whole_width() {
-        let width = px(200.);
-        assert_eq!(band_width(width), px(80.));
-        assert_eq!(band_offset(0., width), px(-80.));
-        assert_eq!(band_offset(1., width), width);
-        assert_eq!(band_offset(0.5, width), px(60.));
+    fn the_band_crosses_the_whole_width_and_has_a_least_size() {
+        // Given a wide element and a narrow one
+        for (width, band) in [(px(200.), px(80.)), (px(40.), MIN_BAND)] {
+            // When / Then the band starts off its left and ends off its right
+            assert_eq!(band_width(width), band, "{width:?}");
+            assert_eq!(band_offset(0., width), -band, "{width:?}");
+            assert_eq!(band_offset(1., width), width, "{width:?}");
+        }
+        assert_eq!(band_offset(0.5, px(200.)), px(60.));
     }
 
     #[test]
     fn only_the_characters_under_the_band_are_lit() {
+        // When / Then light peaks under the band's middle
         // The band's middle is on the middle of the line half-way through a sweep.
         assert!((light_at(0.5, 0.5) - 1.).abs() < 1e-6);
         assert!(light_at(0.05, 0.5).abs() < 1e-6);
         assert!(light_at(0.95, 0.5).abs() < 1e-6);
+
+        // Given a line half-way through a sweep
         let ink = gpui::black();
         let canvas = gpui::white();
+
+        // When its runs are made
         let runs = runs_at("Turning on", ink, canvas, 0.5);
+
+        // Then only its middle is lit, and nothing at the start
         assert_ne!(runs.len(), 0);
         assert!(
             runs.iter()
@@ -240,12 +251,15 @@ mod tests {
 
     #[test]
     fn the_code_part_is_a_run_of_its_own() {
+        // Given a code range
         let ranges = |highlights: Vec<(Range<usize>, HighlightStyle)>| {
             highlights
                 .into_iter()
                 .map(|(range, _)| range)
                 .collect::<Vec<_>>()
         };
+
+        // When / Then it's a run, split where a lit one crosses it
         assert_eq!(ranges(split_at(Vec::new(), Some(7..21))), vec![7..21]);
         // A lit character across the boundary splits there.
         let lit = vec![(6..9, HighlightStyle::color(gpui::red()))];
@@ -254,11 +268,5 @@ mod tests {
             ranges(split_at(Vec::new(), None)),
             Vec::<Range<usize>>::new()
         );
-    }
-
-    #[test]
-    fn a_narrow_element_gets_the_least_band() {
-        assert_eq!(band_width(px(40.)), MIN_BAND);
-        assert_eq!(band_offset(0., px(40.)), -MIN_BAND);
     }
 }

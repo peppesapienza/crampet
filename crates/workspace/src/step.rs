@@ -167,17 +167,23 @@ mod tests {
 
     #[tokio::test]
     async fn applies_in_order_and_waits_again() {
+        // Given a step whose answer starts another
         let step: Step<Vec<u32>> = Step::wait(async { 1 }, |model: &mut Vec<u32>, one| {
             model.push(one);
             Step::then(async { 2 }, |model: &mut Vec<u32>, two| model.push(two))
         });
         let mut model = Vec::new();
+
+        // When it runs
         step.run(&mut model).await;
+
+        // Then both apply in order
         assert_eq!(model, [1, 2]);
     }
 
     #[tokio::test]
     async fn a_group_runs_at_once_and_then_follows_it() {
+        // Given a group whose first waits for its second, then a follow-up
         let (tx, rx) = tokio::sync::oneshot::channel::<u32>();
         // The first waits for the second, so they can only finish if both run at once.
         let first = Step::then(async move { rx.await.unwrap() }, |m: &mut Vec<u32>, n| {
@@ -194,20 +200,33 @@ mod tests {
             m.push(3);
             Step::Done
         });
+
+        // When it runs
         let mut model = Vec::new();
         step.run(&mut model).await;
+
+        // Then they ran together, then the follow-up
         assert_eq!(model, [2, 1, 3]);
     }
 
     #[tokio::test]
     async fn a_lens_drops_answers_for_a_model_that_left() {
+        // Given a step lensed into a model that may be gone
         let step: Step<u32> = Step::then(async { 5 }, |m: &mut u32, n| *m += n);
+
+        // When it runs with the model there
         let mut outer: Option<u32> = Some(1);
         step.lens(Option::as_mut).run(&mut outer).await;
+
+        // Then the answer applies
         assert_eq!(outer, Some(6));
         let step: Step<u32> = Step::then(async { 5 }, |m: &mut u32, n| *m += n);
+
+        // When it runs with the model gone
         let mut gone: Option<u32> = None;
         step.lens(Option::as_mut).run(&mut gone).await;
+
+        // Then the answer is dropped
         assert_eq!(gone, None);
     }
 }

@@ -246,55 +246,43 @@ mod tests {
         folder.join("settings.json")
     }
 
-    /// `MachineSettingsTests.aMissingFileIsTheDefaults`.
-    #[test]
-    fn a_missing_file_is_the_defaults() {
-        assert_eq!(
-            MachineSettings::read(&store()).unwrap(),
-            MachineSettings::default()
-        );
-    }
-
-    /// `MachineSettingsTests.updatingCreatesTheFileAndKeepsTheChange`, and the file as the Swift
-    /// build writes it.
+    /// The file as the Swift build writes it: keys sorted, as `.sortedKeys` does, and `/` escaped.
     #[test]
     fn updating_creates_the_file_and_keeps_the_change() {
+        // Given no file, which reads as the defaults
         let file = store().parent().unwrap().join("store/settings.json");
+        assert_eq!(
+            MachineSettings::read(&file).unwrap(),
+            MachineSettings::default()
+        );
+
+        // When two settings are written
         MachineSettings::update(&file, |settings| {
             settings.claude_path = Some("/usr/local/bin/claude".to_owned());
+            settings.claude_config_directory = Some("config".to_owned());
         })
         .unwrap();
+
+        // Then the file is written as Swift writes it
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            "{\n  \"claudeConfigDirectory\" : \"config\",\n  \
+             \"claudePath\" : \"\\/usr\\/local\\/bin\\/claude\"\n}"
+        );
         assert_eq!(
             MachineSettings::read(&file).unwrap().claude_path.as_deref(),
             Some("/usr/local/bin/claude")
-        );
-        assert_eq!(
-            fs::read_to_string(&file).unwrap(),
-            "{\n  \"claudePath\" : \"\\/usr\\/local\\/bin\\/claude\"\n}"
         );
         MachineSettings::update(&file, |settings| settings.claude_path = None).unwrap();
         assert_eq!(MachineSettings::read(&file).unwrap().claude_path, None);
     }
 
-    /// Sorted as `.sortedKeys` writes them, not in the struct's order.
     #[test]
-    fn the_file_s_keys_are_sorted() {
+    fn updates_from_several_threads_leave_a_readable_file() {
+        // Given one file
         let file = store();
-        MachineSettings::update(&file, |settings| {
-            settings.claude_path = Some("claude".to_owned());
-            settings.claude_config_directory = Some("config".to_owned());
-        })
-        .unwrap();
-        assert_eq!(
-            fs::read_to_string(&file).unwrap(),
-            "{\n  \"claudeConfigDirectory\" : \"config\",\n  \"claudePath\" : \"claude\"\n}"
-        );
-    }
 
-    /// `MachineSettingsTests.updatesFromSeveralTasksLeaveAReadableFile`.
-    #[test]
-    fn updates_from_several_tasks_leave_a_readable_file() {
-        let file = store();
+        // When twenty threads update it at once
         std::thread::scope(|scope| {
             for number in 0..20 {
                 let file = &file;
@@ -306,6 +294,8 @@ mod tests {
                 });
             }
         });
+
+        // Then it reads as one of theirs
         let read = MachineSettings::read(&file).unwrap();
         assert!(read.claude_path.unwrap().starts_with("/claude/"));
     }

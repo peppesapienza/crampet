@@ -398,8 +398,13 @@ mod tests {
 
     #[test]
     fn jobs_that_do_harm_when_off_stay_on() {
+        // Given every service
         let all: BTreeSet<SystemService> = SystemService::ALL.iter().copied().collect();
+
+        // When their jobs to turn off are listed
         let off = jobs_off(&all);
+
+        // Then the ones an app needs aren't among them
         assert_eq!(off.len(), 173, "simslim 0.17.0's list");
         for job in ["gamed", "assistantd", "sharingd"] {
             assert!(!off.contains(job), "{job}");
@@ -408,31 +413,47 @@ mod tests {
 
     #[test]
     fn a_shared_job_stays_on_while_either_service_is() {
+        // Given a job two services share
         let shared = "navd";
         let mut off = BTreeSet::from([SystemService::Widgets]);
+
+        // When / Then with one of them off, it stays on
         assert!(!jobs_off(&off).contains(shared));
+
+        // When / Then with both off, it goes
         off.insert(SystemService::Nearby);
         assert!(jobs_off(&off).contains(shared));
     }
 
     #[test]
     fn the_services_off_are_read_back_from_their_jobs() {
+        // Given each service alone, and all of them
         let services = SystemService::ALL.iter().copied();
         let each = services.map(|service| BTreeSet::from([service]));
         for set in each.chain([SystemService::ALL.iter().copied().collect()]) {
             assert!(!jobs_off(&set).is_empty(), "{set:?} has a job of its own");
             let jobs = jobs_off(&set).into_iter().map(str::to_owned).collect();
+
+            // When / Then its jobs read back as it
             assert_eq!(services_off(&jobs), set);
         }
+
+        // When / Then no job is no service
         assert!(services_off(&BTreeSet::new()).is_empty());
     }
 
     #[test]
     fn reads_what_launchctl_says_is_off() {
+        // Given launchctl's output, in both spellings of off
         let text = "\tdisabled services = {\n\t\t\"com.apple.newsd\" => disabled\n\
                     \t\t\"com.apple.apsd\" => enabled\n\t\t\"com.apple.tipsd\" => true\n\t}\n";
+
+        // When it's read
+        let off = disabled_jobs(text);
+
+        // Then only the disabled ones are off
         assert_eq!(
-            disabled_jobs(text),
+            off,
             BTreeSet::from(["newsd".to_owned(), "tipsd".to_owned()])
         );
     }

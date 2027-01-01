@@ -1,7 +1,5 @@
 //! Flows, results and repairs the tests share.
 
-#![allow(dead_code, reason = "each test binary uses its own part")]
-
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 

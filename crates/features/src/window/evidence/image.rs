@@ -92,10 +92,13 @@ mod tests {
 
     #[test]
     fn reads_a_png_and_a_jpeg_size() {
+        // Given a PNG header and a recorded JPEG
         let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
         png.extend_from_slice(b"IHDR");
         png.extend_from_slice(&1179u32.to_be_bytes());
         png.extend_from_slice(&2556u32.to_be_bytes());
+
+        // When / Then each gives its size, other bytes none
         assert_eq!(image_size(&png), Some((1179., 2556.)));
         let jpeg = std::fs::read(
             crampet_workspace::sessions::SessionReplay::fixture_folder("fixture-flows")

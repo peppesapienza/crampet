@@ -114,7 +114,10 @@ mod tests {
 
     #[test]
     fn prints_durations_in_wide_units() {
+        // Given a printer of seconds
         let printed = |seconds| WideUnits(Duration::from_secs(seconds)).to_string();
+
+        // When / Then units are spelled out, plural when more than one
         assert_eq!(printed(60), "1 minute");
         assert_eq!(printed(1200), "20 minutes");
         assert_eq!(printed(3661), "1 hour, 1 minute, 1 second");

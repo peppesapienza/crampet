@@ -1,8 +1,10 @@
-//! Folders,
-//! projects and engines for Engine's tests, each new and in the temporary directory, and fakes
-//! of every adapter.
+//! Folders, projects and engines for Engine's tests, each new and in the temporary directory,
+//! and fakes of every adapter.
 
-#![allow(dead_code, reason = "each test binary uses some of the support")]
+#![allow(
+    dead_code,
+    reason = "also built into crampet-app's tests and the e2e suites, which each use a part"
+)]
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -15,8 +17,8 @@ use async_trait::async_trait;
 use crampet_device::{
     ActionOutcome, BootedDevice, CrashReport, DeviceClaim, DeviceId, DeviceInfo, DeviceLifecycle,
     DeviceRecording, DeviceSettings, DeviceSpec, DeviceState, DriverAddress, DriverLauncher,
-    ElementAction, ElementTarget, HeldDevices, LaunchedDriver, LogLine, OsVersion, Snapshot,
-    UiDriver,
+    ElementAction, ElementTarget, HeldDevices, LaunchedDriver, LogLine, OsVersion, SessionTiming,
+    Snapshot, UiDriver,
 };
 use crampet_device_test_support::{ScreenOnlyDriver, ui_driver};
 use crampet_engine::session_event::{SessionEntry, SessionEvent};
@@ -64,6 +66,14 @@ pub fn configuration(environment: &[(&str, &str)]) -> EngineConfiguration {
             .collect(),
     )
 }
+
+/// A scripted screen changes at once or never, so there's nothing to wait the real time for.
+const QUICK: SessionTiming = SessionTiming {
+    action_timeout: Duration::from_millis(500),
+    settle_timeout: Duration::from_millis(150),
+    poll_interval: Duration::from_millis(10),
+    reuse_window: Duration::from_millis(300),
+};
 
 /// An engine with a store of its own and these adapters.
 pub fn engine_with(adapters: Adapters) -> Engine {
@@ -433,6 +443,7 @@ impl FakePlatform {
             },
             FakeXcode::default(),
         )
+        .with_timing(QUICK)
     }
 
     /// The driver's and the device's calls that change something, in order.
@@ -750,7 +761,7 @@ pub fn sim_1() -> DeviceId {
     DeviceId::new("sim-1")
 }
 
-pub fn booted_device() -> DeviceInfo {
+fn booted_device() -> DeviceInfo {
     DeviceInfo {
         id: sim_1(),
         name: "iPhone 17".to_owned(),

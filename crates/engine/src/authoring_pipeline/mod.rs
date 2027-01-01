@@ -325,7 +325,11 @@ impl AuthoringPipeline {
             Arc::new(self.library.clone()),
             runner_configuration(&self.project.config),
         );
-        let device = Arc::new(DeviceSession::new(self.app_id.clone(), driver.ui()));
+        let device = Arc::new(DeviceSession::with_timing(
+            self.app_id.clone(),
+            driver.ui(),
+            self.engine.adapters().timing,
+        ));
         let relauncher = Arc::new(LifecycleRelauncher::new(
             lifecycle,
             id,

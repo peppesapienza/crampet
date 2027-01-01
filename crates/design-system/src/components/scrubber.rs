@@ -185,11 +185,18 @@ mod tests {
 
     #[test]
     fn a_point_is_its_share_of_the_width_within_the_ends() {
+        // Given a track 200 wide
         let bounds = Bounds::new(point(px(100.), px(0.)), size(px(200.), px(24.)));
+
+        // When / Then a point is its share, clamped to the ends
         assert!((fraction(px(150.), bounds) - 0.25).abs() < f32::EPSILON);
         assert!(fraction(px(50.), bounds).abs() < f32::EPSILON);
         assert!((fraction(px(400.), bounds) - 1.).abs() < f32::EPSILON);
+
+        // Given a track with no width
         let empty = Bounds::new(point(px(0.), px(0.)), size(px(0.), px(24.)));
+
+        // When / Then the share is zero
         assert!(fraction(px(10.), empty).abs() < f32::EPSILON);
     }
 }

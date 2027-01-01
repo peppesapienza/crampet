@@ -325,6 +325,7 @@ mod tests {
 
     #[test]
     fn prints_the_schema_as_foundation_does() {
+        // Given a schema with unsorted keys, empty containers and a slash
         let tool = AgentTool::new::<Map<String, Value>, _, _>(
             "x",
             "",
@@ -332,10 +333,15 @@ mod tests {
             |_| async { Ok(ToolOutput::text("")) },
         )
         .unwrap();
-        // What `JSONEncoder` with `.prettyPrinted, .sortedKeys, .withoutEscapingSlashes` prints.
+
+        // When it's printed
+        let printed = tool.input_schema_text();
+
+        // Then it's what `JSONEncoder` with `.prettyPrinted, .sortedKeys,
+        // .withoutEscapingSlashes` prints
         let expected = "{\n  \"properties\" : {\n    \"a\" : {\n      \"p\" : \"^e/\",\n      \
                         \"x\" : [\n\n      ],\n      \"y\" : [\n        1,\n        2\n      ]\n    \
                         },\n    \"b\" : {\n\n    }\n  },\n  \"type\" : \"object\"\n}";
-        assert_eq!(tool.input_schema_text(), expected);
+        assert_eq!(printed, expected);
     }
 }

@@ -66,7 +66,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn round_trips_every_padding() {
+    fn every_padding_round_trips_and_malformed_text_is_refused() {
+        // Given every length modulo three, and a PNG's first bytes
         for (bytes, text) in [
             (&b""[..], ""),
             (b"f", "Zg=="),
@@ -78,9 +79,12 @@ mod tests {
                 "iVBORw0KGgoA",
             ),
         ] {
+            // When / Then each encodes and decodes to the other
             assert_eq!(encode(bytes), text);
             assert_eq!(decode(text).as_deref(), Some(bytes));
         }
+
+        // When / Then bad padding and characters are refused
         for bad in ["Zg", "Zg=a", "Z===", "Zg==Zg==", "Zm9v!A=="] {
             assert_eq!(decode(bad), None, "{bad}");
         }

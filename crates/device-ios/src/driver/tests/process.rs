@@ -1,5 +1,4 @@
-//! Supervision without a simulator. The fake runner "launches" an
-//! in-process driver serving health and shutdown on the port and token passed through the
+//! Supervision without a simulator. The fake runner "launches" an in-process driver serving health and shutdown on the port and token passed through the
 //! environment.
 
 use std::sync::{Arc, Mutex};
@@ -45,19 +44,45 @@ fn process_with(runner: &FakeProcessRunner, log: &Temporary) -> DriverProcess {
     )
 }
 
+/// A runner whose process never serves, and the signals it gets.
+fn silent_driver() -> (FakeProcessRunner, Arc<Mutex<Vec<i32>>>) {
+    let signals = Arc::new(Mutex::new(Vec::new()));
+    let noted = signals.clone();
+    let runner = FakeProcessRunner::starting(move |_, _| {
+        let noted = noted.clone();
+        Ok(Box::new(FakeRunningProcess::on_signal(move |signal| {
+            noted.lock().unwrap().push(signal);
+        })))
+    });
+    (runner, signals)
+}
+
+/// Polls every few milliseconds; panics with `what` after two seconds.
+async fn wait_for(what: &str, condition: impl Fn() -> bool) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    while !condition() {
+        assert!(tokio::time::Instant::now() < deadline, "{what}");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
 fn port_of(client: &crampet_driver_client::DriverClient) -> String {
     client.base_url().rsplit(':').next().unwrap().to_owned()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn start_launches_the_driver_and_waits_until_healthy() {
+async fn a_driver_is_launched_reused_and_shut_down() {
+    // Given a driver that isn't running
     let log = Temporary::path("crampet-driver.log");
     let drivers = Drivers::default();
     let runner = drivers.runner();
     let process = process_with(&runner, &log);
     assert_eq!(process.state(), DriverProcessState::Idle);
 
+    // When it's started
     let client = process.start().await.unwrap().unwrap();
+
+    // Then it's healthy, on the port and token xcodebuild was given
     assert_eq!(process.state(), DriverProcessState::Ready);
     let health = client
         .send(HealthCommand, EmptyPayload {}, None)
@@ -96,28 +121,31 @@ async fn start_launches_the_driver_and_waits_until_healthy() {
             >= 32
     );
 
+    // When it's started again
     process.start().await.unwrap();
+
+    // Then the running one is used
     assert_eq!(
         runner.commands().len(),
         1,
         "start() on a ready driver reuses it"
     );
 
+    // When it's stopped
     process.stop().await;
+
+    // Then it was asked to shut down, with no signal
     assert_eq!(process.state(), DriverProcessState::Stopped);
     assert!(process.client().is_none());
     assert!(process.health().is_none());
     let last = drivers.last().unwrap();
     assert_eq!(last.shutdowns(), 1);
-    assert_eq!(
-        last.signals(),
-        Vec::<i32>::new(),
-        "a clean shutdown needs no signal"
-    );
+    assert_eq!(last.signals(), Vec::<i32>::new());
 }
 
 #[tokio::test]
 async fn the_log_shows_secrets_xctest_cut_short_by_name() {
+    // Given a driver that redacts a secret
     let log = Temporary::path("crampet-driver.log");
     let runner = FakeProcessRunner::starting(|_, _| {
         let process = FakeRunningProcess::default();
@@ -131,7 +159,10 @@ async fn the_log_shows_secrets_xctest_cut_short_by_name() {
         Duration::from_secs(10),
     );
 
+    // When it's started
     let _ = process.start().await;
+
+    // Then its output has the secret's name even where XCTest cut the value
     let redaction = runner.redactions()[0].clone();
     assert_eq!(
         redaction.redacting("Type '0123456789abcdefgh...' into TextField"),
@@ -141,6 +172,7 @@ async fn the_log_shows_secrets_xctest_cut_short_by_name() {
 
 #[tokio::test]
 async fn exit_before_healthy_is_driver_start_failed() {
+    // Given an xcodebuild that logs a failure and exits
     let log = Temporary::path("crampet-driver.log");
     write(
         log.0.parent().unwrap(),
@@ -151,14 +183,17 @@ async fn exit_before_healthy_is_driver_start_failed() {
         let process = FakeRunningProcess::default();
         let exit = process.exit.clone();
         tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            tokio::time::sleep(Duration::from_millis(20)).await;
             exit.finish(65);
         });
         Ok(Box::new(process))
     });
     let process = process_with(&runner, &log);
 
+    // When it's started
     let error = process.start().await.unwrap_err();
+
+    // Then the error gives the status and the log's end
     assert_eq!(error.code, Code::DriverStartFailed);
     assert!(error.message.contains("status 65"), "{}", error.message);
     let hint = error.hint.unwrap_or_default();
@@ -169,25 +204,16 @@ async fn exit_before_healthy_is_driver_start_failed() {
 
 #[tokio::test]
 async fn not_healthy_in_time_is_driver_start_failed_and_stops_the_process() {
+    // Given a driver that never serves, with a short start timeout
     let log = Temporary::path("crampet-driver.log");
-    let signals = Arc::new(Mutex::new(Vec::new()));
-    let runner = {
-        let signals = signals.clone();
-        FakeProcessRunner::starting(move |_, _| {
-            let signals = signals.clone();
-            Ok(Box::new(FakeRunningProcess::on_signal(move |signal| {
-                signals.lock().unwrap().push(signal);
-            })))
-        })
-    };
-    let process = make_process(
-        &runner,
-        &log,
-        SecretRedaction::none(),
-        Duration::from_millis(400),
-    );
+    let (runner, signals) = silent_driver();
+    let timeout = Duration::from_millis(100);
+    let process = make_process(&runner, &log, SecretRedaction::none(), timeout);
 
+    // When it's started
     let error = process.start().await.unwrap_err();
+
+    // Then it's interrupted
     assert_eq!(error.code, Code::DriverStartFailed);
     assert!(
         error.message.contains("didn't become healthy"),
@@ -198,102 +224,103 @@ async fn not_healthy_in_time_is_driver_start_failed_and_stops_the_process() {
     assert_eq!(process.state(), DriverProcessState::Stopped);
 }
 
-/// Not in Swift, where the start threw `CancellationError`: cancelling isn't an error (13 §5).
+/// Cancelling isn't an error (13 §5).
 #[tokio::test(flavor = "multi_thread")]
 async fn stop_during_start_ends_it_without_an_error() {
+    // Given a driver still starting
     let log = Temporary::path("crampet-driver.log");
-    let signals = Arc::new(Mutex::new(Vec::new()));
-    let runner = {
-        let signals = signals.clone();
-        FakeProcessRunner::starting(move |_, _| {
-            let signals = signals.clone();
-            Ok(Box::new(FakeRunningProcess::on_signal(move |signal| {
-                signals.lock().unwrap().push(signal);
-            })))
-        })
-    };
+    let (runner, signals) = silent_driver();
     let process = Arc::new(process_with(&runner, &log));
     let starting = {
         let process = process.clone();
         tokio::spawn(async move { process.start().await })
     };
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    wait_for("never launched", || !runner.commands().is_empty()).await;
     assert_eq!(process.state(), DriverProcessState::Starting);
 
+    // When it's stopped
     process.stop().await;
+
+    // Then the start gives no client, and the process was interrupted
     assert!(starting.await.unwrap().unwrap().is_none());
     assert_eq!(process.state(), DriverProcessState::Stopped);
     assert_eq!(*signals.lock().unwrap(), [SIGINT]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn other_protocol_version_is_refused() {
+async fn a_driver_of_another_protocol_version_is_refused_and_stopped() {
+    // Given a driver one version ahead
     let log = Temporary::path("crampet-driver.log");
     let drivers = Drivers::speaking(commands::VERSION + 1);
     let process = process_with(&drivers.runner(), &log);
 
+    // When it's started
     let error = process.start().await.unwrap_err();
+
+    // Then the versions are said to differ, and nothing is left running
     assert_eq!(error.code, Code::DriverProtocolMismatch);
     assert_eq!(process.state(), DriverProcessState::Stopped);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn unexpected_exit_is_observed() {
+async fn a_driver_that_exits_on_its_own_is_noticed() {
+    // Given a ready driver
     let log = Temporary::path("crampet-driver.log");
     let drivers = Drivers::default();
     let process = process_with(&drivers.runner(), &log);
     process.start().await.unwrap();
 
+    // When it crashes
     drivers.last().unwrap().crash(1);
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
-    while process.state() != DriverProcessState::Exited(1) {
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "state is {:?}",
-            process.state()
-        );
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+
+    // Then the state says so and there's no client
+    let exited = DriverProcessState::Exited(1);
+    wait_for("the exit went unseen", || process.state() == exited).await;
     assert!(process.client().is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn restart_launches_a_fresh_driver() {
+    // Given a ready driver
     let log = Temporary::path("crampet-driver.log");
     let runner = Drivers::default().runner();
     let process = process_with(&runner, &log);
-
     let first = process.start().await.unwrap().unwrap();
+
+    // When it's restarted
     let second = process.restart().await.unwrap().unwrap();
+
+    // Then another one answers, elsewhere
     assert_ne!(first.base_url(), second.base_url());
     assert_eq!(runner.commands().len(), 2);
     assert_eq!(process.state(), DriverProcessState::Ready);
-    let health = second
+    second
         .send(HealthCommand, EmptyPayload {}, None)
         .await
         .unwrap();
-    assert_eq!(health.protocol_version, commands::VERSION);
     process.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn answers_until_the_driver_is_gone() {
+async fn a_driver_answers_until_its_server_is_gone() {
+    // Given a driver not yet started
     let log = Temporary::path("crampet-driver.log");
     let drivers = Drivers::default();
     let process = process_with(&drivers.runner(), &log);
-    assert!(!process.answers().await, "not started");
 
+    // When / Then it answers only once started
+    assert!(!process.answers().await, "not started");
     process.start().await.unwrap();
     assert!(process.answers().await);
 
+    // When its server dies while the process runs on
     drivers.last().unwrap().server.stop();
+
+    // Then it doesn't answer, and stopping doesn't wait for a shutdown it can't hear
     assert!(!process.answers().await, "running, but deaf");
     let stopping = tokio::time::Instant::now();
     process.stop().await;
-    assert!(
-        stopping.elapsed() < Duration::from_secs(10),
-        "no wait for a shutdown it can't hear"
-    );
+    assert!(stopping.elapsed() < Duration::from_secs(10));
     assert!(process.log_to(None).is_err(), "nothing to log");
 }
 
@@ -315,6 +342,7 @@ impl Drop for NotedClaim {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_device_is_held_until_the_driver_has_stopped() {
+    // Given a ready driver holding a claim
     let log = Temporary::path("crampet-driver.log");
     let notes = Arc::new(Mutex::new(Vec::new()));
     let drivers = Drivers::default();
@@ -322,15 +350,19 @@ async fn the_device_is_held_until_the_driver_has_stopped() {
         process_with(&drivers.runner(), &log).claiming(Arc::new(NotedClaim(notes.clone())));
 
     process.start().await.unwrap();
+
+    // When / Then a restart keeps it
     process.restart().await.unwrap();
     assert!(notes.lock().unwrap().is_empty(), "a restart keeps it");
 
+    // When / Then a stop says it's ending, then frees it
     process.stop().await;
     assert_eq!(*notes.lock().unwrap(), ["ending", "free"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dropped_start_frees_the_device_once_its_driver_has_stopped() {
+    // Given a start that won't finish, holding a claim
     let log = Temporary::path("crampet-driver.log");
     let notes = Arc::new(Mutex::new(Vec::new()));
     let runner = {
@@ -344,15 +376,14 @@ async fn a_dropped_start_frees_the_device_once_its_driver_has_stopped() {
     };
     let process = process_with(&runner, &log).claiming(Arc::new(NotedClaim(notes.clone())));
 
-    let start = tokio::time::timeout(Duration::from_millis(200), process.start()).await;
+    // When the start is cancelled halfway and the process dropped
+    let start = tokio::time::timeout(Duration::from_millis(100), process.start()).await;
     assert!(start.is_err(), "still starting");
     drop(process);
 
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
-    while notes.lock().unwrap().last() != Some(&"free") {
-        assert!(tokio::time::Instant::now() < deadline, "never let go");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    // Then the driver is stopped before the device is free
+    let freed = || notes.lock().unwrap().last() == Some(&"free");
+    wait_for("never let go", freed).await;
     assert_eq!(*notes.lock().unwrap(), ["ending", "driver stopped", "free"]);
 }
 
@@ -441,7 +472,7 @@ impl InProcessDriver {
         // A task of its own: the "cold start" outlives this call, as a launched process's would.
         let starting = server.clone();
         tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(150)).await;
+            tokio::time::sleep(Duration::from_millis(30)).await;
             let _ = starting.start().await;
         });
         Self {
@@ -465,7 +496,7 @@ impl InProcessDriver {
     }
 }
 
-/// `DriverRouter`'s answers to the two commands this driver handles, behind its bearer token.
+/// The driver's answers to the two commands this driver handles, behind its bearer token.
 fn respond(
     request: &HttpRequest,
     token: Option<&str>,

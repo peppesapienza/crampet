@@ -396,20 +396,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_offset_past_the_ellipsis_takes_the_rest_of_the_text() {
-        assert_eq!(in_source("abc", "abc", 2), 2);
-        assert_eq!(in_source("abc", "abc", 9), 3);
-        assert_eq!(in_source("abc…", "abcdefgh", 2), 2);
-        assert_eq!(in_source("abc…", "abcdefgh", 3), 3);
-        assert_eq!(in_source("abc…", "abcdefgh", 6), 8);
-    }
-
-    #[test]
-    fn an_offset_before_a_leading_ellipsis_takes_the_start_of_the_text() {
-        // The ellipsis is three bytes: "…fgh" is six.
-        assert_eq!(in_source("…fgh", "abcdefgh", 0), 0);
-        assert_eq!(in_source("…fgh", "abcdefgh", 3), 5);
-        assert_eq!(in_source("…fgh", "abcdefgh", 4), 6);
-        assert_eq!(in_source("…fgh", "abcdefgh", 6), 8);
+    fn an_offset_in_truncated_text_maps_to_the_source_taking_what_the_ellipsis_hides() {
+        // Given offsets in what's shown, whose ellipsis is three bytes
+        for (shown, source, offset, expected) in [
+            ("abc", "abc", 2, 2),
+            ("abc", "abc", 9, 3),
+            ("abc…", "abcdefgh", 2, 2),
+            ("abc…", "abcdefgh", 3, 3),
+            ("abc…", "abcdefgh", 6, 8),
+            ("…fgh", "abcdefgh", 0, 0),
+            ("…fgh", "abcdefgh", 3, 5),
+            ("…fgh", "abcdefgh", 4, 6),
+            ("…fgh", "abcdefgh", 6, 8),
+        ] {
+            // When / Then it's that offset of the source
+            assert_eq!(
+                in_source(shown, source, offset),
+                expected,
+                "{shown} at {offset}"
+            );
+        }
     }
 }

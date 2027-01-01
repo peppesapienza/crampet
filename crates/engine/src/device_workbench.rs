@@ -280,7 +280,11 @@ impl Engine {
                     &HashMap::new(),
                 )
                 .await?;
-            let session = Arc::new(DeviceSession::new(app_id.clone(), driver.ui()));
+            let session = Arc::new(DeviceSession::with_timing(
+                app_id.clone(),
+                driver.ui(),
+                self.adapters().timing,
+            ));
             // A launch returns before the driver sees the app.
             session
                 .wait_until_foreground(Duration::from_secs(15))

@@ -1,8 +1,6 @@
 //! The services over a real `Engine` with fake platform adapters (Engine's own test support),
 //! driven from an executor that isn't tokio, as GPUI's isn't.
 
-#![allow(dead_code, reason = "each test binary uses some of the support")]
-
 use std::future::Future;
 use std::pin::pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

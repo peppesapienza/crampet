@@ -105,6 +105,7 @@ mod tests {
 
     #[test]
     fn overrides_are_each_platform_and_its_fallbacks() {
+        // Given every platform
         let expected: Vec<String> = Platform::ALL
             .iter()
             .flat_map(|platform| {
@@ -112,6 +113,8 @@ mod tests {
                 [name.to_owned(), format!("{name}Fallbacks")]
             })
             .collect();
+
+        // When / Then each has its override keys
         assert_eq!(super::OVERRIDE_KEYS.to_vec(), expected);
     }
 }

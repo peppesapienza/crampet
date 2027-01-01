@@ -359,7 +359,11 @@ impl RunPipeline {
             flow_id: flow.id.clone(),
         })?;
         tracing::info!(session = %self.session.id, flow = %flow.id, "flow started");
-        let device_session = DeviceSession::new(self.app_id.clone(), driver.ui());
+        let device_session = DeviceSession::with_timing(
+            self.app_id.clone(),
+            driver.ui(),
+            self.engine.adapters().timing,
+        );
         // The runner reports synchronously, in order; the first event the log can't take stops
         // the flow's events, and fails the run once the flow returns.
         let failure: Mutex<Option<CrampetError>> = Mutex::new(None);

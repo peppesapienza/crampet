@@ -388,6 +388,7 @@ mod tests {
 
     #[test]
     fn pages_hold_twenty_five_and_the_last_holds_the_rest() {
+        // When / Then a page and a count give a clamped page and its rows
         assert_eq!(page_range(0, 0), (0, 0..0));
         assert_eq!(page_range(0, 30), (0, 0..25));
         assert_eq!(page_range(1, 30), (1, 25..30));

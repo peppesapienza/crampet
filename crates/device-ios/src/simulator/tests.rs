@@ -17,7 +17,7 @@ use super::parse_simctl_timestamp;
 use super::{Runtime, SimctlLifecycle, device_state, devices_from_simctl_list};
 use crate::available;
 use crate::test_support::simctl_fixtures::{self, BOOTED_IPHONE_17, IPHONE_17_ON_IOS_26};
-use crate::test_support::{FakeProcessRunner, FakeRunningProcess, Reply, SIGINT, Temporary};
+use crate::test_support::{FakeProcessRunner, FakeRunningProcess, Reply, SIGINT, Temporary, write};
 
 fn device() -> DeviceId {
     DeviceId::new("U")
@@ -82,324 +82,11 @@ fn creating_runner() -> FakeProcessRunner {
     })
 }
 
-// Decoding
-
-#[test]
-fn decodes_ios_devices_with_their_runtime() {
-    let devices = devices_from_simctl_list(simctl_fixtures::devices().as_bytes()).unwrap();
-    assert_eq!(devices.len(), 4);
-    assert!(devices.iter().all(|d| d.os_name == "iOS"));
-
-    let booted = devices
-        .iter()
-        .find(|d| d.id == DeviceId::new(BOOTED_IPHONE_17))
-        .unwrap();
-    assert_eq!(booted.name, "iPhone 17");
-    assert_eq!(booted.state, DeviceState::Booted);
-    assert!(booted.is_available);
-    assert_eq!(booted.os_version, OsVersion::parse("27.0").unwrap());
-    assert!(!devices.iter().any(|d| d.name.starts_with("Apple Watch")));
-}
-
-#[test]
-fn a_devices_model_is_its_device_types_name() {
-    // Only the device's name ends its line; the device type's is followed by a comma.
-    let json = simctl_fixtures::devices()
-        .replace("\"name\": \"iPhone 17 Pro\"\n", "\"name\": \"My phone\"\n");
-    let devices = devices_from_simctl_list(json.as_bytes()).unwrap();
-    let renamed = devices.iter().find(|d| d.name == "My phone").unwrap();
-    assert_eq!(renamed.model, "iPhone 17 Pro");
-    // A type the list doesn't name keeps the device's own name as its model.
-    let unknown = devices.iter().find(|d| d.name == "iPhone 16").unwrap();
-    assert_eq!(unknown.model, "iPhone 16");
-}
-
-#[test]
-fn maps_simctl_states() {
-    assert_eq!(device_state("Booted"), DeviceState::Booted);
-    assert_eq!(device_state("Booting"), DeviceState::Booting);
-    assert_eq!(device_state("Shutdown"), DeviceState::Shutdown);
-    assert_eq!(device_state("Shutting Down"), DeviceState::ShuttingDown);
-    assert_eq!(device_state("Creating"), DeviceState::Unknown);
-}
-
-#[test]
-fn parses_runtime_identifiers() {
-    for (identifier, os_name, version) in [
-        ("com.apple.CoreSimulator.SimRuntime.iOS-27-0", "iOS", "27.0"),
-        ("com.apple.CoreSimulator.SimRuntime.iOS-26-5", "iOS", "26.5"),
-        (
-            "com.apple.CoreSimulator.SimRuntime.watchOS-11-0",
-            "watchOS",
-            "11.0",
-        ),
-        ("com.apple.CoreSimulator.SimRuntime.xrOS-2-0", "xrOS", "2.0"),
-    ] {
-        let runtime = Runtime::parse(identifier).unwrap();
-        assert_eq!(runtime.os_name, os_name);
-        assert_eq!(runtime.version, OsVersion::parse(version).unwrap());
-    }
-}
-
-#[test]
-fn rejects_malformed_runtime_identifiers() {
-    assert_eq!(
-        Runtime::parse("com.apple.CoreSimulator.SimRuntime.iOS"),
-        None
-    );
-    assert_eq!(Runtime::parse("iOS-beta"), None);
-}
-
-#[tokio::test]
-async fn undecodable_list_is_an_internal_error() {
-    let runner = FakeProcessRunner::replying(|_| Reply::stdout("not json"));
-    let error = SimctlLifecycle::new(runner).list().await.unwrap_err();
-    assert_eq!(error.code, Code::Internal);
-}
-
-// Command construction
-
-#[tokio::test]
-async fn launch_passes_arguments_and_prefixes_the_environment() {
-    let runner = FakeProcessRunner::default();
-    SimctlLifecycle::new(runner.clone())
-        .launch(
-            APP_ID,
-            &device(),
-            &strings(&["-crampetSkipLogin"]),
-            &HashMap::from([("CRAMPET_SEED".to_owned(), "42".to_owned())]),
-        )
-        .await
-        .unwrap();
-
-    let command = &runner.commands()[0];
-    assert_eq!(command.executable, Path::new("/usr/bin/xcrun"));
-    assert_eq!(
-        command.arguments,
-        strings(&[
-            "simctl",
-            "launch",
-            "--terminate-running-process",
-            "U",
-            APP_ID,
-            "-crampetSkipLogin",
-        ])
-    );
-    assert_eq!(
-        command.environment.iter().collect::<Vec<_>>(),
-        [(&"SIMCTL_CHILD_CRAMPET_SEED".to_owned(), &"42".to_owned())]
-    );
-}
-
-#[tokio::test]
-async fn simple_commands() {
-    let runner = FakeProcessRunner::default();
-    let lifecycle = SimctlLifecycle::new(runner.clone());
-    lifecycle
-        .install(Path::new("/tmp/My App.app"), &device())
-        .await
-        .unwrap();
-    lifecycle.uninstall("com.example", &device()).await.unwrap();
-    lifecycle.terminate("com.example", &device()).await.unwrap();
-    lifecycle
-        .open_url("sample://pay?amount=5", &device())
-        .await
-        .unwrap();
-    lifecycle.shutdown(&device()).await.unwrap();
-
-    assert_eq!(
-        runner.xcrun_arguments(),
-        [
-            strings(&["simctl", "install", "U", "/tmp/My App.app"]),
-            strings(&["simctl", "uninstall", "U", "com.example"]),
-            strings(&["simctl", "terminate", "U", "com.example"]),
-            strings(&["simctl", "openurl", "U", "sample://pay?amount=5"]),
-            strings(&["simctl", "shutdown", "U"]),
-        ]
-    );
-}
-
-#[tokio::test]
-async fn screenshot_goes_through_a_temporary_file() {
-    // simctl writes a file even when asked for `-`: the screenshot is read back from one.
-    let runner = FakeProcessRunner::new(|command| {
-        std::fs::write(command.arguments.last().unwrap(), "PNG").unwrap();
-        Ok(Reply::default())
-    });
-    let png = SimctlLifecycle::new(runner.clone())
-        .screenshot(&device())
-        .await
-        .unwrap();
-    assert_eq!(png, b"PNG");
-    let arguments = &runner.xcrun_arguments()[0];
-    assert_eq!(
-        arguments[..5],
-        strings(&["simctl", "io", "U", "screenshot", "--type=png"])
-    );
-    let file = PathBuf::from(arguments.last().unwrap());
-    assert_eq!(file.extension().unwrap(), "png");
-    assert!(!file.exists(), "The temporary file is removed");
-}
-
-#[tokio::test]
-async fn idempotent_commands_tolerate_their_no_op_errors() {
-    let runner = FakeProcessRunner::replying(|command| match command.arguments[1].as_str() {
-        "list" => Reply::stdout(simctl_fixtures::devices()),
-        "boot" => Reply::failure(149, "Unable to boot device in current state: Booted"),
-        "bootstatus" => Reply::default(),
-        "spawn" => locale(command, "en_US").unwrap_or_default(),
-        "shutdown" => Reply::failure(149, "Unable to shutdown device in current state: Shutdown"),
-        _ => Reply::failure(3, "found nothing to terminate"),
-    });
+/// A lifecycle whose claims don't outlive the test, and the folder that holds them.
+fn claiming(runner: &FakeProcessRunner) -> (SimctlLifecycle, Temporary) {
     let claims = Temporary::folder("crampet-claims");
-    let lifecycle = SimctlLifecycle::new(runner).with_claims_directory(&claims.0);
-    // Listed as shut down, but already booted by the time `boot` runs.
-    lifecycle
-        .boot(&DeviceSpec::id(DeviceId::new(IPHONE_17_ON_IOS_26)), &())
-        .await
-        .unwrap();
-    lifecycle.shutdown(&device()).await.unwrap();
-    lifecycle.terminate("com.example", &device()).await.unwrap();
-}
-
-#[tokio::test]
-async fn other_failures_throw_process_failed_with_simctls_message() {
-    let runner = FakeProcessRunner::replying(|_| Reply::failure(149, "Invalid device: NOPE"));
-    let error = SimctlLifecycle::new(runner)
-        .shutdown(&DeviceId::new("NOPE"))
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, Code::ProcessFailed);
-    assert!(
-        error.message.contains("Invalid device: NOPE"),
-        "{}",
-        error.message
-    );
-    assert!(
-        error.message.contains("simctl shutdown NOPE"),
-        "{}",
-        error.message
-    );
-}
-
-// SimctlLifecycle
-
-#[tokio::test]
-async fn list_keeps_ios_devices_only() {
-    let devices = SimctlLifecycle::new(listing_runner()).list().await.unwrap();
-    assert_eq!(devices.len(), 4);
-    assert!(devices.iter().all(|d| d.os_name == "iOS"));
-    assert_eq!(devices.iter().filter(|d| d.is_available).count(), 3);
-}
-
-#[tokio::test]
-async fn available_skips_unavailable_devices() {
-    let devices = available(&SimctlLifecycle::new(listing_runner()))
-        .await
-        .unwrap();
-    assert_eq!(devices.len(), 3);
-    assert!(devices.iter().all(|d| d.is_available));
-}
-
-#[tokio::test]
-async fn no_available_device_says_how_to_get_one() {
-    let runner = FakeProcessRunner::replying(|_| Reply::stdout(r#"{"devices":{}}"#));
-    let error = available(&SimctlLifecycle::new(runner)).await.unwrap_err();
-    assert_eq!(error.code, Code::DeviceNotFound);
-    assert_eq!(
-        error.hint.as_deref(),
-        Some(
-            "Install an iOS runtime in Xcode › Settings › Components, or with \
-             `xcodebuild -downloadPlatform iOS`."
-        )
-    );
-}
-
-#[tokio::test]
-async fn boot_prefers_the_booted_device_and_only_waits() {
-    let runner = listing_runner();
-    let claims = Temporary::folder("crampet-claims");
-    let device = SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .boot(&DeviceSpec::model("iPhone 17", None), &())
-        .await
-        .unwrap()
-        .info;
-
-    assert_eq!(device.id, DeviceId::new(BOOTED_IPHONE_17));
-    assert_eq!(device.state, DeviceState::Booted);
-    let mut expected = vec![
-        strings(&["simctl", "list", "-j", "devicetypes", "devices"]),
-        strings(&["simctl", "bootstatus", BOOTED_IPHONE_17, "-b"]),
-    ];
-    expected.extend(locale_reads(BOOTED_IPHONE_17));
-    assert_eq!(runner.xcrun_arguments(), expected);
-}
-
-#[tokio::test]
-async fn boot_sets_the_locale_and_reboots_only_when_it_differs() {
-    let id = BOOTED_IPHONE_17;
-    // The device reports itself shut down from the second listing after `shutdown`.
-    let listings = AtomicUsize::new(0);
-    let runner = FakeProcessRunner::replying(move |command| {
-        if starts_with(command, &["simctl", "list"]) {
-            let listing = listings.fetch_add(1, Ordering::SeqCst);
-            return Reply::stdout(if listing < 2 {
-                simctl_fixtures::devices().to_owned()
-            } else {
-                simctl_fixtures::devices().replace(r#""state": "Booted""#, r#""state": "Shutdown""#)
-            });
-        }
-        locale(command, "en_AU").unwrap_or_default()
-    });
-    let claims = Temporary::folder("crampet-claims");
-    SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .boot(
-            &DeviceSpec::model("iPhone 17", None).with_locale(DeviceLocale::new("de-DE").unwrap()),
-            &(),
-        )
-        .await
-        .unwrap();
-
-    let defaults = |rest: &[&str]| {
-        let mut all = strings(&["simctl", "spawn", id, "defaults"]);
-        all.extend(strings(rest));
-        all
-    };
-    // Waiting for the shutdown reads only the devices.
-    let list = strings(&["simctl", "list", "-j", "devices"]);
-    assert_eq!(
-        runner.xcrun_arguments()[4..],
-        [
-            defaults(&["write", "-g", "AppleLanguages", "-array", "de-DE"]),
-            defaults(&["write", "-g", "AppleLocale", "-string", "de_DE"]),
-            strings(&["simctl", "shutdown", id]),
-            list.clone(),
-            list,
-            strings(&["simctl", "boot", id]),
-            strings(&["simctl", "bootstatus", id, "-b"]),
-        ]
-    );
-
-    // Already in en_AU, asked for en_AU: no reboot.
-    let settled = FakeProcessRunner::replying(|command| {
-        if starts_with(command, &["simctl", "list"]) {
-            Reply::stdout(simctl_fixtures::devices())
-        } else {
-            locale(command, "en_AU").unwrap_or_default()
-        }
-    });
-    let claims = Temporary::folder("crampet-claims");
-    SimctlLifecycle::new(settled.clone())
-        .with_claims_directory(&claims.0)
-        .boot(
-            &DeviceSpec::model("iPhone 17", None).with_locale(DeviceLocale::new("en_AU").unwrap()),
-            &(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(settled.xcrun_arguments().len(), 4);
+    let lifecycle = SimctlLifecycle::new(runner.clone()).with_claims_directory(&claims.0);
+    (lifecycle, claims)
 }
 
 fn keyboard_write() -> Vec<String> {
@@ -414,180 +101,6 @@ fn keyboard_write() -> Vec<String> {
         "-bool",
         "NO",
     ])
-}
-
-#[tokio::test]
-async fn preventing_system_prompts_switches_password_auto_fill() {
-    let runner = FakeProcessRunner::default();
-    let lifecycle = SimctlLifecycle::new(runner.clone());
-    let preventing = |prevents| DeviceSettings {
-        prevents_system_prompts: prevents,
-        ..DeviceSettings::default()
-    };
-    lifecycle
-        .prepare(&device(), &preventing(Some(true)))
-        .await
-        .unwrap();
-    lifecycle
-        .prepare(&device(), &preventing(Some(false)))
-        .await
-        .unwrap();
-    lifecycle
-        .prepare(&device(), &preventing(None))
-        .await
-        .unwrap();
-    let write = |value: &str| {
-        strings(&[
-            "simctl",
-            "spawn",
-            "U",
-            "defaults",
-            "write",
-            "com.apple.WebUI",
-            "AutoFillPasswords",
-            "-bool",
-            value,
-        ])
-    };
-    assert_eq!(
-        runner.xcrun_arguments(),
-        [
-            write("NO"),
-            keyboard_write(),
-            write("YES"),
-            keyboard_write(),
-            keyboard_write()
-        ]
-    );
-}
-
-#[tokio::test]
-async fn boot_honours_the_os_version_and_boots_a_shut_down_device() {
-    let runner = listing_runner();
-    let claims = Temporary::folder("crampet-claims");
-    let device = SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .boot(&DeviceSpec::model("iPhone 17", OsVersion::parse("26")), &())
-        .await
-        .unwrap()
-        .info;
-
-    assert_eq!(device.id, DeviceId::new(IPHONE_17_ON_IOS_26));
-    assert_eq!(device.state, DeviceState::Booted);
-    assert!(device.os_version.matches(&OsVersion::new(vec![26])));
-    let mut expected = vec![
-        strings(&["simctl", "boot", IPHONE_17_ON_IOS_26]),
-        strings(&["simctl", "bootstatus", IPHONE_17_ON_IOS_26, "-b"]),
-    ];
-    expected.extend(locale_reads(IPHONE_17_ON_IOS_26));
-    assert_eq!(runner.xcrun_arguments()[1..], expected);
-}
-
-#[tokio::test]
-async fn boot_an_id_no_simulator_has_is_device_not_found() {
-    let claims = Temporary::folder("crampet-claims");
-    let error = SimctlLifecycle::new(listing_runner())
-        .with_claims_directory(&claims.0)
-        .boot(
-            &DeviceSpec::id(DeviceId::new("5478ACAC-F153-4E6F-B206-C5D46A505ADB")),
-            &(),
-        )
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, Code::DeviceNotFound);
-    assert!(error.hint.unwrap().contains("iPhone 17 (iOS 27.0)"));
-}
-
-// Creating
-
-#[tokio::test]
-async fn boot_creates_the_model_on_the_newest_matching_runtime() {
-    let runner = creating_runner();
-    let claims = Temporary::folder("crampet-claims");
-    let device = SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .boot(&DeviceSpec::model("iPhone 18", None), &())
-        .await
-        .unwrap()
-        .info;
-
-    assert_eq!(device.id, DeviceId::new("NEW"));
-    assert_eq!(device.name, "Crampet iPhone 18 (iOS 27.0)");
-    assert_eq!(device.model, "iPhone 18");
-    assert_eq!(device.state, DeviceState::Booted);
-    assert_eq!(
-        runner.xcrun_arguments()[..4],
-        [
-            strings(&["simctl", "list", "-j", "devicetypes", "devices"]),
-            strings(&["simctl", "list", "-j", "runtimes"]),
-            strings(&[
-                "simctl",
-                "create",
-                "Crampet iPhone 18 (iOS 27.0)",
-                "com.apple.CoreSimulator.SimDeviceType.iPhone-18",
-                "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
-            ]),
-            strings(&["simctl", "boot", "NEW"]),
-        ]
-    );
-}
-
-#[tokio::test]
-async fn boot_creates_the_model_on_the_runtime_the_os_version_names() {
-    let runner = creating_runner();
-    // iOS 27.0 runs it too, and is newer, but isn't the OS asked for.
-    let claims = Temporary::folder("crampet-claims");
-    SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .boot(
-            &DeviceSpec::model("iPhone Air", OsVersion::parse("26")),
-            &(),
-        )
-        .await
-        .unwrap();
-    let arguments = runner.xcrun_arguments();
-    let create = arguments
-        .iter()
-        .find(|a| a.get(1).is_some_and(|c| c == "create"))
-        .unwrap();
-    assert_eq!(
-        create.last().unwrap(),
-        "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
-    );
-}
-
-#[tokio::test]
-async fn a_missing_runtime_says_how_to_install_it() {
-    let claims = Temporary::folder("crampet-claims");
-    let error = SimctlLifecycle::new(creating_runner())
-        .with_claims_directory(&claims.0)
-        .boot(&DeviceSpec::model("iPhone 18", OsVersion::parse("28")), &())
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, Code::DeviceNotFound);
-    assert_eq!(error.message, "No iOS 28 simulator runtime is installed");
-    assert!(
-        error
-            .hint
-            .unwrap()
-            .contains("xcodebuild -downloadPlatform iOS -buildVersion 28")
-    );
-}
-
-#[tokio::test]
-async fn a_model_no_runtime_runs_lists_the_models() {
-    let claims = Temporary::folder("crampet-claims");
-    let error = SimctlLifecycle::new(creating_runner())
-        .with_claims_directory(&claims.0)
-        .boot(&DeviceSpec::model("iPhone 18", OsVersion::parse("26")), &())
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, Code::DeviceNotFound);
-    assert_eq!(
-        error.message,
-        r#"Xcode has no "iPhone 18" simulator for iOS 26"#
-    );
-    assert_eq!(error.hint.as_deref(), Some("Models: iPhone Air, iPhone 17"));
 }
 
 fn overrides(file: &Path) -> BTreeMap<String, bool> {
@@ -661,82 +174,6 @@ fn reduced_runner_whose_launchd(
     })
 }
 
-#[tokio::test]
-async fn a_simulator_without_services_is_one_crampet_makes() {
-    let (claims, folder) = (
-        Temporary::folder("crampet-claims"),
-        Temporary::folder("crampet-overrides"),
-    );
-    let runner = reduced_runner(&folder.0);
-    let lifecycle = SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .with_overrides_directory(&folder.0);
-    let count = |verb: &str| {
-        let commands = runner.xcrun_arguments();
-        commands.iter().filter(|a| a[1] == verb).count()
-    };
-
-    // The booted iPhone 17 is the user's.
-    let siri = without(SystemService::Siri);
-    let booted = lifecycle.boot(&siri, &()).await.unwrap();
-    assert_eq!(booted.info.id, DeviceId::new("NEW"));
-    assert_eq!(booted.info.model, "iPhone 17");
-    assert_eq!(booted.services_off, siri.services_off);
-    assert_eq!(
-        (count("create"), count("boot"), count("shutdown")),
-        (1, 1, 0)
-    );
-    drop(booted);
-
-    // As it was: used as it is.
-    let booted = lifecycle.boot(&siri, &()).await.unwrap();
-    assert_eq!(booted.services_off, siri.services_off);
-    assert_eq!(
-        (count("create"), count("boot"), count("shutdown")),
-        (1, 1, 0)
-    );
-    drop(booted);
-
-    // Another project's services: set again, which takes a boot.
-    let push = without(SystemService::Push);
-    let booted = lifecycle.boot(&push, &()).await.unwrap();
-    assert_eq!(booted.info.id, DeviceId::new("NEW"));
-    assert_eq!(booted.services_off, push.services_off);
-    assert_eq!(
-        (count("create"), count("boot"), count("shutdown")),
-        (1, 2, 1)
-    );
-    let file = folder
-        .0
-        .join("com.apple.CoreSimulator.SimDevice.NEW/disabled.plist");
-    let jobs = overrides(&file);
-    assert!(jobs["com.apple.apsd"]);
-    assert!(!jobs["com.apple.siriactionsd"], "on again");
-    drop(booted);
-
-    // A project that says nothing about services keeps to the user's.
-    let device = lifecycle
-        .boot(&DeviceSpec::model("iPhone 17", None), &())
-        .await
-        .unwrap();
-    assert_eq!(device.info.id, DeviceId::new(BOOTED_IPHONE_17));
-    assert!(device.services_off.is_empty());
-}
-
-#[tokio::test]
-async fn a_run_goes_on_with_services_that_cant_be_turned_off() {
-    let claims = Temporary::folder("crampet-claims");
-    let blocked = Temporary::folder("crampet-overrides");
-    std::fs::write(blocked.0.join("file"), "").unwrap();
-    let booted = SimctlLifecycle::new(reduced_runner(&blocked.0))
-        .with_claims_directory(&claims.0)
-        .with_overrides_directory(blocked.0.join("file"))
-        .boot(&without(SystemService::Siri), &())
-        .await
-        .unwrap();
-    assert!(booted.services_off.is_empty());
-}
-
 fn without(service: SystemService) -> DeviceSpec {
     DeviceSpec::model("iPhone 17", None).without_services(BTreeSet::from([service]))
 }
@@ -753,98 +190,500 @@ impl HeldDevices for BootedMeanwhile {
     }
 }
 
-#[tokio::test]
-async fn services_change_only_once_a_simulator_booted_meanwhile_is_shut_down() {
-    let claims = Temporary::folder("crampet-claims");
-    let folder = Temporary::folder("crampet-overrides");
-    let runner = reduced_runner(&folder.0);
-    let lifecycle = SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .with_overrides_directory(&folder.0);
+/// Holds every device asked for, noting which.
+#[derive(Default)]
+struct Holding(std::sync::Mutex<Vec<DeviceId>>);
 
-    let held = BootedMeanwhile(SimctlLifecycle::new(runner.clone()));
-    let push = without(SystemService::Push);
-    let booted = lifecycle.boot(&push, &held).await.unwrap();
-
-    assert_eq!(booted.services_off, push.services_off);
-    let commands = runner.xcrun_arguments();
-    let power: Vec<&str> = commands
-        .iter()
-        .map(|arguments| arguments[1].as_str())
-        .filter(|verb| ["boot", "shutdown"].contains(verb))
-        .collect();
-    assert_eq!(power, ["boot", "shutdown", "boot"]);
+#[async_trait::async_trait]
+impl HeldDevices for Holding {
+    async fn take(&self, device: &DeviceId) -> Option<Arc<dyn DeviceClaim>> {
+        self.0.lock().unwrap().push(device.clone());
+        Some(Arc::new(()))
+    }
 }
 
+// Listing
+
 #[tokio::test]
-async fn every_run_says_which_services_stayed_on() {
-    let claims = Temporary::folder("crampet-claims");
-    let folder = Temporary::folder("crampet-overrides");
-    let runner = reduced_runner_whose_launchd(&folder.0, |_| Reply::default());
-    let lifecycle = SimctlLifecycle::new(runner)
-        .with_claims_directory(&claims.0)
-        .with_overrides_directory(&folder.0);
-    for _ in ["booting it", "already booted"] {
-        let spec = without(SystemService::Siri);
-        let booted = lifecycle.boot(&spec, &()).await.unwrap();
-        assert!(booted.services_off.is_empty());
+async fn the_ios_devices_are_listed_with_their_runtime_and_the_unavailable_can_be_skipped() {
+    // Given simctl's list of iOS and watchOS devices, one unavailable
+    let lifecycle = SimctlLifecycle::new(listing_runner());
+
+    // When all and the available ones are listed
+    let devices = lifecycle.list().await.unwrap();
+    let usable = available(&lifecycle).await.unwrap();
+
+    // Then only iOS devices come back, and `available` drops one
+    assert_eq!(devices.len(), 4);
+    assert!(devices.iter().all(|d| d.os_name == "iOS"));
+    let booted = devices
+        .iter()
+        .find(|d| d.id == DeviceId::new(BOOTED_IPHONE_17))
+        .unwrap();
+    assert_eq!(booted.name, "iPhone 17");
+    assert_eq!(booted.state, DeviceState::Booted);
+    assert!(booted.is_available);
+    assert_eq!(booted.os_version, OsVersion::parse("27.0").unwrap());
+    assert_eq!(usable.len(), 3);
+    assert!(usable.iter().all(|d| d.is_available));
+}
+
+#[test]
+fn a_devices_model_is_its_device_types_name() {
+    // Given a renamed device, and one whose type the list doesn't name
+    // Only the device's name ends its line; the device type's is followed by a comma.
+    let json = simctl_fixtures::devices()
+        .replace("\"name\": \"iPhone 17 Pro\"\n", "\"name\": \"My phone\"\n");
+
+    // When the list is decoded
+    let devices = devices_from_simctl_list(json.as_bytes()).unwrap();
+
+    // Then the model comes from the type, else from the device's own name
+    let renamed = devices.iter().find(|d| d.name == "My phone").unwrap();
+    assert_eq!(renamed.model, "iPhone 17 Pro");
+    let unknown = devices.iter().find(|d| d.name == "iPhone 16").unwrap();
+    assert_eq!(unknown.model, "iPhone 16");
+}
+
+#[test]
+fn simctl_states_map_to_device_states() {
+    // Given every state simctl prints, and one it may add
+    for (state, expected) in [
+        ("Booted", DeviceState::Booted),
+        ("Booting", DeviceState::Booting),
+        ("Shutdown", DeviceState::Shutdown),
+        ("Shutting Down", DeviceState::ShuttingDown),
+        ("Creating", DeviceState::Unknown),
+    ] {
+        // When / Then each maps
+        assert_eq!(device_state(state), expected, "{state}");
+    }
+}
+
+#[test]
+fn a_runtime_identifier_gives_its_os_and_version() {
+    // Given runtime identifiers, two of them malformed
+    for (identifier, expected) in [
+        (
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+            Some(("iOS", "27.0")),
+        ),
+        (
+            "com.apple.CoreSimulator.SimRuntime.watchOS-11-0",
+            Some(("watchOS", "11.0")),
+        ),
+        (
+            "com.apple.CoreSimulator.SimRuntime.xrOS-2-0",
+            Some(("xrOS", "2.0")),
+        ),
+        ("com.apple.CoreSimulator.SimRuntime.iOS", None),
+        ("iOS-beta", None),
+    ] {
+        // When it's parsed
+        let parsed = Runtime::parse(identifier);
+
+        // Then it gives the OS and version, or nothing
+        let parsed = parsed.map(|runtime| (runtime.os_name, runtime.version));
+        let expected =
+            expected.map(|(os, version)| (os.to_owned(), OsVersion::parse(version).unwrap()));
+        assert_eq!(parsed, expected, "{identifier}");
     }
 }
 
 #[tokio::test]
-async fn a_launchd_that_doesnt_answer_fails_no_run() {
-    let claims = Temporary::folder("crampet-claims");
-    let folder = Temporary::folder("crampet-overrides");
-    let runner = reduced_runner_whose_launchd(&folder.0, |_| Reply::failure(1, "busy"));
-    let siri = without(SystemService::Siri);
-    let booted = SimctlLifecycle::new(runner)
-        .with_claims_directory(&claims.0)
-        .with_overrides_directory(&folder.0)
-        .boot(&siri, &())
+async fn a_list_that_doesnt_decode_is_an_internal_error() {
+    // Given a simctl that prints no JSON
+    let runner = FakeProcessRunner::replying(|_| Reply::stdout("not json"));
+
+    // When devices are listed
+    let error = SimctlLifecycle::new(runner).list().await.unwrap_err();
+
+    // Then it fails rather than listing none
+    assert_eq!(error.code, Code::Internal);
+}
+
+#[tokio::test]
+async fn no_available_device_says_how_to_get_one() {
+    // Given a Mac with no simulators
+    let runner = FakeProcessRunner::replying(|_| Reply::stdout(r#"{"devices":{}}"#));
+
+    // When an available one is asked for
+    let error = available(&SimctlLifecycle::new(runner)).await.unwrap_err();
+
+    // Then the hint says how to install a runtime
+    assert_eq!(error.code, Code::DeviceNotFound);
+    assert_eq!(
+        error.hint.as_deref(),
+        Some(
+            "Install an iOS runtime in Xcode › Settings › Components, or with \
+             `xcodebuild -downloadPlatform iOS`."
+        )
+    );
+}
+
+// Commands
+
+#[tokio::test]
+async fn launch_passes_arguments_and_prefixes_the_environment() {
+    // Given an argument and a variable for the app
+    let runner = FakeProcessRunner::default();
+    let arguments = strings(&["-crampetSkipLogin"]);
+    let environment = HashMap::from([("CRAMPET_SEED".to_owned(), "42".to_owned())]);
+
+    // When it's launched
+    SimctlLifecycle::new(runner.clone())
+        .launch(APP_ID, &device(), &arguments, &environment)
         .await
         .unwrap();
-    assert_eq!(booted.services_off, siri.services_off);
+
+    // Then simctl gets the argument, and the variable under its child prefix
+    let command = &runner.commands()[0];
+    assert_eq!(command.executable, Path::new("/usr/bin/xcrun"));
+    assert_eq!(
+        command.arguments,
+        strings(&[
+            "simctl",
+            "launch",
+            "--terminate-running-process",
+            "U",
+            APP_ID,
+            "-crampetSkipLogin",
+        ])
+    );
+    assert_eq!(
+        command.environment.iter().collect::<Vec<_>>(),
+        [(&"SIMCTL_CHILD_CRAMPET_SEED".to_owned(), &"42".to_owned())]
+    );
 }
 
 #[tokio::test]
-async fn a_simulator_without_services_picked_by_its_id_says_whats_off_and_stays_so() {
-    let claims = Temporary::folder("crampet-claims");
-    let folder = Temporary::folder("crampet-overrides");
-    let runner = reduced_runner(&folder.0);
-    let lifecycle = SimctlLifecycle::new(runner.clone())
-        .with_claims_directory(&claims.0)
-        .with_overrides_directory(&folder.0);
-    let siri = without(SystemService::Siri);
-    drop(lifecycle.boot(&siri, &()).await.unwrap());
+async fn app_and_power_commands_are_simctls() {
+    // Given a lifecycle
+    let runner = FakeProcessRunner::default();
+    let lifecycle = SimctlLifecycle::new(runner.clone());
 
-    let by_id = DeviceSpec::id(DeviceId::new("NEW"));
-    let by_id = by_id.without_services(BTreeSet::from([SystemService::Push]));
-    let booted = lifecycle.boot(&by_id, &()).await.unwrap();
-
-    assert_eq!(booted.services_off, siri.services_off);
-    assert!(!runner.xcrun_arguments().iter().any(|a| a[1] == "shutdown"));
-}
-
-#[tokio::test]
-async fn a_damaged_overrides_file_is_replaced() {
-    let claims = Temporary::folder("crampet-claims");
-    let folder = Temporary::folder("crampet-overrides");
-    let simulator = folder.0.join("com.apple.CoreSimulator.SimDevice.NEW");
-    std::fs::create_dir(&simulator).unwrap();
-    std::fs::write(simulator.join("disabled.plist"), "<plist><dict><key>").unwrap();
-    let siri = without(SystemService::Siri);
-    let booted = SimctlLifecycle::new(reduced_runner(&folder.0))
-        .with_claims_directory(&claims.0)
-        .with_overrides_directory(&folder.0)
-        .boot(&siri, &())
+    // When an app is installed, removed and stopped, a URL opened and the device shut down
+    lifecycle
+        .install(Path::new("/tmp/My App.app"), &device())
         .await
         .unwrap();
-    assert_eq!(booted.services_off, siri.services_off);
+    lifecycle.uninstall("com.example", &device()).await.unwrap();
+    lifecycle.terminate("com.example", &device()).await.unwrap();
+    lifecycle
+        .open_url("sample://pay?amount=5", &device())
+        .await
+        .unwrap();
+    lifecycle.shutdown(&device()).await.unwrap();
+
+    // Then each is one simctl command
+    assert_eq!(
+        runner.xcrun_arguments(),
+        [
+            strings(&["simctl", "install", "U", "/tmp/My App.app"]),
+            strings(&["simctl", "uninstall", "U", "com.example"]),
+            strings(&["simctl", "terminate", "U", "com.example"]),
+            strings(&["simctl", "openurl", "U", "sample://pay?amount=5"]),
+            strings(&["simctl", "shutdown", "U"]),
+        ]
+    );
 }
 
 #[tokio::test]
-async fn delete_created_leaves_the_users_simulators() {
-    // Only the first is named as Crampet names the simulators it creates.
+async fn a_screenshot_is_read_from_a_temporary_file_that_is_removed() {
+    // Given a simctl that writes the file it's given: it does even when asked for `-`
+    let runner = FakeProcessRunner::new(|command| {
+        std::fs::write(command.arguments.last().unwrap(), "PNG").unwrap();
+        Ok(Reply::default())
+    });
+
+    // When a screenshot is taken
+    let png = SimctlLifecycle::new(runner.clone())
+        .screenshot(&device())
+        .await
+        .unwrap();
+
+    // Then its bytes come back and the file is gone
+    assert_eq!(png, b"PNG");
+    let arguments = &runner.xcrun_arguments()[0];
+    assert_eq!(
+        arguments[..5],
+        strings(&["simctl", "io", "U", "screenshot", "--type=png"])
+    );
+    let file = PathBuf::from(arguments.last().unwrap());
+    assert_eq!(file.extension().unwrap(), "png");
+    assert!(!file.exists(), "The temporary file is removed");
+}
+
+#[tokio::test]
+async fn commands_that_find_their_work_done_succeed() {
+    // Given a simctl that says it's already booted, shut down and has nothing to terminate
+    let runner = FakeProcessRunner::replying(|command| match command.arguments[1].as_str() {
+        "list" => Reply::stdout(simctl_fixtures::devices()),
+        "boot" => Reply::failure(149, "Unable to boot device in current state: Booted"),
+        "bootstatus" => Reply::default(),
+        "spawn" => locale(command, "en_US").unwrap_or_default(),
+        "shutdown" => Reply::failure(149, "Unable to shutdown device in current state: Shutdown"),
+        _ => Reply::failure(3, "found nothing to terminate"),
+    });
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When each is asked for; the device is listed as shut down but booted by then
+    let booted = lifecycle
+        .boot(&DeviceSpec::id(DeviceId::new(IPHONE_17_ON_IOS_26)), &())
+        .await;
+    let shut_down = lifecycle.shutdown(&device()).await;
+    let terminated = lifecycle.terminate("com.example", &device()).await;
+
+    // Then none fails
+    booted.unwrap();
+    shut_down.unwrap();
+    terminated.unwrap();
+}
+
+#[tokio::test]
+async fn another_failure_is_process_failed_with_simctls_message() {
+    // Given a simctl that knows no such device
+    let runner = FakeProcessRunner::replying(|_| Reply::failure(149, "Invalid device: NOPE"));
+
+    // When it's shut down
+    let error = SimctlLifecycle::new(runner)
+        .shutdown(&DeviceId::new("NOPE"))
+        .await
+        .unwrap_err();
+
+    // Then the error carries the command and what it printed
+    assert_eq!(error.code, Code::ProcessFailed);
+    for part in ["Invalid device: NOPE", "simctl shutdown NOPE"] {
+        assert!(error.message.contains(part), "{}", error.message);
+    }
+}
+
+// Booting
+
+#[tokio::test]
+async fn boot_prefers_the_booted_device_and_only_waits() {
+    // Given a booted iPhone 17 and a shut down one on an older iOS
+    let runner = listing_runner();
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When an iPhone 17 is booted
+    let spec = DeviceSpec::model("iPhone 17", None);
+    let device = lifecycle.boot(&spec, &()).await.unwrap().info;
+
+    // Then the booted one is taken, without a `boot`
+    assert_eq!(device.id, DeviceId::new(BOOTED_IPHONE_17));
+    assert_eq!(device.state, DeviceState::Booted);
+    let mut expected = vec![
+        strings(&["simctl", "list", "-j", "devicetypes", "devices"]),
+        strings(&["simctl", "bootstatus", BOOTED_IPHONE_17, "-b"]),
+    ];
+    expected.extend(locale_reads(BOOTED_IPHONE_17));
+    assert_eq!(runner.xcrun_arguments(), expected);
+}
+
+#[tokio::test]
+async fn boot_writes_another_locale_and_reboots() {
+    // Given a booted device in en_AU, which lists as shut down once told to
+    let id = BOOTED_IPHONE_17;
+    // Shut down from the second listing after `shutdown`.
+    let listings = AtomicUsize::new(0);
+    let runner = FakeProcessRunner::replying(move |command| {
+        if starts_with(command, &["simctl", "list"]) {
+            let listing = listings.fetch_add(1, Ordering::SeqCst);
+            return Reply::stdout(if listing < 2 {
+                simctl_fixtures::devices().to_owned()
+            } else {
+                simctl_fixtures::devices().replace(r#""state": "Booted""#, r#""state": "Shutdown""#)
+            });
+        }
+        locale(command, "en_AU").unwrap_or_default()
+    });
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When it's booted in de-DE
+    let spec =
+        DeviceSpec::model("iPhone 17", None).with_locale(DeviceLocale::new("de-DE").unwrap());
+    lifecycle.boot(&spec, &()).await.unwrap();
+
+    // Then the locale is written and the device shut down and booted again
+    let defaults = |rest: &[&str]| {
+        let mut all = strings(&["simctl", "spawn", id, "defaults"]);
+        all.extend(strings(rest));
+        all
+    };
+    // Waiting for the shutdown reads only the devices.
+    let list = strings(&["simctl", "list", "-j", "devices"]);
+    assert_eq!(
+        runner.xcrun_arguments()[4..],
+        [
+            defaults(&["write", "-g", "AppleLanguages", "-array", "de-DE"]),
+            defaults(&["write", "-g", "AppleLocale", "-string", "de_DE"]),
+            strings(&["simctl", "shutdown", id]),
+            list.clone(),
+            list,
+            strings(&["simctl", "boot", id]),
+            strings(&["simctl", "bootstatus", id, "-b"]),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn boot_in_the_locale_the_device_has_doesnt_reboot() {
+    // Given a booted device in en_AU
+    let runner = FakeProcessRunner::replying(|command| {
+        if starts_with(command, &["simctl", "list"]) {
+            Reply::stdout(simctl_fixtures::devices())
+        } else {
+            locale(command, "en_AU").unwrap_or_default()
+        }
+    });
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When it's booted in en_AU
+    let spec =
+        DeviceSpec::model("iPhone 17", None).with_locale(DeviceLocale::new("en_AU").unwrap());
+    lifecycle.boot(&spec, &()).await.unwrap();
+
+    // Then there's only the list, the wait and the two reads
+    assert_eq!(runner.xcrun_arguments().len(), 4);
+}
+
+#[tokio::test]
+async fn boot_honours_the_os_version_and_boots_a_shut_down_device() {
+    // Given the same two iPhone 17s
+    let runner = listing_runner();
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When the one on iOS 26 is asked for
+    let spec = DeviceSpec::model("iPhone 17", OsVersion::parse("26"));
+    let device = lifecycle.boot(&spec, &()).await.unwrap().info;
+
+    // Then it's booted
+    assert_eq!(device.id, DeviceId::new(IPHONE_17_ON_IOS_26));
+    assert_eq!(device.state, DeviceState::Booted);
+    assert!(device.os_version.matches(&OsVersion::new(vec![26])));
+    let mut expected = vec![
+        strings(&["simctl", "boot", IPHONE_17_ON_IOS_26]),
+        strings(&["simctl", "bootstatus", IPHONE_17_ON_IOS_26, "-b"]),
+    ];
+    expected.extend(locale_reads(IPHONE_17_ON_IOS_26));
+    assert_eq!(runner.xcrun_arguments()[1..], expected);
+}
+
+// Creating
+
+#[tokio::test]
+async fn boot_creates_the_model_on_the_newest_matching_runtime() {
+    // Given no iPhone 18 simulator
+    let runner = creating_runner();
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When one is booted
+    let spec = DeviceSpec::model("iPhone 18", None);
+    let device = lifecycle.boot(&spec, &()).await.unwrap().info;
+
+    // Then it's created under Crampet's name, on iOS 27
+    assert_eq!(device.id, DeviceId::new("NEW"));
+    assert_eq!(device.name, "Crampet iPhone 18 (iOS 27.0)");
+    assert_eq!(device.model, "iPhone 18");
+    assert_eq!(device.state, DeviceState::Booted);
+    assert_eq!(
+        runner.xcrun_arguments()[..4],
+        [
+            strings(&["simctl", "list", "-j", "devicetypes", "devices"]),
+            strings(&["simctl", "list", "-j", "runtimes"]),
+            strings(&[
+                "simctl",
+                "create",
+                "Crampet iPhone 18 (iOS 27.0)",
+                "com.apple.CoreSimulator.SimDeviceType.iPhone-18",
+                "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+            ]),
+            strings(&["simctl", "boot", "NEW"]),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn boot_creates_the_model_on_the_runtime_the_os_version_names() {
+    // Given an iPhone Air, which iOS 26.5 and the newer 27.0 both run
+    let runner = creating_runner();
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When iOS 26 is asked for
+    let spec = DeviceSpec::model("iPhone Air", OsVersion::parse("26"));
+    lifecycle.boot(&spec, &()).await.unwrap();
+
+    // Then it's created on 26.5
+    let arguments = runner.xcrun_arguments();
+    let create = arguments
+        .iter()
+        .find(|a| a.get(1).is_some_and(|c| c == "create"))
+        .unwrap();
+    assert_eq!(
+        create.last().unwrap(),
+        "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+    );
+}
+
+#[tokio::test]
+async fn a_device_that_cant_be_had_is_not_found_with_what_to_do() {
+    // Given specs no simulator or runtime can satisfy
+    for (name, spec, message, hint) in [
+        (
+            "a runtime that isn't installed",
+            DeviceSpec::model("iPhone 18", OsVersion::parse("28")),
+            "No iOS 28 simulator runtime is installed",
+            "xcodebuild -downloadPlatform iOS -buildVersion 28",
+        ),
+        (
+            "a model the runtime doesn't run",
+            DeviceSpec::model("iPhone 18", OsVersion::parse("26")),
+            r#"Xcode has no "iPhone 18" simulator for iOS 26"#,
+            "Models: iPhone Air, iPhone 17",
+        ),
+        (
+            "an id no simulator has",
+            DeviceSpec::id(DeviceId::new("5478ACAC-F153-4E6F-B206-C5D46A505ADB")),
+            "",
+            "iPhone 17 (iOS 27.0)",
+        ),
+    ] {
+        let (lifecycle, _claims) = claiming(&creating_runner());
+
+        // When it's booted
+        let error = lifecycle.boot(&spec, &()).await.unwrap_err();
+
+        // Then the error says why and what there is instead
+        assert_eq!(error.code, Code::DeviceNotFound, "{name}");
+        assert!(error.message.contains(message), "{name}: {}", error.message);
+        let shown = error.hint.unwrap();
+        assert!(shown.contains(hint), "{name}: {shown}");
+    }
+}
+
+#[tokio::test]
+async fn boot_takes_over_a_claim_this_process_holds() {
+    // Given a holder that hands over any simulator, as a kept driver's does
+    let runner = listing_runner();
+    let (lifecycle, claims) = claiming(&runner);
+    let held = Holding::default();
+
+    // When an iPhone 17 is booted
+    let spec = DeviceSpec::model("iPhone 17", None);
+    lifecycle.boot(&spec, &held).await.unwrap();
+
+    // Then it's asked for the simulator the spec names, and no new claim is made
+    assert_eq!(*held.0.lock().unwrap(), [DeviceId::new(BOOTED_IPHONE_17)]);
+    // Claiming it would stop the kept driver as one left behind.
+    let looked_for_drivers = |command: &ProcessCommand| command.executable.ends_with("ps");
+    assert!(!runner.commands().iter().any(looked_for_drivers));
+    assert_eq!(std::fs::read_dir(&claims.0).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn delete_created_leaves_the_users_simulators_and_those_in_use() {
+    // Given one simulator named as Crampet names its own, and one only alike
     let listing = simctl_fixtures::devices()
         .replace(
             "\"name\": \"iPhone 17 Pro\"\n",
@@ -862,43 +701,228 @@ async fn delete_created_leaves_the_users_simulators() {
             Reply::default()
         }
     });
-    let claims = Temporary::folder("crampet-claims");
-    let lifecycle = SimctlLifecycle::new(runner.clone()).with_claims_directory(&claims.0);
+    let (lifecycle, _claims) = claiming(&runner);
+
+    // When Crampet's are deleted
     let deleted = lifecycle.delete_created().await.unwrap();
 
+    // Then only that one goes, without a shutdown as it's listed shut down
     let id = "866227F1-511D-4B77-88E5-98BC6C7F6461";
     assert_eq!(
         deleted.iter().map(|d| d.id.clone()).collect::<Vec<_>>(),
         [DeviceId::new(id)]
     );
-    // Listed shut down, so it's deleted without a shutdown first.
     assert_eq!(
         runner.xcrun_arguments()[1..],
         [strings(&["simctl", "delete", id])]
     );
 
+    // When it's claimed by a session and deleted again
     let _in_use = lifecycle.claim(&deleted[0].id).await.unwrap();
     let error = lifecycle.delete_created().await.unwrap_err();
+
+    // Then it's refused, having only listed
     assert_eq!(error.code, Code::DeviceUnavailable);
-    assert_eq!(runner.xcrun_arguments().len(), 3, "only listed again");
+    assert_eq!(runner.xcrun_arguments().len(), 3);
 }
 
-// Settings and permissions (SimctlEvidenceTests)
+// Services
+
+/// A Mac where Crampet can make a simulator without services, and the folders it needs.
+struct Reduced {
+    runner: FakeProcessRunner,
+    lifecycle: SimctlLifecycle,
+    folder: Temporary,
+    _claims: Temporary,
+}
+
+impl Reduced {
+    fn new() -> Self {
+        let folder = Temporary::folder("crampet-overrides");
+        let runner = reduced_runner(&folder.0);
+        let (lifecycle, claims) = claiming(&runner);
+        let lifecycle = lifecycle.with_overrides_directory(&folder.0);
+        Self {
+            runner,
+            lifecycle,
+            folder,
+            _claims: claims,
+        }
+    }
+
+    /// How many times simctl was asked to create, boot and shut down.
+    fn power(&self) -> (usize, usize, usize) {
+        let commands = self.runner.xcrun_arguments();
+        let count = |verb: &str| commands.iter().filter(|a| a[1] == verb).count();
+        (count("create"), count("boot"), count("shutdown"))
+    }
+
+    fn overrides_file(&self) -> PathBuf {
+        let simulator = "com.apple.CoreSimulator.SimDevice.NEW";
+        self.folder.0.join(simulator).join("disabled.plist")
+    }
+}
+
+#[tokio::test]
+async fn services_are_turned_off_on_a_simulator_of_crampets_and_only_there() {
+    // Given a booted iPhone 17 of the user's
+    let mac = Reduced::new();
+    let siri = without(SystemService::Siri);
+
+    // When a project without Siri boots
+    let booted = mac.lifecycle.boot(&siri, &()).await.unwrap();
+
+    // Then Crampet makes its own simulator for it
+    assert_eq!(booted.info.id, DeviceId::new("NEW"));
+    assert_eq!(booted.info.model, "iPhone 17");
+    assert_eq!(booted.services_off, siri.services_off);
+    assert_eq!(mac.power(), (1, 1, 0));
+    drop(booted);
+
+    // When it boots again
+    let booted = mac.lifecycle.boot(&siri, &()).await.unwrap();
+
+    // Then the simulator is used as it is
+    assert_eq!(booted.services_off, siri.services_off);
+    assert_eq!(mac.power(), (1, 1, 0));
+    drop(booted);
+
+    // When a project without push boots
+    let push = without(SystemService::Push);
+    let booted = mac.lifecycle.boot(&push, &()).await.unwrap();
+
+    // Then the services are set again, which takes a boot
+    assert_eq!(booted.info.id, DeviceId::new("NEW"));
+    assert_eq!(booted.services_off, push.services_off);
+    assert_eq!(mac.power(), (1, 2, 1));
+    let jobs = overrides(&mac.overrides_file());
+    assert!(jobs["com.apple.apsd"]);
+    assert!(!jobs["com.apple.siriactionsd"], "on again");
+    drop(booted);
+
+    // When a project that says nothing about services boots
+    let spec = DeviceSpec::model("iPhone 17", None);
+    let device = mac.lifecycle.boot(&spec, &()).await.unwrap();
+
+    // Then it keeps to the user's
+    assert_eq!(device.info.id, DeviceId::new(BOOTED_IPHONE_17));
+    assert!(device.services_off.is_empty());
+}
+
+#[tokio::test]
+async fn a_simulator_picked_by_its_id_keeps_its_services() {
+    // Given a simulator without Siri
+    let mac = Reduced::new();
+    let siri = without(SystemService::Siri);
+    drop(mac.lifecycle.boot(&siri, &()).await.unwrap());
+
+    // When it's picked by id, asking for push off
+    let spec = DeviceSpec::id(DeviceId::new("NEW"))
+        .without_services(BTreeSet::from([SystemService::Push]));
+    let booted = mac.lifecycle.boot(&spec, &()).await.unwrap();
+
+    // Then it says what's off and isn't rebooted
+    assert_eq!(booted.services_off, siri.services_off);
+    assert_eq!(mac.power().2, 0);
+}
+
+#[tokio::test]
+async fn services_change_only_once_a_simulator_booted_meanwhile_is_shut_down() {
+    // Given another session that boots the simulator while this one waits for its claim
+    let mac = Reduced::new();
+    let held = BootedMeanwhile(SimctlLifecycle::new(mac.runner.clone()));
+    let push = without(SystemService::Push);
+
+    // When it boots without push
+    let booted = mac.lifecycle.boot(&push, &held).await.unwrap();
+
+    // Then it's shut down and booted again with the services set
+    assert_eq!(booted.services_off, push.services_off);
+    let commands = mac.runner.xcrun_arguments();
+    let power: Vec<&str> = commands
+        .iter()
+        .map(|arguments| arguments[1].as_str())
+        .filter(|verb| ["boot", "shutdown"].contains(verb))
+        .collect();
+    assert_eq!(power, ["boot", "shutdown", "boot"]);
+}
+
+#[tokio::test]
+async fn trouble_turning_services_off_fails_no_boot_and_says_what_stayed_on() {
+    type Launchd = fn(String) -> Reply;
+    let honest: Launchd = Reply::stdout;
+
+    // Given overrides that can't be written or are damaged, and a launchd that won't help
+    for (name, overrides, damaged, launchd, turned_off) in [
+        (
+            "the overrides folder is a file",
+            "file",
+            false,
+            honest,
+            false,
+        ),
+        (
+            "launchd says nothing is off",
+            "",
+            false,
+            (|_| Reply::default()) as Launchd,
+            false,
+        ),
+        (
+            "launchd doesn't answer",
+            "",
+            false,
+            (|_| Reply::failure(1, "busy")) as Launchd,
+            true,
+        ),
+        ("the overrides file is damaged", "", true, honest, true),
+    ] {
+        let folder = Temporary::folder("crampet-overrides");
+        std::fs::write(folder.0.join("file"), "").unwrap();
+        if damaged {
+            let file = "com.apple.CoreSimulator.SimDevice.NEW/disabled.plist";
+            write(&folder.0, file, "<plist><dict><key>");
+        }
+        let directory = folder.0.join(overrides);
+        let runner = reduced_runner_whose_launchd(&directory, launchd);
+        let (lifecycle, _claims) = claiming(&runner);
+        let lifecycle = lifecycle.with_overrides_directory(&directory);
+        let siri = without(SystemService::Siri);
+        let expected = if turned_off {
+            siri.services_off.clone()
+        } else {
+            BTreeSet::new()
+        };
+
+        // When it boots, and again once booted
+        for boot in ["booting it", "already booted"] {
+            let booted = lifecycle.boot(&siri, &()).await.unwrap();
+
+            // Then each run says which services are off
+            assert_eq!(booted.services_off, expected, "{name}, {boot}");
+        }
+    }
+}
+
+// Settings and permissions
 
 #[tokio::test]
 async fn prepare_sets_appearance_and_status_bar() {
+    // Given a dark appearance and a clean status bar
     let runner = FakeProcessRunner::default();
+    let settings = DeviceSettings {
+        appearance: Some(Appearance::Dark),
+        status_bar: Some(StatusBar::clean()),
+        prevents_system_prompts: None,
+    };
+
+    // When the device is prepared
     SimctlLifecycle::new(runner.clone())
-        .prepare(
-            &device(),
-            &DeviceSettings {
-                appearance: Some(Appearance::Dark),
-                status_bar: Some(StatusBar::clean()),
-                prevents_system_prompts: None,
-            },
-        )
+        .prepare(&device(), &settings)
         .await
         .unwrap();
+
+    // Then both are set, and keyboard minimization switched off
     assert_eq!(
         runner.xcrun_arguments(),
         [
@@ -931,64 +955,96 @@ async fn prepare_sets_appearance_and_status_bar() {
 }
 
 #[tokio::test]
-async fn prepare_switches_keyboard_minimization_off_even_with_no_settings() {
-    let runner = FakeProcessRunner::default();
-    SimctlLifecycle::new(runner.clone())
-        .prepare(&device(), &DeviceSettings::default())
-        .await
-        .unwrap();
-    assert_eq!(runner.xcrun_arguments(), [keyboard_write()]);
+async fn preventing_system_prompts_switches_password_auto_fill() {
+    let auto_fill = |value: &str| {
+        strings(&[
+            "simctl",
+            "spawn",
+            "U",
+            "defaults",
+            "write",
+            "com.apple.WebUI",
+            "AutoFillPasswords",
+            "-bool",
+            value,
+        ])
+    };
+
+    // Given prompts prevented, allowed, and not mentioned
+    for (prevents, expected) in [
+        (Some(true), vec![auto_fill("NO"), keyboard_write()]),
+        (Some(false), vec![auto_fill("YES"), keyboard_write()]),
+        (None, vec![keyboard_write()]),
+    ] {
+        let runner = FakeProcessRunner::default();
+        let settings = DeviceSettings {
+            prevents_system_prompts: prevents,
+            ..DeviceSettings::default()
+        };
+
+        // When the device is prepared
+        SimctlLifecycle::new(runner.clone())
+            .prepare(&device(), &settings)
+            .await
+            .unwrap();
+
+        // Then auto fill is switched only if mentioned
+        assert_eq!(runner.xcrun_arguments(), expected, "{prevents:?}");
+    }
 }
 
 #[tokio::test]
-async fn sets_permissions_through_privacy() {
+async fn permissions_are_set_through_privacy() {
+    // Given each permission state
     let runner = FakeProcessRunner::default();
     let lifecycle = SimctlLifecycle::new(runner.clone());
-    lifecycle
-        .set_permission(
+
+    for (permission, state, verb, service) in [
+        (
             Permission::PhotosAddOnly,
             permission::State::Granted,
-            "app",
-            &device(),
-        )
-        .await
-        .unwrap();
-    lifecycle
-        .set_permission(
+            "grant",
+            "photos-add",
+        ),
+        (
             Permission::LocationAlways,
             permission::State::Denied,
-            "app",
-            &device(),
-        )
-        .await
-        .unwrap();
-    lifecycle
-        .set_permission(
+            "revoke",
+            "location-always",
+        ),
+        (
             Permission::Contacts,
             permission::State::NotDetermined,
-            "app",
-            &device(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        runner.xcrun_arguments(),
-        [
-            strings(&["simctl", "privacy", "U", "grant", "photos-add", "app"]),
-            strings(&["simctl", "privacy", "U", "revoke", "location-always", "app"]),
-            strings(&["simctl", "privacy", "U", "reset", "contacts", "app"]),
-        ]
-    );
+            "reset",
+            "contacts",
+        ),
+    ] {
+        // When it's set
+        lifecycle
+            .set_permission(permission, state, "app", &device())
+            .await
+            .unwrap();
+
+        // Then simctl gets its verb and service
+        let sent = runner.xcrun_arguments().pop().unwrap();
+        let expected = strings(&["simctl", "privacy", "U", verb, service, "app"]);
+        assert_eq!(sent, expected);
+    }
 }
 
 #[tokio::test]
 async fn permissions_simctl_cant_set_are_unsupported() {
+    // Given permissions `simctl privacy` has no service for
     for permission in [Permission::Camera, Permission::Notifications] {
         let runner = FakeProcessRunner::default();
+
+        // When one is granted
         let error = SimctlLifecycle::new(runner.clone())
             .set_permission(permission, permission::State::Granted, "app", &device())
             .await
             .unwrap_err();
+
+        // Then it's refused without running anything
         assert_eq!(error.code, Code::Unsupported);
         assert_eq!(runner.commands(), []);
     }
@@ -998,6 +1054,7 @@ async fn permissions_simctl_cant_set_are_unsupported() {
 
 #[tokio::test]
 async fn video_starts_once_simctl_says_so_and_stops_with_sigint() {
+    // Given a recorder that writes its file when interrupted
     let file = Temporary::path("video");
     let video = file.0.with_extension("mp4");
     let written = video.clone();
@@ -1010,10 +1067,15 @@ async fn video_starts_once_simctl_says_so_and_stops_with_sigint() {
             }
         })) as Box<dyn RunningProcess>)
     });
+
+    // When a recording is started and stopped
     let recording = SimctlLifecycle::new(runner.clone())
         .start_video(&device(), &video)
         .await
         .unwrap();
+    recording.stop().await.unwrap();
+
+    // Then simctl recorded into the file
     assert_eq!(
         runner.xcrun_arguments(),
         [strings(&[
@@ -1026,23 +1088,27 @@ async fn video_starts_once_simctl_says_so_and_stops_with_sigint() {
             &video.to_string_lossy(),
         ])]
     );
-    recording.stop().await.unwrap();
     assert_eq!(std::fs::read(&video).unwrap(), b"video");
     let _ = std::fs::remove_file(&video);
 }
 
 #[tokio::test]
 async fn video_that_exits_before_starting_fails() {
+    // Given a recorder that says why and exits
     let runner = FakeProcessRunner::starting(|_, output| {
         std::fs::write(output.unwrap(), "Invalid device: U\n").unwrap();
         let process = FakeRunningProcess::default();
         process.exit.finish(1);
         Ok(Box::new(process) as Box<dyn RunningProcess>)
     });
-    let Err(error) = SimctlLifecycle::new(runner)
+
+    // When a recording is started
+    let started = SimctlLifecycle::new(runner)
         .start_video(&device(), Path::new("/tmp/never.mp4"))
-        .await
-    else {
+        .await;
+
+    // Then the error carries what it printed
+    let Err(error) = started else {
         panic!("started");
     };
     assert_eq!(error.code, Code::ProcessFailed);
@@ -1051,6 +1117,7 @@ async fn video_that_exits_before_starting_fails() {
 
 #[tokio::test]
 async fn video_with_no_file_fails_on_stop() {
+    // Given a recording that writes nothing
     let runner = FakeProcessRunner::starting(|_, output| {
         std::fs::write(output.unwrap(), "Recording started\n").unwrap();
         Ok(Box::new(FakeRunningProcess::default()) as Box<dyn RunningProcess>)
@@ -1060,7 +1127,11 @@ async fn video_with_no_file_fails_on_stop() {
         .start_video(&device(), &file.0.with_extension("mp4"))
         .await
         .unwrap();
+
+    // When it's stopped
     let error = recording.stop().await.unwrap_err();
+
+    // Then there is no video to report
     assert_eq!(error.code, Code::ProcessFailed);
 }
 
@@ -1091,17 +1162,21 @@ const LOG_SHOW: &str = concat!(
 );
 
 #[tokio::test]
-async fn reads_the_apps_log_since_a_moment() {
+async fn the_apps_log_is_read_since_a_moment() {
+    // Given a log with an older line, an activity and a summary
     let since = parse_simctl_timestamp("2026-10-03 12:44:16.000000+1000").unwrap();
     let runner = FakeProcessRunner::replying(|command| match command.arguments[1].as_str() {
         "appinfo" => Reply::stdout(APP_INFO),
         _ => Reply::stdout(LOG_SHOW),
     });
+
+    // When the app's log is read
     let lines = SimctlLifecycle::new(runner.clone())
         .app_logs(APP_ID, &device(), since)
         .await
         .unwrap();
 
+    // Then it's asked for by the app's process name
     let epoch = since.duration_since(UNIX_EPOCH).unwrap().as_secs();
     assert_eq!(
         runner.xcrun_arguments(),
@@ -1123,7 +1198,7 @@ async fn reads_the_apps_log_since_a_moment() {
             ]),
         ]
     );
-    // The line before `since` is dropped; the summary line isn't a log line.
+    // Then only the log lines since then are kept, system ones marked
     let messages: Vec<&str> = lines.iter().map(|l| l.message.as_str()).collect();
     assert_eq!(
         messages,
@@ -1139,33 +1214,35 @@ async fn reads_the_apps_log_since_a_moment() {
 
 #[tokio::test]
 async fn logs_of_an_app_that_isnt_installed_fail() {
+    // Given an `appinfo` with nothing in it
     let runner = FakeProcessRunner::replying(|_| Reply::stdout("{\n}"));
+
+    // When the app's log is read
     let error = SimctlLifecycle::new(runner)
         .app_logs("nope", &device(), std::time::SystemTime::now())
         .await
         .unwrap_err();
+
+    // Then it says the app is missing
     assert!(error.message.contains("isn't installed"));
 }
 
 #[test]
-fn parses_simctl_timestamps() {
-    let log = parse_simctl_timestamp("2026-10-03 12:44:16.158324+1000").unwrap();
-    let crash = parse_simctl_timestamp("2026-10-03 12:44:16.3111 +1000").unwrap();
-    let utc = parse_simctl_timestamp("2026-10-03 02:44:16.000-0500").unwrap();
-    assert_eq!(
-        log.duration_since(UNIX_EPOCH).unwrap().as_secs(),
-        1_790_995_456
-    );
-    let apart = crash
-        .duration_since(log)
-        .or_else(|_| log.duration_since(crash))
-        .unwrap();
-    assert!(apart < Duration::from_secs(1));
-    assert_eq!(
-        utc.duration_since(UNIX_EPOCH).unwrap(),
-        Duration::from_secs(1_791_013_456)
-    );
-    assert_eq!(parse_simctl_timestamp("yesterday"), None);
+fn simctl_timestamps_parse_with_their_offset() {
+    // Given the log's and the crash report's spellings, and junk
+    let epoch = |text: &str| {
+        parse_simctl_timestamp(text).map(|at| at.duration_since(UNIX_EPOCH).unwrap().as_secs())
+    };
+
+    // When / Then each gives its moment
+    for (text, expected) in [
+        ("2026-10-03 12:44:16.158324+1000", Some(1_790_995_456)),
+        ("2026-10-03 12:44:16.3111 +1000", Some(1_790_995_456)),
+        ("2026-10-03 02:44:16.000-0500", Some(1_791_013_456)),
+        ("yesterday", None),
+    ] {
+        assert_eq!(epoch(text), expected, "{text}");
+    }
 }
 
 // Crash reports
@@ -1199,7 +1276,8 @@ fn ips(app: &str, device: &str, time: &str, asi: bool) -> String {
 const CRASH_TIME: &str = "2026-10-03 12:44:16.3111 +1000";
 
 #[tokio::test]
-async fn finds_the_apps_crashes_on_this_simulator() {
+async fn the_apps_crashes_on_this_simulator_are_found() {
+    // Given reports of another simulator, another app, an earlier time and other kinds
     let directory = Temporary::folder("crashes");
     let write =
         |name: &str, contents: &str| std::fs::write(directory.0.join(name), contents).unwrap();
@@ -1218,15 +1296,17 @@ async fn finds_the_apps_crashes_on_this_simulator() {
     );
     write("intelligencetasksd.ips", "{\"bug_type\":\"211\"}\n{}");
     write("notes.txt", "not a report");
-
     let since = parse_simctl_timestamp("2026-10-03 12:00:00.0 +1000").unwrap();
     let lifecycle = SimctlLifecycle::new(FakeProcessRunner::default())
         .with_crash_reports_directory(&directory.0);
+
+    // When the app's reports are read
     let reports = lifecycle
         .crash_reports(APP_ID, &device(), since)
         .await
         .unwrap();
 
+    // Then only this crash comes back, symbolised as far as the report goes
     assert_eq!(reports.len(), 1);
     let report = &reports[0];
     assert_eq!(report.file.file_name().unwrap(), "SampleApp-1.ips");
@@ -1246,58 +1326,28 @@ async fn finds_the_apps_crashes_on_this_simulator() {
             "-[UIView _addSubview:] (UIKitCore)",
         ]
     );
-    // One already written comes back without waiting for it.
+
+    // When the one crash is awaited
     let start = Instant::now();
-    assert_eq!(
-        lifecycle
-            .crash_report(APP_ID, &device(), since)
-            .await
-            .unwrap()
-            .as_ref(),
-        Some(report)
-    );
+    let awaited = lifecycle
+        .crash_report(APP_ID, &device(), since)
+        .await
+        .unwrap();
+
+    // Then one already written comes back at once
+    assert_eq!(awaited.as_ref(), Some(report));
     assert!(start.elapsed() < Duration::from_secs(1));
 }
 
 #[test]
 fn without_a_runtime_message_the_reason_is_the_termination() {
+    // Given a report with no `asi`
     let data = ips(APP_ID, "U", CRASH_TIME, false);
+
+    // When it's parsed
     let parsed = IpsReport::parse(data.as_bytes(), Path::new("/tmp/x.ips")).unwrap();
+
+    // Then the signal is the reason
     assert_eq!(parsed.device, Some(DeviceId::new("U")));
     assert_eq!(parsed.report.reason.as_deref(), Some("Trace/BPT trap: 5"));
-}
-
-/// Holds every device asked for, noting which.
-#[derive(Default)]
-struct Holding(std::sync::Mutex<Vec<DeviceId>>);
-
-#[async_trait::async_trait]
-impl crampet_device::HeldDevices for Holding {
-    async fn take(&self, device: &DeviceId) -> Option<Arc<dyn crampet_device::DeviceClaim>> {
-        self.0.lock().unwrap().push(device.clone());
-        Some(Arc::new(()))
-    }
-}
-
-#[tokio::test]
-async fn boot_takes_over_a_claim_this_process_holds() {
-    let runner = listing_runner();
-    let claims = Temporary::folder("crampet-claims");
-    let lifecycle = SimctlLifecycle::new(runner.clone()).with_claims_directory(&claims.0);
-    let held = Holding::default();
-
-    lifecycle
-        .boot(&DeviceSpec::model("iPhone 17", None), &held)
-        .await
-        .unwrap();
-
-    assert_eq!(
-        *held.0.lock().unwrap(),
-        [DeviceId::new(BOOTED_IPHONE_17)],
-        "the simulator the spec names"
-    );
-    // Claiming it would stop the kept driver as one left behind.
-    let looked_for_drivers = |command: &ProcessCommand| command.executable.ends_with("ps");
-    assert!(!runner.commands().iter().any(looked_for_drivers));
-    assert_eq!(std::fs::read_dir(&claims.0).unwrap().count(), 0);
 }

@@ -88,6 +88,7 @@ mod tests {
 
     #[test]
     fn falls_back_to_an_iphone_without_a_size() {
+        // When / Then no or an empty size is an iPhone's, else its own
         assert_eq!(aspect_ratio(None), DEFAULT_ASPECT_RATIO);
         assert_eq!(aspect_ratio(Some(size(0., 10.))), DEFAULT_ASPECT_RATIO);
         assert_eq!(aspect_ratio(Some(size(200., 400.))), 0.5);

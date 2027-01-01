@@ -220,26 +220,39 @@ mod tests {
     use super::resize_edges;
 
     #[test]
-    fn a_floating_window_resizes_from_every_side() {
-        assert_eq!(resize_edges(Tiling::default()).len(), 8);
-    }
-
-    #[test]
     fn a_tiled_side_doesnt_resize_nor_do_its_corners() {
-        let edges = resize_edges(Tiling {
+        // Given a floating window, and one tiled on the left
+        let left = Tiling {
             left: true,
             ..Tiling::default()
-        });
-
-        assert_eq!(
-            edges,
-            [
-                ResizeEdge::Top,
-                ResizeEdge::Bottom,
-                ResizeEdge::Right,
-                ResizeEdge::TopRight,
-                ResizeEdge::BottomRight,
-            ]
-        );
+        };
+        for (tiling, expected) in [
+            (
+                Tiling::default(),
+                &[
+                    ResizeEdge::Top,
+                    ResizeEdge::Bottom,
+                    ResizeEdge::Left,
+                    ResizeEdge::Right,
+                    ResizeEdge::TopLeft,
+                    ResizeEdge::TopRight,
+                    ResizeEdge::BottomLeft,
+                    ResizeEdge::BottomRight,
+                ][..],
+            ),
+            (
+                left,
+                &[
+                    ResizeEdge::Top,
+                    ResizeEdge::Bottom,
+                    ResizeEdge::Right,
+                    ResizeEdge::TopRight,
+                    ResizeEdge::BottomRight,
+                ],
+            ),
+        ] {
+            // When / Then only the free sides and corners resize
+            assert_eq!(resize_edges(tiling), expected, "{tiling:?}");
+        }
     }
 }

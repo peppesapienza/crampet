@@ -1,51 +1,97 @@
-//! What the tests share: screens to match selectors on, and `FakeDevice`.
-// Each test binary uses a part of it.
-#![allow(
-    dead_code,
-    unused_imports,
-    reason = "each test binary uses some of the support"
-)]
+//! What the tests share: screens and selectors to match them with, and `FakeDevice`.
 
 mod fake_device;
 
-use std::collections::BTreeMap;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use crampet_device::{ElementNode, ElementRef, Snapshot, Traits};
-use crampet_flows::{ElementSelector, SelectorKeys, Template, TextMatch};
+use crampet_flows::{ElementSelector, Relation, SelectorKeys, Template, TextMatch};
 use crampet_primitives::{Keyword, Rect, Role, Size};
 
 pub use fake_device::{FakeDevice, FakeElement};
 
-/// A selector with `keys`, which must make one.
-pub fn selector(keys: SelectorKeys) -> ElementSelector {
-    ElementSelector::new(keys).expect("a valid selector")
-}
+/// A selector in the making, e.g. `role(Role::Button).label("Pay")`. Strings are exact matches
+/// of a template, so `${vars.X}` in one is a variable.
+#[derive(Debug, Clone, Default)]
+pub struct Sel(SelectorKeys);
 
-/// `"literal"`: an exact match. In an `Option` for `SelectorKeys`' fields.
 #[expect(
     clippy::unnecessary_wraps,
     reason = "the type `SelectorKeys` has for its fields"
 )]
-pub fn equals(literal: &str) -> Option<TextMatch> {
-    Some(TextMatch::Equals(Template::literal(literal)))
-}
-
-/// An exact match of a template with variables.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "the type `SelectorKeys` has for its fields"
-)]
-pub fn equals_template(template: &str) -> Option<TextMatch> {
+fn equals(template: &str) -> Option<TextMatch> {
     Some(TextMatch::Equals(
         Template::new(template).expect("a template"),
     ))
 }
 
-pub fn relations(
-    pairs: Vec<(crampet_flows::Relation, ElementSelector)>,
-) -> BTreeMap<crampet_flows::Relation, ElementSelector> {
-    pairs.into_iter().collect()
+impl Sel {
+    pub fn role(mut self, role: Role) -> Self {
+        self.0.role = Some(role);
+        self
+    }
+
+    pub fn id(mut self, identifier: &str) -> Self {
+        self.0.identifier = equals(identifier);
+        self
+    }
+
+    pub fn label(mut self, label: &str) -> Self {
+        self.0.label = equals(label);
+        self
+    }
+
+    pub fn text(mut self, text: &str) -> Self {
+        self.0.text = equals(text);
+        self
+    }
+
+    pub fn text_is(mut self, text: TextMatch) -> Self {
+        self.0.text = Some(text);
+        self
+    }
+
+    pub fn value(mut self, value: &str) -> Self {
+        self.0.value = equals(value);
+        self
+    }
+
+    pub fn index(mut self, index: i64) -> Self {
+        self.0.index = Some(index);
+        self
+    }
+
+    pub fn point(mut self, x: f64, y: f64) -> Self {
+        self.0.point = Some(crampet_primitives::Point::new(x, y));
+        self
+    }
+
+    pub fn related(mut self, relation: Relation, anchor: Sel) -> Self {
+        self.0.relations.insert(relation, anchor.into());
+        self
+    }
+}
+
+impl From<Sel> for ElementSelector {
+    fn from(selector: Sel) -> Self {
+        ElementSelector::new(selector.0).expect("a valid selector")
+    }
+}
+
+pub fn role(role: Role) -> Sel {
+    Sel::default().role(role)
+}
+
+pub fn id(identifier: &str) -> Sel {
+    Sel::default().id(identifier)
+}
+
+pub fn label(label: &str) -> Sel {
+    Sel::default().label(label)
+}
+
+pub fn text(text: &str) -> Sel {
+    Sel::default().text(text)
 }
 
 /// A node to build, without a ref yet.
@@ -155,9 +201,4 @@ pub fn screen_with(root: &N, system: &[N]) -> Snapshot {
         screen: Size::new(400.0, 800.0),
         taken_at: SystemTime::now(),
     }
-}
-
-/// `Duration` from milliseconds.
-pub fn ms(milliseconds: u64) -> Duration {
-    Duration::from_millis(milliseconds)
 }

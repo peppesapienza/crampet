@@ -1,8 +1,6 @@
 //! What the agent tools' tests share: an MCP client, `NavigationDriver`, `TracedTools`, and the
 //! `fill_secret` tests' sign-in fakes, which the trace tests use too.
-#![allow(dead_code, reason = "each test binary uses its own part")]
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -27,10 +25,9 @@ pub fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-// MARK: - An MCP client
+// An MCP client
 
-/// A minimal MCP client over HTTP, as the Swift SDK's `Client` with `HTTPClientTransport`
-/// (streaming off) talks to the server: JSON-RPC POSTs with the bearer token.
+/// A minimal MCP client over HTTP, without streaming: JSON-RPC POSTs with the bearer token.
 #[derive(Debug)]
 pub struct Client {
     http: reqwest::Client,
@@ -189,7 +186,7 @@ pub async fn serve(
     (Client::connected(&endpoint).await, server)
 }
 
-// MARK: - NavigationDriver
+// NavigationDriver
 
 type Screen = Box<dyn Fn(u64) -> Snapshot + Send + Sync>;
 
@@ -280,7 +277,7 @@ impl NavigationDriver {
     }
 }
 
-/// An action as Swift prints the enum case: `tap`, `longPress(0.7 seconds)`.
+/// An action by name, with a long press's length: `tap`, `longPress(0.7 seconds)`.
 pub fn swift_action(action: &ElementAction) -> String {
     match action {
         ElementAction::LongPress(duration) => {
@@ -408,7 +405,7 @@ impl ScreenOnlyDriver for NavigationDriver {
     }
 }
 
-// MARK: - TracedTools
+// TracedTools
 
 /// `DeviceTools` recording a trace, called directly as `crampet device` does: the trace is the
 /// recorder's, so no MCP server is needed to check it.
@@ -516,7 +513,7 @@ impl AppRelauncher for FakeRelauncher {
     }
 }
 
-// MARK: - FillSecretTests' fakes
+// A sign-in screen and its secrets
 
 pub const VALUE: &str = "hunter2-Zq9!";
 /// Contained in `VALUE`, so the longer secret has to win where both match.
@@ -652,11 +649,7 @@ impl ScreenOnlyDriver for EchoDriver {
     }
 }
 
-/// `driver`'s session as Swift's test `DeviceSession(driver)`: app `"app"`, settling within 2 s.
+/// A session on `driver`, settling within 200 ms.
 pub fn default_session<T: ScreenOnlyDriver>(driver: &Arc<T>) -> Arc<DeviceSession> {
-    Arc::new(session(ui_driver(driver), Duration::from_secs(2)))
-}
-
-pub fn no_variables() -> HashMap<String, String> {
-    HashMap::new()
+    Arc::new(session(ui_driver(driver), Duration::from_millis(200)))
 }

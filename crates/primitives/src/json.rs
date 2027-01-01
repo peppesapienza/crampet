@@ -69,9 +69,9 @@ fn number(value: f64) -> String {
 mod tests {
     use super::*;
 
-    /// Foundation's output for each, from a `JSONEncoder` probe on macOS 27.
     #[test]
-    fn doubles_are_written_as_foundation_writes_them() {
+    fn a_double_is_written_as_foundation_writes_it() {
+        // Given Foundation's output for each value, from a JSONEncoder probe on macOS 27
         let cases = [
             (0.1, "0.1"),
             (1e-7, "1e-07"),
@@ -88,6 +88,8 @@ mod tests {
             (-0.5, "-0.5"),
             (0.0001, "0.0001"),
         ];
+
+        // When / Then each double is written as Foundation writes it
         for (value, expected) in cases {
             assert_eq!(
                 to_string(&value, Slashes::Escaped).unwrap(),
@@ -98,8 +100,11 @@ mod tests {
     }
 
     #[test]
-    fn strings_are_escaped_as_foundation_escapes_them() {
+    fn a_string_is_escaped_as_foundation_escapes_it() {
+        // Given every control character, DEL, a C1 control, U+2028 and a slash
         let all: String = (0u8..32).map(char::from).collect::<String>() + "\u{7f}\u{80}\u{2028}é/";
+
+        // When / Then each is escaped as Foundation escapes it
         assert_eq!(
             to_string(&all, Slashes::Escaped).unwrap(),
             "\"\\u0000\\u0001\\u0002\\u0003\\u0004\\u0005\\u0006\\u0007\\b\\t\\n\\u000b\\f\\r\
@@ -109,8 +114,11 @@ mod tests {
     }
 
     #[test]
-    fn slashes_stay_plain_when_asked() {
+    fn slashes_are_escaped_unless_asked_to_stay_plain() {
+        // Given a slash in a key and in a value
         let value = serde_json::json!({"a/b": "c/d"});
+
+        // When / Then slashes are escaped unless asked to stay plain
         assert_eq!(
             to_string(&value, Slashes::Plain).unwrap(),
             r#"{"a/b":"c/d"}"#
@@ -123,8 +131,11 @@ mod tests {
 
     #[test]
     fn keys_are_sorted_by_their_bytes_at_every_depth() {
+        // Given keys of mixed case, some with digits
         let value =
             serde_json::json!({"b": 1, "B": [{"z": 2, "a10": 3, "a9": 4}], "_x": 5, "aB": 6});
+
+        // When / Then keys are sorted by their bytes at every depth
         assert_eq!(
             to_string(&value, Slashes::Escaped).unwrap(),
             r#"{"B":[{"a10":3,"a9":4,"z":2}],"_x":5,"aB":6,"b":1}"#

@@ -7,8 +7,6 @@ pub const TOOL_CALL: &str = r#"{"type":"assistant","message":{"id":"m1","role":"
 
 pub const TOOL_RESULT: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":[{"type":"text","text":"Tapped e2."}]},{"type":"tool_result","tool_use_id":"toolu_2","is_error":true,"content":"TARGET_NOT_FOUND"}]},"session_id":"fec49b07"}"#;
 
-pub const RETRY: &str = r#"{"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"retry_delay_ms":1200,"error_status":529,"error":"overloaded","session_id":"fec49b07"}"#;
-
 pub const RESULT: &str = r#"{"type":"result","subtype":"success","is_error":false,"duration_ms":8120,"num_turns":4,"result":"Done.","session_id":"fec49b07","total_cost_usd":0.0421,"usage":{"input_tokens":12,"cache_creation_input_tokens":4100,"cache_read_input_tokens":9000,"output_tokens":310},"permission_denials":[],"terminal_reason":"completed","structured_output":{"class":"drift","confidence":0.9}}"#;
 
 pub const NOT_LOGGED_IN: &str = r#"{"duration_api_ms":0,"stop_reason":"stop_sequence","session_id":"fec49b07","total_cost_usd":0,"usage":{"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0},"permission_denials":[],"terminal_reason":"api_error","is_error":true,"num_turns":1,"subtype":"success","result":"Not logged in · Please run /login","type":"result","duration_ms":46}"#;

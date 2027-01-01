@@ -31,9 +31,14 @@ mod tests {
 
     #[test]
     fn encodes_as_foundation_does() {
-        assert_eq!(encode(&[]), "");
-        assert_eq!(encode(&[1, 2, 3]), "AQID");
-        assert_eq!(encode(&[0xFF, 0xD8, 0xFF, 0xD9]), "/9j/2Q==");
-        assert_eq!(encode(b"ab"), "YWI=");
+        for (bytes, expected) in [
+            (&[][..], ""),
+            (&[1, 2, 3], "AQID"),
+            (&[0xFF, 0xD8, 0xFF, 0xD9], "/9j/2Q=="),
+            (b"ab", "YWI="),
+        ] {
+            // When / Then the bytes are encoded, padded
+            assert_eq!(encode(bytes), expected);
+        }
     }
 }

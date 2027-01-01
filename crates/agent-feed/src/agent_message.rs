@@ -165,6 +165,7 @@ mod tests {
 
     #[test]
     fn the_initial_is_the_first_character_uppercased() {
+        // When / Then names give their initial, unless one is set
         assert_eq!(
             AgentIdentity::new("worker", ColorToken::Glacier).initial,
             "W"

@@ -282,88 +282,71 @@ mod tests {
 
     use super::Liveness;
 
-    const DAY: Duration = Duration::from_hours(24);
-
-    fn written() -> SystemTime {
-        SystemTime::UNIX_EPOCH + Duration::from_mins(29_857_582)
-    }
-
     #[test]
-    fn a_held_lock_is_alive_however_quiet_the_log() {
-        let now = written() + DAY * 30;
-        assert_eq!(
-            Liveness::new(State::Held, Some(written()), now),
-            Liveness::Live
-        );
-    }
-
-    #[test]
-    fn a_lock_it_cant_read_is_alive_however_quiet_the_log() {
-        let now = written() + DAY * 30;
-        assert_eq!(
-            Liveness::new(State::Unreadable, Some(written()), now),
-            Liveness::Live
-        );
-    }
-
-    #[test]
-    fn a_free_lock_is_lost_at_once() {
-        let now = written() + Duration::from_secs(2);
-        assert_eq!(
-            Liveness::new(State::Free, Some(written()), now),
-            Liveness::Abandoned {
-                last_write: written()
-            }
-        );
-    }
-
-    #[test]
-    fn a_free_lock_without_a_log_is_lost_as_of_now() {
-        assert_eq!(
-            Liveness::new(State::Free, None, written()),
-            Liveness::Abandoned {
-                last_write: written()
-            }
-        );
-    }
-
-    #[test]
-    fn without_a_lock_an_hour_of_quiet_is_lost() {
+    fn a_session_is_lost_only_when_its_lock_or_a_long_quiet_says_so() {
+        let written = SystemTime::UNIX_EPOCH + Duration::from_mins(29_857_582);
+        let month_later = written + Duration::from_hours(24 * 30);
         let limit = Liveness::QUIET_LIMIT;
-        assert_eq!(
-            Liveness::new(State::Unknown, Some(written()), written() + limit),
-            Liveness::Live
-        );
-        assert_eq!(
-            Liveness::new(
-                State::Unknown,
-                Some(written()),
-                written() + limit + Duration::from_secs(1)
+        let just_over = written + limit + Duration::from_secs(1);
+        let lost = Liveness::Abandoned {
+            last_write: written,
+        };
+        // Given a lock's state, the log's last write and the time now
+        for (name, state, last_write, now, expected) in [
+            (
+                "held",
+                State::Held,
+                Some(written),
+                month_later,
+                Liveness::Live,
             ),
-            Liveness::Abandoned {
-                last_write: written()
-            }
-        );
-    }
-
-    #[test]
-    fn without_a_lock_or_a_log_nothing_says_it_is_lost() {
-        assert_eq!(
-            Liveness::new(State::Unknown, None, written()),
-            Liveness::Live
-        );
-    }
-
-    #[test]
-    fn a_log_written_in_the_future_is_alive() {
-        // A clock set back: the age is negative.
-        assert_eq!(
-            Liveness::new(
-                State::Unknown,
-                Some(written() + Duration::from_hours(2)),
-                written()
+            (
+                "unreadable",
+                State::Unreadable,
+                Some(written),
+                month_later,
+                Liveness::Live,
             ),
-            Liveness::Live
-        );
+            ("free, at once", State::Free, Some(written), written, lost),
+            (
+                "free, no log: lost as of now",
+                State::Free,
+                None,
+                written,
+                lost,
+            ),
+            (
+                "no lock, quiet an hour",
+                State::Unknown,
+                Some(written),
+                written + limit,
+                Liveness::Live,
+            ),
+            (
+                "no lock, quiet longer",
+                State::Unknown,
+                Some(written),
+                just_over,
+                lost,
+            ),
+            (
+                "no lock, no log",
+                State::Unknown,
+                None,
+                written,
+                Liveness::Live,
+            ),
+            // A clock set back: the age is negative.
+            (
+                "written in the future",
+                State::Unknown,
+                Some(just_over),
+                written,
+                Liveness::Live,
+            ),
+        ] {
+            // When / then it is live or abandoned
+            assert_eq!(Liveness::new(state, last_write, now), expected, "{name}");
+        }
     }
 }

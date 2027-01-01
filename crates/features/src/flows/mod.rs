@@ -101,6 +101,7 @@ mod tests {
 
     #[test]
     fn narrow_tables_drop_duration_then_steps_then_tags() {
+        // When / Then each narrower width drops one more column
         let all = FlowColumns::new(0.);
         assert!(all.shows_duration && all.shows_steps && all.shows_tags);
         assert_eq!(
@@ -120,7 +121,10 @@ mod tests {
 
     #[test]
     fn lists_read_as_english() {
+        // Given one to three words
         let words = |w: &[&str]| w.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+
+        // When / Then they join as a sentence would
         assert_eq!(list(&words(&["local"])), "local");
         assert_eq!(list(&words(&["local", "staging"])), "local and staging");
         assert_eq!(list(&words(&["a", "b", "c"])), "a, b, and c");

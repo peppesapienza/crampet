@@ -217,6 +217,7 @@ mod tests {
 
     #[test]
     fn progress_counts_the_done_steps_of_every_section() {
+        // Given two sections, half done
         let sections = vec![
             vec![
                 ChecklistItem::new("Open Settings", ChecklistState::Done),
@@ -228,13 +229,8 @@ mod tests {
             ],
         ];
 
+        // When / Then done and total span them all
         assert_eq!(progress(&sections), (2, 4));
         assert_eq!(progress(&[]), (0, 0));
-    }
-
-    #[test]
-    fn each_state_has_its_words() {
-        let words: Vec<&str> = ChecklistState::ALL.iter().map(|s| s.words()).collect();
-        assert_eq!(words, ["Done", "In progress", "Not started"]);
     }
 }

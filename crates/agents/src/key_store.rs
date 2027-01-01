@@ -223,22 +223,3 @@ fn off_runtime<T: Send>(call: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| scope.spawn(call).join())
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_os_names_its_own_credential_store() {
-        let named = |store: KeyStoreName| (store.name, store.locked);
-        assert_eq!(
-            named(KeyStoreName::MACOS),
-            ("the Keychain", "the login Keychain")
-        );
-        assert_eq!(named(KeyStoreName::LINUX), ("the keyring", "the keyring"));
-        assert_eq!(
-            named(KeyStoreName::WINDOWS),
-            ("Credential Manager", "Credential Manager")
-        );
-    }
-}

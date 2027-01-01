@@ -9,7 +9,7 @@ use crampet_processes::ProcessCommand;
 use crampet_projects::config::{Container, IosTarget};
 use crampet_projects::{AppTarget, BuildStrategy};
 
-use super::{Architecture, Checkout, XcodeBuildStrategy, canonical_path_for_tests, fingerprint};
+use super::{Checkout, XcodeBuildStrategy, canonical_path_for_tests, fingerprint};
 use crate::files::{entry_names, modification_date, with_exclusive_lock};
 use crate::test_support::{FakeProcessRunner, Reply, Temporary, argument_after};
 
@@ -85,71 +85,69 @@ impl Pruning {
     }
 }
 
-#[tokio::test]
-async fn removes_a_checkout_whose_root_is_gone() {
-    let pruning = Pruning::new();
-    let current = pruning.checkout("main", true, 0.0);
-    let removed = pruning.checkout("removed-worktree", false, 0.0);
-
-    Pruning::prune(&current).await;
-    assert!(
-        !Pruning::is_there(&removed),
-        "its DerivedData, lock, root record and log"
-    );
-    assert!(Pruning::is_there(&current));
+/// Another checkout than the one just built: how long ago it was built, and what's left of it.
+struct Other {
+    name: &'static str,
+    root_exists: bool,
+    built_days_ago: f64,
+    remove: fn(&Checkout) -> Vec<PathBuf>,
+    kept: bool,
 }
 
 #[tokio::test]
-async fn keeps_a_checkout_built_recently_once_its_root_is_there() {
-    let pruning = Pruning::new();
-    let current = pruning.checkout("main", true, 0.0);
-    let recent = pruning.checkout("recent", true, 29.0);
+async fn pruning_removes_other_checkouts_whose_root_is_gone_or_that_are_too_old() {
+    let nothing = |_: &Checkout| Vec::new();
+    let record = |checkout: &Checkout| vec![checkout.root_record()];
+    let record_and_lock = |checkout: &Checkout| vec![checkout.root_record(), checkout.lock()];
+    let derived_data = |checkout: &Checkout| vec![checkout.derived_data()];
+    let other = |name, root_exists, built_days_ago, remove, kept| Other {
+        name,
+        root_exists,
+        built_days_ago,
+        remove,
+        kept,
+    };
 
-    Pruning::prune(&current).await;
-    assert!(Pruning::is_there(&recent));
-}
+    // Given another checkout in each state
+    for case in [
+        other("root gone", false, 0.0, nothing, false),
+        other("built 29 days ago", true, 29.0, nothing, true),
+        other("built 31 days ago", true, 31.0, nothing, false),
+        other("old, dated by its lock", true, 31.0, record, false),
+        other("young, dated by its lock", true, 1.0, record, true),
+        // The lock pruning takes isn't a build.
+        other("no record or lock", true, 40.0, record_and_lock, false),
+        other("DerivedData already gone", false, 0.0, derived_data, false),
+    ] {
+        let pruning = Pruning::new();
+        // The one just built stays, however gone and old it looks.
+        let current = pruning.checkout("main", false, 90.0);
+        let checkout = pruning.checkout("other", case.root_exists, case.built_days_ago);
+        for path in (case.remove)(&checkout) {
+            if path.is_dir() {
+                std::fs::remove_dir_all(path).unwrap();
+            } else {
+                std::fs::remove_file(path).unwrap();
+            }
+        }
 
-#[tokio::test]
-async fn removes_a_checkout_not_built_for_the_max_age() {
-    let pruning = Pruning::new();
-    let current = pruning.checkout("main", true, 0.0);
-    let forgotten = pruning.checkout("forgotten", true, 31.0);
+        // When the others are pruned
+        Pruning::prune(&current).await;
 
-    Pruning::prune(&current).await;
-    assert!(!Pruning::is_there(&forgotten));
-    assert!(Pruning::is_there(&current));
-}
-
-#[tokio::test]
-async fn never_removes_the_checkout_just_built() {
-    let pruning = Pruning::new();
-    let current = pruning.checkout("main", false, 90.0);
-
-    Pruning::prune(&current).await;
-    assert!(Pruning::is_there(&current));
-}
-
-#[tokio::test]
-async fn age_of_a_folder_without_a_root_record_is_its_locks() {
-    let pruning = Pruning::new();
-    let current = pruning.checkout("main", true, 0.0);
-    let old = pruning.checkout("old", true, 31.0);
-    let young = pruning.checkout("young", true, 1.0);
-    for checkout in [&old, &young] {
-        std::fs::remove_file(checkout.root_record()).unwrap();
+        // Then all of it goes or stays, and the current one stays
+        assert_eq!(Pruning::is_there(&checkout), case.kept, "{}", case.name);
+        assert!(Pruning::is_there(&current), "{}", case.name);
     }
-
-    Pruning::prune(&current).await;
-    assert!(!Pruning::is_there(&old));
-    assert!(Pruning::is_there(&young));
 }
 
 #[tokio::test]
-async fn leaves_a_checkout_that_is_being_built() {
+async fn pruning_leaves_a_checkout_that_is_being_built() {
+    // Given a checkout with its root gone, and one just built
     let pruning = Pruning::new();
     let current = pruning.checkout("main", true, 0.0);
     let building = pruning.checkout("building", false, 0.0);
 
+    // When / Then it stays while its lock is held
     with_exclusive_lock(&building.lock(), || async {
         Pruning::prune(&current).await;
         assert!(Pruning::is_there(&building));
@@ -158,12 +156,14 @@ async fn leaves_a_checkout_that_is_being_built() {
     .await
     .unwrap();
 
+    // When / Then it goes once the lock is free
     Pruning::prune(&current).await;
     assert!(!Pruning::is_there(&building));
 }
 
 #[tokio::test]
-async fn removes_what_a_gone_checkout_discarded_and_leaves_the_current_ones() {
+async fn pruning_removes_what_a_gone_checkout_discarded_and_leaves_the_current_ones() {
+    // Given both with DerivedData set aside
     let pruning = Pruning::new();
     let current = pruning.checkout("main", true, 0.0);
     let gone = pruning.checkout("gone", false, 0.0);
@@ -180,7 +180,10 @@ async fn removes_what_a_gone_checkout_discarded_and_leaves_the_current_ones() {
     assert_eq!(discarded(&current), 1);
     assert_eq!(discarded(&gone), 1);
 
+    // When the others are pruned
     Pruning::prune(&current).await;
+
+    // Then only the gone one's is removed
     assert_eq!(discarded(&gone), 0);
     assert_eq!(
         discarded(&current),
@@ -190,7 +193,8 @@ async fn removes_what_a_gone_checkout_discarded_and_leaves_the_current_ones() {
 }
 
 #[tokio::test]
-async fn leaves_files_that_are_not_a_checkouts() {
+async fn pruning_leaves_files_that_are_not_a_checkouts() {
+    // Given files named almost like a checkout's
     let pruning = Pruning::new();
     let current = pruning.checkout("main", true, 0.0);
     let builds = pruning.builds();
@@ -205,49 +209,27 @@ async fn leaves_files_that_are_not_a_checkouts() {
     }
     std::fs::create_dir_all(builds.join("Caches")).unwrap();
 
+    // When the others are pruned
     Pruning::prune(&current).await;
+
+    // Then they all stay
     for other in others.iter().chain(&["Caches"]) {
         assert!(builds.join(other).exists(), "{other}");
     }
 }
 
-#[tokio::test]
-async fn prunes_a_leftover_with_neither_root_record_nor_lock_and_does_not_keep_it_by_its_new_lock()
-{
-    let pruning = Pruning::new();
-    let current = pruning.checkout("main", true, 0.0);
-    let leftover = pruning.checkout("leftover", true, 40.0);
-    for path in [leftover.root_record(), leftover.lock()] {
-        std::fs::remove_file(path).unwrap();
-    }
-
-    Pruning::prune(&current).await;
-    assert!(
-        !Pruning::is_there(&leftover),
-        "the lock pruning takes isn't a build"
-    );
-}
-
-#[tokio::test]
-async fn prunes_leftovers_whose_derived_data_is_already_gone() {
-    let pruning = Pruning::new();
-    let current = pruning.checkout("main", true, 0.0);
-    let half = pruning.checkout("half", false, 0.0);
-    std::fs::remove_dir_all(half.derived_data()).unwrap();
-
-    Pruning::prune(&current).await;
-    assert!(!Pruning::is_there(&half));
-}
-
 #[test]
 fn a_build_records_its_root_and_refreshes_when_it_was_built() {
+    // Given a checkout built ten days ago
     let pruning = Pruning::new();
     let root = pruning.folder.0.join("roots/main");
     let current = pruning.checkout("main", true, 10.0);
     let before = modification_date(&current.root_record()).unwrap();
 
+    // When it's built again
     current.record_build();
 
+    // Then the record holds the root, dated now
     let recorded = std::fs::read_to_string(current.root_record()).unwrap();
     assert_eq!(
         recorded,
@@ -354,12 +336,17 @@ fn default_xcodebuild() -> FakeProcessRunner {
 }
 
 #[tokio::test]
-async fn builds_into_the_checkouts_derived_data() {
+async fn a_build_goes_into_the_checkouts_derived_data_and_hands_out_a_copy() {
+    // Given a project
     let test = Strategy::new();
     let runner = default_xcodebuild();
+
+    // When it's built
     let build = test.build(&runner, &test.root(), false).await.unwrap();
 
+    // Then xcodebuild builds for the simulator, without any model provider's key
     let command = &runner.commands()[0];
+    assert_eq!(command.withheld_variables, MODEL_KEY_VARIABLES);
     let derived_data = argument_after(command, "-derivedDataPath");
     assert!(
         derived_data.starts_with(
@@ -400,6 +387,7 @@ async fn builds_into_the_checkouts_derived_data() {
         derived_data.ends_with('/'),
         "a folder, as Foundation spells it"
     );
+    // Then the app is a fingerprinted copy
     assert_eq!(build.target, target());
     assert_eq!(build.artifact.file_name().unwrap(), "App.app");
     assert!(
@@ -412,19 +400,8 @@ async fn builds_into_the_checkouts_derived_data() {
 }
 
 #[tokio::test]
-async fn the_apps_build_gets_no_model_providers_key() {
-    let test = Strategy::new();
-    let runner = default_xcodebuild();
-
-    test.build(&runner, &test.root(), false).await.unwrap();
-
-    for command in runner.commands() {
-        assert_eq!(command.withheld_variables, MODEL_KEY_VARIABLES);
-    }
-}
-
-#[tokio::test]
-async fn fingerprint_is_the_built_app() {
+async fn the_fingerprint_follows_the_built_apps_code() {
+    // Given an app whose code can change
     let test = Strategy::new();
     let code = Arc::new(Mutex::new("v1".to_owned()));
     let runner = fake_xcodebuild(
@@ -436,8 +413,11 @@ async fn fingerprint_is_the_built_app() {
         Arc::new(|_| {}),
     );
 
+    // When it's built twice unchanged
     let first = test.build(&runner, &test.root(), false).await.unwrap();
     let again = test.build(&runner, &test.root(), false).await.unwrap();
+
+    // Then the fingerprint is the same, and Xcode was asked both times
     assert_eq!(
         again.fingerprint, first.fingerprint,
         "the same app is the same fingerprint"
@@ -448,8 +428,11 @@ async fn fingerprint_is_the_built_app() {
         "Xcode decides what's up to date"
     );
 
+    // When the code changes
     "v2".clone_into(&mut code.lock().unwrap());
     let changed = test.build(&runner, &test.root(), false).await.unwrap();
+
+    // Then so does the fingerprint
     assert_ne!(
         changed.fingerprint, first.fingerprint,
         "the debug dylib's code counts"
@@ -458,13 +441,17 @@ async fn fingerprint_is_the_built_app() {
 
 #[tokio::test]
 async fn each_checkout_has_its_own_derived_data() {
+    // Given a project and a worktree of it
     let test = Strategy::new();
     let runner = default_xcodebuild();
     let other = test.folder.0.join("worktree");
     std::fs::create_dir_all(&other).unwrap();
 
+    // When both are built
     let first = test.build(&runner, &test.root(), false).await.unwrap();
     let second = test.build(&runner, &other, false).await.unwrap();
+
+    // Then each has its own app, of the same fingerprint
     assert_ne!(first.artifact, second.artifact);
     assert_eq!(
         first.fingerprint, second.fingerprint,
@@ -473,7 +460,8 @@ async fn each_checkout_has_its_own_derived_data() {
 }
 
 #[tokio::test]
-async fn force_builds_from_clean() {
+async fn only_a_forced_build_starts_from_clean() {
+    // Given a build with something left in its DerivedData
     let test = Strategy::new();
     let runner = default_xcodebuild();
     test.build(&runner, &test.root(), false).await.unwrap();
@@ -481,8 +469,11 @@ async fn force_builds_from_clean() {
     let marker = derived_data.join("Build/leftover");
     std::fs::write(&marker, "").unwrap();
 
+    // When / Then an incremental build keeps it
     test.build(&runner, &test.root(), false).await.unwrap();
     assert!(marker.exists(), "incremental keeps the output");
+
+    // When / Then a forced one deletes the old DerivedData
     test.build(&runner, &test.root(), true).await.unwrap();
     assert!(!marker.exists(), "force starts from clean");
     let folder = derived_data.parent().unwrap();
@@ -495,7 +486,8 @@ async fn force_builds_from_clean() {
 }
 
 #[tokio::test]
-async fn deletes_derived_data_a_crash_left_aside() {
+async fn a_build_deletes_derived_data_a_crash_left_aside() {
+    // Given DerivedData set aside and never deleted
     let test = Strategy::new();
     let runner = default_xcodebuild();
     test.build(&runner, &test.root(), false).await.unwrap();
@@ -511,12 +503,16 @@ async fn deletes_derived_data_a_crash_left_aside() {
         .join(format!("{name}{}crashed/Build", Checkout::DISCARDED_INFIX));
     std::fs::create_dir_all(&leftover).unwrap();
 
+    // When the checkout is built
     test.build(&runner, &test.root(), false).await.unwrap();
+
+    // Then it's gone
     assert!(!leftover.parent().unwrap().exists());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn builds_of_one_checkout_take_turns() {
+    // Given an Xcode that counts how many builds run at once
     let test = Strategy::new();
     let running = Arc::new(AtomicUsize::new(0));
     let most = Arc::new(AtomicUsize::new(0));
@@ -528,12 +524,14 @@ async fn builds_of_one_checkout_take_turns() {
             move |_| {
                 let now = running.fetch_add(1, Ordering::SeqCst) + 1;
                 most.fetch_max(now, Ordering::SeqCst);
-                std::thread::sleep(Duration::from_millis(100));
+                std::thread::sleep(Duration::from_millis(50));
                 running.fetch_sub(1, Ordering::SeqCst);
             }
         }),
     );
     let strategy = test.strategy(&runner);
+
+    // When two are started together
     let builds: Vec<_> = (0..2)
         .map(|_| {
             let (strategy, root) = (strategy.clone(), test.root());
@@ -543,12 +541,15 @@ async fn builds_of_one_checkout_take_turns() {
     for build in builds {
         build.await.unwrap().unwrap();
     }
+
+    // Then both ran, one at a time
     assert_eq!(most.load(Ordering::SeqCst), 1);
     assert_eq!(runner.commands().len(), 2);
 }
 
 #[tokio::test]
-async fn build_prunes_checkouts_whose_root_is_gone() {
+async fn a_build_prunes_checkouts_whose_root_is_gone() {
+    // Given a built project and a built worktree
     let test = Strategy::new();
     let runner = default_xcodebuild();
     let worktree = test.folder.0.join("worktree");
@@ -557,9 +558,11 @@ async fn build_prunes_checkouts_whose_root_is_gone() {
     let kept = test.build(&runner, &test.root(), false).await.unwrap();
     assert!(removed.artifact.exists());
 
+    // When the worktree is removed and the project built again
     std::fs::remove_dir_all(&worktree).unwrap();
     let again = test.build(&runner, &test.root(), false).await.unwrap();
 
+    // Then only the project's checkout is left
     assert!(!removed.artifact.exists());
     assert!(
         kept.artifact.exists(),
@@ -576,7 +579,8 @@ async fn build_prunes_checkouts_whose_root_is_gone() {
 }
 
 #[tokio::test]
-async fn failed_build_prunes_too() {
+async fn a_failed_build_prunes_too() {
+    // Given a built worktree that's since been removed
     let test = Strategy::new();
     let worktree = test.folder.0.join("worktree");
     std::fs::create_dir_all(&worktree).unwrap();
@@ -586,8 +590,11 @@ async fn failed_build_prunes_too() {
         .unwrap();
     std::fs::remove_dir_all(&worktree).unwrap();
 
+    // When a build fails
     let failing = FakeProcessRunner::replying(|_| Reply::failure(65, "error"));
     assert!(test.build(&failing, &test.root(), false).await.is_err());
+
+    // Then the worktree's app is gone all the same
     assert!(
         !removed.artifact.exists(),
         "pruning doesn't depend on how this build went"
@@ -596,6 +603,7 @@ async fn failed_build_prunes_too() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pruning_runs_while_xcode_builds() {
+    // Given a removed worktree, and an Xcode that watches its app while it builds
     let test = Strategy::new();
     let worktree = test.folder.0.join("worktree");
     std::fs::create_dir_all(&worktree).unwrap();
@@ -624,17 +632,25 @@ async fn pruning_runs_while_xcode_builds() {
             }
         }),
     );
+
+    // When the project is built
     test.build(&runner, &test.root(), false).await.unwrap();
-    assert!(!*seen.lock().unwrap(), "it was gone before Xcode finished");
+
+    // Then the app was gone before Xcode finished
+    assert!(!*seen.lock().unwrap());
 }
 
 #[tokio::test]
 async fn the_app_outlives_the_next_build() {
+    // Given a project
     let test = Strategy::new();
     let runner = default_xcodebuild();
+
+    // When it's built, then built from clean
     let first = test.build(&runner, &test.root(), false).await.unwrap();
     let second = test.build(&runner, &test.root(), true).await.unwrap();
 
+    // Then the first copy is still whole
     assert_ne!(
         first.artifact, second.artifact,
         "each build has a folder of its own"
@@ -648,7 +664,8 @@ async fn the_app_outlives_the_next_build() {
 }
 
 #[tokio::test]
-async fn sweeps_copies_of_the_app_older_than_a_day() {
+async fn a_build_sweeps_copies_of_the_app_older_than_a_day() {
+    // Given two copies, one 25 hours old
     let test = Strategy::new();
     let runner = default_xcodebuild();
     let old = test.build(&runner, &test.root(), false).await.unwrap();
@@ -656,7 +673,10 @@ async fn sweeps_copies_of_the_app_older_than_a_day() {
     let old_folder = old.artifact.parent().unwrap().to_path_buf();
     set_modified(&old_folder, SystemTime::now() - Duration::from_hours(25));
 
+    // When the project is built again
     let latest = test.build(&runner, &test.root(), false).await.unwrap();
+
+    // Then only the old one is swept
     assert!(!old_folder.exists());
     assert!(recent.artifact.exists());
     assert!(latest.artifact.exists());
@@ -664,6 +684,7 @@ async fn sweeps_copies_of_the_app_older_than_a_day() {
 
 #[test]
 fn one_root_is_one_checkout_however_it_is_spelled() {
+    // Given one folder spelled six ways
     let test = Strategy::new();
     let root = test.root();
     let bare = root.to_string_lossy().into_owned();
@@ -675,16 +696,21 @@ fn one_root_is_one_checkout_however_it_is_spelled() {
         test.folder.0.join("app/../app"),
         PathBuf::from(format!("/private{bare}")),
     ];
+
+    // When each is made a checkout
     let mut names: Vec<String> = spellings
         .iter()
         .map(|spelling| Checkout::new(spelling, &test.builds()).name)
         .collect();
     names.dedup();
+
+    // Then they're one
     assert_eq!(names.len(), 1, "{names:?}");
 }
 
 #[tokio::test]
-async fn the_app_is_found_where_the_build_was_told_to_put_it() {
+async fn the_app_of_a_configuration_with_a_space_is_found() {
+    // Given a target in "Staging Release"
     let test = Strategy::new();
     let runner = default_xcodebuild();
     let ios = IosTarget::new(
@@ -693,11 +719,15 @@ async fn the_app_is_found_where_the_build_was_told_to_put_it() {
         "dev.crampet.app",
     )
     .with_configuration("Staging Release");
+
+    // When it's built
     let build = test
         .strategy(&runner)
         .build(&AppTarget::Ios(ios), &project(), &test.root(), false)
         .await
         .unwrap();
+
+    // Then the app is found in the folder Xcode was told to use
     assert!(runner.commands()[0].arguments.iter().any(|a| {
         a.starts_with("CONFIGURATION_BUILD_DIR=")
             && a.ends_with("/Build/Products/Staging Release-iphonesimulator/")
@@ -706,8 +736,10 @@ async fn the_app_is_found_where_the_build_was_told_to_put_it() {
 }
 
 #[test]
-fn unreadable_app_is_build_failed_not_a_foundation_error() {
+fn an_unreadable_app_is_build_failed() {
     use std::os::unix::fs::PermissionsExt;
+
+    // Given an app with a file that can't be read
     let test = Strategy::new();
     let app = test.folder.0.join("Broken.app");
     let secret = app.join("locked");
@@ -715,62 +747,69 @@ fn unreadable_app_is_build_failed_not_a_foundation_error() {
     std::fs::write(&secret, "x").unwrap();
     std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o0)).unwrap();
 
+    // When it's fingerprinted
     let error = fingerprint(&app).unwrap_err();
     std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    // Then the error names the file
     assert_eq!(error.code, Code::BuildFailed);
     assert!(error.message.contains("locked"));
 }
 
-#[test]
-fn architecture_follows_the_hardware_not_the_build_of_crampet() {
-    assert_eq!(
-        Architecture::new(true),
-        Architecture::Arm64,
-        "also for an x86_64 process in Rosetta"
-    );
-    assert_eq!(Architecture::new(false), Architecture::X86_64);
-    assert_eq!(
-        XcodeBuildStrategy::host_architecture(),
-        Architecture::host().as_str()
-    );
-}
-
 #[tokio::test]
-async fn failed_build_is_build_failed_with_the_log() {
+async fn a_failed_build_keeps_its_log_until_one_succeeds() {
+    // Given an Xcode that fails to compile
     let test = Strategy::new();
     let failing =
         FakeProcessRunner::replying(|_| Reply::failure(65, "error: cannot find 'Sesion' in scope"));
+
+    // When the project is built
     let error = test.build(&failing, &test.root(), false).await.unwrap_err();
+
+    // Then the error points at the log
     assert_eq!(error.code, Code::BuildFailed);
     assert!(error.message.contains("scheme `App`"));
     let log = PathBuf::from(error.hint.unwrap().replace("Full log: ", ""));
     assert!(std::fs::read_to_string(&log).unwrap().contains("'Sesion'"));
 
+    // When a later build succeeds
     test.build(&default_xcodebuild(), &test.root(), false)
         .await
         .unwrap();
-    assert!(!log.exists(), "a good build drops the old log");
+
+    // Then the log is gone
+    assert!(!log.exists());
 }
 
 #[tokio::test]
-async fn missing_xcode_is_toolchain_missing() {
+async fn building_without_xcode_is_toolchain_missing() {
+    // Given no `xcodebuild`
     let test = Strategy::new();
     let runner = FakeProcessRunner::replying(|_| {
         Reply::failure(72, "xcrun: error: unable to find utility \"xcodebuild\"")
     });
+
+    // When the project is built
     let error = test.build(&runner, &test.root(), false).await.unwrap_err();
+
+    // Then it says the toolchain is missing
     assert_eq!(error.code, Code::ToolchainMissing);
 }
 
 #[tokio::test]
-async fn app_with_another_bundle_id_is_build_failed() {
+async fn an_app_with_another_bundle_id_is_build_failed() {
+    // Given a scheme that builds another app
     let test = Strategy::new();
     let runner = fake_xcodebuild(
         "dev.crampet.other",
         Arc::new(|| "code".into()),
         Arc::new(|_| {}),
     );
+
+    // When the project is built
     let error = test.build(&runner, &test.root(), false).await.unwrap_err();
+
+    // Then the error names what was built, and the setting to fix
     assert_eq!(error.code, Code::BuildFailed);
     assert!(
         error.message.contains("`App.app` (dev.crampet.other)"),

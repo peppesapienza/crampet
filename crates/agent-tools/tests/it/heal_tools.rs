@@ -1,0 +1,202 @@
+//! A heal session's tools: what they offer, and how a turn ends through them.
+
+use crate::support;
+
+use std::sync::Arc;
+
+use crampet_agent_tools::{DangerousLabels, PatchCheck, ToolOutput, TurnEnd};
+use crampet_device_test_support::Element;
+use crampet_flows::{Flow, FlowPatch};
+use crampet_healing::HealPatch;
+use crampet_primitives::Role;
+use serde_json::{Value, json};
+use support::{NavigationDriver, TracedOptions, TracedTools, ref_of};
+
+/// The fixture's card screen after a rename.
+fn card() -> Vec<Element> {
+    vec![
+        Element::new(Role::Button, "Button")
+            .identifier("suc.create")
+            .label("Generate card"),
+        Element::new(Role::Button, "Button").label("Delete"),
+    ]
+}
+
+fn traced(dangerous_labels: DangerousLabels) -> TracedTools {
+    TracedTools::with(
+        &Arc::new(NavigationDriver::new(vec![card()])),
+        TracedOptions {
+            dangerous_labels,
+            ..TracedOptions::default()
+        },
+    )
+}
+
+const FLOW: &str = r#"crampet: 0
+id: pay.card
+name: Generate a card
+intent: Generate a single-use card
+steps:
+  - id: s1
+    intent: Generate a card
+    tapOn:
+      selector: { id: "suc.generate" }
+  - id: s2
+    intent: The card shows its number
+    assertVisible:
+      selector: { id: "suc.cardNumber" }
+  - id: s3
+    intent: Close the card screen
+    tapOn:
+      selector: { id: "suc.done" }
+    locked: true
+"#;
+
+/// The check a host makes: the rules of a repair, on the flow being healed.
+fn check() -> PatchCheck {
+    let flow = Flow::parse(FLOW, None).unwrap();
+    Arc::new(move |operations: &Value| {
+        let patch: FlowPatch =
+            serde_json::from_value(operations.clone()).map_err(|error| error.to_string())?;
+        HealPatch::new(patch, &flow, HealPatch::DEFAULT_MAX_OPERATIONS)
+            .map(|_| ())
+            .map_err(|violation| violation.to_string())
+    })
+}
+
+async fn call(traced: &TracedTools, name: &str, arguments: Value) -> ToolOutput {
+    let tools = traced.tools.heal_tools(check()).unwrap();
+    let tool = tools.iter().find(|tool| tool.name == name).unwrap();
+    tool.call_text(&arguments.to_string()).await.unwrap()
+}
+
+fn replace() -> Value {
+    json!([{"op": "replace", "path": "/steps/{id=s1}/tapOn/selector", "value": {"id": "suc.create"}}])
+}
+
+#[test]
+fn offers_the_device_tools_and_the_two_ends_but_none_of_authorings() {
+    let traced = traced(DangerousLabels::default());
+
+    let names: Vec<String> = traced
+        .tools
+        .heal_tools(check())
+        .unwrap()
+        .into_iter()
+        .map(|tool| tool.name)
+        .collect();
+
+    assert_eq!(
+        names,
+        [
+            "observe",
+            "tap",
+            "fill",
+            "hide_keyboard",
+            "screenshot",
+            "long_press",
+            "scroll",
+            "swipe",
+            "back",
+            "handle_alert",
+            "wait_for",
+            "propose_patch",
+            "report_unreachable",
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_accepted_patch_ends_the_turn() {
+    let traced = traced(DangerousLabels::default());
+
+    let output = call(
+        &traced,
+        "propose_patch",
+        json!({"operations": replace(), "reason": "The button was renamed"}),
+    )
+    .await;
+
+    assert!(!output.is_error, "{}", output.text);
+    assert_eq!(
+        traced.tools.take_turn_end(),
+        Some(TurnEnd::Proposed {
+            operations: replace(),
+            reason: "The button was renamed".to_owned(),
+        })
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_patch_that_breaks_a_rule_says_why_and_the_turn_goes_on() {
+    let traced = traced(DangerousLabels::default());
+    let retargeted = |path| json!([{"op": "replace", "path": path, "value": {"id": "other"}}]);
+
+    for (operations, refusal) in [
+        (
+            retargeted("/steps/{id=s2}/assertVisible/selector"),
+            "Step `s2` is locked or an assertion",
+        ),
+        (
+            retargeted("/steps/{id=s3}/tapOn/selector"),
+            "Step `s3` is locked or an assertion",
+        ),
+        // A step of another flow isn't one of this one's.
+        (
+            retargeted("/steps/{id=s9}/tapOn/selector"),
+            "No step has the id s9",
+        ),
+    ] {
+        let output = call(
+            &traced,
+            "propose_patch",
+            json!({"operations": operations, "reason": "Changed"}),
+        )
+        .await;
+
+        assert!(output.is_error);
+        assert!(output.text.contains(refusal), "{}", output.text);
+    }
+    assert_eq!(traced.tools.take_turn_end(), None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unreachable_intent_ends_the_turn_and_is_in_the_trace() {
+    let traced = traced(DangerousLabels::default());
+
+    call(
+        &traced,
+        "report_unreachable",
+        json!({"tried": "The button does nothing"}),
+    )
+    .await;
+
+    assert_eq!(
+        traced.tools.take_turn_end(),
+        Some(TurnEnd::Unreachable {
+            tried: "The button does nothing".to_owned()
+        })
+    );
+    assert_eq!(traced.recorder.trace().entries().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dangerous_label_cant_be_confirmed() {
+    let traced = traced(DangerousLabels::new(["Delete"]));
+    let tools = traced.tools.heal_tools(check()).unwrap();
+    let screen = traced.screen().await;
+    let tap = tools.iter().find(|tool| tool.name == "tap").unwrap();
+
+    let output = tap
+        .call_text(&json!({"ref": ref_of(&screen, "Delete")}).to_string())
+        .await
+        .unwrap();
+
+    assert!(output.is_error);
+    assert!(
+        output.text.contains("nobody can confirm"),
+        "{}",
+        output.text
+    );
+    assert!(!output.text.contains("ask_user"));
+}

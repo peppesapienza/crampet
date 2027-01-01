@@ -1,7 +1,6 @@
-//! What the ported Swift test target shares: the fixture's flows and short ways to build values.
+//! What the tests share: the fixture's flows and short ways to build values.
 
 #![allow(clippy::too_many_lines, reason = "a test keeps its cases in one place")]
-#![allow(dead_code, reason = "each test binary uses some of the support")]
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -60,8 +59,8 @@ fn step(id: &str, intent: &str, action: Action) -> Step {
     Step::new(id, intent, action).unwrap()
 }
 
-/// The flow of `FlowWritingTests.roundTripsEveryCoreAction`; `tests/golden/` keeps Swift's
-/// text of it (with one more step).
+/// A flow with every core action; `tests/golden/` keeps Swift's text of it (with one more
+/// step).
 pub fn every_core_action() -> Flow {
     let launch = AppLaunch::new(
         true,
