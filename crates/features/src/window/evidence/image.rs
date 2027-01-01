@@ -10,7 +10,7 @@ use crampet_design_system::{Stroke, Theme};
 
 /// A screenshot from the session's folder, in the shape of the glass; a raised stand-in while it
 /// doesn't read.
-pub(super) fn evidence_image(file: &Path, width: impl FnOnce(f32) -> Pixels, theme: Theme) -> Div {
+pub(crate) fn evidence_image(file: &Path, width: impl FnOnce(f32) -> Pixels, theme: Theme) -> Div {
     let bytes = std::fs::read(file).ok();
     let size = bytes.as_deref().and_then(image_size);
     let ratio = size.map_or(
@@ -39,6 +39,8 @@ pub(super) fn evidence_image(file: &Path, width: impl FnOnce(f32) -> Pixels, the
         .child(
             img(Arc::new(Image::from_bytes(format, bytes)))
                 .size_full()
+                // `overflow_hidden` clips to the rectangle only: the picture rounds itself.
+                .rounded(radius)
                 .object_fit(ObjectFit::Fill),
         )
         .child(

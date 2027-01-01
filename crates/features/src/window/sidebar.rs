@@ -139,7 +139,7 @@ impl ProjectWindow {
             )
     }
 
-    /// A place's count: the flows, the environments; none while unknown
+    /// A place's count: the flows, the proposals to review, the environments; none while unknown
     /// or zero.
     fn count(&self, place: Route) -> Option<usize> {
         let count = match place {
@@ -149,6 +149,7 @@ impl ProjectWindow {
                 .as_ref()
                 .filter(|flows| matches!(flows.phase(), FlowsPhase::Loaded))
                 .map(|flows| flows.rows().len()),
+            Route::HealInbox => Some(self.model.heals.pending_count()),
             Route::Environments => self.model.project().map(|p| p.config.environments.len()),
             _ => None,
         };

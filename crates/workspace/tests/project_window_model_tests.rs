@@ -13,20 +13,21 @@ use async_trait::async_trait;
 use crampet_device::{DeviceInfo, Snapshot};
 use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::{
-    AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence, SessionFrame,
-    SessionSummary,
+    AuthoringReply, AuthoringRequest, HealDetail, HealRequest, HealSummary, LastGreenEvidence,
+    RunRequest, SessionEvidence, SessionFrame, SessionSummary,
 };
 
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
 use crampet_primitives::error::Code;
-use crampet_primitives::{CrampetError, FlowId, SessionId, SystemService};
+use crampet_primitives::{CrampetError, FlowId, RunId, SessionId, SystemService};
 use crampet_projects::config::{AgentProgram, AgentRole, Services, ServicesChange};
 use crampet_projects::{Project, ProjectConfig};
 use crampet_workspace::authoring::AuthoringSessions;
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming};
 use crampet_workspace::evidence::EvidenceReading;
 use crampet_workspace::flows::FlowCatalog;
+use crampet_workspace::heals::Healing;
 use crampet_workspace::replay::FrameTrackReading;
 use crampet_workspace::runs::RunLauncher;
 use crampet_workspace::sessions::{SessionEntries, SessionEvents, SessionListing};
@@ -74,6 +75,43 @@ impl ProjectOpening for FakeServices {
             &["local"],
             Some("iPhone 17"),
         ))
+    }
+}
+
+#[async_trait]
+impl Healing for FakeServices {
+    async fn heals(&self, _project: &Project) -> Result<Vec<HealSummary>, CrampetError> {
+        Ok(Vec::new())
+    }
+
+    async fn heal(&self, _project: &Project, _id: &SessionId) -> Result<HealDetail, CrampetError> {
+        Err(unused())
+    }
+
+    async fn accept_heal(&self, _project: &Project, _id: &SessionId) -> Result<(), CrampetError> {
+        Err(unused())
+    }
+
+    async fn reject_heal(&self, _project: &Project, _id: &SessionId) -> Result<(), CrampetError> {
+        Err(unused())
+    }
+
+    async fn promote_fallbacks(&self, _: &Project, _: &RunId) {}
+
+    async fn heal_requests(
+        &self,
+        _project: &Project,
+        _run: &RunId,
+    ) -> Result<Vec<HealRequest>, CrampetError> {
+        Ok(Vec::new())
+    }
+
+    async fn start_heal(
+        &self,
+        _project: &Project,
+        _request: HealRequest,
+    ) -> Result<SessionId, CrampetError> {
+        Err(unused())
     }
 }
 

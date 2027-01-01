@@ -16,15 +16,15 @@ use crampet_engine::doctor::{Check, Item, Status};
 use crampet_engine::session_event::AuthoringState;
 use crampet_engine::sign_in::AgentSignIn;
 use crampet_engine::{
-    AuthoringReply, AuthoringRequest, LastGreenEvidence, RunRequest, SessionEvidence, SessionFrame,
-    SessionKind, SessionSummary, SummaryFlow,
+    AuthoringReply, AuthoringRequest, HealDetail, HealRequest, HealSummary, LastGreenEvidence,
+    RunRequest, SessionEvidence, SessionFrame, SessionKind, SessionSummary, SummaryFlow,
 };
 
 use crampet_execution::{RecordedResult, StepPath};
 use crampet_flows::Flow;
 use crampet_primitives::error::Code;
 use crampet_primitives::{
-    CrampetError, FlowId, FlowSnapshotId, ProjectId, SessionId, SystemService,
+    CrampetError, FlowId, FlowSnapshotId, ProjectId, RunId, SessionId, SystemService,
 };
 use crampet_projects::config::{AgentProgram, AgentRole, Container, IosTarget, ServicesChange};
 use crampet_projects::{
@@ -34,6 +34,7 @@ use crampet_workspace::authoring::{AuthoringModel, AuthoringSessions, PreviewAut
 use crampet_workspace::device::{DeviceFrames, DeviceStreaming, FrameReplay};
 use crampet_workspace::evidence::{EvidenceReading, PreviewEvidence, RecordedEvidence};
 use crampet_workspace::flows::FlowCatalog;
+use crampet_workspace::heals::Healing;
 use crampet_workspace::replay::{FrameTrackReading, RecordedFrameTracks};
 use crampet_workspace::runs::{RunLauncher, RunModel};
 use crampet_workspace::sessions::{
@@ -50,6 +51,7 @@ use crampet_workspace::window::{
     Route, SessionTab,
 };
 
+use crate::heals::preview::{HealPreviews, PreviewHeal};
 use crate::runtime;
 use crate::sessions::recorded::RecordedSessionView;
 use crate::settings::SettingsView;
@@ -103,6 +105,20 @@ pub fn pages() -> Vec<Page> {
         ("Live device", |_, cx| live_device_page(cx)),
         ("Device focus", |_, cx| window_page("device-focus", cx)),
         ("Heal inbox", |_, cx| window_page("heal", cx)),
+        ("Heal inbox empty", |_, cx| window_page("heal-empty", cx)),
+        ("Heal inbox, Claude Code not found", |_, cx| {
+            window_page("heal-no-claude", cx)
+        }),
+        ("Heal proposal", |_, cx| window_page("heal-proposal", cx)),
+        ("Heal proposal from a fallback", |_, cx| {
+            window_page("heal-promoted", cx)
+        }),
+        ("Heal proposal superseded", |_, cx| {
+            window_page("heal-superseded", cx)
+        }),
+        ("Heal needs a person", |_, cx| {
+            window_page("heal-needs-human", cx)
+        }),
         ("Environments", |_, cx| window_page("environments", cx)),
         ("Environments, fast mode", |_, cx| {
             window_page("environments-fast", cx)
@@ -168,6 +184,9 @@ fn window_page(key: &'static str, cx: &mut App) -> AnyElement {
         "inspector" => (Columns::Inspector, (INSPECTOR_WIDTH, WINDOW.1)),
         "project-window" | "new-run" | "device-focus" | "session-failed" => (Columns::All, WINDOW),
         key if key.starts_with("session-replay") => (Columns::All, REPLAY_WINDOW),
+        "heal-proposal" | "heal-promoted" | "heal-superseded" | "heal-needs-human" => {
+            (Columns::Detail, HEAL_PAGE)
+        }
         _ => (Columns::Detail, DETAIL),
     };
     let view = view(key, cx, |cx| {
@@ -199,7 +218,7 @@ fn show(
         "overview" => Route::Overview,
         "flows" | "flow-steps" | "flow-yaml" | "project-window" => Route::Flows,
         "runs" | "new-run" | "sidebar" => Route::Runs,
-        "heal" => Route::HealInbox,
+        key if key.starts_with("heal") => Route::HealInbox,
         "author-start" => Route::Author,
         "environments" | "environments-fast" => Route::Environments,
         "agents" | "claude-code" | "claude-code-variables" => Route::Agents,
@@ -210,6 +229,17 @@ fn show(
         _ => Route::Session(session("fixture-flows")),
     };
     window.model.set_route(route);
+    let heal = match key {
+        "heal-proposal" => Some(PreviewHeal::Proposed),
+        "heal-superseded" => Some(PreviewHeal::Superseded),
+        "heal-promoted" => Some(PreviewHeal::Promoted),
+        "heal-needs-human" => Some(PreviewHeal::NeedsHuman),
+        _ => None,
+    };
+    window
+        .model
+        .heals
+        .show(heal.map(|heal| services.heals.id(heal)));
     if key.starts_with("claude-code") {
         window.model.agent_page = Some(AgentPage::ClaudeCode);
         window.agent_tab = usize::from(key == "claude-code-variables");
@@ -234,6 +264,20 @@ fn show(
             }
         }
         "new-run" => window.present_new_run(),
+        "heal-empty" => {
+            window.model.heals.heals.clear();
+            // Reading the list again would fill it.
+            window.heals_poll = Some(gpui::Task::ready(()));
+        }
+        "heal-no-claude" => {
+            window.model.heals.skipped = Some(CrampetError::new(
+                Code::AgentBackendUnavailable,
+                "`claude` isn't on PATH or in its usual places",
+            )
+            .with_hint(
+                "Install Claude Code (https://code.claude.com/docs) for `crampet author` and healing",
+            ));
+        }
         "device-focus" => window.present_focus(),
         _ => {}
     }
@@ -258,6 +302,9 @@ fn show(
         }
     }
 }
+
+/// A heal's page, tall enough to show all of it.
+const HEAL_PAGE: (f32, f32) = (820., 2200.);
 
 /// The replay pages' window: a project window tall enough for the phone's screen.
 const REPLAY_WINDOW: (f32, f32) = (WINDOW.0, 820.);
@@ -394,6 +441,7 @@ pub struct Previews {
     recorded: RecordedEvidence,
     recorded_ids: Vec<SessionId>,
     tracks: RecordedFrameTracks,
+    heals: HealPreviews,
     /// `failed-step` as a session with no frame track, unlisted: the replay's snapshot fallback.
     untracked: SessionId,
 }
@@ -447,6 +495,8 @@ impl Previews {
                 .map(|id| (*id, folders[id].clone()))
                 .collect(),
         );
+        let heals = HealPreviews::new();
+        folders.extend(heals.folders());
         let replay = SessionReplay::new(folders, Pacing::Immediate);
         let mut summaries = Vec::new();
         let mut results = HashMap::new();
@@ -542,6 +592,7 @@ impl Previews {
             recorded,
             recorded_ids,
             tracks,
+            heals,
             untracked,
         }
     }
@@ -655,6 +706,43 @@ impl DeviceStreaming for Previews {
 }
 
 #[async_trait]
+impl Healing for Previews {
+    async fn heals(&self, _project: &Project) -> Result<Vec<HealSummary>, CrampetError> {
+        Ok(self.heals.heals.clone())
+    }
+
+    async fn heal(&self, _project: &Project, id: &SessionId) -> Result<HealDetail, CrampetError> {
+        self.heals.detail(id).ok_or_else(read_only)
+    }
+
+    async fn accept_heal(&self, _project: &Project, _id: &SessionId) -> Result<(), CrampetError> {
+        Err(read_only())
+    }
+
+    async fn reject_heal(&self, _project: &Project, _id: &SessionId) -> Result<(), CrampetError> {
+        Err(read_only())
+    }
+
+    async fn promote_fallbacks(&self, _project: &Project, _run: &RunId) {}
+
+    async fn heal_requests(
+        &self,
+        _project: &Project,
+        _run: &RunId,
+    ) -> Result<Vec<HealRequest>, CrampetError> {
+        Ok(Vec::new())
+    }
+
+    async fn start_heal(
+        &self,
+        _project: &Project,
+        _request: HealRequest,
+    ) -> Result<SessionId, CrampetError> {
+        Err(read_only())
+    }
+}
+
+#[async_trait]
 impl RunLauncher for Previews {
     async fn launch(
         &self,
@@ -695,7 +783,9 @@ impl AuthoringSessions for Previews {
 #[async_trait]
 impl EvidenceReading for Previews {
     async fn evidence(&self, session: &SessionId) -> Result<SessionEvidence, CrampetError> {
-        if self.recorded_ids.contains(session) {
+        if let Some(evidence) = self.heals.evidence(session) {
+            Ok(evidence)
+        } else if self.recorded_ids.contains(session) {
             self.recorded.evidence(session).await
         } else {
             self.evidence.evidence(session).await

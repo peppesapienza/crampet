@@ -255,7 +255,9 @@ folder through `events` while this engine remembers it.
 **Heal sessions (ADR-0021).** `heal_requests` says what a finished run has to heal, a `HealRequest` per cause: the
 failures at the same step of the same flow file, rebuilt from the run's log and evidence. A retried flow counts once,
 by its verdict and its last attempt's evidence, so a flaky one needs no heal. A request carries what a reproduction
-needs (environment, locale and, set by the caller, variables, device and `KeepsDriver`). `start_heal` checks it first,
+needs (environment, locale and, set by the caller, variables, device and `KeepsDriver`).
+`automatic_heal_requests` is the same, but empty when `healing.mode` is `off` or the run was cancelled: what a
+front-end starts on its own after a run. `start_heal` checks it first,
 as `start_run` does: the run has that failure, and the failed flow and every flow it calls read as they did in the
 run, else `INVALID_ARGS` says to run the flow again. It opens the session's log, records the heal and returns while
 the session goes on by itself through the states of [03](03-domain-model.md#heal-session-healing--healsession); its id

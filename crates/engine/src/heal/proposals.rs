@@ -2,6 +2,8 @@
 //! and deciding need no agents. Accepting is what writes a repair to the flow files (boundary 5).
 
 use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
 use std::time::SystemTime;
 
 use crampet_flows::{Flow, FlowLibrary};
@@ -92,6 +94,20 @@ impl Engine {
             summary: summary(record, is_abandoned, status),
             proposal,
         })
+    }
+
+    /// The proposal in a heal's session folder Engine needn't know, as `recorded_events` reads
+    /// its log. `STORAGE_FAILED` when it can't be read.
+    pub fn recorded_proposal(folder: &Path) -> Result<HealProposal, CrampetError> {
+        let path = SessionFolder::new(folder).proposal();
+        let unreadable = |error: &dyn std::fmt::Display| {
+            CrampetError::new(
+                Code::StorageFailed,
+                format!("Couldn't read the proposal {}: {error}", path.display()),
+            )
+        };
+        let data = fs::read(&path).map_err(|error| unreadable(&error))?;
+        serde_json::from_slice(&data).map_err(|error| unreadable(&error))
     }
 
     /// Writes every flow file the heal's proposal repairs, in canonical form, and records it as

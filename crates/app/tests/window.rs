@@ -6,6 +6,8 @@ mod engine_support;
 mod support;
 
 use std::cell::RefCell;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -60,6 +62,12 @@ impl Running {
         // Engine answers from tokio's threads.
         cx.executor().allow_parking();
         let harness = Harness::new(Engine::default());
+        // A failed run would start heals, with whatever `claude` this machine has.
+        OpenOptions::new()
+            .append(true)
+            .open(harness.project.root.join(".crampet/crampet.yaml"))
+            .and_then(|mut config| config.write_all(b"healing: { mode: off }\n"))
+            .unwrap();
         let store = engine_support::folder();
         let mut stored = Stored::load(&store);
         prepare(&mut stored, &CheckoutReference::of(&harness.project));

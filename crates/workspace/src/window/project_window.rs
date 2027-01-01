@@ -10,6 +10,7 @@ use crate::authoring::{AuthoringModel, AuthoringSessions};
 use crate::device::DeviceStreaming;
 use crate::evidence::{EvidenceModel, EvidenceReading};
 use crate::flows::{FlowCatalog, FlowsModel};
+use crate::heals::{Healing, HealsModel};
 use crate::replay::{FrameTrackReading, ReplayModel};
 use crate::runs::{RunLauncher, RunSetupModel};
 use crate::sessions::{SessionEvents, SessionListModel, SessionListing};
@@ -30,6 +31,7 @@ pub trait ProjectServices:
     + FrameTrackReading
     + AgentAccess
     + ProjectConfiguring
+    + Healing
 {
 }
 
@@ -45,6 +47,7 @@ impl<T> ProjectServices for T where
         + FrameTrackReading
         + AgentAccess
         + ProjectConfiguring
+        + Healing
 {
 }
 
@@ -108,6 +111,8 @@ pub struct ProjectWindowModel {
     /// The Author screen's session, kept while the window lives so it goes on behind other
     /// places.
     pub authoring: AuthoringModel,
+    /// The Heal Inbox: the project's heals, and the one open.
+    pub heals: HealsModel,
     /// Serves the events of the sessions the sidebar lists.
     pub session_events: Arc<dyn SessionEvents>,
     /// Serves the live mirror of the sessions the sidebar lists.
@@ -153,6 +158,7 @@ impl ProjectWindowModel {
                 services.clone(),
                 Some(services.clone()),
             ),
+            heals: HealsModel::new(services.clone(), services.clone(), services.clone()),
             session_events: services.clone(),
             devices: services.clone(),
             evidence_reader: services.clone(),
@@ -249,14 +255,15 @@ impl ProjectWindowModel {
                 model.phase = WindowPhase::Opened(Box::new(project.clone()));
                 model.authoring.open(project.clone());
                 model.flows = Some(FlowsModel::new(project.clone(), Arc::clone(&model.catalog)));
-                // For the sidebar's count, the flows; the Flows screen reads them again when it
-                // shows. The three share nothing, and the simulator list behind `run_setup`
+                // For the sidebar's counts, the flows and the heals; their screens read them
+                // again when they show. The four share nothing, and the simulator list behind `run_setup`
                 // takes a process.
                 Step::All(vec![
                     model
                         .sessions
                         .begin_open(project.clone())
                         .lens(Self::sessions),
+                    model.heals.begin_open(project.clone()).lens(Self::heals),
                     model.run_setup.begin_open(project).lens(Self::run_setup),
                     model.flows_step(FlowsModel::begin_load),
                 ])
@@ -271,6 +278,14 @@ impl ProjectWindowModel {
     )]
     fn sessions(model: &mut Self) -> Option<&mut SessionListModel> {
         Some(&mut model.sessions)
+    }
+
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "a lens may find nothing, as `flows_model` can"
+    )]
+    fn heals(model: &mut Self) -> Option<&mut HealsModel> {
+        Some(&mut model.heals)
     }
 
     #[expect(
@@ -298,6 +313,20 @@ impl ProjectWindowModel {
     /// The sidebar's sessions, read again.
     pub fn begin_refresh_sessions(&mut self) -> Step<Self> {
         self.sessions.begin_refresh().lens(Self::sessions)
+    }
+
+    /// One of the Heal Inbox's intents, applied to the window's model when it answers.
+    pub fn heals_step(
+        &mut self,
+        intent: impl FnOnce(&mut HealsModel) -> Step<HealsModel>,
+    ) -> Step<Self> {
+        intent(&mut self.heals).lens(Self::heals)
+    }
+
+    /// Accepts a heal's proposal, which writes flow files: the Flows screen reads them again.
+    pub fn begin_accept_heal(&mut self, id: SessionId) -> Step<Self> {
+        self.heals_step(|heals| heals.begin_accept(id))
+            .and_then(|model: &mut Self| model.flows_step(FlowsModel::begin_load))
     }
 
     /// Makes `role` run on `program` with `model` (`None`: the defaults) in the project's
@@ -376,16 +405,21 @@ impl ProjectWindowModel {
     }
 
     pub fn begin_start_run(&mut self, flows: Vec<FlowId>, tags: Vec<String>) -> Step<Self> {
+        // Kept for the heals: the picker may move while the run goes.
+        let device = self.run_setup.device.clone();
         let Some(launch) = self.run_setup.begin_start(flows, tags) else {
             return Step::Done;
         };
-        Step::wait(launch, |model: &mut Self, launched| {
+        Step::wait(launch, move |model: &mut Self, launched| {
             let Some(id) = model.run_setup.finish_start(launched) else {
                 return Step::Done;
             };
             model.started_here.insert(id);
             model.set_route(Route::Session(id));
-            model.begin_refresh_sessions()
+            Step::All(vec![
+                model.begin_refresh_sessions(),
+                model.heals_step(|heals| heals.begin_after_run(id, device)),
+            ])
         })
     }
 
@@ -452,8 +486,15 @@ impl ProjectWindowModel {
         match self.route {
             Route::Session(id) => self.started_here.contains(&id),
             Route::Author => self.authoring.can_cancel(),
+            Route::HealInbox => self.working_heal_started_here().is_some(),
             _ => false,
         }
+    }
+
+    /// The open heal, while it works and this window can stop it.
+    fn working_heal_started_here(&self) -> Option<SessionId> {
+        let page = self.heals.page()?;
+        (self.heals.started_here(&page.id) && !page.state.is_over()).then_some(page.id)
     }
 
     /// Stops the session on screen, if this window started it.
@@ -470,6 +511,9 @@ impl ProjectWindowModel {
             }
             Route::Author => self.authoring.cancelling().map_or(Step::Done, |cancel| {
                 Step::then(cancel, |_: &mut Self, ()| {})
+            }),
+            Route::HealInbox => self.working_heal_started_here().map_or(Step::Done, |id| {
+                Step::then(self.run_setup.cancelling(id), |_: &mut Self, ()| {})
             }),
             _ => Step::Done,
         }

@@ -1,0 +1,33 @@
+{
+  "id": "0B8E2D4C-5A39-4B2E-9C55-7E6E1F2A9D01",
+  "projectID": "DDA1AF22-EE29-4753-8EE9-9C27C5640389",
+  "runID": "6F1C0A52-9A57-4D6C-8F43-3B8B3C1C7A10",
+  "flowID": "auth.sign-in-open-settings",
+  "alsoFailing": [
+    "auth.sign-in"
+  ],
+  "triage": {
+    "class": "drift",
+    "confidence": 0.92,
+    "rationale": "The sign-in form is the same, but its button now reads \"Sign in\" where it read \"Continue\"."
+  },
+  "repairs": [
+    {
+      "base": "crampet: 0\nid: auth.sign-in-open-settings\nname: Sign in and open Settings\nintent: Sign in with the test user, then open the Settings tab\ntags: [smoke, auth]\npreconditions:\n  launchApp:\n    clearState: true\n    arguments: [\"-crampetTestMode\", \"-crampetDisableAnimations\"]\nsteps:\n  - id: s1\n    intent: Open the sign-in screen\n    tapOn:\n      selector: { id: \"welcome.signIn\" }\n      fallbacks: [{ role: button, label: \"Sign in\" }]\n  - id: s2\n    intent: Enter the test user's email\n    inputText:\n      selector: { id: \"signIn.email\" }\n      text: \"${vars.TEST_USER_EMAIL}\"\n  - id: s3\n    intent: Enter the test user's password\n    inputText:\n      selector: { id: \"signIn.password\" }\n      text: \"${secrets.TEST_USER_PASSWORD}\"\n  - id: s4\n    intent: Submit the sign-in form\n    tapOn:\n      selector: { role: button, label: \"Continue\" }\n    note: \"Grade B: the Continue button has no accessibilityIdentifier yet\"\n  - id: s5\n    intent: Open the Settings tab\n    tapOn:\n      selector: { role: tab, label: \"Settings\" }\n    note: \"A tab-bar item's identifier is its SF Symbol's name (gear); tab.settings is on the tab's content\"\n  - id: s6\n    intent: Settings is shown for the signed-in user\n    assertVisible:\n      selector: { id: \"settings.signOut\" }\n    locked: true\n",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/steps/{id=s4}/tapOn/selector",
+          "value": {
+            "role": "button",
+            "label": "Sign in"
+          }
+        }
+      ],
+      "reason": "The sign-in button was renamed from \"Continue\" to \"Sign in\"."
+    }
+  ],
+  "verificationRuns": 3,
+  "costUsd": 0.42,
+  "createdAt": "2026-12-29T09:03:12Z"
+}

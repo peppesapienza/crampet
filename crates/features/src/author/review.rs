@@ -234,7 +234,7 @@ impl ChangeRow {
 }
 
 /// A flow's text as a unified diff: removed lines red, added green, each hunk after a rule.
-fn diff_view(key: &str, diff: &FlowDiff, cx: &App) -> AnyElement {
+pub(crate) fn diff_view(key: &str, diff: &FlowDiff, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let mut lines: Vec<AnyElement> = Vec::new();
     for (index, hunk) in diff.hunks.iter().enumerate() {
