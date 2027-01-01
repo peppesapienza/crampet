@@ -26,14 +26,7 @@ impl RunRecord {
     /// The record in `folder`, a run's of the app `app_id`. `STORAGE_FAILED` when the log or a
     /// snapshot can't be read.
     pub(super) fn read(folder: &SessionFolder, app_id: &str) -> Result<Self, CrampetError> {
-        let mut progress = RunProgress::new();
-        let mut texts = HashMap::new();
-        for entry in Engine::recorded_events(folder.path(), 1)? {
-            progress.apply(&entry);
-            if let SessionEvent::RunStarted { flows, .. } = entry.event {
-                texts = flows.into_iter().map(|f| (f.id, f.text)).collect();
-            }
-        }
+        let RunLog { progress, texts } = RunLog::read(folder)?;
         // The log doesn't say when a crash was: the run's end is close enough for a report.
         let date = progress
             .ended_at
@@ -44,6 +37,28 @@ impl RunRecord {
             results.extend(stopped(folder, flow.decisive(), app_id, date)?);
         }
         Ok(Self { results, texts })
+    }
+}
+
+/// A finished run's log, folded.
+pub(super) struct RunLog {
+    pub(super) progress: RunProgress,
+    /// The canonical text of every flow the run could reach, as it ran.
+    pub(super) texts: HashMap<FlowId, String>,
+}
+
+impl RunLog {
+    /// The log in `folder`. `STORAGE_FAILED` when it can't be read.
+    pub(super) fn read(folder: &SessionFolder) -> Result<Self, CrampetError> {
+        let mut progress = RunProgress::new();
+        let mut texts = HashMap::new();
+        for entry in Engine::recorded_events(folder.path(), 1)? {
+            progress.apply(&entry);
+            if let SessionEvent::RunStarted { flows, .. } = entry.event {
+                texts = flows.into_iter().map(|f| (f.id, f.text)).collect();
+            }
+        }
+        Ok(Self { progress, texts })
     }
 }
 

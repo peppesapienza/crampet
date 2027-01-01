@@ -2,6 +2,7 @@
 
 mod applying;
 mod pointer;
+mod promoting;
 
 use std::fmt;
 

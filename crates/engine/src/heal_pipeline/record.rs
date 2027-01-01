@@ -18,7 +18,7 @@ impl HealPipeline {
         events: &[HealEvent],
     ) -> Result<(), CrampetError> {
         for event in events {
-            if let Some(logged) = self.logged(session, event) {
+            if let Some(logged) = logged(session, event) {
                 self.log.record(&logged)?;
             }
         }
@@ -39,62 +39,11 @@ impl HealPipeline {
             if let HealEvent::StateChanged(state) = event {
                 tracing::info!(session = %self.log.id, state = %state, "heal state changed");
             }
-            if let Some(logged) = self.logged(&work.session, event) {
+            if let Some(logged) = logged(&work.session, event) {
                 self.log.record(&logged)?;
             }
         }
         Ok(())
-    }
-
-    fn logged(&self, session: &HealSession, event: &HealEvent) -> Option<SessionEvent> {
-        Some(match event {
-            HealEvent::Started(cause) => SessionEvent::HealStarted {
-                project_id: self.project.id().clone(),
-                run_id: self.record.run_id,
-                flow_id: cause.flow_id.clone(),
-                step: cause.step.as_str().to_owned(),
-                failed_flow_id: cause.failed_flow.clone(),
-                also_failing: cause.also_failing.clone(),
-            },
-            HealEvent::Classified(class) => SessionEvent::HealClassified {
-                class: (*class).into(),
-            },
-            HealEvent::Reproduced(reproduction) => SessionEvent::HealReproduced {
-                outcome: (*reproduction).into(),
-            },
-            HealEvent::Triaged(triage) => SessionEvent::HealTriaged {
-                class: triage.class().into(),
-                confidence: triage.confidence(),
-                rationale: triage.rationale().to_owned(),
-            },
-            HealEvent::Repaired {
-                flow_id, reason, ..
-            } => {
-                let repair = session.repairs().get(flow_id)?;
-                SessionEvent::HealRepaired {
-                    base: FlowText::from(&repair.patch.base),
-                    patched: FlowText::from(&repair.patch.patched),
-                    reason: reason.clone(),
-                }
-            }
-            HealEvent::VerificationPassed { runs } => SessionEvent::HealVerified { runs: *runs },
-            HealEvent::VerificationFailed(error) => SessionEvent::HealVerificationFailed {
-                error: error.clone(),
-            },
-            HealEvent::Unreachable { tried } => SessionEvent::HealUnreachable {
-                tried: tried.clone(),
-            },
-            HealEvent::NeedsHuman { reason } => SessionEvent::HealNeedsHuman {
-                reason: reason.clone(),
-            },
-            // The error rides on the state change that follows.
-            HealEvent::EnvironmentFailed(_) | HealEvent::Failed(_) => return None,
-            HealEvent::StateChanged(state) if state.is_terminal() => return None,
-            HealEvent::StateChanged(state) => SessionEvent::HealStateChanged {
-                state: (*state).into(),
-                error: None,
-            },
-        })
     }
 
     /// Stores how the session ended, its proposal with it, then logs the end. A proposal that
@@ -120,4 +69,56 @@ impl HealPipeline {
         })?;
         Ok(())
     }
+}
+
+/// `event` as the log keeps it; `None` for one it keeps elsewhere.
+pub(crate) fn logged(session: &HealSession, event: &HealEvent) -> Option<SessionEvent> {
+    Some(match event {
+        HealEvent::Started(cause) => SessionEvent::HealStarted {
+            project_id: session.origin().project_id.clone(),
+            run_id: session.origin().run_id,
+            flow_id: cause.flow_id.clone(),
+            step: cause.step.as_str().to_owned(),
+            failed_flow_id: cause.failed_flow.clone(),
+            also_failing: cause.also_failing.clone(),
+        },
+        HealEvent::Classified(class) => SessionEvent::HealClassified {
+            class: (*class).into(),
+        },
+        HealEvent::Reproduced(reproduction) => SessionEvent::HealReproduced {
+            outcome: (*reproduction).into(),
+        },
+        HealEvent::Triaged(triage) => SessionEvent::HealTriaged {
+            class: triage.class().into(),
+            confidence: triage.confidence(),
+            rationale: triage.rationale().to_owned(),
+        },
+        HealEvent::Repaired {
+            flow_id, reason, ..
+        } => {
+            let repair = session.repairs().get(flow_id)?;
+            SessionEvent::HealRepaired {
+                base: FlowText::from(&repair.patch.base),
+                patched: FlowText::from(&repair.patch.patched),
+                reason: reason.clone(),
+            }
+        }
+        HealEvent::VerificationPassed { runs } => SessionEvent::HealVerified { runs: *runs },
+        HealEvent::VerificationFailed(error) => SessionEvent::HealVerificationFailed {
+            error: error.clone(),
+        },
+        HealEvent::Unreachable { tried } => SessionEvent::HealUnreachable {
+            tried: tried.clone(),
+        },
+        HealEvent::NeedsHuman { reason } => SessionEvent::HealNeedsHuman {
+            reason: reason.clone(),
+        },
+        // The error rides on the state change that follows.
+        HealEvent::EnvironmentFailed(_) | HealEvent::Failed(_) => return None,
+        HealEvent::StateChanged(state) if state.is_terminal() => return None,
+        HealEvent::StateChanged(state) => SessionEvent::HealStateChanged {
+            state: (*state).into(),
+            error: None,
+        },
+    })
 }

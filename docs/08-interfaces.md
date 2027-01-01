@@ -277,6 +277,10 @@ A cause the rules decide (a crash) needs no agent: its session ends at once, wit
 any other, `start_heal` is `AGENT_BACKEND_UNAVAILABLE` when `claude` can't be found. The Healer's actions are logged
 as its trace, as in authoring. Tests script the agents through `HealingAdapters`.
 
+`promote_fallbacks` takes a finished run and makes the proposals of its
+[selector drift](07-healing.md#selector-drift-as-an-early-warning): each is a heal session that starts and ends
+`proposed`, with no agent, device or flow run, and the caller calls it after a run as it does `heal_requests`.
+
 After a session, `heals` lists a project's, `heal` reads one with its proposal, and `accept_heal` and `reject_heal`
 decide about it. They need no agents. `events` and `evidence` find a past heal session in the index, and one whose
 process died reads as abandoned (ADR-0016). `accept_heal` writes every flow file the proposal repairs or none: when

@@ -150,7 +150,7 @@ impl Engine {
 
     /// One lock for the machine's decisions: two checkouts accepting one proposal would both
     /// write their files, and two proposals of one file would overwrite each other.
-    fn decision_lock(&self) -> Result<SessionLock, CrampetError> {
+    pub(super) fn decision_lock(&self) -> Result<SessionLock, CrampetError> {
         SessionLock::take(&self.configuration().store.join("heals.lock")).map_err(|error| {
             CrampetError::new(
                 Code::StorageFailed,
