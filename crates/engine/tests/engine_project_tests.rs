@@ -21,7 +21,7 @@ use support::PROJECT_ID;
 use support::flows::{SETTINGS, SIGN_IN, files as flows};
 
 fn engine_storing(store: PathBuf) -> Engine {
-    Engine::new(EngineConfiguration::new(store, BTreeMap::new()))
+    support::engine_on_host(EngineConfiguration::new(store, BTreeMap::new()))
 }
 
 fn config(id: &str, container: Container) -> ProjectConfig {
@@ -365,7 +365,7 @@ fn the_configuration_prints_without_the_environment() {
 
     assert!(!format!("{configuration:#?}").contains("4321"));
     assert!(!format!("{configuration}").contains("4321"));
-    assert!(!format!("{:?}", Engine::new(configuration)).contains("4321"));
+    assert!(!format!("{:?}", support::engine_on_host(configuration)).contains("4321"));
 }
 
 /// No Swift row: `Engine.setAgent` is the app's Agents screen's, which no Swift test covers.

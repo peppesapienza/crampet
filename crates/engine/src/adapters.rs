@@ -4,7 +4,10 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
-use crampet_agents::{AgentBackend, AgentSecretStore, ApiKeyStore, LoginShellReading};
+use async_trait::async_trait;
+use crampet_agents::{
+    AgentBackend, AgentSecretStore, ApiKeyStore, ClaudeCodeResult, LoginShellReading, Turn,
+};
 use crampet_device::{DeviceLifecycle, DriverLauncher};
 use crampet_primitives::error::Code;
 use crampet_primitives::{CrampetError, Keyword, Platform};
@@ -16,7 +19,8 @@ use crate::agent_stores::{MemoryKeyStore, NoLoginShell};
 use crate::heal_pipeline::live::LiveHealing;
 
 /// What builds, boots and drives apps, per platform (ADR-0008), and what reads Xcode projects.
-/// The app and the CLI get the real ones from `Adapters::live`; tests pass fakes.
+/// The app and the CLI get the real ones from `Adapters::live`; tests pass fakes. Only `live`
+/// starts `claude`: every other constructor's agents fail until given a backend.
 #[derive(Clone)]
 pub struct Adapters {
     platforms: HashMap<Platform, PlatformAdapters>,
@@ -24,7 +28,7 @@ pub struct Adapters {
     pub api_keys: Arc<dyn ApiKeyStore>,
     pub agent_secrets: Arc<dyn AgentSecretStore>,
     pub login_shell: Arc<dyn LoginShellReading>,
-    /// What agents run on; `None` for `claude` as `ClaudeSetup` finds it. Tests script one.
+    /// What agents run on; `None` for `claude` as `ClaudeSetup` finds it (`with_claude`).
     pub agents: Option<Arc<dyn AgentBackend>>,
     /// A heal session's agents: the live ones, which run on `agents`. Tests script them.
     pub healing: Arc<dyn HealingAdapters>,
@@ -63,8 +67,8 @@ impl Adapters {
         Self::on_platforms(HashMap::new(), xcode)
     }
 
-    /// With the agent stores in memory and no login shell, so tests never touch the user's
-    /// Keychain (`with_agent_stores` replaces them; `live` gives the real ones).
+    /// With the agent stores in memory, no login shell and no agents, so tests never touch the
+    /// user's Keychain or login (`live` gives the real ones).
     fn on_platforms(
         platforms: HashMap<Platform, PlatformAdapters>,
         xcode: impl XcodeProjectReader + 'static,
@@ -78,6 +82,7 @@ impl Adapters {
             agents: None,
             healing: Arc::new(LiveHealing),
         }
+        .without_agents()
     }
 
     /// With these stores for the API key, the agent variables' secrets and the login shell's
@@ -102,6 +107,21 @@ impl Adapters {
     pub fn with_agents(self, backend: impl AgentBackend + 'static) -> Self {
         Self {
             agents: Some(Arc::new(backend)),
+            ..self
+        }
+    }
+
+    /// With agents that fail instead of starting a process.
+    #[must_use]
+    pub fn without_agents(self) -> Self {
+        self.with_agents(NoAgents)
+    }
+
+    /// With agents running on the `claude` this machine has, signed in as its user.
+    #[must_use]
+    pub fn with_claude(self) -> Self {
+        Self {
+            agents: None,
             ..self
         }
     }
@@ -150,6 +170,21 @@ pub fn ios_needs_a_mac() -> CrampetError {
     CrampetError::new(Code::Unsupported, "iOS apps need a Mac").with_hint(
         "Crampet builds and runs iOS apps with Xcode and its simulators, which only run on macOS",
     )
+}
+
+/// A turn here is a test that forgot its fake.
+#[derive(Debug)]
+struct NoAgents;
+
+#[async_trait]
+impl AgentBackend for NoAgents {
+    async fn run(&self, _: Turn) -> Result<ClaudeCodeResult, CrampetError> {
+        Err(CrampetError::new(
+            Code::AgentBackendUnavailable,
+            "This test started an agent without a fake",
+        )
+        .with_hint("Give its adapters one with `with_agents`"))
+    }
 }
 
 impl fmt::Debug for Adapters {
